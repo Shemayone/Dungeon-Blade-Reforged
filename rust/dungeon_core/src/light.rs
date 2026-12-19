@@ -258,6 +258,26 @@ impl World {
             });
         }
 
+        // The torches of the living, who do not dig in the dark.
+        if let Some(radius) = ItemKind::Torch.light_radius() {
+            for pos in self.gang_lights() {
+                if pos.level != here.level
+                    || (pos.x - here.x).abs() > SIGHT_RADIUS + radius + DIM_RING
+                    || (pos.y - here.y).abs() > SIGHT_RADIUS + radius + DIM_RING
+                {
+                    continue;
+                }
+                let reach = radius + DIM_RING;
+                fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
+                    if let Some(i) = index(x, y) {
+                        let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
+                        let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                        light[i] = light[i].max(level);
+                    }
+                });
+            }
+        }
+
         let open_sky = self.is_open_sky(here.level);
         let mut visible = vec![false; cells];
         fov::field_of_view((here.x, here.y), SIGHT_RADIUS, opaque, |x, y| {

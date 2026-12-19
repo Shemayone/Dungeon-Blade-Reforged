@@ -394,6 +394,13 @@ impl World {
         if state == State::Dormant && self.sleeps_through(id) {
             return;
         }
+        // A gang about its own business does not go to look at sounds.
+        if self
+            .gang_of(id)
+            .is_some_and(|g| self.gangs[g].standing != crate::faction::Standing::Foes)
+        {
+            return;
+        }
         let sees = state != State::Dormant && self.creature_sees_player(id);
         let seen = self.is_visible(self.actor(id).pos);
         let kind = self.actor(id).kind;
@@ -561,6 +568,13 @@ impl World {
         if was == State::Hunting {
             return;
         }
+        // A gang hunts when the gang is at war, and not before.
+        if self
+            .gang_of(id)
+            .is_some_and(|g| self.gangs[g].standing != crate::faction::Standing::Foes)
+        {
+            return;
+        }
         let seen = self.is_visible(self.actor(id).pos);
         let (now, target) = (self.time, self.player().pos);
         let actor = &mut self.actors[id.0 as usize];
@@ -635,6 +649,9 @@ impl World {
             return spent;
         }
         if let Some(spent) = self.spirit_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.gang_turn(id, events) {
             return spent;
         }
         let state = self.actor(id).mind.state;
@@ -865,7 +882,7 @@ impl World {
     }
 
     /// A shut door that is not stuck, on a cell.
-    fn door_to_open(&self, pos: GridPos) -> Option<crate::entity::StructureId> {
+    pub(crate) fn door_to_open(&self, pos: GridPos) -> Option<crate::entity::StructureId> {
         self.levels[pos.level]
             .cell(pos.x, pos.y)?
             .structures

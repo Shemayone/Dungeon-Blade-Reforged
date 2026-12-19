@@ -784,6 +784,8 @@ fn kind_of(id: &str) -> Option<ActorKind> {
         "masked_dead" => ActorKind::MaskedDead,
         "stone_warden" => ActorKind::StoneWarden,
         "mourning_shade" => ActorKind::MourningShade,
+        // A gang: the first of them set down is made its leader.
+        "looter_gang" => ActorKind::RivalLooter,
         // A swarm is in its jar until the jar breaks: jars are goods.
         "bog_dead" | "crypt_spider" | "niche_lurker" | "grave_mold" | "urn_swarm" => return None,
         "barrow_lord" | "hand_of_the_lich" => ActorKind::BoneWalker,
@@ -1769,6 +1771,15 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
     if guards.is_empty() {
         guards.push((ActorKind::BoneWalker, 1));
     }
+    // What rises from a coffin is of the dead; the living come in gangs.
+    let mut risen: Vec<(ActorKind, u32)> = guards
+        .iter()
+        .copied()
+        .filter(|(k, _)| *k != ActorKind::RivalLooter)
+        .collect();
+    if risen.is_empty() {
+        risen.push((ActorKind::BoneWalker, 1));
+    }
     let deeper = tier.saturating_sub(theme.tiers.0) as u32 * theme.tomb_states.restless_per_tier;
     let restless = theme.tomb_states.restless + deeper;
     let quiet = theme.tomb_states.quiet.saturating_sub(deeper);
@@ -1795,16 +1806,28 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
             15
         },
         trap: if trap { 100 } else { 0 },
-        guards: &guards,
+        guards: &risen,
         boss: ActorKind::Shambler,
     };
     populate(world, std::slice::from_ref(&room.chamber), &fill);
 
     if occupant {
-        let kind = pick(&mut world.rng, &guards);
+        let mut kind = pick(&mut world.rng, &guards);
+        // One gang to a district: the rest of its rooms are the dead's.
+        let zone = room
+            .chamber
+            .marks
+            .first()
+            .map_or(0, |(_, p)| world.zone_at(*p));
+        if kind == ActorKind::RivalLooter
+            && world.gangs().iter().any(|g| world.zone_at(g.home) == zone)
+        {
+            kind = pick(&mut world.rng, &risen);
+        }
         // As many as its kind goes about in, and the room has posts for.
         let group = kind.stats().map_or((1, 1), |s| s.group);
         let count = world.rng.range(group.0 as i32, group.1 as i32);
+        let mut placed = Vec::new();
         let mut posts: Vec<GridPos> = room
             .chamber
             .marks
@@ -1822,8 +1845,15 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
                 free_beside(world, post)
             };
             if let Some(at) = at {
-                world.spawn_actor(kind, at);
+                placed.extend(world.spawn_actor(kind, at));
             }
+        }
+        if kind == ActorKind::RivalLooter {
+            // A gang is a gang whatever posts the room has.
+            if let Some(first) = placed.first().map(|id| world.actor(*id).pos) {
+                world.muster(first, count as usize, &mut placed);
+            }
+            world.form_gang(&placed);
         }
     }
     haunt(world, theme, tier, room);
@@ -1997,6 +2027,34 @@ mod tests {
         for kind in [ActorKind::GraveBeetle, ActorKind::Ghoul] {
             assert!(kinds.contains(&kind), "no {kind:?} in six fields");
         }
+    }
+
+    #[test]
+    fn the_living_come_in_gangs_with_a_leader_and_a_tomb_in_mind() {
+        let (mut gangs, mut bound) = (0, 0);
+        for seed in 0..6 {
+            let w = generate(seed, &FieldParams::default());
+            for (g, gang) in w.gangs().iter().enumerate() {
+                gangs += 1;
+                let alive = w.gang_alive(g);
+                assert!((3..=5).contains(&alive.len()), "{} in a gang", alive.len());
+                assert_eq!(w.actor(gang.leader).kind, ActorKind::GangLeader);
+                assert!(!gang.name.contains('{') && !gang.leader_name.is_empty());
+                let theme = w.district_at(gang.home).map(|d| d.theme().id.clone());
+                assert!(
+                    theme.is_some_and(|t| t == "keepers_quarters" || t == "old_diggings"),
+                    "a gang where no theme sets one"
+                );
+                bound += gang.goal.is_some() as u32;
+            }
+            // Nobody living stands about alone.
+            for (id, a) in w.actors() {
+                if matches!(a.kind, ActorKind::RivalLooter | ActorKind::GangLeader) {
+                    assert!(w.gang_of(id).is_some());
+                }
+            }
+        }
+        assert!(gangs > 0 && bound > 0, "{gangs} gangs, {bound} with a tomb");
     }
 
     #[test]

@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -79,6 +79,9 @@ func _ready() -> void:
 		return
 	if scenario == "haunt":
 		await _run_haunt()
+		return
+	if scenario == "gang":
+		await _run_gang()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -693,6 +696,78 @@ func _run_roster() -> void:
 		return _fail("the maze holds most of the tier 1 and 2 roster")
 	get_tree().quit(0)
 
+
+func _run_gang() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	print("field: ", game.gang_line(""))
+	# A gang that wants a toll: haggled down, then paid.
+	print("set down: ", game.gang_line("greedy"))
+	await _key(KEY_KP_5)
+	var line: String = game.gang_line("")
+	print("hailed: ", line)
+	if not line.contains("standing Parley") or not line.ends_with("talk true"):
+		return _fail("a gang that sees the looter hails them and waits")
+	await _shot("150_toll")
+	var purse: String = game.silver_line()
+	if not game.say_to_gang("Haggle"):
+		return _fail("a toll can be haggled over")
+	await _shot("151_haggled")
+	if not game.say_to_gang("Pay the toll"):
+		return _fail("a toll can be paid")
+	line = game.gang_line("")
+	print("paid: ", line, " | ", purse, " | ", game.silver_line())
+	if not line.contains("standing Truce") or not line.contains("repute 1"):
+		return _fail("a toll paid buys a truce and a name for keeping bargains")
+	if game.silver_line() == purse:
+		return _fail("the toll comes out of the purse")
+	if not game.say_to_gang("Ask what"):
+		return _fail("a gang at truce says where it is bound")
+	await _shot("152_truce")
+	game.say_to_gang("Go your way")
+	# Followed: left alone, they go about their tomb.
+	var before := _gang_number("tomb")
+	if before > 0:
+		game.gang_line("aside")
+		var near := _gang_number("away")
+		for i in 12:
+			await _key(KEY_KP_5)
+		var after := _gang_number("tomb")
+		var far := _gang_number("away")
+		print("followed: tomb ", before, " to ", after, ", away ", near, " to ", far, " | ", game.gang_line(""))
+		if after >= before and far < near + 3:
+			return _fail("a gang left alone makes for its tomb")
+		await _shot("153_followed")
+	else:
+		print("this gang has no tomb in reach")
+	# Fought: walking into one at truce is talk; a refusal is steel.
+	print("set down: ", game.gang_line("greedy"))
+	await _key(KEY_KP_5)
+	if not game.say_to_gang("Refuse"):
+		# The first gang is still the nearer: speak to whoever asks.
+		print("no refusal to make: ", game.gang_line(""))
+	await _keys(KEY_KP_5, 3)
+	await _shot("154_steel")
+	print("fought: ", game.gang_line(""), " | ", game.state_line())
+	var foes := false
+	for word in ["standing Foes", "standing Routed"]:
+		foes = foes or game.gang_line("").contains(word)
+	if not foes and game.state_line().contains("playing true"):
+		return _fail("a toll refused is settled with steel")
+	get_tree().quit(0)
+
+func _gang_number(word: String) -> int:
+	var line: String = game.gang_line("")
+	var words := line.split(" ")
+	return int(words[words.find(word) + 1])
 
 func _run_haunt() -> void:
 	await _key(KEY_ENTER)

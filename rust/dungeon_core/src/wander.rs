@@ -32,6 +32,8 @@ pub enum Wandering {
     Sign,
     /// A ghost that follows and whispers.
     Whisperer,
+    /// Living looters with a mood of their own.
+    Looters,
 }
 
 impl Wandering {
@@ -41,9 +43,7 @@ impl Wandering {
             1..=35 => Self::Creature,
             36..=65 => Self::Sign,
             66..=75 => Self::Stronger,
-            // Living looters join the table with the gangs; until then
-            // their row is signs of them.
-            76..=85 => Self::Sign,
+            76..=85 => Self::Looters,
             86..=95 => Self::Whisperer,
             _ => Self::Creature,
         }
@@ -151,6 +151,30 @@ impl World {
             Wandering::Creature => 1,
             Wandering::Stronger => 2,
             Wandering::Sign => 0,
+            Wandering::Looters => {
+                // One gang at a time on a level: more is the sign of one.
+                let busy =
+                    self.gangs.iter().enumerate().any(|(g, gang)| {
+                        gang.home.level == level && !self.gang_alive(g).is_empty()
+                    });
+                let leader = if busy {
+                    None
+                } else {
+                    self.arrive(ActorKind::RivalLooter)
+                };
+                match leader {
+                    Some(leader) => {
+                        let size = self.play_rng.range(3, 5) as u32;
+                        let at = self.actor(leader).pos;
+                        self.actors[leader.0 as usize].alive = false;
+                        if self.spawn_gang(at, size).is_none() {
+                            self.sign(events);
+                        }
+                    }
+                    None => self.sign(events),
+                }
+                return;
+            }
             Wandering::Whisperer => {
                 // One at a time: a second is only the sign of one.
                 if !self.whisperer_comes(None, events) {
@@ -316,7 +340,8 @@ mod tests {
         // factions; 10 for something stronger; the rest are signs.
         assert_eq!(count(Wandering::Creature), 40);
         assert_eq!(count(Wandering::Stronger), 10);
-        assert_eq!(count(Wandering::Sign), 40);
+        assert_eq!(count(Wandering::Sign), 30);
+        assert_eq!(count(Wandering::Looters), 10);
         assert_eq!(count(Wandering::Whisperer), 10);
     }
 

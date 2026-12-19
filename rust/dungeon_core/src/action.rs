@@ -69,6 +69,8 @@ pub enum Action {
     Travel(i32, i32),
     /// Chalk a mark on the stone underfoot.
     Chalk,
+    /// Try something with the gang in front of the looter.
+    Parley(crate::faction::Approach),
 }
 
 /// Costs in hundredths of a turn.
@@ -236,6 +238,7 @@ impl World {
             }
             Action::Travel(x, y) => self.start_travel(x, y, events),
             Action::Chalk => self.chalk_mark(events),
+            Action::Parley(approach) => self.player_parley(approach, events),
             Action::Rest => self.start_rest(events),
             Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
@@ -267,6 +270,10 @@ impl World {
         let from = self.player().pos;
         let target = from.offset(dx, dy);
         if let Some(other) = self.actor_at(target) {
+            // Walking up to one of a gang that is not at war is talk.
+            if self.hail(other, events) {
+                return cost::FREE;
+            }
             // Walking into a creature strikes at it.
             if self.actor(other).kind.stats().is_some() && !self.player().health.is_down() {
                 return self.player_attack(other, Blow::Strike, events);

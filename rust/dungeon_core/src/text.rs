@@ -16,6 +16,55 @@ struct Names {
     dead_given: Vec<String>,
     #[serde(default)]
     dead_epithets: Vec<String>,
+    #[serde(default)]
+    living_given: Vec<String>,
+    #[serde(default)]
+    living_bynames: Vec<String>,
+    #[serde(default)]
+    gang_names: Vec<String>,
+}
+
+/// A gang's first words, by its mood.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Openings {
+    pub wary: Vec<String>,
+    pub greedy: Vec<String>,
+    pub friendly: Vec<String>,
+    pub hostile: Vec<String>,
+    pub desperate: Vec<String>,
+}
+
+/// Everything looter gangs say, from `data/text/parley.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parley {
+    pub open: Openings,
+    pub calmed: Vec<String>,
+    pub soured: Vec<String>,
+    pub paid: Vec<String>,
+    pub cannot_pay: Vec<String>,
+    pub haggled: Vec<String>,
+    pub haggle_failed: Vec<String>,
+    pub refused: Vec<String>,
+    pub threatened_off: Vec<String>,
+    pub threat_failed: Vec<String>,
+    pub betrayed: Vec<String>,
+    pub struck: Vec<String>,
+    pub helped: Vec<String>,
+    pub help_failed: Vec<String>,
+    pub no_help: Vec<String>,
+    pub news_goal: Vec<String>,
+    pub news_done: Vec<String>,
+    pub news_danger: Vec<String>,
+    pub news_quiet: Vec<String>,
+    pub farewell: Vec<String>,
+    pub walked_off: Vec<String>,
+    pub routed: Vec<String>,
+    pub leader_falls: Vec<String>,
+    pub at_work: Vec<String>,
+    pub work_done: Vec<String>,
+    pub gone: Vec<String>,
 }
 
 /// What a whisperer's hint is about.
@@ -122,6 +171,11 @@ pub struct Text {
     /// Given names and epithets of the buried.
     pub dead_given: Vec<String>,
     pub dead_epithets: Vec<String>,
+    pub parley: Parley,
+    /// Names of the living and of their gangs.
+    pub living_given: Vec<String>,
+    pub living_bynames: Vec<String>,
+    pub gang_names: Vec<String>,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -182,6 +236,45 @@ fn load() -> Result<Text, String> {
     for hint in &mut whispers.hints {
         fix(&mut hint.text);
     }
+    let mut parley: Parley = ron::from_str(include_str!("../../../data/text/parley.ron"))
+        .map_err(|e| format!("data/text/parley.ron: {e}"))?;
+    for lines in [
+        &mut parley.open.wary,
+        &mut parley.open.greedy,
+        &mut parley.open.friendly,
+        &mut parley.open.hostile,
+        &mut parley.open.desperate,
+        &mut parley.calmed,
+        &mut parley.soured,
+        &mut parley.paid,
+        &mut parley.cannot_pay,
+        &mut parley.haggled,
+        &mut parley.haggle_failed,
+        &mut parley.refused,
+        &mut parley.threatened_off,
+        &mut parley.threat_failed,
+        &mut parley.betrayed,
+        &mut parley.struck,
+        &mut parley.helped,
+        &mut parley.help_failed,
+        &mut parley.no_help,
+        &mut parley.news_goal,
+        &mut parley.news_done,
+        &mut parley.news_danger,
+        &mut parley.news_quiet,
+        &mut parley.farewell,
+        &mut parley.walked_off,
+        &mut parley.routed,
+        &mut parley.leader_falls,
+        &mut parley.at_work,
+        &mut parley.work_done,
+        &mut parley.gone,
+    ] {
+        if lines.is_empty() {
+            return Err("data/text/parley.ron: a list with nothing in it".into());
+        }
+        lines.iter_mut().for_each(fix);
+    }
     camp.arrival.iter_mut().for_each(fix);
     camp.epitaphs.iter_mut().for_each(fix);
     for lines in [
@@ -220,6 +313,10 @@ fn load() -> Result<Text, String> {
         whispers,
         dead_given: names.dead_given,
         dead_epithets: names.dead_epithets,
+        parley,
+        living_given: names.living_given,
+        living_bynames: names.living_bynames,
+        gang_names: names.gang_names,
     })
 }
 

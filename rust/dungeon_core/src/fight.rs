@@ -341,6 +341,8 @@ impl World {
         let state = self.actor(target).mind.state;
         let unaware = state.is_unaware() && blow != Blow::Reach;
         let defence = if unaware { 6 } else { stats.defence };
+        // A blow at one of a gang is a blow at all of them.
+        self.gang_struck(target, events);
         let name = if unaware && self.actor(target).revealed {
             format!("unsuspecting {name}")
         } else {
@@ -554,7 +556,7 @@ impl World {
     }
 
     /// Takes Hits off a creature, and ends it or tests its nerve.
-    fn hurt_creature(&mut self, target: ActorId, hits: u32, events: &mut Vec<Event>) {
+    pub(crate) fn hurt_creature(&mut self, target: ActorId, hits: u32, events: &mut Vec<Event>) {
         if hits == 0 {
             return;
         }
@@ -590,7 +592,10 @@ impl World {
             }));
             events.push(Event::ActorDied(target));
             self.guardian_falls(target, events);
-            self.leave_remains(at, kind);
+            if !self.gang_drops(target, at) {
+                self.leave_remains(at, kind);
+            }
+            self.gang_morale(target, true, events);
             return;
         }
         // A serious wound tests the nerve of anything that has one.
@@ -600,6 +605,10 @@ impl World {
     }
 
     pub(crate) fn morale_check(&mut self, id: ActorId, morale: i32, events: &mut Vec<Event>) {
+        // A gang holds or breaks as one.
+        if self.gang_morale(id, false, events) {
+            return;
+        }
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
         if roll > morale {
             let seen = self.is_visible(self.actor(id).pos);
