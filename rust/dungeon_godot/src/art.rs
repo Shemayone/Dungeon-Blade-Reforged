@@ -638,7 +638,7 @@ impl Art {
 
     /// The looter: six idle frames facing each way, and a sheet with
     /// one frame striking and one fallen, by the background they were
-    /// made with. A looter with no background wears the old sprite.
+    /// made with. Blank slates wear the wanderer's hood.
     pub fn player(
         &self,
         c: &mut Gd<CanvasItem>,
@@ -648,20 +648,17 @@ impl Art {
         look: Option<&str>,
         pose: Pose,
     ) -> bool {
-        if let Some(look) = look {
-            let drawn = match pose {
-                Pose::Strike => {
-                    self.blit_sheet(c, &format!("player/{look}_act"), 0, at, !facing_right)
-                }
-                Pose::Fallen => self.blit_sheet(c, &format!("player/{look}_act"), 1, at, false),
-                _ => {
-                    let side = if facing_right { "d" } else { "a" };
-                    self.blit_sheet(c, &format!("player/{look}_{side}"), frame % 6, at, false)
-                }
-            };
-            if drawn {
-                return true;
+        let look = look.unwrap_or("wanderer");
+        let drawn = match pose {
+            Pose::Strike => self.blit_sheet(c, &format!("player/{look}_act"), 0, at, !facing_right),
+            Pose::Fallen => self.blit_sheet(c, &format!("player/{look}_act"), 1, at, false),
+            _ => {
+                let side = if facing_right { "d" } else { "a" };
+                self.blit_sheet(c, &format!("player/{look}_{side}"), frame % 6, at, false)
             }
+        };
+        if drawn {
+            return true;
         }
         let name = if facing_right {
             "spr_pc_sorcer_d"
@@ -669,6 +666,15 @@ impl Art {
             "spr_pc_sorcer_a"
         };
         self.blit(c, name, frame % 6, Self::cell_rect(at))
+    }
+
+    /// The very same first frame the looter will wear in camp.
+    pub fn player_preview(&self, c: &mut Gd<CanvasItem>, look: Option<&str>, dest: Rect2) {
+        let slug = look.unwrap_or("wanderer");
+        if let Some(texture) = self.sheet(&format!("player/{slug}_d")) {
+            let frame = Rect2::new(Vector2::ZERO, Vector2::splat(texture.get_height() as f32));
+            c.draw_texture_rect_region(&texture, dest, frame);
+        }
     }
 
     /// The portrait of a background, for the creation screen.
