@@ -733,6 +733,58 @@ impl World {
             .map_or(Stage::Camp, |(s, _)| *s)
     }
 
+    /// Stands the palisade round the camp once the camp has grown to
+    /// one. Safe to call again: a stake already standing is left.
+    pub(crate) fn raise_palisade(&mut self) {
+        let Some(level) = self.camp.level else {
+            return;
+        };
+        if self.camp_stage() < Stage::Palisade {
+            return;
+        }
+        let rows = &data().camp.map;
+        let cell = |x: i32, y: i32| -> char {
+            if x < 0 || y < 0 {
+                return ' ';
+            }
+            rows.get(y as usize)
+                .and_then(|r| r.chars().nth(x as usize))
+                .unwrap_or(' ')
+        };
+        let (w, h) = (rows[0].chars().count() as i32, rows.len() as i32);
+        for y in 0..h {
+            for x in 0..w {
+                if cell(x, y) != '#' {
+                    continue;
+                }
+                let pos = GridPos::new(level, x, y);
+                let stands = self.levels[level].cell(x, y).is_some_and(|c| {
+                    c.structures.iter().any(|s| {
+                        matches!(
+                            self.structure(*s).kind,
+                            StructureKind::Prop(
+                                Prop::PalisadeH | Prop::PalisadeV | Prop::PalisadeCorner
+                            )
+                        )
+                    })
+                });
+                if stands {
+                    continue;
+                }
+                let across = cell(x - 1, y) == '#' || cell(x + 1, y) == '#';
+                let down = cell(x, y - 1) == '#' || cell(x, y + 1) == '#';
+                self.spawn_structure(
+                    StructureKind::Prop(match (across, down) {
+                        (true, true) => Prop::PalisadeCorner,
+                        (false, true) => Prop::PalisadeV,
+                        _ => Prop::PalisadeH,
+                    }),
+                    pos,
+                );
+            }
+        }
+    }
+
     /// Lays the camp out as one more level, and plants the signpost on
     /// the field where the trail meets it.
     pub fn build_camp(&mut self, trailhead: GridPos) {
@@ -767,13 +819,8 @@ impl World {
                 };
                 self.levels[level].set_tile(x, y, tile);
                 let kind = if ch == '#' {
-                    let across = cell(x - 1, y) == '#' || cell(x + 1, y) == '#';
-                    let down = cell(x, y - 1) == '#' || cell(x, y + 1) == '#';
-                    Some(StructureKind::Prop(match (across, down) {
-                        (true, true) => Prop::PalisadeCorner,
-                        (false, true) => Prop::PalisadeV,
-                        _ => Prop::PalisadeH,
-                    }))
+                    // The fence comes when the camp has earned it.
+                    None
                 } else if ch == '+' {
                     Some(StructureKind::BuildingPart)
                 } else if ch == '>' {
@@ -801,6 +848,8 @@ impl World {
         }
         self.spawn_structure(StructureKind::Signpost, trailhead);
         self.camp.trailhead = Some(trailhead);
+        // A camp the looters before this one built up keeps its fence.
+        self.raise_palisade();
     }
 
     /// Puts a new looter in camp at dawn with their purse.
@@ -1688,7 +1737,15 @@ impl World {
                 self.earn(price, events);
                 if trader == Trader::Fence {
                     self.hired_cut(price, events);
+                    let before = self.camp_stage();
                     self.camp.fenced += price / 10;
+                    if before < Stage::Palisade && self.camp_stage() >= Stage::Palisade {
+                        self.raise_palisade();
+                        say(
+                            events,
+                            "Stakes are going up round the camp. There is enough coming out of the ground now to be worth a fence.".to_string(),
+                        );
+                    }
                     match self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
                         Some((_, n)) => *n += 1,
                         None => self.camp.sold.push((kind, 1)),
@@ -2326,9 +2383,13 @@ mod tests {
         // It is morning, and the camp lies under the sky.
         assert!(w.is_open_sky(level) && !w.is_open_sky(1));
         assert!(w.ambient_light(level) > 0);
-        // The palisade keeps a looter in.
-        assert!(!w.is_passable(GridPos::new(level, 0, 5)));
+        // A new camp has no fence: that comes with the palisade.
         assert_eq!(w.camp_stage(), Stage::Camp);
+        assert!(w.is_passable(GridPos::new(level, 0, 5)));
+        let mut w = w;
+        w.camp.fenced = 2000;
+        w.raise_palisade();
+        assert!(!w.is_passable(GridPos::new(level, 0, 5)));
     }
 
     #[test]
@@ -2410,8 +2471,28 @@ mod tests {
             .offers(Trader::Smith)
             .iter()
             .any(|o| o.deal == Deal::Buy(steel)));
+        // A camp has no fence until it has grown to one.
+        let stakes = |w: &World| {
+            w.structures
+                .iter()
+                .filter(|s| {
+                    matches!(
+                        s.kind,
+                        StructureKind::Prop(
+                            Prop::PalisadeH | Prop::PalisadeV | Prop::PalisadeCorner
+                        )
+                    )
+                })
+                .count()
+        };
+        assert_eq!(stakes(&w), 0);
         w.camp.fenced = 2000;
         assert_eq!(w.camp_stage(), Stage::Palisade);
+        w.raise_palisade();
+        let up = stakes(&w);
+        assert!(up > 20, "{up} stakes");
+        w.raise_palisade();
+        assert_eq!(stakes(&w), up);
         assert!(w
             .offers(Trader::Smith)
             .iter()

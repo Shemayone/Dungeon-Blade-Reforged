@@ -556,18 +556,31 @@ impl World {
             line += " (blunt breaks bone in full)";
         }
         line += ". ";
-        // Creatures have no stamina to graze away.
+        // Creatures have no stamina to graze away. A blow that ends one
+        // is told by the fall and not by how hurt it was.
+        let left = {
+            let a = self.actor(target);
+            (stats.hits + a.extra_hits).saturating_sub(a.hits_taken)
+        };
         let hits = match wound::classify(dealt, stats.threshold) {
             Hurt::None => {
                 line += &format!("It glances off the {name}.");
                 0
             }
             Hurt::Graze(_) | Hurt::Light => {
-                line += &format!("The {name} is hurt.");
+                line += &if left <= 1 {
+                    "It is enough.".to_string()
+                } else {
+                    format!("The {name} is hurt.")
+                };
                 1
             }
             Hurt::Serious => {
-                line += &format!("The {name} is badly hurt.");
+                line += &if left <= 2 {
+                    "It is enough.".to_string()
+                } else {
+                    format!("The {name} is badly hurt.")
+                };
                 2
             }
             Hurt::Mortal => {
