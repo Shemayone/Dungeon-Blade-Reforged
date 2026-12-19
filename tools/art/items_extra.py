@@ -1,0 +1,682 @@
+"""Items from the design document's Items and economy tab. 16 px per cell."""
+
+from items_loot import GEM
+from items_weapons import BOW, SPEAR
+
+
+def _lengthen(text: str, row: str, extra: int) -> str:
+    """Repeats one shaft row `extra` more times where it first appears."""
+    lines = text.strip("\n").splitlines()
+    i = lines.index(row)
+    return "\n".join(lines[:i] + [row] * extra + lines[i:]) + "\n"
+
+
+LONG_SPEAR = _lengthen(SPEAR, "......wLW", 16)
+LONG_BOW = _lengthen(_lengthen(BOW, "............LWE", 8), "...........LWE", 4)
+
+GREAT_SWORD = """
+................................
+...............4
+..............343
+..............343
+.............24432
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+............1244321
+...........112443211
+...........112443211
+.............12321
+....kk..............kk
+...kOOkkkkkkkkkkkkkkOOk
+...kGOOOOOOOGOOOOOOOOOk
+...kOOkoooooooooooookOOk
+....kk......kwk.....kk
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............lml
+.............wLw
+............oOGOo
+............oOGOo
+.............ooo
+"""
+
+SLING = """
+................
+................
+.......nm
+.......nm
+.......m.n
+......m...n
+......n...m
+.....m.....n
+.....n.....m
+....m.......n
+....n.......m
+...kkkk...kkkk
+..kn~~~~kk~~~nk
+..km~~~~~~~~~mk
+...km~~~~~~~mk
+....kkmmmmmkk
+......kkkkk
+.......n
+.......m
+.......n
+.......m
+......kmk
+......kkk
+"""
+
+MEDIUM_SHIELD = """
+................................................
+................................................
+................kkkkkkkkkkkkkkkk
+.............kkkWWWWLWWWWWWWWLWWkkk
+...........kkWWWWWWWWwWWWWWWWWWWWWkk
+..........kWWWLWWWWWWwWWWWWLWWWWWWWWk
+.........kWWWWWWWWWWWwWWWWWWWWWWWLWWWk
+........kWWWWWWWLWWWWwWWWWWWWWWWWWWWWWk
+.......kWLWWWWWWWWWWWwWWWWWWLWWWWWWWWWWk
+.......kWWWWWWWWWWWWWwWWWWWWWWWWWWWLWWWk
+......kWWWWWWWWLWWWWWwWWWWWWWWWWWWWWWWWWk
+......kWWWWWWWWWWWWWWwWWWWWLWWWWWWWWWWWWk
+.....kWWWWLWWWWWWWWWWwWWWWWWWWWWWWLWWWWWWk
+.....kWWWWWWWWWWWWWWWwWWWWWWWWWWWWWWWWWWWk
+.....kWWWWWWWWWWWW2222222WWWWWWWWWWWWWWWWk
+.....kWWWWWWWWWWW233333332WWWWWWWLWWWWWWWk
+.....kWWLWWWWWWW2334444332WWWWWWWWWWWWWWWk
+.....kWWWWWWWWWW2344444432WWWWWWWWWWWWWWWk
+.....kWWWWWWWWWW2344444432WWWWWWWWWWWWWWWk
+.....kWWWWWWWWWW2334444332WWWWWWWWWWWWWWWk
+.....kWWWWWWWWWWW233333332WWWWWWWWWLWWWWWk
+.....kWWWWWWWLWWWW2222222WWWWWWWWWWWWWWWWk
+.....kWWWWWWWWWWWWWWWwWWWWWWWWWWWWWWWWWWWk
+.....kWWWWWWWWWWWWWWWwWWWWWWWLWWWWWWWWWWWk
+......kWWWWWWWWWWWWWWwWWWWWWWWWWWWWWWWWWk
+......kWWWLWWWWWWWWWWwWWWWWWWWWWWWWLWWWWk
+.......kWWWWWWWWWWWWWwWWWWWWWWWWWWWWWWWk
+.......kWWWWWWWWLWWWWwWWWWWWWWWWWWWWWWWk
+........kWWWWWWWWWWWWwWWWWWWLWWWWWWWWWk
+.........kWWWWWWWWWWWwWWWWWWWWWWWWWWWk
+..........kWWWWLWWWWWwWWWWWWWWWWWLWWk
+...........kkWWWWWWWWwWWWWWWWWWWWWkk
+.............kkkWWWWWwWWWWWLWWWkkk
+................kkkkkkkkkkkkkkkk
+"""
+
+MEDIUM_SHIELD_GROUND = """
+......kkkkkkkk
+....kkWWWLWWWWkk
+...kWWWWWwWWWWLWk
+..kWLWWWWwWWWWWWWk
+..kWWWWW2222WWWWWk
+.kWWWWW233332WWLWWk
+.kWWLWW234432WWWWWk
+.kWWWWW234432WWWWWk
+.kWWWWW233332WWWWWk
+..kWWWWW2222WWWLWk
+..kWWWWWWwWWWWWWWk
+...kWLWWWwWWWWWWk
+....kkWWWwWWWWkk
+......kkkkkkkk
+"""
+
+LARGE_SHIELD = """
+................................................................
+................................................................
+................................................................
+.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+....k111111111111111111111111111111111111111111111111111111k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RpRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRpR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRR2222222RRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRR233333332RRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRR23344444332RRRRRRRRRRRRRRRRRRR1k
+....k1rrrrrrrrrrrrrrrrrrrrrrr23444444432rrrrrrrrrrrrrrrrrrr1k
+....k1EEEEEEEEEEEEEEEEEEEEEEE23444444432EEEEEEEEEEEEEEEEEEE1k
+....k1rrrrrrrrrrrrrrrrrrrrrrr23444444432rrrrrrrrrrrrrrrrrrr1k
+....k1RRRRRRRRRRRRRRRRRRRRRRR23344444332RRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRR233333332RRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRR2222222RRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k1RpRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRpR1k
+....k1RRRRRRRRRRRRRRRRRRRRRRRRRRwkwRRRRRRRRRRRRRRRRRRRRRRRR1k
+....k111111111111111111111111111111111111111111111111111111k
+.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+"""
+
+# The large shield stands taller than wide when it lies on the floor.
+LARGE_SHIELD_GROUND = """
+...kkkkkkkkkkkkkk
+...k111111111111k
+...k1RRRRwkRRRR1k
+...k1RRRRwkRRRR1k
+...k1RRRRwkRRRR1k
+...k1RRR2222RRR1k
+...k1rr234432rr1k
+...k1EE234432EE1k
+...k1rr234432rr1k
+...k1RRR2222RRR1k
+...k1RRRRwkRRRR1k
+...k1RRRRwkRRRR1k
+...k1RRRRwkRRRR1k
+...k1RRRRwkRRRR1k
+...k111111111111k
+...kkkkkkkkkkkkkk
+"""
+
+GRAPNEL = """
+................
+................
+....2.......2
+...12.......21
+...1.2..3..2.1
+...1.2.343.2.1
+....1.22422.1
+.....1123211
+.......121
+.......121
+.......121
+.......121
+.......121
+......k232k
+......k2k2k
+.......kk
+.......mn
+.......nm
+.......mn
+......nm
+.....mn
+.....nm
+......mn
+.......nm
+.......mn
+......nm
+......mn
+.......m
+"""
+
+PROBING_POLE = """
+................
+.......2
+......121
+......o2o
+......wLW
+""" + "......wLW\n" * 66 + """......lml
+......lml
+......wLW
+......wLW
+......oOo
+"""
+
+PLANK = """
+................
+....kkkkkkkk
+....kWLLWWWk
+""" + ("....kWLWWWWk\n" * 3 + "....kWWLWWWk\n" * 3 + "....kWWWWwWk\n" + "....kWLWWWWk\n" * 2 + "....k2WWWW2k\n") * 7 + """....kWLWWWWk
+....kkkkkkkk
+"""
+
+BLOCK_AND_TACKLE = """
+................................
+................................
+.............kkkkkk
+............k2O33Ok
+............k23443k
+.............k22k
+............kmmmmk
+...........kWLLLWWk
+..........kWLkkkkLWk
+..........kWLk2kkLWk
+..........kWLkkkkLWk
+..........kWWLLLLWWk
+...........kWWWWWWk
+............kmn.mnk
+............kn...mk
+............km...nk
+............kn...mk
+............km...nk
+............kn...mk
+............km...nk
+...........kWLLLWWk
+..........kWLkkkkLWk
+..........kWLk2kkLWk
+..........kWLkkkkLWk
+..........kWWLLLLWWk
+...........kWWWWWWk
+.............k22k
+.............k23k
+............k2k.3k
+............k3k.2k
+.............k32k
+"""
+
+HAND_MIRROR = """
+................
+................
+.....kkkkk
+....kOvvXOk
+...kOvXXvvOk
+...kOXvvvvOk
+...kOvvvvbOk
+...kOvvvbbOk
+....kOvbbOk
+.....kkOkk
+......kOk
+......kok
+......kOk
+......kok
+......kOk
+.......k
+"""
+
+FLINT_AND_STEEL = """
+................
+................
+................
+................
+...k111111k
+..k12333321k
+..k2k....k2k
+..k2k....k3k
+..k12k..k21k
+...kkk..kkk
+.........H
+........kH.
+.......k66k
+......k6786k
+......k6776k
+.......kkkk
+"""
+
+CAGED_FINCH = """
+................
+................
+.......kk
+......k22k
+......k..k
+....kkkkkkkk
+...kOOOOOOOOk
+...kO.O..O.Ok
+...kO.O..O.Ok
+...kO.OkkO.Ok
+...kO.kGGkKOk
+...kO.kGGGkOk
+...kOkGGkGGkk
+...kOkkGGkkOk
+...kO.KkkO.Ok
+...kO.O..O.Ok
+...kOWWWWWWOk
+...kOOOOOOOOk
+...kO.O..O.Ok
+...kO.O..O.Ok
+...kOOOOOOOOk
+....kkkkkkkk
+"""
+
+CANDLE = """
+................
+................
+.......H
+......HAH
+......aAa
+.......k
+......kFk
+.....kFFEk
+.....kFEEk
+.....kFEEk
+.....kFEEk
+.....kFEEk
+....kkFEEkk
+...k3333332k
+....k22222k
+.....kkkkk
+"""
+
+BEDROLL = """
+................................
+................................
+................................
+................................
+................................
+................................
+.....kkkkkkkkkkkkkkkkkkkkkk
+....kQQQQkhQQQQQQQQkhQQQQQk
+...kQhhQQkhQQhhQQQQkhQhhQQQk
+...kQQQQQkmQQQQQQQQkmQQQQQqk
+..kkkkkkkkmkkkkkkkkkmkkkkkkqk
+..kEeEeEEklEeEeEEeEklEeEeEkqk
+..keEEeEekmeEEeEeEekmeEEeEkqk
+..kEeEeEEklEeEeEEeEklEeEeEkqk
+..kkkkkkkkmkkkkkkkkkmkkkkkkqk
+...kQQQQQkmQQQQQQQQkmQQQQQqk
+...kQQhhQklQQQQhhQQklQQQhqk
+....kqqqqkmqqqqqqqqkmqqqqk
+.....kkkkkkkkkkkkkkkkkkkk
+"""
+
+BEDROLL_GROUND = """
+..kkkkkkkkkkkkkkkk
+.kQQQkhQQQQQkhQQQQk
+kQhQQklQQhQQklQhQQk
+kkkkkkmkkkkkkmkkkkk
+kEeEEklEeEeEklEeEkk
+kkkkkkmkkkkkkmkkkkk
+kQQQQkmQQQQQkmQQQqk
+.kqqqklqqqqqklqqqk
+..kkkkkkkkkkkkkkk
+"""
+
+FLASK_OF_SPIRITS = """
+................
+................
+.......kk
+......kLWk
+......kmmk
+......k33k
+.....k2342k
+....k~~~~~~k
+....k~AAAA~k
+....k~AHAA~k
+....k~AAAa~k
+....k~Aaaa~k
+....k~~~~~~k
+....k~~~~~~k
+.....kkkkkk
+"""
+
+SMOKE_POT = """
+................
+.....7.....
+....787..6
+...787..676
+....7..676
+.....8.67
+......8A
+.....kkHk
+....kTTTTk
+...kTsTTTTk
+..kTsTTTTTTk
+..kTsKKKKTtk
+..kTTTTTTTtk
+...kTTTTTtk
+....kkkkkk
+"""
+
+GHOST_SALT = """
+................
+................
+......kkkk
+.....kmnnmk
+......kmmk
+....kkXyyXkk
+...kxXyZyXXxk
+...kXyZyyyXxk
+...kXyyyZyXxk
+...kxXyyyXXxk
+....kxXXXXxk
+.....kkkkkk
+"""
+
+VELLUM_AND_INK = """
+................
+.............E
+............EF
+...........EF
+..........EF
+..kkkkkkkkFk
+.kPPPPPPPPF.k
+.kPKKPKKKMPk
+.kPPPPPPKMPk
+.kPKKKPPPMPk..
+.kPPPPPPPPPk.kkk
+.kkkkkkkkkkkk1N1k
+.............k1N1k
+............k1111k
+.............kkkk
+"""
+
+BURIAL_CLOTH = """
+................................
+................................
+................................
+................................
+....kkkkkkkkkkkkkkkkkkkkkkkk
+....kOFOFOFOFOFOFOFOFOFOFOFk
+....kFFFFFFFFFFFFFFFFFFFFFFk
+....kOFEEEEEEEEEEEEEEEEEEFOk
+....kFFEFFFFFFFFFFFFFFFFEFFk
+....kOFEFFFFFFFFFFFFFFFFEFOk
+....kFFEFFFFFRRFFFFFFFFFEFFk
+....kOFEFFFFRRRRFFFFFFFFEFOk
+....kFFEFFFFFRRFFFFFFFFFEFFk
+....kOFEFFFFFFFFFFFFFFFFEFOk
+....kFFEEEEEEEEEEEEEEEEEEFFk
+....kkkkkkkkkkkkkkkkkkkkkkkk
+....kFFEEEEEEEEEEEEEEEEEEFFk
+....kOFEFFFFFFFFFFFFFFFFEFOk
+....kFFEFFFFFFFFFFFFFFFFEFFk
+....kOFEEEEEEEEEEEEEEEEEEFOk
+....kFFFFFFFFFFFFFFFFFFFFFFk
+....kOFOFOFOFOFOFOFOFOFOFOFk
+....kkkkkkkkkkkkkkkkkkkkkkkk
+"""
+
+BURIAL_CLOTH_GROUND = """
+..kkkkkkkkkkkkkkkk
+..kOFOFOFOFOFOFOFk
+..kFEEEEEEEEEEEEFk
+..kFEFFFFRRFFFFEFk
+..kFEFFFRRRRFFFEFk
+..kFEEEEEEEEEEEEFk
+..kkkkkkkkkkkkkkkk
+..kFEEEEEEEEEEEEFk
+..kOFOFOFOFOFOFOFk
+..kkkkkkkkkkkkkkkk
+"""
+
+INCENSE_BLOCK = """
+................
+......8.....
+.....878..8
+......87.878
+.......8..8.
+........88
+.......8
+....kkkkkkkk
+...kttTTttttk
+..kttTtTTttkk
+..kkkkkkkkkttk
+..kttTtTTtktkk
+..ktTTttTTkkk
+..kkkkkkkkkk
+"""
+
+CARVED_PANEL = """
+................................
+................................
+...kkkkkkkkkkkkkkkkkkkkkkkkk
+...kLLLLLLLLLLLLLLLLLLLLLLLk
+...kLwwwwwwwwwwwwwwwwwwwwwLk
+...kLwWWWWWWWWWWWWWWWWWWWwLk
+...kLwWWWWWWWLLLWWWWWWWWWwLk
+...kLwWWWWWWLWWWLWWWWWWWWwLk
+...kLwWWWWWWLWWWLWWWWWWWWwLk
+...kLwWWWWWWWLLLWWWWWWWWWwLk
+...kLwWWWWWLLLLLLLWWWWWWWwLk
+...kLwWWWWLWLLLLLWLWWWWWWwLk
+...kLwWWWLWWLLLLLWWLWWWWWwLk
+...kLwWWWWWWLLLLLWWWWWWWWwLk
+...kLwWWWWWWLWWWLWWWWWWWWwLk
+...kLwWWWWWWLWWWLWWWWWWWWwLk
+...kLwWWWWWLLWWWLLWWWWWWWwLk
+...kLwWWWWWWWWWWWWWWWWWWWwLk
+...kLwwwwwwwwwwwwwwwwwwwwwLk
+...kLLLLLLLLLLLLLLLLLLLLLLLk
+...kLwwwwwwwwwwwwwwwwwwwwwLk
+...kLwWLWWWWWWWWWWWWWWLWWwLk
+...kLwWWLWWWWWLWWWWWWLWWWwLk
+...kLwWWWLWWWWLWWWWWLWWWWwLk
+...kLwWWWWLWWLLLWWWLWWWWWwLk
+...kLwWWWWWLWWLWWWLWWWWWWwLk
+...kLwWWWWWWLWLWWLWWWWWWWwLk
+...kLwWWWWWWWLLLLWWWWWWWWwLk
+...kLwWWWWWWWLLLLWWWWWWWWwLk
+...kLwWWWWWWLWLWWLWWWWWWWwLk
+...kLwWWWWWLWWLWWWLWWWWWWwLk
+...kLwWWWWLWWLLLWWWLWWWWWwLk
+...kLwWWWLWWWWLWWWWWLWWWWwLk
+...kLwWWLWWWWWLWWWWWWLWWWwLk
+...kLwWLWWWWWWWWWWWWWWLWWwLk
+...kLwwwwwwwwwwwwwwwwwwwwwLk
+...kLLLLLLLLLLLLLLLLLLLLLLLk
+...kLwwwwwwwwwwwwwwwwwwwwwLk
+...kLwWWWWWWWWWWWWWWWWWWWwLk
+...kLwWWLLWWLLWWLLWWLLWWWwLk
+...kLwWLWWLLWWLLWWLLWWLWWwLk
+...kLwWWLLWWLLWWLLWWLLWWWwLk
+...kLwWWWWWWWWWWWWWWWWWWWwLk
+...kLwWWWWWLLLLLLLLLWWWWWwLk
+...kLwWWWWLWOWWWWWOWLWWWWwLk
+...kLwWWWLWWWWWWWWWWWLWWWwLk
+...kLwWWWLWWWLLLLLWWWLWWWwLk
+...kLwWWWLWWWWWWWWWWWLWWWwLk
+...kLwWWWWLWWWWWWWWWLWWWWwLk
+...kLwWWWWWLLLLLLLLLWWWWWwLk
+...kLwWWWWWWWWWWWWWWWWWWWwLk
+...kLwWWLLWWLLWWLLWWLLWWWwLk
+...kLwWLWWLLWWLLWWLLWWLWWwLk
+...kLwWWLLWWLLWWLLWWLLWWWwLk
+...kLwWWWWWWWWWWWWWWWWWWWwLk
+...kLwwwwwwwwwwwwwwwwwwwwwLk
+...kLLLLLLLLLLLLLLLLLLLLLLLk
+...kkkkkkkkkkkkkkkkkkkkkkkkk
+"""
+
+CARVED_PANEL_GROUND = """
+.....kkkkkkkkkkkkk
+.....kLLLLLLLLLLLk
+.....kLwWWLLWWWwLk
+.....kLwWLWWLWWwLk
+.....kLwWWLLWWWwLk
+.....kLwWLLLLWWwLk
+.....kLwWWLLWWWwLk
+.....kLwWLWWLWWwLk
+.....kLLLLLLLLLLLk
+.....kLwLWWWWLWwLk
+.....kLwWLWWLWWwLk
+.....kLwWWLLWWWwLk
+.....kLwWLWWLWWwLk
+.....kLwLWWWWLWwLk
+.....kLLLLLLLLLLLk
+.....kLwWLLLLWWwLk
+.....kLwLWOWOLWwLk
+.....kLwWLLLLWWwLk
+.....kLLLLLLLLLLLk
+.....kkkkkkkkkkkkk
+"""
+
+PEARL = """
+................
+................
+................
+................
+................
+......kkkk
+.....kJZJIk
+....kJZJJIik
+....kJJJJIik
+....kIJJIiik
+.....kiiiik
+......kkkk
+"""
+
+
+def _gem(mapping: dict[str, str]) -> str:
+    return "".join(mapping.get(ch, ch) for ch in GEM)
+
+
+JET = _gem({"v": "6", "B": "5", "b": "0"})
+GARNET = _gem({"v": "R", "B": "r", "b": "Y"})
+AMETHYST = _gem({"v": "V", "B": "U", "b": "u"})
+SAPPHIRE = _gem({"v": "v", "B": "B", "b": "b"})
+RUBY = _gem({"v": "p", "B": "R", "b": "r"})
+
+EXTRA = {
+    "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
+    "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
+    "long_bow": (LONG_BOW, ("diag", 12, 27), (1, 4)),
+    "sling": (SLING, ("same",), (1, 2)),
+    "medium_shield": (MEDIUM_SHIELD, ("own", MEDIUM_SHIELD_GROUND), (3, 3)),
+    "large_shield": (LARGE_SHIELD, ("own", LARGE_SHIELD_GROUND), (4, 3)),
+    "grapnel": (GRAPNEL, ("same",), (1, 2)),
+    "probing_pole": (PROBING_POLE, ("diag", 7, 28), (1, 5)),
+    "plank": (PLANK, ("diag", 8, 24), (1, 5)),
+    "block_and_tackle": (BLOCK_AND_TACKLE, ("same",), (2, 2)),
+    "hand_mirror": (HAND_MIRROR, ("same",)),
+    "flint_and_steel": (FLINT_AND_STEEL, ("same",)),
+    "caged_finch": (CAGED_FINCH, ("same",), (1, 2)),
+    "candle": (CANDLE, ("same",)),
+    "bedroll": (BEDROLL, ("own", BEDROLL_GROUND), (2, 2)),
+    "flask_of_spirits": (FLASK_OF_SPIRITS, ("same",)),
+    "smoke_pot": (SMOKE_POT, ("same",)),
+    "ghost_salt": (GHOST_SALT, ("same",)),
+    "vellum_and_ink": (VELLUM_AND_INK, ("same",)),
+    "burial_cloth": (BURIAL_CLOTH, ("own", BURIAL_CLOTH_GROUND), (2, 2)),
+    "incense_block": (INCENSE_BLOCK, ("same",)),
+    "carved_panel": (CARVED_PANEL, ("own", CARVED_PANEL_GROUND), (2, 4)),
+    "jet": (JET, ("same",)),
+    "garnet": (GARNET, ("same",)),
+    "pearl": (PEARL, ("same",)),
+    "amethyst": (AMETHYST, ("same",)),
+    "sapphire": (SAPPHIRE, ("same",)),
+    "ruby": (RUBY, ("same",)),
+}
