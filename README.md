@@ -69,6 +69,17 @@ Milestone 5, noise and behaviour:
 
 ![A forced door is heard](docs/m05-forced-door-is-heard.png)
 
+Milestone 6, tools and obstacles:
+
+- Long tasks (`task.rs`): work that takes many turns starts with one check, which sets how long it will really take, then runs by itself until it is done, the looter is spent, or something comes. Work done stays on the thing worked at, so a capstone half broken today is half broken tomorrow
+- Obstacles and their answers: a capstone (pickaxe, loud; or crowbar, quieter and harder), a bricked wall (pickaxe), rubble (shovel or pickaxe), a buried entrance (shovel, most of a day), a portcullis and a sarcophagus lid (bare hands, better with a crowbar), a shaft (rope). Without the tool there is no way in. A mace will do for a pickaxe, badly, and suffers for it
+- A rope stays where it is tied, is climbed both ways, costs twice the time and effort with a full pack, and can be taken up again
+- Mounds are found in five states: open, sealed, buried, plundered, and collapsed into a hole. Three of the new ones keep a vault shut behind bricks, rubble or a grate
+- Pace: careful (+2, twice as long) or hasty (-2, half as long) for anything attempted outside a fight. Working in the dark is -3. Resting is its own act
+- Each tool has its own noise: the shovel 3, the crowbar 5, a lifted portcullis 8, the pickaxe 10
+
+![Breaking a capstone](docs/m06-breaking-the-capstone.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -98,7 +109,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, or `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, or `--scenario=rope` for a thief lowered into a collapsed one. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -106,7 +117,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 | Input | Action |
 | --- | --- |
-| Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move; into a creature, strike it |
+| Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move; into a creature, strike it; into an obstacle, set to work on it |
 | Shift + move | Step back from an enemy without giving it a free strike |
 | Tab | Mark the next creature in view |
 | F | Strike the marked creature, or shoot it with a bow in hand |
@@ -118,6 +129,9 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | S | Sneak: moves become careful steps, slower and quieter |
 | E | Search around you (5 turns) |
 | Q | Stand and listen (3 turns) |
+| R | Rest until rested or disturbed |
+| V | Pace: usual, careful, hasty |
+| Any key | Stop long work or rest |
 | L | Light a torch or lamp, or put it out |
 | Left click | Open/close or examine what is under the cursor; strike a creature |
 | Right click | Menu of everything you can do there |
@@ -127,7 +141,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour. Next: 6, tools and obstacles.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles. Next: 7, items and containers.
 
 ## License
 

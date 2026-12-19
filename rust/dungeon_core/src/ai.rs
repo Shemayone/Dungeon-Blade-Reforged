@@ -240,13 +240,22 @@ impl World {
         let Some(cell) = self.levels[level].cell(x, y) else {
             return Passage::Wall;
         };
-        if !cell.tile.is_walkable() {
+        let shut = |kinds: &[StructureKind]| {
+            cell.structures.iter().any(|s| {
+                let st = self.structure(*s);
+                st.blocks_movement() && kinds.contains(&st.kind)
+            })
+        };
+        if !cell.tile.is_walkable() || shut(&[StructureKind::BrickedWall]) {
             Passage::Wall
-        } else if cell
-            .structures
-            .iter()
-            .any(|s| self.structure(*s).blocks_movement())
-        {
+        } else if shut(&[
+            StructureKind::Door,
+            StructureKind::Capstone,
+            StructureKind::BuriedEntrance,
+            StructureKind::Rubble,
+        ]) {
+            // A grate and a hole let sound through as if they were not
+            // there.
             Passage::Door
         } else {
             Passage::Open
@@ -1037,7 +1046,13 @@ mod tests {
         )));
         // It heard that, and it is on its way to the chest.
         assert_ne!(state(&w, shambler), State::Idle);
-        assert_eq!(w.actor(shambler).mind.last_known, Some(at(2, 2)));
+        // (By the end of ten turns of hammering it may already have seen
+        // who is doing it.)
+        assert!(w
+            .actor(shambler)
+            .mind
+            .last_known
+            .is_some_and(|p| p.distance(at(2, 2)) <= 1));
         let mut came = false;
         for _ in 0..30 {
             w.perform(Action::Wait);
@@ -1252,7 +1267,13 @@ mod tests {
         assert_eq!(state(&w, near), State::Dormant);
         assert_eq!(w.actor_name(near), "heap of bones");
         let tomb = w.levels[1].cell(2, 2).unwrap().structures[0];
-        let events = w.interact(InteractionTarget::Structure(tomb), Interaction::Open);
+        // Prying the lid off is twenty turns or so of work, and the dead
+        // lie still through all of it. They stand when it comes away.
+        let mut events = w.interact(InteractionTarget::Structure(tomb), Interaction::Open);
+        while w.task().is_some() {
+            assert_eq!(state(&w, near), State::Dormant);
+            events.extend(w.perform(Action::Continue));
+        }
         assert!(events.contains(&Event::Spotted(near)));
         assert_eq!(state(&w, near), State::Hunting);
         // The one across the room is out of reach of the disturbance, but

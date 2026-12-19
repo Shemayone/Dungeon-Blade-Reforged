@@ -98,7 +98,8 @@ impl World {
     pub(crate) fn player_search(&mut self, events: &mut Vec<Event>) -> u32 {
         let here = self.player().pos;
         let character = self.player().character.clone();
-        let modifiers = self.detection_modifiers();
+        let mut modifiers = self.detection_modifiers();
+        modifiers.extend(self.pace_modifier());
         let result = check::check(
             &mut self.play_rng,
             &character,
@@ -143,7 +144,7 @@ impl World {
                 "You go over the floor and the walls around you and find nothing.".into(),
             ));
         }
-        cost::SEARCH
+        self.paced(cost::SEARCH)
     }
 
     /// Three turns keeping still. What moves nearby is heard by its
@@ -151,7 +152,8 @@ impl World {
     pub(crate) fn player_listen(&mut self, events: &mut Vec<Event>) -> u32 {
         let here = self.player().pos;
         let character = self.player().character.clone();
-        let modifiers = self.detection_modifiers();
+        let mut modifiers = self.detection_modifiers();
+        modifiers.extend(self.pace_modifier());
         let result = check::check(
             &mut self.play_rng,
             &character,
@@ -202,7 +204,7 @@ impl World {
             ));
         }
         events.extend(heard.into_iter().map(Event::Heard));
-        cost::LISTEN
+        self.paced(cost::LISTEN)
     }
 
     fn break_modifiers(&self) -> Vec<Modifier> {
@@ -210,6 +212,7 @@ impl World {
         if self.wielded().1.two_handed {
             modifiers.push(Modifier::new("two-handed weapon", 2));
         }
+        modifiers.extend(self.pace_modifier());
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             modifiers.push(Modifier::new("wounds", -hurt));
@@ -222,13 +225,13 @@ impl World {
         check::chance(
             &self.player().character,
             Skill::Might,
-            Difficulty::Standard,
+            Difficulty::Easy,
             &self.break_modifiers(),
         )
     }
 
     /// Smashes a shut chest open with an axe or something heavy: Might
-    /// at Standard, three turns and a point of stamina a try, and heard
+    /// at Easy, ten turns and two points of stamina a try, and heard
     /// a long way off.
     pub(crate) fn break_open(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
         let st = self.structure(id);
@@ -263,10 +266,11 @@ impl World {
             &mut self.play_rng,
             &character,
             Skill::Might,
-            Difficulty::Standard,
+            Difficulty::Easy,
             modifiers,
         );
-        self.player_mut().stamina -= 1;
+        let player = self.player_mut();
+        player.stamina = (player.stamina - 2).max(0);
         let (success, fumble) = (result.success, result.fumble);
         events.push(Event::Check(result));
         self.make_noise(
@@ -298,7 +302,7 @@ impl World {
                 ));
             }
         }
-        cost::BREAK
+        self.paced(cost::BREAK)
     }
 }
 
@@ -456,10 +460,10 @@ mod tests {
             assert!(tries < 10);
             let turn = w.turn();
             let events = w.interact(target, Interaction::Break);
-            assert_eq!(w.turn() - turn, 3);
+            assert_eq!(w.turn() - turn, 10);
             assert!(events.iter().any(|e| matches!(e, Event::Check(_))));
-            // Loudness 7: that is +0.03 alarm for each of the three turns.
-            assert_eq!(w.alarm_x100[1], 9 * tries);
+            // Loudness 7: that is +0.03 alarm for each of the ten turns.
+            assert_eq!(w.alarm_x100[1], 30 * tries);
         }
         assert!(w.structure(chest).broken);
         // It will not shut again.

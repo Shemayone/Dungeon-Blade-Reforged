@@ -131,6 +131,34 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.16, 0.36, 0.68, 0.33), rgb(170, 168, 160));
             c.draw_rect(part(at, s, 0.46, 0.4, 0.08, 0.25), rgb(110, 108, 104));
         }
+        StructureKind::Capstone | StructureKind::BrickedWall | StructureKind::Rubble => {
+            if !open {
+                c.draw_rect(part(at, s, 0.05, 0.1, 0.9, 0.85), rgb(120, 116, 108));
+                c.draw_rect(part(at, s, 0.15, 0.2, 0.7, 0.2), rgb(150, 146, 138));
+                c.draw_rect(part(at, s, 0.15, 0.55, 0.7, 0.2), rgb(96, 92, 86));
+            }
+        }
+        StructureKind::BuriedEntrance => {
+            if !open {
+                c.draw_rect(part(at, s, 0.05, 0.3, 0.9, 0.65), rgb(96, 72, 44));
+                c.draw_rect(part(at, s, 0.2, 0.2, 0.6, 0.2), rgb(84, 110, 54));
+            }
+        }
+        StructureKind::Portcullis => {
+            let iron = rgb(70, 72, 78);
+            let top = if open { 0.2 } else { 0.95 };
+            for n in 0..5 {
+                c.draw_rect(part(at, s, 0.1 + n as f32 * 0.19, 0.0, 0.06, top), iron);
+            }
+            c.draw_rect(part(at, s, 0.05, 0.0, 0.9, 0.08), iron);
+        }
+        StructureKind::Shaft => {
+            c.draw_rect(part(at, s, 0.15, 0.15, 0.7, 0.7), rgb(8, 8, 10));
+            if st.rope.is_some() {
+                c.draw_rect(part(at, s, 0.47, 0.0, 0.06, 0.6), rgb(190, 160, 110));
+            }
+        }
+        StructureKind::ShaftFoot => {}
         StructureKind::Door => {
             let wood = rgb(120, 74, 36);
             if open {

@@ -79,6 +79,15 @@ pub enum Sound {
     ShamblerDrag,
     ShamblerGroan,
     Bandage,
+    PickStrike,
+    ShovelDig,
+    CrowbarPry,
+    GateLift,
+    CapstoneCrack,
+    WallBreak,
+    RubbleFall,
+    RopeDrop,
+    RopeClimb,
 }
 
 impl Sound {
@@ -106,6 +115,12 @@ impl Sound {
             Self::BoneCollapse => "a clatter of bones",
             Self::ShamblerDrag => "slow, dragging steps",
             Self::ShamblerGroan => "a wet groan",
+            Self::PickStrike => "iron ringing on stone",
+            Self::ShovelDig => "digging",
+            Self::CrowbarPry => "iron scraping on stone",
+            Self::GateLift => "iron shrieking in its grooves",
+            Self::CapstoneCrack | Self::WallBreak | Self::RubbleFall => "stone falling",
+            Self::RopeDrop | Self::RopeClimb => "a rope creaking",
         }
     }
 }

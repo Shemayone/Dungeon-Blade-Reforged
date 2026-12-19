@@ -15,6 +15,7 @@ use crate::geom::{Dir8, GridPos};
 use crate::noise::{loud, Sound};
 use crate::rules::Skill;
 use crate::schedule;
+use crate::task::{Job, Pace};
 use crate::world::{Event, Interaction, InteractionTarget, World};
 
 /// Where a dragged item is put down.
@@ -50,6 +51,14 @@ pub enum Action {
     Search,
     /// Three turns keeping still to hear what moves nearby.
     Listen,
+    /// One more turn of the long job in hand.
+    Continue,
+    /// Lay the job down.
+    Stop,
+    /// Sit and rest until rested or disturbed.
+    Rest,
+    /// Choose to go about things carefully, as usual, or in a hurry.
+    SetPace(Pace),
 }
 
 /// Costs in hundredths of a turn.
@@ -77,7 +86,7 @@ pub mod cost {
     pub const SEARCH: u32 = 500;
     pub const LISTEN: u32 = 300;
     /// Breaking a chest open, per attempt.
-    pub const BREAK: u32 = 300;
+    pub const BREAK: u32 = 1000;
 }
 
 /// How a step is taken.
@@ -97,6 +106,12 @@ impl World {
             return events;
         }
         self.loudest = 0;
+        self.resting = false;
+        self.toiling = false;
+        // Anything but carrying on lays the work down.
+        if !matches!(action, Action::Continue | Action::Stop | Action::SetPace(_)) {
+            self.task = None;
+        }
         if action != Action::Push {
             self.pending = None;
             let reach = self.wielded().1.reach;
@@ -108,17 +123,20 @@ impl World {
         let spent = self.resolve(action, &mut events);
         if spent > 0 {
             // Keeping still or creeping is quiet; anything else is not.
-            self.quiet = matches!(action, Action::Sneak(_) | Action::Wait | Action::Listen);
+            self.quiet =
+                matches!(action, Action::Sneak(_) | Action::Wait | Action::Listen) || self.resting;
         }
         if spent > 0 && self.over.is_none() {
             // Standing still rests; anything else recovers at a walk. The
             // dying and the bleeding get nothing back.
-            let resting = action == Action::Wait;
+            let resting = action == Action::Wait || self.resting;
             let health = &self.player().health;
-            if !health.is_down() && !health.is_bleeding() {
+            // Toil gives nothing back.
+            if !health.is_down() && !health.is_bleeding() && !self.toiling {
                 self.player_mut().recover(spent.div_ceil(100), resting);
             }
             self.pass_time(spent, &mut events);
+            self.interrupt_task(&mut events);
         }
         self.refresh_sight();
         events
@@ -156,6 +174,10 @@ impl World {
             Action::Treat => self.player_treat(events),
             Action::Push => self.push_roll(events),
             Action::Wait => cost::WAIT,
+            Action::Continue => self.continue_task(events),
+            Action::Stop => self.stop_task(events),
+            Action::Rest => self.start_rest(events),
+            Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
                 self.player_interact(target, interaction, events)
             }
@@ -202,6 +224,23 @@ impl World {
                         .copied()
                         .find(|s| self.structure(*s).blocks_movement())
                 });
+            if let Some(door) = door.filter(|d| self.structure(*d).kind != StructureKind::Door) {
+                // Walking into what is in the way sets about it, with
+                // the first tool that answers; or says what would.
+                let st = self.structure(door);
+                if st.kind == StructureKind::Shaft {
+                    if st.rope.is_some() {
+                        return self.climb(door, events);
+                    }
+                    if self.best_tool(crate::entity::ItemKind::Rope).is_some() {
+                        return self.tie_rope(door, events);
+                    }
+                } else if let Some(job) = self.jobs_for(door).first().copied() {
+                    return self.start_task(door, job, events);
+                }
+                events.push(Event::Message(self.obstacle_hint(door)));
+                return cost::FREE;
+            }
             if let Some(door) = door {
                 let how = if self.structure(door).stuck == Stuck::Known {
                     Interaction::Force
@@ -309,6 +348,19 @@ impl World {
                 events.push(Event::Message(self.actor(a).kind.description().to_string()));
                 cost::FREE
             }
+            (InteractionTarget::Structure(s), Interaction::Open)
+                if self.structure(s).kind == StructureKind::Sarcophagus
+                    && self.structure(s).state == OpenState::Closed =>
+            {
+                // A stone lid is not lifted, it is worked off.
+                self.start_task(s, Job::PryLid, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::Work(job)) => {
+                self.start_task(s, job, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::TieRope) => self.tie_rope(s, events),
+            (InteractionTarget::Structure(s), Interaction::Untie) => self.untie_rope(s, events),
+            (InteractionTarget::Structure(s), Interaction::Climb) => self.climb(s, events),
             (InteractionTarget::Structure(s), Interaction::Open | Interaction::Close) => {
                 let was = self.structure(s).state;
                 let (new, done) = self.set_open(s, interaction);
@@ -466,9 +518,9 @@ impl World {
             )));
             // A critical has it open in half the time.
             if result.critical {
-                cost::FORCE_DOOR / 2
+                self.paced(cost::FORCE_DOOR) / 2
             } else {
-                cost::FORCE_DOOR
+                self.paced(cost::FORCE_DOOR)
             }
         } else {
             st.stuck = Stuck::Known;
@@ -485,7 +537,7 @@ impl World {
                     result: result.clone(),
                 });
             }
-            cost::FORCE_DOOR
+            self.paced(cost::FORCE_DOOR)
         }
     }
 

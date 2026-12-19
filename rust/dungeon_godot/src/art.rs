@@ -214,11 +214,58 @@ impl Art {
         highlight: bool,
         at: Vector2,
     ) -> bool {
+        // Work shows on the thing worked at: untouched, begun, well on.
+        let begun = st.work_done > 0;
+        let half = st.progress().is_some_and(|p| p >= 0.5);
+        let opened = st.state == OpenState::Open;
+        let staged = |path: &str, state: u32| -> (String, u32) { (path.to_string(), state) };
         let (name, has_open_frames) = match st.kind {
             StructureKind::Statue => ("spr_statue", false),
             StructureKind::Chest => ("spr_chest", true),
+            StructureKind::Sarcophagus if opened => {
+                return self.blit_sheet(
+                    c,
+                    "structures/sarcophagus_open",
+                    highlight as u32,
+                    at,
+                    false,
+                );
+            }
             StructureKind::Sarcophagus => ("spr_sarcophagus", false),
             StructureKind::Door => ("spr_door", true),
+            other => {
+                let (path, state) = match other {
+                    StructureKind::Capstone => {
+                        staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
+                    }
+                    StructureKind::BuriedEntrance => staged(
+                        "obstacles/buried_entrance",
+                        if opened { 2 } else { half as u32 },
+                    ),
+                    StructureKind::BrickedWall => staged(
+                        "obstacles/bricked_wall",
+                        if opened {
+                            3
+                        } else if half {
+                            2
+                        } else {
+                            begun as u32
+                        },
+                    ),
+                    StructureKind::Rubble => {
+                        staged("obstacles/rubble", if opened { 2 } else { half as u32 })
+                    }
+                    StructureKind::Portcullis => staged(
+                        "obstacles/portcullis",
+                        if opened { 2 } else { begun as u32 },
+                    ),
+                    StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
+                    // The foot of a shaft is bare floor; a rope hanging
+                    // into it is drawn by the caller, who knows of it.
+                    _ => return true,
+                };
+                return self.blit_sheet(c, &path, state * 2 + highlight as u32, at, false);
+            }
         };
         let open = has_open_frames && st.state == OpenState::Open;
         self.blit(
@@ -227,6 +274,18 @@ impl Art {
             open as u32 * 2 + highlight as u32,
             Self::cell_rect(at),
         )
+    }
+
+    /// The rope hanging down to the foot of a shaft.
+    pub fn rope_from_above(&self, c: &mut Gd<CanvasItem>, highlight: bool, at: Vector2) -> bool {
+        self.blit_sheet(c, "obstacles/rope_up", highlight as u32, at, false)
+    }
+
+    /// The way into a mound as it is found: 0 open, 1 sealed, 2 buried,
+    /// 3 plundered, 4 collapsed, 5 dug out.
+    pub fn mound_entrance(&self, c: &mut Gd<CanvasItem>, look: u32, at: Vector2) -> bool {
+        self.blit(c, "spr_grass_new", 0, Self::cell_rect(at));
+        self.blit_sheet(c, "surface/mound_entrance", look, at, false)
     }
 
     pub fn ground_item(

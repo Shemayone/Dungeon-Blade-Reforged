@@ -6,7 +6,9 @@ extends Node
 ## (under `xvfb-run -a` on a machine without a display).
 ## Add `--scenario=death` for the second script: a mage walks into the
 ## largest barrow and does not come out. `--scenario=quiet` sends a thief
-## to the same barrow on soft feet and without a light.
+## to the same barrow on soft feet and without a light. `--scenario=tools`
+## has a gravedigger break into a sealed mound, and `--scenario=rope` lowers
+## a thief into one whose stair has fallen in.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -26,6 +28,10 @@ func _ready() -> void:
 		await _run_death()
 	elif scenario == "quiet":
 		await _run_quiet()
+	elif scenario == "tools":
+		await _run_tools()
+	elif scenario == "rope":
+		await _run_rope()
 	else:
 		await _run()
 	get_tree().quit(0)
@@ -49,6 +55,13 @@ func _shot(name: String) -> void:
 	# Let the camera settle before grabbing the frame.
 	for i in 40:
 		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var path := out_dir.path_join(name + ".png")
+	get_viewport().get_texture().get_image().save_png(path)
+	print("saved ", path)
+
+func _snap(name: String) -> void:
+	# A frame as it is now, for things caught in the middle.
 	await RenderingServer.frame_post_draw
 	var path := out_dir.path_join(name + ".png")
 	get_viewport().get_texture().get_image().save_png(path)
@@ -140,3 +153,37 @@ func _run_quiet() -> void:
 	await _shot("32_light")
 	await _key(KEY_E)
 	await _shot("33_seen")
+
+func _run_tools() -> void:
+	# A gravedigger, pickaxe in hand, to the sealed mound east of the start.
+	await _keys(KEY_DOWN, 7)
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 9)
+	await _keys(KEY_RIGHT, 20)
+	await _key(KEY_UP)
+	await _shot("40_sealed_mound")
+	# Walking into the capstone sets to it. The work runs by itself.
+	await _key(KEY_UP)
+	for i in 4:
+		await get_tree().process_frame
+	await _snap("41_breaking_the_capstone")
+	await _shot("42_capstone_broken")
+	await _key(KEY_UP)
+	await _key(KEY_L)
+	await _shot("43_inside_the_sealed_mound")
+	# Worn out by it: sit and rest, taking care over what comes next.
+	await _key(KEY_V)
+	await _key(KEY_R)
+	await _shot("44_rested")
+
+func _run_rope() -> void:
+	# A thief, who carries a rope, to the mound whose stair has fallen in.
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 11)
+	await _keys(KEY_RIGHT, 58)
+	await _shot("50_collapsed_mound")
+	await _key(KEY_UP)
+	await _shot("51_rope_tied")
+	await _key(KEY_UP)
+	await _key(KEY_L)
+	await _shot("52_down_the_shaft")
