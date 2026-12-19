@@ -1104,7 +1104,8 @@ impl World {
                 }
                 // The light is carried two tiles behind; the rest keep
                 // as close without treading on heels.
-                if here.distance(player) > 2 {
+                let keep = if trade == Trade::Torchbearer { 2 } else { 1 };
+                if here.distance(player) > keep {
                     self.step_toward(id, player, events).unwrap_or(cost::WAIT)
                 } else {
                     cost::WAIT
@@ -2031,6 +2032,24 @@ mod tests {
         let far = w.actor(id).pos.distance(w.player().pos);
         assert_eq!(far, 2, "behind, not on the looter's heels");
         assert!(w.sight().brightness(w.player().pos) > 0);
+    }
+
+    #[test]
+    fn a_porter_follows_at_the_elbow_so_the_pack_is_in_reach() {
+        let mut w = hall();
+        let (h, id) = take_on(&mut w, Trade::Porter);
+        let here = w.player().pos;
+        w.actors[id.0 as usize].pos = here.offset(4, 0);
+        for _ in 0..6 {
+            w.perform(Action::Wait);
+        }
+        assert_eq!(w.actor(id).pos.distance(here), 1);
+        let row = w
+            .order_rows()
+            .into_iter()
+            .find(|r| r.hand == h as u8 && r.order == Order::Carry)
+            .expect("a porter carries");
+        assert!(row.live, "{}", row.note);
     }
 
     #[test]
