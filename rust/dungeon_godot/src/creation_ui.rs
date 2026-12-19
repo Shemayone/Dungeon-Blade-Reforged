@@ -6,33 +6,18 @@ use dungeon_core::rng::Rng;
 use dungeon_core::rules::{CREATION_MAX_RATING, CREATION_POINTS, MIN_RATING};
 use dungeon_core::{names, Attribute, Background, Character, ItemKind, Skill};
 use godot::classes::{
-    CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
-    LineEdit,
+    Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion, LineEdit,
 };
 use godot::global::MouseButton;
 use godot::prelude::*;
 
+use crate::front::*;
 use crate::game::Game;
 
-const LIST_X: f32 = 32.0;
-const LIST_Y: f32 = 104.0;
-const LIST_W: f32 = 236.0;
-const ROW_H: f32 = 32.0;
-const SHEET_X: f32 = 300.0;
-const SHEET_Y: f32 = 104.0;
-const BLOCK_W: f32 = 286.0;
-const BLOCK_H: f32 = 164.0;
-const LINE_H: f32 = 30.0;
-const SIDE_X: f32 = 880.0;
-const SIDE_W: f32 = 368.0;
-const BUTTON: f32 = 22.0;
-
-const INK: Color = Color::from_rgba(0.89, 0.86, 0.8, 1.0);
-const FAINT: Color = Color::from_rgba(0.62, 0.58, 0.52, 1.0);
-const GOLD: Color = Color::from_rgba(0.81, 0.67, 0.35, 1.0);
-const PANEL: Color = Color::from_rgba(0.16, 0.12, 0.12, 1.0);
-const RAISED: Color = Color::from_rgba(0.26, 0.19, 0.18, 1.0);
-const DULL: Color = Color::from_rgba(0.2, 0.17, 0.17, 1.0);
+const BACK: Rect2 = rect(32., 640., 168., 48.);
+const BEGIN: Rect2 = rect(942., 637., 306., 54.);
+const RESET: Rect2 = rect(1158., 21., 90., 36.);
+const REROLL: Rect2 = rect(1160., 117., 88., 38.);
 
 /// Something on the screen that can be clicked or pointed at.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,7 +27,10 @@ enum Hit {
     Skill(Skill, i8),
     /// The name of a skill, for its description.
     SkillName(Skill),
+    Derived(usize),
     NewName,
+    Back,
+    Reset,
     Begin,
 }
 
@@ -54,9 +42,12 @@ pub struct CreationUi {
     character: Character,
     background: Option<Background>,
     name_edit: Option<Gd<LineEdit>>,
+    preview: Option<Gd<godot::classes::Sprite2D>>,
+    elapsed: f64,
     rng: Rng,
     hover: Option<Hit>,
-    /// Begin was asked for with points still to spend: the next asks no more.
+    replaces: bool,
+    /// Confirm before losing points or replacing a living looter.
     warned: bool,
     art: crate::art::Art,
 }
@@ -70,319 +61,96 @@ impl IControl for CreationUi {
             character: Background::ALL[0].character(),
             background: Some(Background::ALL[0]),
             name_edit: None,
+            preview: None,
+            elapsed: 0.,
             rng: Rng::new(1),
             hover: None,
             warned: false,
+            replaces: false,
             art: crate::art::Art::default(),
         }
     }
 
     fn ready(&mut self) {
         self.art = crate::art::Art::load();
+        // Keep the 2x field preview on whole pixels.
+        let mut preview = godot::classes::Sprite2D::new_alloc();
+        preview.set_position(Vector2::new(1190., 248.));
+        preview.set_scale(Vector2::splat(2.));
+        preview.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        preview.set_hframes(6);
+        self.base_mut().add_child(&preview);
+        self.preview = Some(preview);
+
         let mut edit = LineEdit::new_alloc();
-        edit.set_position(Vector2::new(SIDE_X, 112.0));
-        edit.set_size(Vector2::new(SIDE_W - 110.0, 34.0));
+        edit.set_position(Vector2::new(942., 117.));
+        edit.set_size(Vector2::new(210., 38.));
+        edit.set_placeholder("Nameless");
         edit.set_max_length(28);
+        edit.set_select_all_on_focus(true);
+        edit.add_theme_color_override("font_color", LIGHT);
+        edit.add_theme_color_override("caret_color", GOLD);
+        for (state, col) in [("normal", LINE), ("focus", GOLD)] {
+            let mut style = godot::classes::StyleBoxFlat::new_gd();
+            style.set_bg_color(PANEL);
+            style.set_border_color(col);
+            style.set_border_width_all(1);
+            style.set_content_margin_all(7.);
+            edit.add_theme_stylebox_override(state, &style);
+        }
         self.base_mut().add_child(&edit);
         self.name_edit = Some(edit);
     }
 
+    fn process(&mut self, delta: f64) {
+        if self.base().is_visible() {
+            self.elapsed = (self.elapsed + delta) % 1.;
+            if let Some(preview) = &mut self.preview {
+                preview.set_frame((self.elapsed * 6.) as i32);
+            }
+        }
+    }
+
     fn draw(&mut self) {
-        let mut c = self.to_gd().upcast::<CanvasItem>();
-        let font = self.base().get_theme_default_font();
-        let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
-            if let Some(font) = &font {
-                c.draw_string_ex(font, at, s)
-                    .font_size(size)
-                    .modulate(col)
-                    .done();
-            }
-        };
-        let size = self.base().get_size();
-        c.draw_rect(
-            Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba(0.07, 0.055, 0.06, 1.0),
-        );
-        text(&mut c, Vector2::new(LIST_X, 50.0), "A new looter", 30, GOLD);
-        text(
-            &mut c,
-            Vector2::new(LIST_X, 78.0),
-            "Choose a background, or spend the points yourself. Nothing is locked: any looter may learn any skill later.",
-            15,
-            FAINT,
-        );
-
-        let hits = self.layout();
-        let hover = self.hover;
-        let button = |c: &mut Gd<CanvasItem>, rect: Rect2, label: &str, live: bool, hot: bool| {
-            c.draw_rect(
-                rect,
-                if hot && live {
-                    GOLD
-                } else if live {
-                    RAISED
-                } else {
-                    DULL
-                },
-            );
-            c.draw_rect_ex(rect, if live { GOLD } else { FAINT })
-                .filled(false)
-                .width(1.0)
-                .done();
-            let col = if hot && live {
-                PANEL
-            } else if live {
-                INK
-            } else {
-                FAINT
-            };
-            let w = label.len() as f32 * 8.0;
-            text(
-                c,
-                rect.position + Vector2::new((rect.size.x - w) / 2.0, rect.size.y / 2.0 + 6.0),
-                label,
-                16,
-                col,
-            );
-        };
-
-        // Backgrounds.
-        text(
-            &mut c,
-            Vector2::new(LIST_X, LIST_Y - 8.0),
-            "Background",
-            14,
-            FAINT,
-        );
-        for (rect, hit) in &hits {
-            let Hit::Background(b) = hit else { continue };
-            let chosen = *b == self.background;
-            let hot = hover == Some(*hit);
-            c.draw_rect(
-                *rect,
-                if chosen {
-                    GOLD
-                } else if hot {
-                    RAISED
-                } else {
-                    PANEL
-                },
-            );
-            let label = b.map_or("Blank slate", |b| b.name());
-            text(
-                &mut c,
-                rect.position + Vector2::new(12.0, 22.0),
-                label,
-                17,
-                if chosen { PANEL } else { INK },
-            );
-        }
-        let mut y = LIST_Y + 9.0 * (ROW_H + 2.0) + 24.0;
-        let blurb = match self.background {
-            Some(b) => b.description(),
-            None => "No trade, no past worth telling. Every point is yours to place, and you leave camp with only the common kit.",
-        };
-        for line in wrap(blurb, 30) {
-            text(&mut c, Vector2::new(LIST_X, y), &line, 14, INK);
-            y += 19.0;
-        }
-        if let Some(b) = self.background {
-            y += 8.0;
-            text(&mut c, Vector2::new(LIST_X, y), "Known for", 13, FAINT);
-            for s in b.strong_skills() {
-                y += 19.0;
-                text(&mut c, Vector2::new(LIST_X + 10.0, y), s.name(), 14, GOLD);
-            }
-        }
-
-        // Ratings.
-        for (i, a) in Attribute::ALL.into_iter().enumerate() {
-            let origin = block_origin(i);
-            c.draw_rect(
-                Rect2::new(origin, Vector2::new(BLOCK_W - 12.0, BLOCK_H - 12.0)),
-                PANEL,
-            );
-            let rating = self.character.attribute(a);
-            text(
-                &mut c,
-                origin + Vector2::new(10.0, 26.0),
-                a.name(),
-                19,
-                GOLD,
-            );
-            pips(&mut c, origin + Vector2::new(134.0, 14.0), rating, GOLD);
-            for (n, s) in a.skills().into_iter().enumerate() {
-                let at = origin + Vector2::new(10.0, 44.0 + (n as f32 + 1.0) * LINE_H - 8.0);
-                let hot = hover == Some(Hit::SkillName(s));
-                text(&mut c, at, s.name(), 16, if hot { GOLD } else { INK });
-                pips(
-                    &mut c,
-                    Vector2::new(origin.x + 134.0, at.y - 12.0),
-                    self.character.skill(s),
-                    INK,
-                );
-            }
-        }
-        for (rect, hit) in &hits {
-            let (label, live) = match hit {
-                Hit::Attribute(a, d) => (*d, self.can_change_attribute(*a, *d)),
-                Hit::Skill(s, d) => (*d, self.can_change_skill(*s, *d)),
-                _ => continue,
-            };
-            button(
-                &mut c,
-                *rect,
-                if label > 0 { "+" } else { "-" },
-                live,
-                hover == Some(*hit),
-            );
-        }
-
-        // Name, points, derived values, kit.
-        // The face of the chosen background, beside the points.
-        if let Some(b) = self.background {
-            let frame = Rect2::new(
-                Vector2::new(SIDE_X + SIDE_W - 84.0, 160.0),
-                Vector2::splat(84.0),
-            );
-            let face = Rect2::new(frame.position + Vector2::splat(2.0), Vector2::splat(80.0));
-            if self
-                .art
-                .portrait(&mut c, &crate::art::background_slug(b), face)
-            {
-                c.draw_rect_ex(frame, GOLD).filled(false).width(1.0).done();
-            }
-        }
-        text(&mut c, Vector2::new(SIDE_X, 100.0), "Name", 14, FAINT);
+        let mut p = Page::new(self.to_gd().upcast());
+        p.window(PAGE);
+        p.heading(32., 51., "A new looter", 34);
+        p.rule(305., 40., 595.);
         let left = CREATION_POINTS - self.character.points_spent();
-        text(
-            &mut c,
-            Vector2::new(SIDE_X, 190.0),
-            "Points left",
+        p.center(
+            rect(925., 19., 230., 42.),
+            &format!("{left} points left"),
+            21,
+            LIGHT,
+        );
+        p.heading(32., 99., "Background", 21);
+        p.heading(366., 99., "Attributes & skills", 21);
+        p.heading(942., 99., "Name", 21);
+        p.text(
+            613.,
+            98.,
+            &format!("{CREATION_POINTS} points. Lower a rating to refund points."),
             14,
             FAINT,
         );
-        text(
-            &mut c,
-            Vector2::new(SIDE_X, 226.0),
-            &format!("{left} of {CREATION_POINTS}"),
-            30,
-            if left == 0 { INK } else { GOLD },
-        );
-        let ch = &self.character;
-        let derived = [
-            ("Stamina pool", ch.stamina_pool(), "blows, digging, running"),
-            (
-                "Carry limit",
-                ch.carry_limit(),
-                "stones before it slows you",
-            ),
-            (
-                "Wound threshold",
-                ch.wound_threshold(),
-                "damage for a serious wound",
-            ),
-            ("Initiative", ch.initiative(), "who acts first in a fight"),
-            ("Nerve", ch.nerve(), "dread held before panic"),
-        ];
-        let mut y = 268.0;
-        for (name, value, note) in derived {
-            text(&mut c, Vector2::new(SIDE_X, y), name, 16, INK);
-            text(
-                &mut c,
-                Vector2::new(SIDE_X + 140.0, y),
-                &value.to_string(),
-                16,
-                GOLD,
-            );
-            text(&mut c, Vector2::new(SIDE_X + 176.0, y), note, 13, FAINT);
-            y += 24.0;
-        }
-        y += 14.0;
-        text(&mut c, Vector2::new(SIDE_X, y), "Starting kit", 14, FAINT);
-        for line in wrap(&self.kit_text(), 46) {
-            y += 20.0;
-            text(&mut c, Vector2::new(SIDE_X, y), &line, 14, INK);
-        }
-        // The same stuck door for everyone, so the odds can be compared.
-        y += 34.0;
-        text(
-            &mut c,
-            Vector2::new(SIDE_X, y),
-            "Forcing a stuck door (Might, Standard 10)",
-            14,
-            FAINT,
-        );
-        y += 22.0;
-        text(
-            &mut c,
-            Vector2::new(SIDE_X, y),
-            &format!("{}% a try", self.door_odds()),
-            18,
-            GOLD,
-        );
+        self.backgrounds(&mut p);
+        self.ratings(&mut p);
+        self.summary(&mut p);
 
-        if self.warned && left > 0 {
-            let points = if left == 1 { "point is" } else { "points are" };
-            for (n, line) in [
-                format!("{left} {points} not spent, and will be lost"),
-                "once you set out. Begin again to go anyway.".to_string(),
-            ]
-            .iter()
-            .enumerate()
-            {
-                text(
-                    &mut c,
-                    Vector2::new(SIDE_X, 606.0 + 18.0 * n as f32),
-                    line,
-                    14,
-                    GOLD,
-                );
-            }
-        }
-
-        for (rect, hit) in &hits {
-            match hit {
-                Hit::NewName => button(&mut c, *rect, "Another", true, hover == Some(*hit)),
-                Hit::Begin => button(&mut c, *rect, "Begin  (Enter)", true, hover == Some(*hit)),
-                _ => {}
-            }
-        }
-
-        // What the pointed-at skill is for.
-        if let Some(Hit::SkillName(s) | Hit::Skill(s, _)) = hover {
-            let cost = self
-                .character
-                .skill_raise_cost(s)
-                .map_or(String::new(), |c| format!("  Next step: {c} points."));
-            text(
-                &mut c,
-                Vector2::new(SHEET_X, SHEET_Y + 3.0 * BLOCK_H + 22.0),
-                &format!("{}: {}{cost}", s.name(), s.purpose()),
-                14,
-                INK,
-            );
-        } else if let Some(Hit::Attribute(a, _)) = hover {
-            let cost = self
-                .character
-                .attribute_raise_cost(a)
-                .map_or(String::new(), |c| format!("Next step: {c} points. "));
-            text(
-                &mut c,
-                Vector2::new(SHEET_X, SHEET_Y + 3.0 * BLOCK_H + 22.0),
-                &format!("{}. {cost}Lowering it to 1 gives 2 points back.", a.name()),
-                14,
-                INK,
-            );
+        p.rule(32., 612., 1216.);
+        p.button(BACK, "Back  [Esc]", 17, self.hover == Some(Hit::Back));
+        p.button(RESET, "Reset", 15, self.hover == Some(Hit::Reset));
+        p.button(REROLL, "Reroll", 15, self.hover == Some(Hit::NewName));
+        let label = if self.warned {
+            "Confirm  [Enter]"
         } else {
-            text(
-                &mut c,
-                Vector2::new(SHEET_X, SHEET_Y + 3.0 * BLOCK_H + 22.0),
-                "Up and Down choose a background. Point at a skill to see what it is for.",
-                14,
-                FAINT,
-            );
+            "Begin  [Enter]"
+        };
+        p.button(BEGIN, label, 22, true);
+        if self.hover == Some(Hit::Begin) {
+            p.outline(BEGIN.grow(-4.), GOLD);
         }
+        self.hint(&p, left);
     }
 
     fn gui_input(&mut self, event: Gd<InputEvent>) {
@@ -413,7 +181,10 @@ impl CreationUi {
 
 impl CreationUi {
     /// Seeds the name generator and proposes a first name.
-    pub(crate) fn start(&mut self, seed: u64) {
+    pub(crate) fn start(&mut self, seed: u64, replaces: bool) {
+        self.hover = None;
+        self.replaces = replaces;
+        self.choose(Some(Background::Thief));
         self.rng = Rng::new(seed);
         self.new_name();
     }
@@ -432,53 +203,260 @@ impl CreationUi {
             .map(|(_, hit)| hit)
     }
 
-    /// Every clickable rectangle on the screen.
-    fn layout(&self) -> Vec<(Rect2, Hit)> {
-        let mut out = Vec::new();
-        let choices = Background::ALL.into_iter().map(Some).chain([None]);
-        for (i, b) in choices.enumerate() {
-            out.push((
-                Rect2::new(
-                    Vector2::new(LIST_X, LIST_Y + i as f32 * (ROW_H + 2.0)),
-                    Vector2::new(LIST_W, ROW_H),
-                ),
-                Hit::Background(b),
-            ));
-        }
-        for (i, a) in Attribute::ALL.into_iter().enumerate() {
-            let origin = block_origin(i);
-            let buttons = |y: f32| {
-                let x = origin.x + BLOCK_W - 12.0 - 2.0 * (BUTTON + 6.0);
-                [
-                    Rect2::new(Vector2::new(x, y), Vector2::splat(BUTTON)),
-                    Rect2::new(Vector2::new(x + BUTTON + 6.0, y), Vector2::splat(BUTTON)),
-                ]
-            };
-            let [minus, plus] = buttons(origin.y + 9.0);
-            out.push((minus, Hit::Attribute(a, -1)));
-            out.push((plus, Hit::Attribute(a, 1)));
-            for (n, s) in a.skills().into_iter().enumerate() {
-                let y = origin.y + 44.0 + n as f32 * LINE_H;
-                let [minus, plus] = buttons(y + 2.0);
-                out.push((minus, Hit::Skill(s, -1)));
-                out.push((plus, Hit::Skill(s, 1)));
-                out.push((
-                    Rect2::new(Vector2::new(origin.x, y), Vector2::new(180.0, LINE_H)),
-                    Hit::SkillName(s),
-                ));
+    fn backgrounds(&self, p: &mut Page) {
+        for (i, b) in choices().enumerate() {
+            let area = portrait_rect(i);
+            let chosen = self.background == b;
+            let hot = self.hover == Some(Hit::Background(b));
+            let slug = b.map_or_else(|| "wanderer".into(), crate::art::background_slug);
+            self.art.portrait(
+                &mut p.c,
+                &slug,
+                rect(area.position.x, area.position.y, 96., 96.),
+            );
+            if !chosen && !hot {
+                p.c.draw_rect(area, Color::from_rgba(0., 0., 0., 0.24));
+            }
+            let caption = rect(area.position.x, area.position.y + 79., 96., 25.);
+            p.c.draw_rect(caption, if chosen { SELECTED } else { PANEL });
+            p.c.draw_string_ex(
+                &p.body,
+                caption.position + Vector2::new(0., 18.),
+                b.map_or("Blank slate", |b| b.name()),
+            )
+            .alignment(godot::global::HorizontalAlignment::CENTER)
+            .width(96.)
+            .font_size(18)
+            .modulate(if chosen { LIGHT } else { INK })
+            .done();
+            p.outline(area, if chosen || hot { GOLD } else { LINE });
+            if chosen {
+                p.outline(area.grow(3.), GOLD);
+                p.jewel(Vector2::new(area.center().x, area.position.y), 6., GOLD);
             }
         }
-        out.push((
-            Rect2::new(
-                Vector2::new(SIDE_X + SIDE_W - 100.0, 112.0),
-                Vector2::new(100.0, 34.0),
+        let (name, description) = self.background.map_or(
+            ("Blank slate", "No trade, no past worth telling. Every point is yours to place. You set out with only the common kit."),
+            |b| (b.name(), b.description()));
+        p.heading(32., 486., name, 23);
+        p.paragraph(rect(32., 514., 310., 64.), description, 15, INK);
+        if let Some(b) = self.background {
+            let strengths = b.strong_skills().map(|s| s.name()).join("  ·  ");
+            p.text(32., 591., &strengths, 14, GOLD);
+        }
+    }
+
+    fn ratings(&self, p: &mut Page) {
+        for (i, a) in Attribute::ALL.into_iter().enumerate() {
+            let at = block_origin(i);
+            let block = Rect2::new(at, Vector2::new(270., 151.));
+            p.c.draw_rect(block, PANEL);
+            p.c.draw_rect(rect(at.x, at.y, 270., 43.), RAISED);
+            p.outline(block, LINE);
+            let rows = std::iter::once((a.name(), self.character.attribute(a)))
+                .chain(a.skills().map(|s| (s.name(), self.character.skill(s))));
+            for (n, (name, rating)) in rows.enumerate() {
+                let y = line_center(at, n);
+                let col = if n == 0 { GOLD } else { INK };
+                if n == 0 {
+                    p.heading(at.x + 10., y + 6., name, 17);
+                } else {
+                    p.text(at.x + 10., y + 5., name, 15, col);
+                }
+                for j in 0..CREATION_MAX_RATING {
+                    let center = Vector2::new(at.x + 173. + j as f32 * 13., y);
+                    p.jewel(center, 5., if j < rating { col } else { LINE });
+                    if j >= rating {
+                        p.jewel(center, 3.5, PANEL);
+                    }
+                }
+            }
+        }
+        for (area, hit) in self.layout() {
+            let (delta, enabled) = match hit {
+                Hit::Attribute(a, d) => (d, self.can_change_attribute(a, d)),
+                Hit::Skill(s, d) => (d, self.can_change_skill(s, d)),
+                _ => continue,
+            };
+            let hot = self.hover == Some(hit) && enabled;
+            let color = if hot {
+                LIGHT
+            } else if enabled {
+                GOLD
+            } else {
+                LINE
+            };
+            if hot {
+                p.c.draw_rect(area, SELECTED);
+            }
+            p.outline(area, if hot { GOLD } else { LINE });
+            let middle = area.center();
+            p.c.draw_rect(rect(middle.x - 5., middle.y - 1., 10., 2.), color);
+            if delta > 0 {
+                p.c.draw_rect(rect(middle.x - 1., middle.y - 5., 2., 10.), color);
+            }
+        }
+    }
+
+    fn derived(&self) -> [(&'static str, i32, &'static str); 5] {
+        let ch = &self.character;
+        [
+            (
+                "Stamina pool",
+                ch.stamina_pool(),
+                "Stamina pays for blows, digging and running.",
             ),
-            Hit::NewName,
-        ));
-        out.push((
-            Rect2::new(Vector2::new(SIDE_X, 644.0), Vector2::new(SIDE_W, 48.0)),
-            Hit::Begin,
-        ));
+            (
+                "Carry limit",
+                ch.carry_limit(),
+                "The weight in stones you can carry before it slows you down.",
+            ),
+            (
+                "Wound threshold",
+                ch.wound_threshold(),
+                "A single blow above this much damage leaves a serious wound.",
+            ),
+            (
+                "Initiative",
+                ch.initiative(),
+                "Decides who acts first in a fight.",
+            ),
+            (
+                "Nerve",
+                ch.nerve(),
+                "How much dread you can bear before panic takes hold.",
+            ),
+        ]
+    }
+
+    fn summary(&self, p: &mut Page) {
+        let x = 942.;
+        p.heading(x, 199., "In the field", 20);
+        for (i, (name, value, _)) in self.derived().into_iter().enumerate() {
+            let y = 232. + 25. * i as f32;
+            let hot = self.hover == Some(Hit::Derived(i));
+            p.text(x, y, name, 15, if hot { GOLD } else { INK });
+            p.text(x + 154., y, &value.to_string(), 16, GOLD);
+        }
+        p.rule(x, 354., 306.);
+        p.heading(x, 390., "Starting kit", 20);
+        let silver = self.background.unwrap_or(Background::Thief).silver();
+        p.text(1162., 389., &format!("{silver} silver"), 15, GOLD);
+        p.paragraph(rect(x, 419., 306., 90.), &self.kit_text(), 15, INK);
+        p.rule(x, 513., 306.);
+        p.heading(x, 548., "Force a stuck door", 18);
+        p.text(x, 580., "Might  ·  Standard 10", 15, FAINT);
+        p.center(
+            rect(1163., 546., 85., 44.),
+            &format!("{}%", self.door_odds()),
+            26,
+            LIGHT,
+        );
+    }
+
+    fn hint(&self, p: &Page, left: i32) {
+        if self.warned {
+            let mut warning = Vec::new();
+            if self.replaces {
+                warning.push("This will replace your saved looter.".to_string());
+            }
+            if left > 0 {
+                warning.push(format!("You will lose {left} unspent points."));
+            }
+            p.text(235., 650., &warning.join(" "), 16, GOLD);
+            p.text(235., 677., "Confirm to set out anyway.", 15, INK);
+            return;
+        }
+
+        let (name, desc, cost, level) = match self.hover {
+            Some(Hit::Derived(i)) => {
+                let (name, value, desc) = self.derived()[i];
+                p.text(235., 650., &format!("{name}  ·  {value}"), 16, GOLD);
+                p.text(235., 677., desc, 15, INK);
+                return;
+            }
+            Some(Hit::SkillName(s) | Hit::Skill(s, _)) => (
+                s.name(),
+                s.purpose(),
+                self.character.skill_raise_cost(s),
+                self.character.skill(s),
+            ),
+            Some(Hit::Attribute(a, _)) => (
+                a.name(),
+                "Lowering an attribute to 1 refunds 2 points.",
+                self.character.attribute_raise_cost(a),
+                self.character.attribute(a),
+            ),
+            _ => {
+                p.text(
+                    235.,
+                    650.,
+                    "↑  ↓   Choose a background. Hover over a skill to see what it does.",
+                    15,
+                    INK,
+                );
+                p.text(
+                    235.,
+                    677.,
+                    "Any looter can learn any skill later.",
+                    15,
+                    FAINT,
+                );
+                return;
+            }
+        };
+        let next = if level == CREATION_MAX_RATING {
+            "Starting limit reached".into()
+        } else {
+            format!("Next rank costs {} points", cost.unwrap_or_default())
+        };
+        p.text(
+            235.,
+            644.,
+            &format!("{name}  ·  {level}  ·  {next}"),
+            16,
+            GOLD,
+        );
+        p.paragraph(rect(235., 669., 685., 36.), desc, 14, INK);
+    }
+
+    fn layout(&self) -> Vec<(Rect2, Hit)> {
+        let mut out = vec![
+            (REROLL, Hit::NewName),
+            (BEGIN, Hit::Begin),
+            (BACK, Hit::Back),
+            (RESET, Hit::Reset),
+        ];
+        for i in 0..self.derived().len() {
+            out.push((
+                rect(942., 214. + i as f32 * 25., 185., 25.),
+                Hit::Derived(i),
+            ));
+        }
+        for (i, b) in choices().enumerate() {
+            out.push((portrait_rect(i), Hit::Background(b)));
+        }
+        for (i, a) in Attribute::ALL.into_iter().enumerate() {
+            let at = block_origin(i);
+            let skills = a.skills();
+            for n in 0..=skills.len() {
+                let y = line_center(at, n);
+                for (x, d) in [(132., -1), (236., 1)] {
+                    let hit = if n == 0 {
+                        Hit::Attribute(a, d)
+                    } else {
+                        Hit::Skill(skills[n - 1], d)
+                    };
+                    out.push((rect(at.x + x, y - 13., 26., 26.), hit));
+                }
+                if n > 0 {
+                    out.push((
+                        rect(at.x, y - 16., 270., 32.),
+                        Hit::SkillName(skills[n - 1]),
+                    ));
+                }
+            }
+        }
         out
     }
 
@@ -497,7 +475,7 @@ impl CreationUi {
     }
 
     fn activate(&mut self, hit: Hit) {
-        if hit != Hit::Begin {
+        if !matches!(hit, Hit::Begin | Hit::SkillName(_) | Hit::Derived(_)) {
             self.warned = false;
         }
         match hit {
@@ -514,8 +492,14 @@ impl CreationUi {
                     self.character.set_skill(s, next, CREATION_POINTS);
                 }
             }
-            Hit::SkillName(_) => {}
+            Hit::SkillName(_) | Hit::Derived(_) => return,
             Hit::NewName => self.new_name(),
+            Hit::Back => {
+                if let Some(mut game) = self.game.clone() {
+                    game.bind_mut().cancel_creation();
+                }
+            }
+            Hit::Reset => self.choose(self.background),
             Hit::Begin => self.begin(),
         }
         self.base_mut().queue_redraw();
@@ -524,17 +508,17 @@ impl CreationUi {
     fn choose(&mut self, background: Option<Background>) {
         self.warned = false;
         self.background = background;
+        if let Some(preview) = &mut self.preview {
+            let texture = self.art.player_preview(background);
+            preview.set_texture(texture.as_ref());
+        }
         self.character = background.map_or_else(Character::default, |b| b.character());
         self.base_mut().queue_redraw();
     }
 
     /// Moves the choice up or down the list of backgrounds.
     pub(crate) fn cycle(&mut self, step: i32) {
-        let choices: Vec<Option<Background>> = Background::ALL
-            .into_iter()
-            .map(Some)
-            .chain([None])
-            .collect();
+        let choices: Vec<_> = choices().collect();
         let at = choices
             .iter()
             .position(|b| *b == self.background)
@@ -544,8 +528,10 @@ impl CreationUi {
     }
 
     pub(crate) fn begin(&mut self) {
-        // Points left on the table are gone for good: say so once.
-        if !self.warned && self.character.points_spent() < CREATION_POINTS {
+        if !self.base().is_visible() {
+            return;
+        }
+        if !self.warned && (self.replaces || self.character.points_spent() < CREATION_POINTS) {
             self.warned = true;
             self.base_mut().queue_redraw();
             return;
@@ -611,43 +597,23 @@ impl CreationUi {
     }
 }
 
-fn block_origin(i: usize) -> Vector2 {
-    Vector2::new(
-        SHEET_X + (i % 2) as f32 * BLOCK_W,
-        SHEET_Y + (i / 2) as f32 * BLOCK_H,
+fn choices() -> impl Iterator<Item = Option<Background>> {
+    Background::ALL.into_iter().map(Some).chain([None])
+}
+
+fn portrait_rect(i: usize) -> Rect2 {
+    rect(
+        33. + (i % 3) as f32 * 106.,
+        118. + (i / 3) as f32 * 113.,
+        96.,
+        104.,
     )
 }
 
-/// Six small squares, `rating` of them filled.
-fn pips(c: &mut Gd<CanvasItem>, at: Vector2, rating: u8, col: Color) {
-    for n in 0..6u8 {
-        let rect = Rect2::new(
-            at + Vector2::new(n as f32 * 13.0, 0.0),
-            Vector2::splat(10.0),
-        );
-        if n < rating {
-            c.draw_rect(rect, col);
-        } else {
-            c.draw_rect_ex(rect, FAINT).filled(false).width(1.0).done();
-        }
-    }
+fn block_origin(i: usize) -> Vector2 {
+    Vector2::new(365. + (i % 2) as f32 * 282., 117. + (i / 2) as f32 * 163.)
 }
 
-/// Breaks text into lines of at most `width` characters at spaces.
-fn wrap(text: &str, width: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut line = String::new();
-    for word in text.split_whitespace() {
-        if !line.is_empty() && line.len() + 1 + word.len() > width {
-            lines.push(std::mem::take(&mut line));
-        }
-        if !line.is_empty() {
-            line.push(' ');
-        }
-        line.push_str(word);
-    }
-    if !line.is_empty() {
-        lines.push(line);
-    }
-    lines
+fn line_center(at: Vector2, n: usize) -> f32 {
+    at.y + if n == 0 { 22. } else { 28. + n as f32 * 34. }
 }

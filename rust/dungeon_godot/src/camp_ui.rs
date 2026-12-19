@@ -10,15 +10,11 @@ use godot::prelude::*;
 
 use crate::game::Game;
 
-const INK: Color = Color::from_rgba(0.89, 0.86, 0.8, 1.0);
-const FAINT: Color = Color::from_rgba(0.62, 0.58, 0.52, 1.0);
-const GOLD: Color = Color::from_rgba(0.81, 0.67, 0.35, 1.0);
-const PANEL: Color = Color::from_rgba(0.1, 0.08, 0.08, 1.0);
-const RAISED: Color = Color::from_rgba(0.26, 0.19, 0.18, 1.0);
+use crate::front::{dialog, FAINT, GOLD, INK, SELECTED};
 const GOOD: Color = Color::from_rgba(0.56, 0.74, 0.5, 1.0);
 
 pub(crate) const SIZE: Vector2 = Vector2::new(590.0, 420.0);
-const PAD: f32 = 16.0;
+const PAD: f32 = 24.0;
 const LIST_TOP: f32 = 92.0;
 const ROW_H: f32 = 22.0;
 /// Rows shown at once; the list scrolls with the selection. Under them
@@ -107,32 +103,31 @@ impl IControl for CampUi {
         let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
             if let Some(font) = &font {
                 c.draw_string_ex(font, at, s)
-                    .font_size(size)
+                    .font_size(size + 4)
                     .modulate(col)
                     .done();
             }
         };
         let right = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
             if let Some(font) = &font {
-                let w = font.get_string_size_ex(s).font_size(size).done().x;
+                let w = font.get_string_size_ex(s).font_size(size + 4).done().x;
                 c.draw_string_ex(font, at - Vector2::new(w, 0.0), s)
-                    .font_size(size)
+                    .font_size(size + 4)
                     .modulate(col)
                     .done();
             }
         };
         let all = Rect2::new(Vector2::ZERO, SIZE);
-        c.draw_rect(all, PANEL);
-        c.draw_rect_ex(all, GOLD).filled(false).width(1.0).done();
+        c.draw_style_box(&dialog(&self.base()), all);
 
-        text(&mut c, Vector2::new(PAD, 30.0), &self.title, 22, GOLD);
+        text(&mut c, Vector2::new(PAD, 36.0), &self.title, 22, GOLD);
         if self.talk {
             // What the looter makes of them, on a line of its own.
             text(&mut c, Vector2::new(PAD, 85.0), &self.place, 13, FAINT);
         } else {
             right(
                 &mut c,
-                Vector2::new(SIZE.x - PAD, 30.0),
+                Vector2::new(SIZE.x - PAD, 35.0),
                 &self.place,
                 14,
                 FAINT,
@@ -159,7 +154,7 @@ impl IControl for CampUi {
             let rect = row_rect(n - first);
             let hot = n == self.selected;
             if hot {
-                c.draw_rect(rect, RAISED);
+                c.draw_rect(rect, SELECTED);
                 c.draw_rect_ex(rect, GOLD).filled(false).width(1.0).done();
             }
             let col = if !row.live {
@@ -213,14 +208,14 @@ impl IControl for CampUi {
             // of the first line.
             c.draw_multiline_string_ex(font, Vector2::new(PAD, foot + 16.0), &row.note)
                 .width(SIZE.x - 2.0 * PAD - if self.rows.len() > SHOWN { 96.0 } else { 0.0 })
-                .font_size(13)
+                .font_size(16)
                 .max_lines(NOTE_LINES)
                 .modulate(INK)
                 .done();
         }
         text(
             &mut c,
-            Vector2::new(PAD, SIZE.y - 14.0),
+            Vector2::new(PAD, SIZE.y - 18.0),
             if self.talk && (self.title == "Rites" || self.title == "Gathering and making") {
                 "Up and Down choose   Enter or click: begin it   Esc: leave it"
             } else if self.talk {

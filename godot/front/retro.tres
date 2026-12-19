@@ -1,0 +1,41 @@
+[gd_resource type="Theme" load_steps=6 format=3]
+
+[ext_resource type="FontFile" path="res://front/Jersey10.ttf" id="1_body"]
+[ext_resource type="FontFile" path="res://front/Jacquard24.ttf" id="2_title"]
+[ext_resource type="Texture2D" path="res://art/ui/dialog.png" id="3_border"]
+
+[sub_resource type="StyleBoxTexture" id="Frame"]
+content_margin_left = 20.0
+content_margin_top = 16.0
+content_margin_right = 20.0
+content_margin_bottom = 16.0
+texture = ExtResource("3_border")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 24.0
+axis_stretch_horizontal = 1
+axis_stretch_vertical = 1
+
+[sub_resource type="StyleBoxFlat" id="Selection"]
+bg_color = Color(0.44, 0.15, 0.09, 1)
+border_width_top = 2
+border_width_bottom = 2
+border_color = Color(0.69, 0.49, 0.26, 1)
+
+[resource]
+default_font = ExtResource("1_body")
+default_font_size = 18
+Control/fonts/title = ExtResource("2_title")
+Label/colors/font_color = Color(0.98, 0.93, 0.8, 1)
+Label/constants/line_spacing = 1
+LineEdit/font_sizes/font_size = 20
+PanelContainer/styles/panel = SubResource("Frame")
+PopupMenu/styles/panel = SubResource("Frame")
+PopupMenu/styles/hover = SubResource("Selection")
+PopupMenu/colors/font_color = Color(0.98, 0.93, 0.8, 1)
+PopupMenu/colors/font_hover_color = Color(1, 0.79, 0.44, 1)
+PopupMenu/constants/item_start_padding = 8
+PopupMenu/constants/item_end_padding = 8
+PopupMenu/constants/v_separation = 6
+PopupMenu/font_sizes/font_size = 20

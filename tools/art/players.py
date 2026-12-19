@@ -1,375 +1,760 @@
-"""Player sprites, one sheet per starting background (data/backgrounds.ron).
+"""64px looters. One character per pixel, seen from the sword side.
 
-Same layout as Petr's player sheets (`spr_pc_sorcer_d` / `_a`): six 32x32
-idle frames, facing right in `<slug>_d.png` and mirrored in `<slug>_a.png`.
-`<slug>_act.png` adds two frames facing right: 0 strike, 1 dead.
-`<slug>_portrait.png` is an 80x80 card for the character creation screen.
-
-Every figure is one body drawn with stand-in keys, coloured per background,
-with its own head and the kit it starts with drawn on top:
-  ( )  cloak or sleeves, light and dark     [ ]  garment, light and dark
-  { }  trousers, light and dark             < >  boots, dark and light
-  @ $  hair, light and dark
+The feet stay planted. Idle frames move the ribs, hair and cloth. For a
+strike the far arm reaches forward, the near shoulder follows and the
+weapon changes from its resting pose to its own striking pose.
 """
 
-from PIL import Image
-
-from creatures_hired import pole, slant
-from creatures_living import FLICKER, bob, fallen, patch, recolor, rows, txt
 from pixel import Sprite, strip
 
-HOOD = """
-.............kkkkkk
-............k((((((k
-...........k((((((((k
-...........k(())kkDDDk
-...........k()kDDkDDk
-...........k()kdDDDDDk
-...........k())kddDDk
-..........kk(())kddkk
-"""
+# Ink, blue-black hair, steel, leather, bronze, bone, flesh, blood,
+# midnight blue, moss, spectral fire. Caps usually catch the light.
+RAMP = {
+    "k": "100d19", "K": "211825", "v": "251d40", "V": "3e325a",
+    "1": "383345", "2": "635f70", "3": "a89da0", "4": "efe1c7",
+    "w": "382129", "W": "614038", "l": "906047", "L": "c68956",
+    "o": "83462b", "O": "cc883c", "G": "f3c761", "J": "fff1be",
+    "i": "92755c", "I": "d0b389", "F": "fae0aa",
+    "f": "7e3c36", "d": "bc6b4c", "D": "e59b68", "H": "ffcb90",
+    "r": "541625", "R": "982436", "p": "e14935", "P": "ff8760",
+    "b": "222139", "B": "34385a", "a": "53557a", "A": "8280a0",
+    "q": "213035", "Q": "40533b", "h": "79804a", "j": "b7b461",
+    "u": "52224c", "U": "9e3679", "X": "43bdac", "Y": "b2fff0",
+}
+COLORS = {key: (*bytes.fromhex(value), 255) for key, value in RAMP.items()}
+NAMES = ("thief", "ranger", "warrior", "knight", "barbarian", "mage",
+         "sorcerer", "gravedigger", "wanderer")
+# Skins and mantles share the same cuts but not the same dyes.
+DYES = {
+    "thief": dict(b="K", B="1", a="2", A="3"),
+    "ranger": dict(b="q", B="Q", a="h", A="j"),
+    "warrior": dict(f="w", d="o", D="d", H="L", b="r", B="R", a="p", A="P"),
+    "knight": dict(b="r", B="R", a="p", A="P"),
+    "mage": dict(f="2", d="3", D="4", H="J"),
+    "sorcerer": dict(b="K", B="v", a="V", A="U"),
+    "gravedigger": dict(b="W", B="i", a="I", A="F"),
+    "wanderer": dict(b="w", B="o", a="O", A="G"),
+}
 
-HAIR = """
-.............kkkkk
-............k@@@@@k
-...........k@@@@@@@k
-...........k@$$$@@Dk
-...........k$$DDDkDk
-...........k$kdDDDDDk
-............kddddDDk
-..........kk((kddkk
-"""
 
-HELM = """
-.............kkkkkk
-............k344443k
-...........k34444443k
-...........k33333333k
-...........k232kDkDDk
-...........k22kdD3DDDk
-...........k22kddDDk
-..........kk#2#kddkk
-"""
+class Figure:
+    def __init__(self, name):
+        self.dye = str.maketrans(DYES.get(name, {}))
+        self.rows = [["."] * 64 for _ in range(64)]
 
-BODY = """
-.........k(((kk[[[[k(k
-........k((()k][[[[]k(k
-........k(()k[][[[[][k(k
-........k()k][]]][[[]kdDk
-........k()k][][[[[[]kddk
-........k()kdk]]nOn]]k.k
-........k()kddk[[[[[k
-........k(k.kk][[[[]k
-........kk...k]]]]]]k
-"""
+    def stamp(self, x, y, art):
+        for j, line in enumerate(art.strip().translate(self.dye).splitlines(), y):
+            for i, pixel in enumerate(line.strip(), x):
+                if pixel != ".":
+                    assert 0 < i < 63 and 0 < j < 63, (i, j, pixel)
+                    self.rows[j][i] = pixel
 
+    def sprite(self):
+        # Ink the outside after the pieces meet, leaving the inside to
+        # hand-placed shadow lines.
+        out = [row.copy() for row in self.rows]
+        for y, row in enumerate(self.rows):
+            for x, pixel in enumerate(row):
+                if pixel == ".":
+                    continue
+                for i, j in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                    if out[j][i] == ".":
+                        out[j][i] = "k"
+        return Sprite.parse("\n".join("".join(row) for row in out), COLORS)
+
+
+# A wide stance, calf bindings, turned-down hide boots.
 LEGS = """
-.............k{{kk{{k
-.............k{{k.k{{k
-.............k{}k.k{}k
-.............k<>k.k<>k
-.............k<>k.k<>k
-.............k<<>k.k<<>k
-.............kkkkk.kkkkk
+.........fffffddddddfff
+........fdDDDddfffddDddf
+.......fdDHHDDdf.ffdDDDdf
+......fdDDDDddf...ffdDHDdf
+.....fdDDDddff.....ffdDDDdf
+.....fDDdddf........ffdDDdf
+....fdDddff..........fdDddf
+...fdDDDdf...........fdHDddf
+...fdHHddf...........fdDdddff
+...fdddf.............ffdddff
+..wWlllWWw..........wWlllLWww
+.wWLLlllWww.........wLLWWlWWw
+.wlWWwwWwww.........wwWwwwWWw
+..wWwkkww............wWwwwWw
+..wllWWw.............wWWllWw
+..wWlWw..............wwWlLWw
+.wwwwlw..............wWWwWw
+.wllWWw..............wwllWw
+.wWwww...............wwWlWw
+.wlWWw...............wWwwww
+.wWWWWw..............wWWllWww
+.wWwwWlWWw...........wwWwwWWlWWw
+.wwwwwWWWWw..........wwwwwWWWWWWw
+.kkkkkkkkkk..........kkkkkkkkkkkk
 """
-
+KILT = """
+...wwwwwwwwwwwwwwww
+..WlllllllWwOGGOwllw
+..wwWwOwWwwwOkGOwwww
+..wwwwwwwwwwoOOowwww
+.WwWwWwkrRRRrRrkwWwWw
+.lWwwWwkrRpRRRrkwlwWlw
+.WWWvwvkrRpRRRrkvvKwwW
+.KwvvvkrRRRRRrrkvvvKwK
+.wkvv.krRRRRrrrk..vvK
+..Kv..krrRRrrrk...K
+..K....krrRrrk
+........krkrk
+"""
+COAT = """
+.....bbbBBBBBaBBb
+....bBBBaaBBBabBBb
+....BBaBBBBBbaBBbb
+...bBaBBBBbBbaBbBBb
+...BBabBBbbBbaBbbBb
+..bBabBBbkbBbaBbbBBb
+..BBabBbbkbBbaBbkbBb
+.bbabbBbkkbBaBBbkbBBb
+.bBabBbb..bBaBBbkbBBb
+bBabbBb...bBaBBbkbbaBb
+bbabBbb...bBaBBbkbbaaBb
+bBabbB....bBaBBbkbBbaBbb
+bBbbBb....bBaBbbkbBbaBBb
+bBbBb.....bBaBBbkbBBbaaBb
+bbBb......bBaBBbkbBbbBaBBb
+bBb......bBBaBBbkbBbbbBaBbb
+b.b......bBaBBBbkbBb.bbBaBBb
+.........bBaBBBbkbBb..bBBabb
+........bBaBBBBbkbb....bBbb
+........bBaBBbbbk........b
+.......bBaBbboOOk
+.......oOGGobbb
+"""
+CHEST = """
+.........fffddd
+......fffddDDddfff
+....fddDDdddddDDddf
+...fddDHHDDdddfdDDDdf
+..fddDDDDDDddfdDDHHDD
+..fdddddddddffdDDDDdd
+..ffdddddfffffddddddf
+...fffffffdddffdffff
+....ffdddddffddDddf
+....fffdddDddfdDddf
+.....ffffdddfkdddf
+.....ffdddddffDDdf
+.....ffdDDddffdddf
+.....fffffffkffff
+.....ffdddddffddf
+.....fffdddfffddf
+"""
+JERKIN = """
+......bbbbaBBBb
+....BBaaaaBBBBbbbbb
+...bBbbBBBaBBbbWaBbb
+..bBaBBbbbbbWGOkBaaBb
+.bBaBBabkWllwOoWkBBabb
+.bBbBBbkWlllWkwlwkBBbb
+.bbBbbkwWlWWklLWwwkbb
+.bbbbkwWlWWkllWWWWkb
+...bkwWlWWkWWwWlWwk
+....kwwwwkwlWWwWWwk
+....kwWwkwlLlwkwWw
+.....kwkWllWwwkllw
+.....kkwWWwwWwwWWw
+.....kwWwllWWWwWwk
+.....kwWlllWWwwwwk
+.....kwwwwwWWwwwk
+"""
 ROBE = """
-............k]][[[[[k
-............k]][[[[[[k
-...........k]]][[[[[[k
-...........k]]][[[[[[[k
-...........k]]][[[[[[[k
-...........k<<>kkk<<>k
-...........kkkkk.kkkkk
+..aB............aBB
+..bBaB.........aBBb
+...bBaaB.dddd.BaBb
+...bbBaBbfddfbBBb
+....bBBaBbddbaBBb
+...bBBbBaabbBaBbBb
+..bBaaBBbaBBaBBaaBb
+..baBBbaBbbaBbaBBBb
+...bBBbbBaaBbbBBbb
+....bbbbbaBbbbbb
+.....bBBbaBbbBBb
+.....bBBbaBbbBBb
+.....bBBbaBbbBBb
+.....bbBbaBbbBbb
+.....bBBbaBbbBBb
+.....bBBbaBbbBBb
+"""
+FANGS = """
+I.........I
+iF.......FI
+.FiF...FiF
+...FIFIi
+.....F
+"""
+CLOAK = """
+...........aBBbb
+.........aBBbbbbb
+........aBbaBBbBbb
+.......aBbaBBbbbbb
+.......BBaBBbbkbbb
+......aBaBBbbkbBBb
+.....aBaBBbbkbBBbb
+.....BBaBbbkbBBbbb
+....aBBabbkbBBbbkb
+....BBaBbkbBBbbkbb
+...aBaBbkbBBbbkbbb
+...BaBbkbBBbbkbbb
+..aBBbkbBBbbkbbBb
+..aBbkbBBbbkbbBb
+..BbkbBaBbkbbBbb
+.aBkbBaBbkbbBbb
+.aBbBaBbkbbBbB
+.BbBaBbkbBBbb
+aBbaBbkbBBbb
+BbaBbkbBBbb
+baBbkbBBbb
+BBbkbBBbb
+BbkbBBbb
+bkbBBbb
+.bBBbb
+.bb.b
+.b
+"""
+
+# Head stamps start at the nape, facing right. Hair and helm crests
+# extend beyond the face so they read against unlit stone.
+FACE = """
+...kkkkkkk
+..kvvVVvvvv
+.kvvvkkkkdd
+.kvvkkdfdDD
+.kvkfdDkkkD
+.kkkfddf4kD
+.kvkffddDdDH
+..kkffdDDDd
+...kfdfdfff
+....ffddDdf
+....fffddd
+"""
+HOOD = """
+......BaaaaaBB
+.....aAaBBBBaBB
+....aABBBBbbBaB
+...aaBBbbkkkbbaB
+...aBBbkk....kbb
+..aBBbkk
+..BBbkk
+.bBBbk
+.bBbbk
+.aBbbbk
+bBbbbbk
+bBbBbbbk
+bbBbBBbbk
+"""
+MANE = """
+..........vvvVVVVvv
+........vvVVVvvvvvvv
+.......vVVvvvvkVvkVv
+......vvvkvvkkvkkvkk
+.....kvvkvvvkkk
+....kvvkvvvvkk
+....vvkvvVvvkk
+..kvvkvvVvvkkk
+..vvkvvVvvvkk
+.vvkvvVvvkvkk
+.vkvvvvkkvvk
+kkvvvkkvvvk
+.vvvkvvvvk
+.vvkvvvvk
+.kvvvkvk
+..kvkvvk
+...k.kv
+"""
+BOB = """
+......vvVVVvv
+....vvVvvvvvvv
+...vVvkkvkkkvv
+..vVvk...R...k
+..vvvk...p
+..vvk....R
+..vvk
+.vVvk
+.vVvk
+.vVvk
+vVvvkk
+vvvkvk....kkv
+kvkk......kvvk
+"""
+CROWN = """
+........G
+G.......J...G
+G...G..OG...G
+OG..G..OG..OG
+.OO.OOOGGO.OG
+.OGOOOGpRGOOG
+..OGGGRPROGGG
+...oOOGpRGOoO
+...GOooGOOGGG
+...GOkk...kkk
+...Go
+...Oo
+"""
+HELM = """
+......G
+......G
+.....OG
+....oOGo
+...oOGGOO
+..oOOGGOOO
+.OOoOGGOoOo
+oGGGGGGGGGGO
+oOooOoOOoooO
+.OokkkkkkkO
+.Oo.......O
+.Oo.......o
+oOo
+oo
+"""
+HORNS = """
+I.................F
+FI...............IF
+iFI.............IFI
+.iFFI.........IFFI
+..iFFI.......iFFI
+...iiII......iii
+.....oG
+"""
+
+# Shoulders, bronze cuffs and clenched fists. The forward fist is the
+# weapon pivot at (44,32), or (47,23) on the attacking frame.
+NEAR = """
+......dddDDDd
+.....dDDHHHDDd
+....fdHDDDDDdd
+....fdDDDDddff
+....fddddfff
+...ffdddff
+...fdDDDdf
+..fdDHHDDf
+..fdDDDDdf
+.fddDDddf
+.fdDddff
+fdDDddf
+fdddfww
+wwwWOOG
+OGGOoow
+owwWllw
+wWWllWw
+wWWWWww
+woOGGOo
+.ffdddff
+.fdDDdddf
+.ffddfdf
+..fffdff
+...ffff
+"""
+FAR = """
+ddddd
+dDDDdd
+ddDHDdf
+.ddDDDdf
+.fddDddf
+..ffdddff
+..ffdDDdf
+...fdDDddf
+...fdddddff
+....wwooOOG
+....wWlWww
+....wWWWlw
+.....wOGGO
+......fDDdf
+......fdDdd
+......fffdf
+"""
+THRUST = """
+...dddDDDDd
+.ddDDHHHDDddddddddd
+ddDHDDDDDddfddDDDDDDwOo
+dDDDDDDddffddDDHHDDdwGOwWOGddd
+ddDdddddfffdddDDDDDdwoowWOGDHDd
+fddddffffddfffffffffwwwWWooDDdf
+.fffff...fffff...........ffddf
+"""
+FIST = """
+.dDDDd
+dHDDDDd
+dDdddff
+fdDddfd
+.ffddff
+..ffff
+"""
+SHIELD = """
+......OOOOOOO
+....OGJJGGGOOOo
+...OGGOooOOOoooO
+..OGowWlllllWWwoO
+.OGowWlWwWlWwWWwoO
+.GowWllWwWlWwWWwoo
+OGowWlWwwOwwwwWWwoO
+GOwWllwOGGGowwwWwoO
+GowWlwoGJJGOowwWwoO
+GowWlwoGGGOoowwWwoO
+OowWWwoGOOooowwWwoo
+OowWWwwOooowwwwWwoo
+oOwwWWwwwowwwwwWwoo
+.OowwWWwwwwwwwWwoo
+.oooowWWwwwWwwwooo
+..oOooowwwwwwoooo
+...oooOOOOOOOOoo
+....wooooooooow
+......wwwwwww
+"""
+AXE = """
+....wllw......2
+.32.wllw...1234
+.432wllw12233444
+..43233333332344
+..432122222112344
+..3321oGGGo112334
+..321122211112344
+.321wllw11112344
+.2..wllw..123344
+....wllw....123
+"""
+PICK = """
+......123333321
+...12344433322221
+..13432221111112221
+.1332111wllw...111222
+1321....wllw......1122
+31......wllw.........1
+"""
+BOW = """
+.oO
+..oGO
+...ioO
+...i.oO
+...i..oO
+...i..wGO
+...i...oO
+...i...oO
+...i...woO
+...i...woO
+...i....oO
+...i....oO
+...i...wOO
+...i...wO
+...i..woO
+...i..woO
+...i..wOG
+...i..wOG
+...i..wOG
+...i..woO
+...i..woO
+...i...wO
+...i...wOO
+...i....oO
+...i....oO
+...i...woO
+...i...woO
+...i...oO
+...i...oO
+...i..wGO
+...i..oO
+...i.oO
+...ioO
+..oGO
+.oO
 """
 
 
-def _bar(t, pts, key):
-    """Draws iron along `pts`, outlining any empty pixel beside it."""
-    r = [list(x) for x in rows(t)]
-    for x, y in pts:
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nx, ny = x + dx, y + dy
-            if 0 <= nx < 32 and 0 <= ny < 31 and r[ny][nx] == ".":
-                r[ny][nx] = "k"
-    for x, y in pts:
-        r[y][x] = key
-    return txt("".join(x) for x in r)
+def head(f, name, x, y):
+    put = f.stamp
+    put(x + 27, y + 7, FACE)
+    if name in ("thief", "ranger", "wanderer"):
+        put(x + 22, y + 5, HOOD)
+        if name == "wanderer":
+            put(x + 28, y + 9, """
+                kkkkkkkk
+                kkkkkkkk
+                kkkkkkkk
+                kkkkkkkk
+                kkkkkkkkkk
+                kkkkkkkkk
+                kkkkkkkk
+                kkkkkkk
+            """)
+        elif name == "ranger":
+            put(x + 27, y + 13, "vG\nkvI\nkvF\nkvF\nvkk\nvk")
+        else:
+            put(x + 30, y + 13, "G\nO\n.fffff\n..fwwww\n...www")
+    elif name == "barbarian":
+        put(x + 16, y + 6, MANE)
+    elif name == "mage":
+        put(x + 25, y + 6, BOB)
+    elif name == "sorcerer":
+        put(x + 24, y + 2, CROWN)
+        put(x + 31, y + 14, "..wwww\n.w..D\n..kww\n..kkw\n...k")
+    elif name in ("knight", "warrior"):
+        put(x + 26, y + 3, HELM)
+        if name == "knight":
+            put(x + 22, y + 4, HORNS)
+            put(x + 25, y + 11, "1233\n1232\n1232\n1232\n1222\n1221\n2111")
+        else:
+            put(x + 24, y + 6, "G.........G\n.G.......G\n.oOG...oOG")
+            put(x + 28, y + 13, """
+                kw.....k
+                kkww..wk
+                kkkwkkkw
+                .kkkwwk
+                ..kkkkk
+                ...kkk
+            """)
+    else:
+        put(x + 25, y + 6, """
+            ...WllllllW
+            .WllLLLlllWW
+            wWllWWWWWwww
+            wWWwwwwwllllll
+            wwwwwww
+        """)
+        put(x + 28, y + 13, """
+            wW....W
+            wwW.WWWW
+            .wWwWWwW
+            .wwwWwWw
+            ..wwWWw
+            ...www
+        """)
 
 
-def figure(head, colours, legs=LEGS):
-    t = (head.strip("\n") + "\n" + BODY.strip("\n") + "\n" + legs.strip("\n"))
-    return t.translate(str.maketrans(colours))
+def kit(f, name, y, attack, flicker):
+    put = f.stamp
+    if attack and name in ("knight", "thief", "warrior", "barbarian", "gravedigger"):
+        if name == "warrior":
+            put(38, y + 21, """
+                ..................43
+                LLLLLLLLLLLLLLLL44333
+                wwwwwwwwwwwwwwww222112
+                ..................21
+            """)
+        elif name in ("barbarian", "gravedigger"):
+            put(36, y + 22, "LLLLLLLLLLLLLLLLLLLLL\nwwwwwwwwwwwwwwwwwwwww")
+            if name == "barbarian":
+                put(50, y + 13, """
+                344444444444
+                .3333333333
+                .1233333321
+                ..12222221
+                ...122221
+                ....1221
+                ....1221
+                ....1231
+                ...223332
+                ...13OGO2
+                ...13OOO2
+                ....1221
+                ....1221
+                ...122221
+                ..12222221
+                .1233333321
+                334444444444
+            """)
+            else:
+                put(53, y + 13, """
+                    1
+                    22
+                    .32
+                    .132
+                    ..132
+                    ..132
+                    ..132
+                    ..1332
+                    ..1332
+                    ..1322
+                    ..132
+                    ..132
+                    .132
+                    .132
+                    .32
+                    32
+                    2
+                """)
+        else:
+            put(43, y + 18, """
+                ......G
+                ......O
+                ......O44333333
+                ......O44444444443
+                OwwwwwG222222222223
+                ......O3333333333
+                ......O
+                ......o
+            """)
+    elif name in ("sorcerer", "mage"):
+        x, h = (54, 15) if attack else (43, 21)
+        fire = """
+            ...X
+            ...YX..X
+            .X.XY..X
+            .X.XYXX
+            .XXYYYX
+            XYYJYYYX
+            .XYYJYX
+            ..XXYX
+        """
+        if name == "mage":
+            fire = fire.translate(str.maketrans("XYJ", "RpP"))
+        put(x, y + h - int(flicker), fire)
+        put(x - 1, y + h + 8, "fD..dDDH\nfdDDDDd\n.ffddf")
+    elif name == "ranger":
+        put(41 if attack else 37, y + (6 if attack else 14), BOW)
+        if attack:
+            put(30, y + 21, """
+                FI..........................3
+                .IILLLLLLLLLLLLLLLLLLLLLLL44332
+                FI..........................3
+            """)
+    elif name == "thief":
+        put(41, y + 27, """
+            ..G
+            ..W
+            ..W
+            ..w
+            ..w
+            ..w
+            ..w
+            GOOGOOG
+            ..232
+            ..234
+            ..234
+            ..234
+            ...34
+            ...34
+            ....4
+        """)
+    elif name == "knight":
+        blade = "...4\n..43\n..432\n" + ".44321\n" * 20
+        hilt = "GoOGOOOG\n" + "..wWw\n" * 5 + "..OGo"
+        put(42, y + 4, blade + hilt)
+    elif name in ("warrior", "barbarian", "gravedigger"):
+        put(43, y + 12, "wLw\n"*36)
+        if name == "warrior":
+            put(42, y + 3, """
+                ..4
+                ..4
+                .43
+                .432
+                .432
+                44321
+                44321
+                .321
+                .321
+                .OGO
+            """)
+        elif name == "barbarian":
+            put(40, y + 7, AXE)
+        else:
+            put(35, y + 3, PICK)
+            put(43, y + 7, "wLw\n"*6)
+    if attack and name in ("barbarian", "gravedigger"):
+        put(24, y + 20, """
+            dDDd........dDDDd
+            dDHDDdddddddDHHHHd
+            fdDDDDDDDDDfdddddf
+            .ffdddddffooWwGfff
+            ..fffffffwWWwwGOww
+        """)
+    if name not in ("mage", "sorcerer"):
+        put(44 if attack else 41, y + (20 if attack else 30), FIST)
 
 
-# ------------------------------------------------------------------ thief
-# Charcoal hood and cloak, leather jerkin, a dagger held low.
-_THIEF = figure(HOOD, {"(": "6", ")": "5", "[": "m", "]": "l", "{": "5",
-                       "}": "6", "<": "l", ">": "m"})
-THIEF = patch(_THIEF, 22, 20, """
-k3k
-k4k
-k3k
-.k
-""")
+def frame(name, n):
+    f = Figure(name)
+    put = f.stamp
+    attack = n == 6
+    # Throw the weight onto the leading leg.
+    x = 3 if attack else 0
+    y = 2 if attack else -int(n in (2, 3))
+    mage = name in ("mage", "sorcerer")
+    if name not in ("barbarian", "gravedigger"):
+        put(8 + int(n in (1, 2, 3)), 18 + y, CLOAK)
+    if name == "ranger":
+        put(14, 11 + y, """
+            F..I..F
+            IF..F.IF
+            .I..I..I
+            ..i.i..i
+            ..i.i..i
+            ..i.i..i
+            ..WlWlWW
+            ..Wlwwww
+            ...Wllll
+            ...Wlwww
+        """)
+    legs = LEGS
+    if name not in ("barbarian", "warrior"):
+        legs = legs.translate(str.maketrans("fdDH", "K1Wl" if name != "knight" else "k123"))
+    put(14, 37, legs)
+    if mage or name == "wanderer":
+        put(17, 35, COAT)
+    put(24 if attack else 36, y + 18, THRUST if attack else FAR)
+    if name in ("barbarian", "warrior"):
+        put(19 + x, y + 16, CHEST)
+        if name == "barbarian":
+            put(26 + x, y + 17, FANGS)
+        else:
+            for i in range(12):
+                put(35 + x - i, y + 18 + i, "wLw")
+    elif mage:
+        put(19 + x, y + 14, ROBE)
+        put(26 + x, y + 19, FANGS if name == "mage" else "OGGOGOGO\n...GRpG\n....RG")
+    else:
+        put(19 + x, y + 16, JERKIN)
+        if name == "knight":
+            for i in range(4):
+                put(26 + x, y + 23 + 2*i, "1213121312\n2131213121")
+    if mage or name == "wanderer":
+        put(22, 30, "wWOwWWwwGOOowWww\nWWWwWllwGROGwwWw\nwwwwwwwwoGOowwww")
+    else:
+        put(20, 30, KILT)
+    if name in ("thief", "gravedigger", "wanderer"):
+        put(22, 33, "..WllW\n.lLLllW\nwlOOOOw\nwlwoGww\nwlWWwww\n.wWWww")
+    near = NEAR
+    if mage or name in ("ranger", "thief", "knight", "wanderer"):
+        near = near.translate(str.maketrans("fdDH", "bBaA"))
+    if attack and name in ("gravedigger", "barbarian"):
+        put(18 + x, y + 17, """
+            dddDDDD
+            dDHHHHHDd
+            dHDDDDDDd
+            fdDDDDdddf
+            fddddddfff
+            .ffffffff
+        """)
+    else:
+        put(11 + x, y + 17, near)
+    if name in ("warrior", "knight"):
+        put(9 + x, y + 23, SHIELD)
+    head(f, name, x, y)
+    if n != 7:
+        kit(f, name, y, attack, n % 2)
+    return f
 
 
-# ----------------------------------------------------------------- ranger
-# Green hood, leather coat, a hunting bow and a quiver of grey-goose arrows.
-_RANGER = figure(HOOD, {"(": "Q", ")": "q", "[": "n", "]": "m", "{": "W",
-                        "}": "w", "<": "l", ">": "m"})
-RANGER = patch(patch(_RANGER, 9, 12, """
-E.R
-kRkE
-.kmk
-"""), 22, 8, """
-.kk...
-.kWk..
-.FkWk.
-.F.kWk
-.F.kWk
-.F.kLk
-.F..kLk
-.F..kLk
-.F..kLk
-.F..kWk
-.....Wk
-.....Wk
-.F..kLk
-.F..kLk
-.F..kLk
-.F.kLk
-.F.kWk
-.F.kWk
-.FkWk.
-.kWk..
-.kk...
-""")
-
-# ---------------------------------------------------------------- warrior
-# Bare head, rust cloak, leather coat, spear upright and a round shield.
-_WARRIOR = figure(HAIR, {"@": "W", "$": "w", "(": "T", ")": "t", "[": "~",
-                         "]": "m", "{": "6", "}": "5", "<": "l", ">": "m"})
-WARRIOR = patch(patch(patch(pole(_WARRIOR, 23, 6, 29), 23, 1, """
-.k.
-k4k
-k43k
-k3k
-.k2k
-"""), 21, 18, """
-kdDk
-kddk
-"""), 5, 15, """
-..kkkk..
-.kWLLWk.
-kWLWWLWk
-kLW22WLk
-kLW23WLk
-kWLWWLWk
-.kWLLWk.
-..kkkk..
-""")
-
-# ----------------------------------------------------------------- knight
-# Nasal helm, mail from coif to knees, red cloak, kite shield, sword up.
-_KNIGHT = figure(HELM, {"(": "R", ")": "r", "[": "#", "]": "2", "{": "2",
-                        "}": "1", "<": "1", ">": "2"})
-KNIGHT = patch(patch(patch(_KNIGHT, 20, 4, """
-...k
-..k4k
-..k43k
-..k43k
-..k43k
-..k43k
-..k43k
-..k43k
-..k43k
-..k43k
-..k43k
-kkk43kkk
-kOOOOOOk
-.kkkwkk
-"""), 21, 18, """
-kdDk
-kddk
-"""), 5, 14, """
-kkkkkkk
-kRRGRRk
-kRRGRrk
-kGGGGGk
-kRRGRrk
-.kRGrk.
-.kRGrk.
-..kGk..
-..kkk..
-""")
-
-# -------------------------------------------------------------- barbarian
-# Long copper hair, bare chest, fur mantle and kilt, a great axe.
-_BARB = figure(HAIR, {"@": "C", "$": "c", "(": "W", ")": "w", "[": "D",
-                      "]": "d", "{": "m", "}": "l", "<": "e", ">": "E"})
-_BARB = patch(_BARB, 10, 14, """
-kCck
-kcck
-.kck
-.kk.
-""")
-BARBARIAN = patch(patch(pole(_BARB, 23, 5, 29), 26, 3, """
-kkk.
-k34k
-k344k
-k344k
-k344k
-k34k
-kkk.
-"""), 21, 18, """
-kdDk
-kddk
-""")
-
-# ------------------------------------------------------------------- mage
-# Blue hood and cloak over a pale robe; an oil lamp lights the way.
-_MAGE = figure(HOOD, {"(": "B", ")": "b", "[": "E", "]": "e", "<": "l",
-                      ">": "m"}, ROBE)
-MAGE = patch(patch(_MAGE, 24, 14, """
-.k...
-kHk..
-kAak.
-kOOOk
-.kok.
-..k..
-"""), 13, 21, """
-kPk
-kMk
-""")
-
-# --------------------------------------------------------------- sorcerer
-# Blood-red cowl, dark robe, a sash, and sorcery cupped in one hand.
-_SORC = figure(HOOD, {"(": "r", ")": "Y", "[": "u", "]": "0", "<": "l",
-                      ">": "m", "n": "R", "O": "p"}, ROBE)
-SORCERER = patch(_SORC, 22, 14, """
-..k..
-.kVk.
-kVZVk
-.kUk.
-""")
-
-# ------------------------------------------------------------ gravedigger
-# Flat cap, linen shirt, leather apron, a pickaxe over the shoulder.
-_DIG = figure(HAIR, {"@": "m", "$": "l", "(": "W", ")": "w", "[": "=",
-                     "]": "e", "{": "T", "}": "t", "<": "l", ">": "m"})
-_DIG = patch(_DIG, 12, 8, """
-.kkkkkkkk
-k@@@@@@@@k
-""".translate(str.maketrans({"@": "l"})))
-GRAVEDIGGER = _bar(_bar(slant(_DIG, 23, 17, 7),
-                         [(26, 7), (27, 8), (28, 9), (29, 10), (30, 11)], "4"),
-                    [(25, 7), (26, 8), (27, 9), (28, 10), (29, 11), (30, 12), (31, 13)], "3")
-
-# slug: (figure, figure without its kit for the dead frame, box of a
-# flame or glow that flickers through the idle frames)
-FIGURES = {
-    "thief": (THIEF, _THIEF, None),
-    "ranger": (RANGER, _RANGER, None),
-    "warrior": (WARRIOR, _WARRIOR, None),
-    "knight": (KNIGHT, _KNIGHT, None),
-    "barbarian": (BARBARIAN, _BARB, None),
-    "mage": (MAGE, _MAGE, (24, 14, 28, 17)),
-    "sorcerer": (SORCERER, _SORC, (22, 14, 26, 17)),
-    "gravedigger": (GRAVEDIGGER, _DIG, None),
-}
-
-WAIST = 22  # rows above this breathe and lean
-GLOW = {"V": "Z", "Z": "V", "U": "V"}
-
-
-def _lean(t, dx):
-    """Strike: everything above the waist moves `dx` to the right. A figure
-    whose kit reaches the right edge first steps back to make room."""
-    r = rows(t)
-    right = max(len(x.rstrip(".")) for x in r[:WAIST]) - 1
-    back = max(0, right + dx - 31)
-    r = [x[back:] + "." * back for x in r]
-    return txt(("." * dx + x)[:32] if y < WAIST else x for y, x in enumerate(r))
-
-
-def idle(slug):
-    """The six idle frames: two still, two breathing in, two still. A lamp
-    flame or a glow flickers on every other frame."""
-    t, _, box = FIGURES[slug]
-    out = []
-    for n in range(6):
-        f = bob(t, WAIST) if n in (2, 3) else t
-        if box and n % 2:
-            x0, y0, x1, y1 = box
-            dy = 1 if n in (2, 3) else 0
-            f = recolor(f, x0, y0 + dy, x1, y1 + dy, {**FLICKER, **GLOW})
-        out.append(f)
-    return out
-
-
-def act(slug):
-    t, bare, _ = FIGURES[slug]
-    return [_lean(t, 2), fallen(bare)]
-
-
-def frames(name):
-    return idle(name.lower()) + act(name.lower())
-
-
-# Backdrop of each portrait card: the colour of the background's cloak,
-# deep in shadow, fading up to the dark.
-BACKDROP = {
-    "thief": "5", "ranger": "q", "warrior": "t", "knight": "r",
-    "barbarian": "w", "mage": "b", "sorcerer": "Y", "gravedigger": "l",
-}
-
-
-def portrait(slug):
-    """An 80x80 card: a stone frame around the figure's head and shoulders
-    at three times size, on a backdrop lit from below."""
-    from pixel import PALETTE
-
-    size, inner = 80, 72
-    card = Image.new("RGBA", (size, size), PALETTE["k"])
-    lo, hi = PALETTE[BACKDROP[slug]], PALETTE["0"]
-    px = card.load()
-    for y in range(4, 4 + inner):
-        # Ordered dither between the deep colour (bottom) and the dark (top).
-        level = (y - 4) * 5 // inner
-        for x in range(4, 4 + inner):
-            on = (x + y) % 2 == 0 if level == 2 else level > 2
-            if level in (1, 3):
-                on = level == 3 or (x % 2 == 0 and y % 2 == 0)
-                on = (x + 2 * y) % 4 != 0 if level == 3 else on
-            px[x, y] = lo if on else hi
-    # Stone frame: light top-left, dark bottom-right, black edge.
-    for i in (1, 2, 3):
-        for x in range(i, size - i):
-            px[x, i] = PALETTE["7" if i < 3 else "8"]
-            px[x, size - 1 - i] = PALETTE["5" if i < 3 else "6"]
-        for y in range(i, size - i):
-            px[i, y] = PALETTE["7" if i < 3 else "8"]
-            px[size - 1 - i, y] = PALETTE["5" if i < 3 else "6"]
-    fig = Sprite.parse(FIGURES[slug][0]).image.crop((6, 5, 30, 29))
-    fig = fig.resize((inner, inner), Image.NEAREST)
-    card.alpha_composite(fig, (4, 4))
-    # Re-draw the frame's inner edge over anything the figure crosses.
-    for x in range(3, size - 3):
-        px[x, 3] = PALETTE["8"]
-        px[x, size - 4] = PALETTE["6"]
-    for y in range(3, size - 3):
-        px[3, y] = PALETTE["8"]
-        px[size - 4, y] = PALETTE["6"]
-    return card
+def fallen(figure):
+    """Keep the cloak and face, leaving the held weapon behind."""
+    out = Figure("")
+    for y, row in enumerate(figure.rows):
+        for x, pixel in enumerate(row):
+            if pixel != ".":
+                out.rows[69 - x][y] = pixel.translate(str.maketrans("HDG4F", "DdO3I"))
+    return out.sprite()
 
 
 def build():
     out = {}
-    for slug in FIGURES:
-        right = [Sprite.parse(t) for t in idle(slug)]
-        out[f"player/{slug}_d.png"] = strip(right)
-        out[f"player/{slug}_a.png"] = strip([f.flip_x() for f in right])
-        out[f"player/{slug}_act.png"] = strip([Sprite.parse(t) for t in act(slug)])
-        out[f"player/{slug}_portrait.png"] = portrait(slug)
+    for name in NAMES:
+        right = [frame(name, n).sprite() for n in range(6)]
+        out[f"player/{name}_d.png"] = strip(right)
+        out[f"player/{name}_a.png"] = strip([s.flip_x() for s in right])
+        out[f"player/{name}_act.png"] = strip([frame(name, 6).sprite(), fallen(frame(name, 7))])
     return out
