@@ -94,6 +94,10 @@ Story: blood_sorceress, princess.
 Camp folk (frame 2 is a gesture, not an attack): fence, smith, outfitter,
 alehouse_keeper, old_digger, bonesetter, hedge_witch, hireling.
 
+Hired help (frame 2 is a real strike): torchbearer (swings the torch),
+porter (pack and cudgel), digger (spade), lore_reader (staff jab),
+man_at_arms (spear thrust, round shield).
+
 ## Structures: `structures/`
 
 32x32 frames in (plain, highlighted) pairs per state, in this state order:
@@ -121,6 +125,11 @@ alehouse_keeper, old_digger, bonesetter, hedge_witch, hireling.
 | web | intact, burnt |
 | bones | variant 1, 2, 3 (decor) |
 | stash_chest | closed, open |
+| throne | empty |
+| flagstone | in place (found), lifted (the hollow open) |
+
+`structures/pillar.png` is drawn over a floor tile and is never
+highlighted: plain frames intact, broken.
 
 ## Obstacles and traps: `obstacles/`
 
