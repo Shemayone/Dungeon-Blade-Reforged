@@ -858,10 +858,16 @@ impl Game {
     fn fit_front(&mut self) {
         let size = self.base().get_viewport_rect().size;
         let ratios = size / crate::front::SIZE;
-        let scale = ratios.x.min(ratios.y);
+        let scale = ratios.x.min(ratios.y).max(0.01);
         if let Some(front) = &mut self.front {
             front.set_scale(Vector2::splat(scale));
             front.set_position(((size - crate::front::SIZE * scale) * 0.5).round());
+        }
+        if let Some(menu) = &mut self.main_menu {
+            menu.queue_redraw();
+        }
+        if let Some(creation) = &mut self.creation {
+            creation.queue_redraw();
         }
     }
 

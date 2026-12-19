@@ -22,17 +22,27 @@ pub const fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect2 {
 pub struct Page {
     pub c: Gd<CanvasItem>,
     pub body: Gd<Font>,
-    pub title: Gd<Font>,
+    title: Gd<Font>,
+    stroke: f32,
 }
 
 impl Page {
     pub fn new(control: Gd<Control>, background: &Gd<Texture2D>, title: Gd<Font>) -> Self {
         let body = control.get_theme_default_font().unwrap();
-        let view = control.get_viewport_rect().size / control.get_scale();
+        let scale = control.get_global_transform().scale();
+        let view = control.get_viewport_rect().size / scale;
+        // A border thinner than a physical pixel can disappear entirely.
+        let stroke = (1. / scale.x).max(1.);
         let mut c = control.upcast::<CanvasItem>();
-        c.draw_rect(Rect2::new(-view, view * 3.), Color::BLACK);
+        let bars = ((SIZE - view) * 0.5).floor();
+        c.draw_rect(Rect2::new(bars, view + Vector2::ONE), Color::BLACK);
         c.draw_texture_rect(background, PAGE, false);
-        Self { c, body, title }
+        Self {
+            c,
+            body,
+            title,
+            stroke,
+        }
     }
 
     pub fn text(&self, x: f32, y: f32, s: &str, size: i32, color: Color) {
@@ -76,6 +86,9 @@ impl Page {
         self.c
             .draw_multiline_string_ex(&self.body, area.position, s)
             .width(area.size.x)
+            .max_lines(
+                (area.size.y / self.body.get_height_ex().font_size(size).done()).ceil() as i32,
+            )
             .font_size(size)
             .modulate(color)
             .done();
@@ -85,7 +98,7 @@ impl Page {
         self.c
             .draw_rect_ex(area, color)
             .filled(false)
-            .width(1.0)
+            .width(self.stroke)
             .done();
     }
 
@@ -97,7 +110,7 @@ impl Page {
     }
 
     pub fn rule(&mut self, x: f32, y: f32, width: f32) {
-        self.c.draw_rect(rect(x, y, width, 1.), LINE);
+        self.c.draw_rect(rect(x, y, width, self.stroke), LINE);
         let at = Vector2::new(x + width * 0.5, y);
         self.jewel(at, 6., GOLD);
         self.jewel(at, 4., RED);

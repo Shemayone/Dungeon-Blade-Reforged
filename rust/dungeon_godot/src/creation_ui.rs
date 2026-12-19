@@ -11,9 +11,8 @@ use godot::classes::{
 use godot::global::MouseButton;
 use godot::prelude::*;
 
-use crate::game::Game;
-
 use crate::front::*;
+use crate::game::Game;
 
 const BACK: Rect2 = rect(32., 640., 168., 48.);
 const BEGIN: Rect2 = rect(942., 637., 306., 54.);
@@ -28,6 +27,7 @@ enum Hit {
     Skill(Skill, i8),
     /// The name of a skill, for its description.
     SkillName(Skill),
+    Derived(usize),
     NewName,
     Back,
     Reset,
@@ -42,6 +42,8 @@ pub struct CreationUi {
     character: Character,
     background: Option<Background>,
     name_edit: Option<Gd<LineEdit>>,
+    preview: Option<Gd<godot::classes::Sprite2D>>,
+    elapsed: f64,
     rng: Rng,
     hover: Option<Hit>,
     font: Gd<godot::classes::Font>,
@@ -61,6 +63,8 @@ impl IControl for CreationUi {
             character: Background::ALL[0].character(),
             background: Some(Background::ALL[0]),
             name_edit: None,
+            preview: None,
+            elapsed: 0.,
             rng: Rng::new(1),
             hover: None,
             warned: false,
@@ -74,8 +78,14 @@ impl IControl for CreationUi {
     fn ready(&mut self) {
         self.art = crate::art::Art::load();
         // Keep the 2x field preview on whole pixels.
-        self.base_mut()
-            .set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        let mut preview = godot::classes::Sprite2D::new_alloc();
+        preview.set_position(Vector2::new(1190., 248.));
+        preview.set_scale(Vector2::splat(2.));
+        preview.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        preview.set_hframes(6);
+        self.base_mut().add_child(&preview);
+        self.preview = Some(preview);
+
         let mut edit = LineEdit::new_alloc();
         edit.set_position(Vector2::new(942., 117.));
         edit.set_size(Vector2::new(210., 38.));
@@ -94,6 +104,15 @@ impl IControl for CreationUi {
         }
         self.base_mut().add_child(&edit);
         self.name_edit = Some(edit);
+    }
+
+    fn process(&mut self, delta: f64) {
+        if self.base().is_visible() {
+            self.elapsed = (self.elapsed + delta) % 1.;
+            if let Some(preview) = &mut self.preview {
+                preview.set_frame((self.elapsed * 6.) as i32);
+            }
+        }
     }
 
     fn draw(&mut self) {
@@ -283,25 +302,44 @@ impl CreationUi {
         }
     }
 
-    fn summary(&self, p: &mut Page) {
+    fn derived(&self) -> [(&'static str, i32, &'static str); 5] {
         let ch = &self.character;
-        let look = self.background.map(crate::art::background_slug);
+        [
+            (
+                "Stamina pool",
+                ch.stamina_pool(),
+                "Stamina pays for blows, digging and running.",
+            ),
+            (
+                "Carry limit",
+                ch.carry_limit(),
+                "The weight in stones you can carry before it slows you down.",
+            ),
+            (
+                "Wound threshold",
+                ch.wound_threshold(),
+                "A single blow above this much damage leaves a serious wound.",
+            ),
+            (
+                "Initiative",
+                ch.initiative(),
+                "Decides who acts first in a fight.",
+            ),
+            (
+                "Nerve",
+                ch.nerve(),
+                "How much dread you can bear before panic takes hold.",
+            ),
+        ]
+    }
+
+    fn summary(&self, p: &mut Page) {
         let x = 942.;
         p.heading(x, 199., "In the field", 20);
-        self.art
-            .player_preview(&mut p.c, look.as_deref(), rect(1126., 184., 128., 128.));
-        for (i, (name, value)) in [
-            ("Stamina pool", ch.stamina_pool()),
-            ("Carry limit", ch.carry_limit()),
-            ("Wound threshold", ch.wound_threshold()),
-            ("Initiative", ch.initiative()),
-            ("Nerve", ch.nerve()),
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        for (i, (name, value, _)) in self.derived().into_iter().enumerate() {
             let y = 232. + 25. * i as f32;
-            p.text(x, y, name, 15, INK);
+            let hot = self.hover == Some(Hit::Derived(i));
+            p.text(x, y, name, 15, if hot { GOLD } else { INK });
             p.text(x + 154., y, &value.to_string(), 16, GOLD);
         }
         p.rule(x, 354., 306.);
@@ -335,6 +373,12 @@ impl CreationUi {
         }
 
         let (name, desc, cost, level) = match self.hover {
+            Some(Hit::Derived(i)) => {
+                let (name, value, desc) = self.derived()[i];
+                p.text(235., 650., &format!("{name}  ·  {value}"), 16, GOLD);
+                p.text(235., 677., desc, 15, INK);
+                return;
+            }
             Some(Hit::SkillName(s) | Hit::Skill(s, _)) => (
                 s.name(),
                 s.purpose(),
@@ -387,6 +431,12 @@ impl CreationUi {
             (BACK, Hit::Back),
             (RESET, Hit::Reset),
         ];
+        for i in 0..self.derived().len() {
+            out.push((
+                rect(942., 214. + i as f32 * 25., 185., 25.),
+                Hit::Derived(i),
+            ));
+        }
         for (i, b) in choices().enumerate() {
             out.push((portrait_rect(i), Hit::Background(b)));
         }
@@ -429,7 +479,7 @@ impl CreationUi {
     }
 
     fn activate(&mut self, hit: Hit) {
-        if hit != Hit::Begin {
+        if !matches!(hit, Hit::Begin | Hit::SkillName(_) | Hit::Derived(_)) {
             self.warned = false;
         }
         match hit {
@@ -446,7 +496,7 @@ impl CreationUi {
                     self.character.set_skill(s, next, CREATION_POINTS);
                 }
             }
-            Hit::SkillName(_) => {}
+            Hit::SkillName(_) | Hit::Derived(_) => return,
             Hit::NewName => self.new_name(),
             Hit::Back => {
                 if let Some(mut game) = self.game.clone() {
@@ -462,6 +512,10 @@ impl CreationUi {
     fn choose(&mut self, background: Option<Background>) {
         self.warned = false;
         self.background = background;
+        if let Some(preview) = &mut self.preview {
+            let texture = self.art.player_preview(background);
+            preview.set_texture(texture.as_ref());
+        }
         self.character = background.map_or_else(Character::default, |b| b.character());
         self.base_mut().queue_redraw();
     }

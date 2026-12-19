@@ -668,13 +668,13 @@ impl Art {
         self.blit(c, name, frame % 6, Self::cell_rect(at))
     }
 
-    /// The very same first frame the looter will wear in camp.
-    pub fn player_preview(&self, c: &mut Gd<CanvasItem>, look: Option<&str>, dest: Rect2) {
-        let slug = look.unwrap_or("wanderer");
-        if let Some(texture) = self.sheet(&format!("player/{slug}_d")) {
-            let frame = Rect2::new(Vector2::ZERO, Vector2::splat(texture.get_height() as f32));
-            c.draw_texture_rect_region(&texture, dest, frame);
-        }
+    /// The field's idle strip, also used to preview the chosen looter.
+    pub fn player_preview(
+        &self,
+        background: Option<dungeon_core::Background>,
+    ) -> Option<Gd<Texture2D>> {
+        let slug = background.map_or_else(|| "wanderer".into(), background_slug);
+        self.sheet(&format!("player/{slug}_d"))
     }
 
     /// The portrait of a background, for the creation screen.

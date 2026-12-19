@@ -195,7 +195,9 @@ impl MenuUi {
     }
 
     pub(crate) fn trail(&mut self, name: &str, stage: &'static str) {
-        if matches!(&self.screen, Screen::Trail(_, old) if *old == stage) {
+        if self.base().is_visible()
+            && matches!(&self.screen, Screen::Trail(_, old) if *old == stage)
+        {
             return;
         }
         self.screen = Screen::Trail(name.into(), stage);

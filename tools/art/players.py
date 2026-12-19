@@ -472,7 +472,16 @@ def head(f, name, x, y):
     if name in ("thief", "ranger", "wanderer"):
         put(x + 22, y + 5, HOOD)
         if name == "wanderer":
-            put(x + 28, y + 9, "kkkkkkkk\nkkkkkkkk\nkkkkkkkk\nkkkkkkkk\nkkkkkkkkkk\nkkkkkkkkk\nkkkkkkkk\nkkkkkkk")
+            put(x + 28, y + 9, """
+                kkkkkkkk
+                kkkkkkkk
+                kkkkkkkk
+                kkkkkkkk
+                kkkkkkkkkk
+                kkkkkkkkk
+                kkkkkkkk
+                kkkkkkk
+            """)
         elif name == "ranger":
             put(x + 27, y + 13, "vG\nkvI\nkvF\nkvF\nvkk\nvk")
         else:
@@ -491,17 +500,42 @@ def head(f, name, x, y):
             put(x + 25, y + 11, "1233\n1232\n1232\n1232\n1222\n1221\n2111")
         else:
             put(x + 24, y + 6, "G.........G\n.G.......G\n.oOG...oOG")
-            put(x + 28, y + 13, "kw.....k\nkkww..wk\nkkkwkkkw\n.kkkwwk\n..kkkkk\n...kkk")
+            put(x + 28, y + 13, """
+                kw.....k
+                kkww..wk
+                kkkwkkkw
+                .kkkwwk
+                ..kkkkk
+                ...kkk
+            """)
     else:
-        put(x + 25, y + 6, "...WllllllW\n.WllLLLlllWW\nwWllWWWWWwww\nwWWwwwwwllllll\nwwwwwww")
-        put(x + 28, y + 13, "wW....W\nwwW.WWWW\n.wWwWWwW\n.wwwWwWw\n..wwWWw\n...www")
+        put(x + 25, y + 6, """
+            ...WllllllW
+            .WllLLLlllWW
+            wWllWWWWWwww
+            wWWwwwwwllllll
+            wwwwwww
+        """)
+        put(x + 28, y + 13, """
+            wW....W
+            wwW.WWWW
+            .wWwWWwW
+            .wwwWwWw
+            ..wwWWw
+            ...www
+        """)
 
 
 def kit(f, name, y, attack, flicker):
     put = f.stamp
     if attack and name in ("knight", "thief", "warrior", "barbarian", "gravedigger"):
         if name == "warrior":
-            put(38, y + 21, "..................43\nLLLLLLLLLLLLLLLL44333\nwwwwwwwwwwwwwwww222112\n..................21")
+            put(38, y + 21, """
+                ..................43
+                LLLLLLLLLLLLLLLL44333
+                wwwwwwwwwwwwwwww222112
+                ..................21
+            """)
         elif name in ("barbarian", "gravedigger"):
             put(36, y + 22, "LLLLLLLLLLLLLLLLLLLLL\nwwwwwwwwwwwwwwwwwwwww")
             if name == "barbarian":
@@ -525,12 +559,48 @@ def kit(f, name, y, attack, flicker):
                 334444444444
             """)
             else:
-                put(53, y + 13, "1\n22\n.32\n.132\n..132\n..132\n..132\n..1332\n..1332\n..1322\n..132\n..132\n.132\n.132\n.32\n32\n2")
+                put(53, y + 13, """
+                    1
+                    22
+                    .32
+                    .132
+                    ..132
+                    ..132
+                    ..132
+                    ..1332
+                    ..1332
+                    ..1322
+                    ..132
+                    ..132
+                    .132
+                    .132
+                    .32
+                    32
+                    2
+                """)
         else:
-            put(43, y + 18, "......G\n......O\n......O44333333\n......O44444444443\nOwwwwwG222222222223\n......O3333333333\n......O\n......o")
+            put(43, y + 18, """
+                ......G
+                ......O
+                ......O44333333
+                ......O44444444443
+                OwwwwwG222222222223
+                ......O3333333333
+                ......O
+                ......o
+            """)
     elif name in ("sorcerer", "mage"):
         x, h = (54, 15) if attack else (43, 21)
-        fire = "...X\n...YX..X\n.X.XY..X\n.X.XYXX\n.XXYYYX\nXYYJYYYX\n.XYYJYX\n..XXYX"
+        fire = """
+            ...X
+            ...YX..X
+            .X.XY..X
+            .X.XYXX
+            .XXYYYX
+            XYYJYYYX
+            .XYYJYX
+            ..XXYX
+        """
         if name == "mage":
             fire = fire.translate(str.maketrans("XYJ", "RpP"))
         put(x, y + h - int(flicker), fire)
@@ -538,22 +608,61 @@ def kit(f, name, y, attack, flicker):
     elif name == "ranger":
         put(41 if attack else 37, y + (6 if attack else 14), BOW)
         if attack:
-            put(30, y + 21, "FI..........................3\n.IILLLLLLLLLLLLLLLLLLLLLLL44332\nFI..........................3")
+            put(30, y + 21, """
+                FI..........................3
+                .IILLLLLLLLLLLLLLLLLLLLLLL44332
+                FI..........................3
+            """)
     elif name == "thief":
-        put(41, y + 27, "..G\n..W\n..W\n..w\n..w\n..w\n..w\nGOOGOOG\n..232\n..234\n..234\n..234\n...34\n...34\n....4")
+        put(41, y + 27, """
+            ..G
+            ..W
+            ..W
+            ..w
+            ..w
+            ..w
+            ..w
+            GOOGOOG
+            ..232
+            ..234
+            ..234
+            ..234
+            ...34
+            ...34
+            ....4
+        """)
     elif name == "knight":
-        put(42, y + 4, "...4\n..43\n..432\n.44321\n" + ".44321\n"*19 + "GoOGOOOG\n..wWw\n..wWw\n..wWw\n..wWw\n..wWw\n..OGo")
+        blade = "...4\n..43\n..432\n" + ".44321\n" * 20
+        hilt = "GoOGOOOG\n" + "..wWw\n" * 5 + "..OGo"
+        put(42, y + 4, blade + hilt)
     elif name in ("warrior", "barbarian", "gravedigger"):
         put(43, y + 12, "wLw\n"*36)
         if name == "warrior":
-            put(42, y + 3, "..4\n..4\n.43\n.432\n.432\n44321\n44321\n.321\n.321\n.OGO")
+            put(42, y + 3, """
+                ..4
+                ..4
+                .43
+                .432
+                .432
+                44321
+                44321
+                .321
+                .321
+                .OGO
+            """)
         elif name == "barbarian":
             put(40, y + 7, AXE)
         else:
             put(35, y + 3, PICK)
             put(43, y + 7, "wLw\n"*6)
     if attack and name in ("barbarian", "gravedigger"):
-        put(24, y + 20, "dDDd........dDDDd\ndDHDDdddddddDHHHHd\nfdDDDDDDDDDfdddddf\n.ffdddddffooWwGfff\n..fffffffwWWwwGOww")
+        put(24, y + 20, """
+            dDDd........dDDDd
+            dDHDDdddddddDHHHHd
+            fdDDDDDDDDDfdddddf
+            .ffdddddffooWwGfff
+            ..fffffffwWWwwGOww
+        """)
     if name not in ("mage", "sorcerer"):
         put(44 if attack else 41, y + (20 if attack else 30), FIST)
 
@@ -569,7 +678,18 @@ def frame(name, n):
     if name not in ("barbarian", "gravedigger"):
         put(8 + int(n in (1, 2, 3)), 18 + y, CLOAK)
     if name == "ranger":
-        put(14, 11 + y, "F..I..F\nIF..F.IF\n.I..I..I\n..i.i..i\n..i.i..i\n..i.i..i\n..WlWlWW\n..Wlwwww\n...Wllll\n...Wlwww")
+        put(14, 11 + y, """
+            F..I..F
+            IF..F.IF
+            .I..I..I
+            ..i.i..i
+            ..i.i..i
+            ..i.i..i
+            ..WlWlWW
+            ..Wlwwww
+            ...Wllll
+            ...Wlwww
+        """)
     legs = LEGS
     if name not in ("barbarian", "warrior"):
         legs = legs.translate(str.maketrans("fdDH", "K1Wl" if name != "knight" else "k123"))
@@ -602,7 +722,14 @@ def frame(name, n):
     if mage or name in ("ranger", "thief", "knight", "wanderer"):
         near = near.translate(str.maketrans("fdDH", "bBaA"))
     if attack and name in ("gravedigger", "barbarian"):
-        put(18 + x, y + 17, "dddDDDD\ndDHHHHHDd\ndHDDDDDDd\nfdDDDDdddf\nfddddddfff\n.ffffffff")
+        put(18 + x, y + 17, """
+            dddDDDD
+            dDHHHHHDd
+            dHDDDDDDd
+            fdDDDDdddf
+            fddddddfff
+            .ffffffff
+        """)
     else:
         put(11 + x, y + 17, near)
     if name in ("warrior", "knight"):
