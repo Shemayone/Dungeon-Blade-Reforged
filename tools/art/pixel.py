@@ -302,6 +302,36 @@ def diagonal(sprite: Sprite, axis: int, length: int, size: int = 32) -> Sprite:
     return Sprite(out)
 
 
+def inner_highlight(sprite: Sprite, color: RGBA = HIGHLIGHT) -> Sprite:
+    """Highlighted frame for things that fill their tile (chests, walls,
+    coffins): the outermost ring of opaque pixels turns light yellow, as on
+    the original chest and door sprites."""
+    img = sprite.image.copy()
+    src = sprite.image.load()
+    dst = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            if src[x, y][3] <= 40:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < w and 0 <= ny < h) or src[nx, ny][3] <= 40:
+                    dst[x, y] = color
+                    break
+    return Sprite(img)
+
+
+def states(frames: list[Sprite], inner: bool = True) -> list[Sprite]:
+    """Expands one frame per state into (plain, highlighted) pairs, the
+    frame order the original structure sprites use."""
+    out = []
+    for f in frames:
+        out.append(f)
+        out.append(inner_highlight(f) if inner else f.outlined(HIGHLIGHT))
+    return out
+
+
 def strip(frames: list[Sprite]) -> Image.Image:
     """Lays frames left to right, as the original GameMaker exports do."""
     w, h = frames[0].size

@@ -108,9 +108,7 @@ def write_preview(built) -> None:
     print("preview: /tmp/look/items.png")
 
 
-if __name__ == "__main__" and "--creatures" not in sys.argv:
-    main()
-    build_creatures()
+
 
 
 CREATURE_MODULES = ("creatures_anchor", "creatures_vermin", "creatures_dead",
@@ -162,3 +160,37 @@ def build_creatures(only: str | None = None, preview: bool = False) -> None:
 
 if __name__ == "__main__" and "--creatures" in sys.argv:
     build_creatures(__import__("os").environ.get("ONLY"), "--preview" in sys.argv)
+
+
+# Modules with a build() that returns {path under godot/art: PIL image}.
+EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "tiles_districts",
+                 "surface_camp", "ui_art")
+
+
+def build_extra(only: str | None = None) -> list[Path]:
+    import importlib
+
+    written = []
+    for name in EXTRA_MODULES:
+        if only and only != name:
+            continue
+        try:
+            mod = importlib.import_module(name)
+        except ModuleNotFoundError:
+            continue
+        for rel, image in mod.build().items():
+            path = ART / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            image.save(path)
+            written.append(path)
+    print(f"{len(written)} extra sheets")
+    return written
+
+
+if __name__ == "__main__" and "--extra" in sys.argv:
+    build_extra(__import__("os").environ.get("ONLY"))
+
+if __name__ == "__main__" and "--creatures" not in sys.argv and "--extra" not in sys.argv:
+    main()
+    build_creatures()
+    build_extra()
