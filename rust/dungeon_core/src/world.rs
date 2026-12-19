@@ -294,6 +294,8 @@ pub struct World {
     /// The rites the looter knows, their marks, and what sorcery has
     /// left standing.
     pub(crate) sorcery: crate::rite::Sorcery,
+    /// What gathering has used up, and the batch half made.
+    pub(crate) brew: crate::brew::Brewing,
     /// Notable pieces and the tombs they were laid in.
     pub(crate) origins: Vec<crate::haunt::Origin>,
     /// Looters who died here before: name and cause.
@@ -410,6 +412,7 @@ impl World {
             restocks: 0,
             haunt: None,
             sorcery: crate::rite::Sorcery::default(),
+            brew: crate::brew::Brewing::default(),
             origins: Vec::new(),
             past_dead: Vec::new(),
             dark_turns: 0,
@@ -568,6 +571,7 @@ impl World {
         // A new looter has made no bargains yet, but for the sorcerer,
         // who made one before they came: a mark, and the rite it bought.
         w.sorcery = crate::rite::Sorcery::default();
+        w.brew = crate::brew::Brewing::default();
         if background == Some(Background::Sorcerer) {
             w.sorcery.marks = 1;
             w.teach(crate::rite::RiteId::BloodMend);

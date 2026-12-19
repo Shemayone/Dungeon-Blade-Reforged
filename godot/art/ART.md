@@ -60,11 +60,14 @@ brackets):
 
 From the design document's Items and economy tab: long_spear (1x5),
 great_sword (2x4), long_bow (1x4), sling (1x2), medium_shield (3x3),
-large_shield (4x3), grapnel (1x2), probing_pole (1x5), plank (1x5),
+large_shield (4x3), grapnel (1x2), probing_pole (1x4), plank (1x3),
 block_and_tackle (2x2), hand_mirror, flint_and_steel, caged_finch (1x2),
 candle, bedroll (2x2), flask_of_spirits, smoke_pot, ghost_salt,
 vellum_and_ink, burial_cloth (2x2), incense_block, carved_panel (2x4), and
 the gems jet, garnet, pearl, amethyst, sapphire, ruby.
+
+For brewing (`data/recipes.ron`): bog_herbs, spider_gland, grave_mold,
+salt, wax, small_pot, bright_oil, weak_venom, strong_venom, sleep_dust.
 
 Items without a size in brackets are 1x1.
 

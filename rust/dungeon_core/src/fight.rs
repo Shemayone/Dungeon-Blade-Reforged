@@ -1102,7 +1102,7 @@ impl World {
         }
     }
 
-    fn fall_dying(&mut self, events: &mut Vec<Event>) {
+    pub(crate) fn fall_dying(&mut self, events: &mut Vec<Event>) {
         if self.player().health.is_down() {
             return;
         }
