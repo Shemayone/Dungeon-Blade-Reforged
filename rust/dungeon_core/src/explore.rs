@@ -235,6 +235,19 @@ impl World {
         )
     }
 
+    /// Whether what the looter has in hand will break a chest: an axe,
+    /// or anything blunt.
+    pub fn can_break_open(&self) -> bool {
+        let (item, weapon) = self.wielded();
+        item.is_some_and(|i| {
+            weapon.edge == Edge::Blunt
+                || matches!(
+                    self.item(i).kind,
+                    ItemKind::Axe | ItemKind::Handaxe | ItemKind::TwoHandedAxe
+                )
+        })
+    }
+
     /// Smashes a shut chest open with an axe or something heavy: Might
     /// at Easy, ten turns and two points of stamina a try, and heard
     /// a long way off.
@@ -251,15 +264,7 @@ impl World {
         if !self.player().pos.is_adjacent(at) {
             return fail("You can't reach that.");
         }
-        let (item, weapon) = self.wielded();
-        let fit = item.is_some_and(|i| {
-            weapon.edge == Edge::Blunt
-                || matches!(
-                    self.item(i).kind,
-                    ItemKind::Axe | ItemKind::Handaxe | ItemKind::TwoHandedAxe
-                )
-        });
-        if !fit {
+        if !self.can_break_open() {
             return fail("You need an axe or something heavy in hand to break it.");
         }
         if self.player().stamina <= 0 {

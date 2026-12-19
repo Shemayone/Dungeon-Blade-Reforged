@@ -4058,11 +4058,17 @@ impl Game {
             {
                 self.work_label(s, Job::PryLid)
             }
-            InteractionTarget::Structure(s) if action == Interaction::Break => format!(
-                "Break open {} (Might against Easy 8, {}%, 10 turns)",
-                self.world.structure(s).kind.name(),
-                self.world.break_chance()
-            ),
+            InteractionTarget::Structure(s) if action == Interaction::Break => {
+                let name = self.world.structure(s).kind.name();
+                if self.world.can_break_open() {
+                    format!(
+                        "Break open the {name} (Might against Easy 8, {}%, 10 turns)",
+                        self.world.break_chance()
+                    )
+                } else {
+                    format!("Break open the {name} (needs an axe or something heavy in hand)")
+                }
+            }
             InteractionTarget::Structure(s)
                 if action == Interaction::Open
                     && self.world.structure(s).kind == StructureKind::Coffin =>
