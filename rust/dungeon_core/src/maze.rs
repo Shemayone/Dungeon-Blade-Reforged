@@ -49,6 +49,8 @@ pub struct District {
     pub rooms: u16,
     pub side_crypts: u16,
     pub lairs: u8,
+    /// How many links lie between it and the district under the trail.
+    pub steps: u8,
     /// The districts this one is joined to.
     pub links: Vec<u8>,
     /// Whether the looter has set foot in it.
@@ -67,6 +69,8 @@ pub(crate) struct CellPlan {
     pub rect: (i32, i32, i32, i32),
     pub tier: u8,
     pub theme: usize,
+    /// Links between it and the first district.
+    pub steps: u8,
 }
 
 /// The maze before anything is cut.
@@ -188,6 +192,21 @@ pub(crate) fn plan(
         links.push(spare.swap_remove(i));
     }
 
+    // No district hangs by a single way in if it has a second neighbour.
+    for a in 0..ids.len() {
+        let degree = links.iter().filter(|(x, y)| *x == a || *y == a).count();
+        if degree >= 2 {
+            continue;
+        }
+        let own: Vec<usize> = (0..spare.len())
+            .filter(|i| spare[*i].0 == a || spare[*i].1 == a)
+            .collect();
+        if !own.is_empty() {
+            let i = own[rng.below_incl(own.len() as u32 - 1) as usize];
+            links.push(spare.swap_remove(i));
+        }
+    }
+
     // Tiers by how many links lie between a district and the first.
     let mut far = vec![u32::MAX; ids.len()];
     far[start] = 0;
@@ -270,6 +289,7 @@ pub(crate) fn plan(
                 rect: (off_x + gx * cell, off_y + gy * cell, cell, cell),
                 tier: tier_of(far[n]).clamp(1, 5),
                 theme: dealt[n],
+                steps: far[n].min(250) as u8,
             }
         })
         .collect();
@@ -677,7 +697,15 @@ struct Room {
 
 /// Cuts the maze. `stairs` are the districts and tiles where the stairs
 /// of the mounds' crypts come down.
-pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPos)]) {
+pub(crate) fn build(
+    world: &mut World,
+    plan: &MazePlan,
+    stairs: &[(usize, GridPos)],
+    seed: u64,
+    watch: &mut dyn FnMut(&'static str),
+) {
+    watch("Cutting the maze");
+    world.rng = field::stage_rng(seed, "carving");
     let c = content();
     let (w, h) = (world.levels[MAZE].width, world.levels[MAZE].height);
     let mut cutter = Cutter {
@@ -758,6 +786,16 @@ pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPo
             cutter.cut(world, n as u16 + 1, run, earth);
         }
         join_up(world, &mut cutter, n as u16 + 1, cell.rect, earth);
+        // Ways round: cross passages until the district has its loops,
+        // with one to spare for what the rooms may close.
+        for _ in 0..40 {
+            let loops = crate::validate::shape(&world.levels[MAZE], cell.rect).loops;
+            if loops > crate::validate::LOOPS_A_DISTRICT {
+                break;
+            }
+            let walks = cutter.walks(cell.rect);
+            spurs(world, &mut cutter, n as u16 + 1, &walks, earth, 1, true);
+        }
     }
 
     // The ways between districts: straight through the rock between two
@@ -859,11 +897,13 @@ pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPo
         open[n] = spare;
 
         let (mut placed_rooms, mut placed_cells, mut placed_lairs) = (0u16, 0u16, 0u8);
-        let want_rooms = world.rng.range(theme.rooms.0 as i32, theme.rooms.1 as i32) as u16;
-        let want_cells = world
-            .rng
-            .range(theme.side_crypts.0 as i32, theme.side_crypts.1 as i32)
-            as u16;
+        // The upper half of what the theme allows: the field's count of
+        // rooms is reached only with every district well filled.
+        let upper = |rng: &mut Rng, (lo, hi): (u16, u16)| {
+            rng.range((lo as i32 + hi as i32) / 2, hi as i32) as u16
+        };
+        let want_rooms = upper(&mut world.rng, theme.rooms);
+        let want_cells = upper(&mut world.rng, theme.side_crypts);
         let want_lairs = world.rng.range(theme.lairs.0 as i32, theme.lairs.1 as i32) as u8;
         let mut wanted: Vec<Role> = Vec::new();
         for (role, count) in &theme.required {
@@ -892,86 +932,91 @@ pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPo
             let j = fixed + world.rng.below_incl((i - fixed) as u32) as usize;
             wanted.swap(i, j);
         }
+        // The large rooms while there is ground for them; the order
+        // among the rest stays as dealt.
+        let late = |r: &Role| match r {
+            Role::Cell => 1,
+            Role::Passage | Role::Chamber => 2,
+            _ => 0,
+        };
+        wanted[fixed..].sort_by_key(late);
         let mut walks = cutter.walks(cell.rect);
-        for role in wanted {
-            let table = stamps_for(theme, role, cell.tier);
-            if table.is_empty() || walks.is_empty() {
-                continue;
+        let mut missed: Vec<Role> = Vec::new();
+        let mut count = |chamber: &Chamber| match chamber.role {
+            Role::Cell => placed_cells += 1,
+            Role::Lair => {
+                placed_lairs += 1;
+                placed_rooms += 1;
             }
-            let weights: Vec<(usize, u32)> =
-                table.iter().enumerate().map(|(i, t)| (i, t.1)).collect();
-            let lengths: &[i32] = if role == Role::Cell {
-                &[0, 1]
-            } else {
-                &[1, 2, 0, 3]
-            };
-            for _ in 0..140 {
-                let stamp = table[pick(&mut world.rng, &weights)].0;
-                let on_exit = !open[n].is_empty() && role != Role::Cell && world.rng.percent(45);
-                let chamber = if on_exit {
-                    let from = world.rng.below_incl(open[n].len() as u32 - 1) as usize;
-                    hang(
-                        world,
-                        &mut cutter.taken,
-                        site,
-                        &mut open[n],
-                        from,
-                        stamp,
-                        lengths,
-                    )
-                } else {
-                    let (x, y) = walks[world.rng.below_incl(walks.len() as u32 - 1) as usize];
-                    let facing = stamp::DIR4[world.rng.below_incl(3) as usize];
-                    let door = (x + facing.0, y + facing.1);
-                    if !cutter.inside(door.0, door.1)
-                        || cutter.taken[cutter.i(door.0, door.1)] != site.zone
-                    {
-                        continue;
-                    }
-                    open[n].push(Opening {
-                        tiles: vec![door],
-                        facing,
-                        glyph: 'e',
+            _ => placed_rooms += 1,
+        };
+        for role in wanted {
+            match hang_room(
+                world,
+                &mut cutter,
+                site,
+                &mut open[n],
+                &walks,
+                theme,
+                cell.tier,
+                role,
+                false,
+            ) {
+                Some(chamber) => {
+                    count(&chamber);
+                    rooms[n].push(Room {
+                        chamber,
+                        landing: false,
                     });
-                    let from = open[n].len() - 1;
-                    let hung = hang(
-                        world,
-                        &mut cutter.taken,
-                        site,
-                        &mut open[n],
-                        from,
-                        stamp,
-                        lengths,
-                    );
-                    if hung.is_some() {
-                        let i = cutter.i(door.0, door.1);
-                        cutter.taken[i] = CARVED;
-                        world.levels[MAZE].set_zone(door.0, door.1, site.zone);
-                    } else {
-                        open[n].pop();
-                    }
-                    hung
-                };
-                let Some(chamber) = chamber else {
-                    continue;
-                };
-                match chamber.role {
-                    Role::Cell => placed_cells += 1,
-                    Role::Lair => {
-                        placed_lairs += 1;
-                        placed_rooms += 1;
-                    }
-                    _ => placed_rooms += 1,
                 }
-                rooms[n].push(Room {
-                    chamber,
-                    landing: false,
-                });
-                break;
+                None => missed.push(role),
             }
             // Passages hung between rooms are walks of their own.
             if role == Role::Passage && world.rng.percent(20) {
                 walks = cutter.walks(cell.rect);
+            }
+        }
+        // What found no room along the first corridors gets side
+        // passages cut for it into the ground still standing.
+        for _ in 0..SPUR_ROUNDS {
+            if missed.is_empty() {
+                break;
+            }
+            let cut = spurs(
+                world,
+                &mut cutter,
+                site.zone,
+                &walks,
+                earth,
+                SPURS_A_ROUND,
+                false,
+            );
+            if cut == 0 {
+                break;
+            }
+            walks = cutter.walks(cell.rect);
+            let again = std::mem::take(&mut missed);
+            for role in again {
+                match hang_room(
+                    world,
+                    &mut cutter,
+                    site,
+                    &mut open[n],
+                    &walks,
+                    theme,
+                    cell.tier,
+                    role,
+                    true,
+                ) {
+                    Some(chamber) => {
+                        count(&chamber);
+                        rooms[n].push(Room {
+                            chamber,
+                            landing: false,
+                        });
+                    }
+                    None => missed.push(role),
+                }
             }
         }
 
@@ -989,6 +1034,7 @@ pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPo
             rooms: placed_rooms + rooms[n].iter().filter(|r| r.landing).count() as u16,
             side_crypts: placed_cells,
             lairs: placed_lairs,
+            steps: cell.steps,
             links: plan
                 .links
                 .iter()
@@ -1006,9 +1052,19 @@ pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPo
         });
     }
 
+    // Passages that ended up leading nowhere are filled in again, but
+    // for the old diggings, where blind headings belong.
+    for cell in &plan.cells {
+        if !matches!(c.themes[cell.theme].layout, Layout::CaveWalk { .. }) {
+            fill_blind(world, &mut cutter, cell.rect);
+        }
+    }
+
     wall_up(world);
     field::dress_walls(world, MAZE);
 
+    watch("Filling the rooms");
+    world.rng = field::stage_rng(seed, "population");
     for (n, cell) in plan.cells.iter().enumerate() {
         let theme = &c.themes[cell.theme];
         for room in &rooms[n] {
@@ -1016,6 +1072,159 @@ pub(crate) fn build(world: &mut World, plan: &MazePlan, stairs: &[(usize, GridPo
         }
     }
     world.districts = districts;
+}
+
+/// How often side passages are cut for rooms that found no place, and
+/// how many at a time.
+const SPUR_ROUNDS: usize = 14;
+const SPURS_A_ROUND: usize = 8;
+
+/// Hangs one room of a role in a district: on the spare way out of a
+/// room already there, or on a door cut in the side of a corridor.
+#[allow(clippy::too_many_arguments)]
+fn hang_room(
+    world: &mut World,
+    cutter: &mut Cutter,
+    site: Site,
+    open: &mut Vec<Opening>,
+    walks: &[(i32, i32)],
+    theme: &DistrictTheme,
+    tier: u8,
+    role: Role,
+    far: bool,
+) -> Option<Chamber> {
+    let table = stamps_for(theme, role, tier);
+    if table.is_empty() || walks.is_empty() {
+        return None;
+    }
+    // On a second try the small shapes are favoured: what ground is
+    // left is in pieces.
+    let weights: Vec<(usize, u32)> = table
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let grid = t.0.grid();
+            let area = (grid.w * grid.h).max(1) as u32;
+            (i, if far { (t.1 * 400 / area).max(1) } else { t.1 })
+        })
+        .collect();
+    let lengths: &[i32] = match (role == Role::Cell, far) {
+        (true, false) => &[0, 1],
+        (true, true) => &[0, 1, 2],
+        (false, false) => &[1, 2, 0, 3],
+        (false, true) => &[1, 2, 3, 4, 5, 0],
+    };
+    // The sides of the corridors where rock still stands.
+    let mut doors: Vec<((i32, i32), (i32, i32))> = Vec::new();
+    for &(x, y) in walks {
+        for facing in stamp::DIR4 {
+            let door = (x + facing.0, y + facing.1);
+            if cutter.inside(door.0, door.1) && cutter.taken[cutter.i(door.0, door.1)] == site.zone
+            {
+                doors.push((door, facing));
+            }
+        }
+    }
+    for _ in 0..140 {
+        let stamp = table[pick(&mut world.rng, &weights)].0;
+        let on_exit = !open.is_empty() && role != Role::Cell && world.rng.percent(45);
+        if on_exit {
+            let from = world.rng.below_incl(open.len() as u32 - 1) as usize;
+            if let Some(c) = hang(world, &mut cutter.taken, site, open, from, stamp, lengths) {
+                return Some(c);
+            }
+            continue;
+        }
+        if doors.is_empty() {
+            if open.is_empty() || role == Role::Cell {
+                return None;
+            }
+            continue;
+        }
+        let (door, facing) = doors[world.rng.below_incl(doors.len() as u32 - 1) as usize];
+        if cutter.taken[cutter.i(door.0, door.1)] != site.zone {
+            continue;
+        }
+        open.push(Opening {
+            tiles: vec![door],
+            facing,
+            glyph: 'e',
+        });
+        let from = open.len() - 1;
+        match hang(world, &mut cutter.taken, site, open, from, stamp, lengths) {
+            Some(c) => {
+                let i = cutter.i(door.0, door.1);
+                cutter.taken[i] = CARVED;
+                world.levels[MAZE].set_zone(door.0, door.1, site.zone);
+                return Some(c);
+            }
+            None => {
+                open.pop();
+            }
+        }
+    }
+    None
+}
+
+/// Cuts up to `count` side passages off a district's corridors into
+/// ground nothing has used: straight, one wide, until they meet another
+/// corridor or run out of room. Returns how many were cut.
+fn spurs(
+    world: &mut World,
+    cutter: &mut Cutter,
+    zone: u16,
+    walks: &[(i32, i32)],
+    earth: bool,
+    count: usize,
+    must_join: bool,
+) -> usize {
+    let mut cut = 0;
+    if walks.is_empty() {
+        return 0;
+    }
+    for _ in 0..count * 40 {
+        if cut == count {
+            break;
+        }
+        let (x, y) = walks[world.rng.below_incl(walks.len() as u32 - 1) as usize];
+        let (dx, dy) = stamp::DIR4[world.rng.below_incl(3) as usize];
+        let reach = if must_join {
+            world.rng.range(24, 44)
+        } else {
+            world.rng.range(12, 30)
+        };
+        let own = |c: &Cutter, x: i32, y: i32| c.inside(x, y) && c.taken[c.i(x, y)] == zone;
+        let mut length = 0;
+        let mut joins = false;
+        for k in 1..=reach {
+            let (ax, ay) = (x + dx * k, y + dy * k);
+            if !cutter.inside(ax, ay) {
+                break;
+            }
+            if cutter.corridor[cutter.i(ax, ay)] {
+                joins = k > 1;
+                break;
+            }
+            // Rock on both sides, so that it is a passage and not a
+            // widening of what it runs beside.
+            if !own(cutter, ax, ay)
+                || !own(cutter, ax + dy, ay + dx)
+                || !own(cutter, ax - dy, ay - dx)
+            {
+                break;
+            }
+            length = k;
+        }
+        if length < if joins { 4 } else { 8 } || (must_join && !joins) {
+            continue;
+        }
+        for k in 1..=length {
+            let tile = ground(world, earth, false);
+            cutter.floor(world, zone, x + dx * k, y + dy * k, tile);
+        }
+        cut += 1;
+    }
+    cut
 }
 
 impl Cutter {
@@ -1094,6 +1303,46 @@ fn join_up(
                 cutter.corridor[i] = false;
                 world.levels[MAZE].set_tile(x, y, Tile::Void);
                 world.levels[MAZE].set_zone(x, y, 0);
+            }
+        }
+    }
+}
+
+/// Fills in corridor that stops at rock, back to the last door or
+/// turning it serves.
+fn fill_blind(world: &mut World, cutter: &mut Cutter, rect: (i32, i32, i32, i32)) {
+    let open = |world: &World, x: i32, y: i32| {
+        let t = world.levels[MAZE].tile(x, y);
+        t.is_walkable() || matches!(t, Tile::Water { .. })
+    };
+    let blind = |world: &World, cutter: &Cutter, x: i32, y: i32| {
+        cutter.corridor[cutter.i(x, y)]
+            && !matches!(
+                world.levels[MAZE].tile(x, y),
+                Tile::StairsUp | Tile::Doorway
+            )
+            && stamp::DIR4
+                .iter()
+                .filter(|(dx, dy)| open(world, x + dx, y + dy))
+                .count()
+                <= 1
+    };
+    let mut stack: Vec<(i32, i32)> = cutter
+        .walks(rect)
+        .into_iter()
+        .filter(|(x, y)| blind(world, cutter, *x, *y))
+        .collect();
+    while let Some((x, y)) = stack.pop() {
+        if !blind(world, cutter, x, y) {
+            continue;
+        }
+        let i = cutter.i(x, y);
+        cutter.corridor[i] = false;
+        world.levels[MAZE].set_tile(x, y, Tile::Void);
+        world.levels[MAZE].set_zone(x, y, 0);
+        for (dx, dy) in stamp::DIR4 {
+            if cutter.inside(x + dx, y + dy) {
+                stack.push((x + dx, y + dy));
             }
         }
     }
@@ -1287,61 +1536,6 @@ impl World {
     }
 }
 
-/// What is wrong with the maze of a field, if anything: for the
-/// field's own check.
-pub(crate) fn validate(world: &World) -> Vec<String> {
-    let mut wrong = Vec::new();
-    let Some(level) = world
-        .levels
-        .get(MAZE)
-        .filter(|_| !world.districts.is_empty())
-    else {
-        return vec!["no maze".to_string()];
-    };
-    let crypts = &world.levels[field::CRYPTS];
-    let mut stairs = Vec::new();
-    for y in 0..level.height {
-        for x in 0..level.width {
-            if crypts.tile(x, y) == Tile::StairsDown {
-                if level.tile(x, y) == Tile::StairsUp {
-                    stairs.push((x, y));
-                } else {
-                    wrong.push(format!("the stair at {x},{y} comes down on nothing"));
-                }
-            }
-        }
-    }
-    if stairs.len() < 3 {
-        wrong.push(format!("{} ways down to the maze", stairs.len()));
-    }
-    // Deep water is in the way, not a wall: what lies beyond it counts
-    // as reached.
-    let reached = field::flood(level, &stairs, |x, y| {
-        level.tile(x, y).is_walkable() || level.tile(x, y) == Tile::Water { deep: true }
-    });
-    let mut lost = 0;
-    for y in 0..level.height {
-        for x in 0..level.width {
-            if level.tile(x, y).is_walkable() && !reached[(y * level.width + x) as usize] {
-                lost += 1;
-            }
-        }
-    }
-    if lost > 0 {
-        wrong.push(format!("{lost} tiles of the maze cannot be reached"));
-    }
-    for (n, d) in world.districts.iter().enumerate() {
-        let theme = d.theme();
-        if d.rooms < theme.rooms.0 / 2 {
-            wrong.push(format!("district {n}, {}, has {} rooms", theme.id, d.rooms));
-        }
-        if d.links.is_empty() && world.districts.len() > 1 {
-            wrong.push(format!("district {n} is joined to nothing"));
-        }
-    }
-    wrong
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1354,7 +1548,11 @@ mod tests {
     fn mazes_from_many_seeds_are_whole() {
         for seed in 0..12 {
             let w = generate(seed, &FieldParams::default());
-            assert_eq!(validate(&w), Vec::<String>::new(), "seed {seed}");
+            assert_eq!(
+                crate::validate::validate(&w, &FieldParams::default()),
+                Vec::<String>::new(),
+                "seed {seed}"
+            );
             let n = w.districts().len();
             assert!((10..=12).contains(&n), "seed {seed}: {n} districts");
             let (rooms, cells) = w
@@ -1446,7 +1644,11 @@ mod tests {
     #[ignore = "writes a picture of the maze to /tmp/maze.txt"]
     fn diag_maze() {
         let t = std::time::Instant::now();
-        let w = crate::field::roll_field_for_test(0);
+        let seed = std::env::var("SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        let w = crate::field::roll_field_for_test(seed);
         eprintln!("made in {:?}", t.elapsed());
         let level = &w.levels[MAZE];
         let stairs: Vec<(i32, i32)> = (0..level.height)

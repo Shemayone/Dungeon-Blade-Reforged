@@ -18,12 +18,13 @@ pub fn ticks(turns_x100: u32, speed: u32) -> u64 {
     ((turns_x100 as u64 * TURN) / speed).max(1)
 }
 
-/// The living actor due to act next: earliest time first, lowest id on ties.
+/// The living actor due to act next: earliest time first, lowest id on
+/// ties. The parked are passed over.
 pub fn next_actor(actors: &[Actor]) -> Option<ActorId> {
     actors
         .iter()
         .enumerate()
-        .filter(|(_, a)| a.alive)
+        .filter(|(_, a)| a.alive && !a.parked)
         .min_by_key(|(i, a)| (a.next_time, *i))
         .map(|(i, _)| ActorId(i as u32))
 }

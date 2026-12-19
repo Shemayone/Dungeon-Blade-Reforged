@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -35,7 +35,12 @@ type Migration = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// One step for each version that has been left behind, oldest first:
 /// `MIGRATIONS[0]` turns version 1 into version 2.
-const MIGRATIONS: &[Migration] = &[before_the_camp, before_the_field, before_the_maze];
+const MIGRATIONS: &[Migration] = &[
+    before_the_camp,
+    before_the_field,
+    before_the_maze,
+    before_the_sleepers,
+];
 
 /// Version 1 was the build without a camp, which no one outside played.
 /// Its worlds have no camp to come home to and are not brought forward.
@@ -52,6 +57,16 @@ fn before_the_field(_: &[u8]) -> Result<Vec<u8>, String> {
 fn before_the_maze(_: &[u8]) -> Result<Vec<u8>, String> {
     Err(
         "it was made before there was a maze under the barrows, and cannot be continued"
+            .to_string(),
+    )
+}
+
+/// Version 4 kept every creature of the field on the clock. Its worlds
+/// do not say who is parked, nor how far each district lies from the
+/// trail, and are not brought forward.
+fn before_the_sleepers(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before the far districts learned to sleep, and cannot be continued"
             .to_string(),
     )
 }

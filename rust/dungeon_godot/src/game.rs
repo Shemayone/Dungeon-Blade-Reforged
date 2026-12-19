@@ -75,6 +75,20 @@ pub struct Game {
     /// When the last sound of long work was played, so that work run
     /// fast is not a wall of noise.
     work_sound_at: f64,
+    /// The field of a new looter, while it is being made.
+    making: Option<Making>,
+    making_panel: Option<Gd<godot::classes::PanelContainer>>,
+    making_label: Option<Gd<Label>>,
+}
+
+/// A field being made on another thread, and who it is for.
+struct Making {
+    handle: std::thread::JoinHandle<World>,
+    /// What the generator is doing now.
+    stage: std::sync::Arc<std::sync::Mutex<&'static str>>,
+    name: String,
+    character: Character,
+    background: Option<Background>,
 }
 
 #[godot_api]
@@ -115,6 +129,9 @@ impl INode2D for Game {
             sneaking: false,
             choices: Vec::new(),
             work_sound_at: -1.0,
+            making: None,
+            making_panel: None,
+            making_label: None,
         }
     }
 
@@ -239,6 +256,21 @@ impl INode2D for Game {
         let mut top = CanvasLayer::new_alloc();
         top.set_layer(10);
         self.base_mut().add_child(&top);
+
+        // The walk out to the barrows, shown while their field is made.
+        let mut making_panel = godot::classes::PanelContainer::new_alloc();
+        making_panel.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        making_panel.set_visible(false);
+        let mut dark = godot::classes::StyleBoxFlat::new_gd();
+        dark.set_bg_color(Color::from_rgba8(10, 9, 9, 255));
+        making_panel.add_theme_stylebox_override("panel", &dark);
+        let mut making = Label::new_alloc();
+        making.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        making.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+        making_panel.add_child(&making);
+        top.add_child(&making_panel);
+        self.making_label = Some(making);
+        self.making_panel = Some(making_panel);
         let mut creation = CreationUi::new_alloc();
         creation.bind_mut().game = Some(self.to_gd());
         creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
@@ -265,6 +297,7 @@ impl INode2D for Game {
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
         self.audio.tick(delta as f32);
+        self.watch_the_making();
         // Long work runs on by itself, several turns a frame, until it
         // is done, something stops it, or a key is pressed.
         if self.playing {
@@ -573,6 +606,10 @@ impl INode2D for Game {
     }
 
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        if self.making.is_some() {
+            // Nothing to do on the trail but walk it.
+            return;
+        }
         if self.in_menu {
             self.menu_input(event);
             return;
@@ -609,6 +646,13 @@ impl INode2D for Game {
 
 #[godot_api]
 impl Game {
+    /// Whether a new looter's field is still being made: the test
+    /// scripts wait on this before they press anything more.
+    #[func]
+    fn is_making(&self) -> bool {
+        self.making.is_some()
+    }
+
     /// New looters wake in the field beside the first barrow instead of
     /// in camp. The test scripts for the barrows ask for this.
     #[func]
@@ -1002,12 +1046,76 @@ impl Game {
         background: Option<Background>,
     ) {
         // The scripted runs keep the small practice field, where every
-        // step is known; a game is played on a field of its own.
-        self.world = if self.field_start || self.practice {
-            World::new_practice(self.seed, name, character, background)
-        } else {
-            World::new_game(self.seed, name, character, background)
+        // step is known; a game is played on a field of its own, which
+        // takes long enough to make that it is made on another thread.
+        if self.field_start || self.practice {
+            let world = World::new_practice(self.seed, name, character, background);
+            self.arrive(world, name, background);
+            return;
+        }
+        let stage = std::sync::Arc::new(std::sync::Mutex::new("Setting out"));
+        let told = stage.clone();
+        let (seed, who, sheet) = (self.seed, name.to_string(), character.clone());
+        let handle = std::thread::spawn(move || {
+            World::new_game_watched(seed, &who, sheet, background, &mut |now| {
+                if let Ok(mut stage) = told.lock() {
+                    *stage = now;
+                }
+            })
+        });
+        self.making = Some(Making {
+            handle,
+            stage,
+            name: name.to_string(),
+            character,
+            background,
+        });
+        if let Some(panel) = &mut self.making_panel {
+            panel.set_visible(true);
+        }
+        self.watch_the_making();
+    }
+
+    /// Shows how far the field has come and, once it is made, puts the
+    /// looter in it.
+    fn watch_the_making(&mut self) {
+        let Some(making) = &self.making else {
+            return;
         };
+        if !making.handle.is_finished() {
+            let stage = making.stage.lock().map_or("Setting out", |s| *s);
+            let text = format!(
+                "{} packs by lamplight. Somewhere out on the moor:\n\n{stage}",
+                making.name
+            );
+            if let Some(label) = &mut self.making_label {
+                label.set_text(&text);
+            }
+            return;
+        }
+        let Some(making) = self.making.take() else {
+            return;
+        };
+        let world = making.handle.join().unwrap_or_else(|_| {
+            // The thread died of something. Made here it either works
+            // or says what is wrong where it can be seen.
+            godot_error!("the field could not be made on its own thread; making it again");
+            World::new_game(
+                self.seed,
+                &making.name,
+                making.character.clone(),
+                making.background,
+            )
+        });
+        if let Some(panel) = &mut self.making_panel {
+            panel.set_visible(false);
+        }
+        self.arrive(world, &making.name, making.background);
+    }
+
+    /// Puts a new looter into their world and hands over the keys.
+    fn arrive(&mut self, world: World, name: &str, background: Option<Background>) {
+        self.world = world;
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
         if self.field_start {
             self.enter_play();

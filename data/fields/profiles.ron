@@ -78,7 +78,9 @@ FieldProfiles(
             maze: Some(Maze(
                 entrances: (11, 13),
                 district_cell: 80,
-                districts: (10, 12),
+                // Eleven at the least: with ten the packer cannot reach
+                // the count of rooms below.
+                districts: (11, 12),
                 extra_links: (30, 40),
                 secret_links: (8, 14),
                 rooms: (350, 450),

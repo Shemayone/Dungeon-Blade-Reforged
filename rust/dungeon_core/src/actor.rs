@@ -97,6 +97,9 @@ pub struct Actor {
     pub fumbled: bool,
     /// A spear's free strike is still to come this turn.
     pub reach_ready: bool,
+    /// Outside the simulation zone: it takes no turns until the looter
+    /// comes near or its place is stirred up.
+    pub parked: bool,
 }
 
 impl Actor {
@@ -123,6 +126,7 @@ impl Actor {
             guarding: false,
             fumbled: false,
             reach_ready: false,
+            parked: false,
             next_time: now,
             alive: true,
         }

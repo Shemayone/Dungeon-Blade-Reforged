@@ -150,6 +150,17 @@ Milestone 9, second part: the maze.
 
 ![A family vault in the next district](docs/m09-maze-vault.png)
 
+Milestone 9, third part: a field that is checked before anyone walks on it.
+
+- Ten checks in `rust/dungeon_core/src/validate.rs`, each a function from a field to what is wrong with it and each with a test that breaks one thing: mounds counted and reachable, crypts whole, eleven to thirteen stairs that land, every floor of the maze reachable, districts and rooms counted, loops and dead ends and open floor, two to four ways out of a district, danger that rises away from the trail. A field that fails is rolled again.
+- `tests/gen_seeds.rs` makes two hundred fields in a release build: all sound, about one in twelve on its second roll, the slowest in a second. `tests/economy.rs` holds that deeper districts are richer and deadlier.
+- The maze is fuller: side passages are cut for rooms that found no place, large rooms go in first, cross passages give every district its loops, and passages left leading nowhere are filled in. A field now has about 335 rooms and 280 side crypts in eleven or twelve districts.
+- Each stage of the generator draws from its own stream, so a change to what fills the rooms leaves the walls where they were.
+- Only creatures within sixty tiles of the looter, in a place whose alarm is up, or after something take turns. The rest are parked and take one coarse step every hundred turns (`sim.rs`).
+- A new looter's field is made on another thread while a screen names the stage it is at. Saves are version 5.
+
+![Waiting while the field is made](docs/m09-on-the-trail.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -172,6 +183,7 @@ cargo build                    # builds the extension into target/debug
 godot --path godot --import    # first time only: lets Godot import the art
 godot --path godot             # or open godot/project.godot in the editor and press F5
 cargo test -p dungeon_core
+cargo test -p dungeon_core --release --test gen_seeds --test economy   # 200 fields, two minutes
 ```
 
 A scripted smoke test plays a short session and saves screenshots:

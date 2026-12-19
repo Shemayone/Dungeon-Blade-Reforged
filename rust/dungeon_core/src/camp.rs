@@ -1088,6 +1088,65 @@ impl World {
         item.value()
     }
 
+    /// Everything of worth lying in the field, shut in something that
+    /// stands there or still buried with the dead, with what the fence
+    /// would usually pay for it, in tenths of a silver piece. Coin
+    /// counts at its face. What the looter carries is left out.
+    pub fn loot_lying(&self) -> Vec<(GridPos, u32)> {
+        let pays = data().camp.fence.pays as u32;
+        let mut out = Vec::new();
+        // Where each thing that holds something stands.
+        let stands: std::collections::HashMap<crate::container::ContainerId, GridPos> = self
+            .structures
+            .iter()
+            .filter_map(|s| s.container.map(|c| (c, s.pos)))
+            .collect();
+        for n in 0..self.items.len() {
+            let id = ItemId(n as u32);
+            let item = self.item(id);
+            let at = match item.location {
+                ItemLocation::Ground(pos) => Some(pos),
+                ItemLocation::Container(c) => stands.get(&c).copied(),
+                _ => None,
+            };
+            let Some(at) = at else {
+                continue;
+            };
+            let value = self.true_value(id);
+            let paid = if item.kind == ItemKind::Coins {
+                value
+            } else {
+                value * pays / 100
+            };
+            if paid > 0 {
+                out.push((at, paid));
+            }
+        }
+        // What is still shut in with the dead is not made until a lid
+        // comes off. It is rolled here on a stream of its own, as it
+        // would be then: a fair measure, not a foretelling.
+        for (n, s) in self.structures.iter().enumerate() {
+            let Some(burial) = s.burial else {
+                continue;
+            };
+            let mut rng = crate::rng::Rng::new(self.rng.clone().next_u64() ^ (n as u64) << 20);
+            let worth: i32 = crate::loot::goods(&mut rng, burial)
+                .iter()
+                .map(|f| {
+                    if f.kind == ItemKind::Coins {
+                        f.value() * 10
+                    } else {
+                        f.value() * 10 * pays as i32 / 100
+                    }
+                })
+                .sum();
+            if worth > 0 {
+                out.push((s.pos, worth as u32));
+            }
+        }
+        out
+    }
+
     /// What a trader would pay for a carried item, in tenths, and why
     /// that much. `None` if they do not buy such things.
     pub fn bid(&self, trader: Trader, id: ItemId) -> Option<(u32, String)> {
