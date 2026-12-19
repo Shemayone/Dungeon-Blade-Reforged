@@ -68,6 +68,19 @@ the gems jet, garnet, pearl, amethyst, sapphire, ruby.
 
 Items without a size in brackets are 1x1.
 
+**Makes.** Items with a make (`Item.make`: copper, bronze, silver, gold)
+also have one pair of files per make, so gold coins and silver coins look
+different: `items/<slug>_<make>.png` and `items/<slug>_<make>_inv.png`,
+laid out like the plain files. Look these up first when the item has a
+make, and fall back to the plain `<slug>` files otherwise. Kinds with
+makes: coins, chalice, plate, necklace, ring, ring_with_a_gem,
+necklace_with_a_gem, torc, brooch, arm_ring, goblet, drinking_horn,
+grave_figurine, burial_mask, bowl. A copper bowl is fired clay.
+
+`gem` is the stone before it is identified: a rough grey stone with a
+glint, so it no longer looks like a sapphire. The antidote is a tall
+sealed vial, unlike the round healing draught.
+
 ## Creatures: `creatures/`
 
 `creatures/<slug>.png`, the slug made from `ActorKind::name()` the same

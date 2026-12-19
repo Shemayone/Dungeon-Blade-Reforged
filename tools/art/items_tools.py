@@ -412,18 +412,20 @@ HEALING_DRAUGHT = """
 ANTIDOTE = """
 ................
 ................
-.......kk
-......kmmk
-......k33k
-......k34k
-.....k3443k
-....k344443k
-....kQhhhQQk
-....kQhhQQQk
-....kQQQQQqk
-....kQQQQqqk
-.....kqqqqk
-......kkkk
+......kkk
+.....krRRk
+.....krRRk
+......kkk
+......k3k
+......k4k
+.....k343k
+.....kQhQk
+.....kQhQk
+.....kQhQk
+.....kQQqk
+.....kQQqk
+.....kqqqk
+......kkk
 """
 
 FIRE_POT = """
