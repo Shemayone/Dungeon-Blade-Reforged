@@ -142,6 +142,8 @@ pub enum Approach {
     Rumour,
     /// Ask a scavenger to carry, for half a porter's pay.
     Hire,
+    /// Give up: the purse and everything dug up, for being let go.
+    Yield,
 }
 
 /// Who a band of the living under the earth are.
@@ -1128,6 +1130,12 @@ impl World {
                     "Pay the toll"
                 }),
                 offer(
+                    Approach::Yield,
+                    "Hand over everything".into(),
+                    "Your purse and all you have dug up. They let you by.".into(),
+                    gang.band == Band::Looters,
+                ),
+                offer(
                     Approach::Haggle,
                     "Haggle".into(),
                     if gang.haggled {
@@ -1201,6 +1209,10 @@ impl World {
 
     /// One thing tried with the gang in front of the looter.
     pub(crate) fn player_parley(&mut self, approach: Approach, events: &mut Vec<Event>) -> u32 {
+        // Quarter can be asked with steel already out.
+        if approach == Approach::Yield && self.talking.is_none() {
+            return self.yield_in_a_fight(events);
+        }
         let live = self
             .parley_offers()
             .into_iter()
@@ -1384,6 +1396,11 @@ impl World {
                 self.send_off(g);
                 return cost::FREE;
             }
+            Approach::Yield => {
+                self.say(g, &p.yielded, events);
+                self.strip_looter(g, events);
+                self.make_truce(g);
+            }
             Approach::Leave => {
                 match (self.standing(g), self.gangs[g].mood) {
                     (Standing::Parley, Some(Mood::Desperate)) => {
@@ -1401,6 +1418,120 @@ impl World {
             }
         }
         self.talked(here, 2, events)
+    }
+
+    // ---- yielding, and the fallen --------------------------------------
+
+    /// The gang lets the looter be, and goes back to what it came for.
+    fn make_truce(&mut self, g: usize) {
+        self.gangs[g].standing = Standing::Truce;
+        if self.talking == Some(g) {
+            self.talking = None;
+        }
+        for m in self.gang_alive(g) {
+            let actor = &mut self.actors[m.0 as usize];
+            actor.mind.state = State::Idle;
+            actor.mind.rest = State::Idle;
+            actor.grabbing = false;
+        }
+    }
+
+    /// What a gang takes off a looter who yields or lies dying: every
+    /// coin carried and everything dug up, worn or packed. Tools, arms
+    /// and clothes are left. It goes into the gang's haul, and whoever
+    /// cuts them down later finds a share of it. Its worth, in whole
+    /// silver.
+    pub(crate) fn strip_looter(&mut self, g: usize, events: &mut Vec<Event>) -> u32 {
+        let taken: Vec<crate::entity::ItemId> = self
+            .carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).kind.category() == crate::entity::ItemCategory::Loot)
+            .collect();
+        let coin = self.purse();
+        let worth: u32 = taken.iter().map(|i| self.true_value(*i)).sum();
+        let things = taken
+            .iter()
+            .filter(|i| self.item(**i).kind != ItemKind::Coins)
+            .count();
+        for item in taken {
+            self.destroy_item(item);
+        }
+        self.gangs[g].haul += worth / 10;
+        let line = match (coin, things) {
+            (0, 0) => "They find nothing on you worth the carrying.".to_string(),
+            (_, 0) => format!(
+                "They take your purse: {} silver.",
+                crate::camp::silver(coin)
+            ),
+            (0, n) => format!(
+                "They take {n} {} out of your pack, worth {} silver to a fence.",
+                if n == 1 { "thing" } else { "things" },
+                crate::camp::silver(worth)
+            ),
+            (_, n) => format!(
+                "They take your purse, {} silver, and {n} {} out of your pack: {} silver in all.",
+                crate::camp::silver(coin),
+                if n == 1 { "thing" } else { "things" },
+                crate::camp::silver(worth)
+            ),
+        };
+        events.push(Event::Message(line));
+        if coin > 0 {
+            events.push(Event::Paid);
+        }
+        worth / 10
+    }
+
+    /// The looter throws down what they hold and asks for their life,
+    /// of the nearest gang at war with them that can see it. Looters
+    /// take the offer unless one of theirs lies dead; a cell of the
+    /// cult never does, and the dead do not hear it.
+    fn yield_in_a_fight(&mut self, events: &mut Vec<Event>) -> u32 {
+        let here = self.player().pos;
+        let nearest = |w: &World, g: usize| {
+            w.gang_alive(g)
+                .into_iter()
+                .filter(|m| w.actor(*m).pos.level == here.level && w.creature_sees_player(*m))
+                .map(|m| w.actor(m).pos.distance(here))
+                .min()
+        };
+        let foe = (0..self.gangs.len())
+            .filter(|g| self.standing(*g) == Standing::Foes)
+            .filter(|g| self.gangs[*g].band != Band::Scavenger)
+            .filter_map(|g| Some((nearest(self, g)?, g)))
+            .min();
+        let Some((_, g)) = foe else {
+            events.push(Event::Message(
+                "You show your open hands. Nobody here is of a mind to take a surrender.".into(),
+            ));
+            return cost::FREE;
+        };
+        let p = self.voice(g);
+        let blood = self.gang_alive(g).len() < self.gangs[g].members.len();
+        if self.gangs[g].band == Band::Cult || blood {
+            self.say(g, &p.no_quarter, events);
+            return self.talked(here, 1, events);
+        }
+        self.say(g, &p.yielded, events);
+        self.strip_looter(g, events);
+        self.make_truce(g);
+        self.talked(here, 2, events)
+    }
+
+    /// One of a gang of looters stands over the looter, who is down:
+    /// the gang takes what there is and leaves the rest to the dark.
+    /// False when it is not theirs to do, and the blow falls.
+    pub(crate) fn rob_the_fallen(&mut self, id: ActorId, events: &mut Vec<Event>) -> bool {
+        let Some(g) = self.gang_of(id) else {
+            return false;
+        };
+        if self.gangs[g].band != Band::Looters || self.standing(g) != Standing::Foes {
+            return false;
+        }
+        self.say(g, &self.voice(g).stripped, events);
+        self.strip_looter(g, events);
+        self.make_truce(g);
+        true
     }
 
     /// Talk takes time and carries.
@@ -1694,6 +1825,110 @@ mod tests {
             Standing::Foes | Standing::Routed
         ));
         assert!(w.repute() <= -2);
+    }
+
+    /// Everything of worth the looter carries, coin and finds.
+    fn carried_loot(w: &World) -> usize {
+        w.carried_items()
+            .into_iter()
+            .filter(|i| w.item(*i).kind.category() == crate::entity::ItemCategory::Loot)
+            .count()
+    }
+
+    fn struck_at(events: &[Event]) -> bool {
+        events.iter().any(|e| matches!(e, Event::Attack(_)))
+    }
+
+    #[test]
+    fn looters_rob_a_fallen_looter_and_do_not_strike_them() {
+        let (mut w, g) = met(Mood::Hostile);
+        w.make_foes(g, &mut Vec::new());
+        w.hand(Find::plain(ItemKind::Gem), &mut Vec::new());
+        let worth = w.purse() / 10
+            + w.carried_items()
+                .into_iter()
+                .filter(|i| w.item(*i).kind == ItemKind::Gem)
+                .map(|i| w.true_value(i))
+                .sum::<u32>()
+                / 10;
+        let haul = w.gangs[g].haul;
+        // Down, with a long count, so that only they can end it.
+        w.player_mut().health.dying = Some(200);
+        let mut all = Vec::new();
+        for _ in 0..40 {
+            all.extend(w.perform(Action::Wait));
+            if w.gangs[g].standing != Standing::Foes {
+                break;
+            }
+        }
+        assert_eq!(w.gangs[g].standing, Standing::Truce);
+        assert!(said(&all, &text().parley.stripped, &w, g));
+        assert!(!struck_at(&all), "nobody hacks at a body");
+        assert!(w.player().health.wounds.is_empty());
+        assert_eq!(w.purse(), 0);
+        assert_eq!(carried_loot(&w), 0);
+        assert!(w.gangs[g].haul >= haul + worth - 1, "it is in their haul");
+        // And they leave the looter to live or die of it.
+        let mut after = Vec::new();
+        for _ in 0..20 {
+            after.extend(w.perform(Action::Wait));
+        }
+        assert!(!struck_at(&after));
+        assert!(w.death().is_none());
+    }
+
+    #[test]
+    fn a_looter_can_yield_in_a_fight_and_is_stripped_and_let_go() {
+        let (mut w, g) = met(Mood::Hostile);
+        w.make_foes(g, &mut Vec::new());
+        w.hand(Find::plain(ItemKind::Gem), &mut Vec::new());
+        let tools = w.carried_items().len() - carried_loot(&w);
+        let events = w.perform(Action::Parley(Approach::Yield));
+        assert!(said(&events, &text().parley.yielded, &w, g));
+        assert_eq!(w.gangs[g].standing, Standing::Truce);
+        assert_eq!(w.purse(), 0);
+        assert_eq!(carried_loot(&w), 0);
+        assert_eq!(w.carried_items().len(), tools, "tools and arms are left");
+        assert!(w.gangs[g].haul >= 30);
+        let mut after = Vec::new();
+        for _ in 0..15 {
+            after.extend(w.perform(Action::Wait));
+        }
+        assert!(!struck_at(&after), "a surrender taken is kept");
+
+        // With one of theirs dead there is no quarter.
+        let (mut w, g) = met(Mood::Hostile);
+        w.make_foes(g, &mut Vec::new());
+        let victim = w.gang_alive(g)[1];
+        w.actors[victim.0 as usize].alive = false;
+        let purse = w.purse();
+        let events = w.perform(Action::Parley(Approach::Yield));
+        assert!(said(&events, &text().parley.no_quarter, &w, g));
+        assert_eq!(w.gangs[g].standing, Standing::Foes);
+        assert_eq!(w.purse(), purse);
+
+        // With nobody to yield to, nothing happens and no time passes.
+        let mut w = hall();
+        let (time, purse) = (w.time(), w.purse());
+        w.perform(Action::Parley(Approach::Yield));
+        assert_eq!((w.time(), w.purse()), (time, purse));
+    }
+
+    #[test]
+    fn a_toll_that_cannot_be_paid_can_be_answered_with_everything() {
+        let (mut w, g) = met(Mood::Greedy);
+        w.perform(Action::Wait);
+        let offer = w
+            .parley_offers()
+            .into_iter()
+            .find(|o| o.approach == Approach::Yield)
+            .expect("offered beside the toll");
+        assert!(offer.live);
+        let events = w.perform(Action::Parley(Approach::Yield));
+        assert!(said(&events, &text().parley.yielded, &w, g));
+        assert_eq!(w.gangs[g].standing, Standing::Truce);
+        assert_eq!(w.purse(), 0);
+        assert!(w.parley().is_none());
     }
 
     #[test]

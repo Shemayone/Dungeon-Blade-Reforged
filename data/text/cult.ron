@@ -115,4 +115,12 @@
     gone: [
         "The candles of {gang} go out one after another, and the dark is only dark again.",
     ],
+    // A cell takes no surrender, and does not rob the fallen: these two
+    // lists are the looters' alone.
+    yielded: [],
+    no_quarter: [
+        "You show your hands. \"[death_goddess_cap] takes no half gifts,\" says {leader}, and the cell comes on.",
+        "{leader} does not so much as look at your open hands. The chant goes on, and so do they.",
+    ],
+    stripped: [],
 )

@@ -148,6 +148,12 @@ pub struct Parley {
     pub at_work: Vec<String>,
     pub work_done: Vec<String>,
     pub gone: Vec<String>,
+    /// The looter gives up everything, and is let go.
+    pub yielded: Vec<String>,
+    /// A surrender that is not taken.
+    pub no_quarter: Vec<String>,
+    /// Over a looter who is down.
+    pub stripped: Vec<String>,
 }
 
 /// What a whisperer's hint is about.
