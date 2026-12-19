@@ -37,6 +37,9 @@ pub struct Game {
     /// Storage (a chest) currently shown next to the inventory, and where
     /// it stands.
     pub(crate) open_storage: Option<(ContainerId, GridPos)>,
+    /// The pack screen came up by itself to show `open_storage`, and
+    /// goes away with it. False once the looter opens the pack.
+    pack_for_storage: bool,
     camera: Option<Gd<Camera2D>>,
     menu: Option<Gd<PopupMenu>>,
     menu_actions: Vec<(InteractionTarget, Interaction)>,
@@ -88,6 +91,9 @@ pub struct Game {
     sneaking: bool,
     /// Choices offered by the Use key, waiting for a number.
     choices: Vec<(InteractionTarget, Interaction)>,
+    /// When more is in reach than one list holds, the Use key asks
+    /// which thing first: what can be done with each, and its side.
+    choice_groups: Vec<(Vec<(InteractionTarget, Interaction)>, &'static str)>,
     /// When the last sound of long work was played, so that work run
     /// fast is not a wall of noise.
     work_sound_at: f64,
@@ -117,6 +123,7 @@ impl INode2D for Game {
             anim_time: 0.0,
             strike_until: 0.0,
             open_storage: None,
+            pack_for_storage: false,
             camera: None,
             menu: None,
             menu_actions: Vec::new(),
@@ -150,6 +157,7 @@ impl INode2D for Game {
             audio: Audio::default(),
             sneaking: false,
             choices: Vec::new(),
+            choice_groups: Vec::new(),
             work_sound_at: -1.0,
             making: None,
             making_panel: None,
@@ -1731,6 +1739,9 @@ impl Game {
     }
 }
 
+/// As many lines as the number keys can answer.
+const MOST_CHOICES: usize = 9;
+
 /// Where a neighbouring tile lies, in the words of the Use list.
 fn side_name(dx: i32, dy: i32) -> &'static str {
     match (dx, dy) {
@@ -2573,6 +2584,7 @@ impl Game {
     }
 
     fn set_inventory_visible(&mut self, visible: bool) {
+        self.pack_for_storage = false;
         if !visible {
             self.open_storage = None;
         } else if self.open_storage.is_none() {
@@ -2740,8 +2752,9 @@ impl Game {
         }
         // A number answers the Use key's question; anything else
         // withdraws it.
-        if !self.choices.is_empty() && !echo {
+        if !(self.choices.is_empty() && self.choice_groups.is_empty()) && !echo {
             let choices = std::mem::take(&mut self.choices);
+            let groups = std::mem::take(&mut self.choice_groups);
             let digits = [
                 Key::KEY_1,
                 Key::KEY_2,
@@ -2756,6 +2769,12 @@ impl Game {
             let picked = digits.iter().position(|d| *d == key);
             if let Some((target, action)) = picked.and_then(|n| choices.get(n)).copied() {
                 self.perform(target, action);
+                return;
+            }
+            // The thing is named: now what to do with it.
+            if let Some((group, side)) = picked.and_then(|n| groups.into_iter().nth(n)) {
+                let sides = vec![side; group.len()];
+                self.offer(group, sides);
                 return;
             }
         }
@@ -2879,6 +2898,9 @@ impl Game {
                 Event::ContainerOpened(c) => {
                     if let Some(pos) = self.world.storage_pos(c) {
                         self.open_storage = Some((c, pos));
+                        if !self.inventory_visible() {
+                            self.pack_for_storage = true;
+                        }
                         if let Some(inv) = &mut self.inventory {
                             inv.set_visible(true);
                         }
@@ -3026,6 +3048,11 @@ impl Game {
             .is_some_and(|(c, _)| !self.world.storage_in_reach(c))
         {
             self.open_storage = None;
+        }
+        // A pack screen that came up to show a chest goes with the
+        // chest, and does not stay over the looter.
+        if self.pack_for_storage && self.open_storage.is_none() {
+            self.set_inventory_visible(false);
         }
         self.refresh_ui();
     }
@@ -3710,28 +3737,71 @@ impl Game {
                     self.log("There is nothing in reach to use.");
                 }
             }
-            1 => self.perform(choices[0].0, choices[0].1),
-            _ => {
-                choices.truncate(9);
-                let labels: Vec<String> = choices
-                    .iter()
-                    .map(|(t, a)| self.menu_label(*t, *a))
-                    .collect();
-                // Two piles of rubble read alike: say which is which.
-                let list: Vec<String> = labels
+            n if n > MOST_CHOICES => {
+                // More than one list holds: ask which thing first.
+                let mut groups: Vec<(Vec<(InteractionTarget, Interaction)>, &'static str)> =
+                    Vec::new();
+                for (choice, side) in choices.into_iter().zip(sides) {
+                    match groups.iter_mut().find(|(g, _)| g[0].0 == choice.0) {
+                        Some((group, _)) => group.push(choice),
+                        None => groups.push((vec![choice], side)),
+                    }
+                }
+                groups.truncate(MOST_CHOICES);
+                let list: Vec<String> = groups
                     .iter()
                     .enumerate()
-                    .map(|(n, label)| {
-                        if labels.iter().filter(|l| *l == label).count() > 1 {
-                            format!("{}: {label}, {}", n + 1, sides[n])
-                        } else {
-                            format!("{}: {label}", n + 1)
-                        }
+                    .map(|(n, (group, side))| {
+                        format!("{}: the {}, {side}", n + 1, self.target_name(group[0].0))
                     })
                     .collect();
-                self.log(&format!("In reach: {}", list.join("   ")));
-                self.choices = choices;
+                self.log(&format!(
+                    "There is a good deal in reach. Which? {}",
+                    list.join("   ")
+                ));
+                self.choice_groups = groups;
             }
+            _ => self.offer(choices, sides),
+        }
+    }
+
+    /// Does the one thing offered, or lists what is offered to be
+    /// picked by number.
+    fn offer(
+        &mut self,
+        mut choices: Vec<(InteractionTarget, Interaction)>,
+        sides: Vec<&'static str>,
+    ) {
+        if let [(target, action)] = choices[..] {
+            return self.perform(target, action);
+        }
+        choices.truncate(MOST_CHOICES);
+        let labels: Vec<String> = choices
+            .iter()
+            .map(|(t, a)| self.menu_label(*t, *a))
+            .collect();
+        // Two piles of rubble read alike: say which is which.
+        let list: Vec<String> = labels
+            .iter()
+            .enumerate()
+            .map(|(n, label)| {
+                if labels.iter().filter(|l| *l == label).count() > 1 {
+                    format!("{}: {label}, {}", n + 1, sides[n])
+                } else {
+                    format!("{}: {label}", n + 1)
+                }
+            })
+            .collect();
+        self.log(&format!("In reach: {}", list.join("   ")));
+        self.choices = choices;
+    }
+
+    /// The plain name of a thing in the Use list.
+    fn target_name(&self, target: InteractionTarget) -> &'static str {
+        match target {
+            InteractionTarget::Structure(s) => self.world.structure(s).kind.name(),
+            InteractionTarget::Trap(t) => self.world.traps()[t as usize].kind.name(),
+            _ => "thing",
         }
     }
 
@@ -3846,7 +3916,11 @@ impl Game {
                 }
             }
             InteractionTarget::Structure(s) => {
-                format!("{} {}", action.label(), self.world.structure(s).kind.name())
+                format!(
+                    "{} the {}",
+                    action.label(),
+                    self.world.structure(s).kind.name()
+                )
             }
             InteractionTarget::Item(i) => {
                 format!("{} {}", action.label(), self.world.item(i).display_name())
