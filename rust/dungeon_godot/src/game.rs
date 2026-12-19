@@ -1,8 +1,8 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
 use dungeon_core::{
-    Attribute, ContainerId, Dir8, Event, GridPos, Interaction, InteractionTarget, MoveOutcome,
-    World,
+    Action, ActorId, ActorKind, Attribute, ContainerId, Dir8, Event, GridPos, Interaction,
+    InteractionTarget, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -118,6 +118,7 @@ impl INode2D for Game {
         self.menu = Some(menu);
 
         self.log("You stand among the barrows. Move with the numpad or arrow keys.");
+        self.log("Nothing here moves unless you do.");
         self.refresh_ui();
     }
 
@@ -129,9 +130,14 @@ impl INode2D for Game {
             (mouse.y / TILE).floor() as i32,
         );
         let level = self.world.current_level();
+        let pos = GridPos::new(self.world.player().pos.level, cell.0, cell.1);
+        let creature = self
+            .world
+            .actor_at(pos)
+            .is_some_and(|a| a != ActorId::PLAYER);
         self.hover = level
             .cell(cell.0, cell.1)
-            .filter(|c| c.has_entities())
+            .filter(|c| c.has_entities() || creature)
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
         self.base_mut().queue_redraw();
@@ -194,9 +200,28 @@ impl INode2D for Game {
                 .done();
         }
 
-        let p = self.world.player.pos;
+        let p = self.world.player().pos;
+        for (id, actor) in self.world.actors() {
+            if id == ActorId::PLAYER || !actor.alive || actor.pos.level != p.level {
+                continue;
+            }
+            let (x, y) = (actor.pos.x, actor.pos.y);
+            if x < x0 || x >= x1 || y < y0 || y >= y1 {
+                continue;
+            }
+            let at = Vector2::new(x as f32, y as f32) * TILE;
+            match actor.kind {
+                ActorKind::Rat => paint::rat(
+                    &mut canvas,
+                    at,
+                    actor.facing_right,
+                    (self.anim_time * 4.0) as u32 + id.0,
+                ),
+                ActorKind::Looter => paint::player(&mut canvas, at, actor.facing_right),
+            }
+        }
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
-        let facing_right = self.world.player.facing_right;
+        let facing_right = self.world.player().facing_right;
         if !self
             .art
             .player(&mut canvas, at, facing_right, (self.anim_time * 6.0) as u32)
@@ -231,12 +256,12 @@ impl Game {
 
 impl Game {
     fn player_pixel_center(&self) -> Vector2 {
-        let p = self.world.player.pos;
+        let p = self.world.player().pos;
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
     }
 
     fn character_sheet(&self) -> String {
-        let ch = &self.world.player.character;
+        let ch = &self.world.player().character;
         let mut out = String::from("CHARACTER\n");
         for a in Attribute::ALL {
             out += &format!("\n{} {}\n", a.name(), ch.attribute(a));
@@ -258,15 +283,17 @@ impl Game {
 
     /// Brings labels and the inventory panel in line with the world.
     pub(crate) fn refresh_ui(&mut self) {
-        let p = self.world.player.pos;
+        let p = self.world.player().pos;
         let place = if p.level == 0 {
             "Surface".to_string()
         } else {
             format!("Underground, depth {}", p.level)
         };
         let text = format!(
-            "{place}  ({}, {})\nMove: numpad / arrows   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
-            p.x, p.y
+            "{place}  ({}, {})   Turn {}\nMove: numpad / arrows   Wait: numpad 5 or .   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
+            p.x,
+            p.y,
+            self.world.turn()
         );
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
@@ -304,7 +331,11 @@ impl Game {
             _ => None,
         };
         if let Some(dir) = dir {
-            self.step(dir);
+            self.act(Action::Move(dir));
+            return;
+        }
+        if matches!(key, Key::KP_5 | Key::PERIOD | Key::KP_PERIOD) {
+            self.act(Action::Wait);
             return;
         }
         if echo {
@@ -332,30 +363,52 @@ impl Game {
         }
     }
 
-    fn step(&mut self, dir: Dir8) {
-        let outcome = self.world.try_move(dir);
-        if outcome == MoveOutcome::Blocked {
-            return;
-        }
-        let target = self.player_pixel_center();
-        if let Some(camera) = &mut self.camera {
-            camera.set_position(target);
-            if outcome == MoveOutcome::ChangedLevel {
-                camera.reset_smoothing();
+    /// Sends one player action to the world and plays back what happened.
+    pub(crate) fn act(&mut self, action: Action) {
+        let events = self.world.perform(action);
+        for event in events {
+            match event {
+                Event::Message(text) => self.log(&text),
+                Event::ContainerOpened(c) => {
+                    if let Some(pos) = self.world.storage_pos(c) {
+                        self.open_storage = Some((c, pos));
+                        if let Some(inv) = &mut self.inventory {
+                            inv.set_visible(true);
+                        }
+                    }
+                }
+                Event::ContainerClosed(c) => {
+                    if self.open_storage.is_some_and(|(open, _)| open == c) {
+                        self.open_storage = None;
+                    }
+                }
+                Event::ActorMoved { actor, .. } => {
+                    if actor == ActorId::PLAYER {
+                        let target = self.player_pixel_center();
+                        if let Some(camera) = &mut self.camera {
+                            camera.set_position(target);
+                        }
+                    }
+                }
+                Event::LevelChanged { down } => {
+                    let target = self.player_pixel_center();
+                    if let Some(camera) = &mut self.camera {
+                        camera.set_position(target);
+                        camera.reset_smoothing();
+                    }
+                    self.log(if down {
+                        "You descend into the barrow."
+                    } else {
+                        "You climb back to the surface."
+                    });
+                }
+                Event::Blocked => {}
             }
-        }
-        if outcome == MoveOutcome::ChangedLevel {
-            let down = self.world.player.pos.level > 0;
-            self.log(if down {
-                "You descend into the barrow."
-            } else {
-                "You climb back to the surface."
-            });
         }
         // Walking away from an open chest puts it out of reach.
         if self
             .open_storage
-            .is_some_and(|(_, pos)| !self.world.player.pos.is_adjacent(pos))
+            .is_some_and(|(c, _)| !self.world.storage_in_reach(c))
         {
             self.open_storage = None;
         }
@@ -364,7 +417,7 @@ impl Game {
 
     fn hovered_pos(&self) -> Option<GridPos> {
         self.hover
-            .map(|(x, y)| GridPos::new(self.world.player.pos.level, x, y))
+            .map(|(x, y)| GridPos::new(self.world.player().pos.level, x, y))
     }
 
     fn on_click(&mut self, button: MouseButton) {
@@ -407,30 +460,14 @@ impl Game {
             InteractionTarget::Item(i) => {
                 format!("{} {}", action.label(), self.world.item(i).kind.name())
             }
+            InteractionTarget::Actor(a) => {
+                format!("{} {}", action.label(), self.world.actor(a).kind.name())
+            }
             InteractionTarget::ItemsAt(_) => action.label().to_string(),
         }
     }
 
     fn perform(&mut self, target: InteractionTarget, action: Interaction) {
-        let events = self.world.interact(target, action);
-        for event in events {
-            match event {
-                Event::Message(text) => self.log(&text),
-                Event::ContainerOpened(c) => {
-                    if let InteractionTarget::Structure(s) = target {
-                        self.open_storage = Some((c, self.world.structure(s).pos));
-                        if let Some(inv) = &mut self.inventory {
-                            inv.set_visible(true);
-                        }
-                    }
-                }
-                Event::ContainerClosed(c) => {
-                    if self.open_storage.is_some_and(|(open, _)| open == c) {
-                        self.open_storage = None;
-                    }
-                }
-            }
-        }
-        self.refresh_ui();
+        self.act(Action::Interact(target, action));
     }
 }

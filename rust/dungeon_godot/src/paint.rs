@@ -321,3 +321,41 @@ pub fn player(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool) {
     let staff_x = if facing_right { 0.8 } else { 0.14 };
     c.draw_rect(part(at, s, staff_x, 0.15, 0.06, 0.8), rgb(130, 96, 56));
 }
+
+/// A barrow rat: grey-brown body, pale belly, pink tail and ears. `frame`
+/// alternates the tail and feet so it looks alive while standing.
+pub fn rat(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: u32) {
+    let s = TILE;
+    // Mirrors a horizontal span when the rat faces left.
+    let px = |x: f32, w: f32| if facing_right { x } else { 1.0 - x - w };
+    let mut block = |x: f32, y: f32, w: f32, h: f32, col: Color| {
+        c.draw_rect(part(at, s, px(x, w), y, w, h), col);
+    };
+    let fur = rgb(104, 92, 84);
+    let dark = rgb(70, 60, 56);
+    let belly = rgb(150, 138, 124);
+    let pink = rgb(214, 150, 150);
+    let step = frame % 2 == 0;
+
+    // Shadow on the ground.
+    block(0.2, 0.82, 0.6, 0.06, Color::from_rgba8(0, 0, 0, 70));
+    // Tail, flicking between two heights.
+    let tail_y = if step { 0.66 } else { 0.72 };
+    block(0.06, tail_y, 0.2, 0.04, pink);
+    block(0.02, tail_y - 0.05, 0.06, 0.05, pink);
+    // Body and haunch.
+    block(0.24, 0.56, 0.4, 0.24, fur);
+    block(0.2, 0.6, 0.12, 0.2, dark);
+    block(0.3, 0.74, 0.3, 0.06, belly);
+    // Head and snout.
+    block(0.58, 0.58, 0.2, 0.18, fur);
+    block(0.76, 0.66, 0.1, 0.08, belly);
+    block(0.85, 0.66, 0.04, 0.04, pink);
+    // Ear and eye.
+    block(0.58, 0.5, 0.08, 0.1, pink);
+    block(0.7, 0.62, 0.04, 0.04, rgb(20, 14, 14));
+    // Feet, shuffling.
+    let (front, back) = if step { (0.6, 0.28) } else { (0.56, 0.32) };
+    block(front, 0.8, 0.08, 0.05, pink);
+    block(back, 0.8, 0.08, 0.05, pink);
+}
