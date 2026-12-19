@@ -84,6 +84,10 @@ pub enum Interaction {
     Unlock,
     /// Drive a spike under a shut door, or knock it out.
     Spike,
+    /// Greet one of the camp's people and see what they offer.
+    Talk,
+    /// Take the trail between the camp and the barrows.
+    Travel,
 }
 
 impl Interaction {
@@ -116,6 +120,8 @@ impl Interaction {
             Self::Disarm => "Disarm",
             Self::Unlock => "Unlock",
             Self::Spike => "Spike",
+            Self::Talk => "Talk to",
+            Self::Travel => "Take the trail at",
         }
     }
 }
@@ -159,6 +165,16 @@ pub enum Event {
     Spotted(ActorId),
     /// A hunter has given up.
     Lost(ActorId),
+    /// One of the camp's people is ready to deal.
+    Trade(crate::camp::Trader),
+    /// The trail has been walked, to the camp or away from it.
+    Travelled {
+        to_camp: bool,
+    },
+    /// Silver changed hands.
+    Paid,
+    /// A rating went up.
+    Advanced,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -219,6 +235,10 @@ pub struct World {
     pub(crate) belt: ContainerId,
     /// The turn something was last drawn from the belt for nothing.
     pub(crate) belt_drawn: Option<u64>,
+    /// The camp and what it remembers of the looter.
+    pub(crate) camp: crate::camp::CampState,
+    /// Where a new looter wakes in camp.
+    pub(crate) camp_bed: Option<GridPos>,
 }
 
 impl World {
@@ -260,6 +280,8 @@ impl World {
             asleep_until: 0,
             belt: ContainerId(0),
             belt_drawn: None,
+            camp: crate::camp::CampState::default(),
+            camp_bed: None,
         }
     }
 
@@ -295,6 +317,8 @@ impl World {
     ) -> Self {
         let mut w = Self::demo_map(seed);
         w.outfit(name, character, background);
+        // The trail to camp begins a few paces from where the looter stands.
+        w.build_camp(GridPos::new(0, 3, 4));
 
         // The side room of the first barrow has not been opened in an age.
         if let Some(door) = w
@@ -619,6 +643,14 @@ impl World {
         &self.structures[id.0 as usize]
     }
 
+    /// Every structure with its id.
+    pub fn structures(&self) -> impl Iterator<Item = (StructureId, &Structure)> {
+        self.structures
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (StructureId(i as u32), s))
+    }
+
     pub fn item(&self, id: ItemId) -> &Item {
         &self.items[id.0 as usize]
     }
@@ -875,6 +907,12 @@ impl World {
             // What is plastered over is not there until it is found.
             if st.hidden {
                 continue;
+            }
+            if near && matches!(st.kind, StructureKind::CampFolk(_)) {
+                out.push((target, Interaction::Talk));
+            }
+            if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
+                out.push((target, Interaction::Travel));
             }
             if near && st.kind.is_surface() {
                 out.push((target, Interaction::Rummage));

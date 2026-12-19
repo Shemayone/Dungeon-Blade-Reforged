@@ -30,6 +30,8 @@ pub enum Tile {
     Grass {
         variant: u8,
     },
+    /// Trodden earth: the paths of the camp.
+    Path,
     /// Underground floor, four looks.
     StoneFloor {
         variant: u8,
@@ -52,6 +54,7 @@ impl Tile {
     pub fn is_walkable(self) -> bool {
         match self {
             Tile::Grass { .. }
+            | Tile::Path
             | Tile::StoneFloor { .. }
             | Tile::StairsDown
             | Tile::StairsUp
@@ -76,7 +79,7 @@ impl Tile {
     pub fn legacy_id(self) -> u32 {
         match self {
             Tile::Void => 0,
-            Tile::Grass { .. } => 1,
+            Tile::Grass { .. } | Tile::Path => 1,
             Tile::StoneFloor { variant } => 10 + variant as u32,
             Tile::Wall(WallPiece::Horizontal(v)) => 14 + v as u32,
             Tile::Wall(WallPiece::Left) => 17,

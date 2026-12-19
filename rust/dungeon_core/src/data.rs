@@ -23,20 +23,22 @@ use crate::rules::{Attribute, Skill};
 use crate::wound::Location;
 
 /// The files a [`GameData`] is made of, in loading order.
-pub const FILES: [&str; 5] = [
+pub const FILES: [&str; 6] = [
     "items.ron",
     "materials.ron",
     "creatures.ron",
     "backgrounds.ron",
     "loot.ron",
+    "camp.ron",
 ];
 
-const EMBEDDED: [&str; 5] = [
+const EMBEDDED: [&str; 6] = [
     include_str!("../../../data/items.ron"),
     include_str!("../../../data/materials.ron"),
     include_str!("../../../data/creatures.ron"),
     include_str!("../../../data/backgrounds.ron"),
     include_str!("../../../data/loot.ron"),
+    include_str!("../../../data/camp.ron"),
 ];
 
 fn one() -> u32 {
@@ -189,12 +191,16 @@ pub struct GameData {
     pub creatures: Vec<CreatureDef>,
     pub backgrounds: Backgrounds,
     pub loot: LootData,
+    pub camp: crate::camp::CampData,
     /// A fingerprint of the files, kept in every save.
     pub hash: u64,
 }
 
 fn parse<T: for<'de> Deserialize<'de>>(file: &str, text: &str) -> Result<T, String> {
-    ron::from_str(text).map_err(|e| {
+    // An optional field is written bare: `metal: Iron`, or left out.
+    let ron =
+        ron::Options::default().with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME);
+    ron.from_str(text).map_err(|e| {
         format!(
             "data/{file}, line {}, column {}: {}",
             e.span.start.line, e.span.start.col, e.code
@@ -256,7 +262,7 @@ fn fnv(hash: &mut u64, text: &str) {
 
 impl GameData {
     /// Reads and checks the files, given in the order of [`FILES`].
-    pub fn parse(sources: [&str; 5]) -> Result<GameData, String> {
+    pub fn parse(sources: [&str; 6]) -> Result<GameData, String> {
         let mut hash = 0xCBF2_9CE4_8422_2325;
         for s in sources {
             fnv(&mut hash, s);
@@ -396,12 +402,16 @@ impl GameData {
             ));
         }
 
+        let camp: crate::camp::CampData = parse(FILES[5], sources[5])?;
+        camp.check(FILES[5], &items)?;
+
         Ok(GameData {
             items,
             materials,
             creatures,
             backgrounds,
             loot,
+            camp,
             hash,
         })
     }
@@ -415,7 +425,7 @@ impl GameData {
                 std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?,
             );
         }
-        let refs: [&str; 5] = std::array::from_fn(|i| texts[i].as_str());
+        let refs: [&str; 6] = std::array::from_fn(|i| texts[i].as_str());
         GameData::parse(refs)
     }
 
@@ -494,7 +504,7 @@ mod tests {
         let mut sources = EMBEDDED.map(String::from);
         assert!(sources[file].contains(from), "{from} is not in the file");
         sources[file] = sources[file].replacen(from, to, 1);
-        let refs: [&str; 5] = std::array::from_fn(|i| sources[i].as_str());
+        let refs: [&str; 6] = std::array::from_fn(|i| sources[i].as_str());
         GameData::parse(refs)
     }
 

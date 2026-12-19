@@ -167,7 +167,7 @@ impl World {
     /// Brightness of the sky over a level: the sun on the surface, nothing
     /// below ground.
     pub fn ambient_light(&self, level: usize) -> u8 {
-        if level == 0 {
+        if self.is_open_sky(level) {
             daylight(self.turn())
         } else {
             0
@@ -233,14 +233,20 @@ impl World {
             });
         }
 
+        let open_sky = self.is_open_sky(here.level);
         let mut visible = vec![false; cells];
         fov::field_of_view((here.x, here.y), SIGHT_RADIUS, opaque, |x, y| {
             if let Some(i) = index(x, y) {
-                let reach = if here.level == 0 { NIGHT_SIGHT } else { 1 };
+                let reach = if open_sky { NIGHT_SIGHT } else { 1 };
                 let near = (x - here.x).abs() <= reach && (y - here.y).abs() <= reach;
                 visible[i] = near || light[i] > 0;
             }
         });
+
+        // The camp is home: all of it is known, and nothing in it hides.
+        if self.at_camp() {
+            visible.fill(true);
+        }
 
         let level = &mut self.levels[here.level];
         for (i, seen) in visible.iter().enumerate() {

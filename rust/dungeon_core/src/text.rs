@@ -1,0 +1,229 @@
+//! The game's prose, read from `data/text`.
+//!
+//! Text files never spell out the names of the setting: they write a
+//! key in square brackets, such as `[camp]`, and [`fill`] puts the name
+//! from `names.ron` in its place.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Deserialize)]
+struct Names {
+    terms: BTreeMap<String, String>,
+}
+
+/// One of the camp's people: where they are found and what they say.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Person {
+    pub id: String,
+    pub place: String,
+    pub name: String,
+    pub examine: String,
+    pub greetings: Vec<String>,
+    pub marked: Vec<String>,
+    pub idle: Vec<String>,
+    pub farewells: Vec<String>,
+}
+
+/// What the looter remembers of a night at the alehouse.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Carousing {
+    pub modest: Vec<String>,
+    pub generous: Vec<String>,
+    pub ruinous: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct CampText {
+    pub arrival: Vec<String>,
+    pub people: Vec<Person>,
+    pub carousing: Carousing,
+    pub epitaphs: Vec<String>,
+}
+
+/// What a rumour is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum FactKind {
+    MoundState,
+    MoundEntrance,
+    MoundRich,
+    Restless,
+    DistrictTheme,
+    CreatureTell,
+    BossName,
+    BossWeakness,
+    GangWhereabouts,
+    LooterBody,
+    Cache,
+    Trap,
+    SecretDoor,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Fact {
+    fact: FactKind,
+    text: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Rumours {
+    facts: Vec<Fact>,
+}
+
+/// All the text the rules use.
+#[derive(Debug, Clone)]
+pub struct Text {
+    terms: BTreeMap<String, String>,
+    pub camp: CampText,
+    /// What the diggers say about the state of a mound, with `{mound}`
+    /// and `{state}` to fill.
+    pub mound_rumours: Vec<String>,
+}
+
+/// Puts the setting's names in place of `[keys]`. An unknown key stays
+/// as it is, brackets and all, so that it is seen and fixed.
+fn fill_with(terms: &BTreeMap<String, String>, text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        match after.find(']') {
+            Some(close) if terms.contains_key(&after[..close]) => {
+                out.push_str(&terms[&after[..close]]);
+                rest = &after[close + 1..];
+            }
+            _ => {
+                out.push('[');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn load() -> Result<Text, String> {
+    let spot = |file: &str, e: ron::error::SpannedError| {
+        format!(
+            "data/text/{file}, line {}, column {}: {}",
+            e.span.start.line, e.span.start.col, e.code
+        )
+    };
+    let names: Names = ron::from_str(include_str!("../../../data/text/names.ron"))
+        .map_err(|e| spot("names.ron", e))?;
+    let mut camp: CampText = ron::from_str(include_str!("../../../data/text/camp.ron"))
+        .map_err(|e| spot("camp.ron", e))?;
+    let rumours: Rumours = ron::from_str(include_str!("../../../data/text/rumours.ron"))
+        .map_err(|e| spot("rumours.ron", e))?;
+
+    let terms = names.terms;
+    let fix = |s: &mut String| *s = fill_with(&terms, s);
+    camp.arrival.iter_mut().for_each(fix);
+    camp.epitaphs.iter_mut().for_each(fix);
+    for lines in [
+        &mut camp.carousing.modest,
+        &mut camp.carousing.generous,
+        &mut camp.carousing.ruinous,
+    ] {
+        lines.iter_mut().for_each(fix);
+    }
+    for p in &mut camp.people {
+        fix(&mut p.place);
+        fix(&mut p.name);
+        fix(&mut p.examine);
+        for lines in [
+            &mut p.greetings,
+            &mut p.marked,
+            &mut p.idle,
+            &mut p.farewells,
+        ] {
+            lines.iter_mut().for_each(fix);
+        }
+    }
+    let mound_rumours: Vec<String> = rumours
+        .facts
+        .into_iter()
+        .filter(|f| f.fact == FactKind::MoundState)
+        .map(|f| fill_with(&terms, &f.text))
+        .collect();
+    if mound_rumours.is_empty() {
+        return Err("data/text/rumours.ron: no rumour about the state of a mound".into());
+    }
+    Ok(Text {
+        terms,
+        camp,
+        mound_rumours,
+    })
+}
+
+static TEXT: OnceLock<Text> = OnceLock::new();
+
+/// The game's text, loaded on first use.
+pub fn text() -> &'static Text {
+    TEXT.get_or_init(|| match load() {
+        Ok(text) => text,
+        Err(e) => panic!("The game's text does not load. {e}"),
+    })
+}
+
+/// Puts the setting's names in place of `[keys]`.
+pub fn fill(s: &str) -> String {
+    fill_with(&text().terms, s)
+}
+
+impl Text {
+    /// A name of the setting by its key.
+    pub fn term(&self, key: &str) -> &str {
+        self.terms.get(key).map_or("", |s| s.as_str())
+    }
+
+    pub fn person(&self, id: &str) -> Option<&Person> {
+        self.camp.people.iter().find(|p| p.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_of_the_setting_are_filled_in() {
+        let camp = text().term("camp").to_string();
+        assert!(!camp.is_empty());
+        assert_eq!(fill("Back to [camp]."), format!("Back to {camp}."));
+        assert_eq!(
+            fill("An [unknown] key and a lone [ stay."),
+            "An [unknown] key and a lone [ stay."
+        );
+    }
+
+    #[test]
+    fn the_camp_text_has_its_nine_people_and_no_brackets_left() {
+        let t = text();
+        assert_eq!(t.camp.people.len(), 9);
+        for p in &t.camp.people {
+            assert!(
+                !p.greetings.is_empty() && !p.farewells.is_empty(),
+                "{}",
+                p.id
+            );
+            for line in p
+                .greetings
+                .iter()
+                .chain(&p.idle)
+                .chain(&p.farewells)
+                .chain([&p.examine])
+            {
+                assert!(!line.contains('['), "{line}");
+            }
+        }
+        assert!(t.camp.arrival.iter().all(|l| !l.contains('[')));
+        assert!(t
+            .mound_rumours
+            .iter()
+            .all(|l| l.contains("{mound}") && l.contains("{state}")));
+    }
+}

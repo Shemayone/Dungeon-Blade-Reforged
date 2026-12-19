@@ -1,0 +1,294 @@
+//! Dealing with one of the camp's people: what they offer, what they
+//! will pay for what you carry, and what your silver comes to.
+
+use dungeon_core::{Deal, Trader};
+use godot::classes::{
+    CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
+};
+use godot::global::MouseButton;
+use godot::prelude::*;
+
+use crate::game::Game;
+
+const INK: Color = Color::from_rgba(0.89, 0.86, 0.8, 1.0);
+const FAINT: Color = Color::from_rgba(0.62, 0.58, 0.52, 1.0);
+const GOLD: Color = Color::from_rgba(0.81, 0.67, 0.35, 1.0);
+const PANEL: Color = Color::from_rgba(0.1, 0.08, 0.08, 1.0);
+const RAISED: Color = Color::from_rgba(0.26, 0.19, 0.18, 1.0);
+const GOOD: Color = Color::from_rgba(0.56, 0.74, 0.5, 1.0);
+
+pub(crate) const SIZE: Vector2 = Vector2::new(590.0, 420.0);
+const PAD: f32 = 16.0;
+const LIST_TOP: f32 = 92.0;
+const ROW_H: f32 = 22.0;
+/// Rows shown at once; the list scrolls with the selection.
+const SHOWN: usize = 12;
+
+/// One thing that can be done here.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Row {
+    pub label: String,
+    /// "12 silver", "pays 30", or nothing.
+    pub price: String,
+    pub note: String,
+    pub live: bool,
+    /// Silver comes to the looter rather than leaving them.
+    pub pays: bool,
+    pub deal: Deal,
+}
+
+#[derive(GodotClass)]
+#[class(base=Control)]
+pub struct CampUi {
+    base: Base<Control>,
+    pub(crate) game: Option<Gd<Game>>,
+    trader: Option<Trader>,
+    title: String,
+    place: String,
+    /// What the looter has to spend.
+    means: String,
+    rows: Vec<Row>,
+    selected: usize,
+}
+
+#[godot_api]
+impl IControl for CampUi {
+    fn init(base: Base<Control>) -> Self {
+        Self {
+            base,
+            game: None,
+            trader: None,
+            title: String::new(),
+            place: String::new(),
+            means: String::new(),
+            rows: Vec::new(),
+            selected: 0,
+        }
+    }
+
+    fn draw(&mut self) {
+        let mut c = self.to_gd().upcast::<CanvasItem>();
+        let font = self.base().get_theme_default_font();
+        let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
+            if let Some(font) = &font {
+                c.draw_string_ex(font, at, s)
+                    .font_size(size)
+                    .modulate(col)
+                    .done();
+            }
+        };
+        let right = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
+            if let Some(font) = &font {
+                let w = font.get_string_size_ex(s).font_size(size).done().x;
+                c.draw_string_ex(font, at - Vector2::new(w, 0.0), s)
+                    .font_size(size)
+                    .modulate(col)
+                    .done();
+            }
+        };
+        let all = Rect2::new(Vector2::ZERO, SIZE);
+        c.draw_rect(all, PANEL);
+        c.draw_rect_ex(all, GOLD).filled(false).width(1.0).done();
+
+        text(&mut c, Vector2::new(PAD, 30.0), &self.title, 22, GOLD);
+        right(
+            &mut c,
+            Vector2::new(SIZE.x - PAD, 30.0),
+            &self.place,
+            14,
+            FAINT,
+        );
+        text(&mut c, Vector2::new(PAD, 56.0), &self.means, 15, INK);
+        c.draw_line(
+            Vector2::new(PAD, 68.0),
+            Vector2::new(SIZE.x - PAD, 68.0),
+            FAINT,
+        );
+
+        if self.rows.is_empty() {
+            text(
+                &mut c,
+                Vector2::new(PAD, LIST_TOP + 18.0),
+                "Nothing to be done here today.",
+                16,
+                FAINT,
+            );
+        }
+        let first = self.first_shown();
+        for (n, row) in self.rows.iter().enumerate().skip(first).take(SHOWN) {
+            let rect = row_rect(n - first);
+            let hot = n == self.selected;
+            if hot {
+                c.draw_rect(rect, RAISED);
+                c.draw_rect_ex(rect, GOLD).filled(false).width(1.0).done();
+            }
+            let col = if !row.live {
+                FAINT
+            } else if hot {
+                GOLD
+            } else {
+                INK
+            };
+            text(
+                &mut c,
+                rect.position + Vector2::new(8.0, 16.0),
+                &row.label,
+                15,
+                col,
+            );
+            let price_col = if !row.live {
+                FAINT
+            } else if row.pays {
+                GOOD
+            } else {
+                col
+            };
+            right(
+                &mut c,
+                rect.position + Vector2::new(rect.size.x - 8.0, 16.0),
+                &row.price,
+                15,
+                price_col,
+            );
+        }
+        // More above or below than fits.
+        let foot = LIST_TOP + SHOWN as f32 * ROW_H;
+        if self.rows.len() > SHOWN {
+            let more = format!(
+                "{} to {} of {}",
+                first + 1,
+                (first + SHOWN).min(self.rows.len()),
+                self.rows.len()
+            );
+            right(
+                &mut c,
+                Vector2::new(SIZE.x - PAD, foot + 16.0),
+                &more,
+                13,
+                FAINT,
+            );
+        }
+        if let Some(row) = self.rows.get(self.selected) {
+            text(&mut c, Vector2::new(PAD, foot + 16.0), &row.note, 14, INK);
+        }
+        text(
+            &mut c,
+            Vector2::new(PAD, SIZE.y - 14.0),
+            "Up and Down choose   Enter or click: deal   Esc: walk away",
+            13,
+            FAINT,
+        );
+    }
+
+    fn gui_input(&mut self, event: Gd<InputEvent>) {
+        if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+            if let Some(n) = self.row_at(motion.get_position()) {
+                if n != self.selected {
+                    self.selected = n;
+                    self.base_mut().queue_redraw();
+                }
+            }
+        } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
+            if !button.is_pressed() {
+                return;
+            }
+            match button.get_button_index() {
+                MouseButton::LEFT => {
+                    if let Some(n) = self.row_at(button.get_position()) {
+                        self.selected = n;
+                        self.base_mut().queue_redraw();
+                        // Deferred: the game comes back here to redraw
+                        // the list.
+                        if let Some(mut game) = self.game.clone() {
+                            game.call_deferred("camp_deal_now", &[]);
+                        }
+                    }
+                }
+                MouseButton::WHEEL_UP => self.cycle(-1),
+                MouseButton::WHEEL_DOWN => self.cycle(1),
+                _ => {}
+            }
+        }
+    }
+}
+
+fn row_rect(shown: usize) -> Rect2 {
+    Rect2::new(
+        Vector2::new(PAD, LIST_TOP + shown as f32 * ROW_H),
+        Vector2::new(SIZE.x - 2.0 * PAD, ROW_H),
+    )
+}
+
+impl CampUi {
+    /// Shows a trader's list. The selection stays where it was when the
+    /// same trader's list is shown again after a deal.
+    pub(crate) fn show(
+        &mut self,
+        trader: Trader,
+        title: String,
+        place: String,
+        means: String,
+        rows: Vec<Row>,
+    ) {
+        if self.trader != Some(trader) {
+            self.selected = 0;
+        }
+        self.trader = Some(trader);
+        self.title = title;
+        self.place = place;
+        self.means = means;
+        self.rows = rows;
+        self.selected = self.selected.min(self.rows.len().saturating_sub(1));
+        self.base_mut().queue_redraw();
+    }
+
+    pub(crate) fn close(&mut self) {
+        self.trader = None;
+        self.rows.clear();
+    }
+
+    pub(crate) fn trader(&self) -> Option<Trader> {
+        self.trader
+    }
+
+    /// The deal under the selection, if it can be made now.
+    pub(crate) fn chosen(&self) -> Option<Result<Deal, String>> {
+        let row = self.rows.get(self.selected)?;
+        Some(if row.live {
+            Ok(row.deal)
+        } else {
+            Err(row.note.clone())
+        })
+    }
+
+    pub(crate) fn cycle(&mut self, step: i32) {
+        if self.rows.is_empty() {
+            return;
+        }
+        let last = self.rows.len() as i32 - 1;
+        let at = self.selected as i32 + step;
+        // One step past either end comes round; a page stops at it.
+        self.selected = if step.abs() > 1 {
+            at.clamp(0, last)
+        } else {
+            at.rem_euclid(last + 1)
+        } as usize;
+        self.base_mut().queue_redraw();
+    }
+
+    fn first_shown(&self) -> usize {
+        if self.rows.len() <= SHOWN {
+            return 0;
+        }
+        self.selected
+            .saturating_sub(SHOWN / 2)
+            .min(self.rows.len() - SHOWN)
+    }
+
+    fn row_at(&self, at: Vector2) -> Option<usize> {
+        let first = self.first_shown();
+        (0..SHOWN.min(self.rows.len() - first.min(self.rows.len())))
+            .find(|n| row_rect(*n).contains_point(at))
+            .map(|n| n + first)
+    }
+}

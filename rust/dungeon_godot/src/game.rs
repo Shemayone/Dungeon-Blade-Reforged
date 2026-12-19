@@ -3,7 +3,7 @@
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
     GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Pace, Sound, State,
-    StructureKind, World,
+    StructureKind, Trader, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -14,6 +14,7 @@ use godot::prelude::*;
 
 use crate::art::{Art, Pose};
 use crate::audio::{sound_id, Audio};
+use crate::camp_ui::{self, CampUi};
 use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::menu_ui::{Entry, MenuUi};
@@ -41,6 +42,11 @@ pub struct Game {
     inventory: Option<Gd<InventoryUi>>,
     creation: Option<Gd<CreationUi>>,
     main_menu: Option<Gd<MenuUi>>,
+    /// The list of the camp trader the looter is dealing with.
+    camp: Option<Gd<CampUi>>,
+    /// New looters wake in the field, not in camp: for the test scripts
+    /// that go straight to a barrow.
+    field_start: bool,
     /// The main menu is up.
     in_menu: bool,
     /// Where the game is saved.
@@ -88,6 +94,8 @@ impl INode2D for Game {
             inventory: None,
             creation: None,
             main_menu: None,
+            camp: None,
+            field_start: false,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
             saved_turn: 0,
@@ -159,6 +167,8 @@ impl INode2D for Game {
         log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
         log.set_position(Vector2::new(12.0, -236.0));
         log.set_size(Vector2::new(1240.0, 226.0));
+        // A long line wraps: the log then grows upward, not off the screen.
+        log.set_v_grow_direction(godot::classes::control::GrowDirection::BEGIN);
         log.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
         hud.add_child(&log);
@@ -184,6 +194,14 @@ impl INode2D for Game {
         inventory.set_visible(false);
         hud.add_child(&inventory);
         self.inventory = Some(inventory);
+
+        let mut camp = CampUi::new_alloc();
+        camp.bind_mut().game = Some(self.to_gd());
+        camp.set_position(Vector2::new(12.0, 64.0));
+        camp.set_size(camp_ui::SIZE);
+        camp.set_visible(false);
+        hud.add_child(&camp);
+        self.camp = Some(camp);
 
         let mut menu = PopupMenu::new_alloc();
         menu.connect(
@@ -286,6 +304,9 @@ impl INode2D for Game {
         let x1 = (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width);
         let y1 = (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height);
 
+        // Buildings stand over four cells, so they go down after the ground.
+        let mut buildings = Vec::new();
+        let beat = (self.anim_time * 4.0) as u32;
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = level.cell(x, y) else {
@@ -330,6 +351,20 @@ impl INode2D for Game {
                         .container
                         .is_some_and(|c| !self.world.container(c).is_empty())
                         || st.burial.is_some();
+                    if let StructureKind::Building(building) = st.kind {
+                        let shade = if visible {
+                            (6.0 - self.world.sight().brightness(pos).min(6) as f32) * 0.09
+                        } else {
+                            0.7
+                        };
+                        buildings.push((building, shade, at));
+                    }
+                    if let Some(done) = self.art.camp_thing(&mut canvas, st.kind, beat, at) {
+                        if !done {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
                     // What shuts a mound is already in the picture of it.
                     if !drawn && !self.art.structure(&mut canvas, st, laden, hovered, at) {
                         paint::structure(&mut canvas, st, at);
@@ -400,6 +435,15 @@ impl INode2D for Game {
                 if shade.a > 0.0 {
                     canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
                 }
+            }
+        }
+
+        for (building, shade, at) in buildings {
+            if !self.art.building(&mut canvas, building, shade, at) {
+                canvas.draw_rect(
+                    Rect2::new(at, Vector2::splat(TILE * 2.0)),
+                    Color::from_rgba8(126, 96, 62, 255),
+                );
             }
         }
 
@@ -525,7 +569,9 @@ impl INode2D for Game {
             return;
         }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
-            if key.is_pressed() {
+            if key.is_pressed() && self.dealing().is_some() {
+                self.camp_key(key.get_keycode(), key.is_echo());
+            } else if key.is_pressed() {
                 self.on_key(key.get_keycode(), key.is_echo(), key.is_shift_pressed());
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
@@ -538,6 +584,44 @@ impl INode2D for Game {
 
 #[godot_api]
 impl Game {
+    /// New looters wake in the field beside the first barrow instead of
+    /// in camp. The test scripts for the barrows ask for this.
+    #[func]
+    fn start_in_the_field(&mut self) {
+        self.field_start = true;
+    }
+
+    /// What the looter has: for the test scripts.
+    #[func]
+    fn silver_line(&self) -> GString {
+        let camp = self.world.camp();
+        GString::from(
+            format!(
+                "purse {} banked {} points {} visit {} camp {} dealing {}",
+                self.world.purse(),
+                camp.banked,
+                camp.points,
+                camp.visit,
+                self.world.at_camp(),
+                self.dealing().is_some()
+            )
+            .as_str(),
+        )
+    }
+
+    /// Makes the deal selected in the camp list. Deferred from a click.
+    #[func]
+    fn camp_deal_now(&mut self) {
+        let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
+            return;
+        };
+        match chosen {
+            Ok(deal) => self.act(Action::Deal(deal)),
+            Err(why) if why.is_empty() => self.log("Not now."),
+            Err(why) => self.log(&why),
+        }
+    }
+
     /// An entry of the right-click menu was chosen.
     /// Who the looter is, when and where: for the test scripts.
     #[func]
@@ -594,6 +678,7 @@ impl Game {
     /// Puts the main menu up over whatever was going on.
     fn open_menu(&mut self, trouble: String) {
         self.save_now();
+        self.close_camp();
         self.in_menu = true;
         self.playing = false;
         self.set_inventory_visible(false);
@@ -723,12 +808,24 @@ impl Game {
         background: Option<Background>,
     ) {
         self.world = World::new_game(self.seed, name, character, background);
-        self.enter_play();
-        self.save_now();
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
-        self.log(&format!(
-            "{name}, {what}, stands among the barrows at dawn."
-        ));
+        if self.field_start {
+            self.enter_play();
+            self.save_now();
+            self.log(&format!(
+                "{name}, {what}, stands among the barrows at dawn."
+            ));
+        } else {
+            // Those who made their own looter come with a thief's purse.
+            let silver = background.unwrap_or(Background::Thief).silver();
+            self.world.start_at_camp(silver);
+            self.enter_play();
+            self.save_now();
+            self.log(&format!(
+                "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
+            ));
+            self.log("Walk into someone to deal with them. The trail to the barrows begins at the signpost by the south gate.");
+        }
         self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
         self.refresh_ui();
     }
@@ -769,6 +866,21 @@ impl Game {
             weapon.damage,
             player.health.summary()
         );
+        let camp = self.world.camp();
+        out += &format!("  Development points {}", camp.points);
+        if !camp.lessons.is_empty() {
+            let learned: Vec<&str> = camp.lessons.iter().map(|s| s.name()).collect();
+            out += &format!("     Lessons: {}", learned.join(", "));
+        }
+        out += "  \n";
+        if !camp.rumours.is_empty() {
+            out += "\n  What the old diggers said:\n";
+            // The newest last, and no more than fit.
+            let from = camp.rumours.len().saturating_sub(6);
+            for r in &camp.rumours[from..] {
+                out += &format!("  Day {}: {}  \n", r.day, r.text);
+            }
+        }
         out
     }
 
@@ -786,7 +898,9 @@ impl Game {
         let p = self.world.player().pos;
         if self.playing {
             let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
+            let camp = self.world.at_camp();
             self.audio.set_bed(match p.level {
+                _ if camp => "amb_camp",
                 0 if night => "amb_surface_night",
                 0 => "amb_surface_day",
                 1 => "amb_crypt",
@@ -799,7 +913,9 @@ impl Game {
         let burning = self.playing && self.world.carried_light().is_some();
         let feet = self.player_pixel_center();
         self.audio.set_torch(burning, feet);
-        let place = if p.level == 0 {
+        let place = if self.world.at_camp() {
+            format!("The looters' {}", self.world.camp_stage().name())
+        } else if p.level == 0 {
             "Surface".to_string()
         } else {
             format!("Underground, depth {}", p.level)
@@ -898,7 +1014,21 @@ impl Game {
         if player.dread > 0 {
             fight += &format!("   Dread {}", player.dread);
         }
-        if p.level > 0 {
+        let camp = self.world.camp();
+        fight += &format!(
+            "   Silver {}",
+            dungeon_core::camp::silver(self.world.purse())
+        );
+        if camp.banked > 0 {
+            fight += &format!(
+                " (+{} with the fence)",
+                dungeon_core::camp::silver(camp.banked)
+            );
+        }
+        if camp.points > 0 {
+            fight += &format!("   Points {}", camp.points);
+        }
+        if p.level > 0 && !self.world.at_camp() {
             // The looter has a feel for the place, not a number.
             fight += match self.world.alarm(p.level) {
                 a if a < 1.0 => "   The barrow is still",
@@ -910,7 +1040,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse / talk: X   Pick up: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -920,6 +1050,7 @@ impl Game {
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
         }
+        self.refresh_camp();
         let beside = self.shown_storage().is_some();
         if let Some(inv) = &mut self.inventory {
             inv.set_size(inventory_ui::panel_size(beside));
@@ -1170,6 +1301,20 @@ impl Game {
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
             Key::X => self.use_in_reach(),
+            // Pick up what lies underfoot.
+            Key::COMMA => {
+                let here = self.world.player().pos;
+                if self
+                    .world
+                    .current_level()
+                    .cell(here.x, here.y)
+                    .is_some_and(|c| !c.items.is_empty())
+                {
+                    self.perform(InteractionTarget::ItemsAt(here), Interaction::TakeAll);
+                } else {
+                    self.log("There is nothing at your feet to pick up.");
+                }
+            }
             Key::TAB => self.cycle_target(),
             Key::F => self.attack(self.plain_blow()),
             Key::H => self.attack(Blow::Heavy),
@@ -1199,7 +1344,7 @@ impl Game {
         let events = self.world.perform(action);
         let mut save_due =
             self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
-        let underground = self.world.player().pos.level > 0;
+        let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         for event in events {
             match event {
                 Event::Message(text) => self.log(&text),
@@ -1237,6 +1382,25 @@ impl Game {
                         "You are back under the sky."
                     });
                 }
+                Event::Trade(trader) => {
+                    self.set_inventory_visible(false);
+                    self.audio.play("ui_open");
+                    self.open_camp(trader);
+                }
+                Event::Travelled { to_camp } => {
+                    save_due = true;
+                    self.close_camp();
+                    let target = self.player_pixel_center();
+                    if let Some(camera) = &mut self.camera {
+                        camera.set_position(target);
+                        camera.reset_smoothing();
+                    }
+                    if to_camp {
+                        self.audio.play("sting_home");
+                    }
+                }
+                Event::Paid => self.audio.play("trade_coins"),
+                Event::Advanced => self.audio.play("check_critical"),
                 Event::Blocked => {}
                 Event::Check(roll) => {
                     self.audio.play("dice_roll");
@@ -1313,6 +1477,120 @@ impl Game {
             self.open_storage = None;
         }
         self.refresh_ui();
+    }
+
+    /// The trader whose list is open.
+    fn dealing(&self) -> Option<Trader> {
+        self.camp
+            .as_ref()
+            .filter(|c| c.is_visible())
+            .and_then(|c| c.bind().trader())
+    }
+
+    fn open_camp(&mut self, trader: Trader) {
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                trader,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.refresh_camp();
+    }
+
+    fn close_camp(&mut self) {
+        if let Some(camp) = &mut self.camp {
+            if camp.is_visible() {
+                camp.set_visible(false);
+                camp.bind_mut().close();
+            }
+        }
+    }
+
+    /// Brings the open list in line with the world: prices, what is
+    /// carried, what the silver comes to. Walking off closes it.
+    fn refresh_camp(&mut self) {
+        let Some(trader) = self.dealing() else {
+            return;
+        };
+        let here = self.world.player().pos;
+        let near = self
+            .world
+            .camp_folk()
+            .any(|(id, t)| t == trader && self.world.structure(id).pos.is_adjacent(here));
+        if !near || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let silver = dungeon_core::camp::silver;
+        let mut rows: Vec<camp_ui::Row> = self
+            .world
+            .offers(trader)
+            .into_iter()
+            .map(|o| camp_ui::Row {
+                label: o.label,
+                price: match o.price {
+                    Some(p) => format!("{} silver", silver(p)),
+                    None => String::new(),
+                },
+                note: o.note,
+                live: o.live,
+                pays: false,
+                deal: o.deal,
+            })
+            .collect();
+        for (id, price, why) in self.world.bids(trader) {
+            rows.push(camp_ui::Row {
+                label: format!("Sell the {}", self.world.item(id).display_name()),
+                price: format!("pays {}", silver(price)),
+                note: why,
+                live: true,
+                pays: true,
+                deal: dungeon_core::Deal::Sell(trader, id),
+            });
+        }
+        let person = trader.person();
+        let camp = self.world.camp();
+        let mut means = format!("Your purse: {} silver", silver(self.world.purse()));
+        if camp.banked > 0 {
+            means += &format!("   With the fence: {}", silver(camp.banked));
+        }
+        means += &format!("   Development points: {}", camp.points);
+        if camp.debt > 0 {
+            means += &format!("   Owed to the keeper: {}", camp.debt);
+        }
+        let (title, place) = (person.name.clone(), person.place.clone());
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut().show(trader, title, place, means, rows);
+        }
+    }
+
+    /// Keys while a trader's list is open.
+    fn camp_key(&mut self, key: Key, echo: bool) {
+        let Some(mut camp) = self.camp.clone() else {
+            return;
+        };
+        match key {
+            Key::UP | Key::KP_8 => camp.bind_mut().cycle(-1),
+            Key::DOWN | Key::KP_2 => camp.bind_mut().cycle(1),
+            Key::PAGEUP | Key::KP_9 => camp.bind_mut().cycle(-10),
+            Key::PAGEDOWN | Key::KP_3 => camp.bind_mut().cycle(10),
+            Key::ENTER | Key::KP_ENTER | Key::SPACE if !echo => self.camp_deal_now(),
+            Key::ESCAPE | Key::X if !echo => {
+                self.audio.play("ui_close");
+                self.close_camp();
+            }
+            Key::C if !echo => {
+                if let Some(sheet) = &mut self.sheet_panel {
+                    let show = !sheet.is_visible();
+                    sheet.set_visible(show);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn hovered_pos(&self) -> Option<GridPos> {
@@ -1465,6 +1743,23 @@ impl Game {
                 "Lift the {} and carry it (needs a free hand)",
                 self.world.structure(s).kind.name()
             ),
+            InteractionTarget::Structure(_) if action == Interaction::Travel => format!(
+                "Take the trail {} ({} turns)",
+                if self.world.at_camp() {
+                    "out to the barrows"
+                } else {
+                    "home to camp"
+                },
+                dungeon_core::data::data().camp.trail_turns
+            ),
+            InteractionTarget::Structure(s) if action == Interaction::Talk => {
+                match self.world.structure(s).kind {
+                    StructureKind::CampFolk(trader) => {
+                        format!("Talk to {}", trader.person().name)
+                    }
+                    kind => format!("Talk to {}", kind.name()),
+                }
+            }
             InteractionTarget::Structure(s) => {
                 format!("{} {}", action.label(), self.world.structure(s).kind.name())
             }

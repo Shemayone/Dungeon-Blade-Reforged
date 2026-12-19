@@ -7,6 +7,7 @@ use godot::prelude::*;
 
 mod art;
 mod audio;
+mod camp_ui;
 mod creation_ui;
 mod game;
 mod inventory_ui;

@@ -277,6 +277,20 @@ impl Character {
         (r < MAX_RATING).then(|| skill_total_cost(r + 1) - skill_total_cost(r))
     }
 
+    /// Raises a skill one step, if it is not at the top.
+    pub fn raise_skill(&mut self, s: Skill) {
+        if self.skill(s) < MAX_RATING {
+            self.skills[s as usize] += 1;
+        }
+    }
+
+    /// Raises an attribute one step, if it is not at the top.
+    pub fn raise_attribute(&mut self, a: Attribute) {
+        if self.attribute(a) < MAX_RATING {
+            self.attributes[a as usize] += 1;
+        }
+    }
+
     /// Creation points spent so far.
     pub fn points_spent(&self) -> i32 {
         self.attributes

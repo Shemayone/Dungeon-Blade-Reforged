@@ -129,6 +129,10 @@ pub struct Health {
     pub diseased: bool,
     /// Stamina pool lost to disease so far.
     pub pool_lost: i32,
+    /// Mortal wounds survived: each takes one off the wound threshold.
+    pub scars: u8,
+    /// Last night's drink is still felt.
+    pub sore_head: bool,
 }
 
 impl Health {
@@ -141,9 +145,19 @@ impl Health {
         }
     }
 
-    /// Penalty to every check from all wounds together.
+    /// Penalty to every check from all wounds together, and from a
+    /// sore head.
     pub fn penalty(&self) -> i32 {
-        self.wounds.iter().map(|w| w.penalty()).sum()
+        self.wounds.iter().map(|w| w.penalty()).sum::<i32>() + self.sore_head as i32
+    }
+
+    /// What the log calls that penalty.
+    pub fn penalty_label(&self) -> &'static str {
+        match (self.wounds.iter().any(|w| w.penalty() > 0), self.sore_head) {
+            (true, true) => "wounds and a sore head",
+            (false, true) => "a sore head",
+            _ => "wounds",
+        }
     }
 
     pub fn is_down(&self) -> bool {

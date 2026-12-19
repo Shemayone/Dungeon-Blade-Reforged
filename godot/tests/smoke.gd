@@ -15,6 +15,11 @@ extends Node
 ## `--scenario=save` starts a thief, walks a little and quits; run
 ## `--scenario=continue` after it, with the same `--save=<folder>`, to take
 ## the same thief up again from the main menu.
+## `--scenario=camp` is the whole loop: a thief wakes in camp, buys a
+## pickaxe from the smith, takes the trail to the barrows, picks up a
+## sword, comes home, sells it to the fence and spends an evening at the
+## alehouse. Run `--scenario=continue` after it to wake there again.
+## The barrow scripts start in the field; `save` and `camp` start in camp.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -38,6 +43,11 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario not in ["save", "continue", "camp"]:
+		game.start_in_the_field()
+	if scenario == "camp":
+		await _run_camp()
+		return
 	if scenario == "save":
 		await _run_save()
 		get_tree().quit(0)
@@ -294,4 +304,101 @@ func _run_continue() -> void:
 		push_error("after the menu: '%s', wanted '%s'" % [game.state_line(), moved])
 		get_tree().quit(1)
 		return
+	get_tree().quit(0)
+
+func _silver(what: String) -> int:
+	# One number out of the game's silver line, such as "purse".
+	var words: PackedStringArray = game.silver_line().split(" ")
+	return int(words[words.find(what) + 1])
+
+func _fail(why: String) -> void:
+	push_error(why + ": " + game.silver_line() + " / " + game.state_line())
+	get_tree().quit(1)
+
+func _run_camp() -> void:
+	await _key(KEY_ENTER)
+	# The thief is first on the list, and wakes by their tent.
+	await _key(KEY_ENTER)
+	await _shot("80_camp_at_dawn")
+	if _silver("purse") != 300 or not game.silver_line().contains("camp true"):
+		return _fail("a thief wakes in camp with 30 silver")
+	# Up the middle path and along to the smithy.
+	await _keys(KEY_RIGHT, 4)
+	await _keys(KEY_UP, 11)
+	await _shot("81_camp_middle")
+	await _keys(KEY_RIGHT, 13)
+	# Walking into the smith is talking to him.
+	await _key(KEY_UP)
+	await _shot("82_smith_list")
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the smith's list is open")
+	# The pickaxe is the twelfth thing he sells.
+	await _keys(KEY_DOWN, 11)
+	await _shot("83_pickaxe_chosen")
+	await _key(KEY_ENTER)
+	await _shot("84_pickaxe_bought")
+	var after_smith := _silver("purse")
+	if after_smith >= 300 or after_smith < 20:
+		return _fail("the pickaxe was paid for")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_I)
+	await _shot("85_pickaxe_in_the_pack")
+	await _key(KEY_I)
+	# Back down to the gate and out by the signpost.
+	await _keys(KEY_LEFT, 13)
+	await _keys(KEY_DOWN, 12)
+	await _key(KEY_RIGHT)
+	await _key(KEY_X)
+	await _shot("86_the_field")
+	if not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	# A sword lies in the grass two steps off.
+	await _key(KEY_KP_3)
+	await _key(KEY_RIGHT)
+	await _key(KEY_COMMA)
+	await _shot("87_sword_taken")
+	# Home again.
+	await _key(KEY_LEFT)
+	# The signpost and the old chest are both in reach: the post is first.
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _shot("88_home")
+	if not game.silver_line().contains("visit 2 camp true"):
+		return _fail("the trail leads home, a second visit")
+	# The fence's wagon is across the camp from the gate.
+	await _keys(KEY_UP, 7)
+	await _keys(KEY_RIGHT, 12)
+	await _keys(KEY_DOWN, 2)
+	await _shot("89_fence_list")
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the fence's list is open")
+	# What he will buy comes after what he offers. Up from the top comes
+	# round to the last row, and the sword is four above that.
+	await _keys(KEY_UP, 5)
+	await _shot("90_sword_chosen")
+	await _key(KEY_ENTER)
+	await _shot("91_sword_sold")
+	if _silver("purse") < after_smith + 300:
+		return _fail("the fence paid for the sword")
+	# Across the camp to the alehouse, by the paths.
+	await _key(KEY_ESCAPE)
+	await _key(KEY_UP)
+	await _keys(KEY_LEFT, 19)
+	await _keys(KEY_UP, 4)
+	await _keys(KEY_LEFT, 5)
+	await _keys(KEY_UP, 2)
+	await _shot("92_alehouse_list")
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the keeper's list is open")
+	# An evening of drink and dice, the cheapest there is.
+	await _keys(KEY_DOWN, 3)
+	await _key(KEY_ENTER)
+	await _shot("93_drink_and_dice")
+	if _silver("purse") == 410:
+		return _fail("the evening was paid for")
+	var f := FileAccess.open(out_dir.path_join("save_state.txt"), FileAccess.WRITE)
+	f.store_string(game.state_line())
+	f.close()
+	print("silver ", game.silver_line())
+	print("state ", game.state_line())
 	get_tree().quit(0)

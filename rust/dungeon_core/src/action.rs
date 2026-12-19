@@ -63,6 +63,8 @@ pub enum Action {
     Rotate(ItemId),
     /// Halve a stack.
     Split(ItemId),
+    /// Do business with one of the camp's people.
+    Deal(crate::camp::Deal),
 }
 
 /// Costs in hundredths of a turn.
@@ -157,6 +159,12 @@ impl World {
             self.pass_time(spent, &mut events);
             self.interrupt_task(&mut events);
         }
+        let lessons = self.learn_from(&events);
+        events.extend(lessons);
+        if self.player().health.sore_head && self.turn() >= self.camp.sore_until {
+            self.player_mut().health.sore_head = false;
+            events.push(Event::Message("Your head has cleared.".into()));
+        }
         self.refresh_sight();
         events
     }
@@ -203,6 +211,7 @@ impl World {
             Action::MoveItem(item, dest) => self.player_move_item(item, dest, events),
             Action::Rotate(item) => self.rotate_item(item, events),
             Action::Split(item) => self.split_stack(item, events),
+            Action::Deal(deal) => self.deal(deal, events),
         }
     }
 
@@ -249,6 +258,27 @@ impl World {
                         .copied()
                         .find(|s| self.structure(*s).blocks_movement())
                 });
+            // Walking into one of the camp's people is a greeting, and
+            // into the signpost a setting out.
+            if let Some(door) = door {
+                match self.structure(door).kind {
+                    StructureKind::CampFolk(_) => {
+                        return self.player_interact(
+                            InteractionTarget::Structure(door),
+                            Interaction::Talk,
+                            events,
+                        );
+                    }
+                    StructureKind::Building(_)
+                    | StructureKind::BuildingPart
+                    | StructureKind::Prop(_)
+                    | StructureKind::Signpost => {
+                        events.push(Event::Blocked);
+                        return cost::FREE;
+                    }
+                    _ => {}
+                }
+            }
             if let Some(door) = door.filter(|d| self.structure(*d).kind != StructureKind::Door) {
                 // Walking into what is in the way sets about it, with
                 // the first tool that answers; or says what would.
@@ -355,7 +385,10 @@ impl World {
             .level_change()
         {
             let new_level = target.level as i32 + change;
-            if new_level >= 0 && (new_level as usize) < self.levels.len() {
+            if new_level >= 0
+                && (new_level as usize) < self.levels.len()
+                && self.camp.level != Some(new_level as usize)
+            {
                 let arrival = GridPos::new(new_level as usize, target.x, target.y);
                 // Whatever sits at the foot of the stairs keeps the player
                 // on them until it moves off.
@@ -382,6 +415,27 @@ impl World {
         events: &mut Vec<Event>,
     ) -> u32 {
         match (target, interaction) {
+            (InteractionTarget::Structure(s), Interaction::Talk) => {
+                let st = self.structure(s);
+                match st.kind {
+                    StructureKind::CampFolk(trader) if self.player().pos.is_adjacent(st.pos) => {
+                        self.talk(trader, events)
+                    }
+                    _ => {
+                        events.push(Event::Message("There is nobody there to talk to.".into()));
+                        cost::FREE
+                    }
+                }
+            }
+            (InteractionTarget::Structure(s), Interaction::Travel) => {
+                let st = self.structure(s);
+                if st.kind == StructureKind::Signpost && self.player().pos.is_adjacent(st.pos) {
+                    self.travel(events)
+                } else {
+                    events.push(Event::Message("The trail begins at the signpost.".into()));
+                    cost::FREE
+                }
+            }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
                 events.push(Event::Message(
                     self.structure(s).kind.description().to_string(),

@@ -327,7 +327,7 @@ impl World {
         let mut modifiers: Vec<Modifier> = self.sight_modifier().into_iter().collect();
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         let result = check::check(
             &mut self.play_rng,

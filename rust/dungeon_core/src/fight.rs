@@ -162,7 +162,7 @@ impl World {
         }
         let hurt = p.health.penalty();
         if hurt > 0 {
-            parts.push(Modifier::new("wounds", -hurt));
+            parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         if self.sight().brightness(p.pos) == 0 {
             parts.push(Modifier::new("darkness", -3));
@@ -206,7 +206,7 @@ impl World {
         }
         let hurt = p.health.penalty();
         if hurt > 0 {
-            parts.push(Modifier::new("wounds", -hurt));
+            parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         let there = self.actor(target).pos;
         let light = self.sight().brightness(there);
@@ -609,7 +609,7 @@ impl World {
         let mut modifiers = Vec::new();
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         let result = check::check_against(
             &mut self.play_rng,
@@ -883,7 +883,8 @@ impl World {
             0
         };
         let through = damage - armour;
-        let threshold = self.player().character.wound_threshold();
+        let threshold =
+            (self.player().character.wound_threshold() - self.player().health.scars as i32).max(1);
         let place = location.name();
         let stopped = if armour > 0 {
             format!(" ({damage} less {armour} armour)")
@@ -944,7 +945,12 @@ impl World {
         }
     }
 
-    fn add_wound(&mut self, location: Location, severity: Severity, events: &mut Vec<Event>) {
+    pub(crate) fn add_wound(
+        &mut self,
+        location: Location,
+        severity: Severity,
+        events: &mut Vec<Event>,
+    ) {
         let health = &mut self.player_mut().health;
         health.wounds.push(Wound {
             location,
@@ -1082,7 +1088,7 @@ impl World {
         };
         let hurt = health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         // Bandaging by feel is poor bandaging.
         modifiers.extend(self.sight_modifier());
