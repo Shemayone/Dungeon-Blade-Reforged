@@ -1,5 +1,5 @@
-//! Placeholder graphics. The sprites of the original project were not
-//! available, so everything is drawn from simple shapes. Each function
+//! Fallback graphics drawn from simple shapes, for things that have no
+//! sprite in `art` yet. Each function
 //! paints into a `size` x `size` square whose top-left corner is `at`.
 
 use dungeon_core::tile::{WallPiece, MOUND_ENTRANCE};

@@ -11,6 +11,7 @@ use godot::classes::{
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
+use crate::art::Art;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::paint::{self, TILE};
 
@@ -21,6 +22,8 @@ const LOG_LINES: usize = 6;
 pub struct Game {
     base: Base<Node2D>,
     pub(crate) world: World,
+    pub(crate) art: Art,
+    anim_time: f64,
     /// Storage (a chest) currently shown next to the inventory, and where
     /// it stands.
     pub(crate) open_storage: Option<(ContainerId, GridPos)>,
@@ -42,6 +45,8 @@ impl INode2D for Game {
         Self {
             base,
             world: World::empty(0),
+            art: Art::default(),
+            anim_time: 0.0,
             open_storage: None,
             camera: None,
             menu: None,
@@ -60,6 +65,7 @@ impl INode2D for Game {
         let seed = Time::singleton().get_unix_time_from_system().to_bits()
             ^ Time::singleton().get_ticks_usec();
         self.world = World::new_demo(seed);
+        self.art = Art::load();
 
         let mut camera = Camera2D::new_alloc();
         camera.set_position(self.player_pixel_center());
@@ -115,7 +121,8 @@ impl INode2D for Game {
         self.refresh_ui();
     }
 
-    fn process(&mut self, _delta: f64) {
+    fn process(&mut self, delta: f64) {
+        self.anim_time += delta;
         let mouse = self.base().get_global_mouse_position();
         let cell = (
             (mouse.x / TILE).floor() as i32,
@@ -149,20 +156,28 @@ impl INode2D for Game {
                     continue;
                 };
                 let at = Vector2::new(x as f32, y as f32) * TILE;
-                paint::tile(&mut canvas, cell.tile, at);
+                let hovered = self.hover == Some((x, y));
+                let door_closed = cell
+                    .structures
+                    .iter()
+                    .any(|s| self.world.structure(*s).blocks_movement());
+                if !self.art.tile(&mut canvas, cell.tile, door_closed, at) {
+                    paint::tile(&mut canvas, cell.tile, at);
+                }
                 for s in &cell.structures {
-                    paint::structure(&mut canvas, self.world.structure(*s), at);
+                    let st = self.world.structure(*s);
+                    if !self.art.structure(&mut canvas, st, hovered, at) {
+                        paint::structure(&mut canvas, st, at);
+                    }
                 }
                 // Like the original, show at most the three topmost items.
                 let shown = cell.items.len().min(3);
                 for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
-                    let nudge = Vector2::new(n as f32 * 5.0 - 5.0, 0.0);
-                    paint::item(
-                        &mut canvas,
-                        self.world.item(*i).kind,
-                        at + nudge,
-                        Vector2::splat(TILE),
-                    );
+                    let at = at + Vector2::new((n + 3 - shown) as f32 * 5.0 - 10.0, 0.0);
+                    let kind = self.world.item(*i).kind;
+                    if !self.art.ground_item(&mut canvas, kind, hovered, at) {
+                        paint::item(&mut canvas, kind, at, Vector2::splat(TILE));
+                    }
                 }
             }
         }
@@ -173,18 +188,21 @@ impl INode2D for Game {
                 Vector2::splat(TILE),
             );
             canvas
-                .draw_rect_ex(rect, Color::from_rgba8(255, 230, 120, 255))
+                .draw_rect_ex(rect, Color::from_rgba8(255, 230, 120, 110))
                 .filled(false)
-                .width(1.5)
+                .width(1.0)
                 .done();
         }
 
         let p = self.world.player.pos;
-        paint::player(
-            &mut canvas,
-            Vector2::new(p.x as f32, p.y as f32) * TILE,
-            self.world.player.facing_right,
-        );
+        let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
+        let facing_right = self.world.player.facing_right;
+        if !self
+            .art
+            .player(&mut canvas, at, facing_right, (self.anim_time * 6.0) as u32)
+        {
+            paint::player(&mut canvas, at, facing_right);
+        }
     }
 
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {

@@ -2,6 +2,7 @@
 
 A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-project), a top-down barrow-looting roguelike first prototyped in GameMaker Studio 2, now written in Rust on Godot 4.
 
+![Barrow on the surface](docs/barrow.png)
 ![Underground tomb](docs/underground.png)
 
 ## State
@@ -15,7 +16,13 @@ This first version ports everything the GameMaker prototype could do:
 - Left click for the default action, right click for a menu (Examine, Open, Close, Take, Take all)
 - Inventory with 8 equipment slots, a grid bag and grid chests, with drag and drop between them and onto the ground
 
-The original sprites were not in the old repository, so graphics are placeholder shapes drawn in `rust/dungeon_godot/src/paint.rs`.
+It also has the first parts of the tabletop ruleset from the design sheet:
+
+- Six attributes with three skills each and their cumulative point costs (`dungeon_core::rules`), shown with C
+- The full item list with inventory sizes, plus metal (copper to magical alloy) and condition (rusted to pristine) for metal gear
+- Tombs hold random finds, and sarcophagi open and hold loot
+
+Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art` and drawn by `rust/dungeon_godot/src/art.rs`. Things that have no sprite yet (most of the new items) fall back to simple shapes from `paint.rs`.
 
 ## Layout
 
@@ -32,8 +39,9 @@ Rules go in `dungeon_core` and get a test; the Godot crate only shows state and 
 Needs [Rust](https://rustup.rs) and [Godot 4.6 or newer](https://godotengine.org/download) (standard build, not .NET).
 
 ```sh
-cargo build            # builds the extension into target/debug
-godot --path godot     # or open godot/project.godot in the editor and press F5
+cargo build                    # builds the extension into target/debug
+godot --path godot --import    # first time only: lets Godot import the art
+godot --path godot             # or open godot/project.godot in the editor and press F5
 cargo test -p dungeon_core
 ```
 
@@ -46,6 +54,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move |
 | Left click | Open/close or examine what is under the cursor |
 | Right click | Menu of everything you can do there |
+| C | Character sheet |
 | I | Inventory (drag items between slots, bag, chest; drop outside the window to put on the ground) |
 | + / - | Zoom |
 
@@ -54,7 +63,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 From the original design notes, roughly in the order they build on each other:
 
 1. Turns and actors: a turn scheduler, enemies (skeletons, ghosts) with simple AI, field of view and light (torches)
-2. Character creation with a classless, skill-based tabletop-style ruleset
+2. Character creation screen on top of the attribute and skill rules, and skills that affect play
 3. Turn-based combat
 4. Tools and obstacles: pickaxe, shovel, rope; sealed tombs, rubble, pits
 5. More containers and item placement: urns, items lying on structures

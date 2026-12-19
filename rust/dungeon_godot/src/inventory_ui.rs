@@ -9,6 +9,7 @@ use godot::classes::{
 use godot::global::MouseButton;
 use godot::prelude::*;
 
+use crate::art::{Art, CellLook};
 use crate::game::Game;
 use crate::paint;
 
@@ -97,11 +98,11 @@ impl IControl for InventoryUi {
         let size = self.base().get_size();
         c.draw_rect(
             Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba8(30, 26, 24, 235),
+            Color::from_rgba8(73, 44, 44, 245),
         );
         c.draw_rect_ex(
             Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba8(150, 120, 80, 255),
+            Color::from_rgba8(206, 170, 90, 255),
         )
         .filled(false)
         .width(2.0)
@@ -111,20 +112,49 @@ impl IControl for InventoryUi {
         let slot_bg = Color::from_rgba8(58, 52, 48, 255);
         let line = Color::from_rgba8(110, 100, 90, 255);
         let held = self.held.as_ref().map(|h| h.item);
+        let art = &game.art;
+        let storage = game.open_storage.map(|(c, _)| c);
 
         for slot in EquipSlot::ALL {
             let rect = slot_rect(slot);
-            c.draw_rect(rect, slot_bg);
-            c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
-            text(
-                &mut c,
-                Vector2::new(rect.position.x - 20.0, rect.position.y + CELL + 14.0),
-                slot.name(),
-                12,
-            );
-            if let Some(item) = world.player.equipment[slot.index()].filter(|i| Some(*i) != held) {
-                paint::item(&mut c, world.item(item).kind, rect.position, rect.size);
+            let drawn = art.slot(&mut c, slot, rect);
+            if !drawn {
+                c.draw_rect(rect, slot_bg);
+                c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
             }
+            if !drawn || !Art::slot_has_label(slot) {
+                text(
+                    &mut c,
+                    Vector2::new(rect.position.x - 20.0, rect.position.y + CELL + 14.0),
+                    slot.name(),
+                    12,
+                );
+            }
+            if let Some(item) = world.player.equipment[slot.index()].filter(|i| Some(*i) != held) {
+                let kind = world.item(item).kind;
+                let inner = Rect2::new(
+                    rect.position + Vector2::splat(4.0),
+                    rect.size - Vector2::splat(8.0),
+                );
+                if !art.inventory_item(&mut c, kind, inner) {
+                    paint::item(&mut c, kind, inner.position, inner.size);
+                }
+            }
+        }
+
+        // Where the held item would land, to tint those cells.
+        let mut preview: Option<(ContainerId, Rect2i, bool)> = None;
+        if let (Some(h), Spot::Cell(id, x, y)) =
+            (&self.held, self.spot_at(world, storage, self.mouse))
+        {
+            let (w, hh) = world.item(h.item).kind.grid_size();
+            let (x, y) = (x.saturating_sub(h.grab.0), y.saturating_sub(h.grab.1));
+            let fits = world.container(id).fits_at_ignoring(x, y, w, hh, h.item);
+            let cells = Rect2i::new(
+                Vector2i::new(x as i32, y as i32),
+                Vector2i::new(w as i32, hh as i32),
+            );
+            preview = Some((id, cells, fits));
         }
 
         let mut grids = Vec::new();
@@ -138,11 +168,15 @@ impl IControl for InventoryUi {
                 16,
             );
         }
-        if let Some((storage, _)) = game.open_storage {
+        if let Some(storage) = storage {
             grids.push((storage, CHEST_ORIGIN, world.storage_name(storage)));
         }
         for (id, origin, title) in grids {
-            text(&mut c, Vector2::new(origin.x, PAD + 14.0), title, 16);
+            let mut title = title.to_string();
+            if let Some(first) = title.get_mut(0..1) {
+                first.make_ascii_uppercase();
+            }
+            text(&mut c, Vector2::new(origin.x, PAD + 14.0), &title, 16);
             let cont = world.container(id);
             for y in 0..cont.height {
                 for x in 0..cont.width {
@@ -150,8 +184,23 @@ impl IControl for InventoryUi {
                         origin + Vector2::new(x as f32, y as f32) * CELL,
                         Vector2::splat(CELL),
                     );
-                    c.draw_rect(rect, slot_bg);
-                    c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
+                    let look = match preview {
+                        Some((pid, cells, fits))
+                            if pid == id
+                                && cells.contains_point(Vector2i::new(x as i32, y as i32)) =>
+                        {
+                            if fits {
+                                CellLook::Fits
+                            } else {
+                                CellLook::Blocked
+                            }
+                        }
+                        _ => CellLook::Plain,
+                    };
+                    if !art.grid_cell(&mut c, look, rect) {
+                        c.draw_rect(rect, slot_bg);
+                        c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
+                    }
                 }
             }
             for (item, x, y) in cont.items() {
@@ -164,8 +213,10 @@ impl IControl for InventoryUi {
                     origin + Vector2::new(x as f32, y as f32) * CELL + Vector2::splat(2.0),
                     Vector2::new(w as f32, h as f32) * CELL - Vector2::splat(4.0),
                 );
-                c.draw_rect(rect, Color::from_rgba8(84, 74, 66, 255));
-                paint::item(&mut c, kind, rect.position, rect.size);
+                if !art.inventory_item(&mut c, kind, rect) {
+                    c.draw_rect(rect, Color::from_rgba8(84, 74, 66, 255));
+                    paint::item(&mut c, kind, rect.position, rect.size);
+                }
             }
         }
 
@@ -175,11 +226,13 @@ impl IControl for InventoryUi {
             let size = Vector2::new(w as f32, hh as f32) * CELL;
             let corner = self.mouse
                 - (Vector2::new(h.grab.0 as f32, h.grab.1 as f32) + Vector2::splat(0.5)) * CELL;
-            c.draw_rect(
-                Rect2::new(corner, size),
-                Color::from_rgba8(120, 104, 80, 150),
-            );
-            paint::item(&mut c, kind, corner, size);
+            if !art.inventory_item(&mut c, kind, Rect2::new(corner, size)) {
+                c.draw_rect(
+                    Rect2::new(corner, size),
+                    Color::from_rgba8(120, 104, 80, 150),
+                );
+                paint::item(&mut c, kind, corner, size);
+            }
         }
     }
 

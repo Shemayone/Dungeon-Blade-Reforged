@@ -5,6 +5,7 @@
 
 use godot::prelude::*;
 
+mod art;
 mod game;
 mod inventory_ui;
 mod paint;

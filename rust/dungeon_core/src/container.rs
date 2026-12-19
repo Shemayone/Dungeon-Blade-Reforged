@@ -42,6 +42,17 @@ impl Container {
         (x..x + w).all(|cx| (y..y + h).all(|cy| self.cells[self.index(cx, cy)].is_none()))
     }
 
+    /// Like `fits_at`, but cells taken by `ignore` count as free. Used to
+    /// preview moving an item within its own container.
+    pub fn fits_at_ignoring(&self, x: u32, y: u32, w: u32, h: u32, ignore: ItemId) -> bool {
+        if x + w > self.width || y + h > self.height {
+            return false;
+        }
+        (x..x + w).all(|cx| {
+            (y..y + h).all(|cy| self.cells[self.index(cx, cy)].is_none_or(|i| i == ignore))
+        })
+    }
+
     pub fn place_at(&mut self, item: ItemId, x: u32, y: u32, w: u32, h: u32) -> bool {
         if !self.fits_at(x, y, w, h) {
             return false;
