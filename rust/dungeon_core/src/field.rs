@@ -476,6 +476,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     scatter_scenery(&mut world, &plans, margin, on_trail);
     world.rng = stage_rng(seed, "lords");
     world.found_lords();
+    world.rng = stage_rng(seed, "hands");
+    world.found_hands();
 
     world.build_camp(trailhead);
     world.player_mut().pos = trailhead;

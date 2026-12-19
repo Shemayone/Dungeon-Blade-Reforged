@@ -69,7 +69,7 @@ impl World {
         cost::STEP
     }
 
-    fn lights_near(&self, at: GridPos, radius: u32) -> Vec<ItemId> {
+    pub(crate) fn lights_near(&self, at: GridPos, radius: u32) -> Vec<ItemId> {
         let mut out: Vec<ItemId> = Vec::new();
         if self.player().pos.level == at.level && self.player().pos.distance(at) <= radius {
             out.extend(
@@ -88,7 +88,7 @@ impl World {
 
     /// Flames near a mourning shade: torches go out at once, lamps on
     /// the toss of a coin each turn.
-    fn snuff_near(&mut self, at: GridPos, events: &mut Vec<Event>) {
+    pub(crate) fn snuff_near(&mut self, at: GridPos, events: &mut Vec<Event>) {
         for item in self.lights_near(at, SNUFF_RADIUS) {
             let kind = self.item(item).kind;
             let out = match kind {

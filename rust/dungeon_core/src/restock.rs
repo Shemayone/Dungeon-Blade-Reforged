@@ -288,7 +288,7 @@ impl World {
     }
 
     /// Bare floor of a room with nobody on it.
-    fn room_floor(&self, n: usize) -> Vec<GridPos> {
+    pub(crate) fn room_floor(&self, n: usize) -> Vec<GridPos> {
         self.room_cells(n)
             .into_iter()
             .filter(|pos| {
@@ -1118,6 +1118,7 @@ impl World {
             }
         }
         tally.risen = self.dead_spread(events);
+        tally.risen += self.hands_restock(events);
         tally.mounds_robbed = self.rivals_turn(&worked, events);
         tally
     }

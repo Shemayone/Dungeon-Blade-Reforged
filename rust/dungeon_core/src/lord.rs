@@ -556,7 +556,7 @@ impl World {
     }
 
     /// The doorways of a hall: the open tiles of its wall.
-    fn doorways(&self, home: GridPos) -> Vec<GridPos> {
+    pub(crate) fn doorways(&self, home: GridPos) -> Vec<GridPos> {
         let (x, y, w, h) = self.hall_of(home);
         let mut out = Vec::new();
         for py in y..y + h {

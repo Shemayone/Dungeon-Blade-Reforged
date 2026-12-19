@@ -234,7 +234,7 @@ impl World {
     }
 
     /// The fallen within an adept's reach that could be called up.
-    fn body_near(&self, here: GridPos) -> Option<StructureId> {
+    pub(crate) fn body_near(&self, here: GridPos) -> Option<StructureId> {
         self.structures()
             .filter(|(_, s)| {
                 !s.gone

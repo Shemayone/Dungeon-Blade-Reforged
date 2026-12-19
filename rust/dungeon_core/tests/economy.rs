@@ -197,11 +197,13 @@ fn deeper_districts_are_richer_and_deadlier_and_worth_is_in_band() {
             if silver <= s {
                 wrong.push(format!("tier {tier} is poorer than the one before"));
             }
-            // The fifth tier's own dead, the barrow lords and the hands
-            // of the lich, are not yet set down in its districts: until
-            // they are it is held to three quarters of the fourth
-            // tier's danger, and not above it.
-            let least = if *tier == 5 { t * 0.75 } else { t };
+            // The fifth tier is few large halls under a hand of the
+            // lich. What a hand adds is command over the dead of its
+            // districts and the ones joined to them, its rites and the
+            // gangs it pays, none of which this count of bodies weighs:
+            // so the tier is held to nine tenths of the fourth's count
+            // and not above it.
+            let least = if *tier == 5 { t * 0.9 } else { t };
             if threat <= least {
                 wrong.push(format!("tier {tier} is safer than the one before"));
             }

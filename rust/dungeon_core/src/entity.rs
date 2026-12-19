@@ -79,6 +79,8 @@ pub enum StructureKind {
     CeilingProp,
     /// The stone that drops in the doorway of a lord's hall.
     Slab,
+    /// The vessel that holds the name of a hand of the lich.
+    Phylactery,
 }
 
 /// Small things that dress a chamber.
@@ -145,6 +147,7 @@ impl StructureKind {
             Self::MarkerStones => "marker stones",
             Self::CeilingProp => "ceiling prop",
             Self::Slab => "stone slab",
+            Self::Phylactery => "black jar",
         }
     }
 
@@ -188,6 +191,7 @@ impl StructureKind {
             Self::Scenery(Scenery::Bush) => "Blackthorn, all spikes. Go round.",
             Self::Scenery(Scenery::DeadTree) => "A tree the marsh killed and left standing.",
             Self::Scenery(Scenery::Reeds) => "Reeds, head high. The ground under them is not ground.",
+            Self::Phylactery => "A jar of black stone no bigger than a head, sealed with lead, in a hollow under the floor. It is colder than the stone round it, and something is cut into the seal that your eye will not stay on.",
             Self::Slab => "A slab of dressed stone as thick as your arm is long, dropped from a slot in the lintel. It fills the doorway from side to side.",
             Self::CeilingProp => "A black timber post wedged under a cracked lintel by whoever dug here last. The roof above it is held up by this and by nothing else.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",

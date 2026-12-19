@@ -168,6 +168,37 @@ pub fn slab(c: &mut Gd<CanvasItem>, at: Vector2, up: bool) {
     c.draw_rect(part(at, s, 0.46, 0.13, 0.08, 0.05), rgb(132, 128, 140));
 }
 
+/// A jar of black stone in a hollow under a lifted flag, sealed with
+/// lead. Broken, it is shards and a stain.
+pub fn phylactery(c: &mut Gd<CanvasItem>, at: Vector2, broken: bool) {
+    let s = TILE;
+    // The hollow, and the flag that lay over it leaning at its edge.
+    c.draw_rect(part(at, s, 0.14, 0.2, 0.72, 0.68), rgb(18, 16, 22));
+    c.draw_rect(part(at, s, 0.14, 0.2, 0.72, 0.05), rgb(70, 66, 78));
+    c.draw_rect(part(at, s, 0.04, 0.06, 0.92, 0.12), rgb(112, 108, 120));
+    if broken {
+        c.draw_rect(part(at, s, 0.3, 0.6, 0.42, 0.2), rgb(34, 22, 40));
+        for (x, y, w, h) in [
+            (0.26, 0.5, 0.14, 0.1),
+            (0.46, 0.44, 0.1, 0.16),
+            (0.6, 0.56, 0.14, 0.08),
+            (0.4, 0.7, 0.18, 0.07),
+        ] {
+            c.draw_rect(part(at, s, x, y, w, h), rgb(40, 38, 48));
+            c.draw_rect(part(at, s, x, y, w, 0.02), rgb(86, 82, 100));
+        }
+        return;
+    }
+    // Belly, shoulder, neck, and the lead seal.
+    c.draw_rect(part(at, s, 0.3, 0.42, 0.4, 0.38), rgb(26, 24, 32));
+    c.draw_rect(part(at, s, 0.34, 0.36, 0.32, 0.08), rgb(34, 32, 42));
+    c.draw_rect(part(at, s, 0.42, 0.28, 0.16, 0.1), rgb(30, 28, 38));
+    c.draw_rect(part(at, s, 0.4, 0.24, 0.2, 0.06), rgb(128, 130, 136));
+    c.draw_rect(part(at, s, 0.34, 0.46, 0.04, 0.26), rgb(64, 60, 80));
+    // The cold coming off it.
+    c.draw_rect(part(at, s, 0.47, 0.5, 0.06, 0.06), rgb(120, 60, 150));
+}
+
 /// A timber post wedged under a cracked lintel. It leans as the work
 /// on it goes on.
 pub fn ceiling_prop(c: &mut Gd<CanvasItem>, at: Vector2, worked: f32) {
@@ -231,6 +262,7 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
         StructureKind::Throne => throne(c, at),
         StructureKind::CeilingProp => ceiling_prop(c, at, st.progress().unwrap_or(0.0)),
         StructureKind::Slab => slab(c, at, open),
+        StructureKind::Phylactery => phylactery(c, at, open),
         StructureKind::Flagstone => flagstone(c, at, open),
         StructureKind::SecretDoor => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(52, 50, 58));
