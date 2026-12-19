@@ -76,10 +76,33 @@ def main() -> None:
             strip(frames).save(out_dir / f"{slug}.png")
             if not only or table.get("__module__") == only or slug in only.split(","):
                 built.append((slug, inv, frames))
+    built += build_makes(out_dir, only)
     print(f"{len(built)} items")
 
     if preview:
         write_preview(built)
+
+
+def build_makes(out_dir, only=None):
+    """One picture per make for items made in copper, bronze, silver or
+    gold, so gold coins never look like silver ones."""
+    from items_loot import CLAY_FOR_COPPER, LOOT, MAKES, METALS
+
+    built = []
+    for slug, source in MAKES.items():
+        inv_text, ground = LOOT[slug][0], LOOT[slug][1]
+        size = LOOT[slug][2] if len(LOOT[slug]) > 2 else None
+        keys = METALS[source]
+        for make in ("copper", "bronze", "silver", "gold"):
+            metal = "clay" if make == "copper" and slug in CLAY_FOR_COPPER else make
+            swap = str.maketrans(dict(zip(keys, METALS[metal])))
+            g = (ground[0], ground[1].translate(swap)) if ground[0] == "own" else ground
+            inv, frames = build_item(slug, inv_text.translate(swap), g, size)
+            inv.image.save(out_dir / f"{slug}_{make}_inv.png")
+            strip(frames).save(out_dir / f"{slug}_{make}.png")
+            if not only or slug in only.split(","):
+                built.append((f"{slug}_{make}", inv, frames))
+    return built
 
 
 def write_preview(built) -> None:

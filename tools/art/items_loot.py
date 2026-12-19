@@ -115,6 +115,23 @@ GEM = """
 .......kk
 """
 
+# A gem not yet known: a rough stone with a glint of colour in it.
+ROUGH_GEM = """
+................
+................
+................
+................
+.......kkkk
+.....kk7887kk
+....k77678877k
+...k6776v88776k
+...k676vBv77665k
+...k6677v766655k
+....k56677655k
+.....kk5665kk
+.......kkkk
+"""
+
 PLATE = """
 ................
 ................
@@ -536,7 +553,7 @@ LOOT = {
     "coins": (COINS, ("same",)),
     "chalice": (CHALICE, ("same",)),
     "amphora": (AMPHORA, ("own", AMPHORA_GROUND), (1, 3)),
-    "gem": (GEM, ("same",)),
+    "gem": (ROUGH_GEM, ("same",)),
     "plate": (PLATE, ("same",)),
     "necklace": (NECKLACE, ("same",)),
     "ring": (RING, ("same",)),
@@ -556,4 +573,22 @@ LOOT = {
     "sealed_testament": (SEALED_TESTAMENT, ("same",)),
     "bone_wand": (BONE_WAND, ("same",)),
     "cursed_amulet": (CURSED_AMULET, ("same",)),
+}
+
+# Items with a make (copper, bronze, silver, gold): the metal each is drawn
+# in above. build.py writes `<slug>_<make>.png` and `<slug>_<make>_inv.png`
+# for all four makes by swapping that metal's shades. Copper pottery (the
+# bowl) is fired clay instead.
+MAKES = {
+    "coins": "gold", "chalice": "gold", "plate": "silver", "necklace": "gold",
+    "ring": "gold", "ring_with_a_gem": "gold", "necklace_with_a_gem": "gold",
+    "torc": "gold", "brooch": "gold", "arm_ring": "copper", "goblet": "silver",
+    "drinking_horn": "gold", "grave_figurine": "clay", "burial_mask": "gold",
+    "bowl": "gold",
+}
+CLAY_FOR_COPPER = {"bowl"}
+
+# Shades of each metal, dark to light.
+METALS = {
+    "gold": "oOG", "silver": "234", "copper": "cCs", "bronze": "%&*", "clay": "tTs",
 }
