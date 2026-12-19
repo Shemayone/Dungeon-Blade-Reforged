@@ -137,7 +137,7 @@ impl INode2D for Game {
             .is_some_and(|a| a != ActorId::PLAYER);
         self.hover = level
             .cell(cell.0, cell.1)
-            .filter(|c| c.has_entities() || creature)
+            .filter(|c| self.world.is_visible(pos) && (c.has_entities() || creature))
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
         self.base_mut().queue_redraw();
@@ -161,6 +161,12 @@ impl INode2D for Game {
                 let Some(cell) = level.cell(x, y) else {
                     continue;
                 };
+                let pos = GridPos::new(self.world.player().pos.level, x, y);
+                // Unknown cells and solid rock stay black.
+                if !self.world.is_remembered(pos) || cell.tile == dungeon_core::Tile::Void {
+                    continue;
+                }
+                let visible = self.world.is_visible(pos);
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
                 let door_closed = cell
@@ -177,13 +183,25 @@ impl INode2D for Game {
                     }
                 }
                 // Like the original, show at most the three topmost items.
-                let shown = cell.items.len().min(3);
+                // Loose things are only shown while in view.
+                let shown = if visible { cell.items.len().min(3) } else { 0 };
                 for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
                     let at = at + Vector2::new((n + 3 - shown) as f32 * 5.0 - 10.0, 0.0);
                     let kind = self.world.item(*i).kind;
                     if !self.art.ground_item(&mut canvas, kind, hovered, at) {
                         paint::item(&mut canvas, kind, at, Vector2::splat(TILE));
                     }
+                }
+                // Darkness: remembered cells are a dim blue-grey, cells in
+                // view fade with the light that reaches them.
+                let shade = if visible {
+                    let b = self.world.sight().brightness(pos).min(6) as f32;
+                    Color::from_rgba(0.02, 0.01, 0.0, (6.0 - b) * 0.09)
+                } else {
+                    Color::from_rgba(0.03, 0.03, 0.07, 0.7)
+                };
+                if shade.a > 0.0 {
+                    canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
                 }
             }
         }
@@ -202,7 +220,7 @@ impl INode2D for Game {
 
         let p = self.world.player().pos;
         for (id, actor) in self.world.actors() {
-            if id == ActorId::PLAYER || !actor.alive || actor.pos.level != p.level {
+            if id == ActorId::PLAYER || !actor.alive || !self.world.is_visible(actor.pos) {
                 continue;
             }
             let (x, y) = (actor.pos.x, actor.pos.y);
@@ -289,11 +307,26 @@ impl Game {
         } else {
             format!("Underground, depth {}", p.level)
         };
+        let turn = self.world.turn();
+        let left = dungeon_core::light::daylight_left(turn);
+        let day = if left > 0 {
+            format!(
+                "{}, {left} turns of daylight left",
+                dungeon_core::light::day_phase(turn).name()
+            )
+        } else {
+            "Night".to_string()
+        };
+        let light = match self.world.carried_light() {
+            Some(item) => {
+                let item = self.world.item(item);
+                format!("Light: {}, {} turns", item.kind.name(), item.fuel)
+            }
+            None => "Light: none".to_string(),
+        };
         let text = format!(
-            "{place}  ({}, {})   Turn {}\nMove: numpad / arrows   Wait: numpad 5 or .   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
-            p.x,
-            p.y,
-            self.world.turn()
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\nMove: numpad / arrows   Wait: numpad 5 or .   Light: L   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
+            p.x, p.y
         );
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
@@ -349,6 +382,12 @@ impl Game {
                     sheet.set_visible(show);
                 }
             }
+            Key::L => match self.world.light_command() {
+                Some((item, what)) => {
+                    self.act(Action::Interact(InteractionTarget::Item(item), what))
+                }
+                None => self.log("You have nothing to light."),
+            },
             Key::ESCAPE => self.set_inventory_visible(false),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
             Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),

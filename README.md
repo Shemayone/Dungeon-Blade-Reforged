@@ -30,6 +30,13 @@ Milestone 1 of the [implementation plan](https://claude.ai/artifact/SqBhxzysRsun
 - Rats wander the surface and the first barrow, and only move when the player does
 - A recorded list of actions on the same seed replays to the same world state
 
+Milestone 2, sight and light:
+
+- Field of view by symmetric shadowcasting (`fov.rs`): walls, mounds and shut doors block sight
+- Torches (300 turns, 5 cells) and oil lamps (600 turns, 6 cells, refilled from a flask) burn down turn by turn, in the hand or lying on the ground. A burnt-out torch is gone, and a flame put in the pack goes out
+- Underground is black without a light, apart from the cells next to the looter. What has been seen is remembered and drawn dimmed
+- A day is 1,200 turns of light, with dusk over the last 120, then 600 turns of night on the surface
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art` and drawn by `rust/dungeon_godot/src/art.rs`. Things that have no sprite yet (most of the new items) fall back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -69,6 +76,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | --- | --- |
 | Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move |
 | Numpad 5, period | Wait one turn |
+| L | Light a torch or lamp, or put it out |
 | Left click | Open/close or examine what is under the cursor |
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
@@ -77,7 +85,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors. Next: 2, sight and light.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors, and 2, sight and light. Next: 3, checks and character creation.
 
 ## License
 

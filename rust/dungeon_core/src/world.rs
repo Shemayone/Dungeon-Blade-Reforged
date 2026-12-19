@@ -10,6 +10,7 @@ use crate::entity::{
 };
 use crate::gen;
 use crate::geom::{Dir8, GridPos};
+use crate::light::Sight;
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
 use crate::rng::Rng;
 
@@ -37,6 +38,12 @@ pub enum Interaction {
     Close,
     Take,
     TakeAll,
+    /// Set a torch or lamp burning.
+    Light,
+    /// Put a flame out.
+    Snuff,
+    /// Fill a lamp from an oil flask.
+    Refill,
 }
 
 impl Interaction {
@@ -47,6 +54,9 @@ impl Interaction {
             Self::Close => "Close",
             Self::Take => "Take",
             Self::TakeAll => "Take all",
+            Self::Light => "Light",
+            Self::Snuff => "Put out",
+            Self::Refill => "Refill",
         }
     }
 }
@@ -87,6 +97,7 @@ pub struct World {
     pub(crate) structures: Vec<Structure>,
     pub(crate) items: Vec<Item>,
     pub(crate) containers: Vec<Container>,
+    pub(crate) sight: Sight,
 }
 
 impl World {
@@ -98,12 +109,13 @@ impl World {
                 Level::new(MAP_WIDTH, MAP_HEIGHT),
             ],
             rng: Rng::new(seed),
-            play_rng: Rng::new(seed ^ 0x5EED_0F_A_100_7E4),
+            play_rng: Rng::new(seed ^ 0x0005_EED0_FA10_07E4),
             time: 0,
             actors: vec![Actor::new(ActorKind::Looter, GridPos::new(0, 5, 5), 0)],
             structures: Vec::new(),
             items: Vec::new(),
             containers: Vec::new(),
+            sight: Sight::default(),
         }
     }
 
@@ -116,6 +128,17 @@ impl World {
 
         w.spawn_item(ItemKind::Sword, ItemLocation::Equipped(EquipSlot::MainHand));
         w.spawn_item(ItemKind::Bag, ItemLocation::Equipped(EquipSlot::Bag));
+        // Light for the dark below: two torches and a filled lamp with a
+        // spare flask of oil.
+        let pack = w.player_bag().expect("the bag was just equipped");
+        for kind in [
+            ItemKind::Torch,
+            ItemKind::Torch,
+            ItemKind::OilLamp,
+            ItemKind::OilFlask,
+        ] {
+            w.spawn_item(kind, ItemLocation::Container(pack));
+        }
 
         w.spawn_item(ItemKind::Sword, ItemLocation::Ground(GridPos::new(0, 5, 5)));
         for _ in 0..3 {
@@ -149,6 +172,7 @@ impl World {
         // in the hall of the first barrow.
         w.spawn_actor(ActorKind::Rat, GridPos::new(0, 12, 6));
         w.spawn_actor(ActorKind::Rat, GridPos::new(1, 10, 11));
+        w.refresh_sight();
         w
     }
 
@@ -281,6 +305,7 @@ impl World {
                 }
                 self.player_mut().equipment[slot.index()] = Some(id);
             }
+            ItemLocation::Gone => return None,
         }
         let container = self.new_container(kind.container_size());
         let quality = kind.has_quality().then_some(quality);
@@ -289,6 +314,8 @@ impl World {
             location,
             container,
             quality,
+            lit: false,
+            fuel: kind.burn_turns(),
         });
         Some(id)
     }
@@ -359,6 +386,10 @@ impl World {
         else {
             return out;
         };
+        // Nothing can be done with what cannot be seen.
+        if !self.is_visible(pos) {
+            return out;
+        }
         let near = self.player().pos.is_adjacent(pos);
 
         if near && cell.items.len() > 1 {
@@ -387,6 +418,7 @@ impl World {
             let target = InteractionTarget::Item(i);
             if near {
                 out.push((target, Interaction::Take));
+                out.extend(self.light_interaction(i).map(|a| (target, a)));
             }
             out.push((target, Interaction::Examine));
         }
@@ -469,6 +501,7 @@ impl World {
                 self.containers[c.0 as usize].remove(id);
             }
             ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = None,
+            ItemLocation::Gone => {}
         }
     }
 
@@ -489,6 +522,7 @@ impl World {
                 }
             }
             ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = Some(id),
+            ItemLocation::Gone => {}
         }
         self.items[id.0 as usize].location = location;
     }
@@ -536,6 +570,8 @@ impl World {
             None => cont.place_first_fit(id, w, h).is_some(),
         };
         if ok {
+            // A flame does not go into a pack or a chest alive.
+            self.items[id.0 as usize].lit = false;
             self.items[id.0 as usize].location = ItemLocation::Container(dest);
         } else {
             self.reattach(id, old, old_at);
@@ -554,6 +590,70 @@ impl World {
         self.detach(id);
         self.reattach(id, ItemLocation::Equipped(slot), None);
         true
+    }
+
+    /// Takes an item out of the world for good.
+    pub(crate) fn destroy_item(&mut self, id: ItemId) {
+        self.detach(id);
+        let item = &mut self.items[id.0 as usize];
+        item.location = ItemLocation::Gone;
+        item.lit = false;
+    }
+
+    /// What can be done with an item as a light source right now: light
+    /// it, put it out, or refill it if it is empty and oil is at hand.
+    pub fn light_interaction(&self, id: ItemId) -> Option<Interaction> {
+        let item = self.item(id);
+        item.kind.light_radius()?;
+        if item.lit {
+            Some(Interaction::Snuff)
+        } else if item.fuel > 0 {
+            Some(Interaction::Light)
+        } else if self.oil_at_hand().is_some() {
+            Some(Interaction::Refill)
+        } else {
+            None
+        }
+    }
+
+    /// A flask of oil in the looter's pack.
+    pub(crate) fn oil_at_hand(&self) -> Option<ItemId> {
+        let bag = self.player_bag()?;
+        self.container(bag)
+            .items()
+            .iter()
+            .map(|(i, _, _)| *i)
+            .find(|i| self.item(*i).kind == ItemKind::OilFlask)
+    }
+
+    /// What the light key does: put out the flame in hand, or else light
+    /// what is in hand, or else the first light source in the pack.
+    pub fn light_command(&self) -> Option<(ItemId, Interaction)> {
+        let hands = [EquipSlot::OffHand, EquipSlot::MainHand];
+        let held: Vec<ItemId> = hands
+            .iter()
+            .filter_map(|s| self.player().equipment[s.index()])
+            .collect();
+        let packed: Vec<ItemId> = self
+            .player_bag()
+            .map(|bag| {
+                let mut items = self.container(bag).items();
+                items.sort_by_key(|(_, x, y)| (*y, *x));
+                items.into_iter().map(|(i, _, _)| i).collect()
+            })
+            .unwrap_or_default();
+        let find = |items: &[ItemId], wanted: Interaction| {
+            items
+                .iter()
+                .copied()
+                .find(|i| self.light_interaction(*i) == Some(wanted))
+                .map(|i| (i, wanted))
+        };
+        find(&held, Interaction::Snuff)
+            .or_else(|| find(&held, Interaction::Light))
+            .or_else(|| find(&packed, Interaction::Light))
+            .or_else(|| find(&held, Interaction::Refill))
+            .or_else(|| find(&packed, Interaction::Refill))
     }
 
     /// Drops an item on the ground under the player.
@@ -669,7 +769,8 @@ mod tests {
         assert_eq!(messages, 4);
         assert!(w.levels[0].cell(6, 6).unwrap().items.is_empty());
         let bag = w.player_bag().unwrap();
-        assert_eq!(w.container(bag).items().len(), 4);
+        // Four from the pile on top of the four light items packed at the start.
+        assert_eq!(w.container(bag).items().len(), 8);
     }
 
     #[test]
@@ -717,12 +818,23 @@ mod tests {
         let b = w
             .spawn_item(ItemKind::Sword, ItemLocation::Container(bag))
             .unwrap();
-        // b sits at (0,3)? No: 1x3 swords in a 5-high bag go (0,0) then (1,0).
-        assert_eq!(w.container(bag).items(), vec![(a, 0, 0), (b, 1, 0)]);
-        assert!(!w.move_to_container(b, bag, Some((0, 1))), "overlaps a");
-        assert_eq!(w.container(bag).items(), vec![(a, 0, 0), (b, 1, 0)]);
-        assert!(w.move_to_container(b, bag, Some((3, 2))));
-        assert_eq!(w.container(bag).get(3, 4), Some(b));
+        let spot = |w: &World, id: ItemId| {
+            w.container(bag)
+                .items()
+                .into_iter()
+                .find(|(i, _, _)| *i == id)
+                .map(|(_, x, y)| (x, y))
+                .unwrap()
+        };
+        let (ax, ay) = spot(&w, a);
+        let before = spot(&w, b);
+        assert!(
+            !w.move_to_container(b, bag, Some((ax, ay + 1))),
+            "overlaps a"
+        );
+        assert_eq!(spot(&w, b), before);
+        assert!(w.move_to_container(b, bag, Some((5, 2))));
+        assert_eq!(w.container(bag).get(5, 4), Some(b));
     }
 
     #[test]
