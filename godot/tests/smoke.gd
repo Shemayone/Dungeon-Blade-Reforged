@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -85,6 +85,9 @@ func _ready() -> void:
 		return
 	if scenario == "restock":
 		await _run_restock()
+		return
+	if scenario == "bands":
+		await _run_bands()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -774,6 +777,95 @@ func _run_restock() -> void:
 	if _restock_number(line, "standing") <= standing:
 		return _fail("new occupants move in")
 	await _shot("164_restocked")
+	get_tree().quit(0)
+
+func _band_number(line: String, word: String) -> int:
+	return int(line.get_slice(" " + word + " ", 1).get_slice(" ", 0))
+
+func _run_bands() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	# A cell of the cult that takes the looter for a friend: it trades.
+	var line: String = game.band_line("cult friendly")
+	print("set down: ", line)
+	if not line.begins_with("band Cult") or _band_number(line, "alive") != 4:
+		return _fail("a cell of the cult can be set down")
+	await _key(KEY_KP_5)
+	line = game.band_line("")
+	print("hailed: ", line)
+	if not line.contains("standing Friends") or not line.ends_with("talk true"):
+		return _fail("a cell that knows the looter for a friend opens with trade")
+	await _shot("170_the_cell")
+	var purse: String = game.silver_line()
+	var coin := _band_number(line, "coin")
+	# A healing draught is beyond a new looter's purse. A torch is not.
+	if not game.say_to_gang("Buy a torch"):
+		return _fail("a cell sells a torch")
+	line = game.band_line("")
+	print("bought: ", line, " | ", purse, " | ", game.silver_line())
+	if game.silver_line() == purse or _band_number(line, "coin") <= coin:
+		return _fail("the torch is paid for")
+	await _shot("171_bought")
+	game.say_to_gang("Go your way")
+	# A second cell wants an offering, and the cult remembers it given.
+	line = game.band_line("cult greedy")
+	await _key(KEY_KP_5)
+	line = game.band_line("")
+	print("asked: ", line)
+	await _shot("172_the_bowl")
+	if game.say_to_gang("Make the offering"):
+		line = game.band_line("")
+		print("given: ", line)
+		if _band_number(line, "cult") != 1:
+			return _fail("an offering made is remembered by the cult")
+		game.say_to_gang("Go your way")
+	else:
+		# The first cell is the nearer and has the looter's ear.
+		print("no offering to make: ", line)
+	# A scavenger, spoken to before it can creep up, gives up at once.
+	line = game.band_line("scavenger")
+	print("set down: ", line)
+	if not line.begins_with("band Scavenger"):
+		return _fail("a scavenger can be set down")
+	var at := Vector2i(int(line.get_slice(" at ", 1).get_slice(",", 0)), int(line.get_slice(",", 1).get_slice(" ", 0)))
+	for i in 12:
+		line = game.band_line("scavenger?")
+		if not line.contains("standing Unmet"):
+			break
+		at = Vector2i(int(line.get_slice(" at ", 1).get_slice(",", 0)), int(line.get_slice(",", 1).get_slice(" ", 0)))
+		game.walk_toward(at.x, at.y)
+		await get_tree().process_frame
+	line = game.band_line("scavenger?")
+	print("met: ", line)
+	await _shot("173_scavenger")
+	if line.contains("standing Truce"):
+		purse = game.silver_line()
+		if line.contains("holds true") and not game.say_to_gang("Take back"):
+			return _fail("what a scavenger took can be had back")
+		if not game.say_to_gang("Ask what they have seen"):
+			return _fail("a scavenger sells what it has seen")
+		print("told: ", purse, " | ", game.silver_line())
+		if game.silver_line() == purse:
+			return _fail("the rumour is paid for")
+		await _shot("174_rumour")
+		if not game.say_to_gang("Let them go"):
+			return _fail("a scavenger can be let go")
+		line = game.band_line("scavenger?")
+		print("let go: ", line)
+		if not line.contains("standing Routed") and not line.begins_with("band none"):
+			return _fail("a scavenger let go is gone")
+	elif line.contains("standing Routed") or line.begins_with("band none"):
+		print("it got to the pack first and ran")
+	else:
+		return _fail("a scavenger steals and runs, or is caught and gives up: " + line)
 	get_tree().quit(0)
 
 func _run_gang() -> void:

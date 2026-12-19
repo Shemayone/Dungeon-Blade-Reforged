@@ -63,6 +63,52 @@ pub struct CampNews {
     pub district_rises: Vec<String>,
 }
 
+/// What tomb cultists do and say beyond their parley.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CultText {
+    pub cells: Vec<String>,
+    pub titles: Vec<String>,
+    pub about: Vec<String>,
+    pub raise_begin: Vec<String>,
+    pub raise_done: Vec<String>,
+    pub raise_broken: Vec<String>,
+    pub black_fire: Vec<String>,
+    pub bought: Vec<String>,
+    pub sold: Vec<String>,
+    pub no_coin: Vec<String>,
+    /// How the cult holds the looter, worst to best: five of them.
+    pub standing: Vec<String>,
+}
+
+/// Everything about the scavenger.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScavengerText {
+    pub names: Vec<String>,
+    pub tell: Vec<String>,
+    pub theft: Vec<String>,
+    pub nothing_to_take: Vec<String>,
+    pub caught: Vec<String>,
+    pub yields: Vec<String>,
+    pub yields_with: Vec<String>,
+    pub gives_back: Vec<String>,
+    pub rumour: Vec<String>,
+    pub nothing_known: Vec<String>,
+    pub no_coin: Vec<String>,
+    pub let_go: Vec<String>,
+    pub flees: Vec<String>,
+    pub about: Vec<String>,
+}
+
+/// `data/text/bands.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bands {
+    pub cult: CultText,
+    pub scavenger: ScavengerText,
+}
+
 /// The text of restocking, from `data/text/restock.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -214,6 +260,9 @@ pub struct Text {
     pub living_bynames: Vec<String>,
     pub gang_names: Vec<String>,
     pub restock: Restock,
+    /// The cult's parley, and the rest of what bands say.
+    pub cult: Parley,
+    pub bands: Bands,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -237,6 +286,49 @@ fn fill_with(terms: &BTreeMap<String, String>, text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// Reads a file of parley lines and puts the setting's names in.
+fn load_parley(source: &str, file: &str, fix: &dyn Fn(&mut String)) -> Result<Parley, String> {
+    let mut parley: Parley = ron::from_str(source).map_err(|e| format!("data/text/{file}: {e}"))?;
+    for lines in [
+        &mut parley.open.wary,
+        &mut parley.open.greedy,
+        &mut parley.open.friendly,
+        &mut parley.open.hostile,
+        &mut parley.open.desperate,
+        &mut parley.calmed,
+        &mut parley.soured,
+        &mut parley.paid,
+        &mut parley.cannot_pay,
+        &mut parley.haggled,
+        &mut parley.haggle_failed,
+        &mut parley.refused,
+        &mut parley.threatened_off,
+        &mut parley.threat_failed,
+        &mut parley.betrayed,
+        &mut parley.struck,
+        &mut parley.helped,
+        &mut parley.help_failed,
+        &mut parley.no_help,
+        &mut parley.news_goal,
+        &mut parley.news_done,
+        &mut parley.news_danger,
+        &mut parley.news_quiet,
+        &mut parley.farewell,
+        &mut parley.walked_off,
+        &mut parley.routed,
+        &mut parley.leader_falls,
+        &mut parley.at_work,
+        &mut parley.work_done,
+        &mut parley.gone,
+    ] {
+        if lines.is_empty() {
+            return Err(format!("data/text/{file}: a list with nothing in it"));
+        }
+        lines.iter_mut().for_each(fix);
+    }
+    Ok(parley)
 }
 
 fn load() -> Result<Text, String> {
@@ -274,44 +366,56 @@ fn load() -> Result<Text, String> {
     for hint in &mut whispers.hints {
         fix(&mut hint.text);
     }
-    let mut parley: Parley = ron::from_str(include_str!("../../../data/text/parley.ron"))
-        .map_err(|e| format!("data/text/parley.ron: {e}"))?;
-    for lines in [
-        &mut parley.open.wary,
-        &mut parley.open.greedy,
-        &mut parley.open.friendly,
-        &mut parley.open.hostile,
-        &mut parley.open.desperate,
-        &mut parley.calmed,
-        &mut parley.soured,
-        &mut parley.paid,
-        &mut parley.cannot_pay,
-        &mut parley.haggled,
-        &mut parley.haggle_failed,
-        &mut parley.refused,
-        &mut parley.threatened_off,
-        &mut parley.threat_failed,
-        &mut parley.betrayed,
-        &mut parley.struck,
-        &mut parley.helped,
-        &mut parley.help_failed,
-        &mut parley.no_help,
-        &mut parley.news_goal,
-        &mut parley.news_done,
-        &mut parley.news_danger,
-        &mut parley.news_quiet,
-        &mut parley.farewell,
-        &mut parley.walked_off,
-        &mut parley.routed,
-        &mut parley.leader_falls,
-        &mut parley.at_work,
-        &mut parley.work_done,
-        &mut parley.gone,
-    ] {
-        if lines.is_empty() {
-            return Err("data/text/parley.ron: a list with nothing in it".into());
+    let parley = load_parley(
+        include_str!("../../../data/text/parley.ron"),
+        "parley.ron",
+        &fix,
+    )?;
+    let cult = load_parley(
+        include_str!("../../../data/text/cult.ron"),
+        "cult.ron",
+        &fix,
+    )?;
+    let mut bands: Bands = ron::from_str(include_str!("../../../data/text/bands.ron"))
+        .map_err(|e| format!("data/text/bands.ron: {e}"))?;
+    {
+        let c = &mut bands.cult;
+        let s = &mut bands.scavenger;
+        for lines in [
+            &mut c.cells,
+            &mut c.titles,
+            &mut c.about,
+            &mut c.raise_begin,
+            &mut c.raise_done,
+            &mut c.raise_broken,
+            &mut c.black_fire,
+            &mut c.bought,
+            &mut c.sold,
+            &mut c.no_coin,
+            &mut c.standing,
+            &mut s.names,
+            &mut s.tell,
+            &mut s.theft,
+            &mut s.nothing_to_take,
+            &mut s.caught,
+            &mut s.yields,
+            &mut s.yields_with,
+            &mut s.gives_back,
+            &mut s.rumour,
+            &mut s.nothing_known,
+            &mut s.no_coin,
+            &mut s.let_go,
+            &mut s.flees,
+            &mut s.about,
+        ] {
+            if lines.is_empty() {
+                return Err("data/text/bands.ron: a list with nothing in it".into());
+            }
+            lines.iter_mut().for_each(&fix);
         }
-        lines.iter_mut().for_each(fix);
+        if c.standing.len() != 5 {
+            return Err("data/text/bands.ron: five standings, worst to best".into());
+        }
     }
     let mut restock: Restock = ron::from_str(include_str!("../../../data/text/restock.ron"))
         .map_err(|e| format!("data/text/restock.ron: {e}"))?;
@@ -382,6 +486,8 @@ fn load() -> Result<Text, String> {
         living_bynames: names.living_bynames,
         gang_names: names.gang_names,
         restock,
+        cult,
+        bands,
     })
 }
 

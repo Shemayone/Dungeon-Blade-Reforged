@@ -257,6 +257,8 @@ pub struct World {
     pub(crate) repute: i32,
     /// The gang being spoken with.
     pub(crate) talking: Option<usize>,
+    /// What the cult makes of the looter, -3 to 3.
+    pub(crate) cult_standing: i32,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -368,6 +370,7 @@ impl World {
             gangs: Vec::new(),
             repute: 0,
             talking: None,
+            cult_standing: 0,
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -876,7 +879,7 @@ impl World {
 
     // ---- spawning ------------------------------------------------------
 
-    fn new_container(&mut self, size: Option<(u32, u32)>) -> Option<ContainerId> {
+    pub(crate) fn new_container(&mut self, size: Option<(u32, u32)>) -> Option<ContainerId> {
         let (w, h) = size?;
         self.containers.push(Container::new(w, h));
         Some(ContainerId(self.containers.len() as u32 - 1))

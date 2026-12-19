@@ -59,6 +59,10 @@ pub const LEADER_TARGET: i32 = 9;
 /// Morale of a gang, and of one that has lost its leader.
 pub const MORALE: i32 = 7;
 pub const LEADERLESS: i32 = 5;
+/// The cult's people are promised more than the looter can take.
+pub const CULT_MORALE: i32 = 8;
+/// A scavenger's nerve.
+pub const SCAVENGER_MORALE: i32 = 5;
 /// A talk action: two turns, at loudness 3.
 pub const TALK_COST: u32 = 2 * cost::WAIT;
 pub const TALK_LOUD: i32 = 3;
@@ -128,6 +132,28 @@ pub enum Approach {
     News,
     /// Back away, or say farewell.
     Leave,
+    /// Buy one of what a cell of the cult sells.
+    Buy(ItemKind),
+    /// Sell it something out of the pack.
+    Sell(crate::entity::ItemId),
+    /// Have back what a scavenger took.
+    TakeBack,
+    /// Five silver to a scavenger for what they have seen.
+    Rumour,
+}
+
+/// Who a band of the living under the earth are.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
+pub enum Band {
+    /// Rival looters after a tomb.
+    #[default]
+    Looters,
+    /// A cell of tomb cultists keeping a rite.
+    Cult,
+    /// One scavenger, alone.
+    Scavenger,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -161,6 +187,19 @@ pub struct Gang {
     /// for that.
     pub stuck: u32,
     pub given_up: Vec<StructureId>,
+    pub band: Band,
+    /// Those of a cult's cell who know a rite.
+    pub adepts: Vec<ActorId>,
+    /// The dead thing an adept is calling up, who calls, and for how
+    /// many turns.
+    pub rite: Option<(StructureId, ActorId, u32)>,
+    /// How many the cell has raised, and the turn black fire can be
+    /// thrown again.
+    pub raised: u8,
+    pub fire_at: u64,
+    /// What a scavenger carries, and what of it was the looter's.
+    pub pouch: Option<crate::container::ContainerId>,
+    pub stolen: Option<crate::entity::ItemId>,
 }
 
 /// One thing that can be tried, for the list on the screen.
@@ -182,7 +221,7 @@ pub struct ParleyView {
     pub means: String,
 }
 
-fn pick(rng: &mut crate::rng::Rng, lines: &[String]) -> String {
+pub(crate) fn pick(rng: &mut crate::rng::Rng, lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
     }
@@ -203,7 +242,7 @@ impl World {
         self.gangs.iter().position(|g| g.members.contains(&id))
     }
 
-    fn standing(&self, g: usize) -> Standing {
+    pub(crate) fn standing(&self, g: usize) -> Standing {
         self.gangs[g].standing
     }
 
@@ -217,7 +256,7 @@ impl World {
             .collect()
     }
 
-    fn living_name(&mut self) -> String {
+    pub(crate) fn living_name(&mut self) -> String {
         let t = text();
         let given = pick(&mut self.rng, &t.living_given);
         if self.rng.percent(60) && !t.living_bynames.is_empty() {
@@ -274,6 +313,15 @@ impl World {
     /// first is its leader. Uses the generator's dice, so that a field
     /// is the same field whoever walks it.
     pub fn form_gang(&mut self, members: &[ActorId]) -> Option<usize> {
+        self.form_band(members, Band::Looters)
+    }
+
+    /// Makes a band of creatures already set down: looters after a
+    /// tomb, a cell of the cult, or a scavenger alone.
+    pub fn form_band(&mut self, members: &[ActorId], band: Band) -> Option<usize> {
+        if band != Band::Looters {
+            return self.form_other(members, band);
+        }
         let leader = *members.first()?;
         let home = self.actor(leader).pos;
         self.actors[leader.0 as usize].kind = ActorKind::GangLeader;
@@ -315,6 +363,13 @@ impl World {
             hurt_name,
             stuck: 0,
             given_up: Vec::new(),
+            band: Band::Looters,
+            adepts: Vec::new(),
+            rite: None,
+            raised: 0,
+            fire_at: 0,
+            pouch: None,
+            stolen: None,
         });
         Some(self.gangs.len() - 1)
     }
@@ -322,13 +377,19 @@ impl World {
     /// Sets a gang of `size` down at and around a place.
     pub fn spawn_gang(&mut self, at: GridPos, size: u32) -> Option<usize> {
         let mut members = Vec::new();
-        self.muster(at, size as usize, &mut members);
+        self.muster(at, size as usize, ActorKind::RivalLooter, &mut members);
         self.form_gang(&members)
     }
 
     /// Stands looters at and around a place, in plain view of it, until
     /// there are `want` of them.
-    pub(crate) fn muster(&mut self, at: GridPos, want: usize, members: &mut Vec<ActorId>) {
+    pub(crate) fn muster(
+        &mut self,
+        at: GridPos,
+        want: usize,
+        kind: ActorKind,
+        members: &mut Vec<ActorId>,
+    ) {
         let mut spots = vec![at];
         for ring in 1..=3i32 {
             for dy in -ring..=ring {
@@ -347,7 +408,7 @@ impl World {
                 self.blocks_sight(GridPos::new(at.level, x, y))
             });
             if near && self.creature_can_enter(spot) && spot != self.player().pos {
-                members.extend(self.spawn_actor(ActorKind::RivalLooter, spot));
+                members.extend(self.spawn_actor(kind, spot));
             }
         }
     }
@@ -381,6 +442,7 @@ impl World {
     pub fn gang_lights(&self) -> Vec<GridPos> {
         self.gangs
             .iter()
+            .filter(|g| g.band != Band::Scavenger)
             .filter(|g| g.standing != Standing::Routed || self.actor(g.leader).alive)
             .filter_map(|g| {
                 g.members
@@ -392,15 +454,16 @@ impl World {
             .collect()
     }
 
-    fn slots(&self, g: usize, line: &str) -> String {
+    pub(crate) fn slots(&self, g: usize, line: &str) -> String {
         let gang = &self.gangs[g];
         line.replace("{gang}", &gang.name)
             .replace("{leader}", &gang.leader_name)
             .replace("{hurt}", &gang.hurt_name)
+            .replace("{name}", &gang.leader_name)
             .replace("{demand}", &gang.demand.to_string())
     }
 
-    fn say(&mut self, g: usize, lines: &[String], events: &mut Vec<Event>) {
+    pub(crate) fn say(&mut self, g: usize, lines: &[String], events: &mut Vec<Event>) {
         let line = pick(&mut self.play_rng, lines);
         let line = self.slots(g, &line);
         // The first letter of a line may be a name's or a slot's.
@@ -412,11 +475,36 @@ impl World {
         events.push(Event::Message(line));
     }
 
-    fn shift_repute(&mut self, by: i32) {
-        self.repute = (self.repute + by).clamp(-REPUTE_MAX, REPUTE_MAX);
+    /// The lines a band speaks in.
+    pub(crate) fn voice(&self, g: usize) -> &'static crate::text::Parley {
+        match self.gangs[g].band {
+            Band::Cult => &text().cult,
+            _ => &text().parley,
+        }
     }
 
-    fn dir_from_player(&self, to: GridPos) -> String {
+    /// What a band's own kind make of the looter.
+    pub(crate) fn regard(&self, g: usize) -> i32 {
+        match self.gangs[g].band {
+            Band::Looters => self.repute,
+            Band::Cult => self.cult_standing,
+            Band::Scavenger => 0,
+        }
+    }
+
+    pub(crate) fn shift_regard(&mut self, g: usize, by: i32) {
+        match self.gangs[g].band {
+            Band::Looters => {
+                self.repute = (self.repute + by).clamp(-REPUTE_MAX, REPUTE_MAX);
+            }
+            Band::Cult => {
+                self.cult_standing = (self.cult_standing + by).clamp(-REPUTE_MAX, REPUTE_MAX);
+            }
+            Band::Scavenger => {}
+        }
+    }
+
+    pub(crate) fn dir_from_player(&self, to: GridPos) -> String {
         match Dir8::toward(self.player().pos, to) {
             Some(d) => format!("to the {}", d.name()),
             None => "right here".to_string(),
@@ -427,8 +515,14 @@ impl World {
 
     /// The gang has seen the looter: its mood is rolled, and it opens.
     pub(crate) fn meet(&mut self, g: usize, events: &mut Vec<Event>) {
+        if self.gangs[g].band == Band::Scavenger {
+            // Seen and spoken to, a scavenger gives up at once.
+            self.scavenger_yields(g, events);
+            return;
+        }
         let mood = match self.gangs[g].mood {
             Some(mood) => mood,
+            None if self.gangs[g].band == Band::Cult => self.cult_mood(),
             None => {
                 let roll = self.play_rng.range(1, 100) + self.repute * REPUTE_SHIFT;
                 Mood::from_roll(roll.clamp(1, 100))
@@ -453,7 +547,7 @@ impl World {
         for m in self.gang_alive(g) {
             self.actors[m.0 as usize].revealed = true;
         }
-        let open = &text().parley.open;
+        let open = &self.voice(g).open;
         match mood {
             Mood::Hostile => {
                 self.say(g, &open.hostile, events);
@@ -497,7 +591,7 @@ impl World {
     }
 
     /// The whole gang comes for the looter.
-    fn make_foes(&mut self, g: usize, events: &mut Vec<Event>) {
+    pub(crate) fn make_foes(&mut self, g: usize, events: &mut Vec<Event>) {
         self.gangs[g].standing = Standing::Foes;
         if self.talking == Some(g) {
             self.talking = None;
@@ -508,7 +602,7 @@ impl World {
     }
 
     /// The gang draws off the way it came.
-    fn send_off(&mut self, g: usize) {
+    pub(crate) fn send_off(&mut self, g: usize) {
         self.gangs[g].standing = Standing::Routed;
         self.gangs[g].goal = None;
         if self.talking == Some(g) {
@@ -528,23 +622,30 @@ impl World {
         let Some(g) = self.gang_of(target) else {
             return;
         };
+        self.rite_broken(g, target, events);
+        if self.gangs[g].band == Band::Scavenger {
+            if self.standing(g) != Standing::Foes {
+                self.make_foes(g, events);
+            }
+            return;
+        }
         match self.standing(g) {
             Standing::Foes => {}
             Standing::Truce | Standing::Friends => {
-                self.say(g, &text().parley.betrayed, events);
-                self.shift_repute(-2);
+                self.say(g, &self.voice(g).betrayed, events);
+                self.shift_regard(g, -2);
                 self.make_foes(g, events);
             }
             Standing::Routed => {
                 // Cutting down people who are leaving is remembered too.
-                self.shift_repute(-1);
+                self.shift_regard(g, -1);
                 self.make_foes(g, events);
             }
             Standing::Unmet | Standing::Parley => {
                 if self.gangs[g].mood.is_some() {
-                    self.say(g, &text().parley.struck, events);
+                    self.say(g, &self.voice(g).struck, events);
                 }
-                self.shift_repute(-1);
+                self.shift_regard(g, -1);
                 self.make_foes(g, events);
             }
         }
@@ -568,20 +669,27 @@ impl World {
         }
         let leader_down = !self.actor(self.gangs[g].leader).alive;
         if fell && id == self.gangs[g].leader {
-            self.say(g, &text().parley.leader_falls, events);
+            self.say(g, &self.voice(g).leader_falls, events);
         }
-        let morale = if leader_down { LEADERLESS } else { MORALE };
+        let morale = match self.gangs[g].band {
+            Band::Scavenger => SCAVENGER_MORALE,
+            Band::Cult if !leader_down => CULT_MORALE,
+            _ if leader_down => LEADERLESS,
+            _ => MORALE,
+        };
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
-        if roll > morale {
+        if roll > morale && self.gangs[g].band == Band::Scavenger {
+            self.scavenger_breaks(g, events);
+        } else if roll > morale {
             let seen = alive.iter().any(|m| self.is_visible(self.actor(*m).pos));
             if seen {
-                self.say(g, &text().parley.routed, events);
+                self.say(g, &self.voice(g).routed, events);
                 events.push(Event::Message(format!(
                     "(Morale: rolled {roll} over {morale}.)"
                 )));
             }
             // They remember who did it.
-            self.shift_repute(-1);
+            self.shift_regard(g, -1);
             self.send_off(g);
         } else if leader_down {
             // Somebody takes the lantern up.
@@ -595,6 +703,10 @@ impl World {
         let Some(g) = self.gang_of(id) else {
             return false;
         };
+        if self.gangs[g].band != Band::Looters {
+            self.band_drops(g, at);
+            return true;
+        }
         let left = self.gang_alive(g).len() as u32 + 1;
         let share = self.gangs[g].haul / left;
         self.gangs[g].haul -= share;
@@ -632,6 +744,13 @@ impl World {
         let same = here.level == player.level;
         let far = here.distance(player);
         let leads = id == self.gangs[g].leader;
+        match (self.gangs[g].band, self.standing(g)) {
+            (Band::Scavenger, Standing::Unmet) => {
+                return Some(self.scavenger_prowls(id, g, events));
+            }
+            (Band::Cult, Standing::Foes) => return self.cult_rite(id, g, events),
+            _ => {}
+        }
         match self.standing(g) {
             Standing::Foes => None,
             Standing::Routed => {
@@ -639,7 +758,8 @@ impl World {
                 if !same || (far > 12 && !self.is_visible(here)) {
                     self.actors[id.0 as usize].alive = false;
                     if self.gang_alive(g).is_empty() && same {
-                        let line = pick(&mut self.play_rng, &text().parley.gone);
+                        let voice = self.voice(g);
+                        let line = pick(&mut self.play_rng, &voice.gone);
                         events.push(Event::Message(self.slots(g, &line)));
                     }
                     return Some(cost::WAIT);
@@ -687,7 +807,7 @@ impl World {
                     .iter()
                     .any(|m| self.is_visible(self.actor(*m).pos));
                 if seen {
-                    self.say(g, &text().parley.walked_off, events);
+                    self.say(g, &self.voice(g).walked_off, events);
                 }
                 self.make_foes(g, events);
             }
@@ -706,6 +826,11 @@ impl World {
 
     /// The gang's own business: to its tomb, the lid off, and out.
     fn gang_work(&mut self, id: ActorId, g: usize, events: &mut Vec<Event>) -> u32 {
+        match self.gangs[g].band {
+            Band::Looters => {}
+            Band::Cult => return self.cult_keeps(id, g, events),
+            Band::Scavenger => return cost::WAIT,
+        }
         let here = self.actor(id).pos;
         let leader = self.gangs[g].leader;
         if id != leader {
@@ -826,7 +951,8 @@ impl World {
         if work % 8 == 1 {
             self.make_noise(here, 5, Sound::CrowbarPry, id, false, events);
             if !seen && work == 1 && here.level == self.player().pos.level {
-                let line = pick(&mut self.play_rng, &text().parley.at_work);
+                let voice = self.voice(g);
+                let line = pick(&mut self.play_rng, &voice.at_work);
                 let dir = self.dir_from_player(at);
                 events.push(Event::Message(line.replace("{dir}", &dir)));
             }
@@ -857,7 +983,8 @@ impl World {
         let leader = gang.leader;
         self.make_noise(at, 6, Sound::StoneLid, leader, false, events);
         if !self.is_visible(at) && at.level == self.player().pos.level {
-            let line = pick(&mut self.play_rng, &text().parley.work_done);
+            let voice = self.voice(g);
+            let line = pick(&mut self.play_rng, &voice.work_done);
             let dir = self.dir_from_player(at);
             events.push(Event::Message(line.replace("{dir}", &dir)));
         }
@@ -900,6 +1027,9 @@ impl World {
             Standing::Friends => "  They count you a friend.",
             _ => "",
         };
+        if gang.band != Band::Looters {
+            return Some(self.band_view(g, alive.len(), &mood, standing));
+        }
         Some(ParleyView {
             gang: g,
             title: format!("{} of {}", gang.leader_name, gang.name),
@@ -927,6 +1057,9 @@ impl World {
             return Vec::new();
         };
         let gang = &self.gangs[view.gang];
+        if gang.band == Band::Scavenger {
+            return self.scavenger_offers(view.gang);
+        }
         let c = &self.player().character;
         let purse = self.purse() / 10;
         let offer = |approach, label: String, note: String, live| ParleyOffer {
@@ -987,7 +1120,11 @@ impl World {
                 ),
             ],
             (Standing::Parley, Some(Mood::Greedy)) => vec![
-                pay("Pay the toll"),
+                pay(if gang.band == Band::Cult {
+                    "Make the offering"
+                } else {
+                    "Pay the toll"
+                }),
                 offer(
                     Approach::Haggle,
                     "Haggle".into(),
@@ -1023,10 +1160,19 @@ impl World {
                     true,
                 ),
             ],
-            (Standing::Truce | Standing::Friends, _) => vec![
-                news,
-                offer(Approach::Leave, "Go your way".into(), String::new(), true),
-            ],
+            (Standing::Truce | Standing::Friends, _) => {
+                let mut rows = vec![news];
+                if gang.band == Band::Cult {
+                    rows.extend(self.cult_trade(view.gang));
+                }
+                rows.push(offer(
+                    Approach::Leave,
+                    "Go your way".into(),
+                    String::new(),
+                    true,
+                ));
+                rows
+            }
             _ => Vec::new(),
         }
     }
@@ -1061,12 +1207,12 @@ impl World {
             events.push(Event::Message("There is nobody to say that to.".into()));
             return cost::FREE;
         };
-        let p = &text().parley;
+        let p = self.voice(g);
         let character = self.player().character.clone();
         let here = self.player().pos;
         // A word for a word: the leader's against the looter's, kinder
         // to those the gangs speak well of.
-        let target = LEADER_TARGET - self.repute;
+        let target = LEADER_TARGET - self.regard(g);
         match approach {
             Approach::Talk => {
                 let result = check::check(
@@ -1101,7 +1247,7 @@ impl World {
                 self.camp.banked = banked;
                 self.gangs[g].haul += sum / 10;
                 self.gangs[g].standing = Standing::Truce;
-                self.shift_repute(1);
+                self.shift_regard(g, 1);
                 self.say(g, &p.paid, events);
                 events.push(Event::Paid);
             }
@@ -1140,7 +1286,7 @@ impl World {
                 );
                 let won = result.success;
                 events.push(Event::Check(result));
-                self.shift_repute(-1);
+                self.shift_regard(g, -1);
                 if won {
                     self.say(g, &p.threatened_off, events);
                     self.send_off(g);
@@ -1162,13 +1308,13 @@ impl World {
                 if won {
                     self.say(g, &p.helped, events);
                     self.gangs[g].standing = Standing::Friends;
-                    self.shift_repute(2);
+                    self.shift_regard(g, 2);
                     let thanks = self.play_rng.range(10, 30) as u32 * 10;
                     self.earn(thanks, events);
                 } else {
                     self.say(g, &p.help_failed, events);
                     self.gangs[g].standing = Standing::Truce;
-                    self.shift_repute(1);
+                    self.shift_regard(g, 1);
                 }
                 return self.talked(here, 10, events);
             }
@@ -1219,6 +1365,16 @@ impl World {
                     }
                 }
             }
+            Approach::Buy(kind) => return self.cult_sells(g, kind, events),
+            Approach::Sell(item) => return self.cult_buys(g, item, events),
+            Approach::TakeBack => return self.scavenger_gives_back(g, events),
+            Approach::Rumour => return self.scavenger_tells(g, events),
+            Approach::Leave if self.gangs[g].band == Band::Scavenger => {
+                let line = pick(&mut self.play_rng, &text().bands.scavenger.let_go);
+                events.push(Event::Message(self.slots(g, &line)));
+                self.send_off(g);
+                return cost::FREE;
+            }
             Approach::Leave => {
                 match (self.standing(g), self.gangs[g].mood) {
                     (Standing::Parley, Some(Mood::Desperate)) => {
@@ -1239,7 +1395,7 @@ impl World {
     }
 
     /// Talk takes time and carries.
-    fn talked(&mut self, at: GridPos, turns: u32, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn talked(&mut self, at: GridPos, turns: u32, events: &mut Vec<Event>) -> u32 {
         self.make_noise(at, TALK_LOUD, Sound::Step, ActorId::PLAYER, true, events);
         turns * cost::WAIT
     }
