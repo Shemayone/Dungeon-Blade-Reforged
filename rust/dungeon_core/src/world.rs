@@ -271,6 +271,11 @@ pub struct World {
     pub(crate) withdrawn: Vec<(ActorId, u64)>,
     /// The barrow lords of the field, each with its name and its bane.
     pub(crate) lords: Vec<crate::lord::Lord>,
+    /// The chambers that are drawn whole from one picture.
+    pub(crate) pictures: Vec<crate::picture::Picture>,
+    /// What the looter was before they came to the barrows, if they
+    /// chose a background.
+    pub(crate) background: Option<Background>,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -386,6 +391,8 @@ impl World {
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
             lords: Vec::new(),
+            pictures: Vec::new(),
+            background: None,
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -504,6 +511,7 @@ impl World {
         let w = self;
         w.player_mut().name = name.to_string();
         w.player_mut().set_character(character);
+        w.background = background;
 
         // The pack first, so there is somewhere to put things; then the
         // background's gear, which takes a slot before common gear does.
@@ -1535,6 +1543,11 @@ impl World {
     }
 
     /// How the expedition ended, once the looter is dead.
+    /// The background the looter was made with, if any.
+    pub fn background(&self) -> Option<Background> {
+        self.background
+    }
+
     pub fn death(&self) -> Option<&DeathReport> {
         self.over.as_ref()
     }

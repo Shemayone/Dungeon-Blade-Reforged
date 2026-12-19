@@ -890,26 +890,34 @@ mod tests {
 
     #[test]
     fn the_maze_has_the_deep_dead_and_a_prop_by_every_heap_that_can_have_one() {
-        // The near ring stops at the second tier: these are of the far one.
+        // The near ring stops at the second tier: these are of the far
+        // one. A prop needs a lair with a way round it, which not every
+        // field has, so the props are counted over a few fields.
         let params = crate::field::FieldParams {
             profile: "maze_field".to_string(),
             ring: "far".to_string(),
         };
-        let w = crate::field::roll(7, &params);
-        let count = |kind: ActorKind| w.actors().filter(|(_, a)| a.kind == kind).count();
-        let (wraiths, heaps, thralls) = (
-            count(ActorKind::Wraith),
-            count(ActorKind::BoneHeap),
-            count(ActorKind::BloodBound),
-        );
-        assert!(
-            wraiths > 0 && heaps > 0 && thralls > 0,
-            "{wraiths} {heaps} {thralls}"
-        );
-        let props = w
-            .structures()
-            .filter(|(_, s)| s.kind == StructureKind::CeilingProp)
-            .count();
+        let (mut props, mut heaps) = (0, 0);
+        for seed in [7, 8, 9, 10] {
+            let w = crate::field::roll(seed, &params);
+            let count = |kind: ActorKind| w.actors().filter(|(_, a)| a.kind == kind).count();
+            let (wraiths, here, thralls) = (
+                count(ActorKind::Wraith),
+                count(ActorKind::BoneHeap),
+                count(ActorKind::BloodBound),
+            );
+            assert!(
+                wraiths > 0 && here > 0 && thralls > 0,
+                "seed {seed}: {wraiths} {here} {thralls}"
+            );
+            let stood = w
+                .structures()
+                .filter(|(_, s)| s.kind == StructureKind::CeilingProp)
+                .count();
+            assert!(stood <= here, "seed {seed}: {stood} props for {here} heaps");
+            props += stood;
+            heaps += here;
+        }
         assert!(
             props > 0 && props <= heaps,
             "{props} props for {heaps} heaps"

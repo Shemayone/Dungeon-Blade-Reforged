@@ -57,7 +57,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -92,6 +92,9 @@ func _ready() -> void:
 		return
 	if scenario == "deep":
 		await _run_deep()
+	if scenario == "chambers":
+		await _run_chambers()
+		return
 	if scenario == "lord":
 		await _run_lord()
 	if scenario == "hired":
@@ -1310,4 +1313,24 @@ func _run_lord() -> void:
 	if not line.ends_with("slabs 1"):
 		return _fail("a slab stands in the doorway")
 	await _shot("202_shut_in")
+	get_tree().quit(0)
+
+
+# The chambers drawn whole from Petr's own pictures.
+func _run_chambers() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var n := 0
+	for picture in ["octagon", "octagon_passage", "hall"]:
+		if not game.stand_in_chamber(picture):
+			return _fail("the field has a chamber drawn from " + picture)
+		game.dread_line(0)
+		if not game.has_light():
+			await _key(KEY_L)
+		await _key(KEY_KP_5)
+		if not game.state_line().contains("playing true"):
+			return _fail("the looter stands unharmed in the " + picture)
+		await _shot("21%d_%s" % [n, picture])
+		n += 1
 	get_tree().quit(0)

@@ -58,6 +58,7 @@ pub struct CreationUi {
     hover: Option<Hit>,
     /// Begin was asked for with points still to spend: the next asks no more.
     warned: bool,
+    art: crate::art::Art,
 }
 
 #[godot_api]
@@ -72,10 +73,12 @@ impl IControl for CreationUi {
             rng: Rng::new(1),
             hover: None,
             warned: false,
+            art: crate::art::Art::default(),
         }
     }
 
     fn ready(&mut self) {
+        self.art = crate::art::Art::load();
         let mut edit = LineEdit::new_alloc();
         edit.set_position(Vector2::new(SIDE_X, 112.0));
         edit.set_size(Vector2::new(SIDE_W - 110.0, 34.0));
@@ -236,6 +239,20 @@ impl IControl for CreationUi {
         }
 
         // Name, points, derived values, kit.
+        // The face of the chosen background, beside the points.
+        if let Some(b) = self.background {
+            let frame = Rect2::new(
+                Vector2::new(SIDE_X + SIDE_W - 84.0, 160.0),
+                Vector2::splat(84.0),
+            );
+            let face = Rect2::new(frame.position + Vector2::splat(2.0), Vector2::splat(80.0));
+            if self
+                .art
+                .portrait(&mut c, &crate::art::background_slug(b), face)
+            {
+                c.draw_rect_ex(frame, GOLD).filled(false).width(1.0).done();
+            }
+        }
         text(&mut c, Vector2::new(SIDE_X, 100.0), "Name", 14, FAINT);
         let left = CREATION_POINTS - self.character.points_spent();
         text(
