@@ -1,8 +1,8 @@
 # Art manifest
 
 Every sprite here is original. The `spr_*` and `UI_*` files at the top level
-are Petr's sprites from the GameMaker project. Everything in the
-subfolders is generated from text and code in `tools/art/`; rebuild it with
+are Petr's sprites from the GameMaker project. Apart from the painted
+portraits, the subfolders are built from the sources in `tools/art/`. Run
 
 ```sh
 python3 tools/art/build.py
@@ -11,6 +11,12 @@ python3 tools/art/build.py
 The build is deterministic, so a rebuild that changes nothing leaves git
 clean. All strips are laid out left to right, one frame after another,
 like the GameMaker exports. Use nearest filtering (the project default).
+
+The paintings of the vault and the moor, the title lettering in
+`../front/` and the nine portraits in `player/` were made with OpenAI
+image generation. These files are checked in separately from the pixel
+art generator. The interface headings use [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel)
+under the [SIL Open Font License](../front/OFL.txt).
 
 ## Conventions
 
@@ -96,8 +102,8 @@ way as items ("bone-walker" -> `bone_walker`, "rat pack" -> `rat_pack`):
 
 Roster from the barrow generation doc: rat_pack, grave_beetle,
 bone_walker, shambler, whisperer, scavenger, ghoul, bog_dead, crypt_spider,
-grave_mold, niche_lurker, rival_looter (one member of a looter gang; the
-player's own `looter` kind keeps the `spr_pc_*` sprites), wight,
+grave_mold, niche_lurker, rival_looter (one member of a looter gang,
+distinct from the player's own sprites in `player/`), wight,
 mourning_shade, stone_warden, masked_dead, tomb_cultist, urn_swarm,
 barrow_lord, wraith, bone_heap, blood_bound, hand_of_the_lich,
 lich_dragon (64x64).
@@ -196,19 +202,23 @@ scorch, cracks.
 
 One set per starting background in `data/backgrounds.ron`, slug = the
 background id in lower case: thief, ranger, warrior, knight, barbarian,
-mage, sorcerer, gravedigger. Each figure wears and holds its starting kit.
+mage, sorcerer, gravedigger. The blank slate uses `wanderer`.
 
 | File | Frames |
 | --- | --- |
-| `player/<slug>_d.png` | 6 idle frames, 32x32, facing right: the layout of `spr_pc_sorcer_d` |
-| `player/<slug>_a.png` | the same 6 frames mirrored, facing left: the layout of `spr_pc_sorcer_a` |
-| `player/<slug>_act.png` | 2 frames, 32x32, facing right (mirror for left): 0 strike, 1 dead |
-| `player/<slug>_portrait.png` | 80x80 card for the character creation screen: stone frame, head and shoulders at 3x |
+| `player/<slug>_d.png` | 6 idle frames, 64×64 each, facing right |
+| `player/<slug>_a.png` | the same 6 frames mirrored individually, facing left |
+| `player/<slug>_act.png` | 2 frames, 64×64 each, strike then fallen, facing right |
+| `player/<slug>_portrait.png` | 176×176 painting for the character creation screen |
 
-Idle frames 2 and 3 breathe in; the mage's lamp flame and the sorcerer's
-glow flicker on frames 1, 3 and 5. The player lookup can take
-`player/<slug>_d` and `player/<slug>_a` in place of the `spr_pc_sorcer_*`
-names with the same `frame % 6`.
+The preview plays the same idle strip as the world. The figure breathes
+in on frames 2 and 3. The mage's and sorcerer's flames flicker on odd
+frames. To rebuild just the 27 strips from the pixel patterns and palettes
+in `tools/art/players.py`, run
+
+```sh
+ONLY=players python3 tools/art/build.py --extra
+```
 
 ## Petr's barrow chambers: `chambers/`
 
