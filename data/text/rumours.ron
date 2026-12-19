@@ -1,0 +1,109 @@
+// Rumours sold at the rumour table in camp.
+//
+// A fact rumour states something about the real generated field. The game
+// picks a fact, decides whether this telling is true or false, fills the
+// slots with true or false values, and uses one of the texts for that
+// fact kind. The wording never gives away which it is.
+//
+// Idle rumours are talk and check nothing. Story rumours appear from the
+// given act on.
+//
+// [term] is a name from names.ron. {slot} is filled at run time; see the
+// README for the slot list.
+(
+    facts: [
+        // A mound's state, read from outside: sealed, buried, plundered,
+        // collapsed. {mound} names it by a landmark, {state} is a phrase
+        // such as "still sealed" or "dug out already".
+        (fact: MoundState, text: "That one {mound}? {state}. I'd stake a week's drink on it."),
+        (fact: MoundState, text: "Walked past {mound} at dawn. {state}, I'm telling you."),
+        (fact: MoundState, text: "Don't waste your shovel on {mound}. {state}."),
+
+        // A mound that leads down into the maze.
+        (fact: MoundEntrance, text: "There's a way down under {mound}. Not a cellar, a proper way down. You can feel the draught coming up through the turf."),
+        (fact: MoundEntrance, text: "Old Hob swore {mound} goes deeper than any of the others. Then Old Hob went down to see, so, you know."),
+        (fact: MoundEntrance, text: "Put your ear to the stones of {mound} and you'll hear wind. Wind needs somewhere to come from."),
+
+        // A rich burial.
+        (fact: MoundRich, text: "{mound} is a lord's mound. Look at the size of the capstone. Nobody hauls a stone like that for a shepherd."),
+        (fact: MoundRich, text: "The shepherds won't graze near {mound}. They say it's the king's. Which king, they don't say."),
+
+        // A tomb gone restless.
+        (fact: Restless, text: "Something walks at {mound} after dark. I saw the turf move and it wasn't moles."),
+        (fact: Restless, text: "{mound} is awake. Don't ask me how I know. Leave it till you've got blunt iron and a friend."),
+
+        // A district's theme, told about its entrance.
+        (fact: DistrictTheme, text: "Go down by {mound} and you come out in {district}. That's what the Mole says, and the Mole's been everywhere."),
+        (fact: DistrictTheme, text: "Under {direction} of the field it's all {district}. Bring something to suit."),
+
+        // A creature's tell and counter.
+        (fact: CreatureTell, text: "If you see {tell}, that's {creature}. What you want is {counter}. Cost me a brother to learn that, so it costs you a drink."),
+        (fact: CreatureTell, text: "Here's one for free, almost. {creature}: {tell}. Answer: {counter}."),
+
+        // A tomb lord's name and weakness.
+        (fact: BossName, text: "The one under {mound} had a name. {boss}. It's carved on every lintel down there, so you'll know you're close."),
+        (fact: BossWeakness, text: "{boss}? Tough, but they say {weakness}. Whether that's true, ask the last fellow who tried."),
+        (fact: BossWeakness, text: "My granny's granny knew a song about {boss}. The verse that matters: {weakness}."),
+
+        // A rival gang.
+        (fact: GangWhereabouts, text: "{gang} are working {district} this week. They don't share, and they don't ask twice."),
+        (fact: GangWhereabouts, text: "Saw {gang} heading for {mound} with three new ropes. Either they know something or they're idiots."),
+
+        // A dead looter's body and pack.
+        (fact: LooterBody, text: "{dead} never came back from {place}. Had a good pickaxe, too. Somebody ought to fetch it before it rusts."),
+        (fact: LooterBody, text: "{dead} is still down in {place}, pack and all. If {dead}'s still lying down, that is."),
+
+        // A hidden cache.
+        (fact: Cache, text: "There's a loose flag in {place}. I put my hand under it once and pulled it out again quick. Something was in there. Something was also in there."),
+        (fact: Cache, text: "The keepers hid their best under the floor of {place}. Tap with the shaft of your pick. Listen for hollow."),
+
+        // A trap.
+        (fact: Trap, text: "Mind the floor in {place}. {trap}. Ask Three-Finger how he got his name."),
+        (fact: Trap, text: "Whatever you do in {place}, don't take anything off the plinth without putting something back."),
+
+        // A secret door.
+        (fact: SecretDoor, text: "There's a door in {place} that isn't a door until you push the right stone. Count the skulls on the left wall."),
+        (fact: SecretDoor, text: "The keepers had back ways everywhere. In {place} the draught gives it away. Hold your candle to the wall."),
+    ],
+
+    idle: [
+        "They say the [sorceress_title] pays in gold, not [coins]. Nobody's seen the gold. Plenty have seen the red tent.",
+        "My cousin dug a cairn up by the river and found nothing but a dog. A whole dog, buried like a lord, with its own collar. He left it. He's soft like that.",
+        "If a ghost follows you home, don't talk to it in front of the horses.",
+        "You know why the stones are all leaning north? Because something under them pushed.",
+        "The fence cheats on weight. Everyone knows it. Everyone still sells to the fence.",
+        "There's a smith in [crown_city] who'll pay double for anything stamped with the barley sheaf. Never met anyone who's met the smith.",
+        "[faction_wardens_cap] aren't ghosts. Ghosts don't need bread, and I've seen them buy bread.",
+        "Bury your own coin before you go down. If you come back up, it's there. If you don't, at least the fence doesn't get it.",
+        "Never take the last thing out of a tomb. Leave a cup. Leave a bead. Leave something.",
+        "I heard of a fellow who married a hollow girl and went down to live in the diggings. Sends letters. Very short letters.",
+        "Grave mold looks like copper bloom. That's how it gets you. You think you've found money.",
+        "Salt on the threshold keeps the shades out. Doesn't keep them out. Makes you feel better.",
+        "The crows on the heath are fat all year round. Think about that.",
+        "The hedge witch was a looter once. Look at her hands.",
+        "Ropes don't fray down there. They get cut. Count your knots when you climb.",
+        "Smash an urn and run, and whatever's on your heels goes for the noise instead. Works every time. Worked twice.",
+        "There's a priest of [realm_god] comes through every month to tell us we're damned. Then he buys a mask off the fence and goes home.",
+        "Night on the moor, the mounds breathe out. That's the dead leaving to stretch their legs.",
+        "A full set of those little clay soldiers sells for triple. A set with one missing sells for a kick.",
+        "If you meet [faction_hollow], be polite. They've been down there longer than you've been alive and they know where you're sleeping.",
+    ],
+
+    story: [
+        (act: 1, text: "The Regent's reward still stands. Ten thousand [coins] for [princess_short]. Nobody's tried for it in a month. You can see why."),
+        (act: 1, text: "Whatever took the princess, it didn't use a door. Sentries swear it. Sentries swore it right up the gallows."),
+        (act: 1, text: "There's a buyer in the red tent who only wants masks and jars. Pays well. Never haggles. That should worry you more than it does."),
+        (act: 1, text: "The old moor-folk had a word for the thing under the hills. The Hungry One. They fed it grain. Then they ran out of grain."),
+        (act: 1, text: "[princess_short] had an elder sister, you know. Passed over. Went abroad, they said. Funny how nobody says where."),
+        (act: 2, text: "The tombs near the black stair are waking up, a few more every time we come back. Somebody's stirring the pot."),
+        (act: 2, text: "The red tent's buyer is the elder sister. [sorceress]. Saw her face when the wind caught the flap. Royal jaw, red mouth. Fine. Don't believe me."),
+        (act: 2, text: "Some of the great dead are walking with crowns on and a whole district marching behind them. The keepers called them hands. Hands of what, I don't want to know."),
+        (act: 2, text: "Break the jar and the crowned one drops. That's what [faction_hollow] say. They also say don't, so."),
+        (act: 2, text: "[faction_cult_cap] are paying people to bring them looters' journals now. Any journal. They're looking for somebody's handwriting."),
+        (act: 2, text: "[faction_wardens_cap] will trade you a map for every grave good you put back. I put back a ring once. Got a very small map."),
+        (act: 3, text: "There's a way under the maze. Older than the tombs. They call it [deep]. Nobody comes back from [deep] with a story worth telling, or nobody comes back."),
+        (act: 3, text: "The thing under the hill has a name, a real one. Say it and it has to listen. That's the oldest rumour on the moor, and it's the only one I believe."),
+        (act: 3, text: "[sorceress] went down. With all her thralls. The red tent is empty and the candles are still burning in it."),
+        (act: 3, text: "The stars turn at midwinter. If the old songs are right about the year and a day, the princess has till then. After that you're digging for a corpse."),
+    ],
+)
