@@ -1,0 +1,148 @@
+// Proper names of the setting, and the tables that generated names are
+// drawn from.
+//
+// Every name in `terms` is a working title until Petr's setting file
+// arrives. Other text files never spell these names out: they write the
+// key in square brackets, such as [sorceress], and the loader substitutes
+// the value from here. Renaming the realm or the villain is therefore a
+// one-line change in this file.
+(
+    terms: {
+        // The realm and its rulers
+        "realm": "Corvanne",
+        "realm_adj": "Corvannish",
+        "crown_city": "Dunmere",
+        "royal_house": "House Daran",
+        "dead_king": "King Oswy",
+        "princess": "Princess Maelis",
+        "princess_short": "Maelis",
+        "sorceress": "Ysveth",
+        "sorceress_title": "the Red Princess",
+
+        // The villain
+        "wyrm": "the Pale Wyrm",
+        "wyrm_cap": "The Pale Wyrm",
+        "wyrm_true_name": "Vaskarul Oth-Meneth",
+
+        // Places
+        "region": "the Hollowmoor",
+        "region_cap": "The Hollowmoor",
+        "camp": "the Grubstake",
+        "camp_cap": "The Grubstake",
+        "trail": "the Spade Road",
+        "deep": "the Undermoor",
+
+        // The barrow builders and their gods
+        "builders": "the Hesk",
+        "builders_cap": "The Hesk",
+        "builders_adj": "Heskish",
+        "old_tongue": "Old Hesk",
+        "death_goddess": "the Low Mother",
+        "death_goddess_name": "Low Mother",
+        "death_goddess_cap": "The Low Mother",
+        "realm_god": "the Sunwright",
+        "realm_god_cap": "The Sunwright",
+        "long_sleep": "the Long Sleep",
+
+        // Money. Values in the rules stay counted in silver; one silver
+        // coin of the realm is a stag, for the beast on its face.
+        "coin": "stag",
+        "coins": "stags",
+
+        // Factions in the maze
+        "faction_lich": "the Wyrm's Tithe",
+        "faction_cult": "the Red Thread",
+        "faction_cult_cap": "The Red Thread",
+        "faction_wardens": "the Sealkeepers",
+        "faction_wardens_cap": "The Sealkeepers",
+        "faction_hollow": "the hollow folk",
+        "faction_court": "the Carrion Court",
+    },
+
+    // The four pieces of the Wyrm's true name, in order. Lore fragments
+    // that carry a piece point at its index. Joined they spell
+    // [wyrm_true_name].
+    wyrm_name_parts: ["Vas", "karul", "Oth", "Meneth"],
+
+    // Barrow fields of the regional map, nearest first.
+    field_names: [
+        "Thornbarrow",
+        "the Weeping Heath",
+        "Gallow Rise",
+        "the Saltings",
+        "Nine Stones",
+        "Crowsfoot",
+        "the Black Acre",
+        "Lantern Fen",
+        "Kingsdown",
+        "the Hungry Hills",
+    ],
+
+    // Names of the Heskish dead, for tombs, inscriptions, barrow lords and
+    // whisperers. A buried name is a given name, sometimes with an
+    // epithet or a lineage.
+    dead_given: [
+        "Aud", "Brega", "Calmor", "Dunna", "Eskil", "Fainne", "Gorrim",
+        "Hethra", "Ivo", "Jorunn", "Kestil", "Lagan", "Morwen", "Nesk",
+        "Orla", "Penhall", "Quill", "Ruadh", "Sabra", "Torvald", "Ulfa",
+        "Vena", "Wenlock", "Yrsa", "Athelan", "Bodmer", "Corra", "Drust",
+        "Elva", "Fenrick", "Gyda", "Hrothmar", "Isolt", "Kolla", "Ludd",
+        "Mabyn", "Neve", "Osric", "Rhoswen", "Sigge",
+    ],
+    dead_epithets: [
+        "the Ring-Giver", "Ox-Shoulder", "who Drowned the Ford",
+        "Twice-Buried", "the Bitter", "Kin-Feeder", "of the Long Spear",
+        "the Unforgiving", "Salt-Tongue", "the Lamplighter",
+        "who Paid the Wolves", "Grey-Hand", "the Well-Loved",
+        "Barley-Count", "the Oathless", "Stone-Mother", "the Last of Nine",
+        "Night-Rider", "the Mild", "Ash-Beard", "who Spoke to Crows",
+        "Iron-Debt", "the Deep-Sleeper", "Hearth-Warden",
+    ],
+    dead_lineages: [
+        "child of the Ford-Folk", "of the House under Elm", "of Nine Hearths",
+        "of the Salt Hall", "daughter of the Ash", "son of the Ash",
+        "of the Long Fields", "of the Hill-Wives", "of the Barley Kin",
+        "of the Crows' Gate",
+    ],
+
+    // Names of the living, for camp folk, rivals, hired help and dead
+    // looters left in the tunnels.
+    living_given: [
+        "Abner", "Bess", "Cobb", "Dagny", "Ewan", "Fen", "Gil", "Hob",
+        "Ilsa", "Jory", "Kit", "Lark", "Mags", "Ned", "Odo", "Prue",
+        "Rook", "Sib", "Tam", "Ulric", "Wat", "Wynn", "Ysolde", "Zeb",
+        "Alys", "Bran", "Cass", "Dunstan", "Edda", "Frey",
+    ],
+    living_bynames: [
+        "Half-Ear", "the Mole", "Candle", "Long Wat", "Three-Finger",
+        "Sallow", "Quickspade", "Mother", "the Deacon", "Ratcatcher",
+        "Two-Ropes", "Lucky", "the Widow", "Soot", "Gravel", "Pinch",
+        "No-Nose", "Merry", "the Scholar", "Ditch",
+    ],
+
+    // Looter gangs. {leader} is a living name.
+    gang_names: [
+        "the Shovel Saints", "{leader}'s Diggers", "the Lantern Boys",
+        "the Rope Widows", "the Black Spades", "the Mattock Men",
+        "the Dust Brothers", "{leader}'s Crew", "the Sixpenny Dead",
+        "the Bog Wardens", "the Pick and Prayer", "the Cold Hands",
+    ],
+
+    // Notable pieces: a named item has a name built as a pattern from
+    // these parts, and a history from items.ron. {owner} is a dead name.
+    notable_patterns: [
+        "{owner}'s {noun}",
+        "the {adjective} {noun}",
+        "{noun} of {owner}",
+        "the {noun} of the {place}",
+    ],
+    notable_adjectives: [
+        "Weeping", "Crowned", "Ash-Grey", "Hungry", "Faithful", "Sleepless",
+        "Drowned", "Oathbound", "Laughing", "Black", "Ninefold", "Bitter",
+        "Moonless", "Red", "Patient", "Hollow",
+    ],
+    notable_places: [
+        "Ford", "Salt Hall", "Long Fields", "Crows' Gate", "Elm House",
+        "Nine Hearths", "Low Door", "Barley Kin", "Hill-Wives", "Fen",
+    ],
+)
