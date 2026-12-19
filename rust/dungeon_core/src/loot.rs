@@ -603,10 +603,7 @@ impl World {
                     .find(|p| self.is_passable(*p) && self.actor_at(*p).is_none());
                 let riser = free.and_then(|p| self.spawn_actor(ActorKind::BoneWalker, p));
                 if let Some(riser) = riser {
-                    say(
-                        events,
-                        "The lid grates aside, and what lies under it sits up and climbs out.",
-                    );
+                    say(events, "What lay under the lid sits up, and climbs out.");
                     self.rise(riser, events);
                 } else {
                     say(events, "Something shifts among the bones, and is still.");

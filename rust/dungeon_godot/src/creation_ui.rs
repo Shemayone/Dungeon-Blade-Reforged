@@ -56,6 +56,8 @@ pub struct CreationUi {
     name_edit: Option<Gd<LineEdit>>,
     rng: Rng,
     hover: Option<Hit>,
+    /// Begin was asked for with points still to spend: the next asks no more.
+    warned: bool,
 }
 
 #[godot_api]
@@ -69,6 +71,7 @@ impl IControl for CreationUi {
             name_edit: None,
             rng: Rng::new(1),
             hover: None,
+            warned: false,
         }
     }
 
@@ -302,6 +305,25 @@ impl IControl for CreationUi {
             GOLD,
         );
 
+        if self.warned && left > 0 {
+            let points = if left == 1 { "point is" } else { "points are" };
+            for (n, line) in [
+                format!("{left} {points} not spent, and will be lost"),
+                "once you set out. Begin again to go anyway.".to_string(),
+            ]
+            .iter()
+            .enumerate()
+            {
+                text(
+                    &mut c,
+                    Vector2::new(SIDE_X, 606.0 + 18.0 * n as f32),
+                    line,
+                    14,
+                    GOLD,
+                );
+            }
+        }
+
         for (rect, hit) in &hits {
             match hit {
                 Hit::NewName => button(&mut c, *rect, "Another", true, hover == Some(*hit)),
@@ -458,6 +480,9 @@ impl CreationUi {
     }
 
     fn activate(&mut self, hit: Hit) {
+        if hit != Hit::Begin {
+            self.warned = false;
+        }
         match hit {
             Hit::Background(b) => self.choose(b),
             Hit::Attribute(a, d) => {
@@ -480,6 +505,7 @@ impl CreationUi {
     }
 
     fn choose(&mut self, background: Option<Background>) {
+        self.warned = false;
         self.background = background;
         self.character = background.map_or_else(Character::default, |b| b.character());
         self.base_mut().queue_redraw();
@@ -501,6 +527,12 @@ impl CreationUi {
     }
 
     pub(crate) fn begin(&mut self) {
+        // Points left on the table are gone for good: say so once.
+        if !self.warned && self.character.points_spent() < CREATION_POINTS {
+            self.warned = true;
+            self.base_mut().queue_redraw();
+            return;
+        }
         let name = self
             .name_edit
             .as_ref()
