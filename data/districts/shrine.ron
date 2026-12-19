@@ -28,7 +28,7 @@ DistrictTheme(
         collapse_chance: 0,
         lit_braziers: 60,
     ),
-    ranks: [(Priest, 55), (Noble, 15), (Freeholder, 15), (Commoner, 15)],
+    ranks: [(Commoner, 38), (Freeholder, 38), (Priest, 20), (Noble, 4)],
     tomb_states: (quiet: 46, restless: 44, plundered: 10, restless_per_tier: 8),
     contents: (
         empty: 14,

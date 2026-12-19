@@ -3,29 +3,44 @@
 //
 // ranks:  who was laid here. share is the chance in a hundred of that rank,
 //         rolls the fewest and most rolls for goods, value what one roll is
-//         worth in silver before the tier, notable the chance in a hundred
-//         of a piece with a history.
+//         worth in silver at the price in the tables before the tier (the
+//         fence pays half of it), notable the chance in a hundred of a
+//         piece with a history. A thing left loose in a tomb is one roll at
+//         a commoner's worth, and what is shut in a chest is rolls at a
+//         freeholder's.
+// coin:   pays is the percent of its worth a roll pays when it comes up
+//         coin or cannot afford its good: coin is spent at its face, so it
+//         pays what a fence would have. more is how many lesser things a
+//         roll may buy with what its good leaves of its worth, and change
+//         the least and most, in percent, of what is left after those that
+//         lies about as coin.
 // tiers:  what each tier of depth does to value, in tenths, and the metals
 //         found there in shares of a hundred: copper, bronze, iron, steel,
 //         nordic steel, magical alloy.
 // goods:  the d100 table of grave goods.
 // lying:  what lifting a stone lid finds.
 // wear:   the conditions metal is found in, by how the tomb has kept.
+//
+// The numbers are tuned to the "Economy targets" of the Items and economy
+// tab, and rust/dungeon_core/tests/economy.rs holds them there: a cairn
+// worth 10 to 40 at the fence, a barrow 60 to 250, a first expedition 150
+// to 400, a tier 2 district 1,500 to 3,000 and a field about 50,000.
 (
     ranks: [
-        (id: Commoner, share: 50, rolls: (0, 1), value: (5, 30), notable: 1),
-        (id: Freeholder, share: 25, rolls: (1, 2), value: (20, 120), notable: 3),
-        (id: Warrior, share: 12, rolls: (2, 3), value: (80, 400), notable: 8),
-        (id: Priest, share: 7, rolls: (2, 3), value: (100, 500), notable: 12),
-        (id: Noble, share: 5, rolls: (3, 5), value: (400, 2000), notable: 20),
-        (id: Royal, share: 1, rolls: (6, 8), value: (3000, 5000), notable: 100),
+        (id: Commoner, share: 50, rolls: (0, 1), value: (3, 12), notable: 1),
+        (id: Freeholder, share: 25, rolls: (1, 2), value: (10, 40), notable: 3),
+        (id: Warrior, share: 12, rolls: (2, 3), value: (20, 70), notable: 8),
+        (id: Priest, share: 7, rolls: (2, 3), value: (25, 90), notable: 12),
+        (id: Noble, share: 5, rolls: (3, 5), value: (60, 240), notable: 20),
+        (id: Royal, share: 1, rolls: (6, 8), value: (120, 340), notable: 100),
     ],
+    coin: (pays: 50, more: 2, change: (25, 50)),
     tiers: [
         (value_x10: 10, metals: (35, 40, 25, 0, 0, 0)),
         (value_x10: 15, metals: (15, 35, 40, 10, 0, 0)),
         (value_x10: 25, metals: (5, 20, 40, 30, 5, 0)),
-        (value_x10: 40, metals: (0, 10, 30, 40, 17, 3)),
-        (value_x10: 60, metals: (0, 0, 20, 40, 30, 10)),
+        (value_x10: 50, metals: (0, 10, 30, 40, 17, 3)),
+        (value_x10: 125, metals: (0, 0, 20, 40, 30, 10)),
     ],
     goods: [
         (Coins, 18), (Pottery, 14), (Vessel, 8), (Jewellery, 14), (Gems, 8), (Weapon, 10), (Armour, 5),

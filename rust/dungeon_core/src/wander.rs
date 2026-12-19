@@ -165,7 +165,11 @@ impl World {
                 };
                 match leader {
                     Some(leader) => {
-                        let size = self.play_rng.range(3, 5) as u32;
+                        // As many as a gang is in the bestiary, the leader
+                        // among them.
+                        let (few, many) =
+                            ActorKind::RivalLooter.stats().map_or((2, 4), |s| s.group);
+                        let size = self.play_rng.range(few as i32, many as i32) as u32;
                         let at = self.actor(leader).pos;
                         self.actors[leader.0 as usize].alive = false;
                         if self.spawn_gang(at, size).is_none() {
