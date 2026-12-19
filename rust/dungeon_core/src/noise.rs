@@ -92,6 +92,13 @@ pub enum Sound {
     PotBreak,
     /// A trap letting go.
     TrapSpring,
+    PitOpen,
+    BladeTrap,
+    DartTrap,
+    GasHiss,
+    CurseToll,
+    LockTurn,
+    SpikeDriven,
 }
 
 impl Sound {
@@ -126,7 +133,13 @@ impl Sound {
             Self::CapstoneCrack | Self::WallBreak | Self::RubbleFall => "stone falling",
             Self::RopeDrop | Self::RopeClimb => "a rope creaking",
             Self::PotBreak => "pottery breaking",
-            Self::TrapSpring => "a sharp snap",
+            Self::TrapSpring | Self::DartTrap => "a sharp snap",
+            Self::PitOpen => "a floor giving way",
+            Self::BladeTrap => "iron singing through the air",
+            Self::GasHiss => "a long hiss",
+            Self::CurseToll => "a bell, where there is no bell",
+            Self::LockTurn => "a lock being worked",
+            Self::SpikeDriven => "hammering",
         }
     }
 }

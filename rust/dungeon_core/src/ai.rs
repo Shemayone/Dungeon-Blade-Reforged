@@ -811,6 +811,7 @@ impl World {
                 st.kind == StructureKind::Door
                     && st.state == OpenState::Closed
                     && st.stuck == Stuck::No
+                    && !st.locked
             })
     }
 
@@ -837,6 +838,10 @@ impl World {
         };
         let next = GridPos::new(from.level, x, y);
         if let Some(door) = self.door_to_open(next) {
+            // A spike under it has to be beaten first.
+            if self.structure(door).spiked && !self.creature_forces_spike(id, door, events) {
+                return Some(cost::OPEN_CLOSE);
+            }
             self.structures[door.0 as usize].state = OpenState::Open;
             if self.is_visible(next) {
                 events.push(Event::Message(format!(

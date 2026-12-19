@@ -39,6 +39,8 @@ pub enum InteractionTarget {
     Actor(ActorId),
     /// Every item on a cell ("Take all").
     ItemsAt(GridPos),
+    /// A trap the looter has found, by its number.
+    Trap(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -76,6 +78,12 @@ pub enum Interaction {
     Smash,
     /// Go over what lies on or in a thing: a niche, an altar, a statue.
     Rummage,
+    /// Make a found trap safe.
+    Disarm,
+    /// Turn a key in a lock, or pick it.
+    Unlock,
+    /// Drive a spike under a shut door, or knock it out.
+    Spike,
 }
 
 impl Interaction {
@@ -105,6 +113,9 @@ impl Interaction {
             Self::Lift => "Lift",
             Self::Smash => "Smash",
             Self::Rummage => "Look over",
+            Self::Disarm => "Disarm",
+            Self::Unlock => "Unlock",
+            Self::Spike => "Spike",
         }
     }
 }
@@ -198,6 +209,16 @@ pub struct World {
     pub(crate) mounds: Vec<(GridPos, MoundState)>,
     /// Steps taken overloaded since the last point of stamina they cost.
     pub(crate) haul_steps: u32,
+    pub(crate) traps: Vec<crate::trap::Trap>,
+    pub(crate) clouds: Vec<crate::trap::Cloud>,
+    /// The pit the looter is at the bottom of.
+    pub(crate) in_pit: Option<usize>,
+    /// Clock time until which the looter sleeps, unless hurt.
+    pub(crate) asleep_until: u64,
+    /// The two cells at the belt.
+    pub(crate) belt: ContainerId,
+    /// The turn something was last drawn from the belt for nothing.
+    pub(crate) belt_drawn: Option<u64>,
 }
 
 impl World {
@@ -214,7 +235,7 @@ impl World {
             actors: vec![Actor::new(ActorKind::Looter, GridPos::new(0, 5, 5), 0)],
             structures: Vec::new(),
             items: Vec::new(),
-            containers: Vec::new(),
+            containers: vec![Container::new(2, 1)],
             sight: Sight::default(),
             pending: None,
             over: None,
@@ -233,6 +254,12 @@ impl World {
             toiling: false,
             mounds: Vec::new(),
             haul_steps: 0,
+            traps: Vec::new(),
+            clouds: Vec::new(),
+            in_pit: None,
+            asleep_until: 0,
+            belt: ContainerId(0),
+            belt_drawn: None,
         }
     }
 
@@ -479,6 +506,31 @@ impl World {
             ];
             kit.extend(crate::loot::coins(14));
             self.stock(body, kit);
+            // What they came for, and the key they had found for it.
+            if let Some(chest) = place(self, StructureKind::Chest, at(14, 22)) {
+                self.structures[chest.0 as usize].locked = true;
+                let burial = Burial::new(Rank::Freeholder, 1, TombState::Damp);
+                for _ in 0..3 {
+                    let budget = self.rng.range(20, 120);
+                    let kind = crate::loot::Good::roll(&mut self.rng);
+                    let finds = crate::loot::good(&mut self.rng, kind, budget, burial);
+                    self.stock(chest, finds);
+                }
+                let storage = self.structure(body).container;
+                let key = storage
+                    .and_then(|c| self.spawn_item(ItemKind::Key, ItemLocation::Container(c)));
+                if let Some(key) = key {
+                    self.items[key.0 as usize].opens = Some(chest);
+                }
+            }
+        }
+        // And what killed them, perhaps: darts in the second barrow, a
+        // pit on the way into the third.
+        use crate::trap::TrapKind;
+        for (kind, pos) in [(TrapKind::Darts, at(10, 24)), (TrapKind::Pit, at(12, 48))] {
+            if self.is_passable(pos) && self.cell_is_bare(pos) {
+                self.add_trap(kind, pos, 1);
+            }
         }
     }
 
@@ -617,6 +669,24 @@ impl World {
         &self.levels[self.player().pos.level]
     }
 
+    /// The two cells at the belt: small things, drawn without digging
+    /// in the pack.
+    pub fn belt(&self) -> ContainerId {
+        self.belt
+    }
+
+    /// The cells an item takes up as it lies: its kind's, or those
+    /// turned on their side.
+    pub fn item_size(&self, id: ItemId) -> (u32, u32) {
+        let item = self.item(id);
+        let (w, h) = item.kind.grid_size();
+        if item.rotated {
+            (h, w)
+        } else {
+            (w, h)
+        }
+    }
+
     /// Storage of the bag the player has equipped, if any.
     pub fn player_bag(&self) -> Option<ContainerId> {
         let bag = self.player().equipment[EquipSlot::Bag.index()]?;
@@ -660,6 +730,8 @@ impl World {
             gone: false,
             burial: None,
             cache: None,
+            locked: false,
+            spiked: false,
         });
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.push(id);
@@ -723,6 +795,9 @@ impl World {
 
     /// Name of the structure a storage belongs to, for window titles.
     pub fn storage_name(&self, id: ContainerId) -> &'static str {
+        if id == self.belt {
+            return "belt";
+        }
         self.structures
             .iter()
             .find(|s| s.container == Some(id))
@@ -819,6 +894,16 @@ impl World {
             if near && st.kind == StructureKind::Chest && st.state == OpenState::Closed {
                 out.push((target, Interaction::Break));
             }
+            if near && st.locked {
+                out.push((target, Interaction::Unlock));
+            }
+            if near
+                && st.kind == StructureKind::Door
+                && st.state == OpenState::Closed
+                && (st.spiked || self.best_tool(ItemKind::Spikes).is_some())
+            {
+                out.push((target, Interaction::Spike));
+            }
             if near && st.kind == StructureKind::Urn {
                 out.push((target, Interaction::Lift));
                 out.push((target, Interaction::Smash));
@@ -843,6 +928,13 @@ impl World {
                 && self.rope_at(s)
             {
                 out.push((target, Interaction::Climb));
+            }
+            out.push((target, Interaction::Examine));
+        }
+        for trap in self.found_traps_at(pos) {
+            let target = InteractionTarget::Trap(trap as u32);
+            if near && self.traps[trap].is_armed() {
+                out.push((target, Interaction::Disarm));
             }
             out.push((target, Interaction::Examine));
         }
@@ -919,6 +1011,22 @@ impl World {
                 false,
             );
         }
+        if action == Interaction::Open && st.spiked {
+            return (
+                vec![Event::Message(
+                    "The door is spiked shut. Knock the spike out first.".into(),
+                )],
+                false,
+            );
+        }
+        if action == Interaction::Open && st.locked {
+            return (
+                vec![Event::Message(format!(
+                    "The {name} is locked. It wants its key, a set of picks, or breaking."
+                ))],
+                true,
+            );
+        }
         if action == Interaction::Open && st.stuck != Stuck::No {
             // Trying it is how the looter finds out.
             st.stuck = Stuck::Known;
@@ -986,7 +1094,7 @@ impl World {
 
     /// Puts the item back where `location` says, after a `detach`.
     pub(crate) fn reattach(&mut self, id: ItemId, location: ItemLocation, at: Option<(u32, u32)>) {
-        let (w, h) = self.item(id).kind.grid_size();
+        let (w, h) = self.item_size(id);
         match location {
             ItemLocation::Ground(pos) => {
                 if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
@@ -1031,6 +1139,10 @@ impl World {
         if self.is_inside_own_storage(id, dest) {
             return false;
         }
+        // The belt takes what a hand closes round, and nothing longer.
+        if dest == self.belt && self.item(id).kind.grid_size() != (1, 1) {
+            return false;
+        }
         let old = self.item(id).location;
         let old_at = match old {
             ItemLocation::Container(c) => self
@@ -1054,7 +1166,7 @@ impl World {
                 return self.item(id).count < before;
             }
         }
-        let (w, h) = self.item(id).kind.grid_size();
+        let (w, h) = self.item_size(id);
         self.detach(id);
         let cont = &mut self.containers[dest.0 as usize];
         let ok = match at {

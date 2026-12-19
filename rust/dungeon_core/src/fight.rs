@@ -857,7 +857,31 @@ impl World {
         from: ActorKind,
         events: &mut Vec<Event>,
     ) {
-        let armour = self.armour_at(location);
+        self.hurt_player_with(damage, location, from, true, events);
+    }
+
+    /// Like [`World::hurt_player`]; a fall or falling stone is not
+    /// `armoured` against.
+    pub(crate) fn hurt_player_with(
+        &mut self,
+        damage: i32,
+        location: Location,
+        from: ActorKind,
+        armoured: bool,
+        events: &mut Vec<Event>,
+    ) {
+        // Nothing sleeps through being hurt.
+        if self.asleep_until > self.time {
+            self.asleep_until = 0;
+            let now = self.time;
+            self.player_mut().next_time = now;
+            events.push(Event::Message("Pain wakes you.".into()));
+        }
+        let armour = if armoured {
+            self.armour_at(location)
+        } else {
+            0
+        };
         let through = damage - armour;
         let threshold = self.player().character.wound_threshold();
         let place = location.name();

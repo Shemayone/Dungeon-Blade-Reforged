@@ -339,6 +339,12 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::RopeDrop => "rope_drop",
         Sound::RopeClimb => "rope_climb",
         Sound::PotBreak => "urn_break",
-        Sound::TrapSpring => "dart_trap",
+        Sound::TrapSpring | Sound::LockTurn => "trap_click",
+        Sound::PitOpen => "pit_open",
+        Sound::BladeTrap => "blade_trap",
+        Sound::DartTrap => "dart_trap",
+        Sound::GasHiss => "gas_hiss",
+        Sound::CurseToll => "curse_toll",
+        Sound::SpikeDriven => "pick_strike",
     }
 }

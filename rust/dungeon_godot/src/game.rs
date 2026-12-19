@@ -310,6 +310,35 @@ impl INode2D for Game {
                         );
                     }
                 }
+                // Traps the looter knows of, and gas hanging in the air.
+                for t in self.world.found_traps_at(pos) {
+                    let trap = &self.world.traps()[t];
+                    if trap.disarmed && !trap.kind.is_pit() {
+                        continue;
+                    }
+                    if !self.art.trap(&mut canvas, trap, hovered, at) {
+                        canvas
+                            .draw_rect_ex(
+                                Rect2::new(at + Vector2::splat(4.0), Vector2::splat(TILE - 8.0)),
+                                Color::from_rgba8(200, 60, 50, 255),
+                            )
+                            .filled(false)
+                            .width(2.0)
+                            .done();
+                    }
+                }
+                let gassed = visible
+                    && self
+                        .world
+                        .clouds()
+                        .iter()
+                        .any(|c| c.pos.level == pos.level && c.pos.distance(pos) <= 1);
+                if gassed {
+                    canvas.draw_rect(
+                        Rect2::new(at, Vector2::splat(TILE)),
+                        Color::from_rgba8(150, 170, 90, 90),
+                    );
+                }
                 // Like the original, show at most the three topmost items.
                 // Loose things are only shown while in view.
                 let shown = if visible { cell.items.len().min(3) } else { 0 };
@@ -656,6 +685,12 @@ impl Game {
         }
         if self.sneaking {
             fight += "   SNEAKING";
+        }
+        if self.world.in_pit() {
+            fight += "   IN A PIT (move to climb out)";
+        }
+        if let Some(gas) = self.world.cloud_here() {
+            fight += &format!("   IN {}", gas.name().to_uppercase());
         }
         let burden = self.world.burden();
         if burden != dungeon_core::Burden::Unburdened {
@@ -1147,7 +1182,12 @@ impl Game {
                         action,
                         Interaction::Examine | Interaction::Attack(_) | Interaction::Shove
                     );
-                    if hands_on && matches!(target, InteractionTarget::Structure(_)) {
+                    if hands_on
+                        && matches!(
+                            target,
+                            InteractionTarget::Structure(_) | InteractionTarget::Trap(_)
+                        )
+                    {
                         choices.push((target, action));
                     }
                 }
@@ -1209,6 +1249,24 @@ impl Game {
                 };
                 format!("Pry the lid off the coffin ({turns}, 1 stamina)")
             }
+            InteractionTarget::Structure(s) if action == Interaction::Unlock => {
+                let name = self.world.structure(s).kind.name();
+                if self.world.key_for(s).is_some() {
+                    format!("Unlock the {name} with its key")
+                } else {
+                    format!(
+                        "Pick the lock of the {name} (Crafting against Standard 10, {}%, 5 turns)",
+                        self.world.pick_chance()
+                    )
+                }
+            }
+            InteractionTarget::Structure(s) if action == Interaction::Spike => {
+                if self.world.structure(s).spiked {
+                    "Knock the spike out from under the door".to_string()
+                } else {
+                    "Spike the door shut (1 spike)".to_string()
+                }
+            }
             InteractionTarget::Structure(s) if action == Interaction::Smash => {
                 format!("Smash the {} (loud)", self.world.structure(s).kind.name())
             }
@@ -1237,6 +1295,17 @@ impl Game {
                 }
             }
             InteractionTarget::ItemsAt(_) => action.label().to_string(),
+            InteractionTarget::Trap(t) => {
+                let name = self.world.traps()[t as usize].kind.name();
+                if action == Interaction::Disarm {
+                    format!(
+                        "Disarm the {name} (Crafting, {}%, 10 turns; a bad slip sets it off)",
+                        self.world.disarm_chance(t as usize)
+                    )
+                } else {
+                    format!("{} the {name}", action.label())
+                }
+            }
         }
     }
 

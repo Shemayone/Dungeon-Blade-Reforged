@@ -59,6 +59,10 @@ pub enum Action {
     Rest,
     /// Choose to go about things carefully, as usual, or in a hurry.
     SetPace(Pace),
+    /// Turn an item on its side in the grid.
+    Rotate(ItemId),
+    /// Halve a stack.
+    Split(ItemId),
 }
 
 /// Costs in hundredths of a turn.
@@ -109,7 +113,14 @@ impl World {
         self.resting = false;
         self.toiling = false;
         // Anything but carrying on lays the work down.
-        if !matches!(action, Action::Continue | Action::Stop | Action::SetPace(_)) {
+        if !matches!(
+            action,
+            Action::Continue
+                | Action::Stop
+                | Action::SetPace(_)
+                | Action::Rotate(_)
+                | Action::Split(_)
+        ) {
             self.task = None;
         }
         if action != Action::Push {
@@ -190,11 +201,17 @@ impl World {
                 self.player_interact(target, interaction, events)
             }
             Action::MoveItem(item, dest) => self.player_move_item(item, dest, events),
+            Action::Rotate(item) => self.rotate_item(item, events),
+            Action::Split(item) => self.split_stack(item, events),
         }
     }
 
     /// A step, or what walking into something does.
     fn player_step(&mut self, dir: Dir8, gait: Gait, events: &mut Vec<Event>) -> u32 {
+        // From the bottom of a pit every way is up.
+        if self.in_pit() {
+            return self.climb_out(dir, events);
+        }
         let careful = gait == Gait::Back;
         if let Some(right) = dir.faces_right() {
             self.player_mut().facing_right = right;
@@ -260,6 +277,18 @@ impl World {
             events.push(Event::Blocked);
             return cost::FREE;
         }
+        // Nobody walks onto a trap they know of. Sneaking, they may
+        // pick their way and trust their feet.
+        if let Some(name) = self
+            .known_trap_ahead(target)
+            .filter(|_| gait != Gait::Sneak)
+        {
+            events.push(Event::Message(format!(
+                "There is a {name} there. Disarm it, go round, or sneak onto it and trust your feet."
+            )));
+            return cost::FREE;
+        }
+        let forewarned = self.known_trap_ahead(target).is_some();
         // The load has its say before the feet do.
         if !self.haul(events) {
             return cost::FREE;
@@ -337,7 +366,12 @@ impl World {
                 }
             }
         }
+        if self.player().pos == target {
+            self.tread(from, forewarned, events);
+        }
         self.glance_about(events);
+        let probing = gait == Gait::Sneak && self.probe_in_hand();
+        self.glance_for_traps(probing, events);
         step
     }
 
@@ -377,6 +411,22 @@ impl World {
             {
                 self.pry_coffin(s, events)
             }
+            (InteractionTarget::Trap(t), Interaction::Examine) => {
+                if let Some(trap) = self.traps.get(t as usize) {
+                    let state = if trap.disarmed {
+                        " It has been made safe."
+                    } else if trap.sprung {
+                        " It has gone off."
+                    } else {
+                        ""
+                    };
+                    events.push(Event::Message(format!("{}{state}", trap.kind.tell())));
+                }
+                cost::FREE
+            }
+            (InteractionTarget::Trap(t), Interaction::Disarm) => self.disarm(t as usize, events),
+            (InteractionTarget::Structure(s), Interaction::Unlock) => self.unlock(s, events),
+            (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
             (InteractionTarget::Structure(s), Interaction::Smash) => self.smash_urn(s, events),
             (InteractionTarget::Structure(s), Interaction::Rummage) => self.rummage(s, events),
@@ -406,6 +456,9 @@ impl World {
                 };
                 self.make_noise(at, loud::DOOR, sound, ActorId::PLAYER, true, events);
                 // Lifting the lid of a tomb is touching the goods of the dead.
+                if moved && opened {
+                    self.spring_attached(s, events);
+                }
                 if moved && opened && kind != StructureKind::Door {
                     if kind.is_burial() {
                         self.unseal(s, events, true);
@@ -478,6 +531,9 @@ impl World {
     /// container inside something they can reach, or an open structure
     /// next to them.
     pub fn storage_in_reach(&self, id: ContainerId) -> bool {
+        if id == self.belt {
+            return true;
+        }
         if let Some(st) = self.structures.iter().find(|s| s.container == Some(id)) {
             let open = st.state == OpenState::Open
                 || (st.kind.is_surface() && st.kind != StructureKind::Niche);
@@ -661,11 +717,24 @@ impl World {
         let name = self.item(item).display_name();
         // Digging in the pack with something at your throat takes twice
         // as long.
-        let rummage = if self.adjacent_enemies().is_empty() {
+        let mut rummage = if self.adjacent_enemies().is_empty() {
             cost::MOVE_ITEM
         } else {
             cost::MOVE_ITEM_IN_A_FIGHT
         };
+        // What hangs at the belt comes to hand as part of using it,
+        // once a turn.
+        let from_belt = self.item(item).location == ItemLocation::Container(self.belt);
+        let to_belt = matches!(dest, ItemDest::Container(c, _) if c == self.belt);
+        if from_belt && !to_belt {
+            let turn = self.turn();
+            rummage = if self.belt_drawn == Some(turn) {
+                cost::MOVE_ITEM
+            } else {
+                cost::FREE
+            };
+            self.belt_drawn = Some(turn);
+        }
         if !self.item_in_reach(item) {
             events.push(Event::Message("You can't reach that.".into()));
             return cost::FREE;
@@ -821,6 +890,7 @@ impl World {
         let turns = (self.turn() - before / schedule::TURN) as u32;
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
+        self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }
 }

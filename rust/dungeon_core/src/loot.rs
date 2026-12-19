@@ -17,7 +17,6 @@ use crate::entity::{
 use crate::gen::MoundState;
 use crate::rng::Rng;
 use crate::world::{Event, World};
-use crate::wound::Location;
 
 /// Who was laid here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -140,6 +139,8 @@ pub struct Burial {
     /// 1 at the surface mounds to 5 in the deep.
     pub tier: u8,
     pub state: TombState,
+    /// How a stone coffin's occupant lies, settled when it was shut.
+    pub lying: Option<Lying>,
 }
 
 impl Burial {
@@ -148,6 +149,7 @@ impl Burial {
             rank,
             tier: tier.clamp(1, 5),
             state,
+            lying: None,
         }
     }
 
@@ -579,7 +581,17 @@ impl World {
     }
 
     /// Marks a structure as a burial still to be rolled.
-    pub fn bury(&mut self, id: StructureId, burial: Burial) {
+    pub fn bury(&mut self, id: StructureId, mut burial: Burial) {
+        // Only stone coffins have had the centuries to grow strange. A
+        // trapped lid is trapped from the day it was shut, so that it
+        // can be found before it is lifted.
+        if self.structure(id).kind == StructureKind::Sarcophagus && burial.lying.is_none() {
+            let lying = Lying::roll(&mut self.rng);
+            burial.lying = Some(lying);
+            if lying == Lying::TrappedLid {
+                self.attach_trap(crate::trap::TrapKind::Crossbow, id, burial.tier.min(3));
+            }
+        }
         self.structures[id.0 as usize].burial = Some(burial);
     }
 
@@ -591,9 +603,9 @@ impl World {
         };
         let kind = self.structure(id).kind;
         let at = self.structure(id).pos;
-        // Only stone coffins have had the centuries to grow strange.
-        let lying = if kind == StructureKind::Sarcophagus {
-            Lying::roll(&mut self.play_rng)
+        let _ = kind;
+        let lying = if let Some(lying) = burial.lying {
+            lying
         } else if self.play_rng.percent(10) {
             Lying::Robbed
         } else {
@@ -645,8 +657,9 @@ impl World {
             }
             Lying::TrappedLid => {
                 let finds = goods(&mut self.play_rng, burial);
+                // The bow in the lid has had its say already, or was
+                // made safe.
                 self.stock(id, finds);
-                self.lid_trap(events);
             }
             Lying::FalseBottom => {
                 let finds = goods(&mut self.play_rng, burial);
@@ -683,49 +696,6 @@ impl World {
         actor.revealed = true;
         actor.mind.state = State::Dormant;
         self.start_hunting(id, false, events);
-    }
-
-    /// A crossbow set in the head of the coffin, loosed by the lid:
-    /// Dodge at Hard or take a bolt for 7.
-    fn lid_trap(&mut self, events: &mut Vec<Event>) {
-        use crate::check::{self, Difficulty, Modifier};
-        use crate::rules::Skill;
-        let here = self.player().pos;
-        let character = self.player().character.clone();
-        let mut modifiers = Vec::new();
-        let hurt = self.player().health.penalty();
-        if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
-        }
-        modifiers.extend(self.burden_modifier());
-        events.push(Event::Message(
-            "A cord parts under the lid, and something in the head of the coffin lets go.".into(),
-        ));
-        self.make_noise(
-            here,
-            4,
-            crate::noise::Sound::TrapSpring,
-            ActorId::PLAYER,
-            true,
-            events,
-        );
-        let result = check::check(
-            &mut self.play_rng,
-            &character,
-            Skill::Dodge,
-            Difficulty::Hard,
-            modifiers,
-        );
-        let dodged = result.success;
-        events.push(Event::Check(result));
-        if dodged {
-            events.push(Event::Message(
-                "The bolt goes past your ear and breaks on the wall.".into(),
-            ));
-        } else {
-            self.last_harm = "a crossbow bolt from a trapped coffin".into();
-            self.hurt_player(7, Location::Body, ActorKind::Looter, events);
-        }
     }
 
     /// A search beside a coffin with a false bottom finds it. Returns
