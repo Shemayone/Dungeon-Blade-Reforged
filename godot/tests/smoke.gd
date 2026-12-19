@@ -5,7 +5,8 @@ extends Node
 ##   godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- <output dir> --seed=7
 ## (under `xvfb-run -a` on a machine without a display).
 ## Add `--scenario=death` for the second script: a mage walks into the
-## largest barrow and does not come out.
+## largest barrow and does not come out. `--scenario=quiet` sends a thief
+## to the same barrow on soft feet and without a light.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -23,6 +24,8 @@ func _ready() -> void:
 	add_child(game)
 	if scenario == "death":
 		await _run_death()
+	elif scenario == "quiet":
+		await _run_quiet()
 	else:
 		await _run()
 	get_tree().quit(0)
@@ -69,39 +72,33 @@ func _run() -> void:
 	# Light a torch from the pack and look around.
 	await _key(KEY_L)
 	await _shot("06_barrow_by_torchlight")
-	# Try the west wall of the hall row by row until the stuck door gives.
+	# Force the stuck door in the west wall. The crash carries: the
+	# bone-walker behind it is heard, comes to look, and finds the looter.
 	await _key(KEY_LEFT)
-	for row in 4:
+	await _keys(KEY_LEFT, 2)
+	await _shot("07_forced_door_is_heard")
+	await _keys(KEY_LEFT, 2)
+	await _shot("08_fight_at_the_door")
+	await _key(KEY_UP)
+	for row in 3:
 		await _keys(KEY_LEFT, 4)
-		await _shot("07_west_wall_row_%d" % row)
 		await _key(KEY_UP)
+	await _shot("09_after_the_fight")
+	await _key(KEY_T)
 	await _key(KEY_C)
-	await _shot("08_character_sheet")
+	await _shot("10_character_sheet")
 	await _key(KEY_C)
 	# Put the torch out: what was seen stays on the map, dimmed.
 	await _key(KEY_L)
-	await _shot("09_torch_out_remembered")
+	await _shot("11_torch_out_remembered")
 	await _key(KEY_L)
 	await _key(KEY_I)
-	await _shot("10_inventory")
+	await _shot("12_inventory")
 	await _key(KEY_I)
-	# The bone-walker from the side room: mark it, strike until it is
-	# down, pushing a miss when that is offered.
-	await _key(KEY_TAB)
-	await _shot("11_target_marked")
-	for i in 3:
-		await _key(KEY_F)
-		await _key(KEY_P)
-	await _shot("12_fight")
-	await _key(KEY_H)
-	await _key(KEY_G)
-	await _key(KEY_LEFT, true)
-	await _shot("13_heavy_blow_guard_step_back")
-	for i in 6:
-		await _key(KEY_F)
-	await _key(KEY_T)
-	await _key(KEY_C)
-	await _shot("14_after_the_fight")
+	# Stand and listen, then search the room.
+	await _key(KEY_Q)
+	await _key(KEY_E)
+	await _shot("13_listen_and_search")
 
 func _run_death() -> void:
 	# A mage, alone, into the barrow where three bone-walkers stand watch.
@@ -125,3 +122,21 @@ func _run_death() -> void:
 	await _key(KEY_ENTER)
 	await _shot("23_begin_again")
 
+
+func _run_quiet() -> void:
+	# A thief goes to the same barrow without a light and on soft feet.
+	await _key(KEY_ENTER)
+	await _keys(KEY_RIGHT, 30)
+	await _keys(KEY_DOWN, 43)
+	await _keys(KEY_RIGHT, 12)
+	await _key(KEY_S)
+	await _key(KEY_UP)
+	await _shot("30_sneaking_in_the_dark")
+	for i in 3:
+		await _key(KEY_Q)
+	await _shot("31_listening")
+	# A light shows the room, and shows the looter to what walks in it.
+	await _key(KEY_L)
+	await _shot("32_light")
+	await _key(KEY_E)
+	await _shot("33_seen")

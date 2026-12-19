@@ -166,4 +166,13 @@ mod tests {
             assert_eq!(forward.len(), back.len());
         }
     }
+
+    #[test]
+    fn a_search_stops_at_its_node_limit() {
+        // Open ground, a goal 60 tiles off: reachable, but not within 50
+        // nodes, so the creature waits rather than think all day.
+        let open = |_: i32, _: i32| true;
+        assert_eq!(first_step((0, 0), (60, 0), 50, open), None);
+        assert_eq!(first_step((0, 0), (60, 0), 2000, open), Some((1, 0)));
+    }
 }

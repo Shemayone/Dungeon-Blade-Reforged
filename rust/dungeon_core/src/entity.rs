@@ -66,6 +66,8 @@ pub struct Structure {
     pub pos: GridPos,
     pub container: Option<ContainerId>,
     pub stuck: Stuck,
+    /// Smashed open: it will not shut again.
+    pub broken: bool,
 }
 
 /// Whether a door is swollen or rusted shut and must be forced.

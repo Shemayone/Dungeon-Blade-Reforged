@@ -1,7 +1,7 @@
 //! Grid positions and the 8 numpad directions used for movement.
 
 /// A cell on a given dungeon level. Level 0 is the surface, 1 is underground.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct GridPos {
     pub level: usize,
     pub x: i32,

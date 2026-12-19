@@ -5,6 +5,7 @@
 //! missing, or a thing has no art yet, the caller falls back to the simple
 //! shapes in `paint`.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{EquipSlot, ItemKind, OpenState, Structure, StructureKind, Tile};
@@ -35,6 +36,15 @@ const SPRITES: &[(&str, f32)] = &[
     ("UI_cont_slots", 32.0),
 ];
 
+/// The frames of a creature strip, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pose {
+    Idle = 0,
+    Shift = 1,
+    Strike = 2,
+    Fallen = 3,
+}
+
 /// Look of an inventory grid cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CellLook {
@@ -46,6 +56,18 @@ pub enum CellLook {
 #[derive(Default)]
 pub struct Art {
     sprites: HashMap<&'static str, (Gd<Texture2D>, f32)>,
+    /// The generated set in the subfolders of `godot/art`, by path under
+    /// it, loaded the first time each is wanted. `None` is "looked, and
+    /// there is no such file".
+    sheets: RefCell<HashMap<String, Option<Gd<Texture2D>>>>,
+}
+
+/// The file name the art set uses for a thing: its name with spaces and
+/// dashes turned into underscores.
+fn slug(name: &str) -> String {
+    name.chars()
+        .map(|c| if c == ' ' || c == '-' { '_' } else { c })
+        .collect()
 }
 
 impl Art {
@@ -60,7 +82,70 @@ impl Art {
                 sprites.insert(name, (texture, frame_width));
             }
         }
-        Self { sprites }
+        Self {
+            sprites,
+            sheets: RefCell::default(),
+        }
+    }
+
+    fn sheet(&self, path: &str) -> Option<Gd<Texture2D>> {
+        if let Some(known) = self.sheets.borrow().get(path) {
+            return known.clone();
+        }
+        let full = format!("res://art/{path}.png");
+        let texture = if ResourceLoader::singleton().exists(&full) {
+            try_load::<Texture2D>(&full).ok()
+        } else {
+            None
+        };
+        self.sheets
+            .borrow_mut()
+            .insert(path.to_string(), texture.clone());
+        texture
+    }
+
+    /// One 32px frame of a generated strip over a cell, mirrored when
+    /// the thing faces left.
+    fn blit_sheet(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        path: &str,
+        frame: u32,
+        at: Vector2,
+        mirrored: bool,
+    ) -> bool {
+        let Some(texture) = self.sheet(path) else {
+            return false;
+        };
+        let side = texture.get_height() as f32;
+        let count = (texture.get_width() as f32 / side).floor().max(1.0) as u32;
+        let src = Rect2::new(
+            Vector2::new(frame.min(count - 1) as f32 * side, 0.0),
+            Vector2::splat(side),
+        );
+        // A rectangle of negative width draws its texture mirrored, in
+        // the same place.
+        let dest = if mirrored {
+            Rect2::new(at, Vector2::new(-TILE, TILE))
+        } else {
+            Self::cell_rect(at)
+        };
+        c.draw_texture_rect_region(&texture, dest, src);
+        true
+    }
+
+    /// A creature from the generated set: two idle frames, one striking,
+    /// one fallen. `name` is `ActorKind::name()`.
+    pub fn creature(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        name: &str,
+        pose: Pose,
+        at: Vector2,
+        facing_right: bool,
+    ) -> bool {
+        let path = format!("creatures/{}", slug(name));
+        self.blit_sheet(c, &path, pose as u32, at, !facing_right)
     }
 
     /// Draws one frame of a sprite stretched over `dest`. A frame past the
@@ -156,7 +241,10 @@ impl Art {
             ItemKind::Torch => "spr_i_torch",
             ItemKind::ChainmailCoat => "spr_i_arm_chainmail_2",
             ItemKind::Bag => "spr_i_bag",
-            _ => return false,
+            other => {
+                let path = format!("items/{}", slug(other.name()));
+                return self.blit_sheet(c, &path, highlight as u32, at, false);
+            }
         };
         self.blit(c, name, highlight as u32, Self::cell_rect(at))
     }
@@ -167,7 +255,23 @@ impl Art {
             ItemKind::Torch => "spr_i_torch_inv",
             ItemKind::ChainmailCoat => "spr_i_arm_chainmail_inv",
             ItemKind::Bag => "spr_i_bag",
-            _ => return false,
+            other => {
+                let path = format!("items/{}_inv", slug(other.name()));
+                let Some(texture) = self.sheet(&path) else {
+                    return false;
+                };
+                let size = texture.get_size();
+                let scale = (area.size.x / size.x).min(area.size.y / size.y);
+                // Whole steps keep the pixels square when there is room.
+                let scale = if scale >= 1.0 { scale.floor() } else { scale };
+                let fitted = size * scale;
+                c.draw_texture_rect(
+                    &texture,
+                    Rect2::new(area.position + (area.size - fitted) / 2.0, fitted),
+                    false,
+                );
+                return true;
+            }
         };
         self.blit_fitted(c, name, 0, area)
     }

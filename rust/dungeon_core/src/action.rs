@@ -6,12 +6,13 @@
 //! [`Event`]s. An action that cannot be done costs nothing.
 
 use crate::actor::ActorId;
-use crate::fight::{Blow, Pending};
 use crate::check::{self, Difficulty};
 use crate::container::ContainerId;
 use crate::entity::{EquipSlot, ItemId, ItemLocation, OpenState};
 use crate::entity::{StructureId, StructureKind, Stuck};
+use crate::fight::{Blow, Pending};
 use crate::geom::{Dir8, GridPos};
+use crate::noise::{loud, Sound};
 use crate::rules::Skill;
 use crate::schedule;
 use crate::world::{Event, Interaction, InteractionTarget, World};
@@ -42,6 +43,13 @@ pub enum Action {
     Treat,
     /// Roll the lower die of the last failed roll again, for 3 stamina.
     Push,
+    /// A quiet step: two turns, and creatures that could see the looter
+    /// must first beat their Stealth.
+    Sneak(Dir8),
+    /// Five turns going over the eight tiles around with Detection.
+    Search,
+    /// Three turns keeping still to hear what moves nearby.
+    Listen,
 }
 
 /// Costs in hundredths of a turn.
@@ -63,6 +71,22 @@ pub mod cost {
     /// One attempt at forcing a stuck door.
     pub const FORCE_DOOR: u32 = 500;
     pub const REFILL: u32 = 200;
+    /// A sneaking step, and one with Stealth at 4 (Soft step).
+    pub const SNEAK: u32 = 200;
+    pub const SNEAK_SOFT: u32 = 150;
+    pub const SEARCH: u32 = 500;
+    pub const LISTEN: u32 = 300;
+    /// Breaking a chest open, per attempt.
+    pub const BREAK: u32 = 300;
+}
+
+/// How a step is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Gait {
+    Walk,
+    /// Backing off with the guard up.
+    Back,
+    Sneak,
 }
 
 impl World {
@@ -72,6 +96,7 @@ impl World {
         if self.over.is_some() {
             return events;
         }
+        self.loudest = 0;
         if action != Action::Push {
             self.pending = None;
             let reach = self.wielded().1.reach;
@@ -81,6 +106,10 @@ impl World {
             player.reach_ready = reach;
         }
         let spent = self.resolve(action, &mut events);
+        if spent > 0 {
+            // Keeping still or creeping is quiet; anything else is not.
+            self.quiet = matches!(action, Action::Sneak(_) | Action::Wait | Action::Listen);
+        }
         if spent > 0 && self.over.is_none() {
             // Standing still rests; anything else recovers at a walk. The
             // dying and the bleeding get nothing back.
@@ -114,8 +143,11 @@ impl World {
             return cost::FREE;
         }
         match action {
-            Action::Move(dir) => self.player_step(dir, false, events),
-            Action::StepBack(dir) => self.player_step(dir, true, events),
+            Action::Move(dir) => self.player_step(dir, Gait::Walk, events),
+            Action::StepBack(dir) => self.player_step(dir, Gait::Back, events),
+            Action::Sneak(dir) => self.player_step(dir, Gait::Sneak, events),
+            Action::Search => self.player_search(events),
+            Action::Listen => self.player_listen(events),
             Action::Guard => {
                 self.player_mut().guarding = true;
                 events.push(Event::Message("You set your feet and wait for it.".into()));
@@ -131,9 +163,9 @@ impl World {
         }
     }
 
-    /// A step, or what walking into something does. `careful` is a step
-    /// back with the guard up.
-    fn player_step(&mut self, dir: Dir8, careful: bool, events: &mut Vec<Event>) -> u32 {
+    /// A step, or what walking into something does.
+    fn player_step(&mut self, dir: Dir8, gait: Gait, events: &mut Vec<Event>) -> u32 {
+        let careful = gait == Gait::Back;
         if let Some(right) = dir.faces_right() {
             self.player_mut().facing_right = right;
         }
@@ -214,7 +246,23 @@ impl World {
                 }
             }
         }
-        let step = cost::STEP * self.player().health.move_cost_percent() / 100;
+        let pace = match gait {
+            Gait::Sneak
+                if self.player().character.skill(Skill::Stealth) >= check::SUPPORT_RATING =>
+            {
+                cost::SNEAK_SOFT
+            }
+            Gait::Sneak => cost::SNEAK,
+            _ => cost::STEP,
+        };
+        let step = pace * self.player().health.move_cost_percent() / 100;
+        // Every step is heard, mail most of all.
+        let (sound, loudness) = match gait {
+            Gait::Sneak => (Sound::SneakStep, loud::SNEAK),
+            _ => (Sound::Step, loud::WALK),
+        };
+        let loudness = loudness + self.mail_worn();
+        self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
 
         // Stairs: same x/y, neighbouring level.
         if let Some(change) = self.levels[target.level]
@@ -229,9 +277,11 @@ impl World {
                 if self.actor_at(arrival).is_none() {
                     self.player_mut().pos = arrival;
                     events.push(Event::LevelChanged { down: change > 0 });
+                    self.make_noise(arrival, 0, Sound::Stairs, ActorId::PLAYER, false, events);
                 }
             }
         }
+        self.glance_about(events);
         step
     }
 
@@ -260,18 +310,37 @@ impl World {
                 cost::FREE
             }
             (InteractionTarget::Structure(s), Interaction::Open | Interaction::Close) => {
+                let was = self.structure(s).state;
                 let (new, done) = self.set_open(s, interaction);
                 events.extend(new);
-                if done {
-                    cost::OPEN_CLOSE
-                } else {
-                    cost::FREE
+                if !done {
+                    return cost::FREE;
                 }
+                let st = self.structure(s);
+                let (kind, at, moved) = (st.kind, st.pos, st.state != was);
+                let opened = st.state == OpenState::Open;
+                let sound = match (kind, moved, opened) {
+                    (_, false, _) => Sound::DoorStuck,
+                    (StructureKind::Door, _, true) => Sound::DoorOpen,
+                    (StructureKind::Door, _, false) => Sound::DoorClose,
+                    (StructureKind::Sarcophagus, _, _) => Sound::StoneLid,
+                    (_, _, true) => Sound::LidOpen,
+                    (_, _, false) => Sound::LidClose,
+                };
+                self.make_noise(at, loud::DOOR, sound, ActorId::PLAYER, true, events);
+                // Lifting the lid of a tomb is touching the goods of the dead.
+                if moved && opened && kind != StructureKind::Door {
+                    self.disturb(at, events);
+                }
+                cost::OPEN_CLOSE
             }
+            (InteractionTarget::Structure(s), Interaction::Break) => self.break_open(s, events),
             (InteractionTarget::Item(i), Interaction::Take) => {
+                let at = self.item_pos(i);
                 let (event, done) = self.take(i);
                 events.push(event);
                 if done {
+                    self.handled(at, Sound::ItemTake, events);
                     cost::TAKE
                 } else {
                     cost::FREE
@@ -285,6 +354,8 @@ impl World {
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {
+                    let here = self.player().pos;
+                    self.make_noise(here, 0, Sound::FlameOut, ActorId::PLAYER, false, events);
                     self.items[i.0 as usize].lit = false;
                     events.push(Event::Message(format!(
                         "You put out the {}.",
@@ -306,6 +377,9 @@ impl World {
                     if done {
                         spent += cost::TAKE;
                     }
+                }
+                if spent > 0 {
+                    self.handled(Some(pos), Sound::ItemTake, events);
                 }
                 spent
             }
@@ -364,6 +438,13 @@ impl World {
         );
         self.player_mut().stamina -= 1;
         events.push(Event::Check(result.clone()));
+        let at = self.structure(id).pos;
+        let sound = if result.success {
+            Sound::DoorBurst
+        } else {
+            Sound::DoorStuck
+        };
+        self.make_noise(at, loud::FORCE, sound, ActorId::PLAYER, true, events);
         self.force_outcome(id, &result, events)
     }
 
@@ -437,6 +518,15 @@ impl World {
             .iter()
             .any(|(_, pos)| self.player().pos.is_adjacent(*pos));
         self.items[id.0 as usize].lit = true;
+        let here = self.player().pos;
+        self.make_noise(
+            here,
+            loud::HANDLE,
+            Sound::FlameLit,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
         let fuel = self.item(id).fuel;
         events.push(Event::Message(if from_flame {
             format!("You light the {name} from the flame. It will burn for {fuel} turns.")
@@ -461,6 +551,15 @@ impl World {
             return cost::FREE;
         };
         self.destroy_item(flask);
+        let here = self.player().pos;
+        self.make_noise(
+            here,
+            loud::HANDLE,
+            Sound::LampFill,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
         self.items[id.0 as usize].fuel = kind.burn_turns();
         events.push(Event::Message(format!(
             "You empty a flask of oil into the {}.",
@@ -483,6 +582,34 @@ impl World {
             return cost::FREE;
         }
         let from = self.item(item).location;
+        let from_pos = self.item_pos(item);
+        let spent = self.place_item(item, dest, from, rummage, &name, events);
+        if spent > 0
+            || (dest == ItemDest::Ground && from != ItemLocation::Ground(self.player().pos))
+        {
+            let sound = if dest == ItemDest::Ground {
+                Sound::ItemDrop
+            } else {
+                Sound::ItemTake
+            };
+            // Only what comes out of a tomb's own goods wakes its owner.
+            let tomb = matches!(from, ItemLocation::Container(c)
+                if self.structures.iter().any(|s| s.container == Some(c)));
+            let at = from_pos.filter(|_| tomb || matches!(from, ItemLocation::Ground(_)));
+            self.handled(at, sound, events);
+        }
+        spent
+    }
+
+    fn place_item(
+        &mut self,
+        item: ItemId,
+        dest: ItemDest,
+        from: ItemLocation,
+        rummage: u32,
+        name: &str,
+        events: &mut Vec<Event>,
+    ) -> u32 {
         match dest {
             ItemDest::Container(c, at) => {
                 if !self.storage_in_reach(c) {
@@ -583,46 +710,7 @@ impl World {
         let turns = (self.turn() - before / schedule::TURN) as u32;
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
-    }
-
-    /// Steps to a random free neighbouring cell, or sits still. Creatures
-    /// keep to their own level.
-    pub(crate) fn wander(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
-        const DIRS: [Dir8; 8] = [
-            Dir8::N,
-            Dir8::NE,
-            Dir8::E,
-            Dir8::SE,
-            Dir8::S,
-            Dir8::SW,
-            Dir8::W,
-            Dir8::NW,
-        ];
-        let roll = self.play_rng.below_incl(9) as usize;
-        let Some(dir) = DIRS.get(roll).copied() else {
-            return cost::WAIT;
-        };
-        let (dx, dy) = dir.delta();
-        let from = self.actor(id).pos;
-        let to = from.offset(dx, dy);
-        let stairs = self.levels[to.level]
-            .tile(to.x, to.y)
-            .level_change()
-            .is_some();
-        if stairs || !self.is_passable(to) || self.actor_at(to).is_some() {
-            return cost::WAIT;
-        }
-        let actor = &mut self.actors[id.0 as usize];
-        actor.pos = to;
-        if let Some(right) = dir.faces_right() {
-            actor.facing_right = right;
-        }
-        events.push(Event::ActorMoved {
-            actor: id,
-            from,
-            to,
-        });
-        cost::STEP
+        self.raise_alarm(turns, events);
     }
 }
 
@@ -715,18 +803,17 @@ mod tests {
         let mut w = demo();
         let (_, pos) = rats(&w)[0];
         w.player_mut().pos = pos.offset(-1, 0);
+        assert!(w.spawn_actor(ActorKind::RatPack, pos).is_none());
         // Walking into a creature strikes at it and takes a turn.
         let events = w.perform(Action::Move(Dir8::E));
         assert!(matches!(events[0], Event::Attack(_)));
         assert_eq!(w.time(), TURN);
         assert_eq!(w.player().pos, pos.offset(-1, 0));
-        let (_, pos) = rats(&w)[0];
-        assert!(w.spawn_actor(ActorKind::RatPack, pos).is_none());
 
         for _ in 0..200 {
             w.perform(Action::Wait);
             let mut seen = std::collections::HashSet::new();
-            for (_, a) in w.actors() {
+            for (_, a) in w.actors().filter(|(_, a)| a.alive) {
                 assert!(seen.insert(a.pos), "two actors at {:?}", a.pos);
             }
         }
@@ -869,10 +956,12 @@ mod tests {
             .find(|&y| w.levels[1].tile(8, y) == Tile::Doorway)
             .unwrap();
         let door = w.levels[1].cell(8, y).unwrap().structures[0];
-        // These are about the door, not about what waits behind it.
+        // These are about the door, not about what waits behind it or
+        // what the noise brings.
         for actor in w.actors.iter_mut().skip(1) {
             actor.alive = false;
         }
+        w.no_wandering = true;
         w.player_mut().pos = GridPos::new(1, 9, y);
         w.refresh_sight();
         (door, GridPos::new(1, 8, y))

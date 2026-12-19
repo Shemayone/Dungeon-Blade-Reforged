@@ -2,23 +2,25 @@
 
 use crate::action::Action;
 use crate::actor::{Actor, ActorId, ActorKind};
+use crate::ai::{Heard, Mind, State};
 use crate::background::{Background, KitPlace, COMMON_KIT};
 use crate::check::{self, CheckResult, Difficulty, Modifier};
+use crate::combat::AttackRoll;
 use crate::container::{Container, ContainerId};
 use crate::entity::Quality;
-use crate::fight::{Blow, DeathReport, Pending};
-use crate::combat::AttackRoll;
-use crate::wound::Location;
 use crate::entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
     StructureKind, Stuck,
 };
+use crate::fight::{Blow, DeathReport, Pending};
 use crate::gen;
 use crate::geom::{Dir8, GridPos};
 use crate::light::Sight;
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
+use crate::noise::Sound;
 use crate::rng::Rng;
 use crate::rules::{Character, Skill};
+use crate::wound::Location;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveOutcome {
@@ -56,6 +58,8 @@ pub enum Interaction {
     Attack(Blow),
     /// Might against Might to push a creature back or tear free of it.
     Shove,
+    /// Smash a chest open with something heavy.
+    Break,
 }
 
 impl Interaction {
@@ -77,6 +81,7 @@ impl Interaction {
             Self::Attack(Blow::Aimed(Location::Legs)) => "Aim for the legs",
             Self::Attack(Blow::Shot) => "Shoot",
             Self::Shove => "Shove",
+            Self::Break => "Break open",
         }
     }
 }
@@ -109,6 +114,17 @@ pub enum Event {
     ActorDied(ActorId),
     /// The looter is dead, and of what. The expedition is over.
     Died(String),
+    /// A sound the looter made or saw made, for the front end to play.
+    Sound {
+        sound: Sound,
+        at: GridPos,
+    },
+    /// A sound that reached the looter from out of sight.
+    Heard(Heard),
+    /// A creature has seen the looter and is coming.
+    Spotted(ActorId),
+    /// A hunter has given up.
+    Lost(ActorId),
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +148,23 @@ pub struct World {
     pub(crate) over: Option<DeathReport>,
     /// What last hurt the looter, for the death report.
     pub(crate) last_harm: String,
+    /// The looter's last action was a quiet one: a sneaking step, or
+    /// keeping still.
+    pub(crate) quiet: bool,
+    /// The loudest sound the looter made during the current action.
+    pub(crate) loudest: i32,
+    /// Where the looter last made a sound of 5 or more.
+    pub(crate) last_loud: Option<GridPos>,
+    /// Blows have been traded and the fight is not yet over.
+    pub(crate) fight_on: bool,
+    /// Alarm of each level, in hundredths.
+    pub(crate) alarm_x100: Vec<u32>,
+    /// Turns in a row with nothing louder than 3.
+    pub(crate) quiet_turns: u32,
+    /// Turns spent underground since the last wandering check.
+    pub(crate) under_turns: u32,
+    /// Nothing wanders in: for tests that are about something else.
+    pub(crate) no_wandering: bool,
 }
 
 impl World {
@@ -153,6 +186,14 @@ impl World {
             pending: None,
             over: None,
             last_harm: String::new(),
+            quiet: false,
+            loudest: 0,
+            last_loud: None,
+            fight_on: false,
+            alarm_x100: vec![0; 2],
+            quiet_turns: 0,
+            under_turns: 0,
+            no_wandering: false,
         }
     }
 
@@ -187,6 +228,23 @@ impl World {
         background: Option<Background>,
     ) -> Self {
         let mut w = Self::demo_map(seed);
+        w.outfit(name, character, background);
+
+        // The side room of the first barrow has not been opened in an age.
+        if let Some(door) = w
+            .structures
+            .iter_mut()
+            .find(|s| s.kind == StructureKind::Door)
+        {
+            door.stuck = Stuck::Unknown;
+        }
+        w.refresh_sight();
+        w
+    }
+
+    /// Makes the looter who they are and hands them their kit.
+    fn outfit(&mut self, name: &str, character: Character, background: Option<Background>) {
+        let w = self;
         w.player_mut().name = name.to_string();
         w.player_mut().set_character(character);
 
@@ -215,17 +273,6 @@ impl World {
             };
             w.spawn_item_with(*kind, location, quality);
         }
-
-        // The side room of the first barrow has not been opened in an age.
-        if let Some(door) = w
-            .structures
-            .iter_mut()
-            .find(|s| s.kind == StructureKind::Door)
-        {
-            door.stuck = Stuck::Unknown;
-        }
-        w.refresh_sight();
-        w
     }
 
     /// The test field the original set up: grass, four barrows, a chest
@@ -287,9 +334,21 @@ impl World {
                 w.spawn_actor(kind, pos);
             }
         }
-        for (x, y) in [(44, 42), (47, 41), (50, 43)] {
-            w.spawn_actor(ActorKind::BoneWalker, GridPos::new(1, x, y));
+        // In the largest barrow one walks a round of the hall, one stands
+        // guard over the sarcophagus, and one lies where it was laid.
+        let at = |x, y| GridPos::new(1, x, y);
+        if let Some(id) = w.spawn_actor(ActorKind::BoneWalker, at(44, 42)) {
+            let actor = &mut w.actors[id.0 as usize];
+            actor.mind = Mind::new(State::Patrolling, actor.pos);
+            actor.mind.route = vec![at(43, 42), at(51, 42), at(51, 45), at(43, 45)];
+            actor.revealed = true;
         }
+        if let Some(id) = w.spawn_actor(ActorKind::BoneWalker, at(47, 43)) {
+            let actor = &mut w.actors[id.0 as usize];
+            actor.mind = Mind::new(State::Guarding, actor.pos);
+            actor.revealed = true;
+        }
+        w.spawn_actor(ActorKind::BoneWalker, at(50, 43));
         w
     }
 
@@ -299,6 +358,64 @@ impl World {
             && self.levels[pos.level]
                 .cell(pos.x, pos.y)
                 .is_some_and(|c| c.structures.is_empty())
+    }
+
+    /// A world from rows of text, for tests: one underground level with
+    /// `#` wall, `.` floor, `+` a shut door, `C` a chest, `S` a
+    /// sarcophagus, `@` the looter, `b` a bone-walker, `s` a shambler
+    /// and `r` a rat pack. Nothing wanders in.
+    #[cfg(test)]
+    pub(crate) fn from_rows(rows: &[&str], background: Background, seed: u64) -> Self {
+        use crate::tile::{Tile, WallPiece};
+        let mut w = Self::empty(seed);
+        w.no_wandering = true;
+        let mut start = GridPos::new(1, 1, 1);
+        let mut actors = Vec::new();
+        for (y, row) in rows.iter().enumerate() {
+            for (x, c) in row.chars().enumerate() {
+                let (x, y) = (x as i32, y as i32);
+                let pos = GridPos::new(1, x, y);
+                let tile = match c {
+                    '#' => Tile::Wall(WallPiece::Horizontal(0)),
+                    ' ' => Tile::Void,
+                    '+' => Tile::Doorway,
+                    _ => Tile::StoneFloor { variant: 0 },
+                };
+                w.levels[1].set_tile(x, y, tile);
+                match c {
+                    '+' => {
+                        w.spawn_structure(StructureKind::Door, pos);
+                    }
+                    'C' => {
+                        w.spawn_structure(StructureKind::Chest, pos);
+                    }
+                    'S' => {
+                        w.spawn_structure(StructureKind::Sarcophagus, pos);
+                    }
+                    '@' => start = pos,
+                    'b' => actors.push((ActorKind::BoneWalker, pos)),
+                    's' => actors.push((ActorKind::Shambler, pos)),
+                    'r' => actors.push((ActorKind::RatPack, pos)),
+                    _ => {}
+                }
+            }
+        }
+        w.player_mut().pos = start;
+        w.outfit("Tester", background.character(), Some(background));
+        for (kind, pos) in actors {
+            w.spawn_actor(kind, pos);
+        }
+        w.refresh_sight();
+        w
+    }
+
+    /// The first living creature of a kind, for tests.
+    #[cfg(test)]
+    pub(crate) fn find(&self, kind: ActorKind) -> ActorId {
+        self.actors()
+            .find(|(_, a)| a.alive && a.kind == kind)
+            .map(|(id, _)| id)
+            .expect("the map has one")
     }
 
     // ---- lookups -------------------------------------------------------
@@ -391,6 +508,7 @@ impl World {
             pos,
             container,
             stuck: Stuck::No,
+            broken: false,
         });
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.push(id);
@@ -537,6 +655,9 @@ impl World {
                     },
                 ));
             }
+            if near && st.kind == StructureKind::Chest && st.state == OpenState::Closed {
+                out.push((target, Interaction::Break));
+            }
             out.push((target, Interaction::Examine));
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
@@ -600,6 +721,14 @@ impl World {
             );
         }
         let name = st.kind.name();
+        if action == Interaction::Close && st.broken {
+            return (
+                vec![Event::Message(format!(
+                    "The {name} is in pieces. It will not shut again."
+                ))],
+                false,
+            );
+        }
         if action == Interaction::Open && st.stuck != Stuck::No {
             // Trying it is how the looter finds out.
             st.stuck = Stuck::Known;
@@ -787,6 +916,27 @@ impl World {
             modifiers.push(Modifier::new("wounds", -hurt));
         }
         modifiers
+    }
+
+    /// Where an item is in the world: on the ground, with the looter, or
+    /// in something that stands somewhere.
+    pub fn item_pos(&self, id: ItemId) -> Option<GridPos> {
+        match self.item(id).location {
+            ItemLocation::Ground(pos) => Some(pos),
+            ItemLocation::Equipped(_) => Some(self.player().pos),
+            ItemLocation::Container(c) => self.storage_pos(c).or(Some(self.player().pos)),
+            ItemLocation::Gone => None,
+        }
+    }
+
+    /// The alarm of a level: how stirred up it is by the noise made there.
+    pub fn alarm(&self, level: usize) -> f32 {
+        self.alarm_x100.get(level).copied().unwrap_or(0) as f32 / 100.0
+    }
+
+    /// True while the looter's last action was a quiet one.
+    pub fn is_quiet(&self) -> bool {
+        self.quiet
     }
 
     /// How the expedition ended, once the looter is dead.

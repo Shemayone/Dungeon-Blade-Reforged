@@ -2,7 +2,7 @@
 
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
-    GridPos, Interaction, InteractionTarget, Mood, World,
+    GridPos, Interaction, InteractionTarget, Sound, State, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -11,7 +11,8 @@ use godot::classes::{
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
-use crate::art::Art;
+use crate::art::{Art, Pose};
+use crate::audio::{sound_id, Audio};
 use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::paint::{self, TILE};
@@ -47,6 +48,9 @@ pub struct Game {
     target: Option<ActorId>,
     death_panel: Option<Gd<godot::classes::PanelContainer>>,
     death_label: Option<Gd<Label>>,
+    audio: Audio,
+    /// Moves are careful steps while this is on.
+    sneaking: bool,
 }
 
 #[godot_api]
@@ -75,6 +79,8 @@ impl INode2D for Game {
             target: None,
             death_panel: None,
             death_label: None,
+            audio: Audio::default(),
+            sneaking: false,
         }
     }
 
@@ -92,6 +98,10 @@ impl INode2D for Game {
         self.seed = seed;
         self.world = World::new_demo(seed);
         self.art = Art::load();
+        self.audio = Audio::new();
+        for node in self.audio.nodes() {
+            self.base_mut().add_child(&node);
+        }
 
         let mut camera = Camera2D::new_alloc();
         camera.set_position(self.player_pixel_center());
@@ -185,6 +195,7 @@ impl INode2D for Game {
 
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
+        self.audio.tick(delta as f32);
         let mouse = self.base().get_global_mouse_position();
         let cell = (
             (mouse.x / TILE).floor() as i32,
@@ -291,13 +302,49 @@ impl INode2D for Game {
             let at = Vector2::new(x as f32, y as f32) * TILE;
             let frame = (self.anim_time * 4.0) as u32 + id.0;
             let right = actor.facing_right;
-            match actor.kind {
-                ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
-                ActorKind::BoneWalker => {
-                    paint::bone_walker(&mut canvas, at, right, frame, actor.mood == Mood::Dormant)
+            let state = actor.mind.state;
+            let lying = state == State::Dormant;
+            // It strikes when it has the looter in reach, and shifts its
+            // weight the rest of the time.
+            let pose = if lying {
+                Pose::Fallen
+            } else if state == State::Hunting && actor.pos.is_adjacent(p) && frame.is_multiple_of(4) {
+                Pose::Strike
+            } else if frame.is_multiple_of(2) {
+                Pose::Idle
+            } else {
+                Pose::Shift
+            };
+            if !self
+                .art
+                .creature(&mut canvas, actor.kind.name(), pose, at, right)
+            {
+                match actor.kind {
+                    ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
+                    ActorKind::BoneWalker => {
+                        paint::bone_walker(&mut canvas, at, right, frame, lying)
+                    }
+                    ActorKind::Shambler => paint::shambler(&mut canvas, at, right, frame),
+                    ActorKind::Looter => paint::player(&mut canvas, at, right),
                 }
-                ActorKind::Shambler => paint::shambler(&mut canvas, at, right, frame),
-                ActorKind::Looter => paint::player(&mut canvas, at, right),
+            }
+            // What it is about: after the looter, or looking for them.
+            let mark = match state {
+                State::Hunting => Some(("!", Color::from_rgba8(235, 80, 60, 255))),
+                State::Investigating => Some(("?", Color::from_rgba8(240, 210, 90, 255))),
+                State::Fleeing => Some(("~", Color::from_rgba8(150, 200, 235, 255))),
+                _ => None,
+            };
+            if let (Some((text, colour)), Some(font)) = (
+                mark,
+                godot::classes::ThemeDb::singleton().get_fallback_font(),
+            ) {
+                let bob = ((self.anim_time * 5.0).sin() * 1.5) as f32;
+                canvas
+                    .draw_string_ex(&font, at + Vector2::new(13.0, 4.0 + bob), text)
+                    .font_size(10)
+                    .modulate(colour)
+                    .done();
             }
             // What it has taken, as notches out of a bar.
             if let Some(stats) = actor.kind.stats().filter(|_| actor.hits_taken > 0) {
@@ -409,6 +456,7 @@ impl Game {
         self.world = World::new_game(self.seed, name, character, background);
         self.playing = true;
         self.target = None;
+        self.sneaking = false;
         self.messages.clear();
         let target = self.player_pixel_center();
         if let Some(camera) = &mut self.camera {
@@ -474,6 +522,21 @@ impl Game {
     /// Brings labels and the inventory panel in line with the world.
     pub(crate) fn refresh_ui(&mut self) {
         let p = self.world.player().pos;
+        if self.playing {
+            let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
+            self.audio.set_bed(match p.level {
+                0 if night => "amb_surface_night",
+                0 => "amb_surface_day",
+                1 => "amb_crypt",
+                2 => "amb_maze",
+                _ => "amb_deep",
+            });
+        } else {
+            self.audio.set_bed("mus_title");
+        }
+        let burning = self.playing && self.world.carried_light().is_some();
+        let feet = self.player_pixel_center();
+        self.audio.set_torch(burning, feet);
         let place = if p.level == 0 {
             "Surface".to_string()
         } else {
@@ -513,7 +576,7 @@ impl Game {
             fight += "   BLEEDING";
         }
         if let Some(holder) = self.world.held_by() {
-            fight += &format!("   HELD by the {}", self.world.actor(holder).kind.name());
+            fight += &format!("   HELD by the {}", self.world.actor_name(holder));
         }
         if let Some(target) = self.live_target().filter(|_| !player.health.is_down()) {
             let actor = self.world.actor(target);
@@ -530,15 +593,29 @@ impl Game {
             };
             fight += &format!(
                 "   Target: {} ({state}), {} {chance}",
-                actor.kind.name(),
+                self.world.actor_name(target),
                 if blow == Blow::Shot { "shot" } else { "strike" }
             );
+        }
+        if self.sneaking {
+            fight += "   SNEAKING";
+        }
+        if player.dread > 0 {
+            fight += &format!("   Dread {}", player.dread);
+        }
+        if p.level > 0 {
+            // The looter has a feel for the place, not a number.
+            fight += match self.world.alarm(p.level) {
+                a if a < 1.0 => "   The barrow is still",
+                a if a < 4.0 => "   The barrow stirs",
+                _ => "   The barrow is roused",
+            };
         }
         if self.world.can_push() {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nLight: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nSneak: S   Search: E   Listen: Q   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -586,6 +663,8 @@ impl Game {
                 *id != ActorId::PLAYER
                     && a.alive
                     && a.kind.stats().is_some()
+                    // What looks like a heap of bones is not marked.
+                    && (a.revealed || a.kind != ActorKind::BoneWalker)
                     && self.world.is_visible(a.pos)
             })
             .map(|(id, a)| ((a.pos.x - here.x).pow(2) + (a.pos.y - here.y).pow(2), id))
@@ -597,14 +676,17 @@ impl Game {
     /// Tab: the next creature in view, nearest first.
     fn cycle_target(&mut self) {
         let seen = self.creatures_in_view();
-        let next = match self.live_target().and_then(|t| seen.iter().position(|s| *s == t)) {
+        let next = match self
+            .live_target()
+            .and_then(|t| seen.iter().position(|s| *s == t))
+        {
             Some(i) => seen.get((i + 1) % seen.len().max(1)),
             None => seen.first(),
         };
         self.target = next.copied();
         match self.target {
             Some(t) => {
-                let line = format!("You mark the {}.", self.world.actor(t).kind.name());
+                let line = format!("You mark the {}.", self.world.actor_name(t));
                 self.log(&line);
             }
             None => self.log("There is nothing in sight to fight."),
@@ -671,9 +753,13 @@ impl Game {
 
     /// Back to character creation with a fresh field.
     fn begin_again(&mut self) {
-        self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.seed = self
+            .seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.world = World::new_demo(self.seed);
         self.playing = false;
+        self.sneaking = false;
         self.target = None;
         self.messages.clear();
         if let Some(label) = &mut self.log_label {
@@ -704,6 +790,8 @@ impl Game {
         if let Some(dir) = dir {
             self.act(if shift {
                 Action::StepBack(dir)
+            } else if self.sneaking {
+                Action::Sneak(dir)
             } else {
                 Action::Move(dir)
             });
@@ -730,6 +818,17 @@ impl Game {
                 }
                 None => self.log("You have nothing to light."),
             },
+            Key::S => {
+                self.sneaking = !self.sneaking;
+                self.log(if self.sneaking {
+                    "You go carefully now: slower, and far quieter."
+                } else {
+                    "You walk on at your usual pace."
+                });
+                self.refresh_ui();
+            }
+            Key::E => self.act(Action::Search),
+            Key::Q => self.act(Action::Listen),
             Key::TAB => self.cycle_target(),
             Key::F => self.attack(self.plain_blow()),
             Key::H => self.attack(Blow::Heavy),
@@ -753,6 +852,7 @@ impl Game {
     /// Sends one player action to the world and plays back what happened.
     pub(crate) fn act(&mut self, action: Action) {
         let events = self.world.perform(action);
+        let underground = self.world.player().pos.level > 0;
         for event in events {
             match event {
                 Event::Message(text) => self.log(&text),
@@ -790,8 +890,46 @@ impl Game {
                     });
                 }
                 Event::Blocked => {}
-                Event::Check(roll) => self.log(&roll.describe()),
-                Event::Attack(roll) => self.log(&roll.describe()),
+                Event::Check(roll) => {
+                    self.audio.play("dice_roll");
+                    self.audio
+                        .play(match (roll.success, roll.critical, roll.fumble) {
+                            (_, true, _) => "check_critical",
+                            (_, _, true) => "check_fumble",
+                            (true, ..) => "check_success",
+                            (false, ..) => "check_fail",
+                        });
+                    self.log(&roll.describe());
+                }
+                Event::Attack(roll) => {
+                    self.audio.play("dice_roll");
+                    self.log(&roll.describe());
+                }
+                Event::Sound { sound, at } => {
+                    let px = (Vector2::new(at.x as f32, at.y as f32) + Vector2::splat(0.5)) * TILE;
+                    let own_step = at == self.world.player().pos
+                        && matches!(sound, Sound::Step | Sound::SneakStep);
+                    let gain = if sound == Sound::SneakStep { -9.0 } else { 0.0 };
+                    self.audio.play_at(sound_id(sound, underground), px, gain);
+                    if own_step && self.world.mail_worn() > 0 {
+                        self.audio.play_at("mail_jingle", px, gain);
+                    }
+                }
+                Event::Heard(heard) => {
+                    let listener = self.player_pixel_center();
+                    self.audio.play_heard(&heard, listener);
+                    self.log(&heard.describe());
+                }
+                Event::Spotted(_) => {}
+                Event::Lost(actor) => {
+                    if self.world.is_visible(self.world.actor(actor).pos) {
+                        let line = format!(
+                            "The {} has lost you. It turns away.",
+                            self.world.actor_name(actor)
+                        );
+                        self.log(&line);
+                    }
+                }
                 Event::ActorDied(actor) => {
                     if self.target == Some(actor) {
                         self.target = None;
@@ -862,6 +1000,11 @@ impl Game {
                 self.world.structure(s).kind.name(),
                 self.world.force_chance()
             ),
+            InteractionTarget::Structure(s) if action == Interaction::Break => format!(
+                "Break open {} (Might against Standard 10, {}%)",
+                self.world.structure(s).kind.name(),
+                self.world.break_chance()
+            ),
             InteractionTarget::Structure(s) => {
                 format!("{} {}", action.label(), self.world.structure(s).kind.name())
             }
@@ -869,7 +1012,7 @@ impl Game {
                 format!("{} {}", action.label(), self.world.item(i).kind.name())
             }
             InteractionTarget::Actor(a) => {
-                let name = self.world.actor(a).kind.name();
+                let name = self.world.actor_name(a);
                 match action {
                     Interaction::Attack(blow) => format!(
                         "{} ({}%)",

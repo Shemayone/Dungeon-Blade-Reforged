@@ -2,17 +2,19 @@
 //! taking hold, treatment, and death.
 
 use crate::action::cost;
-use crate::actor::{ActorId, ActorKind, Mood};
+use crate::actor::{ActorId, ActorKind};
+use crate::ai::State;
 use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::combat::{self, AttackRoll, Edge, WeaponStats, UNARMED};
 use crate::entity::{Condition, EquipSlot, ItemId, ItemKind, ItemLocation, StructureId};
-use crate::geom::{Dir8, GridPos};
+use crate::geom::GridPos;
 use crate::light::DIM_LIGHT;
+use crate::noise::{loud, Sound};
 use crate::path;
 use crate::rules::{Attribute, Skill};
 use crate::schedule::TURN;
-use crate::wound::{self, Hurt, Location, Severity, Wound};
 use crate::world::{Event, World};
+use crate::wound::{self, Hurt, Location, Severity, Wound};
 
 /// The way a blow is struck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,6 +39,8 @@ pub enum Pending {
         target: ActorId,
         blow: Blow,
         roll: AttackRoll,
+        /// The target had not noticed the looter.
+        unaware: bool,
     },
     Force {
         door: StructureId,
@@ -58,10 +62,6 @@ pub struct DeathReport {
 
 /// Stamina a pushed roll costs.
 pub const PUSH_STAMINA: i32 = 3;
-/// Turns a hunter keeps looking after losing sight of the looter.
-pub const GIVE_UP_TURNS: u64 = 30;
-/// Turns a broken creature runs for.
-pub const FLEE_TURNS: u64 = 10;
 /// Turns to bandage a light wound, treat a serious one, and stop a death.
 pub const BANDAGE_TURNS: u32 = 20;
 pub const TREAT_TURNS: u32 = 60;
@@ -112,7 +112,7 @@ impl World {
             .filter(|(id, a)| {
                 *id != ActorId::PLAYER
                     && a.alive
-                    && a.mood == Mood::Hunting
+                    && a.mind.state == State::Hunting
                     && a.pos.is_adjacent(here)
             })
             .map(|(id, _)| id)
@@ -128,8 +128,7 @@ impl World {
             return (6, vec![Modifier::new("exhausted", 0)]);
         }
         let mut parts = Vec::new();
-        let dodge =
-            ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32;
+        let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32;
         let (weapon_item, weapon) = self.wielded();
         let shield: i32 = [EquipSlot::MainHand, EquipSlot::OffHand]
             .into_iter()
@@ -137,9 +136,8 @@ impl World {
             .map(|i| self.item(i).kind.shield_bonus())
             .sum();
         let can_parry = !dodge_only && (weapon_item.is_some() || shield > 0);
-        let parry = ch.attribute(Attribute::Strength) as i32
-            + ch.skill(Skill::Melee) as i32
-            + weapon.parry;
+        let parry =
+            ch.attribute(Attribute::Strength) as i32 + ch.skill(Skill::Melee) as i32 + weapon.parry;
         if can_parry && parry > dodge {
             parts.push(Modifier::new("parry", parry));
         } else {
@@ -194,8 +192,8 @@ impl World {
         if weapon.to_hit != 0 {
             parts.push(Modifier::new("tool as a weapon", weapon.to_hit));
         }
-        let off_hand_full = self.held(EquipSlot::OffHand).is_some()
-            && self.held(EquipSlot::OffHand) != item;
+        let off_hand_full =
+            self.held(EquipSlot::OffHand).is_some() && self.held(EquipSlot::OffHand) != item;
         if weapon.two_handed && off_hand_full {
             parts.push(Modifier::new("one-handed grip", -2));
         }
@@ -322,8 +320,22 @@ impl World {
         // An exhausted looter can still strike, for nothing.
         self.player_mut().stamina = (have - need).max(0);
 
-        let stats = self.actor(target).kind.stats().expect("creatures have stats");
-        let name = self.actor(target).kind.name();
+        let stats = self
+            .actor(target)
+            .kind
+            .stats()
+            .expect("creatures have stats");
+        let name = self.actor_name(target);
+        // Something that has not noticed the looter has a flat Defence
+        // of 6 and takes the blow a degree harder.
+        let state = self.actor(target).mind.state;
+        let unaware = state.is_unaware() && blow != Blow::Reach;
+        let defence = if unaware { 6 } else { stats.defence };
+        let name = if unaware && self.actor(target).revealed {
+            format!("unsuspecting {name}")
+        } else {
+            name.to_string()
+        };
         let label = match blow {
             Blow::Strike => format!("You strike at the {name}"),
             Blow::Heavy => format!("You swing hard at the {name}"),
@@ -332,8 +344,24 @@ impl World {
             Blow::Reach => format!("Your spear meets the {name}"),
         };
         let parts = self.attack_parts(target, blow);
-        let roll = combat::roll_attack(&mut self.play_rng, label, parts, stats.defence);
+        let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
         events.push(Event::Attack(roll.clone()));
+        let here = self.player().pos;
+        let swing = match blow {
+            Blow::Shot => Sound::BowShot,
+            Blow::Heavy => Sound::SwingHeavy,
+            _ => Sound::Swing,
+        };
+        self.make_noise(here, loud::FIGHT, swing, ActorId::PLAYER, true, events);
+        self.fight_on = true;
+        if unaware {
+            // Whatever it was doing, it knows now. The dormant dead are
+            // never surprised by whoever woke them; the rest lose a turn.
+            self.start_hunting(target, false, events);
+            if state != State::Dormant {
+                self.actors[target.0 as usize].next_time += TURN;
+            }
+        }
 
         if blow == Blow::Heavy {
             // Committed to the swing.
@@ -347,8 +375,10 @@ impl World {
             }
         }
         if roll.hit {
-            self.land_blow(target, blow, &roll, events);
+            self.land_blow(target, blow, &roll, unaware, events);
         } else {
+            let at = self.actor(target).pos;
+            self.make_noise(at, 0, Sound::Miss, ActorId::PLAYER, false, events);
             if roll.fumble {
                 self.player_mut().fumbled = true;
                 events.push(Event::Message(
@@ -365,7 +395,12 @@ impl World {
                     events.push(Event::Message(format!("Your {what} snaps.")));
                 }
             } else if blow != Blow::Reach {
-                self.pending = Some(Pending::Attack { target, blow, roll });
+                self.pending = Some(Pending::Attack {
+                    target,
+                    blow,
+                    roll,
+                    unaware,
+                });
             }
         }
         match blow {
@@ -405,15 +440,40 @@ impl World {
     }
 
     /// Works out the damage of a blow that hit and what it does.
-    fn land_blow(&mut self, target: ActorId, blow: Blow, roll: &AttackRoll, events: &mut Vec<Event>) {
-        let stats = self.actor(target).kind.stats().expect("creatures have stats");
+    fn land_blow(
+        &mut self,
+        target: ActorId,
+        blow: Blow,
+        roll: &AttackRoll,
+        unaware: bool,
+        events: &mut Vec<Event>,
+    ) {
+        let stats = self
+            .actor(target)
+            .kind
+            .stats()
+            .expect("creatures have stats");
         let name = self.actor(target).kind.name();
         let (item, weapon) = self.wielded();
         let strength = self.player().character.attribute(Attribute::Strength) as i32;
-        let mut damage = weapon.damage + strength + 2 * roll.degrees as i32;
+        let degrees = roll.degrees as i32 + unaware as i32;
+        let mut damage = weapon.damage + strength + 2 * degrees;
         if blow == Blow::Heavy {
             damage += 3;
         }
+        // A dagger in the back of something that never saw it coming.
+        let knife =
+            item.is_some_and(|i| matches!(self.item(i).kind, ItemKind::Dagger | ItemKind::Knife));
+        if unaware && knife {
+            damage += 2;
+        }
+        let at = self.actor(target).pos;
+        let thud = match (blow, stats.bone) {
+            (Blow::Shot, _) => Sound::ArrowHit,
+            (_, true) => Sound::HitBone,
+            _ => Sound::HitFlesh,
+        };
+        self.make_noise(at, 0, thud, ActorId::PLAYER, false, events);
         // Blunt weapons ignore a point of armour.
         let armour = (stats.armour - (weapon.edge == Edge::Blunt) as i32).max(0);
         let through = damage - armour;
@@ -460,21 +520,33 @@ impl World {
         if hits == 0 {
             return;
         }
-        let stats = self.actor(target).kind.stats().expect("creatures have stats");
+        let stats = self
+            .actor(target)
+            .kind
+            .stats()
+            .expect("creatures have stats");
         let kind = self.actor(target).kind;
         let name = kind.name();
+        if self.actor(target).mind.state.is_unaware() {
+            self.start_hunting(target, false, events);
+        }
         let actor = &mut self.actors[target.0 as usize];
         actor.hits_taken += hits;
-        if actor.mood == Mood::Dormant || actor.mood == Mood::Wandering {
-            actor.mood = Mood::Hunting;
-            actor.seen_at = self.time;
-        }
         if actor.hits_taken >= stats.hits {
             actor.alive = false;
             actor.grabbing = false;
+            let at = actor.pos;
+            let fall = match kind {
+                ActorKind::BoneWalker => Sound::BoneCollapse,
+                ActorKind::RatPack => Sound::RatSqueak,
+                _ => Sound::BodyFall,
+            };
+            self.make_noise(at, 0, fall, ActorId::PLAYER, false, events);
             events.push(Event::Message(match kind {
                 ActorKind::RatPack => "The last of the rats scatter into the cracks.".into(),
-                ActorKind::BoneWalker => "The bone-walker falls apart in a clatter of bones.".into(),
+                ActorKind::BoneWalker => {
+                    "The bone-walker falls apart in a clatter of bones.".into()
+                }
                 ActorKind::Shambler => "The shambler sags, splits and lies still.".into(),
                 ActorKind::Looter => format!("The {name} falls."),
             }));
@@ -487,14 +559,14 @@ impl World {
         }
     }
 
-    fn morale_check(&mut self, id: ActorId, morale: i32, events: &mut Vec<Event>) {
+    pub(crate) fn morale_check(&mut self, id: ActorId, morale: i32, events: &mut Vec<Event>) {
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
         if roll > morale {
             let seen = self.is_visible(self.actor(id).pos);
-            let until = self.time + FLEE_TURNS * TURN;
+            let now = self.time;
             let actor = &mut self.actors[id.0 as usize];
-            actor.mood = Mood::Fleeing;
-            actor.flee_until = until;
+            actor.mind.state = State::Fleeing;
+            actor.mind.seen_at = now;
             actor.grabbing = false;
             if seen {
                 events.push(Event::Message(format!(
@@ -522,7 +594,11 @@ impl World {
             return fail("You are too spent to shove anything.");
         }
         self.player_mut().stamina -= 2;
-        let stats = self.actor(target).kind.stats().expect("creatures have stats");
+        let stats = self
+            .actor(target)
+            .kind
+            .stats()
+            .expect("creatures have stats");
         let defence = 7 + stats.might;
         let character = self.player().character.clone();
         let mut modifiers = Vec::new();
@@ -621,7 +697,12 @@ impl World {
             "You push the roll for {PUSH_STAMINA} stamina and roll the low die again: a {new}."
         )));
         match pending {
-            Pending::Attack { target, blow, roll } => {
+            Pending::Attack {
+                target,
+                blow,
+                roll,
+                unaware,
+            } => {
                 if !self.actor(target).alive {
                     return cost::FREE;
                 }
@@ -629,7 +710,7 @@ impl World {
                 let roll = combat::resolve_attack(roll.label, roll.parts, roll.defence, dice);
                 events.push(Event::Attack(roll.clone()));
                 if roll.hit {
-                    self.land_blow(target, blow, &roll, events);
+                    self.land_blow(target, blow, &roll, unaware, events);
                 } else if roll.fumble {
                     self.player_mut().fumbled = true;
                     events.push(Event::Message(
@@ -694,167 +775,15 @@ impl World {
         let lit = self.carried_light().is_some()
             || self.ambient_light(to.level) > 0
             || self.sight().brightness(to) > 0;
-        let range = if lit { stats.sight_of_light } else { stats.sight };
+        let range = if lit {
+            stats.sight_of_light
+        } else {
+            stats.sight
+        };
         from.distance(to) as i32 <= range
             && path::line_clear((from.x, from.y), (to.x, to.y), |x, y| {
                 self.blocks_sight(GridPos::new(from.level, x, y))
             })
-    }
-
-    /// One creature decides and acts. Returns the cost of what it did.
-    pub(crate) fn creature_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
-        let kind = self.actor(id).kind;
-        let Some(stats) = kind.stats() else {
-            return cost::WAIT;
-        };
-        let sees = self.creature_sees_player(id);
-        let near = self.actor(id).pos.is_adjacent(self.player().pos);
-        if sees {
-            self.actors[id.0 as usize].seen_at = self.time;
-        }
-        match self.actor(id).mood {
-            Mood::Dormant | Mood::Wandering => {
-                // Rats leave the hale alone and go for the smell of blood.
-                let roused = match kind {
-                    ActorKind::RatPack => {
-                        self.player().health.wound_points() > 0
-                            && self.actor(id).pos.level == self.player().pos.level
-                            && self.actor(id).pos.distance(self.player().pos) <= 6
-                    }
-                    _ => sees,
-                };
-                if roused {
-                    let seen = self.is_visible(self.actor(id).pos);
-                    let delay = (12 - stats.initiative).max(0) as u64 * TURN / 20;
-                    let actor = &mut self.actors[id.0 as usize];
-                    actor.mood = Mood::Hunting;
-                    actor.seen_at = self.time;
-                    actor.next_time += delay;
-                    if seen {
-                        events.push(Event::Message(match kind {
-                            ActorKind::RatPack => {
-                                "The rats have smelled your blood. They come on in a rush.".into()
-                            }
-                            ActorKind::BoneWalker => {
-                                "Bone scrapes on stone. The bone-walker stands.".into()
-                            }
-                            ActorKind::Shambler => {
-                                "Something heavy turns toward you. The shambler is coming.".into()
-                            }
-                            ActorKind::Looter => String::new(),
-                        }));
-                    }
-                    // Rousing takes a moment, no more.
-                    1
-                } else if self.actor(id).mood == Mood::Wandering {
-                    self.wander(id, events)
-                } else {
-                    cost::WAIT
-                }
-            }
-            Mood::Hunting => {
-                if self.time.saturating_sub(self.actor(id).seen_at) > GIVE_UP_TURNS * TURN {
-                    let actor = &mut self.actors[id.0 as usize];
-                    actor.grabbing = false;
-                    actor.mood = if kind == ActorKind::RatPack {
-                        Mood::Wandering
-                    } else {
-                        Mood::Dormant
-                    };
-                    return cost::WAIT;
-                }
-                if near {
-                    // Fire in the hand unnerves vermin.
-                    if let (ActorKind::RatPack, Some(morale), true) =
-                        (kind, stats.morale, self.carried_light().is_some())
-                    {
-                        self.morale_check(id, morale, events);
-                        if self.actor(id).mood == Mood::Fleeing {
-                            return cost::WAIT;
-                        }
-                    }
-                    self.creature_attack(id, false, events);
-                    cost::STEP
-                } else {
-                    self.actors[id.0 as usize].grabbing = false;
-                    self.step_toward_player(id, events)
-                }
-            }
-            Mood::Fleeing => {
-                if self.time >= self.actor(id).flee_until {
-                    self.actors[id.0 as usize].mood = Mood::Wandering;
-                    return cost::WAIT;
-                }
-                self.step_away_from_player(id, events)
-            }
-        }
-    }
-
-    fn move_creature(&mut self, id: ActorId, to: GridPos, events: &mut Vec<Event>) {
-        let from = self.actor(id).pos;
-        let actor = &mut self.actors[id.0 as usize];
-        actor.pos = to;
-        if to.x != from.x {
-            actor.facing_right = to.x > from.x;
-        }
-        events.push(Event::ActorMoved {
-            actor: id,
-            from,
-            to,
-        });
-    }
-
-    fn creature_can_enter(&self, pos: GridPos) -> bool {
-        self.is_passable(pos)
-            && self.actor_at(pos).is_none()
-            && self.levels[pos.level]
-                .tile(pos.x, pos.y)
-                .level_change()
-                .is_none()
-    }
-
-    fn step_toward_player(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
-        let (from, goal) = (self.actor(id).pos, self.player().pos);
-        if from.level != goal.level {
-            return cost::WAIT;
-        }
-        let step = path::first_step((from.x, from.y), (goal.x, goal.y), 1500, |x, y| {
-            self.creature_can_enter(GridPos::new(from.level, x, y))
-        });
-        let Some((x, y)) = step else {
-            return cost::WAIT;
-        };
-        self.move_creature(id, GridPos::new(from.level, x, y), events);
-        // A levelled spear meets whatever steps up to it.
-        let adjacent = self.actor(id).pos.is_adjacent(self.player().pos);
-        if adjacent && self.player().reach_ready && self.wielded().1.reach {
-            self.player_mut().reach_ready = false;
-            let health = &self.player().health;
-            if !health.is_down() && !health.stabilised {
-                self.player_attack(id, Blow::Reach, events);
-            }
-        }
-        cost::STEP
-    }
-
-    fn step_away_from_player(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
-        let (from, threat) = (self.actor(id).pos, self.player().pos);
-        let far = |p: GridPos| (p.x - threat.x).pow(2) + (p.y - threat.y).pow(2);
-        let best = Dir8::ALL
-            .into_iter()
-            .map(|d| {
-                let (dx, dy) = d.delta();
-                from.offset(dx, dy)
-            })
-            .filter(|p| self.creature_can_enter(*p))
-            .max_by_key(|p| far(*p));
-        match best {
-            Some(to) if far(to) > far(from) => {
-                self.move_creature(id, to, events);
-                cost::STEP
-            }
-            _ => cost::WAIT,
-        }
     }
 
     /// A creature's attack on the looter. A free strike is one made out
@@ -873,6 +802,9 @@ impl World {
             "Something in the dark".to_string()
         };
         self.last_harm = format!("a {name}");
+        self.fight_on = true;
+        let at = self.actor(id).pos;
+        self.make_noise(at, loud::FIGHT, Sound::Swing, id, false, events);
 
         // A shambler that has hold needs no roll.
         if self.actor(id).grabbing {
@@ -941,6 +873,8 @@ impl World {
                 )));
             }
             Hurt::Light => {
+                let here = self.player().pos;
+                self.make_noise(here, 0, Sound::Hurt, ActorId::PLAYER, false, events);
                 events.push(Event::Message(format!(
                     "A blow to the {place} for {through}{stopped}: a light wound. -1 to all checks until it is bandaged."
                 )));
@@ -1054,9 +988,7 @@ impl World {
                 }
             } else if p.health.bleed_clock >= wound::BLEED_WOUND_TURNS {
                 p.health.bleed_clock = 0;
-                events.push(Event::Message(
-                    "Blood loss: a light wound.".into(),
-                ));
+                events.push(Event::Message("Blood loss: a light wound.".into()));
                 self.add_wound(Location::Body, Severity::Light, events);
             }
         }
@@ -1066,7 +998,8 @@ impl World {
                 p.health.pool_lost += 2;
                 p.stamina = p.stamina.min(p.stamina_max());
                 events.push(Event::Message(
-                    "The sickness has you weaker this morning: your stamina pool is 2 smaller.".into(),
+                    "The sickness has you weaker this morning: your stamina pool is 2 smaller."
+                        .into(),
                 ));
             }
         }
@@ -1103,11 +1036,19 @@ impl World {
             let wound = health.wounds[health.worst_untreated()?];
             match wound.severity {
                 // Field surgeon (Healing 4): serious wounds at Standard.
-                Severity::Serious if healing >= 4 => {
-                    ("Treat a serious wound", Difficulty::Standard, TREAT_TURNS, 2)
-                }
+                Severity::Serious if healing >= 4 => (
+                    "Treat a serious wound",
+                    Difficulty::Standard,
+                    TREAT_TURNS,
+                    2,
+                ),
                 Severity::Serious => ("Treat a serious wound", Difficulty::Hard, TREAT_TURNS, 2),
-                Severity::Light => ("Bandage a light wound", Difficulty::Standard, BANDAGE_TURNS, 1),
+                Severity::Light => (
+                    "Bandage a light wound",
+                    Difficulty::Standard,
+                    BANDAGE_TURNS,
+                    1,
+                ),
             }
         };
         let hurt = health.penalty();
@@ -1120,13 +1061,13 @@ impl World {
     /// Works on the worst wound with Healing.
     pub(crate) fn player_treat(&mut self, events: &mut Vec<Event>) -> u32 {
         let Some((job, difficulty, modifiers, turns, need)) = self.treatment() else {
-            events.push(Event::Message("You have no wound that needs treating.".into()));
+            events.push(Event::Message(
+                "You have no wound that needs treating.".into(),
+            ));
             return cost::FREE;
         };
         if !self.adjacent_enemies().is_empty() && !self.player().health.is_down() {
-            events.push(Event::Message(
-                "Not with something at your throat.".into(),
-            ));
+            events.push(Event::Message("Not with something at your throat.".into()));
             return cost::FREE;
         }
         let bandages = self.bandages();
@@ -1150,6 +1091,15 @@ impl World {
             modifiers,
         );
         events.push(Event::Check(result.clone()));
+        let here = self.player().pos;
+        self.make_noise(
+            here,
+            loud::HANDLE,
+            Sound::Bandage,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
         let health = &mut self.player_mut().health;
         if health.is_down() {
             if result.success {
@@ -1179,9 +1129,7 @@ impl World {
             )));
         } else if result.fumble {
             let wound = health.wounds[index];
-            events.push(Event::Message(
-                "You make it worse.".into(),
-            ));
+            events.push(Event::Message("You make it worse.".into()));
             match wound.severity {
                 Severity::Light => health.wounds[index].severity = Severity::Serious,
                 Severity::Serious => self.add_wound(wound.location, Severity::Light, events),
@@ -1203,6 +1151,7 @@ mod tests {
     use super::*;
     use crate::action::Action;
     use crate::background::Background;
+    use crate::geom::Dir8;
     use crate::world::{Interaction, InteractionTarget};
 
     const HERE: GridPos = GridPos::new(0, 30, 10);
@@ -1220,8 +1169,17 @@ mod tests {
 
     fn foe(w: &mut World, kind: ActorKind, dx: i32, dy: i32) -> ActorId {
         let id = w.spawn_actor(kind, HERE.offset(dx, dy)).unwrap();
-        w.actors[id.0 as usize].mood = Mood::Hunting;
+        hunt(w, id);
         id
+    }
+
+    fn hunt(w: &mut World, id: ActorId) {
+        let (now, at) = (w.time, w.player().pos);
+        let actor = &mut w.actors[id.0 as usize];
+        actor.mind.state = State::Hunting;
+        actor.mind.seen_at = now;
+        actor.mind.last_known = Some(at);
+        actor.revealed = true;
     }
 
     fn strike(w: &mut World, target: ActorId) -> Vec<Event> {
@@ -1276,8 +1234,16 @@ mod tests {
         // The rules' own example: a gravedigger with a pickaxe, in the open.
         let background = Background::Gravedigger;
         let (one, three) = (wins(background, 1), wins(background, 3));
-        assert!(one >= 120, "{} won {one} of 200 against one", background.name());
-        assert!(three <= 80, "{} won {three} of 200 against three", background.name());
+        assert!(
+            one >= 120,
+            "{} won {one} of 200 against one",
+            background.name()
+        );
+        assert!(
+            three <= 80,
+            "{} won {three} of 200 against three",
+            background.name()
+        );
     }
 
     #[test]
@@ -1307,11 +1273,13 @@ mod tests {
     #[test]
     fn rats_leave_the_hale_alone_and_hunt_the_wounded() {
         let mut w = arena(Background::Thief, 5);
-        let rats = w.spawn_actor(ActorKind::RatPack, HERE.offset(4, 0)).unwrap();
+        let rats = w
+            .spawn_actor(ActorKind::RatPack, HERE.offset(4, 0))
+            .unwrap();
         for _ in 0..20 {
             w.perform(Action::Wait);
         }
-        assert_eq!(w.actor(rats).mood, Mood::Wandering);
+        assert_eq!(w.actor(rats).mind.state, State::Idle);
         w.player_mut().health.wounds.push(Wound {
             location: Location::Legs,
             severity: Severity::Light,
@@ -1319,7 +1287,7 @@ mod tests {
         });
         w.actors[rats.0 as usize].pos = HERE.offset(4, 0);
         w.perform(Action::Wait);
-        assert_eq!(w.actor(rats).mood, Mood::Hunting);
+        assert_eq!(w.actor(rats).mind.state, State::Hunting);
     }
 
     #[test]
@@ -1327,18 +1295,18 @@ mod tests {
         let mut w = arena(Background::Warrior, 9);
         foe(&mut w, ActorKind::BoneWalker, 1, 0);
         let events = w.perform(Action::Move(Dir8::W));
-        let free = events.iter().any(
-            |e| matches!(e, Event::Attack(r) if r.label.contains("as you turn away")),
-        );
+        let free = events
+            .iter()
+            .any(|e| matches!(e, Event::Attack(r) if r.label.contains("as you turn away")));
         assert!(free, "{events:?}");
 
         let mut w = arena(Background::Warrior, 9);
         foe(&mut w, ActorKind::BoneWalker, 1, 0);
         let stamina = w.player().stamina;
         let events = w.perform(Action::StepBack(Dir8::W));
-        assert!(!events.iter().any(
-            |e| matches!(e, Event::Attack(r) if r.label.contains("as you turn away"))
-        ));
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e, Event::Attack(r) if r.label.contains("as you turn away"))));
         assert_eq!(w.player().pos, HERE.offset(-1, 0));
         assert!(w.player().stamina < stamina);
     }
@@ -1407,7 +1375,10 @@ mod tests {
                 })
                 .unwrap();
             let kept = first.dice.0.max(first.dice.1);
-            assert!(again.dice == (1, 1) || again.dice.0 == kept, "{first:?} then {again:?}");
+            assert!(
+                again.dice == (1, 1) || again.dice.0 == kept,
+                "{first:?} then {again:?}"
+            );
             // Only once.
             assert!(!w.can_push());
             pushed += 1;
@@ -1524,7 +1495,10 @@ mod tests {
                 }
             }
         }
-        assert_eq!(died.as_deref(), Some("Bled out after being struck down by a bone-walker"));
+        assert_eq!(
+            died.as_deref(),
+            Some("Bled out after being struck down by a bone-walker")
+        );
         assert_eq!(w.death().unwrap().turn, turns as u64);
         // Nothing more happens to the dead.
         assert!(w.perform(Action::Wait).is_empty());
@@ -1572,7 +1546,12 @@ mod tests {
                 kills[n] += !w.actor(walker).alive as u32;
             }
         }
-        assert!(kills[0] > kills[1] * 2, "mace {} sword {}", kills[0], kills[1]);
+        assert!(
+            kills[0] > kills[1] * 2,
+            "mace {} sword {}",
+            kills[0],
+            kills[1]
+        );
     }
 
     #[test]
@@ -1610,8 +1589,10 @@ mod tests {
                 w.items[lamp.0 as usize].lit = true;
                 w.refresh_sight();
                 for (dx, dy) in [(2, 0), (3, 0), (4, 0)] {
-                    let id = w.spawn_actor(ActorKind::BoneWalker, at.offset(dx, dy)).unwrap();
-                    w.actors[id.0 as usize].mood = Mood::Hunting;
+                    let id = w
+                        .spawn_actor(ActorKind::BoneWalker, at.offset(dx, dy))
+                        .unwrap();
+                    hunt(&mut w, id);
                 }
                 fight(&mut w)
             })

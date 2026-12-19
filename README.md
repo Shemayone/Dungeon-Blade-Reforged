@@ -57,7 +57,19 @@ Milestone 4, combat and first enemies:
 
 ![A fight](docs/m04-fight.png)
 
-Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art` and drawn by `rust/dungeon_godot/src/art.rs`. Things that have no sprite yet (most of the new items) fall back to simple shapes from `paint.rs`.
+Milestone 5, noise and behaviour:
+
+- Every act has a loudness (`noise.rs`): a careful step 1, a walk 2, a fight or a forced door 6, a broken chest 7. Sound loses a point a tile, three more through a shut door, six through a wall, and reaches whoever is left within hearing
+- Creatures have states of mind (`ai.rs`): dormant, idle, patrolling, guarding, investigating, hunting, fleeing, returning. They come to look at a noise, linger, and go home; they hunt on sight, call the others, open doors that are not stuck, and give up when the trail is cold. A mark over each shows whether it is looking or hunting
+- Sneaking costs time and buys quiet: Stealth against a creature's alertness, worse with a light or in mail, better in the dark. Strike one that has not noticed you and it defends at 6, with the knife and dagger at their best
+- The dormant dead look like heaps of bones until something shows otherwise, and stand when the goods of their tomb are touched
+- Searching and listening (`explore.rs`): a glance takes in a room for free, a search takes five turns, and listening names what moves out of sight, with its direction and distance. A chest can be broken open with an axe or a mace, loudly
+- The barrow answers noise (`wander.rs`): alarm rises with the loudest sound each turn and settles in quiet, and a check every fifty turns underground may bring something wandering in, or only a sign of it, from `data/text/signs.ron`
+- Sound and art are wired in: the 96 synthesized sounds in `godot/audio` play where they happen (`audio.rs`), with an ambient bed for each place, and creatures and items use the generated sprite set in `godot/art`
+
+![A forced door is heard](docs/m05-forced-door-is-heard.png)
+
+Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
 
@@ -86,7 +98,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, or `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -103,6 +115,9 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | P | Push the last failed roll |
 | T | Treat the worst wound |
 | Numpad 5, period | Wait one turn |
+| S | Sneak: moves become careful steps, slower and quieter |
+| E | Search around you (5 turns) |
+| Q | Stand and listen (3 turns) |
 | L | Light a torch or lamp, or put it out |
 | Left click | Open/close or examine what is under the cursor; strike a creature |
 | Right click | Menu of everything you can do there |
@@ -112,7 +127,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies. Next: 5, noise and behaviour.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour. Next: 6, tools and obstacles.
 
 ## License
 

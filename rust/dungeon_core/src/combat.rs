@@ -254,12 +254,7 @@ pub fn resolve_attack(
     }
 }
 
-pub fn roll_attack(
-    rng: &mut Rng,
-    label: String,
-    parts: Vec<Modifier>,
-    defence: i32,
-) -> AttackRoll {
+pub fn roll_attack(rng: &mut Rng, label: String, parts: Vec<Modifier>, defence: i32) -> AttackRoll {
     let dice = (rng.range(1, 6) as u8, rng.range(1, 6) as u8);
     resolve_attack(label, parts, defence, dice)
 }
@@ -269,7 +264,14 @@ pub fn hit_chance(bonus: i32, defence: i32) -> u32 {
     let mut hits = 0;
     for a in 1..=6u8 {
         for b in 1..=6u8 {
-            if resolve_attack(String::new(), vec![Modifier::new("", bonus)], defence, (a, b)).hit {
+            if resolve_attack(
+                String::new(),
+                vec![Modifier::new("", bonus)],
+                defence,
+                (a, b),
+            )
+            .hit
+            {
                 hits += 1;
             }
         }
@@ -347,7 +349,13 @@ mod tests {
         assert_eq!(rat.morale, Some(6));
         let bones = ActorKind::BoneWalker.stats().unwrap();
         assert_eq!(
-            (bones.attack, bones.defence, bones.damage, bones.threshold, bones.hits),
+            (
+                bones.attack,
+                bones.defence,
+                bones.damage,
+                bones.threshold,
+                bones.hits
+            ),
             (4, 9, 4, 5, 3)
         );
         assert!(bones.bone && bones.morale.is_none());
@@ -377,7 +385,12 @@ mod tests {
             Modifier::new("Melee", 1),
             Modifier::new("tool as a weapon", -1),
         ];
-        let roll = resolve_attack("You strike at the bone-walker".into(), parts.clone(), 9, (5, 2));
+        let roll = resolve_attack(
+            "You strike at the bone-walker".into(),
+            parts.clone(),
+            9,
+            (5, 2),
+        );
         assert!(roll.hit);
         assert_eq!((roll.total, roll.degrees), (10, 0));
         assert_eq!(

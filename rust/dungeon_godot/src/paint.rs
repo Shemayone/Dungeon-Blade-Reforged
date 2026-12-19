@@ -408,7 +408,11 @@ pub fn rat_pack(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: 
     // Two smaller rats behind, drawn as low shapes, and one in front.
     for (dx, dy, n) in [(-0.18, -0.34, 1u32), (0.2, -0.22, 2)] {
         let o = at + Vector2::new(dx, dy) * s;
-        let up = if (frame + n).is_multiple_of(2) { 0.0 } else { 0.03 };
+        let up = if (frame + n).is_multiple_of(2) {
+            0.0
+        } else {
+            0.03
+        };
         c.draw_rect(part(o, s, 0.3, 0.62 - up, 0.34, 0.18), rgb(86, 76, 70));
         let head = if facing_right { 0.6 } else { 0.22 };
         c.draw_rect(part(o, s, head, 0.64 - up, 0.14, 0.13), rgb(96, 84, 78));
