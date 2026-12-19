@@ -74,7 +74,9 @@ pub struct CheckResult {
     pub dice: (u8, u8),
     pub modifiers: Vec<Modifier>,
     pub total: i32,
-    pub difficulty: Difficulty,
+    /// The named difficulty, or `None` when the target comes from an
+    /// opponent.
+    pub difficulty: Option<Difficulty>,
     pub target: i32,
     pub success: bool,
     /// Double sixes: succeeds whatever the target.
@@ -131,13 +133,46 @@ pub fn resolve(
     dice: (u8, u8),
 ) -> CheckResult {
     modifiers.extend(standing_modifiers(character, skill));
+    resolve_against(
+        character,
+        skill,
+        difficulty.target(),
+        Some(difficulty),
+        modifiers,
+        dice,
+    )
+}
+
+/// Rolls a check against a target an opponent sets, such as Might against
+/// Might. Supporting skills are added here.
+pub fn check_against(
+    rng: &mut Rng,
+    character: &Character,
+    skill: Skill,
+    target: i32,
+    mut modifiers: Vec<Modifier>,
+) -> CheckResult {
+    let dice = (rng.range(1, 6) as u8, rng.range(1, 6) as u8);
+    modifiers.extend(standing_modifiers(character, skill));
+    resolve_against(character, skill, target, None, modifiers, dice)
+}
+
+/// A check against a plain target with the dice and the full list of
+/// modifiers given. Nothing is added: this is what a pushed roll replays.
+pub fn resolve_against(
+    character: &Character,
+    skill: Skill,
+    target: i32,
+    difficulty: Option<Difficulty>,
+    modifiers: Vec<Modifier>,
+    dice: (u8, u8),
+) -> CheckResult {
     let attribute = skill.attribute();
     let attribute_rating = character.attribute(attribute);
     let skill_rating = character.skill(skill);
     let bonus = attribute_rating as i32
         + skill_rating as i32
         + modifiers.iter().map(|m| m.value).sum::<i32>();
-    let target = difficulty.target();
     let (success, critical, fumble, degrees) = outcome(dice, bonus, target);
     CheckResult {
         skill,
@@ -198,12 +233,10 @@ impl CheckResult {
         for m in &self.modifiers {
             line += &format!(" + {} {:+}", m.label, m.value);
         }
-        line += &format!(
-            " = {} against {} {}. ",
-            self.total,
-            self.difficulty.name(),
-            self.target
-        );
+        line += &match self.difficulty {
+            Some(d) => format!(" = {} against {} {}. ", self.total, d.name(), self.target),
+            None => format!(" = {} against {}. ", self.total, self.target),
+        };
         line += match (self.critical, self.fumble, self.success) {
             (true, _, _) => "Double sixes: a critical success.",
             (_, true, _) => "Double ones: a fumble.",

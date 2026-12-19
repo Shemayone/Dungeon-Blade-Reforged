@@ -36,6 +36,9 @@ pub const COMMON_KIT: &[(ItemKind, KitPlace)] = &[
     (I::Sandals, Worn(EquipSlot::Feet)),
     (I::Torch, Pack),
     (I::Torch, Pack),
+    (I::Bandage, Pack),
+    (I::Bandage, Pack),
+    (I::Bandage, Pack),
 ];
 
 impl Background {
@@ -185,6 +188,7 @@ impl Background {
             Self::Ranger => &[
                 (I::Bow, MAIN),
                 (I::LeatherCoat, Worn(EquipSlot::Body)),
+                (I::Arrows, Pack),
                 (I::Handaxe, Pack),
             ],
             Self::Warrior => &[

@@ -46,6 +46,17 @@ Milestone 3, checks and character creation:
 - Stamina that is spent and comes back with rest
 - The first real check: a stuck door is forced with Might against Standard, five turns and a point of stamina a try, with a crowbar or at -4 bare-handed. Walking into a door tries it
 
+Milestone 4, combat and first enemies:
+
+- Attacks (`combat.rs`, `fight.rs`): 2d6 plus attribute plus skill against Defence, which is 6 plus the better of dodge and parry, a shield, guarding, and less for each extra enemy, for wounds and for darkness. Every roll is printed in full
+- Weapons with damage, speed, edge (edged, pointed, blunt), reach and two hands; armour that stops damage by location; metal and condition count
+- Wounds (`wound.rs`): damage against the wound threshold gives a graze, a light, a serious or a mortal wound to head, body or legs, each with its own effect. Bleeding, dying over five turns per point of Brawn, bandages and treatment with Healing, and a rat bite that can carry sickness
+- Strike, heavy blow, aimed blow, shot, shove, guard, step back, and pushing a failed roll for 3 stamina. Turning your back on an enemy gives it a free strike; a spear meets whatever steps up to it
+- Three creatures with their own ways: rat packs that leave the hale alone and follow blood, bone-walkers that lie dormant and shrug off blades, shamblers that take hold and crush. They find their way to you (`path.rs`), give up, or break and run
+- Death ends the expedition: the screen says what killed the looter and what they carried, and a new one begins
+
+![A fight](docs/m04-fight.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art` and drawn by `rust/dungeon_godot/src/art.rs`. Things that have no sprite yet (most of the new items) fall back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -75,7 +86,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -83,10 +94,17 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 | Input | Action |
 | --- | --- |
-| Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move |
+| Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move; into a creature, strike it |
+| Shift + move | Step back from an enemy without giving it a free strike |
+| Tab | Mark the next creature in view |
+| F | Strike the marked creature, or shoot it with a bow in hand |
+| H | Heavy blow |
+| G | Guard for a turn |
+| P | Push the last failed roll |
+| T | Treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | L | Light a torch or lamp, or put it out |
-| Left click | Open/close or examine what is under the cursor |
+| Left click | Open/close or examine what is under the cursor; strike a creature |
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
 | I | Inventory (drag items between slots, bag, chest; drop outside the window to put on the ground) |
@@ -94,7 +112,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation. Next: 4, combat and first enemies.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies. Next: 5, noise and behaviour.
 
 ## License
 

@@ -205,6 +205,8 @@ items! {
     OilFlask: "oil flask", Tool, 1 x 1, NONE;
     Crowbar: "crowbar", Tool, 1 x 3, HANDS;
     Rope: "rope", Tool, 1 x 2, NONE;
+    Bandage: "bandage", Tool, 1 x 1, NONE;
+    Arrows: "arrows", Tool, 1 x 2, NONE;
     // Wearables
     ChainmailCoat: "chainmail coat", Wearable, 2 x 3, &[EquipSlot::Body];
     ChainmailCoif: "chainmail coif", Wearable, 2 x 2, &[EquipSlot::Head];
@@ -254,6 +256,14 @@ impl ItemKind {
         match self {
             Self::Bag => Some((6, 5)),
             _ => None,
+        }
+    }
+
+    /// How many come in a fresh bundle; 1 for single things.
+    pub fn bundle(self) -> u32 {
+        match self {
+            Self::Arrows => 20,
+            _ => 1,
         }
     }
 
@@ -307,12 +317,14 @@ impl Material {
         }
     }
 
-    /// Bonus the metal gives. The sheet only rates the two best metals.
+    /// What the metal adds, as the metal table has it.
     pub fn modifier(self) -> i32 {
         match self {
+            Self::Copper => -1,
+            Self::Bronze | Self::Iron => 0,
+            Self::Steel => 1,
             Self::NordicSteel => 2,
             Self::MagicalAlloy => 3,
-            _ => 0,
         }
     }
 }
@@ -363,9 +375,15 @@ impl Quality {
         condition: Condition::Average,
     };
 
-    /// Combined bonus or penalty from metal and wear.
+    /// Combined bonus or penalty from metal and wear, never better than
+    /// +4 or worse than -3.
     pub fn modifier(self) -> i32 {
-        self.material.modifier() + self.condition.modifier()
+        (self.material.modifier() + self.condition.modifier()).clamp(-3, 4)
+    }
+
+    /// What quality adds to the damage a piece of armour stops: half.
+    pub fn armour_modifier(self) -> i32 {
+        self.modifier() / 2
     }
 }
 
@@ -391,11 +409,16 @@ pub struct Item {
     pub lit: bool,
     /// Turns of burning left (light sources only).
     pub fuel: u32,
+    /// How many there are, for things carried in bundles.
+    pub count: u32,
 }
 
 impl Item {
     /// Name as shown to the player, e.g. "rusted bronze sword".
     pub fn display_name(&self) -> String {
+        if self.kind.bundle() > 1 {
+            return format!("{} ({})", self.kind.name(), self.count);
+        }
         match self.quality {
             Some(q) if q.condition == Condition::Average => {
                 format!("{} {}", q.material.name(), self.kind.name())
