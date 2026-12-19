@@ -214,6 +214,10 @@ impl World {
         if hurt > 0 {
             parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
+        // A lord met with the thing it cannot bear.
+        if let Some(bane) = self.bane_in_hand(target) {
+            parts.push(Modifier::new(bane, 3));
+        }
         let there = self.actor(target).pos;
         let light = self.sight().brightness(there);
         if blow == Blow::Shot {
@@ -515,6 +519,10 @@ impl World {
         if alight {
             through *= 2;
         }
+        let bane = self.bane_in_hand(target);
+        if bane.is_some() {
+            through *= 2;
+        }
         let dealt = if stats.traits.spirit && alloy {
             through
         } else if stats.traits.spirit && burning {
@@ -536,6 +544,8 @@ impl World {
             line += " (halved: fire is half a weapon against a spirit)";
         } else if stats.traits.spirit {
             line += " (it passes through: plain steel does nothing to a spirit)";
+        } else if let Some(bane) = bane {
+            line += &format!(" (doubled: {bane})");
         } else if alight {
             line += " (doubled: it burns like tinder)";
         } else if turned {
@@ -566,6 +576,9 @@ impl World {
             }
         };
         events.push(Event::Message(line));
+        if bane.is_some() {
+            self.bane_shown(target, events);
+        }
         self.hurt_creature(target, hits, events);
     }
 
@@ -606,6 +619,7 @@ impl World {
             }));
             events.push(Event::ActorDied(target));
             self.guardian_falls(target, events);
+            self.lord_falls(target, events);
             if !self.gang_drops(target, at) {
                 self.leave_remains(at, kind);
             }

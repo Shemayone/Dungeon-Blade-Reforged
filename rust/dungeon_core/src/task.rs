@@ -38,6 +38,8 @@ pub enum Job {
     Rest,
     /// Knock out the post that holds a bad roof up.
     BreakProp,
+    /// Heave a fallen slab up out of a doorway and wedge it.
+    LiftSlab,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -61,6 +63,7 @@ impl Job {
             Self::DigOut => "Dig out",
             Self::Rest => "Rest",
             Self::BreakProp => "Knock out",
+            Self::LiftSlab => "Heave up",
         }
     }
 
@@ -76,6 +79,7 @@ impl Job {
             Self::DigOut => "digging",
             Self::Rest => "resting",
             Self::BreakProp => "knocking out the prop",
+            Self::LiftSlab => "heaving at the slab",
         }
     }
 
@@ -99,6 +103,7 @@ impl Job {
             Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
             Self::Rest => row(0, Skill::Stamina, Difficulty::Easy, 0),
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
+            Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
         }
     }
 }
@@ -113,6 +118,7 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::Rubble => &[Job::ClearRubble],
         StructureKind::BuriedEntrance => &[Job::DigOut],
         StructureKind::CeilingProp => &[Job::BreakProp],
+        StructureKind::Slab => &[Job::LiftSlab],
         _ => &[],
     }
 }
@@ -295,12 +301,14 @@ impl World {
         match job {
             Job::PryLid => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
                 .unwrap_or(bare(din::CROWBAR))),
-            Job::LiftGate => Ok(
-                with(ItemKind::Crowbar, 2, din::GATE, Sound::GateLift).unwrap_or(Kit {
-                    sound: Sound::GateLift,
-                    ..bare(din::GATE)
-                }),
-            ),
+            Job::LiftGate | Job::LiftSlab => {
+                Ok(
+                    with(ItemKind::Crowbar, 2, din::GATE, Sound::GateLift).unwrap_or(Kit {
+                        sound: Sound::GateLift,
+                        ..bare(din::GATE)
+                    }),
+                )
+            }
             Job::BreakCapstone | Job::BreakWall => pickaxe()
                 .or_else(improvised)
                 .ok_or_else(|| "That is work for a pickaxe.".to_string()),
@@ -718,6 +726,11 @@ impl World {
                 Sound::StoneLid,
                 din::CROWBAR,
                 "The capstone tips out of its seat and slides aside.",
+            ),
+            Job::LiftSlab => (
+                Sound::StoneLid,
+                din::GATE,
+                "The slab comes up a hand at a time, and you wedge it in its slot with broken stone. The doorway is open.",
             ),
             Job::BreakWall => (
                 Sound::WallBreak,

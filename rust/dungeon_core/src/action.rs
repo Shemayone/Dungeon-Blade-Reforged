@@ -195,6 +195,7 @@ impl World {
         self.refresh_sight();
         self.hire_settle(&mut events);
         self.deep_settle(&mut events);
+        self.lord_settle(&mut events);
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
         events
@@ -495,9 +496,11 @@ impl World {
                 }
             }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
-                events.push(Event::Message(
-                    self.structure(s).kind.description().to_string(),
-                ));
+                if !self.read_testament(s, events) {
+                    events.push(Event::Message(
+                        self.structure(s).kind.description().to_string(),
+                    ));
+                }
                 cost::FREE
             }
             (InteractionTarget::Item(i), Interaction::Examine) => {
@@ -509,6 +512,7 @@ impl World {
             }
             (InteractionTarget::Actor(a), Interaction::Examine) => {
                 events.push(Event::Message(self.actor(a).kind.description().to_string()));
+                events.extend(self.lord_known(a).map(Event::Message));
                 cost::FREE
             }
             (InteractionTarget::Structure(s), Interaction::Open)
@@ -609,6 +613,7 @@ impl World {
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
             (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
             (InteractionTarget::Actor(a), Interaction::Question) => self.question(a, events),
+            (InteractionTarget::Actor(a), Interaction::SpeakName) => self.speak_name(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {

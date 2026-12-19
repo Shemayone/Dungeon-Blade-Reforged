@@ -77,6 +77,8 @@ pub enum StructureKind {
     /// A timber post holding up a bad roof. Knock it out and the roof
     /// comes down.
     CeilingProp,
+    /// The stone that drops in the doorway of a lord's hall.
+    Slab,
 }
 
 /// Small things that dress a chamber.
@@ -142,6 +144,7 @@ impl StructureKind {
             Self::Scenery(Scenery::Reeds) => "reeds",
             Self::MarkerStones => "marker stones",
             Self::CeilingProp => "ceiling prop",
+            Self::Slab => "stone slab",
         }
     }
 
@@ -185,6 +188,7 @@ impl StructureKind {
             Self::Scenery(Scenery::Bush) => "Blackthorn, all spikes. Go round.",
             Self::Scenery(Scenery::DeadTree) => "A tree the marsh killed and left standing.",
             Self::Scenery(Scenery::Reeds) => "Reeds, head high. The ground under them is not ground.",
+            Self::Slab => "A slab of dressed stone as thick as your arm is long, dropped from a slot in the lintel. It fills the doorway from side to side.",
             Self::CeilingProp => "A black timber post wedged under a cracked lintel by whoever dug here last. The roof above it is held up by this and by nothing else.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
@@ -313,6 +317,7 @@ impl Structure {
             | StructureKind::BrickedWall
             | StructureKind::Rubble
             | StructureKind::SecretDoor
+            | StructureKind::Slab
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             StructureKind::MarkerStones => true,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
@@ -352,6 +357,7 @@ impl Structure {
                 | StructureKind::Rubble
                 | StructureKind::Portcullis
                 | StructureKind::CeilingProp
+                | StructureKind::Slab
         )
     }
 

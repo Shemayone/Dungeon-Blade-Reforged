@@ -397,7 +397,7 @@ impl Art {
                     StructureKind::Throne => staged("structures/throne", 0),
                     StructureKind::Flagstone => staged("structures/flagstone", opened as u32),
                     // Drawn by hand: a post under a cracked lintel.
-                    StructureKind::CeilingProp => return false,
+                    StructureKind::CeilingProp | StructureKind::Slab => return false,
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.

@@ -917,6 +917,38 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// How the nearest barrow lord stands. For the test scripts.
+    #[func]
+    fn lord_line(&self) -> GString {
+        GString::from(self.world.lord_line().as_str())
+    }
+
+    /// Sets the looter down by the testament stone of the nearest lord
+    /// ("stone") and reads it, or just inside its hall ("hall"): for
+    /// the test scripts. False when there is no such place.
+    #[func]
+    fn go_to_lord(&mut self, place: GString) -> bool {
+        let to = match place.to_string().as_str() {
+            "stone" => self.world.lord_stone().map(|(stone, at)| (Some(stone), at)),
+            _ => self.world.lord_threshold().map(|at| (None, at)),
+        };
+        let Some((stone, at)) = to else {
+            return false;
+        };
+        self.world.player_mut().pos = at;
+        self.world.refresh_sight();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        if let Some(stone) = stone {
+            self.perform(InteractionTarget::Structure(stone), Interaction::Examine);
+        }
+        self.refresh_ui();
+        true
+    }
+
     /// Stands a ceiling prop beside the looter and puts a pickaxe in
     /// their pack: for the test scripts. `(-1, -1)` with no room.
     #[func]
@@ -3619,6 +3651,9 @@ impl Game {
                 } else {
                     "Spike the door shut (1 spike)".to_string()
                 }
+            }
+            InteractionTarget::Actor(_) if action == Interaction::SpeakName => {
+                "Speak its true name (Lore against Standard 10; it may be tried again)".to_string()
             }
             InteractionTarget::Actor(_) if action == Interaction::Question => {
                 "Ask what they saw while the thread held them".to_string()

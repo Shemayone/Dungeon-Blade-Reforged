@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -91,6 +91,8 @@ func _ready() -> void:
 		return
 	if scenario == "deep":
 		await _run_deep()
+	if scenario == "lord":
+		await _run_lord()
 	if scenario == "hired":
 		await _run_hired()
 		return
@@ -572,6 +574,8 @@ func _run_field() -> void:
 		return _fail("the field has its mounds: " + field)
 	# A barrow that others have been into stands open.
 	var open_mound: Vector2i = game.mound_near("plundered")
+	# This is not about what lairs there: the shamblers are taken off the field.
+	game.deep_line("shambler", true)
 	if open_mound.x < 0:
 		return _fail("there is a plundered mound")
 	var steps := await _walk_to(open_mound + Vector2i(0, 2), 400)
@@ -723,6 +727,8 @@ func _run_restock() -> void:
 	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
 		return _fail("the trail leads to the barrows")
 	var open_mound: Vector2i = game.mound_near("plundered")
+	# This is not about what lairs there: the shamblers are taken off the field.
+	game.deep_line("shambler", true)
 	await _walk_to(open_mound + Vector2i(0, 2), 400)
 	await _walk_to(open_mound, 6)
 	if not game.state_line().contains(" at 1,"):
@@ -732,7 +738,12 @@ func _run_restock() -> void:
 	var before := _restock_number(game.restock_line(""), "plundered")
 	# Home: the field has its own days while the looter has theirs.
 	game.restock_line("post")
-	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+	# Whatever had hold of the looter below has to lose them first.
+	for i in 12:
+		if game.do_in_reach("Take the trail") and game.silver_line().contains("visit 2 camp true"):
+			break
+		await _key(KEY_KP_5)
+	if not game.silver_line().contains("visit 2 camp true"):
 		return _fail("the trail leads home")
 	line = game.restock_line("")
 	print("home: ", line)
@@ -1104,6 +1115,8 @@ func _run_hired() -> void:
 		return _fail("the torchbearer walks the trail with the looter")
 	# Down into a mound that stands open, with no light of the looter's own.
 	var open_mound: Vector2i = game.mound_near("plundered")
+	# This is not about what lairs there: the shamblers are taken off the field.
+	game.deep_line("shambler", true)
 	await _walk_to(open_mound + Vector2i(0, 2), 400)
 	await _walk_to(open_mound, 6)
 	if not game.state_line().contains(" at 1,"):
@@ -1145,7 +1158,12 @@ func _run_hired() -> void:
 	await _key(KEY_ESCAPE)
 	# Home, and paid off.
 	game.restock_line("post")
-	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+	# Whatever had hold of the looter below has to lose them first.
+	for i in 12:
+		if game.do_in_reach("Take the trail") and game.silver_line().contains("visit 2 camp true"):
+			break
+		await _key(KEY_KP_5)
+	if not game.silver_line().contains("visit 2 camp true"):
 		return _fail("the trail leads home")
 	line = game.hired_line()
 	print("home: ", line)
@@ -1219,4 +1237,42 @@ func _run_deep() -> void:
 		print(what, ": ", game.deep_line(what, false), " | ", game.state_line())
 		if not game.deep_line(what, true).ends_with("none"):
 			return _fail("the " + what + " can be taken off the field")
+	get_tree().quit(0)
+
+
+func _run_lord() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var line: String = game.lord_line()
+	print("at the start: ", line)
+	if line == "no lord":
+		return _fail("the field has a barrow lord")
+	# The stone near its hall tells its name and its bane.
+	if not game.go_to_lord("stone"):
+		return _fail("the lord has a testament stone that can be stood by")
+	await _key(KEY_L)
+	await _key(KEY_KP_5)
+	line = game.lord_line()
+	print("at the stone: ", line)
+	if not line.contains("name true known true"):
+		return _fail("reading the stone gives the lord's name and bane")
+	await _shot("200_testament")
+	# Inside the hall the slab drops behind the looter.
+	if not game.go_to_lord("hall"):
+		return _fail("the lord's hall has a doorway")
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	await _shot("201_in_the_hall")
+	for i in 30:
+		line = game.lord_line()
+		if line.contains("sealed true") or not game.state_line().contains("playing true"):
+			break
+		await _key(KEY_KP_5)
+	print("in the hall: ", line, " | ", game.state_line())
+	if not line.contains("sealed true"):
+		return _fail("the lord wakes and the slab drops")
+	if not line.ends_with("slabs 1"):
+		return _fail("a slab stands in the doorway")
+	await _shot("202_shut_in")
 	get_tree().quit(0)
