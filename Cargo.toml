@@ -5,7 +5,7 @@ members = ["rust/dungeon_core", "rust/dungeon_godot"]
 [workspace.package]
 edition = "2021"
 version = "0.1.0"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 
 [profile.dev]
 opt-level = 1

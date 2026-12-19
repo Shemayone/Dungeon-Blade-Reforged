@@ -399,4 +399,6 @@ The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) ho
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0), see [LICENSE](LICENSE). You may use, change and share the game and its source for any noncommercial purpose, as long as the notice at the end of that file goes with every copy. Selling it, or using it in a product or service that is sold, needs the copyright holder's permission.
+
+Versions of this repository up to the commit that changed the licence were published under the MIT License, and copies taken then stay under it.
