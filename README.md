@@ -297,6 +297,10 @@ Rules go in `dungeon_core` and get a test; the Godot crate only shows state and 
 
 Needs [Rust](https://rustup.rs) and [Godot 4.6 or newer](https://godotengine.org/download) (standard build, not .NET).
 
+On Windows, double-click `build.bat` in this folder. It builds the library, imports the art and sound, and starts the game. It finds Godot from the `GODOT` environment variable, from `godot` on PATH, or from a Godot exe unzipped next to it (or dragged onto it), and says what to install if Rust or Godot is missing.
+
+By hand, on any system:
+
 ```sh
 cargo build                    # builds the extension into target/debug
 godot --path godot --import    # first time only: lets Godot import the art
