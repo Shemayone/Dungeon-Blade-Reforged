@@ -46,6 +46,11 @@ pub enum Tile {
     Bog {
         variant: u8,
     },
+    /// Standing water under the earth. The shallows are waded; the deep
+    /// is not crossed.
+    Water {
+        deep: bool,
+    },
     Wall(WallPiece),
     /// Stairs leading one level down.
     StairsDown,
@@ -69,15 +74,20 @@ impl Tile {
             | Tile::EarthFloor
             | Tile::StairsDown
             | Tile::StairsUp
-            | Tile::Doorway => true,
+            | Tile::Doorway
+            | Tile::Water { deep: false } => true,
             Tile::Mound(piece) => piece == MOUND_ENTRANCE,
-            Tile::Void | Tile::Wall(_) | Tile::Pillar | Tile::Bog { .. } => false,
+            Tile::Void
+            | Tile::Wall(_)
+            | Tile::Pillar
+            | Tile::Bog { .. }
+            | Tile::Water { deep: true } => false,
         }
     }
 
     /// Whether the tile itself stops sight.
     pub fn is_opaque(self) -> bool {
-        !self.is_walkable() && !matches!(self, Tile::Bog { .. })
+        !self.is_walkable() && !matches!(self, Tile::Bog { .. } | Tile::Water { .. })
     }
 
     /// Level change caused by stepping onto this tile: `+1` goes down,
@@ -96,7 +106,7 @@ impl Tile {
         match self {
             Tile::Void => 0,
             Tile::Grass { .. } | Tile::Path | Tile::Bog { .. } => 1,
-            Tile::EarthFloor => 10,
+            Tile::EarthFloor | Tile::Water { .. } => 10,
             Tile::Pillar => 14,
             Tile::StoneFloor { variant } => 10 + variant as u32,
             Tile::Wall(WallPiece::Horizontal(v)) => 14 + v as u32,

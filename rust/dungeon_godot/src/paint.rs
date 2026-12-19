@@ -99,6 +99,16 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
             c.draw_rect(full, floor(0));
             pillar(c, at);
         }
+        Tile::Water { deep } => {
+            let blue = if deep {
+                rgb(22, 40, 62)
+            } else {
+                rgb(52, 84, 104)
+            };
+            c.draw_rect(full, blue);
+            c.draw_rect(part(at, s, 0.15, 0.3, 0.3, 0.06), rgb(96, 130, 150));
+            c.draw_rect(part(at, s, 0.55, 0.62, 0.3, 0.06), rgb(96, 130, 150));
+        }
         Tile::Bog { variant } => {
             c.draw_rect(full, rgb(52, 74, 58));
             let x = 0.15 + 0.3 * (variant % 2) as f32;

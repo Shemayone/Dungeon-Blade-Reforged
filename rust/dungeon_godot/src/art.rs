@@ -197,7 +197,34 @@ impl Art {
     }
 
     /// `door_closed` picks the shut look for a doorway.
-    pub fn tile(&self, c: &mut Gd<CanvasItem>, tile: Tile, door_closed: bool, at: Vector2) -> bool {
+    /// `set` names the tileset of a maze district, which is laid out as
+    /// the old wall strip is.
+    pub fn tile(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        tile: Tile,
+        door_closed: bool,
+        set: Option<&str>,
+        at: Vector2,
+    ) -> bool {
+        if let Some(set) = set {
+            let frame = match tile {
+                Tile::Doorway => Some(if door_closed { 14 } else { 13 }),
+                Tile::StoneFloor { .. } | Tile::Wall(_) | Tile::StairsDown | Tile::StairsUp => {
+                    Some(tile.legacy_id() - 10)
+                }
+                Tile::Pillar => Some(0),
+                _ => None,
+            };
+            if let Some(frame) = frame {
+                if self.blit_sheet(c, &format!("tiles/{set}"), frame, at, false) {
+                    if tile == Tile::Pillar {
+                        crate::paint::pillar(c, at);
+                    }
+                    return true;
+                }
+            }
+        }
         let dest = Self::cell_rect(at);
         match tile {
             Tile::Void => false,
@@ -217,6 +244,12 @@ impl Art {
             Tile::Bog { variant } => {
                 self.blit(c, "spr_grass_new", variant as u32, dest);
                 self.blit_sheet(c, "surface/features", 4 + variant as u32 % 2, at, false)
+            }
+            // Water lies still, in two looks set in a checker.
+            Tile::Water { deep } => {
+                let cell = at / TILE;
+                let look = (cell.x as i32 + cell.y as i32).rem_euclid(2) as u32;
+                self.blit_sheet(c, "tiles/special", deep as u32 * 2 + look, at, false)
             }
             // Bare dug earth: the eighth of the special floors.
             Tile::EarthFloor => self.blit_sheet(c, "tiles/special", 6, at, false),

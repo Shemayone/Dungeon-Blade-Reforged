@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -35,7 +35,7 @@ type Migration = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// One step for each version that has been left behind, oldest first:
 /// `MIGRATIONS[0]` turns version 1 into version 2.
-const MIGRATIONS: &[Migration] = &[before_the_camp, before_the_field];
+const MIGRATIONS: &[Migration] = &[before_the_camp, before_the_field, before_the_maze];
 
 /// Version 1 was the build without a camp, which no one outside played.
 /// Its worlds have no camp to come home to and are not brought forward.
@@ -47,6 +47,13 @@ fn before_the_camp(_: &[u8]) -> Result<Vec<u8>, String> {
 /// generated. Nobody outside played it either.
 fn before_the_field(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the barrow fields were generated, and cannot be continued".to_string())
+}
+
+fn before_the_maze(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before there was a maze under the barrows, and cannot be continued"
+            .to_string(),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
