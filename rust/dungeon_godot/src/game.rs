@@ -31,6 +31,9 @@ pub struct Game {
     pub(crate) world: World,
     pub(crate) art: Art,
     anim_time: f64,
+    /// The looter is drawn striking until the clock of the animation
+    /// passes this.
+    strike_until: f64,
     /// Storage (a chest) currently shown next to the inventory, and where
     /// it stands.
     pub(crate) open_storage: Option<(ContainerId, GridPos)>,
@@ -112,6 +115,7 @@ impl INode2D for Game {
             world: World::empty(0),
             art: Art::default(),
             anim_time: 0.0,
+            strike_until: 0.0,
             open_storage: None,
             camera: None,
             menu: None,
@@ -666,10 +670,22 @@ impl INode2D for Game {
         }
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
         let facing_right = self.world.player().facing_right;
-        if !self
-            .art
-            .player(&mut canvas, at, facing_right, (self.anim_time * 6.0) as u32)
-        {
+        let look = self.world.background().map(crate::art::background_slug);
+        let pose = if self.world.death().is_some() {
+            Pose::Fallen
+        } else if self.anim_time < self.strike_until {
+            Pose::Strike
+        } else {
+            Pose::Idle
+        };
+        if !self.art.player(
+            &mut canvas,
+            at,
+            facing_right,
+            (self.anim_time * 6.0) as u32,
+            look.as_deref(),
+            pose,
+        ) {
             paint::player(&mut canvas, at, facing_right);
         }
     }
@@ -944,6 +960,25 @@ impl Game {
         }
         if let Some(stone) = stone {
             self.perform(InteractionTarget::Structure(stone), Interaction::Examine);
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// Sets the looter down inside the first chamber drawn from the
+    /// named picture ("octagon", "octagon_passage", "hall"): for the
+    /// test scripts. False when the field has none.
+    #[func]
+    fn stand_in_chamber(&mut self, picture: GString) -> bool {
+        let Some(at) = self.world.picture_spot(&picture.to_string()) else {
+            return false;
+        };
+        self.world.player_mut().pos = at;
+        self.world.refresh_sight();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
         }
         self.refresh_ui();
         true
@@ -1818,6 +1853,24 @@ impl Game {
                 }
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let look = self.ground_look(pos, cell);
+                // A chamber drawn whole from one picture: its cell goes
+                // over the tile wherever the tile is still what the
+                // picture shows, stone for stone and floor for floor.
+                if let Some(part) = self.world.picture_at(pos) {
+                    use dungeon_core::Tile;
+                    let agrees = match look.tile {
+                        Tile::Wall(_) => part.shows == '#',
+                        Tile::EarthFloor | Tile::StoneFloor { .. } => part.shows == '.',
+                        _ => false,
+                    };
+                    if agrees
+                        && self
+                            .art
+                            .chamber_cell(canvas, part.art.file(), part.column, part.row, at)
+                    {
+                        continue;
+                    }
+                }
                 let drawn = match look.mound {
                     Some(mouth) => self.art.mound_entrance(canvas, mouth, at),
                     None => false,
@@ -2900,6 +2953,9 @@ impl Game {
                     self.log(&roll.describe());
                 }
                 Event::Attack(roll) => {
+                    if roll.label.starts_with("You ") {
+                        self.strike_until = self.anim_time + 0.3;
+                    }
                     self.audio.play("dice_roll");
                     self.log(&roll.describe());
                 }

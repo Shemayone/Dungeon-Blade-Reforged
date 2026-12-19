@@ -16,6 +16,7 @@ use crate::geom::GridPos;
 use crate::loot::{self, Burial, Find, Rank, TombState};
 use crate::map::Level;
 use crate::maze;
+use crate::picture::ChamberArt;
 use crate::stamp::{self, content, Class, Exit, Grid, Role, Stamp};
 use crate::tile::{Tile, WallPiece, MOUND_ENTRANCE};
 use crate::trap::TrapKind;
@@ -666,6 +667,12 @@ pub(crate) fn carve(
             site.zone,
             stamp.role == Role::Lair,
         );
+    }
+    // A chamber drawn from one picture, where it lies as the picture does.
+    if let Some(art) = stamp.tags.iter().find_map(|t| ChamberArt::of_tag(t)) {
+        if (grid.w, grid.h) == art.size() {
+            world.record_picture(site.level, ox, oy, art);
+        }
     }
     let exits: Vec<Exit> = grid.exits();
     let is_exit = |x: i32, y: i32| exits.iter().any(|e| e.tiles.contains(&(x, y)));

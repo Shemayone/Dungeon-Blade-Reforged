@@ -304,6 +304,17 @@ Milestone 10, ninth part: barrow lords.
 
 ![Shut in with a barrow lord and its guard](docs/m10-lord.png)
 
+Petr's barrow chambers and the looter's own look.
+
+- Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.
+- The world keeps where each was cut (`picture.rs`). The front end lays the picture over the tiles a cell at a time, only on tiles the looter has seen, and only where the tile is still what the picture shows: an opened doorway or a stair is drawn as itself.
+- The looter is drawn by the background they were made with (`godot/art/player`): six idle frames each way, a striking frame when they attack, a fallen one when they die. The creation screen shows the background's portrait. A blank slate keeps the old sprite.
+- Goods of copper, bronze, silver and gold are drawn in their metal where the art set has that picture (`items/<kind>_<metal>.png`).
+- Saves are version 17.
+
+![The eight-sided tomb](docs/chambers-octagon.png)
+![The long hall of the dead](docs/chambers-hall.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout

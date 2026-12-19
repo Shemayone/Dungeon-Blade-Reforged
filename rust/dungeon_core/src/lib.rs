@@ -41,6 +41,7 @@ pub mod maze;
 pub mod names;
 pub mod noise;
 pub mod path;
+pub mod picture;
 pub mod restock;
 pub mod rng;
 pub mod roster;
