@@ -3,7 +3,7 @@ name = "barrow_data"
 description = "Schema, loader and validator for Dungeon Blade's barrow content: chamber stamps, district themes and field profiles under data/."
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 publish = false
 
 [dependencies]
