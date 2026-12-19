@@ -137,6 +137,19 @@ Milestone 9, first part: the field itself.
 
 ![A plundered crypt by torchlight](docs/m09-crypt.png)
 
+Milestone 9, second part: the maze.
+
+- Under a maze field lies a third level: ten to twelve districts on a grid of 80-tile cells, joined by a spanning tree and a few more links, each with a door or an open arch at its threshold.
+- A district's tier grows with its distance from the trail, and its theme is dealt for its tier from `data/districts/`: ossuary galleries, kin vaults, keepers' quarters, drowned halls, warriors' rest, old diggings, shrine, kings' row.
+- Each theme's layout recipe cuts the corridors (spines, galleries, halls with rooms, rings, an axis, causeways over water, an avenue with courts, wandering cave tunnels). Rooms and side crypts from the theme's stamps are hung on the corridors and on each other, and filled by the theme's table of what rooms hold.
+- About a dozen mounds have a stair in their crypt that comes down on a landing in the maze, on the same tile.
+- Districts are drawn in their own stone, name themselves when first entered, and show in the status line.
+- A field with its maze is made in about a third of a second. Saves are version 4.
+
+![A landing in the kin vaults](docs/m09-maze-landing.png)
+
+![A family vault in the next district](docs/m09-maze-vault.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -167,7 +180,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 

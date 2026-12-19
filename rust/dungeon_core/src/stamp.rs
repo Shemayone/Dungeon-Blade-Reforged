@@ -428,24 +428,369 @@ pub enum Noise {
     Loud,
 }
 
+// -------------------------------------------------------------- districts
+
+/// One file under `data/districts/`: everything that makes a maze district
+/// of this theme look, fight and pay the way it does.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DistrictTheme {
+    /// Matches the file name without `.ron`.
+    pub id: String,
+    pub name: String,
+    /// One line for the map legend and for rumours.
+    pub summary: String,
+    pub tiers: (u8, u8),
+    /// Relative chance when themes are dealt to districts.
+    pub weight: u32,
+    /// Most districts of this theme in one field.
+    pub max_per_field: u8,
+    /// Stamp sets the carver draws from, most specific first.
+    pub stamp_sets: Vec<String>,
+    pub layout: Layout,
+    /// Fewest and most rooms carved into a district of this theme, not
+    /// counting side crypts.
+    pub rooms: (u16, u16),
+    /// Fewest and most side crypts: `Cell` stamps hung on corridors.
+    pub side_crypts: (u16, u16),
+    /// Fewest and most `Lair` stamps set aside for bosses, puzzles, faction
+    /// lairs and authored tombs.
+    pub lairs: (u8, u8),
+    /// Rooms that must exist before the rest are dealt by `role_shares`.
+    pub required: Vec<(Role, u8)>,
+    /// Relative chance of each role for the remaining rooms.
+    pub role_shares: Vec<(Role, u32)>,
+    pub corridors: Corridors,
+    pub ground: Ground,
+    /// Art keys the front end maps to tiles.
+    pub wall_style: String,
+    pub floor_style: String,
+    pub rules: ThemeRules,
+    /// Relative chance of each burial rank for the tombs of this district.
+    pub ranks: Vec<(Rank, u32)>,
+    pub tomb_states: TombStates,
+    pub contents: ContentShares,
+    pub wandering: WanderingShares,
+    /// Who answers a wandering check or sits in a room that rolled an
+    /// occupant.
+    pub creatures: Vec<CreatureEntry>,
+    /// Multipliers, in percent, on the grave good type table. 100 is no
+    /// change. Types left out stay at 100.
+    pub loot_bias: Vec<(String, u32)>,
+    /// Relative chance of each trap family.
+    pub traps: Vec<(String, u32)>,
+    /// Multipliers, in percent, on the gate table for links that leave this
+    /// district. Gates left out stay at 100.
+    pub gate_bias: Vec<(String, u32)>,
+    /// What the dressing socket `d` and empty rooms are furnished with.
+    pub dressing: Vec<ThemeDressing>,
+    /// Wandering results that are no fight: a sound, a draught, a mark.
+    pub signs: Vec<String>,
+    /// Shown in the log the first time the looter enters the district.
+    pub arrival: Vec<String>,
+    pub names: NameParts,
+    pub rumours: Vec<Rumour>,
+}
+
+/// How rooms are arranged. Each recipe is described in
+/// `data/districts/README.md`. Lengths are in tiles.
+#[derive(Debug, Clone, Deserialize)]
+pub enum Layout {
+    /// Parallel spine corridors with side tombs hung on both sides and
+    /// cross corridors between them.
+    Spine {
+        spines: (u8, u8),
+        /// Wall tiles between neighbouring cells along a spine. Zero means
+        /// they share a wall.
+        cell_gap: (u8, u8),
+        /// Tiles along a spine between one cross corridor and the next.
+        cross_every: (u8, u8),
+    },
+    /// Long parallel galleries joined at their ends and at a few
+    /// crossings, like the teeth of a comb.
+    Galleries {
+        galleries: (u8, u8),
+        length: (u8, u8),
+        crossings: (u8, u8),
+    },
+    /// A hall in the middle, rooms around it on short corridors.
+    HallAndRooms { halls: (u8, u8), reach: (u8, u8) },
+    /// A ring corridor around a core, rooms on both sides of the ring.
+    Ring { rings: (u8, u8), radius: (u8, u8) },
+    /// A processional axis from a forehall to a sanctum, with side rooms
+    /// mirrored across it.
+    Axial {
+        axis_length: (u8, u8),
+        side_pairs: (u8, u8),
+    },
+    /// Islands of dry rooms in standing water, joined by causeways.
+    Causeways {
+        /// Share of the district's open ground that is water, in percent.
+        water: (u8, u8),
+        /// Share of that water that is too deep to wade, in percent.
+        deep: (u8, u8),
+    },
+    /// A broad avenue with a few great tombs, each behind its own
+    /// forecourt.
+    Courts {
+        avenue_width: (u8, u8),
+        courts: (u8, u8),
+    },
+    /// Wandering tunnels and caves with built rooms set into them.
+    CaveWalk {
+        /// Share of the district dug out, in percent.
+        dug: (u8, u8),
+        /// Share of tunnels that end blind, in percent.
+        dead_ends: (u8, u8),
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Corridors {
+    /// Width in tiles of ordinary corridors and of the district's main way.
+    pub width: u8,
+    pub main_width: u8,
+    /// Share of corridor ends left blind, in percent.
+    pub dead_ends: u8,
+    /// Share of corridors cut on the diagonal, in percent.
+    pub diagonal: u8,
+}
+
+/// Numbers that change how the game plays inside the district. Percent
+/// values use 100 for no change.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeRules {
+    /// How far noise carries.
+    pub noise_carry: u32,
+    /// How fast torches and lamps burn.
+    pub light_burn: u32,
+    /// Dread gained from each source of dread.
+    pub dread_gain: u32,
+    /// Chance in percent of the wandering check made every 50 turns, before
+    /// the district's alarm is added.
+    pub wander_base: u32,
+    /// Chance in percent, per ten turns, that an open flame gutters out.
+    pub gutter_chance: u32,
+    /// Chance in percent that digging or breaking brings down more roof.
+    pub collapse_chance: u32,
+    /// Share of the district's braziers found burning, in percent.
+    pub lit_braziers: u32,
+}
+
+/// Shares in percent of quiet, restless and plundered tombs at the theme's
+/// lowest tier, and how many points move from quiet to restless for each
+/// tier above it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TombStates {
+    pub quiet: u32,
+    pub restless: u32,
+    pub plundered: u32,
+    pub restless_per_tier: u32,
+}
+
+/// The room content table, in percent. Must add up to 100.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContentShares {
+    pub empty: u32,
+    pub goods: u32,
+    pub trap: u32,
+    pub trap_goods: u32,
+    pub occupant: u32,
+    pub occupant_goods: u32,
+    pub occupant_trap_goods: u32,
+    pub feature: u32,
+    pub plundered: u32,
+}
+
+impl ContentShares {
+    pub fn total(&self) -> u32 {
+        self.empty
+            + self.goods
+            + self.trap
+            + self.trap_goods
+            + self.occupant
+            + self.occupant_goods
+            + self.occupant_trap_goods
+            + self.feature
+            + self.plundered
+    }
+    /// Share of rooms with something that fights.
+    pub fn fights(&self) -> u32 {
+        self.occupant + self.occupant_goods + self.occupant_trap_goods
+    }
+    /// Share of rooms with something worth carrying.
+    pub fn pays(&self) -> u32 {
+        self.goods + self.trap_goods + self.occupant_goods + self.occupant_trap_goods
+    }
+}
+
+/// The wandering result table, in percent. Must add up to 100.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WanderingShares {
+    pub creature: u32,
+    pub sign: u32,
+    pub creature_tier_up: u32,
+    pub looters: u32,
+    pub whisperer: u32,
+    pub faction_patrol: u32,
+}
+
+impl WanderingShares {
+    pub fn total(&self) -> u32 {
+        self.creature
+            + self.sign
+            + self.creature_tier_up
+            + self.looters
+            + self.whisperer
+            + self.faction_patrol
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreatureEntry {
+    pub id: String,
+    pub weight: u32,
+    /// Lowest and highest district tier at which this entry is used.
+    #[serde(default = "tier_one")]
+    pub from_tier: u8,
+    #[serde(default = "tier_five")]
+    pub to_tier: u8,
+    /// What the theme calls it, when that differs from the roster name.
+    #[serde(default)]
+    pub local_name: Option<String>,
+}
+
+fn tier_one() -> u8 {
+    1
+}
+fn tier_five() -> u8 {
+    5
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeDressing {
+    pub id: String,
+    /// The examine text.
+    pub text: String,
+    pub weight: u32,
+    pub place: DressingPlace,
+    /// Whether loose goods can be found on or in it.
+    #[serde(default)]
+    pub holds_goods: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum DressingPlace {
+    /// Stands on a `d` socket or a free floor tile and blocks the tile.
+    Floor,
+    /// Lies on the floor and can be walked over.
+    Litter,
+    /// Hangs on or is cut into a wall next to a floor tile.
+    Wall,
+}
+
+/// District names are drawn as "the {adjective} {noun}".
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NameParts {
+    pub adjectives: Vec<String>,
+    pub nouns: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rumour {
+    /// May use `{district}` for the district's drawn name, `{way}` for the
+    /// compass direction from the first entrance and `{mound}` for the
+    /// nearest mound that leads down.
+    pub text: String,
+    pub truth: Truth,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Truth {
+    /// Sold only where the field makes it true.
+    True,
+    /// Never true of this theme.
+    False,
+    /// The camp may sell it either way; the field decides.
+    Either,
+}
+
 /// Everything the field generator reads.
 #[derive(Debug, Clone)]
 pub struct Content {
     pub crypts: StampSet,
     pub mounds: Mounds,
     pub fields: FieldProfiles,
+    /// The stamp sets of the maze: `common` and one for each theme.
+    pub sets: Vec<StampSet>,
+    pub themes: Vec<DistrictTheme>,
 }
 
-const FILES: [&str; 3] = [
+/// The themes of the maze. Each has a stamp set and a file of its own.
+pub const THEMES: [&str; 8] = [
+    "ossuary_galleries",
+    "kin_vaults",
+    "keepers_quarters",
+    "drowned_halls",
+    "warriors_rest",
+    "old_diggings",
+    "shrine",
+    "kings_row",
+];
+
+const FILES: [&str; 20] = [
     "stamps/crypts.ron",
     "fields/mounds.ron",
     "fields/profiles.ron",
+    "stamps/common.ron",
+    "stamps/ossuary_galleries.ron",
+    "stamps/kin_vaults.ron",
+    "stamps/keepers_quarters.ron",
+    "stamps/drowned_halls.ron",
+    "stamps/warriors_rest.ron",
+    "stamps/old_diggings.ron",
+    "stamps/shrine.ron",
+    "stamps/kings_row.ron",
+    "districts/ossuary_galleries.ron",
+    "districts/kin_vaults.ron",
+    "districts/keepers_quarters.ron",
+    "districts/drowned_halls.ron",
+    "districts/warriors_rest.ron",
+    "districts/old_diggings.ron",
+    "districts/shrine.ron",
+    "districts/kings_row.ron",
 ];
 
-const EMBEDDED: [&str; 3] = [
+const EMBEDDED: [&str; 20] = [
     include_str!("../../../data/stamps/crypts.ron"),
     include_str!("../../../data/fields/mounds.ron"),
     include_str!("../../../data/fields/profiles.ron"),
+    include_str!("../../../data/stamps/common.ron"),
+    include_str!("../../../data/stamps/ossuary_galleries.ron"),
+    include_str!("../../../data/stamps/kin_vaults.ron"),
+    include_str!("../../../data/stamps/keepers_quarters.ron"),
+    include_str!("../../../data/stamps/drowned_halls.ron"),
+    include_str!("../../../data/stamps/warriors_rest.ron"),
+    include_str!("../../../data/stamps/old_diggings.ron"),
+    include_str!("../../../data/stamps/shrine.ron"),
+    include_str!("../../../data/stamps/kings_row.ron"),
+    include_str!("../../../data/districts/ossuary_galleries.ron"),
+    include_str!("../../../data/districts/kin_vaults.ron"),
+    include_str!("../../../data/districts/keepers_quarters.ron"),
+    include_str!("../../../data/districts/drowned_halls.ron"),
+    include_str!("../../../data/districts/warriors_rest.ron"),
+    include_str!("../../../data/districts/old_diggings.ron"),
+    include_str!("../../../data/districts/shrine.ron"),
+    include_str!("../../../data/districts/kings_row.ron"),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(file: &str, text: &str) -> Result<T, String> {
@@ -458,11 +803,21 @@ fn parse<T: for<'de> Deserialize<'de>>(file: &str, text: &str) -> Result<T, Stri
 }
 
 impl Content {
-    pub fn parse(sources: [&str; 3]) -> Result<Content, String> {
+    pub fn parse(sources: [&str; 20]) -> Result<Content, String> {
+        let mut sets = Vec::new();
+        for i in 3..12 {
+            sets.push(parse::<StampSet>(FILES[i], sources[i])?);
+        }
+        let mut themes = Vec::new();
+        for i in 12..20 {
+            themes.push(parse::<DistrictTheme>(FILES[i], sources[i])?);
+        }
         let content = Content {
             crypts: parse(FILES[0], sources[0])?,
             mounds: parse(FILES[1], sources[1])?,
             fields: parse(FILES[2], sources[2])?,
+            sets,
+            themes,
         };
         content.check()?;
         Ok(content)
@@ -485,6 +840,41 @@ impl Content {
             }
             if stamp.role == Role::Entry && grid.count('<') != 1 {
                 return bad(FILES[0], format!("{}: an entry has one way up", stamp.id));
+            }
+        }
+        for (i, theme) in self.themes.iter().enumerate() {
+            let file = FILES[12 + i];
+            if theme.id != THEMES[i] {
+                return bad(file, format!("the theme is \"{}\"", theme.id));
+            }
+            if theme.arrival.is_empty()
+                || theme.names.adjectives.is_empty()
+                || theme.names.nouns.is_empty()
+            {
+                return bad(file, "a district needs a name and a line on arrival".into());
+            }
+            for set in &theme.stamp_sets {
+                if self.set(set).is_none() {
+                    return bad(file, format!("no stamp set \"{set}\""));
+                }
+            }
+            for role in [Role::Entry, Role::Hall, Role::Chamber, Role::Cell] {
+                let found = theme
+                    .stamp_sets
+                    .iter()
+                    .filter_map(|id| self.set(id))
+                    .any(|set| set.stamps.iter().any(|s| s.role == role));
+                if !found {
+                    return bad(file, format!("no stamp for {role:?}"));
+                }
+            }
+        }
+        for set in &self.sets {
+            for stamp in &set.stamps {
+                let grid = stamp.grid();
+                if grid.w < 3 || grid.h < 3 || grid.w > 44 || grid.h > 44 || stamp.weight == 0 {
+                    return bad("stamps", format!("{}: size or weight", stamp.id));
+                }
             }
         }
         if !self.crypts.stamps.iter().any(|s| s.role == Role::Entry) {
@@ -516,6 +906,10 @@ impl Content {
             }
         }
         Ok(())
+    }
+
+    pub fn set(&self, id: &str) -> Option<&StampSet> {
+        self.sets.iter().find(|s| s.id == id)
     }
 
     pub fn profile(&self, id: &str) -> Option<&FieldProfile> {
@@ -569,17 +963,21 @@ mod tests {
         assert!(c.profile("maze_field").is_some());
         assert_eq!(c.mounds.sizes.len(), 3);
         assert_eq!(content().crypts.stamps.len(), 28);
+        assert_eq!((c.sets.len(), c.themes.len()), (9, 8));
     }
 
     #[test]
     fn a_bad_file_is_refused_with_its_name() {
         let broken = EMBEDDED[1].replace("chambers: (1, 1)", "chambers: (3, 1)");
-        let err = Content::parse([EMBEDDED[0], &broken, EMBEDDED[2]]).unwrap_err();
+        let mut sources = EMBEDDED;
+        sources[1] = &broken;
+        let err = Content::parse(sources).unwrap_err();
         assert!(
             err.contains("fields/mounds.ron") && err.contains("cairn"),
             "{err}"
         );
-        let err = Content::parse([EMBEDDED[0], "Mounds(", EMBEDDED[2]]).unwrap_err();
+        sources[1] = "Mounds(";
+        let err = Content::parse(sources).unwrap_err();
         assert!(err.contains("line 1"), "{err}");
     }
 

@@ -356,7 +356,14 @@ impl INode2D for Game {
                 } else {
                     cell.tile
                 };
-                if !drawn && !self.art.tile(&mut canvas, tile, door_closed, at) {
+                let set = self
+                    .world
+                    .district_at(pos)
+                    .map(|d| match d.theme().id.as_str() {
+                        "ossuary_galleries" => "ossuary",
+                        other => other,
+                    });
+                if !drawn && !self.art.tile(&mut canvas, tile, door_closed, set, at) {
                     paint::tile(&mut canvas, tile, at);
                 }
                 for s in &cell.structures {
@@ -650,8 +657,18 @@ impl Game {
         let step = if here.is_adjacent(goal) && self.world.is_passable(goal) {
             Some((x, y))
         } else {
+            // A shut door is a way: walking into it opens it.
             dungeon_core::path::first_step((here.x, here.y), (x, y), 60_000, |cx, cy| {
-                self.world.is_passable(GridPos::new(here.level, cx, cy))
+                let at = GridPos::new(here.level, cx, cy);
+                self.world.is_passable(at)
+                    || self.world.levels[here.level]
+                        .cell(cx, cy)
+                        .is_some_and(|cell| {
+                            cell.structures
+                                .iter()
+                                .all(|s| self.world.structure(*s).kind == StructureKind::Door)
+                                && cell.tile.is_walkable()
+                        })
             })
         };
         let Some((sx, sy)) = step else {
@@ -664,7 +681,93 @@ impl Game {
             return false;
         };
         self.act(Action::Move(dir));
-        self.world.player().pos != here
+        // A step, or a door opened, or a blow struck: all are progress.
+        self.playing
+    }
+
+    /// Sets the looter down beside the nearest stair from a crypt to the
+    /// maze and gives the stair's cell: for the test scripts, which have
+    /// no day to spend breaking into a barrow. `(-1, -1)` when the field
+    /// has no maze.
+    #[func]
+    fn stand_by_maze_stair(&mut self) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let Some(level) = self.world.levels.get(1) else {
+            return none;
+        };
+        let here = self.world.player().pos;
+        let mut best: Option<(i32, i32)> = None;
+        for y in 0..level.height {
+            for x in 0..level.width {
+                if level.tile(x, y) == dungeon_core::Tile::StairsDown {
+                    let d = (x - here.x).abs().max((y - here.y).abs());
+                    if best.is_none_or(|(bx, by)| d < (bx - here.x).abs().max((by - here.y).abs()))
+                    {
+                        best = Some((x, y));
+                    }
+                }
+            }
+        }
+        let Some((x, y)) = best else {
+            return none;
+        };
+        let stair = GridPos::new(1, x, y);
+        let Some(beside) = Dir8::ALL
+            .into_iter()
+            .map(|d| stair.offset(d.delta().0, d.delta().1))
+            .find(|p| self.world.is_passable(*p))
+        else {
+            return none;
+        };
+        self.world.player_mut().pos = beside;
+        self.world.refresh_sight();
+        self.refresh_ui();
+        Vector2i::new(x, y)
+    }
+
+    /// The district the looter stands in and the middle of the `n`th
+    /// district it is joined to (0 for its own): for the test scripts.
+    #[func]
+    fn district_line(&self, n: i32) -> GString {
+        let here = self.world.player().pos;
+        let Some(own) = self.world.district_at(here) else {
+            return GString::from("no district");
+        };
+        let d = if n == 0 {
+            own
+        } else {
+            match own.links.get(n as usize - 1) {
+                Some(l) => &self.world.districts()[*l as usize],
+                None => return GString::from("no district"),
+            }
+        };
+        // The floor nearest the middle: the middle itself may be rock.
+        let (mx, my) = (d.rect.0 + d.rect.2 / 2, d.rect.1 + d.rect.3 / 2);
+        let level = &self.world.levels[here.level];
+        let mut spot = (mx, my);
+        let mut least = i32::MAX;
+        for y in d.rect.1..d.rect.1 + d.rect.3 {
+            for x in d.rect.0..d.rect.0 + d.rect.2 {
+                let far = (x - mx).abs() + (y - my).abs();
+                if far < least && level.tile(x, y).is_walkable() {
+                    least = far;
+                    spot = (x, y);
+                }
+            }
+        }
+        GString::from(
+            format!(
+                "{} {} {} tier {} rooms {} crypts {} | {}",
+                spot.0,
+                spot.1,
+                d.theme().id,
+                d.tier,
+                d.rooms,
+                d.side_crypts,
+                d.name
+            )
+            .as_str(),
+        )
     }
 
     /// How large the field is and what stands on it: for the test scripts.
@@ -1015,7 +1118,16 @@ impl Game {
         } else if p.level == 0 {
             "Surface".to_string()
         } else {
-            format!("Underground, depth {}", p.level)
+            match self.world.district_at(p) {
+                Some(district) => {
+                    let mut name = district.name.clone();
+                    if let Some(first) = name.get_mut(0..1) {
+                        first.make_ascii_uppercase();
+                    }
+                    format!("{name}, depth {}", district.tier)
+                }
+                None => format!("Underground, depth {}", p.level),
+            }
         };
         let turn = self.world.turn();
         let left = dungeon_core::light::daylight_left(turn);

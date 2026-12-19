@@ -22,6 +22,8 @@ extends Node
 ## `--scenario=field` plays on the generated field: out of camp by the
 ## trail, across the grass to the nearest plundered barrow, down into its
 ## crypt with a torch, and up again to look at a sealed one.
+## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
+## goes down it and walks through the district below and into the next.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
 ## Exits with code 0 when every step ran.
 
@@ -46,7 +48,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -54,6 +56,9 @@ func _ready() -> void:
 		return
 	if scenario == "field":
 		await _run_field()
+		return
+	if scenario == "maze":
+		await _run_maze()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -469,5 +474,41 @@ func _run_field() -> void:
 		var cairn: Vector2i = game.mound_near("buried")
 		await _walk_to(cairn + Vector2i(0, 2), 400)
 		await _shot("106_buried_barrow")
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+func _run_maze() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _shot("110_by_the_stair")
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	await _key(KEY_KP_5)
+	var own: String = game.district_line(0)
+	print("district ", own)
+	if own == "no district":
+		return _fail("the landing lies in a district")
+	await _shot("111_landing")
+	# Toward the middle of the district, by its corridors.
+	var middle := Vector2i(int(own.get_slice(" ", 0)), int(own.get_slice(" ", 1)))
+	var steps := await _walk_to(middle, 60)
+	print("walked ", steps, " ", game.state_line())
+	await _shot("112_corridors")
+	steps += await _walk_to(middle, 80)
+	await _shot("113_middle")
+	# And on into the district next door.
+	var next: String = game.district_line(1)
+	print("next ", next)
+	if next != "no district" and game.state_line().contains("playing true"):
+		var there := Vector2i(int(next.get_slice(" ", 0)), int(next.get_slice(" ", 1)))
+		steps = await _walk_to(there, 220)
+		print("walked ", steps, " ", game.state_line(), " | ", game.district_line(0))
+		await _shot("114_next_district")
 	print("state ", game.state_line())
 	get_tree().quit(0)

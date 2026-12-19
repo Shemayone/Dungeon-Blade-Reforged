@@ -15,13 +15,14 @@ use crate::gen::{self, MoundState};
 use crate::geom::GridPos;
 use crate::loot::{self, Burial, Find, Rank, TombState};
 use crate::map::Level;
+use crate::maze;
 use crate::stamp::{self, content, Class, Exit, Grid, Role, Stamp};
 use crate::tile::{Tile, WallPiece, MOUND_ENTRANCE};
 use crate::trap::TrapKind;
 use crate::world::World;
 
-const SURFACE: usize = 0;
-const CRYPTS: usize = 1;
+pub(crate) const SURFACE: usize = 0;
+pub(crate) const CRYPTS: usize = 1;
 
 /// Which field to make.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,6 +127,9 @@ pub fn validate(world: &World, params: &FieldParams) -> Vec<String> {
             }
         }
     }
+    if profile.maze.is_some() {
+        wrong.extend(maze::validate(world));
+    }
     for (n, info) in world.mound_info.iter().enumerate() {
         let size = &c.mounds.sizes[info.size as usize];
         if info.chambers < size.chambers.0 {
@@ -139,7 +143,11 @@ pub fn validate(world: &World, params: &FieldParams) -> Vec<String> {
 }
 
 /// Cells reached from `start` in four directions over cells `open` allows.
-fn flood(level: &Level, start: &[(i32, i32)], open: impl Fn(i32, i32) -> bool) -> Vec<bool> {
+pub(crate) fn flood(
+    level: &Level,
+    start: &[(i32, i32)],
+    open: impl Fn(i32, i32) -> bool,
+) -> Vec<bool> {
     let mut seen = vec![false; (level.width * level.height) as usize];
     let mut queue = std::collections::VecDeque::new();
     for &(x, y) in start {
@@ -180,6 +188,11 @@ fn gap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> i32 {
         .max(b.1 - ay1 - 1)
 }
 
+#[cfg(test)]
+pub(crate) fn roll_field_for_test(seed: u64) -> World {
+    roll_field(seed, &FieldParams::default())
+}
+
 fn roll_field(seed: u64, params: &FieldParams) -> World {
     let c = content();
     let profile = c.profile(&params.profile).unwrap_or(&c.fields.profiles[0]);
@@ -189,7 +202,10 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
 
     let mut world = World::empty(seed);
     world.levels = vec![Level::new(w, h), Level::new(w, h)];
-    world.alarm_x100 = vec![0; 2];
+    if profile.maze.is_some() {
+        world.levels.push(Level::new(w, h));
+    }
+    world.alarm_x100 = vec![0; world.levels.len()];
 
     // The trail comes in over the bog from the south.
     let trail_x = w / 2;
@@ -218,6 +234,14 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
         world.levels[SURFACE].set_tile(trail_x, y, Tile::Path);
     }
     let trailhead = GridPos::new(SURFACE, trail_x, trail_top - 1);
+
+    // The maze is planned before the mounds, so that those over it can
+    // be given their stairs.
+    let ring_tiers = c.ring(&params.ring).map_or((1, 3), |r| r.tiers);
+    let maze_plan = profile
+        .maze
+        .as_ref()
+        .map(|m| maze::plan(&mut world.rng, m, (w, h), ring_tiers, w / 2));
 
     // What mounds there are to be, largest first.
     let count = world
@@ -364,6 +388,51 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
             }
         }
     }
+    // Which mounds lead down: the nearest fit one over the first
+    // district, then others by their size's chance, two to a district at
+    // most.
+    let mut leads: Vec<Option<usize>> = vec![None; plans.len()];
+    if let (Some(plan), Some(maze)) = (&maze_plan, &profile.maze) {
+        let mouth = |p: &Plan| (p.rect.0 + p.rect.2 / 2 - 1, p.rect.1 + p.rect.3 - 1);
+        let fit: Vec<(usize, usize, u32)> = plans
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| zones[*i] != 0 && c.mounds.sizes[p.size].may_lead_down > 0)
+            .filter_map(|(i, p)| {
+                let (x, y) = mouth(p);
+                plan.cell_at(x, y, 20)
+                    .map(|cell| (i, cell, c.mounds.sizes[p.size].may_lead_down))
+            })
+            .collect();
+        let wanted = world
+            .rng
+            .range(maze.entrances.0 as i32, maze.entrances.1 as i32) as usize;
+        let mut over = vec![0u8; plan.cells.len()];
+        // `plans` is sorted by distance from the trail.
+        let first = fit
+            .iter()
+            .find(|(_, cell, _)| *cell == plan.start)
+            .or(fit.first())
+            .copied();
+        if let Some((i, cell, _)) = first {
+            leads[i] = Some(cell);
+            over[cell] += 1;
+        }
+        let mut pool: Vec<(usize, usize, u32)> = fit
+            .into_iter()
+            .filter(|(i, _, _)| leads[*i].is_none())
+            .collect();
+        let mut chosen = leads.iter().flatten().count();
+        while chosen < wanted && !pool.is_empty() {
+            let table: Vec<(usize, u32)> = pool.iter().enumerate().map(|(n, f)| (n, f.2)).collect();
+            let (i, cell, _) = pool.swap_remove(pick(&mut world.rng, &table));
+            if over[cell] < 2 {
+                leads[i] = Some(cell);
+                over[cell] += 1;
+                chosen += 1;
+            }
+        }
+    }
     let mut order: Vec<usize> = (0..plans.len()).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(plans[i].rect.2 * plans[i].rect.3));
     let mut raised = Vec::new();
@@ -379,12 +448,47 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
             raise_mound(&mut world, &mut taken, plan, zones[i], ring_bonus),
         ));
     }
+    // Every crypt gets the least its size promises before any spreads.
+    for (i, mound) in raised.iter_mut() {
+        fill_crypt(&mut world, &mut taken, &mut mound.crypt, &plans[*i]);
+    }
+    // The stairs to the maze, where the landing below has room.
+    let mut stairs: Vec<(usize, GridPos)> = Vec::new();
+    for (i, mound) in raised.iter_mut() {
+        let (Some(_), Some(plan)) = (leads[*i], &maze_plan) else {
+            continue;
+        };
+        add_descent(&mut world, &mut taken, &mut mound.crypt);
+        let Some(at) = mound.crypt.descent else {
+            continue;
+        };
+        match plan.cell_at(at.x, at.y, 12) {
+            Some(cell) if stairs.iter().all(|(_, s)| s.distance(at) > 12) => {
+                stairs.push((cell, GridPos::new(maze::MAZE, at.x, at.y)));
+            }
+            _ => {
+                // No room under it: the stair was never cut.
+                world.levels[CRYPTS].set_tile(at.x, at.y, Tile::StoneFloor { variant: 0 });
+                mound.crypt.descent = None;
+            }
+        }
+    }
+    for (i, mound) in raised.iter_mut() {
+        let wants = mound.crypt.wants;
+        if !mound.crypt.chambers.is_empty() {
+            grow_crypt(&mut world, &mut taken, &mut mound.crypt, &plans[*i], wants);
+        }
+    }
     raised.sort_by_key(|(i, _)| *i);
-    for (_, (mound, info)) in raised {
+    for (i, mound) in raised {
+        let (mound, info) = finish_mound(&mut world, &plans[i], mound);
         world.mounds.push(mound);
         world.mound_info.push(info);
     }
-    dress_walls(&mut world);
+    dress_walls(&mut world, CRYPTS);
+    if let Some(plan) = &maze_plan {
+        maze::build(&mut world, plan, &stairs);
+    }
     scatter_scenery(&mut world, &plans, margin, on_trail);
 
     world.build_camp(trailhead);
@@ -410,11 +514,9 @@ fn raise_mound(
     plan: &Plan,
     zone: u16,
     ring_bonus: u8,
-) -> ((GridPos, MoundState), MoundInfo) {
+) -> Raised {
     let c = content();
     let size = &c.mounds.sizes[plan.size];
-    let def = &c.mounds.states[plan.state];
-    let state = state_of(&def.id);
     let (x0, y0, mw, mh) = plan.rect;
     let (x1, y1) = (x0 + mw - 1, y0 + mh - 1);
     let door = x0 + mw / 2 - 1;
@@ -439,7 +541,38 @@ fn raise_mound(
         (world.rng.range(size.tiers.0 as i32, size.tiers.1 as i32) as u8 + ring_bonus).min(5);
     let rank = pick(&mut world.rng, &size.ranks);
     let lair = world.rng.percent(size.lair_chance);
-    let crypt = build_crypt(world, taken, zone, mouth, plan, tier, lair);
+    let crypt = begin_crypt(world, taken, zone, mouth, plan, tier, lair);
+    Raised {
+        mouth,
+        tier,
+        rank,
+        crypt,
+    }
+}
+
+/// A mound between the raising of its turf and the filling of its crypt.
+struct Raised {
+    mouth: GridPos,
+    tier: u8,
+    rank: Rank,
+    crypt: Crypt,
+}
+
+/// What shuts the mound, what lies in its crypt, and the record of it.
+fn finish_mound(
+    world: &mut World,
+    plan: &Plan,
+    raised: Raised,
+) -> ((GridPos, MoundState), MoundInfo) {
+    let def = &content().mounds.states[plan.state];
+    let state = state_of(&def.id);
+    let Raised {
+        mouth,
+        tier,
+        rank,
+        crypt,
+    } = raised;
+    let crypt = crypt.chambers;
 
     match state {
         MoundState::Sealed => {
@@ -461,7 +594,7 @@ fn raise_mound(
     }
 
     let chambers = crypt.len() as u8;
-    populate(world, &crypt, plan, tier, rank);
+    populate(world, &crypt, &crypt_fill(plan, tier, rank));
     let info = MoundInfo {
         size: plan.size as u8,
         rect: plan.rect,
@@ -473,34 +606,48 @@ fn raise_mound(
     ((mouth, state), info)
 }
 
+/// Where a stamp is being cut: the level and the zone it belongs to.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Site {
+    pub level: usize,
+    pub zone: u16,
+}
+
 /// A chamber as it was carved: what it is for and where its furniture
 /// and sockets fell.
-struct Chamber {
-    role: Role,
-    marks: Vec<(char, GridPos)>,
+pub(crate) struct Chamber {
+    pub role: Role,
+    pub marks: Vec<(char, GridPos)>,
 }
 
 /// An opening of a carved stamp that nothing is joined to yet.
-struct Opening {
-    tiles: Vec<(i32, i32)>,
-    facing: (i32, i32),
-    glyph: char,
+pub(crate) struct Opening {
+    pub tiles: Vec<(i32, i32)>,
+    pub facing: (i32, i32),
+    pub glyph: char,
 }
 
-fn index(level: &Level, x: i32, y: i32) -> usize {
+pub(crate) fn index(level: &Level, x: i32, y: i32) -> usize {
     (y * level.width + x) as usize
 }
 
 /// Ground that is carved already, whoever carved it.
-const CARVED: u16 = u16::MAX;
+pub(crate) const CARVED: u16 = u16::MAX;
 
 /// Whether ground is uncut and not kept for another mound's crypt.
-fn free(owner: u16, zone: u16) -> bool {
+pub(crate) fn free(owner: u16, zone: u16) -> bool {
     owner == 0 || owner == zone
 }
 
 /// Whether a stamp can be set down with its corner at `(ox, oy)`.
-fn stamp_fits(level: &Level, taken: &[u16], zone: u16, grid: &Grid, ox: i32, oy: i32) -> bool {
+pub(crate) fn stamp_fits(
+    level: &Level,
+    taken: &[u16],
+    zone: u16,
+    grid: &Grid,
+    ox: i32,
+    oy: i32,
+) -> bool {
     grid.positions().all(|(x, y)| {
         if grid.at(x, y) == ' ' {
             return true;
@@ -517,10 +664,10 @@ fn stamp_fits(level: &Level, taken: &[u16], zone: u16, grid: &Grid, ox: i32, oy:
 /// Cuts a stamp into the crypt level. Openings on its edge stay wall
 /// until something is joined to them; they are returned.
 #[allow(clippy::too_many_arguments)]
-fn carve(
+pub(crate) fn carve(
     world: &mut World,
     taken: &mut [u16],
-    zone: u16,
+    site: Site,
     stamp: &Stamp,
     grid: &Grid,
     ox: i32,
@@ -535,10 +682,10 @@ fn carve(
         if ch == ' ' {
             continue;
         }
-        let pos = GridPos::new(CRYPTS, ox + x, oy + y);
-        let i = index(&world.levels[CRYPTS], pos.x, pos.y);
+        let pos = GridPos::new(site.level, ox + x, oy + y);
+        let i = index(&world.levels[site.level], pos.x, pos.y);
         taken[i] = CARVED;
-        world.levels[CRYPTS].set_zone(pos.x, pos.y, zone);
+        world.levels[site.level].set_zone(pos.x, pos.y, site.zone);
         let ground = match stamp.ground {
             stamp::Ground::Earth => Tile::EarthFloor,
             stamp::Ground::Paved => Tile::StoneFloor {
@@ -556,11 +703,12 @@ fn carve(
                     wall
                 }
                 'o' => Tile::Pillar,
-                '.' | '~' => Tile::StoneFloor {
+                '~' => Tile::Water { deep: false },
+                '.' => Tile::StoneFloor {
                     variant: world.rng.below_incl(3) as u8,
                 },
                 ',' => Tile::EarthFloor,
-                '=' => Tile::Bog { variant: 0 },
+                '=' => Tile::Water { deep: true },
                 '<' if shaft => {
                     marks.push((ch, pos));
                     ground
@@ -575,13 +723,19 @@ fn carve(
                     _ => {
                         if ch != '>' {
                             marks.push((ch, pos));
+                            ground
+                        } else if site.level == CRYPTS {
+                            // The way on down, to the maze.
+                            marks.push((ch, pos));
+                            Tile::StairsDown
+                        } else {
+                            ground
                         }
-                        ground
                     }
                 },
             }
         };
-        world.levels[CRYPTS].set_tile(pos.x, pos.y, tile);
+        world.levels[site.level].set_tile(pos.x, pos.y, tile);
     }
     // What stands in a fixed way through, inside the stamp.
     for (ch, pos) in marks.clone() {
@@ -633,36 +787,79 @@ fn stand_in_opening(world: &mut World, glyph: char, pos: GridPos) {
 }
 
 /// Opens the first `width` tiles of an opening and leaves the rest wall.
-fn open_up(world: &mut World, opening: &Opening, width: usize, door: bool) {
+pub(crate) fn open_up(
+    world: &mut World,
+    level: usize,
+    opening: &Opening,
+    width: usize,
+    door: bool,
+) {
     for (n, &(x, y)) in opening.tiles.iter().enumerate() {
         if n >= width {
             break;
         }
-        let pos = GridPos::new(CRYPTS, x, y);
+        let pos = GridPos::new(level, x, y);
         let floor = Tile::StoneFloor {
             variant: world.rng.below_incl(3) as u8,
         };
         match opening.glyph {
             'e' | 'E' if width == 1 && door => {
-                world.levels[CRYPTS].set_tile(x, y, Tile::Doorway);
+                world.levels[level].set_tile(x, y, Tile::Doorway);
                 stand_in_opening(world, '+', pos);
             }
-            'e' | 'E' => world.levels[CRYPTS].set_tile(x, y, floor),
+            'e' | 'E' => world.levels[level].set_tile(x, y, floor),
             '%' => {
-                world.levels[CRYPTS].set_tile(x, y, floor);
+                world.levels[level].set_tile(x, y, floor);
                 stand_in_opening(world, '%', pos);
             }
             glyph => {
-                world.levels[CRYPTS].set_tile(x, y, Tile::Doorway);
+                world.levels[level].set_tile(x, y, Tile::Doorway);
                 stand_in_opening(world, glyph, pos);
             }
         }
     }
 }
+/// A crypt while it is being cut: what it has, what it still wants and
+/// where more may be hung.
+struct Crypt {
+    site: Site,
+    tier: u8,
+    great: bool,
+    wants: usize,
+    least: usize,
+    lair_owed: bool,
+    crossings: u32,
+    chambers: Vec<Chamber>,
+    open: Vec<Opening>,
+    /// Where its stair to the maze stands, if it has one.
+    descent: Option<GridPos>,
+}
 
-/// The crypt of one mound: an entry under its mouth and chambers hung
-/// on the entry's exits.
-fn build_crypt(
+impl Crypt {
+    fn suits(&self, s: &Stamp) -> bool {
+        s.tiers.0 <= self.tier.max(1) && (self.great || !s.has_tag("great_barrow"))
+    }
+}
+
+/// Three ways on from a passage's end, for where exits run out.
+pub(crate) fn crossing() -> Stamp {
+    Stamp {
+        id: "crossing".into(),
+        name: "a crossing of passages".into(),
+        role: Role::Passage,
+        tiers: (1, 5),
+        weight: 1,
+        ranks: Vec::new(),
+        ground: stamp::Ground::Paved,
+        rotate: true,
+        mirror: false,
+        tags: Vec::new(),
+        rows: vec!["#e#".into(), "E.e".into(), "#e#".into()],
+    }
+}
+
+/// The entry of a mound's crypt, under its mouth.
+fn begin_crypt(
     world: &mut World,
     taken: &mut [u16],
     zone: u16,
@@ -670,8 +867,12 @@ fn build_crypt(
     plan: &Plan,
     tier: u8,
     lair: bool,
-) -> Vec<Chamber> {
+) -> Crypt {
     let c = content();
+    let site = Site {
+        level: CRYPTS,
+        zone,
+    };
     let size = &c.mounds.sizes[plan.size];
     let state = state_of(&c.mounds.states[plan.state].id);
     let stamps = &c.crypts.stamps;
@@ -730,7 +931,10 @@ fn build_crypt(
                 let (ox, oy) = (mouth.x - fx, mouth.y - fy);
                 let (cx, cy) = (ox + grid.w / 2, oy + grid.h / 2);
                 let off = (cx - centre.0).abs() + (cy - centre.1).abs();
-                turns.push((off * 4 + world.rng.range(0, 3), grid, ox, oy));
+                // What sticks out south of the mouth lies under open
+                // ground, toward the next mound: that counts most.
+                let out = (oy + grid.h - 1 - mouth.y - 2).max(0);
+                turns.push((out * 100 + off * 4 + world.rng.range(0, 3), grid, ox, oy));
             }
         }
         turns.sort_by_key(|t| t.0);
@@ -739,7 +943,7 @@ fn build_crypt(
         });
         if let Some((_, grid, ox, oy)) = fit {
             let shaft = state == MoundState::Collapsed;
-            let (chamber, openings) = carve(world, taken, zone, stamp, &grid, ox, oy, shaft);
+            let (chamber, openings) = carve(world, taken, site, stamp, &grid, ox, oy, shaft);
             if shaft {
                 world.spawn_structure(
                     StructureKind::ShaftFoot,
@@ -751,36 +955,38 @@ fn build_crypt(
             break;
         }
     }
-    if chambers.is_empty() {
-        return chambers;
-    }
 
-    // The rest, each on a free exit of what is already there. Where the
-    // exits would run out first, a passage is led off to a crossing.
-    let crossing = Stamp {
-        id: "crossing".into(),
-        name: "a crossing of passages".into(),
-        role: Role::Passage,
-        tiers: (1, 5),
-        weight: 1,
-        ranks: Vec::new(),
-        ground: stamp::Ground::Paved,
-        rotate: true,
-        mirror: false,
-        tags: Vec::new(),
-        rows: vec!["#e#".into(), "E.e".into(), "#e#".into()],
-    };
-    let mut lair_owed = lair && !alone;
+    Crypt {
+        site,
+        tier,
+        great,
+        wants,
+        least: size.chambers.0 as usize,
+        lair_owed: lair && !alone,
+        crossings: 0,
+        chambers,
+        open,
+        descent: None,
+    }
+}
+
+/// Hangs chambers on the crypt's free exits, by chance, until it has
+/// `upto` of them or the tries run out. Where the exits would run out
+/// first, a passage is led off to a crossing.
+fn grow_crypt(world: &mut World, taken: &mut [u16], crypt: &mut Crypt, plan: &Plan, upto: usize) {
+    let c = content();
+    let size = &c.mounds.sizes[plan.size];
+    let stamps = &c.crypts.stamps;
+    let crossing = crossing();
     let mut tries = 0;
-    let mut crossings = 0;
-    while chambers.len() < wants && !open.is_empty() && tries < 150 {
+    while crypt.chambers.len() < upto && !crypt.open.is_empty() && tries < 150 {
         tries += 1;
         // Also where what is open leads nowhere: a turn may find room.
-        let short =
-            open.len() < wants - chambers.len() || (tries > 30 && tries % 4 == 0 && crossings < 5);
+        let short = crypt.open.len() < upto - crypt.chambers.len()
+            || (tries > 30 && tries % 4 == 0 && crypt.crossings < 5);
         let role = if short {
             Role::Passage
-        } else if lair_owed {
+        } else if crypt.lair_owed {
             Role::Lair
         } else if tries > 90 {
             Role::Cell
@@ -792,11 +998,11 @@ fn build_crypt(
         let table: Vec<(usize, u32)> = stamps
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.role == role && suits(s) && !s.has_tag("collapsed_mound"))
+            .filter(|(_, s)| s.role == role && crypt.suits(s) && !s.has_tag("collapsed_mound"))
             .map(|(i, s)| (i, s.weight))
             .collect();
-        if (table.is_empty() && !short) || (lair_owed && tries > 40) {
-            lair_owed = false;
+        if (table.is_empty() && !short) || (crypt.lair_owed && tries > 40) {
+            crypt.lair_owed = false;
             continue;
         }
         let stamp = if short {
@@ -804,63 +1010,127 @@ fn build_crypt(
         } else {
             &stamps[pick(&mut world.rng, &table)]
         };
-        let from = world.rng.below_incl(open.len() as u32 - 1) as usize;
+        let from = world.rng.below_incl(crypt.open.len() as u32 - 1) as usize;
         let mut lengths = vec![1, 2, 3, 0, 4];
         if world.rng.percent(50) {
             lengths.swap(0, 1);
         }
-        let Some(chamber) = hang(world, taken, zone, &mut open, from, stamp, &lengths) else {
+        let Some(chamber) = hang(
+            world,
+            taken,
+            crypt.site,
+            &mut crypt.open,
+            from,
+            stamp,
+            &lengths,
+        ) else {
             continue;
         };
         if chamber.role == Role::Lair {
-            lair_owed = false;
+            crypt.lair_owed = false;
         }
         if chamber.role == Role::Passage {
-            crossings += 1;
+            crypt.crossings += 1;
         } else {
-            chambers.push(chamber);
+            crypt.chambers.push(chamber);
         }
     }
+}
 
-    // Short of what the mound's size promises, chance is set aside:
-    // every exit is tried with every small chamber at every reach, and
-    // then with a crossing that may turn the way toward open ground.
-    let least = size.chambers.0 as usize;
-    let small: Vec<&Stamp> = stamps
-        .iter()
-        .filter(|s| matches!(s.role, Role::Cell | Role::Chamber | Role::Tomb) && suits(s))
-        .collect();
+/// With chance set aside: every exit is tried with every stamp given at
+/// every reach, and then with a crossing that may turn the way toward
+/// open ground. True when one was hung.
+fn force_chamber(
+    world: &mut World,
+    taken: &mut [u16],
+    crypt: &mut Crypt,
+    stamps: &[&Stamp],
+) -> bool {
     let reach: Vec<i32> = (0..=8).collect();
-    let mut turns_left = 6;
-    'fill: while chambers.len() < least {
-        for from in 0..open.len() {
-            for stamp in &small {
-                if let Some(chamber) = hang(world, taken, zone, &mut open, from, stamp, &reach) {
-                    chambers.push(chamber);
-                    continue 'fill;
+    let crossing = crossing();
+    for _ in 0..7 {
+        for from in 0..crypt.open.len() {
+            for stamp in stamps {
+                if let Some(chamber) = hang(
+                    world,
+                    taken,
+                    crypt.site,
+                    &mut crypt.open,
+                    from,
+                    stamp,
+                    &reach,
+                ) {
+                    crypt.chambers.push(chamber);
+                    return true;
                 }
             }
         }
-        if turns_left == 0 {
-            break;
-        }
-        turns_left -= 1;
-        let turned = (0..open.len())
-            .any(|from| hang(world, taken, zone, &mut open, from, &crossing, &reach).is_some());
+        let turned = (0..crypt.open.len()).any(|from| {
+            hang(
+                world,
+                taken,
+                crypt.site,
+                &mut crypt.open,
+                from,
+                &crossing,
+                &reach,
+            )
+            .is_some()
+        });
         if !turned {
             break;
         }
     }
-    chambers
+    false
+}
+
+/// Brings a crypt up to the fewest chambers its mound's size promises.
+fn fill_crypt(world: &mut World, taken: &mut [u16], crypt: &mut Crypt, plan: &Plan) {
+    if crypt.chambers.is_empty() {
+        return;
+    }
+    grow_crypt(world, taken, crypt, plan, crypt.least);
+    let small: Vec<&Stamp> = content()
+        .crypts
+        .stamps
+        .iter()
+        .filter(|s| matches!(s.role, Role::Cell | Role::Chamber | Role::Tomb) && crypt.suits(s))
+        .collect();
+    while crypt.chambers.len() < crypt.least {
+        if !force_chamber(world, taken, crypt, &small) {
+            break;
+        }
+    }
+}
+
+/// Adds the chamber whose stair goes on down to the maze. The stair's
+/// place is kept in the crypt.
+fn add_descent(world: &mut World, taken: &mut [u16], crypt: &mut Crypt) {
+    if crypt.chambers.is_empty() {
+        return;
+    }
+    let stairs: Vec<&Stamp> = content()
+        .crypts
+        .stamps
+        .iter()
+        .filter(|s| s.role == Role::Descent && crypt.suits(s) && !s.has_tag("collapsed_mound"))
+        .collect();
+    if force_chamber(world, taken, crypt, &stairs) {
+        crypt.descent = crypt
+            .chambers
+            .last()
+            .and_then(|ch| ch.marks.iter().find(|(g, _)| *g == '>'))
+            .map(|(_, pos)| *pos);
+    }
 }
 
 /// Hangs a stamp on one of the open exits, with a passage of one of
 /// the given lengths between, if it can be done without cutting into
 /// anything. The exit is used up and the stamp's own exits are added.
-fn hang(
+pub(crate) fn hang(
     world: &mut World,
     taken: &mut [u16],
-    zone: u16,
+    site: Site,
     open: &mut Vec<Opening>,
     from: usize,
     stamp: &Stamp,
@@ -898,8 +1168,8 @@ fn hang(
     let placed = lengths.iter().copied().find_map(|length| {
         let ox = ax + fx * (length + 1) - front.tiles[0].0;
         let oy = ay + fy * (length + 1) - front.tiles[0].1;
-        let level = &world.levels[CRYPTS];
-        if !stamp_fits(level, taken, zone, &grid, ox, oy) {
+        let level = &world.levels[site.level];
+        if !stamp_fits(level, taken, site.zone, &grid, ox, oy) {
             return None;
         }
         for k in 1..=length {
@@ -908,7 +1178,7 @@ fn hang(
                 if !level.in_bounds(x, y) {
                     return None;
                 }
-                let used = !free(taken[index(level, x, y)], zone);
+                let used = !free(taken[index(level, x, y)], site.zone);
                 let flank = j < 0 || j == width as i32;
                 if used && !(flank && matches!(level.tile(x, y), Tile::Wall(_))) {
                     return None;
@@ -918,16 +1188,16 @@ fn hang(
         Some((length, ox, oy))
     });
     let (length, ox, oy) = placed?;
-    let (chamber, mut openings) = carve(world, taken, zone, stamp, &grid, ox, oy, false);
+    let (chamber, mut openings) = carve(world, taken, site, stamp, &grid, ox, oy, false);
     for k in 1..=length {
         for j in -1..=width as i32 {
             let (x, y) = (ax + side.0 * j + fx * k, ay + side.1 * j + fy * k);
-            let i = index(&world.levels[CRYPTS], x, y);
+            let i = index(&world.levels[site.level], x, y);
             if taken[i] == CARVED {
                 continue;
             }
             taken[i] = CARVED;
-            world.levels[CRYPTS].set_zone(x, y, zone);
+            world.levels[site.level].set_zone(x, y, site.zone);
             let tile = if j < 0 || j == width as i32 {
                 Tile::Wall(WallPiece::Horizontal(0))
             } else {
@@ -935,31 +1205,31 @@ fn hang(
                     variant: world.rng.below_incl(3) as u8,
                 }
             };
-            world.levels[CRYPTS].set_tile(x, y, tile);
+            world.levels[site.level].set_tile(x, y, tile);
         }
     }
     // A door on the near side as often as not; the far side stands
     // open unless the stamp says what shuts it.
     let near = open.swap_remove(from);
     let door = world.rng.percent(50);
-    open_up(world, &near, width, door);
+    open_up(world, site.level, &near, width, door);
     let far = openings
         .iter()
         .position(|o| o.tiles[0] == (ox + front.tiles[0].0, oy + front.tiles[0].1))
         .map(|i| openings.swap_remove(i));
     if let Some(far) = far {
-        open_up(world, &far, width, false);
+        open_up(world, site.level, &far, width, false);
     }
     open.extend(openings);
     Some(chamber)
 }
 
 /// Gives every wall of the crypt level the piece that faces its floor.
-fn dress_walls(world: &mut World) {
-    let (w, h) = (world.levels[CRYPTS].width, world.levels[CRYPTS].height);
+pub(crate) fn dress_walls(world: &mut World, on: usize) {
+    let (w, h) = (world.levels[on].width, world.levels[on].height);
     let mut pieces = Vec::new();
     {
-        let level = &world.levels[CRYPTS];
+        let level = &world.levels[on];
         let open = |x: i32, y: i32| level.tile(x, y).is_walkable();
         for y in 0..h {
             for x in 0..w {
@@ -988,7 +1258,7 @@ fn dress_walls(world: &mut World) {
         }
     }
     for (x, y, piece) in pieces {
-        world.levels[CRYPTS].set_tile(x, y, Tile::Wall(piece));
+        world.levels[on].set_tile(x, y, Tile::Wall(piece));
     }
 }
 
@@ -1043,18 +1313,60 @@ fn scatter_scenery(
 
 /// The dead, what was left with them, what guards them and what was set
 /// for whoever came after.
-fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: Rank) {
+/// What a set of chambers is filled by: how deep, who lies there, how
+/// much of it has been gone through and what still keeps it.
+pub(crate) struct Fill<'a> {
+    pub tier: u8,
+    /// Who lies in the best place.
+    pub chief: Rank,
+    pub ranks: &'a [(Rank, u32)],
+    /// Percent of burials that lie quiet, and that do not.
+    pub tombs: (u32, u32),
+    pub tomb_state: TombState,
+    pub robbed: bool,
+    pub traps_armed: bool,
+    /// Percent of `g` sockets that hold something.
+    pub goods: u32,
+    /// Percent of `^` sockets that hold a trap, where traps are armed.
+    pub trap: u32,
+    /// What stands by a restless burial, and what a lair is kept for.
+    pub guards: &'a [(ActorKind, u32)],
+    pub boss: ActorKind,
+}
+
+/// The fill of a mound's crypt.
+fn crypt_fill<'a>(plan: &Plan, tier: u8, rank: Rank) -> Fill<'a> {
     let c = content();
     let size = &c.mounds.sizes[plan.size];
     let def = &c.mounds.states[plan.state];
     let state = state_of(&def.id);
     let robbed = state == MoundState::Plundered;
-    let tomb_state = match state {
-        MoundState::Sealed => TombState::SealedDry,
-        MoundState::Plundered => TombState::Plundered,
-        MoundState::Collapsed => TombState::Collapsed,
-        MoundState::Buried | MoundState::Open => TombState::Damp,
-    };
+    Fill {
+        tier,
+        chief: rank,
+        ranks: &size.ranks,
+        tombs: (def.tombs.0, def.tombs.1),
+        tomb_state: match state {
+            MoundState::Sealed => TombState::SealedDry,
+            MoundState::Plundered => TombState::Plundered,
+            MoundState::Collapsed => TombState::Collapsed,
+            MoundState::Buried | MoundState::Open => TombState::Damp,
+        },
+        robbed,
+        traps_armed: def.traps_armed,
+        goods: if robbed { 20 } else { 45 },
+        trap: 30 + 10 * tier as u32,
+        guards: if tier >= 2 {
+            &[(ActorKind::BoneWalker, 60), (ActorKind::Shambler, 40)]
+        } else {
+            &[(ActorKind::BoneWalker, 100)]
+        },
+        boss: ActorKind::Shambler,
+    }
+}
+
+pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
+    let (tier, rank, robbed, tomb_state) = (fill.tier, fill.chief, fill.robbed, fill.tomb_state);
 
     // Whoever the mound was raised for lies in the best place it has.
     let weight = |role: Role| match role {
@@ -1090,11 +1402,11 @@ fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: R
                     let who = if Some(pos) == chief {
                         rank
                     } else if glyph == 'S' {
-                        pick(&mut world.rng, &size.ranks).min(rank)
+                        pick(&mut world.rng, fill.ranks).min(rank)
                     } else {
                         Rank::roll(&mut world.rng).min(rank)
                     };
-                    let (quiet, restless, _) = def.tombs;
+                    let (quiet, restless) = fill.tombs;
                     let fate = world.rng.range(1, 100) as u32;
                     if fate > quiet + restless {
                         // Gone through long ago.
@@ -1108,11 +1420,7 @@ fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: R
                     world.bury(grave, Burial::new(who, tier, tomb_state));
                     if fate > quiet {
                         // It does not lie easy. Something waits by it.
-                        let kind = if tier >= 2 && world.rng.percent(40) {
-                            ActorKind::Shambler
-                        } else {
-                            ActorKind::BoneWalker
-                        };
+                        let kind = pick(&mut world.rng, fill.guards);
                         let post = posts.pop().or_else(|| free_beside(world, pos));
                         if let Some(post) = post {
                             world.spawn_actor(kind, post);
@@ -1195,7 +1503,7 @@ fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: R
                         // Someone got this far and no farther.
                         let body = world.spawn_structure(StructureKind::DeadLooter, pos);
                         gen::fill_storage(world, body, 1, 3);
-                    } else if roll <= if robbed { 20 } else { 45 } {
+                    } else if roll <= fill.goods as i32 {
                         if let Some(find) = gen::random_find(world) {
                             world.put(find, ItemLocation::Ground(pos));
                         }
@@ -1209,10 +1517,10 @@ fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: R
                     }
                 }
                 '^' => {
-                    if def.traps_armed && world.rng.percent(30 + 10 * tier as u32) {
+                    if fill.traps_armed && world.rng.percent(fill.trap) {
                         let kind = pick(&mut world.rng, &trap_table(tier));
                         world.add_trap(kind, pos, tier);
-                    } else if !def.traps_armed && world.rng.percent(30) {
+                    } else if !fill.traps_armed && world.rng.percent(30) {
                         // It went off for someone else, long ago.
                         let kind = pick(
                             &mut world.rng,
@@ -1235,9 +1543,10 @@ fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: R
                 '@' => {
                     // What the place was kept for. Until the roster of
                     // milestone 10, the strongest of the restless dead.
-                    world.spawn_actor(ActorKind::Shambler, pos);
+                    world.spawn_actor(fill.boss, pos);
                     while let Some(post) = posts.pop() {
-                        world.spawn_actor(ActorKind::BoneWalker, post);
+                        let kind = pick(&mut world.rng, fill.guards);
+                        world.spawn_actor(kind, post);
                     }
                 }
                 _ => {}
@@ -1253,7 +1562,7 @@ fn populate(world: &mut World, crypt: &[Chamber], plan: &Plan, tier: u8, rank: R
 }
 
 /// A free floor cell next to something.
-fn free_beside(world: &World, pos: GridPos) -> Option<GridPos> {
+pub(crate) fn free_beside(world: &World, pos: GridPos) -> Option<GridPos> {
     crate::geom::Dir8::ALL
         .into_iter()
         .map(|d| {
@@ -1264,7 +1573,7 @@ fn free_beside(world: &World, pos: GridPos) -> Option<GridPos> {
 }
 
 /// What a tomb's builders set in a floor, by how grand the tomb is.
-fn trap_table(tier: u8) -> Vec<(TrapKind, u32)> {
+pub(crate) fn trap_table(tier: u8) -> Vec<(TrapKind, u32)> {
     let deep = tier as u32;
     vec![
         (TrapKind::Pit, 22),
@@ -1511,7 +1820,13 @@ mod tests {
         // Up, and home by the post at the trailhead.
         let aside = free_beside(&w, below).expect("room to step off the stair");
         walk(&mut w, (aside.x, aside.y));
-        walk(&mut w, (mouth.x, mouth.y));
+        // Whatever comes at the looter on the way is fought where it stands.
+        for _ in 0..8 {
+            if w.player().pos.level == SURFACE || w.death().is_some() {
+                break;
+            }
+            walk(&mut w, (mouth.x, mouth.y));
+        }
         if w.death().is_some() {
             return;
         }

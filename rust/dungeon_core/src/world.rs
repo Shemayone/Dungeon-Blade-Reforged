@@ -232,6 +232,9 @@ pub struct World {
     /// More about each mound of a generated field, in the same order.
     /// Empty on the practice field.
     pub(crate) mound_info: Vec<crate::field::MoundInfo>,
+    /// The districts of the maze under the field. Empty where there is
+    /// no maze.
+    pub(crate) districts: Vec<crate::maze::District>,
     /// Steps taken overloaded since the last point of stamina they cost.
     pub(crate) haul_steps: u32,
     pub(crate) traps: Vec<crate::trap::Trap>,
@@ -277,6 +280,7 @@ impl World {
             alarm_zone: (0, 0),
             alarm_parked: Vec::new(),
             mound_info: Vec::new(),
+            districts: Vec::new(),
             quiet_turns: 0,
             under_turns: 0,
             no_wandering: false,
