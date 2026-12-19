@@ -34,6 +34,7 @@ pub mod names;
 pub mod noise;
 pub mod path;
 pub mod rng;
+pub mod roster;
 pub mod rules;
 pub mod save;
 pub mod schedule;

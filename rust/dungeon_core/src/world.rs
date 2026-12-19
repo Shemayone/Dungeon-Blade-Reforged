@@ -88,6 +88,8 @@ pub enum Interaction {
     Talk,
     /// Take the trail between the camp and the barrows.
     Travel,
+    /// Hold a flame to grave mold until it is gone.
+    BurnMold,
 }
 
 impl Interaction {
@@ -122,6 +124,7 @@ impl Interaction {
             Self::Spike => "Spike",
             Self::Talk => "Talk to",
             Self::Travel => "Take the trail at",
+            Self::BurnMold => "Burn the mold off",
         }
     }
 }
@@ -230,6 +233,14 @@ pub struct World {
     pub(crate) no_wandering: bool,
     /// The long job in hand.
     pub(crate) task: Option<Task>,
+    /// Places where something lies in wait.
+    pub(crate) lurks: Vec<crate::roster::Lurk>,
+    /// Goods with grave mold on them, by where they lie.
+    pub(crate) molds: Vec<GridPos>,
+    /// Goods a flame has been held to: linen and scrolls there are ash.
+    pub(crate) scorched: Vec<GridPos>,
+    /// The looter is taken unawares: a flat Defence of 6.
+    pub(crate) surprised: bool,
     /// The walk in hand.
     pub(crate) travel: Option<crate::travel::Travel>,
     /// Chalk on the stone and notes on the map.
@@ -304,6 +315,10 @@ impl World {
             under_turns: 0,
             gutter_turns: 0,
             burn_carry: 0,
+            lurks: Vec::new(),
+            molds: Vec::new(),
+            scorched: Vec::new(),
+            surprised: false,
             travel: None,
             marks: Vec::new(),
             chalk_used: 0,
@@ -1011,6 +1026,9 @@ impl World {
                 && (st.spiked || self.best_tool(ItemKind::Spikes).is_some())
             {
                 out.push((target, Interaction::Spike));
+            }
+            if near && self.mold_at(st.pos) && self.carried_light().is_some() {
+                out.push((target, Interaction::BurnMold));
             }
             if near && st.kind == StructureKind::Urn {
                 out.push((target, Interaction::Lift));

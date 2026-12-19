@@ -160,6 +160,11 @@ impl Art {
         self.blit_sheet(c, &path, pose as u32, at, !facing_right)
     }
 
+    /// The bright patch of grave mold over whatever it grows on.
+    pub fn mold(&self, c: &mut Gd<CanvasItem>, at: Vector2) -> bool {
+        self.blit_sheet(c, "creatures/grave_mold", 0, at, false)
+    }
+
     /// Draws one frame of a sprite stretched over `dest`. A frame past the
     /// end of the strip falls back to the last one.
     fn blit(&self, c: &mut Gd<CanvasItem>, name: &str, frame: u32, dest: Rect2) -> bool {

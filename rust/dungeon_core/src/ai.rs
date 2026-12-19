@@ -135,14 +135,18 @@ impl ActorKind {
     /// What this kind does when left alone.
     pub fn rest_state(self) -> State {
         match self {
-            Self::BoneWalker => State::Dormant,
+            Self::BoneWalker | Self::MaskedDead | Self::StoneWarden | Self::Wight => State::Dormant,
             _ => State::Idle,
         }
     }
 
     /// True for creatures with hands for a door.
     pub fn opens_doors(self) -> bool {
-        matches!(self, Self::BoneWalker | Self::Shambler | Self::Looter)
+        use crate::combat::Family;
+        match self.stats() {
+            None => true,
+            Some(stats) => matches!(stats.family, Family::Risen | Family::Living) && !stats.swarm,
+        }
     }
 
     /// The sound of it moving, and how loud.
@@ -150,8 +154,15 @@ impl ActorKind {
         match self {
             Self::RatPack => (Sound::RatScurry, loud::WALK),
             Self::BoneWalker => (Sound::BoneRattle, loud::WALK),
-            Self::Shambler => (Sound::ShamblerDrag, loud::DRAG),
-            Self::Looter => (Sound::Step, loud::WALK),
+            Self::Shambler | Self::BogDead | Self::BoneHeap => (Sound::ShamblerDrag, loud::DRAG),
+            Self::GraveBeetle | Self::CryptSpider => (Sound::RatScurry, loud::WALK),
+            Self::Ghoul
+            | Self::NicheLurker
+            | Self::Wight
+            | Self::MaskedDead
+            | Self::BarrowLord
+            | Self::HandOfTheLich => (Sound::BoneRattle, loud::WALK),
+            _ => (Sound::Step, loud::WALK),
         }
     }
 
@@ -160,8 +171,14 @@ impl ActorKind {
         match self {
             Self::RatPack => Sound::RatSqueak,
             Self::BoneWalker => Sound::BoneRattle,
-            Self::Shambler => Sound::ShamblerGroan,
-            Self::Looter => Sound::Hurt,
+            Self::Shambler | Self::Ghoul | Self::BogDead | Self::BoneHeap => Sound::ShamblerGroan,
+            Self::GraveBeetle | Self::CryptSpider => Sound::RatSqueak,
+            Self::NicheLurker
+            | Self::Wight
+            | Self::MaskedDead
+            | Self::BarrowLord
+            | Self::HandOfTheLich => Sound::BoneRattle,
+            _ => Sound::Hurt,
         }
     }
 }
@@ -417,6 +434,7 @@ impl World {
 
     /// Touching the goods of the dead wakes those that lie near.
     pub(crate) fn disturb(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        self.touch_goods(at, events);
         let sleepers: Vec<ActorId> = self
             .actors()
             .filter(|(_, a)| {
@@ -566,6 +584,7 @@ impl World {
                     "Something heavy turns toward you. The shambler is coming.".into()
                 }
                 (ActorKind::Looter, _) => String::new(),
+                (other, _) => format!("The {} has seen you.", other.name()),
             }));
         }
         // Those placed with it hear it and come to look.
@@ -620,6 +639,8 @@ impl World {
                         && same_level
                         && here.distance(player) <= 6
                 }
+                // Beetles go to light and to nothing else.
+                _ if stats.traits.drawn_to_light => sees && self.light_to_go_to(),
                 _ => sees && self.notices(id, events),
             };
             if roused {
@@ -688,6 +709,19 @@ impl World {
                 })
             }
             State::Hunting => {
+                // A light gone out is nothing to a beetle, and the
+                // bog-dead will not go far from its water.
+                let lost_light = stats.traits.drawn_to_light && !self.light_to_go_to();
+                let bound = stats.traits.water_bound as u32;
+                let too_far = bound > 0 && player.distance(self.actor(id).mind.home) > bound;
+                if lost_light || (too_far && !near) {
+                    self.actors[id.0 as usize].grabbing = false;
+                    self.stop_hunting(id, events);
+                    return cost::WAIT;
+                }
+                if stats.traits.chews {
+                    self.chew_rope(id, events);
+                }
                 if sees {
                     let mind = &mut self.actors[id.0 as usize].mind;
                     mind.seen_at = self.time;
@@ -703,8 +737,8 @@ impl World {
                 }
                 if near {
                     // Fire in the hand unnerves vermin.
-                    if let (ActorKind::RatPack, Some(morale), true) =
-                        (kind, stats.morale, self.carried_light().is_some())
+                    if let (crate::combat::Family::Vermin, Some(morale), true) =
+                        (stats.family, stats.morale, self.carried_light().is_some())
                     {
                         self.morale_check(id, morale, events);
                         if self.actor(id).mind.state == State::Fleeing {
@@ -723,7 +757,13 @@ impl World {
                 let Some(goal) = goal.filter(|g| g.level == here.level && *g != here) else {
                     return cost::WAIT;
                 };
-                let spent = self.step_toward(id, goal, events).unwrap_or(cost::WAIT);
+                let spent = match self.flank_step(id).filter(|_| stats.traits.flanks) {
+                    Some(side) => {
+                        self.move_creature(id, side, events);
+                        cost::STEP
+                    }
+                    None => self.step_toward(id, goal, events).unwrap_or(cost::WAIT),
+                };
                 // A levelled spear meets whatever steps up to it.
                 let adjacent = self.actor(id).pos.is_adjacent(self.player().pos);
                 if adjacent && self.player().reach_ready && self.wielded().1.reach {

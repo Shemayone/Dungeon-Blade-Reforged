@@ -787,6 +787,20 @@ impl World {
             })
     }
 
+    /// Parts a tied rope for good: gnawed through, it is no use to anyone.
+    pub(crate) fn cut_rope(&mut self, id: StructureId) {
+        let top = match self.structure(id).kind {
+            StructureKind::Shaft => Some(id),
+            StructureKind::ShaftFoot => self.shaft_over(self.structure(id).pos),
+            _ => None,
+        };
+        if let Some(top) = top {
+            if let Some(rope) = self.structures[top.0 as usize].rope.take() {
+                self.destroy_item(rope);
+            }
+        }
+    }
+
     /// Whether a rope hangs where the looter could climb it: at a shaft,
     /// or at the foot of one.
     pub fn rope_at(&self, id: StructureId) -> bool {

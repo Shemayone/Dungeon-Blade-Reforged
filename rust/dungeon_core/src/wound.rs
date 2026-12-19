@@ -133,6 +133,16 @@ pub struct Health {
     pub scars: u8,
     /// Last night's drink is still felt.
     pub sore_head: bool,
+    /// Venom in the blood.
+    pub poison: Option<crate::roster::Poison>,
+    /// Turns left of each numbing touch; each takes 2 off Agility.
+    pub numb: Vec<u32>,
+    /// Agility as it was before it was numbed.
+    pub agility_was: Option<u8>,
+    /// Turns left unable to move.
+    pub paralysed: u32,
+    /// Grave mold in the lungs: a smaller stamina pool and a cough.
+    pub spore_lung: bool,
 }
 
 impl Health {

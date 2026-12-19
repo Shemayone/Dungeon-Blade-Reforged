@@ -75,6 +75,50 @@ impl ItemKind {
     }
 }
 
+/// What a creature is, which sets how it behaves where its entry does
+/// not say otherwise.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
+pub enum Family {
+    Vermin,
+    #[default]
+    Risen,
+    Spirit,
+    Construct,
+    Living,
+}
+
+/// The special rules of a creature, each one small rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Traits {
+    /// Walks to any light it can see and ignores a looter in the dark.
+    pub drawn_to_light: bool,
+    /// A shell: blunt weapons ignore one point of its armour.
+    pub shell: bool,
+    /// Gnaws through a tied rope it stands beside, one time in six.
+    pub chews: bool,
+    /// Each wound it deals numbs: 2 off Agility for 60 turns.
+    pub numbing: bool,
+    /// Comes at the looter from a side no other of its kind is on.
+    pub flanks: bool,
+    /// Its wounds carry poison: weak, and strong from the third tier.
+    pub venom: bool,
+    /// Lies hidden until the looter is beside it, then strikes first.
+    pub lurks: bool,
+    /// Goes no further than this many tiles from water. 0: anywhere.
+    pub water_bound: u8,
+    /// Fire does it double damage.
+    pub burns: bool,
+    /// Edges and points lose 3 more damage against it.
+    pub stone: bool,
+    /// Mundane weapons do nothing to it.
+    pub spirit: bool,
+    /// Its blows are not turned by armour.
+    pub ignores_armour: bool,
+}
+
 /// A creature's stat block, as the bestiary gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CreatureStats {
@@ -106,6 +150,20 @@ pub struct CreatureStats {
     /// How far it sees in the dark, and how far it sees a carried light.
     pub sight: i32,
     pub sight_of_light: i32,
+    #[serde(default)]
+    pub family: Family,
+    /// Dread on first sight, where it is not the tier.
+    #[serde(default)]
+    pub dread: Option<u32>,
+    /// How many are placed together: least and most.
+    #[serde(default = "alone")]
+    pub group: (u8, u8),
+    #[serde(default)]
+    pub traits: Traits,
+}
+
+fn alone() -> (u8, u8) {
+    (1, 1)
 }
 
 impl ActorKind {

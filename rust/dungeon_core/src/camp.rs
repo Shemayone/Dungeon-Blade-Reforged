@@ -1709,6 +1709,8 @@ impl World {
                 health.bleed_clock = 0;
                 health.diseased = false;
                 health.pool_lost = 0;
+                health.spore_lung = false;
+                health.poison = None;
                 if scar {
                     health.scars += 1;
                 }

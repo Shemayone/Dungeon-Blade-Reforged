@@ -24,6 +24,9 @@ extends Node
 ## crypt with a torch, and up again to look at a sealed one.
 ## `--scenario=map` goes down into the maze, chalks a mark, opens the map,
 ## writes a note on it and walks back to the stair on one order.
+## `--scenario=roster` goes down into the maze and looks up what waits
+## there: mold on goods and a flame held to it, a niche with something in
+## it, the bog-dead under the water, a spider over a door, ghouls, beetles.
 ## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
 ## goes down it and walks through the district below and into the next.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
@@ -51,7 +54,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -65,6 +68,9 @@ func _ready() -> void:
 		return
 	if scenario == "map":
 		await _run_map()
+		return
+	if scenario == "roster":
+		await _run_roster()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -628,4 +634,49 @@ func _run_maze() -> void:
 	await _key(KEY_KP_5)
 	await _shot("116_pit")
 	print("state ", game.state_line())
+	get_tree().quit(0)
+
+
+func _run_roster() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	# Mold on grave goods, and a flame held to it.
+	var mold: Vector2i = game.stand_by_haunt("mold")
+	if mold.x < 0:
+		return _fail("the maze has grave mold on some of its goods")
+	await _key(KEY_KP_5)
+	await _shot("120_mold")
+	var before: String = game.state_line()
+	if not game.do_in_reach("Burn the mold"):
+		return _fail("a lit torch can be held to the mold")
+	await _key(KEY_KP_5)
+	await _shot("121_mold_burnt")
+	if game.do_in_reach("Burn the mold"):
+		return _fail("the mold is gone once it is burnt")
+	print("burnt ", before, " | ", game.state_line())
+	# Each kind in its place.
+	var seen := 0
+	for what in ["grave_beetle", "ghoul", "crypt_spider", "bog_dead", "niche_lurker"]:
+		if not game.state_line().contains("playing true"):
+			break
+		var at: Vector2i = game.stand_by_haunt(what)
+		if at.x < 0:
+			print("no ", what)
+			continue
+		seen += 1
+		if what == "niche_lurker":
+			print("looked over the niche: ", game.do_in_reach("Look over"))
+		await _keys(KEY_KP_5, 3)
+		await _shot("122_" + what)
+		print(what, " at ", at, " | ", game.state_line(), " | ", game.ailments_line())
+	if seen < 4:
+		return _fail("the maze holds most of the tier 1 and 2 roster")
 	get_tree().quit(0)
