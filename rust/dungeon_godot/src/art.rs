@@ -9,8 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{
-    Building, EquipSlot, Item, ItemKind, OpenState, Prop, Structure, StructureKind, Tile, Trader,
-    Trap, TrapKind,
+    Building, Dressing, EquipSlot, Item, ItemKind, OpenState, Prop, Scenery, Structure,
+    StructureKind, Tile, Trader, Trap, TrapKind,
 };
 use godot::classes::{CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
@@ -214,6 +214,19 @@ impl Art {
                 self.blit(c, "spr_grass_new", piece as u32 % 21, dest);
                 self.blit(c, "spr_barrows_tileset_2", piece as u32, dest)
             }
+            Tile::Bog { variant } => {
+                self.blit(c, "spr_grass_new", variant as u32, dest);
+                self.blit_sheet(c, "surface/features", 4 + variant as u32 % 2, at, false)
+            }
+            // Bare dug earth: the eighth of the special floors.
+            Tile::EarthFloor => self.blit_sheet(c, "tiles/special", 6, at, false),
+            Tile::Pillar => {
+                let done = self.blit(c, "spr_wall_tileset", 0, dest);
+                if done {
+                    crate::paint::pillar(c, at);
+                }
+                done
+            }
             // The wall strip is laid out in the old tile numbers, from 10.
             Tile::Doorway => self.blit(
                 c,
@@ -291,6 +304,36 @@ impl Art {
                         "obstacles/portcullis",
                         if opened { 2 } else { begun as u32 },
                     ),
+                    StructureKind::Fresco => staged("structures/fresco", 0),
+                    StructureKind::Tablet => staged("structures/inscription", 0),
+                    StructureKind::Brazier => staged("structures/brazier", 0),
+                    StructureKind::Dressing(Dressing::Bones) => staged(
+                        "structures/bones",
+                        (st.pos.x + st.pos.y).rem_euclid(3) as u32,
+                    ),
+                    StructureKind::Dressing(Dressing::Candles) => staged("structures/candles", 0),
+                    StructureKind::Dressing(Dressing::Web) => staged("structures/web", 0),
+                    StructureKind::Dressing(Dressing::OrganJars) => {
+                        staged("structures/organ_jars", opened as u32)
+                    }
+                    // Plain frames, no highlighted twin.
+                    StructureKind::Scenery(scenery) => {
+                        let frame = match scenery {
+                            Scenery::StandingStone => 0,
+                            Scenery::CarvedStone => 1,
+                            Scenery::Reeds => 6,
+                            Scenery::Bush => 9,
+                            Scenery::DeadTree => 10,
+                        };
+                        return self.blit_sheet(c, "surface/features", frame, at, false);
+                    }
+                    StructureKind::MarkerStones => {
+                        return self.blit_sheet(c, "surface/features", 2, at, false);
+                    }
+                    StructureKind::SecretDoor => {
+                        return self.blit(c, "spr_door", highlight as u32, Self::cell_rect(at));
+                    }
+                    StructureKind::Throne | StructureKind::Flagstone => return false,
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.

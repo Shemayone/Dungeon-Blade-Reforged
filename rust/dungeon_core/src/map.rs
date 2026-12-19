@@ -24,10 +24,13 @@ impl Cell {
 pub struct Level {
     pub width: i32,
     pub height: i32,
-    cells: Vec<Cell>,
+    pub(crate) cells: Vec<Cell>,
     /// Cells the looter has seen at some time, drawn from memory when out
     /// of sight.
     seen: Vec<bool>,
+    /// Which mound or district each cell belongs to; 0 for none. Alarm,
+    /// rumours and the map address a place by this number.
+    zone: Vec<u16>,
 }
 
 impl Level {
@@ -37,6 +40,7 @@ impl Level {
             height,
             cells: vec![Cell::default(); (width * height) as usize],
             seen: vec![false; (width * height) as usize],
+            zone: vec![0; (width * height) as usize],
         }
     }
 
@@ -63,6 +67,16 @@ impl Level {
 
     pub fn is_remembered(&self, x: i32, y: i32) -> bool {
         self.index(x, y).is_some_and(|i| self.seen[i])
+    }
+
+    pub fn zone(&self, x: i32, y: i32) -> u16 {
+        self.index(x, y).map_or(0, |i| self.zone[i])
+    }
+
+    pub fn set_zone(&mut self, x: i32, y: i32, zone: u16) {
+        if let Some(i) = self.index(x, y) {
+            self.zone[i] = zone;
+        }
     }
 
     pub fn tile(&self, x: i32, y: i32) -> Tile {

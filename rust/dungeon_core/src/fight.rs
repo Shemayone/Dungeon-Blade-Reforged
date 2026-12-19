@@ -1196,7 +1196,7 @@ mod tests {
 
     /// A new looter alone in open grass by day, with nothing else alive.
     fn arena(background: Background, seed: u64) -> World {
-        let mut w = World::new_game(seed, "Tester", background.character(), Some(background));
+        let mut w = World::new_practice(seed, "Tester", background.character(), Some(background));
         for actor in w.actors.iter_mut().skip(1) {
             actor.alive = false;
         }
@@ -1598,7 +1598,7 @@ mod tests {
         // at a time; in the open the same three are all on the looter.
         let held = (0..100)
             .filter(|seed| {
-                let mut w = World::new_game(
+                let mut w = World::new_practice(
                     *seed,
                     "Tester",
                     Background::Warrior.character(),

@@ -47,6 +47,8 @@ pub struct Game {
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
     field_start: bool,
+    /// The trail leads to the practice field.
+    practice: bool,
     /// The main menu is up.
     in_menu: bool,
     /// Where the game is saved.
@@ -96,6 +98,7 @@ impl INode2D for Game {
             main_menu: None,
             camp: None,
             field_start: false,
+            practice: false,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
             saved_turn: 0,
@@ -325,21 +328,36 @@ impl INode2D for Game {
                     st.kind == StructureKind::Door && st.blocks_movement()
                 });
                 // The way into a mound is drawn as the mound is found.
-                let mound = self.world.mound_at(pos).map(|(state, opened)| match state {
-                    MoundState::Open => 0,
-                    MoundState::Sealed if opened => 0,
-                    MoundState::Sealed => 1,
-                    MoundState::Buried if opened => 5,
-                    MoundState::Buried => 2,
-                    MoundState::Plundered => 3,
-                    MoundState::Collapsed => 4,
-                });
+                let mouth = matches!(cell.tile, dungeon_core::Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE);
+                let mound =
+                    mouth
+                        .then(|| self.world.mound_at(pos))
+                        .flatten()
+                        .map(|(state, opened)| match state {
+                            MoundState::Open => 0,
+                            MoundState::Sealed if opened => 0,
+                            MoundState::Sealed => 1,
+                            MoundState::Buried if opened => 5,
+                            MoundState::Buried => 2,
+                            MoundState::Plundered => 3,
+                            MoundState::Collapsed => 4,
+                        });
                 let drawn = match mound {
                     Some(look) => self.art.mound_entrance(&mut canvas, look, at),
                     None => false,
                 };
-                if !drawn && !self.art.tile(&mut canvas, cell.tile, door_closed, at) {
-                    paint::tile(&mut canvas, cell.tile, at);
+                // A door under plaster is wall until it is found.
+                let walled = cell.structures.iter().any(|s| {
+                    let st = self.world.structure(*s);
+                    st.kind == StructureKind::SecretDoor && st.hidden
+                });
+                let tile = if walled {
+                    dungeon_core::Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))
+                } else {
+                    cell.tile
+                };
+                if !drawn && !self.art.tile(&mut canvas, tile, door_closed, at) {
+                    paint::tile(&mut canvas, tile, at);
                 }
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
@@ -591,6 +609,79 @@ impl Game {
         self.field_start = true;
     }
 
+    /// New looters wake in camp as in a game, but the trail leads to the
+    /// small practice field, where the test scripts know every step.
+    #[func]
+    fn use_practice_field(&mut self) {
+        self.practice = true;
+    }
+
+    /// The mouth of the nearest mound in the given state ("sealed",
+    /// "buried", "plundered", "collapsed", or "any") that the looter has
+    /// not been named yet: for the test scripts. `(-1, -1)` when none.
+    #[func]
+    fn mound_near(&self, state: GString) -> Vector2i {
+        let wanted = match state.to_string().as_str() {
+            "sealed" => Some(MoundState::Sealed),
+            "buried" => Some(MoundState::Buried),
+            "plundered" => Some(MoundState::Plundered),
+            "collapsed" => Some(MoundState::Collapsed),
+            _ => None,
+        };
+        let here = self.world.player().pos;
+        self.world
+            .mounds()
+            .iter()
+            .filter(|(_, state)| wanted.is_none_or(|w| w == *state))
+            .min_by_key(|(at, _)| at.distance(here))
+            .map_or(Vector2i::new(-1, -1), |(at, _)| Vector2i::new(at.x, at.y))
+    }
+
+    /// One step toward a cell of the looter's level, around whatever is
+    /// in the way: for the test scripts. False when there, or beside it
+    /// with the cell itself shut, or when no way is known.
+    #[func]
+    fn walk_toward(&mut self, x: i32, y: i32) -> bool {
+        let here = self.world.player().pos;
+        let goal = GridPos::new(here.level, x, y);
+        if here == goal {
+            return false;
+        }
+        let step = if here.is_adjacent(goal) && self.world.is_passable(goal) {
+            Some((x, y))
+        } else {
+            dungeon_core::path::first_step((here.x, here.y), (x, y), 60_000, |cx, cy| {
+                self.world.is_passable(GridPos::new(here.level, cx, cy))
+            })
+        };
+        let Some((sx, sy)) = step else {
+            return false;
+        };
+        let Some(dir) = Dir8::ALL
+            .into_iter()
+            .find(|d| d.delta() == (sx - here.x, sy - here.y))
+        else {
+            return false;
+        };
+        self.act(Action::Move(dir));
+        self.world.player().pos != here
+    }
+
+    /// How large the field is and what stands on it: for the test scripts.
+    #[func]
+    fn field_line(&self) -> GString {
+        let level = self.world.current_level();
+        GString::from(
+            format!(
+                "level {}x{} mounds {}",
+                level.width,
+                level.height,
+                self.world.mounds().len()
+            )
+            .as_str(),
+        )
+    }
+
     /// What the looter has: for the test scripts.
     #[func]
     fn silver_line(&self) -> GString {
@@ -807,7 +898,13 @@ impl Game {
         character: Character,
         background: Option<Background>,
     ) {
-        self.world = World::new_game(self.seed, name, character, background);
+        // The scripted runs keep the small practice field, where every
+        // step is known; a game is played on a field of its own.
+        self.world = if self.field_start || self.practice {
+            World::new_practice(self.seed, name, character, background)
+        } else {
+            World::new_game(self.seed, name, character, background)
+        };
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
         if self.field_start {
             self.enter_play();

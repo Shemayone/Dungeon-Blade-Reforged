@@ -21,6 +21,7 @@ pub mod container;
 pub mod data;
 pub mod entity;
 pub mod explore;
+pub mod field;
 pub mod fight;
 pub mod fov;
 pub mod gen;
@@ -35,6 +36,7 @@ pub mod rng;
 pub mod rules;
 pub mod save;
 pub mod schedule;
+pub mod stamp;
 pub mod task;
 pub mod text;
 pub mod tile;
@@ -53,9 +55,10 @@ pub use check::{CheckResult, Difficulty, Modifier};
 pub use combat::{AttackRoll, CreatureStats, WeaponStats};
 pub use container::{Container, ContainerId};
 pub use entity::{
-    Condition, EquipSlot, GemKind, Item, ItemCategory, ItemId, ItemKind, ItemLocation, Make,
-    Material, OpenState, Quality, Structure, StructureId, StructureKind, Stuck,
+    Condition, Dressing, EquipSlot, GemKind, Item, ItemCategory, ItemId, ItemKind, ItemLocation,
+    Make, Material, OpenState, Quality, Scenery, Structure, StructureId, StructureKind, Stuck,
 };
+pub use field::{FieldParams, MoundInfo};
 pub use fight::{Blow, DeathReport};
 pub use gen::MoundState;
 pub use geom::{Dir8, GridPos};

@@ -11,6 +11,7 @@ use crate::entity::{ItemId, ItemKind, ItemLocation};
 use crate::fov;
 use crate::geom::GridPos;
 use crate::schedule::TURN;
+use crate::tile::Tile;
 use crate::world::World;
 
 /// Turns of daylight in a day.
@@ -157,7 +158,7 @@ impl World {
         else {
             return true;
         };
-        !cell.tile.is_walkable()
+        cell.tile.is_opaque()
             || cell
                 .structures
                 .iter()
@@ -242,6 +243,27 @@ impl World {
                 visible[i] = near || light[i] > 0;
             }
         });
+
+        // A mound is a hill, not a wall: once any of it is in view its
+        // whole shape is, though not what lies behind it.
+        if open_sky {
+            let level = &self.levels[here.level];
+            let mut edge: Vec<(i32, i32)> = (0..cells)
+                .filter(|&i| visible[i] && matches!(level.cells[i].tile, Tile::Mound(_)))
+                .map(|i| (i as i32 % width, i as i32 / width))
+                .collect();
+            while let Some((x, y)) = edge.pop() {
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let Some(i) = index(x + dx, y + dy) else {
+                        continue;
+                    };
+                    if !visible[i] && matches!(level.cells[i].tile, Tile::Mound(_)) {
+                        visible[i] = true;
+                        edge.push((x + dx, y + dy));
+                    }
+                }
+            }
+        }
 
         // The camp is home: all of it is known, and nothing in it hides.
         if self.at_camp() {
@@ -387,7 +409,10 @@ mod tests {
             w.is_visible(GridPos::new(0, 8, 8)),
             "the near face of a mound"
         );
-        assert!(!w.is_visible(GridPos::new(0, 11, 11)), "inside the mound");
+        assert!(
+            w.is_visible(GridPos::new(0, 11, 11)),
+            "the whole shape of a mound that is in view"
+        );
     }
 
     #[test]

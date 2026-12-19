@@ -85,6 +85,7 @@ impl World {
         if self.over.is_some() {
             return;
         }
+        self.follow_alarm();
         let level = self.player().pos.level;
         let rise = match self.loudest {
             5..=7 => 3,

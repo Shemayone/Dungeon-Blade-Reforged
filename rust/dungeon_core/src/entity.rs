@@ -56,6 +56,43 @@ pub enum StructureKind {
     Prop(crate::camp::Prop),
     /// Where the trail between camp and barrows begins.
     Signpost,
+    /// A painted or carved stretch of wall.
+    Fresco,
+    /// A standing stone slab with writing on it.
+    Tablet,
+    /// A fire bowl on a stand.
+    Brazier,
+    /// The seat of the honoured dead.
+    Throne,
+    /// A door made to look like wall. Hidden until found, and then a door.
+    SecretDoor,
+    /// A loose flagstone with a hollow under it. Hidden until found.
+    Flagstone,
+    /// What the dead and the years leave in a room.
+    Dressing(Dressing),
+    /// What stands on the field between the mounds.
+    Scenery(Scenery),
+    /// A heap of stones that marks something and covers nothing.
+    MarkerStones,
+}
+
+/// Small things that dress a chamber.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Dressing {
+    Bones,
+    Candles,
+    Web,
+    OrganJars,
+}
+
+/// What grows and stands on the field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Scenery {
+    StandingStone,
+    CarvedStone,
+    Bush,
+    DeadTree,
+    Reeds,
 }
 
 impl StructureKind {
@@ -85,6 +122,22 @@ impl StructureKind {
             Self::BuildingPart => "wall",
             Self::Prop(prop) => prop.name(),
             Self::Signpost => "signpost",
+            Self::Fresco => "fresco",
+            Self::Tablet => "tablet",
+            Self::Brazier => "brazier",
+            Self::Throne => "throne",
+            Self::SecretDoor => "secret door",
+            Self::Flagstone => "loose flagstone",
+            Self::Dressing(Dressing::Bones) => "heap of bones",
+            Self::Dressing(Dressing::Candles) => "candle stubs",
+            Self::Dressing(Dressing::Web) => "web",
+            Self::Dressing(Dressing::OrganJars) => "organ jars",
+            Self::Scenery(Scenery::StandingStone) => "standing stone",
+            Self::Scenery(Scenery::CarvedStone) => "carved stone",
+            Self::Scenery(Scenery::Bush) => "thorn bush",
+            Self::Scenery(Scenery::DeadTree) => "dead tree",
+            Self::Scenery(Scenery::Reeds) => "reeds",
+            Self::MarkerStones => "marker stones",
         }
     }
 
@@ -113,6 +166,22 @@ impl StructureKind {
             Self::Building(_) | Self::BuildingPart => "Canvas, rope and green timber. Nothing in this camp was built to last longer than the barrows do.",
             Self::Prop(_) => "It belongs to the camp.",
             Self::Signpost => "A post with a board nailed to it, where the trail begins. One way lie the barrows, the other way a fire and a bed.",
+            Self::Fresco => "Figures in ochre and soot walk the length of the wall, carrying things to someone seated.",
+            Self::Tablet => "A slab set upright and cut with rows of marks. Whoever lies here wanted it known.",
+            Self::Brazier => "A bronze bowl on three legs, black inside. It has not held a fire in a long time.",
+            Self::Throne => "A high seat of stone, worn smooth on the arms.",
+            Self::SecretDoor => "A door faced with stone, made to pass for wall.",
+            Self::Flagstone => "One flagstone sits a finger higher than its neighbours, and rocks.",
+            Self::Dressing(Dressing::Bones) => "Bones, swept into a heap by someone or something.",
+            Self::Dressing(Dressing::Candles) => "Stubs of tallow candle, burned down where mourners left them.",
+            Self::Dressing(Dressing::Web) => "Grey web, thick as cloth, from wall to wall.",
+            Self::Dressing(Dressing::OrganJars) => "Squat jars with heads for lids, sealed with wax. What was taken out of the dead went into these.",
+            Self::Scenery(Scenery::StandingStone) => "A stone taller than you, set on end by people who are under the mounds now.",
+            Self::Scenery(Scenery::CarvedStone) => "A standing stone cut with rings and cups. The cuts are full of lichen.",
+            Self::Scenery(Scenery::Bush) => "Blackthorn, all spikes. Go round.",
+            Self::Scenery(Scenery::DeadTree) => "A tree the marsh killed and left standing.",
+            Self::Scenery(Scenery::Reeds) => "Reeds, head high. The ground under them is not ground.",
+            Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
 
@@ -136,6 +205,8 @@ impl StructureKind {
                 | Self::Plinth
                 | Self::Remains
                 | Self::DeadLooter
+                | Self::Flagstone
+                | Self::Dressing(Dressing::OrganJars)
         )
     }
 
@@ -161,6 +232,7 @@ impl StructureKind {
             Self::Plinth => Some((2, 2)),
             Self::Remains => Some((3, 2)),
             Self::DeadLooter => Some((6, 5)),
+            Self::Flagstone | Self::Dressing(Dressing::OrganJars) => Some((2, 2)),
             _ => None,
         }
     }
@@ -235,7 +307,10 @@ impl Structure {
             | StructureKind::BuriedEntrance
             | StructureKind::BrickedWall
             | StructureKind::Rubble
+            | StructureKind::SecretDoor
             | StructureKind::Portcullis => self.state == OpenState::Closed,
+            StructureKind::MarkerStones => true,
+            StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
             // Nobody walks onto a hole.
             StructureKind::Shaft => true,
             StructureKind::CampFolk(_)
@@ -257,6 +332,8 @@ impl Structure {
                     | StructureKind::CampFolk(_)
                     | StructureKind::Prop(_)
                     | StructureKind::Signpost
+                    | StructureKind::Scenery(_)
+                    | StructureKind::MarkerStones
             )
     }
 

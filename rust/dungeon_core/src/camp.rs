@@ -2098,7 +2098,7 @@ mod tests {
     use crate::wound::{Location, Wound};
 
     fn camp(seed: u64, background: Background) -> World {
-        let mut w = World::new_game(seed, "Ansa", background.character(), Some(background));
+        let mut w = World::new_practice(seed, "Ansa", background.character(), Some(background));
         w.start_at_camp(background.silver());
         w
     }

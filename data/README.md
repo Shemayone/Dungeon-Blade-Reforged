@@ -9,6 +9,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `creatures.ron` | Stat blocks |
 | `backgrounds.ron` | Starting ratings, kits and silver |
 | `camp.ron` | The camp's map, who sells what, and what every service costs |
+| `stamps/crypts.ron`, `fields/*.ron` | Read by the game since milestone 9: the chambers crypts are built from, mound sizes and states, and the field's size and mound counts. The other stamp sets wait for the maze |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

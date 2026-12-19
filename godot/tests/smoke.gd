@@ -19,6 +19,9 @@ extends Node
 ## pickaxe from the smith, takes the trail to the barrows, picks up a
 ## sword, comes home, sells it to the fence and spends an evening at the
 ## alehouse. Run `--scenario=continue` after it to wake there again.
+## `--scenario=field` plays on the generated field: out of camp by the
+## trail, across the grass to the nearest plundered barrow, down into its
+## crypt with a torch, and up again to look at a sealed one.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
 ## Exits with code 0 when every step ran.
 
@@ -43,10 +46,14 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp"]:
+	if scenario not in ["save", "continue", "camp", "field"]:
 		game.start_in_the_field()
 	if scenario == "camp":
+		game.use_practice_field()
 		await _run_camp()
+		return
+	if scenario == "field":
+		await _run_field()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -400,5 +407,67 @@ func _run_camp() -> void:
 	f.store_string(game.state_line())
 	f.close()
 	print("silver ", game.silver_line())
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+func _walk_to(cell: Vector2i, most: int) -> int:
+	# Step by step toward a cell, around what stands in the way.
+	var steps := 0
+	while steps < most and game.walk_toward(cell.x, cell.y):
+		steps += 1
+		await get_tree().process_frame
+	return steps
+
+func _run_field() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	# Out by the gate and the signpost.
+	await _keys(KEY_RIGHT, 4)
+	await _keys(KEY_UP, 11)
+	await _keys(KEY_DOWN, 12)
+	await _key(KEY_RIGHT)
+	await _key(KEY_X)
+	await _shot("100_trailhead")
+	if not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	var field: String = game.field_line()
+	print("field ", field)
+	if not field.contains("level 360x240"):
+		return _fail("the field is 360 by 240: " + field)
+	if int(field.get_slice("mounds ", 1)) < 80:
+		return _fail("the field has its mounds: " + field)
+	# A barrow that others have been into stands open.
+	var open_mound: Vector2i = game.mound_near("plundered")
+	if open_mound.x < 0:
+		return _fail("there is a plundered mound")
+	var steps := await _walk_to(open_mound + Vector2i(0, 2), 400)
+	print("walked ", steps, " to ", open_mound, " ", game.state_line())
+	await _shot("101_plundered_barrow")
+	await _walk_to(open_mound, 6)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mouth leads down")
+	await _key(KEY_L)
+	await _shot("102_crypt_by_torchlight")
+	# A look round what the others left.
+	await _key(KEY_E)
+	for dir in [KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_UP]:
+		await _keys(dir, 3)
+	await _shot("103_deeper_in")
+	await _key(KEY_C)
+	await _shot("104_sheet")
+	await _key(KEY_C)
+	# Up again and over to one that is still shut.
+	var here: Array = game.state_line().get_slice(" at ", 1).get_slice(" ", 0).split(",")
+	await _walk_to(open_mound, 60)
+	if not game.state_line().contains(" at 0,"):
+		print("did not find the way up from ", here, ": ", game.state_line())
+	else:
+		var sealed: Vector2i = game.mound_near("sealed")
+		steps = await _walk_to(sealed + Vector2i(0, 2), 400)
+		print("walked ", steps, " to ", sealed)
+		await _shot("105_sealed_barrow")
+		var cairn: Vector2i = game.mound_near("buried")
+		await _walk_to(cairn + Vector2i(0, 2), 400)
+		await _shot("106_buried_barrow")
 	print("state ", game.state_line())
 	get_tree().quit(0)

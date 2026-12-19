@@ -207,8 +207,14 @@ pub struct World {
     pub(crate) last_loud: Option<GridPos>,
     /// Blows have been traded and the fight is not yet over.
     pub(crate) fight_on: bool,
-    /// Alarm of each level, in hundredths.
+    /// Alarm of each level, in hundredths: that of the mound or district
+    /// the looter is in. The alarm of places they have left waits in
+    /// `alarm_parked`.
     pub(crate) alarm_x100: Vec<u32>,
+    /// The level and zone `alarm_x100` speaks of.
+    pub(crate) alarm_zone: (usize, u16),
+    /// Level, zone, alarm in hundredths and the turn it was left at.
+    pub(crate) alarm_parked: Vec<(usize, u16, u32, u64)>,
     /// Turns in a row with nothing louder than 3.
     pub(crate) quiet_turns: u32,
     /// Turns spent underground since the last wandering check.
@@ -223,6 +229,9 @@ pub struct World {
     pub(crate) toiling: bool,
     /// The mounds of the field: where each is entered, and its state.
     pub(crate) mounds: Vec<(GridPos, MoundState)>,
+    /// More about each mound of a generated field, in the same order.
+    /// Empty on the practice field.
+    pub(crate) mound_info: Vec<crate::field::MoundInfo>,
     /// Steps taken overloaded since the last point of stamina they cost.
     pub(crate) haul_steps: u32,
     pub(crate) traps: Vec<crate::trap::Trap>,
@@ -265,6 +274,9 @@ impl World {
             last_loud: None,
             fight_on: false,
             alarm_x100: vec![0; 2],
+            alarm_zone: (0, 0),
+            alarm_parked: Vec::new(),
+            mound_info: Vec::new(),
             quiet_turns: 0,
             under_turns: 0,
             no_wandering: false,
@@ -307,9 +319,24 @@ impl World {
         w
     }
 
-    /// A new expedition: the looter as created, with the kit of their
-    /// background (or only the common kit), standing among the barrows.
+    /// A new looter on a generated field: about a hundred mounds, each
+    /// with its crypt, and the trail to camp at the southern edge.
     pub fn new_game(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) -> Self {
+        let mut w = crate::field::generate(seed, &crate::field::FieldParams::default());
+        w.outfit(name, character, background);
+        w.refresh_sight();
+        w
+    }
+
+    /// The small fixed field the first builds were made on: four barrows
+    /// a short walk apart, with one of everything in them. Tests and the
+    /// scripted runs use it, because every step on it is known.
+    pub fn new_practice(
         seed: u64,
         name: &str,
         character: Character,
@@ -1293,6 +1320,43 @@ impl World {
     }
 
     /// The alarm of a level: how stirred up it is by the noise made there.
+    /// The mound or district a cell belongs to; 0 for none.
+    pub fn zone_at(&self, pos: GridPos) -> u16 {
+        self.levels
+            .get(pos.level)
+            .map_or(0, |l| l.zone(pos.x, pos.y))
+    }
+
+    /// Brings `alarm_x100` in line with where the looter stands: the
+    /// alarm of the place they left is set aside, and that of the place
+    /// they are in now is taken up, less what quiet has worn off it.
+    pub(crate) fn follow_alarm(&mut self) {
+        let here = self.player().pos;
+        let now = (here.level, self.zone_at(here));
+        if now == self.alarm_zone || here.level >= self.alarm_x100.len() {
+            return;
+        }
+        let (level, zone) = self.alarm_zone;
+        let turn = self.turn();
+        if let Some(left) = self.alarm_x100.get_mut(level) {
+            if *left > 0 {
+                self.alarm_parked.push((level, zone, *left, turn));
+            }
+            *left = 0;
+        }
+        self.alarm_zone = now;
+        if let Some(i) = self
+            .alarm_parked
+            .iter()
+            .position(|(l, z, _, _)| (*l, *z) == now)
+        {
+            let (_, _, alarm, since) = self.alarm_parked.swap_remove(i);
+            // One point for every hundred turns it was left alone.
+            let settled = ((turn - since) / 100) as u32 * 100;
+            self.alarm_x100[here.level] = alarm.saturating_sub(settled);
+        }
+    }
+
     pub fn alarm(&self, level: usize) -> f32 {
         self.alarm_x100.get(level).copied().unwrap_or(0) as f32 / 100.0
     }

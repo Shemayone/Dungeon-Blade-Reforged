@@ -1182,7 +1182,7 @@ mod tests {
     use crate::tile::Tile;
 
     fn game(background: Background, seed: u64) -> World {
-        World::new_game(seed, "Tester", background.character(), Some(background))
+        World::new_practice(seed, "Tester", background.character(), Some(background))
     }
 
     /// Stands the looter in front of the stuck door of the first barrow.
@@ -1240,7 +1240,7 @@ mod tests {
         assert_eq!(torches, 5);
 
         // No background: the common kit and nothing in the hands.
-        let w = World::new_game(3, "Nobody", crate::rules::Character::default(), None);
+        let w = World::new_practice(3, "Nobody", crate::rules::Character::default(), None);
         assert_eq!(worn(&w, EquipSlot::MainHand), None);
         assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::LinenTunic));
         assert!(w.player_bag().is_some());

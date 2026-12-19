@@ -36,6 +36,16 @@ pub enum Tile {
     StoneFloor {
         variant: u8,
     },
+    /// Bare earth underground: unpaved graves and caves.
+    EarthFloor,
+    /// A column left standing in a room. Nothing passes and nothing is
+    /// seen past it.
+    Pillar,
+    /// Standing water and sucking mud at the edge of the field. Nobody
+    /// walks it; anyone can see across it.
+    Bog {
+        variant: u8,
+    },
     Wall(WallPiece),
     /// Stairs leading one level down.
     StairsDown,
@@ -56,12 +66,18 @@ impl Tile {
             Tile::Grass { .. }
             | Tile::Path
             | Tile::StoneFloor { .. }
+            | Tile::EarthFloor
             | Tile::StairsDown
             | Tile::StairsUp
             | Tile::Doorway => true,
             Tile::Mound(piece) => piece == MOUND_ENTRANCE,
-            Tile::Void | Tile::Wall(_) => false,
+            Tile::Void | Tile::Wall(_) | Tile::Pillar | Tile::Bog { .. } => false,
         }
+    }
+
+    /// Whether the tile itself stops sight.
+    pub fn is_opaque(self) -> bool {
+        !self.is_walkable() && !matches!(self, Tile::Bog { .. })
     }
 
     /// Level change caused by stepping onto this tile: `+1` goes down,
@@ -79,7 +95,9 @@ impl Tile {
     pub fn legacy_id(self) -> u32 {
         match self {
             Tile::Void => 0,
-            Tile::Grass { .. } | Tile::Path => 1,
+            Tile::Grass { .. } | Tile::Path | Tile::Bog { .. } => 1,
+            Tile::EarthFloor => 10,
+            Tile::Pillar => 14,
             Tile::StoneFloor { variant } => 10 + variant as u32,
             Tile::Wall(WallPiece::Horizontal(v)) => 14 + v as u32,
             Tile::Wall(WallPiece::Left) => 17,
