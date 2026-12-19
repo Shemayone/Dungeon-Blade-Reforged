@@ -513,7 +513,7 @@ CREATURES = {
         "attack": SCAVENGER_ATTACK,
         "dead": SCAVENGER_DEAD,
     },
-    "looter": {
+    "rival_looter": {
         "idle": LOOTER,
         "idle2": recolor(bob(LOOTER, 22), 3, 0, 11, 8, FLICKER),
         "attack": LOOTER_ATTACK,

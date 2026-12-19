@@ -40,7 +40,8 @@ The sword, torch, chainmail coat and bag keep Petr's sprites
 
 Item kinds in `entity.rs` today: dagger, knife, spear, axe,
 two_handed_sword, two_handed_axe, mace, two_handed_mace, bow, shield,
-handaxe, pickaxe, shovel, scroll, oil_lamp, oil_flask, chainmail_coif,
+handaxe, pickaxe, shovel, scroll, oil_lamp, oil_flask, crowbar, rope,
+bandage, arrows, chainmail_coif,
 chainmail_legs, leather_cap, leather_coat, leather_legs, leather_boots,
 linen_boots, sandals, linen_tunic, coins, chalice, amphora, gem, plate,
 necklace, ring, ring_with_a_gem, necklace_with_a_gem.
@@ -49,9 +50,8 @@ Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):
 
-- Tools and supplies: rope (1x2), crowbar (1x3), chalk, alarm_line,
-  spikes, arrows (1x2 quiver), key (2x1), rations, waterskin, lockpicks,
-  sack, pack (2x2, a bigger carried container)
+- Tools and supplies: chalk, alarm_line, spikes, key (2x1), rations,
+  waterskin, lockpicks, sack, pack (2x2, a bigger carried container)
 - Brews: healing_draught, antidote, fire_pot
 - Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
   torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
@@ -62,8 +62,9 @@ Items without a size in brackets are 1x1.
 
 ## Creatures: `creatures/`
 
-`creatures/<slug>.png`: 4 frames of 32x32 (the lich-dragon 64x64), facing
-right:
+`creatures/<slug>.png`, the slug made from `ActorKind::name()` the same
+way as items ("bone-walker" -> `bone_walker`, "rat pack" -> `rat_pack`):
+4 frames of 32x32 (the lich-dragon 64x64), facing right:
 
 | Frame | Use |
 | --- | --- |
@@ -74,7 +75,8 @@ right:
 
 Roster from the barrow generation doc: rat_pack, grave_beetle,
 bone_walker, shambler, whisperer, scavenger, ghoul, bog_dead, crypt_spider,
-grave_mold, niche_lurker, looter (one member of a looter gang), wight,
+grave_mold, niche_lurker, rival_looter (one member of a looter gang; the
+player's own `looter` kind keeps the `spr_pc_*` sprites), wight,
 mourning_shade, stone_warden, masked_dead, tomb_cultist, urn_swarm,
 barrow_lord, wraith, bone_heap, blood_bound, hand_of_the_lich,
 lich_dragon (64x64).

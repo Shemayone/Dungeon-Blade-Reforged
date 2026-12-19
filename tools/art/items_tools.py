@@ -522,6 +522,23 @@ PACK_GROUND = """
 ....kkkkkkkkkkkk
 """
 
+BANDAGE = """
+................
+................
+................
+................
+.......kkkkk
+.....kkFFFFEk
+....kFFEEEEFEk
+...kFEeeeeeEFEk
+...kFEe.k.eEFEk
+...kFEeeeeeEFEk
+...kEFEEEEEFEek
+....keEFFFEEkFFk
+.....kkkkkkk.kEFk
+..............kk
+"""
+
 TOOLS = {
     "handaxe": (HANDAXE, ("diag", 5, 17)),
     "pickaxe": (PICKAXE, ("diag", 7, 22)),
@@ -542,6 +559,7 @@ TOOLS = {
     "antidote": (ANTIDOTE, ("same",)),
     "fire_pot": (FIRE_POT, ("same",)),
     "lockpicks": (LOCKPICKS, ("same",)),
+    "bandage": (BANDAGE, ("same",)),
     "sack": (SACK, ("same",)),
     "pack": (PACK, ("own", PACK_GROUND), (2, 2)),
 }

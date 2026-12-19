@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5hjlwrmrqwqj"
-path="res://.godot/imported/looter.png-601a3617f4f266d5ce1358617ac0897b.ctex"
+uid="uid://bvtvvpq7tabr6"
+path="res://.godot/imported/rival_looter.png-0b5d6b47bdebda33a1f70b3e4b06f1f6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/creatures/looter.png"
-dest_files=["res://.godot/imported/looter.png-601a3617f4f266d5ce1358617ac0897b.ctex"]
+source_file="res://art/creatures/rival_looter.png"
+dest_files=["res://.godot/imported/rival_looter.png-0b5d6b47bdebda33a1f70b3e4b06f1f6.ctex"]
 
 [params]
 
