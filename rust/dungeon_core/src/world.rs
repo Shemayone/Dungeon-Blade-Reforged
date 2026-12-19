@@ -2,16 +2,20 @@
 
 use crate::action::Action;
 use crate::actor::{Actor, ActorId, ActorKind};
+use crate::background::{Background, KitPlace, COMMON_KIT};
+use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::container::{Container, ContainerId};
 use crate::entity::Quality;
 use crate::entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
-    StructureKind,
+    StructureKind, Stuck,
 };
 use crate::gen;
 use crate::geom::{Dir8, GridPos};
+use crate::light::Sight;
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
 use crate::rng::Rng;
+use crate::rules::{Character, Skill};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveOutcome {
@@ -37,6 +41,14 @@ pub enum Interaction {
     Close,
     Take,
     TakeAll,
+    /// Set a torch or lamp burning.
+    Light,
+    /// Put a flame out.
+    Snuff,
+    /// Fill a lamp from an oil flask.
+    Refill,
+    /// Put a shoulder or a crowbar to a stuck door.
+    Force,
 }
 
 impl Interaction {
@@ -47,6 +59,10 @@ impl Interaction {
             Self::Close => "Close",
             Self::Take => "Take",
             Self::TakeAll => "Take all",
+            Self::Light => "Light",
+            Self::Snuff => "Put out",
+            Self::Refill => "Refill",
+            Self::Force => "Force",
         }
     }
 }
@@ -71,6 +87,8 @@ pub enum Event {
     },
     /// The player walked into something solid. No time passed.
     Blocked,
+    /// Dice were rolled. The log prints the check in full.
+    Check(CheckResult),
 }
 
 #[derive(Debug, Clone)]
@@ -87,6 +105,7 @@ pub struct World {
     pub(crate) structures: Vec<Structure>,
     pub(crate) items: Vec<Item>,
     pub(crate) containers: Vec<Container>,
+    pub(crate) sight: Sight,
 }
 
 impl World {
@@ -98,12 +117,13 @@ impl World {
                 Level::new(MAP_WIDTH, MAP_HEIGHT),
             ],
             rng: Rng::new(seed),
-            play_rng: Rng::new(seed ^ 0x5EED_0F_A_100_7E4),
+            play_rng: Rng::new(seed ^ 0x0005_EED0_FA10_07E4),
             time: 0,
             actors: vec![Actor::new(ActorKind::Looter, GridPos::new(0, 5, 5), 0)],
             structures: Vec::new(),
             items: Vec::new(),
             containers: Vec::new(),
+            sight: Sight::default(),
         }
     }
 
@@ -111,11 +131,70 @@ impl World {
     /// barrows, a chest with a sword and chainmail, some loot on the ground,
     /// and a player carrying a sword and a bag.
     pub fn new_demo(seed: u64) -> Self {
-        let mut w = Self::empty(seed);
-        gen::fill_grass(&mut w);
-
+        let mut w = Self::demo_map(seed);
         w.spawn_item(ItemKind::Sword, ItemLocation::Equipped(EquipSlot::MainHand));
         w.spawn_item(ItemKind::Bag, ItemLocation::Equipped(EquipSlot::Bag));
+        // Light for the dark below: two torches and a filled lamp with a
+        // spare flask of oil.
+        let pack = w.player_bag().expect("the bag was just equipped");
+        for kind in [
+            ItemKind::Torch,
+            ItemKind::Torch,
+            ItemKind::OilLamp,
+            ItemKind::OilFlask,
+        ] {
+            w.spawn_item(kind, ItemLocation::Container(pack));
+        }
+        w.refresh_sight();
+        w
+    }
+
+    /// A new expedition: the looter as created, with the kit of their
+    /// background (or only the common kit), standing among the barrows.
+    pub fn new_game(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) -> Self {
+        let mut w = Self::demo_map(seed);
+        w.player_mut().name = name.to_string();
+        w.player_mut().set_character(character);
+
+        // The pack first, so there is somewhere to put things; then the
+        // background's gear, which takes a slot before common gear does.
+        let own = background.map(|b| b.kit()).unwrap_or_default();
+        let (bags, rest): (Vec<_>, Vec<_>) = COMMON_KIT
+            .iter()
+            .partition(|(kind, _)| *kind == ItemKind::Bag);
+        for (kind, place) in bags.into_iter().chain(own).chain(rest) {
+            let location = match place {
+                KitPlace::Worn(slot) => ItemLocation::Equipped(*slot),
+                KitPlace::Pack => match w.player_bag() {
+                    Some(bag) => ItemLocation::Container(bag),
+                    None => ItemLocation::Ground(w.player().pos),
+                },
+            };
+            w.spawn_item(*kind, location);
+        }
+
+        // The side room of the first barrow has not been opened in an age.
+        if let Some(door) = w
+            .structures
+            .iter_mut()
+            .find(|s| s.kind == StructureKind::Door)
+        {
+            door.stuck = Stuck::Unknown;
+        }
+        w.refresh_sight();
+        w
+    }
+
+    /// The test field the original set up: grass, four barrows, a chest
+    /// with a sword and chainmail, loose loot, and two rats.
+    fn demo_map(seed: u64) -> Self {
+        let mut w = Self::empty(seed);
+        gen::fill_grass(&mut w);
 
         w.spawn_item(ItemKind::Sword, ItemLocation::Ground(GridPos::new(0, 5, 5)));
         for _ in 0..3 {
@@ -241,6 +320,7 @@ impl World {
             damage: 0,
             pos,
             container,
+            stuck: Stuck::No,
         });
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.push(id);
@@ -281,6 +361,7 @@ impl World {
                 }
                 self.player_mut().equipment[slot.index()] = Some(id);
             }
+            ItemLocation::Gone => return None,
         }
         let container = self.new_container(kind.container_size());
         let quality = kind.has_quality().then_some(quality);
@@ -289,6 +370,8 @@ impl World {
             location,
             container,
             quality,
+            lit: false,
+            fuel: kind.burn_turns(),
         });
         Some(id)
     }
@@ -359,6 +442,10 @@ impl World {
         else {
             return out;
         };
+        // Nothing can be done with what cannot be seen.
+        if !self.is_visible(pos) {
+            return out;
+        }
         let near = self.player().pos.is_adjacent(pos);
 
         if near && cell.items.len() > 1 {
@@ -370,7 +457,9 @@ impl World {
             if near && st.kind.is_openable() {
                 out.push((
                     target,
-                    if st.state == OpenState::Closed {
+                    if st.stuck == Stuck::Known {
+                        Interaction::Force
+                    } else if st.state == OpenState::Closed {
                         Interaction::Open
                     } else {
                         Interaction::Close
@@ -387,6 +476,7 @@ impl World {
             let target = InteractionTarget::Item(i);
             if near {
                 out.push((target, Interaction::Take));
+                out.extend(self.light_interaction(i).map(|a| (target, a)));
             }
             out.push((target, Interaction::Examine));
         }
@@ -422,6 +512,16 @@ impl World {
             );
         }
         let name = st.kind.name();
+        if action == Interaction::Open && st.stuck != Stuck::No {
+            // Trying it is how the looter finds out.
+            st.stuck = Stuck::Known;
+            return (
+                vec![Event::Message(format!(
+                    "The {name} is stuck fast. It will have to be forced."
+                ))],
+                true,
+            );
+        }
         if action == Interaction::Open {
             st.state = OpenState::Open;
             let mut events = vec![Event::Message(format!("You open the {name}."))];
@@ -469,6 +569,7 @@ impl World {
                 self.containers[c.0 as usize].remove(id);
             }
             ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = None,
+            ItemLocation::Gone => {}
         }
     }
 
@@ -489,6 +590,7 @@ impl World {
                 }
             }
             ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = Some(id),
+            ItemLocation::Gone => {}
         }
         self.items[id.0 as usize].location = location;
     }
@@ -536,6 +638,8 @@ impl World {
             None => cont.place_first_fit(id, w, h).is_some(),
         };
         if ok {
+            // A flame does not go into a pack or a chest alive.
+            self.items[id.0 as usize].lit = false;
             self.items[id.0 as usize].location = ItemLocation::Container(dest);
         } else {
             self.reattach(id, old, old_at);
@@ -554,6 +658,116 @@ impl World {
         self.detach(id);
         self.reattach(id, ItemLocation::Equipped(slot), None);
         true
+    }
+
+    /// Makes a door stuck, as yet untried.
+    pub fn set_stuck(&mut self, id: StructureId) {
+        self.structures[id.0 as usize].stuck = Stuck::Unknown;
+    }
+
+    /// Everything the looter has on them: worn or held, and loose in the
+    /// pack.
+    pub fn carried_items(&self) -> Vec<ItemId> {
+        let mut out: Vec<ItemId> = self.player().equipment.iter().flatten().copied().collect();
+        if let Some(bag) = self.player_bag() {
+            out.extend(self.container(bag).items().into_iter().map(|(i, _, _)| i));
+        }
+        out
+    }
+
+    /// The best carried tool of a kind with its quality modifier.
+    pub fn best_tool(&self, kind: ItemKind) -> Option<(ItemId, i32)> {
+        self.carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).kind == kind)
+            .map(|i| (i, self.item(i).quality.map_or(0, |q| q.modifier())))
+            .max_by_key(|(_, m)| *m)
+    }
+
+    /// What helps or hinders forcing a stuck door: a crowbar with its
+    /// quality, or bare hands at -4 unless Might is 4 or more.
+    pub fn force_modifiers(&self) -> Vec<Modifier> {
+        if let Some((_, quality)) = self.best_tool(ItemKind::Crowbar) {
+            vec![Modifier::new("crowbar", quality)]
+        } else if self.player().character.skill(Skill::Might) >= check::SUPPORT_RATING {
+            Vec::new()
+        } else {
+            vec![Modifier::new("bare hands", -4)]
+        }
+    }
+
+    /// Chance in percent of forcing a stuck door right now.
+    pub fn force_chance(&self) -> u32 {
+        check::chance(
+            &self.player().character,
+            Skill::Might,
+            Difficulty::Standard,
+            &self.force_modifiers(),
+        )
+    }
+
+    /// Takes an item out of the world for good.
+    pub(crate) fn destroy_item(&mut self, id: ItemId) {
+        self.detach(id);
+        let item = &mut self.items[id.0 as usize];
+        item.location = ItemLocation::Gone;
+        item.lit = false;
+    }
+
+    /// What can be done with an item as a light source right now: light
+    /// it, put it out, or refill it if it is empty and oil is at hand.
+    pub fn light_interaction(&self, id: ItemId) -> Option<Interaction> {
+        let item = self.item(id);
+        item.kind.light_radius()?;
+        if item.lit {
+            Some(Interaction::Snuff)
+        } else if item.fuel > 0 {
+            Some(Interaction::Light)
+        } else if self.oil_at_hand().is_some() {
+            Some(Interaction::Refill)
+        } else {
+            None
+        }
+    }
+
+    /// A flask of oil in the looter's pack.
+    pub(crate) fn oil_at_hand(&self) -> Option<ItemId> {
+        let bag = self.player_bag()?;
+        self.container(bag)
+            .items()
+            .iter()
+            .map(|(i, _, _)| *i)
+            .find(|i| self.item(*i).kind == ItemKind::OilFlask)
+    }
+
+    /// What the light key does: put out the flame in hand, or else light
+    /// what is in hand, or else the first light source in the pack.
+    pub fn light_command(&self) -> Option<(ItemId, Interaction)> {
+        let hands = [EquipSlot::OffHand, EquipSlot::MainHand];
+        let held: Vec<ItemId> = hands
+            .iter()
+            .filter_map(|s| self.player().equipment[s.index()])
+            .collect();
+        let packed: Vec<ItemId> = self
+            .player_bag()
+            .map(|bag| {
+                let mut items = self.container(bag).items();
+                items.sort_by_key(|(_, x, y)| (*y, *x));
+                items.into_iter().map(|(i, _, _)| i).collect()
+            })
+            .unwrap_or_default();
+        let find = |items: &[ItemId], wanted: Interaction| {
+            items
+                .iter()
+                .copied()
+                .find(|i| self.light_interaction(*i) == Some(wanted))
+                .map(|i| (i, wanted))
+        };
+        find(&held, Interaction::Snuff)
+            .or_else(|| find(&held, Interaction::Light))
+            .or_else(|| find(&packed, Interaction::Light))
+            .or_else(|| find(&held, Interaction::Refill))
+            .or_else(|| find(&packed, Interaction::Refill))
     }
 
     /// Drops an item on the ground under the player.
@@ -621,13 +835,16 @@ mod tests {
         let door_pos = GridPos::new(1, 8, door_y);
         let door = w.levels[1].cell(8, door_y).unwrap().structures[0];
         w.player_mut().pos = GridPos::new(1, 9, door_y);
-        assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
-
+        w.refresh_sight();
+        assert!(!w.is_passable(door_pos));
         assert_eq!(
             w.default_interaction(door_pos),
             Some((InteractionTarget::Structure(door), Interaction::Open))
         );
-        w.interact(InteractionTarget::Structure(door), Interaction::Open);
+        // Walking into it opens it, at the cost of a turn, without moving.
+        assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
+        assert_eq!(w.structure(door).state, OpenState::Open);
+        assert_eq!(w.turn(), 1);
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Moved);
         // Can't close it on yourself.
         w.interact(InteractionTarget::Structure(door), Interaction::Close);
@@ -669,7 +886,8 @@ mod tests {
         assert_eq!(messages, 4);
         assert!(w.levels[0].cell(6, 6).unwrap().items.is_empty());
         let bag = w.player_bag().unwrap();
-        assert_eq!(w.container(bag).items().len(), 4);
+        // Four from the pile on top of the four light items packed at the start.
+        assert_eq!(w.container(bag).items().len(), 8);
     }
 
     #[test]
@@ -717,12 +935,23 @@ mod tests {
         let b = w
             .spawn_item(ItemKind::Sword, ItemLocation::Container(bag))
             .unwrap();
-        // b sits at (0,3)? No: 1x3 swords in a 5-high bag go (0,0) then (1,0).
-        assert_eq!(w.container(bag).items(), vec![(a, 0, 0), (b, 1, 0)]);
-        assert!(!w.move_to_container(b, bag, Some((0, 1))), "overlaps a");
-        assert_eq!(w.container(bag).items(), vec![(a, 0, 0), (b, 1, 0)]);
-        assert!(w.move_to_container(b, bag, Some((3, 2))));
-        assert_eq!(w.container(bag).get(3, 4), Some(b));
+        let spot = |w: &World, id: ItemId| {
+            w.container(bag)
+                .items()
+                .into_iter()
+                .find(|(i, _, _)| *i == id)
+                .map(|(_, x, y)| (x, y))
+                .unwrap()
+        };
+        let (ax, ay) = spot(&w, a);
+        let before = spot(&w, b);
+        assert!(
+            !w.move_to_container(b, bag, Some((ax, ay + 1))),
+            "overlaps a"
+        );
+        assert_eq!(spot(&w, b), before);
+        assert!(w.move_to_container(b, bag, Some((5, 2))));
+        assert_eq!(w.container(bag).get(5, 4), Some(b));
     }
 
     #[test]

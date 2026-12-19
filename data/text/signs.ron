@@ -1,0 +1,81 @@
+// Signs: the wandering results that are not creatures. A sign costs
+// nothing but nerve. `places` limits where it can occur (empty means
+// anywhere underground). `dread` marks signs that raise dread when
+// heard by a character who fails a Guts check.
+//
+// {dir} is a direction such as "to the north" or "somewhere above".
+(
+    signs: [
+        // Anywhere underground
+        (text: "A draught moves along the floor and your flame leans {dir}, as if pointing.", places: [], dread: false),
+        (text: "Somewhere {dir}, a door closes. Not slammed. Closed carefully.", places: [], dread: true),
+        (text: "Dust sifts down from the ceiling in a thin, steady stream, and then stops.", places: [], dread: false),
+        (text: "You hear slow footsteps {dir}. They stop when you stop.", places: [], dread: true),
+        (text: "A pebble rolls toward your feet from the dark {dir}, and comes to rest against your boot.", places: [], dread: true),
+        (text: "Your torch spits and burns low for a few breaths, as though something drank from it.", places: [], dread: true),
+        (text: "Fresh boot prints in the dust, not yours, heading {dir}.", places: [], dread: false),
+        (text: "A smear of lamp soot on the wall at shoulder height. Someone passed here with a light, and not long ago.", places: [], dread: false),
+        (text: "You hear a long scrape of stone {dir}, like a lid being slid aside.", places: [], dread: true),
+        (text: "Distant digging {dir}. Picks, at least two. Then nothing.", places: [], dread: false),
+        (text: "The air smells of cold iron and old smoke.", places: [], dread: false),
+        (text: "Something drips {dir}, very regularly, like counting.", places: [], dread: false),
+        (text: "A burnt-out torch lies on the floor. The end is still warm.", places: [], dread: false),
+        (text: "For a moment you are sure someone is standing just behind you, close enough to touch.", places: [], dread: true),
+        (text: "A low knock comes from inside the wall beside you, three times.", places: [], dread: true),
+
+        // The surface
+        (text: "Crows lift from a mound {dir} all at once and wheel, calling.", places: [Surface], dread: false),
+        (text: "Wind moves through the reeds, and under it a sound like someone humming.", places: [Surface], dread: false),
+        (text: "A dog barks somewhere far off on the moor. No farms lie that way.", places: [Surface], dread: false),
+        (text: "Turned earth on a mound {dir}. Somebody has been digging, and has covered it up badly.", places: [Surface], dread: false),
+        (text: "A thin plume of smoke {dir}. A rival's fire, or a rival's signal.", places: [Surface], dread: false),
+        (text: "The light goes yellow and the shadows of the standing stones stretch toward you.", places: [Surface], dread: false),
+
+        // The surface at night
+        (text: "A mound {dir} exhales a breath of cold air you can see in the moonlight.", places: [Night], dread: true),
+        (text: "Pale lights move in a line between the mounds {dir}, slow as a funeral.", places: [Night], dread: true),
+        (text: "Something walks on the heath {dir}. It walks like a man who has forgotten how.", places: [Night], dread: true),
+        (text: "The frogs in the bog stop all at once.", places: [Night], dread: true),
+
+        // Ossuary galleries
+        (text: "Bones slide down out of a niche {dir} with a sound like dropped kindling.", places: [Ossuary], dread: false),
+        (text: "Rats pour along the foot of the wall {dir} and vanish into a gap no wider than a hand.", places: [Ossuary], dread: false),
+        (text: "Every skull in this stretch of wall faces the same way. Toward you.", places: [Ossuary], dread: true),
+
+        // Kin vaults
+        (text: "From one of the small tombs {dir} comes the sound of someone turning over in their sleep.", places: [KinVaults], dread: true),
+        (text: "A family's names are scratched on a doorpost, and the last one has been scratched out more recently.", places: [KinVaults], dread: false),
+
+        // Keepers' quarters
+        (text: "A smell of old bread and lamp oil, as if the keepers have only just gone out.", places: [KeepersQuarters], dread: false),
+        (text: "Somewhere {dir}, a pot is knocked over and rolls a long time.", places: [KeepersQuarters], dread: false),
+
+        // Drowned halls
+        (text: "The black water {dir} heaves once, slowly, and lies flat again.", places: [DrownedHalls], dread: true),
+        (text: "Bubbles break the surface of the water beside the causeway, one at a time.", places: [DrownedHalls], dread: true),
+        (text: "A drip lands on your torch and it hisses. Above you the ceiling is beaded with water.", places: [DrownedHalls], dread: false),
+
+        // Shrine
+        (text: "Chanting {dir}, low and many-voiced. It stops in the middle of a word.", places: [Shrine], dread: true),
+        (text: "A candle stub burns in a niche, fresh. Nobody is near it.", places: [Shrine], dread: false),
+        (text: "The smell of hot copper. Somewhere {dir}, something is bleeding into a bowl.", places: [Shrine], dread: true),
+
+        // Warriors' rest
+        (text: "Armour creaks {dir}, the long creak of a man shifting his weight on watch.", places: [WarriorsRest], dread: true),
+        (text: "A spear falls from a rack {dir} and rings on the stone.", places: [WarriorsRest], dread: false),
+
+        // Kings' row
+        (text: "A deep, slow sound, like a great breath drawn in, comes through the floor.", places: [KingsRow], dread: true),
+        (text: "Gold leaf on the lintel {dir} catches your light and holds it a moment too long.", places: [KingsRow], dread: false),
+
+        // Old diggings
+        (text: "A rumble {dir}, and a puff of dust. Somewhere, a tunnel has decided to stop being a tunnel.", places: [OldDiggings], dread: false),
+        (text: "Small bare footprints in the clay, going {dir}. They are not a child's.", places: [OldDiggings], dread: false),
+        (text: "A lamp is lit in the dark {dir}, and then put out the moment you look at it.", places: [OldDiggings], dread: true),
+
+        // The deep
+        (text: "The stone under your hand is warm, and it is moving, very slightly, as if breathing.", places: [Deep], dread: true),
+        (text: "Frost spreads across the wall {dir} in feathers, and melts again.", places: [Deep], dread: true),
+        (text: "Something vast turns over in its sleep far below, and every flame you carry bows to it.", places: [Deep], dread: true),
+    ],
+)

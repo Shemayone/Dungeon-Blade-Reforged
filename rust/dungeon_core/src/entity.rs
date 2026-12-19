@@ -65,6 +65,18 @@ pub struct Structure {
     pub damage: u32,
     pub pos: GridPos,
     pub container: Option<ContainerId>,
+    pub stuck: Stuck,
+}
+
+/// Whether a door is swollen or rusted shut and must be forced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Stuck {
+    #[default]
+    No,
+    /// Stuck, but the looter has not tried it yet.
+    Unknown,
+    /// Stuck, and known to be.
+    Known,
 }
 
 impl Structure {
@@ -191,6 +203,8 @@ items! {
     Scroll: "scroll", Tool, 1 x 1, NONE;
     OilLamp: "oil lamp", Tool, 1 x 1, HANDS;
     OilFlask: "oil flask", Tool, 1 x 1, NONE;
+    Crowbar: "crowbar", Tool, 1 x 3, HANDS;
+    Rope: "rope", Tool, 1 x 2, NONE;
     // Wearables
     ChainmailCoat: "chainmail coat", Wearable, 2 x 3, &[EquipSlot::Body];
     ChainmailCoif: "chainmail coif", Wearable, 2 x 2, &[EquipSlot::Head];
@@ -248,7 +262,10 @@ impl ItemKind {
     pub fn has_quality(self) -> bool {
         match self.category() {
             ItemCategory::Weapon => self != Self::Bow,
-            ItemCategory::Tool => matches!(self, Self::Handaxe | Self::Pickaxe | Self::Shovel),
+            ItemCategory::Tool => matches!(
+                self,
+                Self::Handaxe | Self::Pickaxe | Self::Shovel | Self::Crowbar
+            ),
             ItemCategory::Wearable => matches!(
                 self,
                 Self::ChainmailCoat | Self::ChainmailCoif | Self::ChainmailLegs
@@ -358,6 +375,8 @@ pub enum ItemLocation {
     Ground(GridPos),
     Container(ContainerId),
     Equipped(EquipSlot),
+    /// Used up or destroyed: a torch burnt to the stub, oil poured out.
+    Gone,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -368,6 +387,10 @@ pub struct Item {
     pub container: Option<ContainerId>,
     /// Metal and wear, for kinds that have them.
     pub quality: Option<Quality>,
+    /// Burning right now (light sources only).
+    pub lit: bool,
+    /// Turns of burning left (light sources only).
+    pub fuel: u32,
 }
 
 impl Item {

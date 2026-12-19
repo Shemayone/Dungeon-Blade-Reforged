@@ -6,9 +6,12 @@
 //! [`Event`]s. An action that cannot be done costs nothing.
 
 use crate::actor::{ActorId, ActorKind};
+use crate::check::{self, Difficulty};
 use crate::container::ContainerId;
 use crate::entity::{EquipSlot, ItemId, ItemLocation, OpenState};
+use crate::entity::{StructureId, StructureKind, Stuck};
 use crate::geom::{Dir8, GridPos};
+use crate::rules::Skill;
 use crate::schedule;
 use crate::world::{Event, Interaction, InteractionTarget, World};
 
@@ -41,6 +44,13 @@ pub mod cost {
     pub const TAKE: u32 = 100;
     /// Moving an item between hands, pack, storage and ground.
     pub const MOVE_ITEM: u32 = 100;
+    /// Striking a light with flint and steel.
+    pub const LIGHT_FLINT: u32 = 300;
+    /// Lighting from something already burning.
+    pub const LIGHT_FLAME: u32 = 100;
+    /// One attempt at forcing a stuck door.
+    pub const FORCE_DOOR: u32 = 500;
+    pub const REFILL: u32 = 200;
 }
 
 impl World {
@@ -49,8 +59,12 @@ impl World {
         let mut events = Vec::new();
         let spent = self.resolve(action, &mut events);
         if spent > 0 {
+            // Standing still rests; anything else recovers at a walk.
+            let resting = action == Action::Wait;
+            self.player_mut().recover(spent.div_ceil(100), resting);
             self.pass_time(spent, &mut events);
         }
+        self.refresh_sight();
         events
     }
 
@@ -81,6 +95,24 @@ impl World {
             return cost::FREE;
         }
         if !self.is_passable(target) {
+            // Walking into a shut door tries it: opens it, or finds it
+            // stuck, or puts a shoulder to one known to be stuck.
+            let door = self.levels[target.level]
+                .cell(target.x, target.y)
+                .and_then(|c| {
+                    c.structures
+                        .iter()
+                        .copied()
+                        .find(|s| self.structure(*s).blocks_movement())
+                });
+            if let Some(door) = door {
+                let how = if self.structure(door).stuck == Stuck::Known {
+                    Interaction::Force
+                } else {
+                    Interaction::Open
+                };
+                return self.player_interact(InteractionTarget::Structure(door), how, events);
+            }
             events.push(Event::Blocked);
             return cost::FREE;
         }
@@ -152,6 +184,19 @@ impl World {
                     cost::FREE
                 }
             }
+            (InteractionTarget::Structure(s), Interaction::Force) => self.force_door(s, events),
+            (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
+            (InteractionTarget::Item(i), Interaction::Snuff) => {
+                if self.item(i).lit && self.item_in_reach(i) {
+                    self.items[i.0 as usize].lit = false;
+                    events.push(Event::Message(format!(
+                        "You put out the {}.",
+                        self.item(i).kind.name()
+                    )));
+                }
+                cost::FREE
+            }
+            (InteractionTarget::Item(i), Interaction::Refill) => self.refill_item(i, events),
             (InteractionTarget::ItemsAt(pos), Interaction::TakeAll) => {
                 let items: Vec<ItemId> = self.levels[pos.level]
                     .cell(pos.x, pos.y)
@@ -190,7 +235,125 @@ impl World {
             ItemLocation::Ground(pos) => self.player().pos.is_adjacent(pos),
             ItemLocation::Equipped(_) => true,
             ItemLocation::Container(c) => self.storage_in_reach(c),
+            ItemLocation::Gone => false,
         }
+    }
+
+    /// One attempt to force a stuck door: Might against Standard, five
+    /// turns and a point of stamina whether it gives or not.
+    fn force_door(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let name = st.kind.name();
+        let mut fail = |text: &str| {
+            events.push(Event::Message(text.to_string()));
+            cost::FREE
+        };
+        if st.kind != StructureKind::Door || st.stuck == Stuck::No {
+            return fail("It is not stuck.");
+        }
+        if !self.player().pos.is_adjacent(st.pos) {
+            return fail("You can't reach that.");
+        }
+        if self.player().stamina <= 0 {
+            return fail("You are too spent to try. Rest first.");
+        }
+        let character = self.player().character.clone();
+        let modifiers = self.force_modifiers();
+        let result = check::check(
+            &mut self.play_rng,
+            &character,
+            Skill::Might,
+            Difficulty::Standard,
+            modifiers,
+        );
+        self.player_mut().stamina -= 1;
+        events.push(Event::Check(result.clone()));
+        let st = &mut self.structures[id.0 as usize];
+        if result.success {
+            st.stuck = Stuck::No;
+            st.state = OpenState::Open;
+            events.push(Event::Message(format!(
+                "The {name} shudders, gives, and grinds open."
+            )));
+            // A critical has it open in half the time.
+            if result.critical {
+                cost::FORCE_DOOR / 2
+            } else {
+                cost::FORCE_DOOR
+            }
+        } else {
+            st.stuck = Stuck::Known;
+            events.push(Event::Message(format!("The {name} holds.")));
+            if result.fumble {
+                let player = self.player_mut();
+                player.stamina = (player.stamina - 2).max(0);
+                events.push(Event::Message(
+                    "You wrench your shoulder against it and lose your wind.".into(),
+                ));
+            }
+            cost::FORCE_DOOR
+        }
+    }
+
+    /// Sets a torch or lamp burning. One from the pack goes into a free
+    /// hand first; one lying on the ground burns where it lies.
+    fn light_item(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let name = self.item(id).kind.name();
+        let mut fail = |text: String| {
+            events.push(Event::Message(text));
+            cost::FREE
+        };
+        if !self.item_in_reach(id) {
+            return fail("You can't reach that.".into());
+        }
+        if self.light_interaction(id) != Some(Interaction::Light) {
+            return fail(format!("The {name} will not light."));
+        }
+        if let ItemLocation::Container(_) = self.item(id).location {
+            let free = [EquipSlot::OffHand, EquipSlot::MainHand]
+                .into_iter()
+                .find(|s| self.player().equipment[s.index()].is_none());
+            let Some(slot) = free else {
+                return fail(format!("You need a free hand to hold the {name}."));
+            };
+            self.equip(id, slot);
+        }
+        // A flame already in reach saves the fumbling with flint.
+        let from_flame = self
+            .light_sources()
+            .iter()
+            .any(|(_, pos)| self.player().pos.is_adjacent(*pos));
+        self.items[id.0 as usize].lit = true;
+        let fuel = self.item(id).fuel;
+        events.push(Event::Message(if from_flame {
+            format!("You light the {name} from the flame. It will burn for {fuel} turns.")
+        } else {
+            format!("You strike sparks until the {name} catches. It will burn for {fuel} turns.")
+        }));
+        if from_flame {
+            cost::LIGHT_FLAME
+        } else {
+            cost::LIGHT_FLINT
+        }
+    }
+
+    /// Fills an empty lamp from a flask of oil in the pack.
+    fn refill_item(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let kind = self.item(id).kind;
+        if !self.item_in_reach(id) || self.light_interaction(id) != Some(Interaction::Refill) {
+            events.push(Event::Message("You have nothing to fill it with.".into()));
+            return cost::FREE;
+        }
+        let Some(flask) = self.oil_at_hand() else {
+            return cost::FREE;
+        };
+        self.destroy_item(flask);
+        self.items[id.0 as usize].fuel = kind.burn_turns();
+        events.push(Event::Message(format!(
+            "You empty a flask of oil into the {}.",
+            kind.name()
+        )));
+        cost::REFILL
     }
 
     fn player_move_item(&mut self, item: ItemId, dest: ItemDest, events: &mut Vec<Event>) -> u32 {
@@ -239,6 +402,8 @@ impl World {
     /// Charges the player `spent` hundredths of a turn and runs every other
     /// actor that is due before the player may act again.
     fn pass_time(&mut self, spent: u32, events: &mut Vec<Event>) {
+        let before = self.time;
+        let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
         let speed = self.player().speed();
         self.player_mut().next_time += schedule::ticks(spent, speed);
         while let Some(id) = schedule::next_actor(&self.actors) {
@@ -251,6 +416,42 @@ impl World {
             actor.next_time += schedule::ticks(spent, actor.speed());
         }
         self.time = self.player().next_time;
+
+        for item in self.burn(before, self.time) {
+            let name = self.item(item).kind.name();
+            let seen = self.item_in_reach(item);
+            if self.item(item).kind.burns_away() {
+                self.destroy_item(item);
+                if seen {
+                    events.push(Event::Message(format!(
+                        "Your {name} gutters and burns out."
+                    )));
+                }
+            } else if seen {
+                events.push(Event::Message(format!("The {name} runs dry and goes out.")));
+            }
+        }
+        if let Some((item, was)) = fuel_before {
+            let now = self.item(item).fuel;
+            for mark in crate::light::FUEL_WARNINGS {
+                if self.item(item).lit && was > mark && now <= mark {
+                    events.push(Event::Message(format!(
+                        "Your {} is burning low: {now} turns left.",
+                        self.item(item).kind.name()
+                    )));
+                }
+            }
+        }
+        let left = crate::light::daylight_left(self.turn());
+        let was = crate::light::daylight_left(before / schedule::TURN);
+        let dusk = crate::light::DUSK_TURNS;
+        if was > dusk && left <= dusk {
+            events.push(Event::Message("The sun is low. Dusk is coming on.".into()));
+        } else if was > 0 && left == 0 {
+            events.push(Event::Message("Night falls over the barrows.".into()));
+        } else if was == 0 && left > 0 {
+            events.push(Event::Message("The sun comes up.".into()));
+        }
     }
 
     /// One creature decides and acts. Returns the cost of what it did.
@@ -527,5 +728,220 @@ mod tests {
         // Another seed gives another story.
         let (c, _) = run(2027);
         assert_ne!(format!("{a:?}"), format!("{c:?}"));
+    }
+
+    use crate::background::Background;
+    use crate::tile::Tile;
+
+    fn game(background: Background, seed: u64) -> World {
+        World::new_game(seed, "Tester", background.character(), Some(background))
+    }
+
+    /// Stands the looter in front of the stuck door of the first barrow.
+    fn at_the_stuck_door(w: &mut World) -> (StructureId, GridPos) {
+        let y = (8..14)
+            .find(|&y| w.levels[1].tile(8, y) == Tile::Doorway)
+            .unwrap();
+        let door = w.levels[1].cell(8, y).unwrap().structures[0];
+        w.player_mut().pos = GridPos::new(1, 9, y);
+        w.refresh_sight();
+        (door, GridPos::new(1, 8, y))
+    }
+
+    fn worn(w: &World, slot: EquipSlot) -> Option<ItemKind> {
+        w.player().equipment[slot.index()].map(|i| w.item(i).kind)
+    }
+
+    fn carried_kinds(w: &World) -> Vec<ItemKind> {
+        w.carried_items().iter().map(|i| w.item(*i).kind).collect()
+    }
+
+    #[test]
+    fn a_new_looter_has_their_ratings_name_and_kit() {
+        let w = game(Background::Knight, 3);
+        assert_eq!(w.player().name, "Tester");
+        assert_eq!(w.player().character, Background::Knight.character());
+        assert_eq!(w.player().stamina, w.player().character.stamina_pool());
+        assert_eq!(worn(&w, EquipSlot::MainHand), Some(ItemKind::Sword));
+        assert_eq!(worn(&w, EquipSlot::OffHand), Some(ItemKind::Shield));
+        // The mail takes the place of the common tunic.
+        assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::ChainmailCoat));
+        assert_eq!(worn(&w, EquipSlot::Feet), Some(ItemKind::Sandals));
+        let torches = carried_kinds(&w)
+            .iter()
+            .filter(|k| **k == ItemKind::Torch)
+            .count();
+        assert_eq!(torches, 2);
+
+        let w = game(Background::Thief, 3);
+        let kinds = carried_kinds(&w);
+        for kind in [ItemKind::Dagger, ItemKind::Crowbar, ItemKind::Rope] {
+            assert!(kinds.contains(&kind), "a thief carries a {}", kind.name());
+        }
+        let w = game(Background::Gravedigger, 3);
+        let torches = carried_kinds(&w)
+            .iter()
+            .filter(|k| **k == ItemKind::Torch)
+            .count();
+        assert_eq!(torches, 5);
+
+        // No background: the common kit and nothing in the hands.
+        let w = World::new_game(3, "Nobody", crate::rules::Character::default(), None);
+        assert_eq!(worn(&w, EquipSlot::MainHand), None);
+        assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::LinenTunic));
+        assert!(w.player_bag().is_some());
+    }
+
+    #[test]
+    fn every_background_starts_with_everything_in_its_kit() {
+        for b in Background::ALL {
+            let w = game(b, 11);
+            let kinds = carried_kinds(&w);
+            for (kind, _) in b.kit() {
+                let want = b.kit().iter().filter(|(k, _)| k == kind).count();
+                let have = kinds.iter().filter(|k| *k == kind).count();
+                assert!(have >= want, "{} is missing a {}", b.name(), kind.name());
+            }
+        }
+    }
+
+    #[test]
+    fn a_stuck_door_is_found_by_trying_it() {
+        let mut w = game(Background::Thief, 4);
+        let (door, pos) = at_the_stuck_door(&mut w);
+        assert_eq!(
+            w.default_interaction(pos),
+            Some((InteractionTarget::Structure(door), Interaction::Open))
+        );
+        let events = w.interact(InteractionTarget::Structure(door), Interaction::Open);
+        assert_eq!(
+            events[0],
+            Event::Message("The door is stuck fast. It will have to be forced.".into())
+        );
+        assert_eq!(w.turn(), 1);
+        assert_eq!(w.structure(door).state, OpenState::Closed);
+        assert_eq!(
+            w.default_interaction(pos),
+            Some((InteractionTarget::Structure(door), Interaction::Force))
+        );
+    }
+
+    #[test]
+    fn thief_and_barbarian_have_different_odds_on_the_same_door() {
+        let thief = game(Background::Thief, 4);
+        let barbarian = game(Background::Barbarian, 4);
+        // Thief: 2d6 + Strength 2 + Might 1 + crowbar 0 against 10.
+        assert_eq!(thief.force_chance(), 58);
+        // Barbarian: 2d6 + Strength 4 + Might 4, bare-handed without penalty.
+        assert_eq!(barbarian.force_chance(), 97);
+        assert_eq!(barbarian.force_modifiers(), vec![]);
+
+        // Take the crowbar away and the thief is down to bare hands.
+        let mut thief = thief;
+        let (crowbar, _) = thief.best_tool(ItemKind::Crowbar).unwrap();
+        thief.perform(Action::MoveItem(crowbar, ItemDest::Ground));
+        assert_eq!(
+            thief.force_modifiers(),
+            vec![crate::check::Modifier::new("bare hands", -4)]
+        );
+        assert_eq!(thief.force_chance(), 8);
+    }
+
+    #[test]
+    fn forcing_rolls_dice_takes_time_and_stamina_and_opens_the_door() {
+        let mut w = game(Background::Barbarian, 9);
+        let (door, pos) = at_the_stuck_door(&mut w);
+        let pool = w.player().stamina;
+        let mut attempts = 0;
+        while w.structure(door).state == OpenState::Closed {
+            attempts += 1;
+            assert!(attempts < 20);
+            let before = w.turn();
+            let events = w.interact(InteractionTarget::Structure(door), Interaction::Force);
+            let Some(Event::Check(roll)) = events.iter().find(|e| matches!(e, Event::Check(_)))
+            else {
+                panic!("no dice in {events:?}");
+            };
+            assert_eq!(roll.skill, Skill::Might);
+            assert_eq!(roll.target, 10);
+            assert!(roll.describe().starts_with("Might: 2d6 ("));
+            let spent = w.turn() - before;
+            assert!(spent == 5 || (roll.critical && spent == 2), "{spent} turns");
+            assert_eq!(roll.success, w.structure(door).state == OpenState::Open);
+        }
+        assert_eq!(w.structure(door).stuck, Stuck::No);
+        assert!(w.player().stamina < pool);
+        assert!(w.is_passable(pos));
+        // Once forced it is an ordinary door.
+        w.interact(InteractionTarget::Structure(door), Interaction::Close);
+        assert_eq!(w.structure(door).state, OpenState::Closed);
+        let events = w.interact(InteractionTarget::Structure(door), Interaction::Open);
+        assert_eq!(events[0], Event::Message("You open the door.".into()));
+    }
+
+    #[test]
+    fn the_barbarian_gets_through_far_more_often_than_the_bare_handed_thief() {
+        let tries = 400;
+        let opened = |b: Background, drop_crowbar: bool| {
+            let mut w = game(b, 21);
+            if drop_crowbar {
+                if let Some((crowbar, _)) = w.best_tool(ItemKind::Crowbar) {
+                    w.perform(Action::MoveItem(crowbar, ItemDest::Ground));
+                }
+            }
+            let (door, _) = at_the_stuck_door(&mut w);
+            let mut wins = 0;
+            for _ in 0..tries {
+                w.player_mut().stamina = 10;
+                w.set_stuck(door);
+                let events = w.interact(InteractionTarget::Structure(door), Interaction::Force);
+                if w.structure(door).state == OpenState::Open {
+                    wins += 1;
+                    w.interact(InteractionTarget::Structure(door), Interaction::Close);
+                }
+                assert!(events.iter().any(|e| matches!(e, Event::Check(_))));
+            }
+            wins
+        };
+        let barbarian = opened(Background::Barbarian, false);
+        let thief = opened(Background::Thief, true);
+        assert!(barbarian > tries * 9 / 10, "barbarian opened {barbarian}");
+        assert!(thief < tries / 5, "thief opened {thief}");
+    }
+
+    #[test]
+    fn stamina_runs_out_and_comes_back_with_rest() {
+        let mut w = game(Background::Mage, 4);
+        let (door, _) = at_the_stuck_door(&mut w);
+        w.player_mut().stamina = 0;
+        w.set_stuck(door);
+        let before = w.turn();
+        let events = w.interact(InteractionTarget::Structure(door), Interaction::Force);
+        assert_eq!(
+            events,
+            vec![Event::Message(
+                "You are too spent to try. Rest first.".into()
+            )]
+        );
+        assert_eq!(w.turn(), before);
+        // One point for every five turns of rest.
+        for _ in 0..10 {
+            w.perform(Action::Wait);
+        }
+        assert_eq!(w.player().stamina, 2);
+        // Walking gives it back six times slower.
+        let pool = w.player().character.stamina_pool();
+        w.player_mut().stamina = pool - 1;
+        w.player_mut().pos = GridPos::new(0, 30, 30);
+        for step in 0..30 {
+            let dir = if step % 2 == 0 { Dir8::E } else { Dir8::W };
+            w.perform(Action::Move(dir));
+        }
+        assert_eq!(w.player().stamina, pool);
+        // Never above the pool.
+        for _ in 0..20 {
+            w.perform(Action::Wait);
+        }
+        assert_eq!(w.player().stamina, pool);
     }
 }

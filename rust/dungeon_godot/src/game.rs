@@ -1,8 +1,8 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
 use dungeon_core::{
-    Action, ActorId, ActorKind, Attribute, ContainerId, Dir8, Event, GridPos, Interaction,
-    InteractionTarget, World,
+    Action, ActorId, ActorKind, Attribute, Background, Character, ContainerId, Dir8, Event,
+    GridPos, Interaction, InteractionTarget, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -12,10 +12,11 @@ use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
 use crate::art::Art;
+use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::paint::{self, TILE};
 
-const LOG_LINES: usize = 6;
+const LOG_LINES: usize = 7;
 
 #[derive(GodotClass)]
 #[class(base=Node2D)]
@@ -33,7 +34,12 @@ pub struct Game {
     log_label: Option<Gd<Label>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
+    sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
+    creation: Option<Gd<CreationUi>>,
+    /// False while the looter is still being created.
+    playing: bool,
+    seed: u64,
     messages: Vec<String>,
     hover: Option<(i32, i32)>,
     zoom: f32,
@@ -54,7 +60,11 @@ impl INode2D for Game {
             log_label: None,
             status_label: None,
             sheet_label: None,
+            sheet_panel: None,
             inventory: None,
+            creation: None,
+            playing: false,
+            seed: 0,
             messages: Vec::new(),
             hover: None,
             zoom: 2.0,
@@ -64,6 +74,15 @@ impl INode2D for Game {
     fn ready(&mut self) {
         let seed = Time::singleton().get_unix_time_from_system().to_bits()
             ^ Time::singleton().get_ticks_usec();
+        // `-- --seed=N` after the Godot arguments fixes the world, for
+        // tests and for reporting bugs.
+        let seed = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
+            .unwrap_or(seed);
+        self.seed = seed;
         self.world = World::new_demo(seed);
         self.art = Art::load();
 
@@ -87,19 +106,25 @@ impl INode2D for Game {
 
         let mut log = Label::new_alloc();
         log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
-        log.set_position(Vector2::new(12.0, -150.0));
-        log.set_size(Vector2::new(700.0, 140.0));
+        log.set_position(Vector2::new(12.0, -190.0));
+        log.set_size(Vector2::new(1240.0, 180.0));
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
         hud.add_child(&log);
         self.log_label = Some(log);
 
+        // The character sheet: a panel in the top right corner that grows
+        // leftward and downward to fit its text.
+        let mut sheet_panel = godot::classes::PanelContainer::new_alloc();
+        sheet_panel.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
+        sheet_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
+        sheet_panel.set_position(Vector2::new(-12.0, 64.0));
+        sheet_panel.set_visible(false);
         let mut sheet = Label::new_alloc();
-        sheet.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
-        sheet.set_position(Vector2::new(-250.0, 8.0));
         sheet.set_text(&self.character_sheet());
-        sheet.set_visible(false);
-        hud.add_child(&sheet);
+        sheet_panel.add_child(&sheet);
+        hud.add_child(&sheet_panel);
         self.sheet_label = Some(sheet);
+        self.sheet_panel = Some(sheet_panel);
 
         let mut inventory = InventoryUi::new_alloc();
         inventory.bind_mut().game = Some(self.to_gd());
@@ -117,8 +142,16 @@ impl INode2D for Game {
         hud.add_child(&menu);
         self.menu = Some(menu);
 
-        self.log("You stand among the barrows. Move with the numpad or arrow keys.");
-        self.log("Nothing here moves unless you do.");
+        // Character creation sits over everything until the looter is made.
+        let mut top = CanvasLayer::new_alloc();
+        top.set_layer(10);
+        self.base_mut().add_child(&top);
+        let mut creation = CreationUi::new_alloc();
+        creation.bind_mut().game = Some(self.to_gd());
+        creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        top.add_child(&creation);
+        creation.bind_mut().start(seed);
+        self.creation = Some(creation);
         self.refresh_ui();
     }
 
@@ -137,7 +170,7 @@ impl INode2D for Game {
             .is_some_and(|a| a != ActorId::PLAYER);
         self.hover = level
             .cell(cell.0, cell.1)
-            .filter(|c| c.has_entities() || creature)
+            .filter(|c| self.world.is_visible(pos) && (c.has_entities() || creature))
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
         self.base_mut().queue_redraw();
@@ -161,6 +194,12 @@ impl INode2D for Game {
                 let Some(cell) = level.cell(x, y) else {
                     continue;
                 };
+                let pos = GridPos::new(self.world.player().pos.level, x, y);
+                // Unknown cells and solid rock stay black.
+                if !self.world.is_remembered(pos) || cell.tile == dungeon_core::Tile::Void {
+                    continue;
+                }
+                let visible = self.world.is_visible(pos);
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
                 let door_closed = cell
@@ -177,13 +216,25 @@ impl INode2D for Game {
                     }
                 }
                 // Like the original, show at most the three topmost items.
-                let shown = cell.items.len().min(3);
+                // Loose things are only shown while in view.
+                let shown = if visible { cell.items.len().min(3) } else { 0 };
                 for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
                     let at = at + Vector2::new((n + 3 - shown) as f32 * 5.0 - 10.0, 0.0);
                     let kind = self.world.item(*i).kind;
                     if !self.art.ground_item(&mut canvas, kind, hovered, at) {
                         paint::item(&mut canvas, kind, at, Vector2::splat(TILE));
                     }
+                }
+                // Darkness: remembered cells are a dim blue-grey, cells in
+                // view fade with the light that reaches them.
+                let shade = if visible {
+                    let b = self.world.sight().brightness(pos).min(6) as f32;
+                    Color::from_rgba(0.02, 0.01, 0.0, (6.0 - b) * 0.09)
+                } else {
+                    Color::from_rgba(0.03, 0.03, 0.07, 0.7)
+                };
+                if shade.a > 0.0 {
+                    canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
                 }
             }
         }
@@ -202,7 +253,7 @@ impl INode2D for Game {
 
         let p = self.world.player().pos;
         for (id, actor) in self.world.actors() {
-            if id == ActorId::PLAYER || !actor.alive || actor.pos.level != p.level {
+            if id == ActorId::PLAYER || !actor.alive || !self.world.is_visible(actor.pos) {
                 continue;
             }
             let (x, y) = (actor.pos.x, actor.pos.y);
@@ -231,6 +282,10 @@ impl INode2D for Game {
     }
 
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        if !self.playing {
+            self.creation_input(event);
+            return;
+        }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
             if key.is_pressed() {
                 self.on_key(key.get_keycode(), key.is_echo());
@@ -260,15 +315,78 @@ impl Game {
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
     }
 
-    fn character_sheet(&self) -> String {
-        let ch = &self.world.player().character;
-        let mut out = String::from("CHARACTER\n");
-        for a in Attribute::ALL {
-            out += &format!("\n{} {}\n", a.name(), ch.attribute(a));
-            for s in a.skills() {
-                out += &format!("    {} {}\n", s.name(), ch.skill(s));
-            }
+    /// Keys on the creation screen: up and down pick a background, Enter
+    /// begins. The mouse is handled by the screen itself.
+    fn creation_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() {
+            return;
         }
+        let Some(mut creation) = self.creation.clone() else {
+            return;
+        };
+        match key.get_keycode() {
+            Key::UP | Key::KP_8 => creation.bind_mut().cycle(-1),
+            Key::DOWN | Key::KP_2 => creation.bind_mut().cycle(1),
+            Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
+                // Begin calls back into this node, so let go of it first.
+                creation.call_deferred("begin_now", &[]);
+            }
+            _ => {}
+        }
+    }
+
+    /// Starts the expedition with the looter that was just created.
+    pub(crate) fn begin(
+        &mut self,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) {
+        self.world = World::new_game(self.seed, name, character, background);
+        self.playing = true;
+        self.messages.clear();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
+        self.log(&format!(
+            "{name}, {what}, stands among the barrows at dawn."
+        ));
+        self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
+        self.refresh_ui();
+    }
+
+    fn character_sheet(&self) -> String {
+        let player = self.world.player();
+        let ch = &player.character;
+        let mut out = format!("  {}\n\n", player.name.to_uppercase());
+        for a in Attribute::ALL {
+            let skills: Vec<String> = a
+                .skills()
+                .iter()
+                .map(|s| format!("{} {}", s.name(), ch.skill(*s)))
+                .collect();
+            out += &format!(
+                "  {} {}\n      {}  \n",
+                a.name(),
+                ch.attribute(a),
+                skills.join("   ")
+            );
+        }
+        out += &format!(
+            "\n  Stamina {} of {}     Carry limit {} stones\n  Wound threshold {}     Initiative {}     Nerve {}\n",
+            player.stamina,
+            ch.stamina_pool(),
+            ch.carry_limit(),
+            ch.wound_threshold(),
+            ch.initiative(),
+            ch.nerve()
+        );
         out
     }
 
@@ -289,12 +407,34 @@ impl Game {
         } else {
             format!("Underground, depth {}", p.level)
         };
+        let turn = self.world.turn();
+        let left = dungeon_core::light::daylight_left(turn);
+        let day = if left > 0 {
+            format!(
+                "{}, {left} turns of daylight left",
+                dungeon_core::light::day_phase(turn).name()
+            )
+        } else {
+            "Night".to_string()
+        };
+        let light = match self.world.carried_light() {
+            Some(item) => {
+                let item = self.world.item(item);
+                format!("Light: {}, {} turns", item.kind.name(), item.fuel)
+            }
+            None => "Light: none".to_string(),
+        };
         let text = format!(
-            "{place}  ({}, {})   Turn {}\nMove: numpad / arrows   Wait: numpad 5 or .   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}   Stamina {} of {}\nMove: numpad / arrows   Wait: numpad 5 or .   Light: L   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
             p.x,
             p.y,
-            self.world.turn()
+            self.world.player().stamina,
+            self.world.player().character.stamina_pool()
         );
+        let sheet = self.character_sheet();
+        if let Some(label) = &mut self.sheet_label {
+            label.set_text(&sheet);
+        }
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
         }
@@ -344,11 +484,17 @@ impl Game {
         match key {
             Key::I => self.set_inventory_visible(!self.inventory_visible()),
             Key::C => {
-                if let Some(sheet) = &mut self.sheet_label {
+                if let Some(sheet) = &mut self.sheet_panel {
                     let show = !sheet.is_visible();
                     sheet.set_visible(show);
                 }
             }
+            Key::L => match self.world.light_command() {
+                Some((item, what)) => {
+                    self.act(Action::Interact(InteractionTarget::Item(item), what))
+                }
+                None => self.log("You have nothing to light."),
+            },
             Key::ESCAPE => self.set_inventory_visible(false),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
             Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),
@@ -403,6 +549,7 @@ impl Game {
                     });
                 }
                 Event::Blocked => {}
+                Event::Check(roll) => self.log(&roll.describe()),
             }
         }
         // Walking away from an open chest puts it out of reach.
@@ -454,6 +601,11 @@ impl Game {
 
     fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
         match target {
+            InteractionTarget::Structure(s) if action == Interaction::Force => format!(
+                "Force {} (Might against Standard 10, {}%)",
+                self.world.structure(s).kind.name(),
+                self.world.force_chance()
+            ),
             InteractionTarget::Structure(s) => {
                 format!("{} {}", action.label(), self.world.structure(s).kind.name())
             }

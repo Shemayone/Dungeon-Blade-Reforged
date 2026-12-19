@@ -49,10 +49,16 @@ impl ActorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Actor {
     pub kind: ActorKind,
+    /// The looter's own name; empty for creatures.
+    pub name: String,
     pub pos: GridPos,
     pub facing_right: bool,
     pub equipment: [Option<ItemId>; 8],
     pub character: Character,
+    /// Stamina left, out of the character's pool.
+    pub stamina: i32,
+    /// Progress toward the next point of stamina regained, in thirtieths.
+    pub rest: u32,
     /// Clock time, in ticks, at which this actor may act next.
     pub next_time: u64,
     pub alive: bool,
@@ -60,14 +66,48 @@ pub struct Actor {
 
 impl Actor {
     pub fn new(kind: ActorKind, pos: GridPos, now: u64) -> Self {
+        let character = Character::default();
         Self {
             kind,
+            name: String::new(),
             pos,
             facing_right: true,
             equipment: [None; 8],
-            character: Character::default(),
+            stamina: character.stamina_pool(),
+            rest: 0,
+            character,
             next_time: now,
             alive: true,
+        }
+    }
+
+    /// Replaces the ratings and starts fresh at full stamina.
+    pub fn set_character(&mut self, character: Character) {
+        self.stamina = character.stamina_pool();
+        self.rest = 0;
+        self.character = character;
+    }
+
+    /// Counts rest toward stamina. Standing still is worth six times a
+    /// step: one point every 5 turns of rest or every 30 of walking. With
+    /// Stamina at 6 (Tireless), rest gives a point every 2 turns.
+    pub fn recover(&mut self, turns: u32, resting: bool) {
+        use crate::rules::Skill;
+        let rate = match (resting, self.character.skill(Skill::Stamina) >= 6) {
+            (true, true) => 15,
+            (true, false) => 6,
+            (false, _) => 1,
+        };
+        self.rest += turns * rate;
+        let pool = self.character.stamina_pool();
+        while self.rest >= 30 {
+            self.rest -= 30;
+            if self.stamina < pool {
+                self.stamina += 1;
+            }
+        }
+        if self.stamina >= pool {
+            self.rest = 0;
         }
     }
 

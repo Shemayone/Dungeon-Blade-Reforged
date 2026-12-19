@@ -11,11 +11,16 @@
 
 pub mod action;
 pub mod actor;
+pub mod background;
+pub mod check;
 pub mod container;
 pub mod entity;
+pub mod fov;
 pub mod gen;
 pub mod geom;
+pub mod light;
 pub mod map;
+pub mod names;
 pub mod rng;
 pub mod rules;
 pub mod schedule;
@@ -24,12 +29,15 @@ pub mod world;
 
 pub use action::{Action, ItemDest};
 pub use actor::{Actor, ActorId, ActorKind};
+pub use background::{Background, KitPlace};
+pub use check::{CheckResult, Difficulty, Modifier};
 pub use container::{Container, ContainerId};
 pub use entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
-    StructureKind,
+    StructureKind, Stuck,
 };
 pub use geom::{Dir8, GridPos};
+pub use light::{DayPhase, Sight};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
 pub use rules::{Attribute, Character, Skill};
 pub use tile::Tile;

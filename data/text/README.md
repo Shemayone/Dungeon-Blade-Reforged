@@ -1,0 +1,132 @@
+# Game text
+
+All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and the descriptions of items, creatures, structures, places and camp folk. The files are RON, as the design document's technical section asks for content under `data/`, so the content loader from milestone 8 can read them with serde and `include_str!`. Nothing in the Rust crates reads them yet.
+
+| File | What it holds |
+| --- | --- |
+| `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
+| `lore.ron` | 28 lore fragments across the three acts, tomb inscriptions, clues for the "name of the dead" puzzle, sealed testament results by band, and the four endings |
+| `rumours.ron` | Fact rumours by fact kind (filled with true or false values from the field), idle talk, and story rumours by act |
+| `whispers.ron` | What whisperers say: attaching, hints by fact kind, their own name, the player's past deaths, stolen goods, murmurs, high-dread lines, leaving, and false sounds |
+| `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
+| `creatures.ron` | The 24 creatures of the roster plus the barrow rat: examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
+| `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |
+| `places.ron` | Structures and obstacles with their before and after text, mound sizes and states, district themes, and terrain |
+| `camp.ron` | The nine camp folk with greetings, lines for marked customers, idle talk and farewells; hirelings; carousing nights; epitaphs |
+
+## Two kinds of placeholder
+
+`[term]` is a proper name from `terms` in `names.ron`. Text never spells out the realm, the villain, the sisters, the factions or the gods, so that when Petr's setting file arrives a rename is one line in `names.ron`. Every term has a lower-case form that starts with "the" where English needs it, and a `_cap` form for the start of a sentence where one is used.
+
+`{slot}` is filled by the game at run time. The slots in use:
+
+| Slot | Value | Used in |
+| --- | --- | --- |
+| `{dir}`, `{direction}` | A direction phrase: "to the east", "behind you", "somewhere below", or for the surface "east of the split stone" | signs, whispers, creatures, rumours |
+| `{mound}` | A mound named by a landmark: "the cairn by the split stone" | rumours |
+| `{state}` | A mound state phrase: "still sealed", "dug out already", "fallen in" | rumours |
+| `{district}` | A district name from `places.ron` | rumours |
+| `{place}` | A room or district a fact is about: "the long hall under the twin barrows" | rumours, whispers, camp |
+| `{creature}`, `{tell}`, `{counter}` | A creature's name, its tell, and the counter from its lore | rumours |
+| `{boss}`, `{weakness}` | A barrow lord's name and weakness | rumours, lore |
+| `{gang}` | A gang name from `names.ron` | rumours |
+| `{dead}` | A dead name: a tomb's owner, a whisperer, or a dead looter in rumours | lore, rumours, whispers |
+| `{epithet}`, `{lineage}`, `{rank}`, `{goods}` | Parts of a dead person's name, their burial rank, a grave good noun | lore inscriptions, whispers |
+| `{part}`, `{ordinal}` | One of the three parts of a sealed tomb owner's name, and first, second or third | lore name clues |
+| `{trap}` | A trap described in a few words: "a pit with a closing lid" | rumours, whispers |
+| `{occupant}`, `{tomb}` | A room's occupant with its article, and a tomb named by its owner | whispers |
+| `{item}` | An item the player carries | whispers, camp |
+| `{dead_pc}`, `{killer}` | An earlier player character and what killed them | whispers, camp |
+| `{name}`, `{carried}`, `{earned}` | The looter, the value carried at death, the silver brought home in life | camp epitaphs |
+| `{owner}`, `{noun}`, `{adjective}`, `{leader}` | Notable piece and gang name parts | names, items |
+
+A sentence-initial slot, such as `{occupant} {dir}.`, is capitalised by the game.
+
+## How the systems use the text
+
+Rumours and whispers state facts about the real generated field, as the design document requires. The game picks a fact kind, decides whether this telling is true, fills the slots with true or false values, and picks any text for that kind. The wording is the same either way. Lines in `high_dread` and `false_sounds` are never true and are only used at high dread.
+
+Lore fragments with `name_part` each carry one piece of `[wyrm_true_name]`. The four pieces are placed in act 2 and act 3 fragments, so assembling the name with Lore is the non-sorcerous key to the deep.
+
+Sealed testaments follow the d20 bands of the barrow design document. With a successful Lore check before breaking the seal, the game shows an `omen_good` or `omen_bad` line.
+
+## Schema
+
+The files parse with `ron` 0.8 and serde into these types. The milestone 8 loader can take them as they are. Fields with `#[serde(default)]` may be left out; an `Option` is written `Some(..)`.
+
+```rust
+struct Names {
+    terms: BTreeMap<String, String>,
+    wyrm_name_parts: Vec<String>,
+    field_names: Vec<String>,
+    dead_given: Vec<String>, dead_epithets: Vec<String>, dead_lineages: Vec<String>,
+    living_given: Vec<String>, living_bynames: Vec<String>, gang_names: Vec<String>,
+    notable_patterns: Vec<String>, notable_adjectives: Vec<String>, notable_places: Vec<String>,
+}
+
+enum Medium { Inscription, Tablet, Letter, Scroll, Graffito, Fresco, Journal }
+struct Fragment { id: String, act: u8, medium: Medium, title: String, text: String,
+                  #[serde(default)] name_part: Option<u8> }
+struct Testaments { omen_good: Vec<String>, omen_bad: Vec<String>, curse: Vec<String>,
+                    affliction: Vec<String>, stir: Vec<String>, dust: Vec<String>,
+                    fragment: Vec<String>, map: Vec<String>, boss_secret: Vec<String>,
+                    blessing: Vec<String>, skill_point: Vec<String> }
+struct Ending { id: String, title: String, text: String }
+struct Lore { fragments: Vec<Fragment>, inscriptions: Vec<String>, name_clues: Vec<String>,
+              testaments: Testaments, endings: Vec<Ending> }
+
+enum FactKind { MoundState, MoundEntrance, MoundRich, Restless, DistrictTheme, CreatureTell,
+                BossName, BossWeakness, GangWhereabouts, LooterBody, Cache, Trap, SecretDoor,
+                NextRoom, WayOut }
+struct FactRumour { fact: FactKind, text: String }
+struct StoryRumour { act: u8, text: String }
+struct Rumours { facts: Vec<FactRumour>, idle: Vec<String>, story: Vec<StoryRumour> }
+
+struct Hint { fact: FactKind, text: String }
+struct Whispers { attach: Vec<String>, hints: Vec<Hint>, owner: Vec<String>,
+                  past_death: Vec<String>, stolen: Vec<String>, murmur: Vec<String>,
+                  high_dread: Vec<String>, leave: Vec<String>, follows_to_camp: Vec<String>,
+                  false_sounds: Vec<String> }
+
+enum Where { Surface, Night, Ossuary, KinVaults, KeepersQuarters, DrownedHalls, Shrine,
+             WarriorsRest, KingsRow, OldDiggings, Deep }
+struct Sign { text: String, places: Vec<Where>, dread: bool }   // empty places: anywhere below
+struct Signs { signs: Vec<Sign> }
+
+enum Family { Vermin, RisenDead, Spirit, Construct, Hazard, Living, Villain }
+struct Creature { id: String, name: String, plural: String, family: Family, tier: u8,
+                  examine: String, tell: String, lore: String, heard: Vec<String>,
+                  death: String, #[serde(default)] barks: Vec<String> }
+struct Creatures { creatures: Vec<Creature> }
+
+struct Item { id: String, name: String, plural: String, noun: String, examine: String,
+              #[serde(default)] unidentified: Option<String> }
+struct Items { items: Vec<Item>, notable_histories: Vec<String>, wanted_back: Vec<String> }
+
+struct Structure { id: String, name: String, examine: String, changed: String }
+struct Mound { id: String, name: String, examine: String }
+struct MoundState { id: String, examine: String }
+struct District { id: String, name: String, enter: String, examine: String }
+struct Terrain { id: String, examine: String }
+struct Places { structures: Vec<Structure>, mound_sizes: Vec<Mound>,
+                mound_states: Vec<MoundState>, districts: Vec<District>, terrain: Vec<Terrain> }
+
+struct Person { id: String, place: String, name: String, examine: String,
+                greetings: Vec<String>, marked: Vec<String>, idle: Vec<String>,
+                farewells: Vec<String> }
+struct Hireling { hired: Vec<String>, afraid: Vec<String>, hurt: Vec<String>,
+                  flees: Vec<String>, content: Vec<String> }
+struct Carousing { modest: Vec<String>, generous: Vec<String>, ruinous: Vec<String> }
+struct Camp { arrival: Vec<String>, people: Vec<Person>, hireling: Hireling,
+              carousing: Carousing, epitaphs: Vec<String> }
+```
+
+The loader should also check that every `[term]` exists in `names.ron`, that no term's value appears spelled out in other files, that every `name_part` index from 0 to 3 is present, and that the pieces join to `[wyrm_true_name]`. All of these hold today.
+
+## Ids that match the code
+
+Item ids are the `ItemKind` variants of `entity.rs` in snake case (`two_handed_sword`, `oil_lamp`, `gem_ring`). Structure ids `statue`, `chest`, `sarcophagus` and `door` match `StructureKind`, and creature id `rat` matches `ActorKind::Rat`; their texts here are new versions of the one-line descriptions in the code. Everything else is ahead of the code and uses the names of the design documents.
+
+## Tone
+
+Gritty sword and sorcery. Short, concrete sentences; dry humour from the living; dread from the dead. The text never uses names, maps or text from the Barrowmaze module, which was a tone reference only.

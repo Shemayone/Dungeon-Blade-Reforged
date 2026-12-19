@@ -1,0 +1,321 @@
+// Lore fragments, inscriptions, sealed testaments and endings.
+//
+// Fragments are placed by the generator and kept in the journal (J). Each
+// has the story act from which it may appear and the medium it is found
+// on. `name_part` marks a fragment that carries one piece of the Wyrm's
+// true name, as an index into `wyrm_name_parts` in names.ron; reading it
+// with Lore adds that piece to the journal.
+//
+// [term] is a name from names.ron. {slot} is filled at run time; the
+// slots a block may use are listed in the README.
+(
+    fragments: [
+        // ---- Act 1: a looter among looters ----
+        (
+            id: "proclamation",
+            act: 1,
+            medium: Letter,
+            title: "A proclamation, rain-spoiled",
+            text: "By the hand of the Regent of [realm]: whereas [princess] was taken from the royal progress upon [region] in the month of first planting, by no hand of man, a reward of ten thousand [coins] and a hall in [crown_city] is promised to any who return her living. The barrows are closed by law. The law is suspended for this purpose.",
+        ),
+        (
+            id: "camp_charter",
+            act: 1,
+            medium: Graffito,
+            title: "Scratched on a tent pole",
+            text: "THE LAW IS SUSPENDED. Somebody has carved it deep and painted it red, and underneath somebody else has added: SO IS SUPPER.",
+        ),
+        (
+            id: "low_mother_hymn",
+            act: 1,
+            medium: Inscription,
+            title: "Lintel hymn",
+            text: "[death_goddess_name], keep the door. What is given goes down with the sleeper. What goes down stays down. Who takes from the sleeper wakes the sleeper.",
+        ),
+        (
+            id: "grave_goods_custom",
+            act: 1,
+            medium: Scroll,
+            title: "From a [realm_adj] traveller's account",
+            text: "The moor-folk of old buried their dead with everything they owned, down to the spoon, believing that the dead keep what they are given and sleep only while they keep it. I asked a shepherd whether he believed it. He said he did not, and then he said he would not walk past the mounds at night for any money.",
+        ),
+        (
+            id: "digger_journal_1",
+            act: 1,
+            medium: Journal,
+            title: "A dead digger's notebook",
+            text: "Day four. Cobb says the clean-footed statues are the ones to leave. Cobb says a lot of things. Took the copper cup off the woman in the second cairn and something under the floor knocked three times. We are not going back for the rest.",
+        ),
+        (
+            id: "digger_journal_2",
+            act: 1,
+            medium: Journal,
+            title: "The same notebook, later",
+            text: "Day nine. Rope cut. Not frayed, cut. Cobb went up the shaft to fetch the spare and has not come down. I can hear walking above me and it is not Cobb's walk. If you find this, the spare rope is in the hollow under the split stone. Use it. Do not wait for me.",
+        ),
+        (
+            id: "patron_note",
+            act: 1,
+            medium: Letter,
+            title: "A note pinned at the fence's wagon",
+            text: "Wanted, by a buyer who pays above the fence: burial masks, whole and uncracked. Sealed organ jars, unopened. Any tablet bearing the sign of the coiled serpent. Bring them to the red tent after dark. Ask for no name.",
+        ),
+        (
+            id: "warden_ledger",
+            act: 1,
+            medium: Tablet,
+            title: "A tomb-keeper's tally",
+            text: "Lamp oil for the long hall, twelve measures. Bread for the keepers, forty loaves. Grain for the Hungry One, sixty measures, and one ox at midwinter as is owed. The tally of the Hungry One is the first tally and is paid before the keepers eat.",
+        ),
+        (
+            id: "princess_taken",
+            act: 1,
+            medium: Letter,
+            title: "A soldier's letter home, never sent",
+            text: "We camped on the moor because the Regent was in a hurry. In the night all the fires went out at once, and the cold came down like a lid. Nobody saw anything. In the morning her tent was empty and the ground around it was white with frost in the middle of spring. They have hanged the sentries. I was a sentry.",
+        ),
+        (
+            id: "builders_count",
+            act: 1,
+            medium: Inscription,
+            title: "Carved above a niche wall",
+            text: "Here are the Barley Kin, two hundred and eleven, laid down in the years of the good harvests. Here they will stay until [death_goddess] counts them. Do not count them for her.",
+        ),
+
+        // ---- Act 2: the dead are organised ----
+        (
+            id: "hungry_one",
+            act: 2,
+            medium: Tablet,
+            title: "The tablet of the first keepers",
+            text: "In the time before the mounds there came out of the north a great white serpent with wings, and it ate the herds and then the herders. The priest-kings of [builders] did not fight it. They fed it, and they sang it to sleep under the hill, and they built the tombs of their own dead over it like a blanket, that its sleep would be heavy.",
+        ),
+        (
+            id: "wyrm_learns",
+            act: 2,
+            medium: Tablet,
+            title: "A cracked tablet, half-read",
+            text: "But the serpent did not sleep as the dead sleep. It listened. Through the stone it heard the priests teach the dying how to keep, and how to stay, and how to come back for what was theirs. It learned [long_sleep] better than its teachers. When it died, it did not.",
+            name_part: Some(0),
+        ),
+        (
+            id: "priest_kings_blood",
+            act: 2,
+            medium: Inscription,
+            title: "Around the base of a broken throne",
+            text: "The line of the priest-kings is the line of the bargain. Their blood is the coin the serpent was paid in, one child in each long age, given at the turning of the stars. The line went south and took another name. The serpent can smell it still.",
+        ),
+        (
+            id: "royal_descent",
+            act: 2,
+            medium: Scroll,
+            title: "A page torn from a [realm_adj] genealogy",
+            text: "...from whom, by the marriage at the ford, [royal_house] descends, though the heralds of [crown_city] have long preferred to begin the line two generations later, at the first king who could read.",
+        ),
+        (
+            id: "hand_phylactery",
+            act: 2,
+            medium: Tablet,
+            title: "A warning in a keeper's hand",
+            text: "It has made hands for itself out of our great dead. Each hand carries a little of the serpent's death, sealed in a jar in a tomb of its own. While the jar is whole, the hand cannot be put down. Break the jar and the hand is only a corpse in a crown.",
+            name_part: Some(1),
+        ),
+        (
+            id: "sorceress_letter_1",
+            act: 2,
+            medium: Letter,
+            title: "A letter in a fine hand, sealed with red wax",
+            text: "Sister. They gave you my crown because you smile at bishops and I do not. I went into the hills to find something that would make them sorry, and I found it, and I am sorry. I did not know it could smell us. I am coming for you, [princess_short]. Whatever it costs.",
+        ),
+        (
+            id: "sorceress_letter_2",
+            act: 2,
+            medium: Letter,
+            title: "Orders found on a cultist",
+            text: "The Lady requires: every jar unbroken, every mask uncracked, every tablet that names [long_sleep]. Pay what the looters ask. Kill none who sell. Those who carry the coiled serpent's tablets to the fence instead of to us are to be followed home.",
+        ),
+        (
+            id: "sealkeeper_creed",
+            act: 2,
+            medium: Inscription,
+            title: "Painted fresh over an old carving",
+            text: "WE KEEP THE SEALS. A tomb closed is a tomb asleep. A tomb opened is a door. Return what you took and walk out. Keep it and stay.",
+        ),
+        (
+            id: "red_thread",
+            act: 2,
+            medium: Letter,
+            title: "A cultist's oath, on a strip of linen",
+            text: "I tie the thread and I am hers. My wounds are her wounds and her wounds are mine. What I spill I drink. When I am cut I will not fall until the thread is cut.",
+        ),
+        (
+            id: "court_truce",
+            act: 2,
+            medium: Graffito,
+            title: "Chalked on a corridor wall by a looter",
+            text: "GHOUL TRUCE: leave a body at the three skulls and they let you pass to the stair. DON'T LEAVE ONE OF OURS. Under it, in a different chalk: we didn't have one of yours.",
+        ),
+        (
+            id: "hollow_folk",
+            act: 2,
+            medium: Journal,
+            title: "A scholar's notes, water-stained",
+            text: "There are people living in the old diggings. Pale, small, polite. They speak a speech that is very close to the inscriptions. They say their grandmothers' grandmothers built the barrows and that they were left behind to keep the lamps lit. They asked me, very gently, to stop taking rubbings.",
+        ),
+        (
+            id: "spread",
+            act: 2,
+            medium: Journal,
+            title: "A looter's tally of quiet tombs",
+            text: "Marked the tombs quiet on the first walk. Came back after the thaw. Six of the nine are restless now, the ones nearest the black stair. It is not that the dead are waking. It is that something is waking them, a few at a time, moving outward like a stain.",
+        ),
+        (
+            id: "wyrm_hunger",
+            act: 2,
+            medium: Fresco,
+            title: "A fresco of a white serpent",
+            text: "A white serpent coils around a hill. Its eyes are inlaid with something that has been picked out. A child in a crown is led toward its mouth by people in masks, and every mask is smiling.",
+        ),
+
+        // ---- Act 3: the deep ----
+        (
+            id: "renewal",
+            act: 3,
+            medium: Tablet,
+            title: "The rite of keeping, as the priests wrote it",
+            text: "In each long age the serpent's death grows thin, and it must drink the blood of the bargain to thicken it. The child of the line is kept below a year and a day, sleeping, untouched, until the stars turn. After the drinking the child does not wake. The serpent sleeps easy for another age.",
+            name_part: Some(2),
+        ),
+        (
+            id: "maelis_scratch",
+            act: 3,
+            medium: Graffito,
+            title: "Scratched low on a wall with a hairpin",
+            text: "M. was here. It is very cold. It talks in my sleep in a voice like my father's. It wants me to say yes. I am not saying yes. If you are [sorceress], go home. If you are not, please hurry.",
+        ),
+        (
+            id: "true_name_power",
+            act: 3,
+            medium: Inscription,
+            title: "Above the last door",
+            text: "Those who sang it to sleep knew its name. Speak the name and it must hear you. Speak the name and it must answer you. Speak the name and it must be as small as you are, for as long as it takes to say it.",
+            name_part: Some(3),
+        ),
+        (
+            id: "sorceress_choice",
+            act: 3,
+            medium: Letter,
+            title: "[sorceress]'s last letter, left where you would find it",
+            text: "You have seen what I have seen. The serpent learned to stay from the dead, and I have learned it from the serpent. I can bring her back, and I can keep her, and I can keep you. Or you can kill it with its own name and watch the moor go quiet and the throne go to some cousin. Come down and choose.",
+        ),
+        (
+            id: "keepers_last",
+            act: 3,
+            medium: Tablet,
+            title: "The last tally of the keepers",
+            text: "No grain left for the Hungry One. No ox at midwinter. The young ones have gone south. We are lighting the last lamps and closing the last door, and we will sit down here beside it, and keep it as long as we are able.",
+        ),
+    ],
+
+    // Inscriptions the generator writes on lintels, coffins and plinths.
+    // {dead} is a dead name, {epithet} an epithet and {lineage} a lineage
+    // from names.ron, {rank} the burial rank, {goods} a grave good noun.
+    inscriptions: [
+        "{dead} {lineage}. [death_goddess_name], keep the door.",
+        "Here sleeps {dead} {epithet}. What was given stays.",
+        "{dead}, who was {rank}. Do not wake {dead}.",
+        "For {dead}, the {goods} and the bread and the lamp. Nothing more is owed.",
+        "{dead} {epithet} lies under. Count nothing here.",
+        "This door is {dead}'s door. It opens once.",
+        "Given to {dead}: what {dead} wanted. Taken from {dead}: nothing.",
+        "{dead} {lineage}, laid down in a good year.",
+        "{dead} kept the ford. Let the ford keep {dead}.",
+        "Stranger, if you can read this, you are standing on {dead}.",
+    ],
+
+    // Parts of the "name of the dead" puzzle. A sealed tomb's owner has a
+    // full name of three parts; each clue reveals one, read with Lore.
+    // {part} is the revealed part, {ordinal} first, second or third.
+    name_clues: [
+        "The {ordinal} of the sleeper's names was {part}.",
+        "Call the {ordinal} name: {part}.",
+        "{part}, said the mourners, for the {ordinal} time.",
+        "Cut deep and then defaced, but still legible: the {ordinal} name is {part}.",
+    ],
+
+    // Sealed testaments. Each block matches a band of the d20 table in the
+    // barrow design document. `omen_good` and `omen_bad` are what a
+    // successful Lore check reads on the seal before it is broken.
+    testaments: (
+        omen_good: [
+            "The seal shows an open hand. Whoever pressed it meant well.",
+            "The clay is stamped with a sheaf of barley, the sign of a gift.",
+            "The writing on the seal is careful and the lines are straight. A blessing, most likely.",
+        ],
+        omen_bad: [
+            "The seal shows a closed fist. This was not left as a gift.",
+            "The clay is pressed with a thumbprint, and the thumb was missing its nail.",
+            "The words on the seal ask [death_goddess] to remember the reader. That is not a kindness.",
+        ],
+        curse: [
+            "The tablet breaks and the dust gets into your eyes. Something in the old words follows it in. You feel clumsier, as if a skill you had has been put somewhere you cannot reach.",
+            "It is a list of the reader's faults, written before the reader was born. It is accurate. Something goes out of you as you read it.",
+        ],
+        affliction: [
+            "A breath of grave-air rises from the broken clay and your sight dims to grey.",
+            "The words make your arms heavy. You will feel it for a while.",
+            "The tablet screams when it breaks. So, for a moment, do you.",
+        ],
+        stir: [
+            "The tablet cracks with a noise like a struck bell. Somewhere along the corridor, stone grinds on stone.",
+            "It is a summons, and you have just read it aloud. The quiet in this place changes.",
+        ],
+        dust: [
+            "Dust, and a faint whisper that stops when you listen for it.",
+            "The tablet was blank. Whoever sealed it had nothing left to say.",
+            "Only a child's handprint in the clay, small and very old.",
+        ],
+        fragment: [
+            "There is writing inside, long and close. It is a piece of a story you have heard parts of before.",
+        ],
+        map: [
+            "Inside is a plan of these halls, scratched with a bone point. Some of its doors are not where you thought walls were.",
+            "A tomb-keeper's route, with every lamp-niche marked and every hidden door.",
+        ],
+        boss_secret: [
+            "It is a warning about {boss}, written by someone who knew it in life: its true name, and what it feared.",
+            "A mourner's tablet for {boss}. Between the praises is the thing that killed it the first time.",
+        ],
+        blessing: [
+            "Warmth rises out of the broken clay. For a while the dark feels less hungry.",
+            "A keeper's blessing on the lamp-bearer. Your light seems steadier.",
+        ],
+        skill_point: [
+            "A lesson, from one who worked these halls their whole life, set down for whoever came after. You understand it at once, and you will not forget it.",
+        ],
+    ),
+
+    // The four endings. Shown after the last tomb, then the game goes on.
+    endings: [
+        (
+            id: "rescued_opposed",
+            title: "The quiet moor",
+            text: "You speak the name, and the Wyrm is as small as you for as long as it takes. It is long enough. [princess_short] walks up out of the dark beside you, blinking at a sky she had stopped believing in. [sorceress] is not found. The tombs go quiet, one by one, the way a house goes quiet after a fever. You are rich. You buy a farm you never visit. Sometimes, at night, you still hear digging.",
+        ),
+        (
+            id: "lost_opposed",
+            title: "The last of the line",
+            text: "The Wyrm dies with its name in its ears, but the rite had already begun, and [princess_short] does not wake. [sorceress] is gone. With no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
+        ),
+        (
+            id: "rescued_aided",
+            title: "Two queens",
+            text: "[sorceress] finishes the rite the Wyrm began, and turns it. [princess_short] wakes. So does something in her sister's eyes that will not close again. They ride into [crown_city] together, and the bells ring, and nobody asks why the queens do not age. You are their champion and you carry their mark. The dead of the moor bow when you pass.",
+        ),
+        (
+            id: "lost_aided",
+            title: "The new serpent",
+            text: "[sorceress] drinks what the Wyrm meant to drink, and keeps it down. Her sister does not wake, and she weeps for a long time, and then she stops. The Wyrm is gone. There is a new keeper under the hill, and she is hungrier, and she is not asleep. The barrows will never be empty again. Neither will [camp].",
+        ),
+    ],
+)

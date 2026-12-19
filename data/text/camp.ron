@@ -1,0 +1,278 @@
+// The looters' camp: its people, what they say, and the text of camp life.
+//
+// Each person has a place, a working name and lines for greeting a
+// customer, greeting one who bears a sorcerer's mark, idle talk, and
+// farewell. {name} is the player's looter, {item} an item being traded.
+(
+    arrival: [
+        "[camp_cap] smells of woodsmoke, wet canvas and too many people. Somebody is singing badly. Somebody is always singing badly.",
+        "You come back into [camp] with the light going. The cook-fires are lit and nobody looks up, which is how you know you are welcome.",
+        "Tents, wagons, a gallows nobody uses, an alehouse everybody does. [camp_cap], the last place on [trail] where anyone will sell you rope.",
+    ],
+
+    people: [
+        (
+            id: "fence",
+            place: "the fence's wagon",
+            name: "Garrow Pell",
+            examine: "A soft-handed man with a jeweller's glass on a ribbon and a ledger chained to his belt. He has never been down a hole in his life and he is richer than everyone who has.",
+            greetings: [
+                "Let's see it, then. Don't tell me what it's worth. That's my job.",
+                "Back again, and alive. Both good for business.",
+                "Put it on the cloth. Gently. Gently.",
+            ],
+            marked: [
+                "I'll buy. I'll pay less. Your hands are cold, friend, and so is my trade when people see me shaking them.",
+                "Don't touch the scales. Just put it down and step back.",
+            ],
+            idle: [
+                "Masks are up this week. Cups are down. Everyone's bringing cups.",
+                "A full set of little clay soldiers, that's what I want. A full set.",
+                "I don't ask where it came from. I know where it came from.",
+                "Rusted is rusted. I don't pay for what it used to be.",
+            ],
+            farewells: [
+                "Pleasure. Bring me something with a name next time.",
+                "Don't spend it all at the keeper's. Spend most of it.",
+            ],
+        ),
+        (
+            id: "smith",
+            place: "the smithy",
+            name: "Hild Ironmouth",
+            examine: "A broad woman with burn-scarred forearms and no eyebrows. She judges a blade by the sound it makes on her anvil and a looter by the state of their tools.",
+            greetings: [
+                "Show me your edge. Hm. Show me your pick. Hm.",
+                "What did you break this time?",
+                "If it's rusted, I can fix it. If it's bronze, I can't fix what you are.",
+            ],
+            marked: [
+                "I'll shoe a horse for anyone. I'll forge for you. Don't ask me to like it.",
+                "Your blood stains the quench water black. That's extra.",
+            ],
+            idle: [
+                "Bring me nordic steel and I'll make you something worth dying with.",
+                "A mace for the bony ones. Everyone learns it eventually.",
+                "Picks wear. Everyone thinks theirs won't.",
+            ],
+            farewells: [
+                "Keep it oiled.",
+                "Come back with it in one piece. Or come back and I'll make you another.",
+            ],
+        ),
+        (
+            id: "outfitter",
+            place: "the outfitter's stall",
+            name: "Dodd Tallow",
+            examine: "A cheerful, round man under a tarp hung with rope, lanterns, sacks and torches. He sells everything a looter needs and he sells a lot of it twice.",
+            greetings: [
+                "Rope? You'll want rope. Everybody wants rope on the way back.",
+                "Torches, oil, bread, chalk. Pick a few. Pick them all.",
+                "Ah, a returning customer. My favourite kind, and my rarest.",
+            ],
+            marked: [
+                "Cash first, if you don't mind. Nothing personal. It's just that your coins are cold.",
+            ],
+            idle: [
+                "One torch is no torches. Two torches is one torch.",
+                "Chalk's a penny. Getting lost costs more.",
+                "The beetles love my rope. I love the beetles.",
+            ],
+            farewells: [
+                "Mind your knots.",
+                "See you soon. Or see your pack soon, on someone else.",
+            ],
+        ),
+        (
+            id: "keeper",
+            place: "the alehouse",
+            name: "Mother Bruna",
+            examine: "The keeper of the alehouse, a tall grey woman who once dug the moor herself and now sells the only thing down there worth having: a reason to come back up.",
+            greetings: [
+                "Sit. Drink. Tell me nothing, unless you want to.",
+                "You've got the look. The dark gets into you. I've something that gets it out.",
+                "There's a fire and a bench and a fiddler who knows four songs. That's three more than last month.",
+            ],
+            marked: [
+                "Your coin's good here. You might sit by the door, though. People talk.",
+                "I've seen marks like yours before. I'll pour. I won't ask.",
+            ],
+            idle: [
+                "Nobody came back from that hole by being sober about it.",
+                "Spend it here. The dead can't take it off you if it's already gone.",
+                "The fiddler's dead, you know. Been dead a year. Plays better now.",
+            ],
+            farewells: [
+                "Come back, and come back whole.",
+                "Same bench next time. I'll keep it warm.",
+            ],
+        ),
+        (
+            id: "diggers",
+            place: "the rumour table",
+            name: "the old diggers",
+            examine: "Three or four retired looters around a table near the alehouse fire, missing fingers, ears and patience. For a coin they talk, and some of what they say is true.",
+            greetings: [
+                "Buy a round and ask your question.",
+                "Information costs. Good information costs more. Bad information costs the most, but later.",
+            ],
+            marked: [
+                "We'll talk. We'll keep our backs to the wall while we do it.",
+            ],
+            idle: [
+                "In my day we didn't have rope. We had friends, and we climbed on them.",
+                "Never go down after dark. You'll come up after dark.",
+                "I lost the finger to a lurker and the ear to a gang. I'd rather the lurker.",
+            ],
+            farewells: [
+                "Don't die. It's bad for the rumour trade.",
+            ],
+        ),
+        (
+            id: "bonesetter",
+            place: "the healer's tent",
+            name: "Brother Callum",
+            examine: "A former monk of [realm_god] with a crooked nose and a saw he keeps very clean. He treats anyone, charges everyone, and prays over nobody unless asked.",
+            greetings: [
+                "Sit down before you fall down.",
+                "Where does it hurt? Never mind. I can see where.",
+                "Bite on this.",
+            ],
+            marked: [
+                "I can mend the flesh. What's under it is between you and whatever you paid.",
+                "The [realm_god] forgives. I charge double.",
+            ],
+            idle: [
+                "A ghoul's scratch goes bad in a day. Come to me in half a day.",
+                "Clean linen. Boiled water. Honey. That's most of medicine, and the rest is luck.",
+            ],
+            farewells: [
+                "Try not to need me.",
+                "Keep it dry and keep it clean, and keep out of holes, which you won't.",
+            ],
+        ),
+        (
+            id: "witch",
+            place: "the hedge witch's hut",
+            name: "Nan Sedge",
+            examine: "An old woman in a hut of turf and bones at the edge of camp, her fingers stained green to the knuckle and her eyes very sharp. She buys what nobody else will touch.",
+            greetings: [
+                "Jars? You've brought me jars. Good child.",
+                "Every rite has a price, and every price has a price. Sit, and we'll talk about both.",
+                "Mind the cat. The cat is not a cat.",
+            ],
+            marked: [
+                "Oh, look at you. Someone's been bargaining. Sit closer, let me see it.",
+                "The mark suits you. It never suits anyone for long.",
+            ],
+            idle: [
+                "Grave mold, ground fine, makes a fine poison. Ground coarse, it makes a fine looter dead.",
+                "A scroll is a door. Don't walk through every door you find.",
+                "I was a digger once. I found something down there. Now I sell it back, a little at a time.",
+            ],
+            farewells: [
+                "Pay what you owe, dearie. You always do, in the end.",
+                "Go on. The dark's waiting.",
+            ],
+        ),
+        (
+            id: "hiring",
+            place: "the hiring post",
+            name: "the out-of-work diggers",
+            examine: "A post nailed with notes and a bench of people who need the work and are not too proud to carry somebody else's torch for it.",
+            greetings: [
+                "Need a light? Need a back? Need both? Half a share and my bread.",
+                "I can carry. I can hold a rope. I don't fight, mind, unless it's that or die.",
+            ],
+            marked: [
+                "Not you. Sorry. Not you.",
+            ],
+            idle: [
+                "Last one I worked for came back. Most of him.",
+                "I've got a strong back and a weak stomach. Pick your holes accordingly.",
+            ],
+            farewells: [
+                "Ask for me again, if I'm still about.",
+            ],
+        ),
+        (
+            id: "patron",
+            place: "the red tent",
+            name: "the veiled buyer",
+            examine: "A tall woman in a heavy red veil, seated among candles, with a pair of silent guards at the tent flap. Her hands are very white and very still. She does not haggle.",
+            greetings: [
+                "Show me what you have brought me.",
+                "You are the one who goes deep. Good. I need someone who goes deep.",
+                "Masks. Jars. Tablets of the coiled serpent. Nothing else interests me.",
+            ],
+            marked: [
+                "You've begun to pay the price. I can teach you to pay it well.",
+                "We are alike now, you and I. A little.",
+            ],
+            idle: [
+                "Everyone in this camp is digging for money. I am digging for my family.",
+                "The dead know things. They will tell them to someone. Why not me?",
+            ],
+            farewells: [
+                "Bring me more.",
+                "Go carefully. I would hate to have to buy your mask.",
+            ],
+        ),
+    ],
+
+    // Spoken by a hired torchbearer or porter underground.
+    hireling: (
+        hired: [
+            "Right behind you. Well. A bit behind you.",
+            "I'll keep the light up. You keep the bad things down.",
+        ],
+        afraid: [
+            "I don't like this. I didn't like it before, and I like it less now.",
+            "Did you hear that? Tell me you heard that.",
+            "Can we go back? We can go back. Can we?",
+        ],
+        hurt: [
+            "It's fine. It's fine. It's not fine.",
+            "I can still walk. Can you carry the pack a while?",
+        ],
+        flees: [
+            "No. No, I'm done. Keep the share.",
+            "I'm sorry. I'm sorry. Good luck.",
+        ],
+        content: [
+            "That's a good haul. That's a really good haul.",
+            "Bread at the fire tonight. Real bread.",
+        ],
+    ),
+
+    // What the looter remembers of a night at the alehouse, by how much
+    // was spent. The rules decide what it buys; this is only the story.
+    carousing: (
+        modest: [
+            "A quiet night: two cups, a seat by the fire, and an hour where nobody mentions the dead.",
+            "You win a hand of bones, lose two, and go to bed early and warm.",
+            "The fiddler plays the one about the miller's wife. You find you know the words.",
+        ],
+        generous: [
+            "You buy a round, and then another, and by midnight half the alehouse is singing your name, wrongly.",
+            "Somebody's birthday. Nobody knows whose. You pay for the cake.",
+            "You arm-wrestle a smith, a gravedigger and a goat. You remember beating the smith.",
+        ],
+        ruinous: [
+            "You wake up in a cart outside [camp] with a new tattoo, no boots, and a deed to a share of a barrow you have never heard of.",
+            "The whole camp drinks on your coin until dawn. The keeper has to send for more barrels. You are, briefly, a legend.",
+            "You remember a wedding. You hope it was not yours.",
+        ],
+    ),
+
+    // The death screen. {name} is the dead looter, {killer} what killed
+    // them, {place} where, {carried} the value of what they carried, and
+    // {earned} the silver they brought home in life.
+    epitaphs: [
+        "{name} went down into {place} and stayed there. {killer} saw to it.",
+        "Here lies {name}, who was carrying {carried} [coins] in goods and needed none of it.",
+        "{name} brought {earned} [coins] home in life. The rest is still down there, with {name}.",
+        "{name} met {killer} in {place}. The rumour table will be telling it by tomorrow, wrongly.",
+        "{name} is the dead looter in {place} now. Someone will find the pack.",
+    ],
+)

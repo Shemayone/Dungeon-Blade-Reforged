@@ -1,0 +1,114 @@
+// What whisperers say, in the log's whisper colour.
+//
+// A whisperer attaches through a wandering result, a stolen notable piece
+// or sorcery. While it follows, it whispers on a timer that shortens as
+// dread rises. Hints are filled from the real field, true or false; a
+// Lore or Empathy check tells which. At high dread, lines from
+// `high_dread` and `false_sounds` mix in, and those are never true.
+//
+// {dead} is the whisperer's own name, {item} something the player
+// carries, {dir} a direction such as "to the east" or "behind you".
+// See the README for the full slot list.
+(
+    attach: [
+        "Cold breath on the back of your neck. When you turn, there is nothing, and then there is something at the very edge of the light.",
+        "A voice says your name, very close, in a way nobody has ever said it.",
+        "Your torch gutters, steadies, and from then on there is a shape that keeps exactly one step beyond it.",
+        "You hear someone fall into step behind you. Their feet make no sound. You hear them anyway.",
+        "Something sighs with relief, as if it had been waiting a long time for someone to follow.",
+    ],
+
+    hints: [
+        (fact: Trap, text: "Not there. Not the floor there. I put my foot there once."),
+        (fact: Trap, text: "The {trap} is still waiting {dir}. It has been so patient."),
+        (fact: Trap, text: "Step where the dust is thick. Never where it is swept."),
+        (fact: Cache, text: "Under the third stone {dir}. They hid it from me too."),
+        (fact: Cache, text: "Knock on the floor {dir}. Something will knock back, and something will not."),
+        (fact: SecretDoor, text: "The wall {dir} is lying to you."),
+        (fact: SecretDoor, text: "There is a door {dir} that only the keepers used. Feel for the wind."),
+        (fact: NextRoom, text: "In the next room: {occupant}. It is not asleep. It is pretending."),
+        (fact: NextRoom, text: "{occupant} {dir}. Go quietly, or go another way."),
+        (fact: NextRoom, text: "There is {goods} {dir}. Shiny. Just like what I had."),
+        (fact: WayOut, text: "The way up is {dir}. I never found it. You might."),
+        (fact: WayOut, text: "Out is {dir}. Out is always farther than in."),
+        (fact: Restless, text: "{tomb} is awake. It can hear your heart."),
+        (fact: Restless, text: "{tomb} sleeps. Sleeps so deeply. Shall we wake it?"),
+    ],
+
+    owner: [
+        "I was {dead}. I had a house and a field and a name. Now I have you.",
+        "They called me {dead} when they put me down. Say it. Nobody says it.",
+        "{dead}. {dead}. {dead}. If I say it enough, perhaps [death_goddess] will hear.",
+        "Do you know whose cup that was? It was {dead}'s cup. I am {dead}.",
+    ],
+
+    past_death: [
+        "{dead_pc} came this way. {dead_pc} is still here, {dir}. Would you like to say hello?",
+        "I knew {dead_pc}. {dead_pc} was braver than you, and look where it got them.",
+        "{killer} still remembers the taste of {dead_pc}.",
+        "You are wearing {dead_pc}'s luck. It does not fit you either.",
+        "{dead_pc} screamed in {place}. Shall I show you where?",
+    ],
+
+    stolen: [
+        "That {item} is not yours. That {item} was given.",
+        "Put the {item} back. Put it back and I will be quiet.",
+        "Every step you carry my {item}, I take one with you.",
+        "The {item} is heavy, is it not? It gets heavier.",
+    ],
+
+    murmur: [
+        "Down. Always down. There is more down.",
+        "It was so warm, before.",
+        "You breathe so loudly.",
+        "They promised me bread for the road. There was no road.",
+        "Your light hurts. Keep it. Keep it close.",
+        "Count your fingers. Count them again. Good.",
+        "Someone is coming. No. No one is coming. No one ever comes.",
+        "I can hear the serpent dreaming. Can you?",
+        "[death_goddess_cap] is counting. She has not reached you yet.",
+        "Shh.",
+        "When you lie down to sleep, lie facing the door.",
+        "Do you still have a name? Hold on to it.",
+    ],
+
+    high_dread: [
+        "Behind you. Behind you. Behind you.",
+        "Your rope is cut. Your rope is cut. Go and look.",
+        "The torch is nearly gone. It was always nearly gone.",
+        "They are all awake now. All of them. Every one.",
+        "You never left camp. You are still asleep in your tent and something is sitting on your chest.",
+        "Look at your hands. Whose hands are those?",
+        "Run.",
+        "There is no way up. There was never a way up.",
+        "I am not the only one following you.",
+    ],
+
+    leave: [
+        "The cold at your back lifts all at once, like a hand taken off your shoulder.",
+        "Somewhere behind you a voice says thank you, and then nothing says anything.",
+        "The shape at the edge of the light stops, and does not follow when you go on.",
+        "The whispering thins to a breath, to nothing. You are alone, which is worse for a moment, and then better.",
+    ],
+
+    follows_to_camp: [
+        "The cook's fire burns blue for a moment as you sit down beside it.",
+        "Someone at the next table turns to look behind you, and goes pale, and leaves without finishing their drink.",
+        "Your tent flap moves when there is no wind. It has done so all night.",
+    ],
+
+    // Sounds that are not there, added to the log at high dread. {dir} is
+    // a direction. They are written exactly like real heard sounds.
+    false_sounds: [
+        "You hear footsteps {dir}.",
+        "You hear stone scraping on stone {dir}.",
+        "You hear a door close {dir}.",
+        "You hear someone breathing {dir}.",
+        "You hear your own name, called softly, {dir}.",
+        "You hear digging {dir}.",
+        "You hear a rope creak {dir}.",
+        "You hear a child laughing {dir}.",
+        "You hear metal dragged over flagstones {dir}.",
+        "You hear something heavy settle {dir}.",
+    ],
+)
