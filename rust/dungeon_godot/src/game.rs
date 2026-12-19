@@ -34,6 +34,9 @@ pub struct Game {
     /// Storage (a chest) currently shown next to the inventory, and where
     /// it stands.
     pub(crate) open_storage: Option<(ContainerId, GridPos)>,
+    /// The pack screen came up by itself to show `open_storage`, and
+    /// goes away with it. False once the looter opens the pack.
+    pack_for_storage: bool,
     camera: Option<Gd<Camera2D>>,
     menu: Option<Gd<PopupMenu>>,
     menu_actions: Vec<(InteractionTarget, Interaction)>,
@@ -113,6 +116,7 @@ impl INode2D for Game {
             art: Art::default(),
             anim_time: 0.0,
             open_storage: None,
+            pack_for_storage: false,
             camera: None,
             menu: None,
             menu_actions: Vec::new(),
@@ -2488,6 +2492,7 @@ impl Game {
     }
 
     fn set_inventory_visible(&mut self, visible: bool) {
+        self.pack_for_storage = false;
         if !visible {
             self.open_storage = None;
         } else if self.open_storage.is_none() {
@@ -2794,6 +2799,9 @@ impl Game {
                 Event::ContainerOpened(c) => {
                     if let Some(pos) = self.world.storage_pos(c) {
                         self.open_storage = Some((c, pos));
+                        if !self.inventory_visible() {
+                            self.pack_for_storage = true;
+                        }
                         if let Some(inv) = &mut self.inventory {
                             inv.set_visible(true);
                         }
@@ -2938,6 +2946,11 @@ impl Game {
             .is_some_and(|(c, _)| !self.world.storage_in_reach(c))
         {
             self.open_storage = None;
+        }
+        // A pack screen that came up to show a chest goes with the
+        // chest, and does not stay over the looter.
+        if self.pack_for_storage && self.open_storage.is_none() {
+            self.set_inventory_visible(false);
         }
         self.refresh_ui();
     }
@@ -3755,7 +3768,11 @@ impl Game {
                 }
             }
             InteractionTarget::Structure(s) => {
-                format!("{} {}", action.label(), self.world.structure(s).kind.name())
+                format!(
+                    "{} the {}",
+                    action.label(),
+                    self.world.structure(s).kind.name()
+                )
             }
             InteractionTarget::Item(i) => {
                 format!("{} {}", action.label(), self.world.item(i).display_name())
