@@ -527,7 +527,11 @@ impl World {
     pub fn stock(&mut self, id: StructureId, finds: Vec<Find>) {
         let st = self.structure(id);
         let (storage, pos) = (st.container, st.pos);
+        let scorched = self.scorched.contains(&pos);
         for find in finds {
+            if scorched && crate::roster::burns_away(find.kind) {
+                continue;
+            }
             let inside = storage.and_then(|c| self.put(find, ItemLocation::Container(c)));
             if inside.is_none() {
                 self.put(find, ItemLocation::Ground(pos));

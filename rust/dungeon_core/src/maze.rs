@@ -768,13 +768,121 @@ fn stamps_for(theme: &DistrictTheme, role: Role, tier: u8) -> Vec<(&'static Stam
     table
 }
 
-/// What a creature of the theme files is, among those the game has so
-/// far. The roster of milestone 10 fills in the rest.
-fn kind_of(id: &str) -> ActorKind {
-    match id {
-        "rat_pack" | "grave_beetle" | "crypt_spider" | "niche_lurker" => ActorKind::RatPack,
-        "bone_walker" | "ghoul" | "drowned_one" => ActorKind::BoneWalker,
+/// What stands in a room for a creature the theme files name. Those
+/// that lie in wait, and mold, are placed by [`haunt`] and not here.
+/// Kinds whose own rules are not written yet are stood in for by the
+/// nearest of those that are, so that a district is as full as its
+/// theme means it to be.
+fn kind_of(id: &str) -> Option<ActorKind> {
+    Some(match id {
+        "rat_pack" => ActorKind::RatPack,
+        "grave_beetle" => ActorKind::GraveBeetle,
+        "bone_walker" => ActorKind::BoneWalker,
+        "shambler" => ActorKind::Shambler,
+        "ghoul" => ActorKind::Ghoul,
+        "bog_dead" | "crypt_spider" | "niche_lurker" | "grave_mold" => return None,
+        "wight" | "masked_dead" | "barrow_lord" | "hand_of_the_lich" | "stone_warden" => {
+            ActorKind::BoneWalker
+        }
         _ => ActorKind::Shambler,
+    })
+}
+
+/// Chance in a hundred for a room to have what a theme entry names,
+/// from the entry's weight among all of the theme's.
+fn share(theme: &DistrictTheme, tier: u8, id: &str) -> u32 {
+    let live = |e: &&stamp::CreatureEntry| e.from_tier <= tier && tier <= e.to_tier;
+    let all: u32 = theme.creatures.iter().filter(live).map(|e| e.weight).sum();
+    let mine: u32 = theme
+        .creatures
+        .iter()
+        .filter(live)
+        .filter(|e| e.id == id)
+        .map(|e| e.weight)
+        .sum();
+    (mine * 100).checked_div(all).unwrap_or(0)
+}
+
+/// Puts into a room what lies in wait there and what grows on its
+/// goods: bog-dead under its water, a spider over one of its doors, a
+/// lurker in one niche wall in six, mold on a chest or a coffin.
+fn haunt(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
+    let marks = &room.chamber.marks;
+    if marks.is_empty() || room.landing {
+        return;
+    }
+    let (x0, x1) = (
+        marks.iter().map(|(_, p)| p.x).min().unwrap_or(0) - 1,
+        marks.iter().map(|(_, p)| p.x).max().unwrap_or(0) + 1,
+    );
+    let (y0, y1) = (
+        marks.iter().map(|(_, p)| p.y).min().unwrap_or(0) - 1,
+        marks.iter().map(|(_, p)| p.y).max().unwrap_or(0) + 1,
+    );
+    let mut water = Vec::new();
+    let mut doors = Vec::new();
+    let mut niches = Vec::new();
+    let mut chests = Vec::new();
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let pos = GridPos::new(MAZE, x, y);
+            let Some(cell) = world.levels[MAZE].cell(x, y) else {
+                continue;
+            };
+            match cell.tile {
+                Tile::Water { deep: false } => water.push(pos),
+                Tile::Doorway => doors.push(pos),
+                _ => {}
+            }
+            for s in &cell.structures {
+                let st = world.structure(*s);
+                match st.kind {
+                    StructureKind::Niche => niches.push(pos),
+                    StructureKind::Chest | StructureKind::Coffin | StructureKind::Sarcophagus
+                        if st.container.is_some_and(|c| !world.container(c).is_empty())
+                            || st.burial.is_some() =>
+                    {
+                        chests.push(pos)
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    let taken = |world: &World, pos: GridPos| world.lurks().iter().any(|l| l.pos == pos);
+    // The bog-dead: one to three where there is water to lie under.
+    if !water.is_empty() && world.rng.percent(share(theme, tier, "bog_dead") * 2) {
+        for _ in 0..world.rng.range(1, 3) {
+            let pos = water[world.rng.below_incl(water.len() as u32 - 1) as usize];
+            if !taken(world, pos) {
+                world.add_lurk(pos, ActorKind::BogDead, false);
+            }
+        }
+    }
+    // A spider flat on the lintel of a door of a dry room.
+    if !doors.is_empty()
+        && water.is_empty()
+        && world.rng.percent(share(theme, tier, "crypt_spider"))
+    {
+        let pos = doors[world.rng.below_incl(doors.len() as u32 - 1) as usize];
+        if !taken(world, pos) {
+            world.add_lurk(pos, ActorKind::CryptSpider, false);
+        }
+    }
+    // One niche wall in six, from the second tier down.
+    if tier >= 2 && share(theme, tier, "niche_lurker") > 0 {
+        for pos in niches {
+            if world.rng.range(1, 6) == 1 && !taken(world, pos) {
+                world.add_lurk(pos, ActorKind::NicheLurker, true);
+            }
+        }
+    }
+    // Mold on the goods of one chest or coffin.
+    if !chests.is_empty() && world.rng.percent(share(theme, tier, "grave_mold")) {
+        let pos = chests[world.rng.below_incl(chests.len() as u32 - 1) as usize];
+        if !world.molds().contains(&pos) {
+            world.molds.push(pos);
+        }
     }
 }
 
@@ -1646,7 +1754,9 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
     let mut guards: Vec<(ActorKind, u32)> = Vec::new();
     for entry in &theme.creatures {
         if entry.from_tier <= tier && tier <= entry.to_tier {
-            let kind = kind_of(&entry.id);
+            let Some(kind) = kind_of(&entry.id) else {
+                continue;
+            };
             match guards.iter_mut().find(|(k, _)| *k == kind) {
                 Some(row) => row.1 += entry.weight,
                 None => guards.push((kind, entry.weight)),
@@ -1689,11 +1799,9 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
 
     if occupant {
         let kind = pick(&mut world.rng, &guards);
-        let count = if kind == ActorKind::Shambler {
-            1
-        } else {
-            world.rng.range(1, 2)
-        };
+        // As many as its kind goes about in, and the room has posts for.
+        let group = kind.stats().map_or((1, 1), |s| s.group);
+        let count = world.rng.range(group.0 as i32, group.1 as i32);
         let mut posts: Vec<GridPos> = room
             .chamber
             .marks
@@ -1715,6 +1823,7 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
             }
         }
     }
+    haunt(world, theme, tier, room);
 }
 
 impl World {
@@ -1835,6 +1944,55 @@ mod tests {
                 rooms >= 200 && cells >= 150,
                 "seed {seed}: {rooms} rooms, {cells} side crypts"
             );
+        }
+    }
+
+    #[test]
+    fn what_lies_in_wait_is_placed_where_its_kind_lies() {
+        let (mut bog, mut spiders, mut niche, mut molds, mut kinds) = (0, 0, 0, 0, Vec::new());
+        for seed in 0..6 {
+            let w = generate(seed, &FieldParams::default());
+            for l in w.lurks() {
+                let cell = w.levels[MAZE].cell(l.pos.x, l.pos.y).unwrap();
+                match l.kind {
+                    ActorKind::BogDead => {
+                        bog += 1;
+                        assert_eq!(cell.tile, Tile::Water { deep: false });
+                    }
+                    ActorKind::CryptSpider => {
+                        spiders += 1;
+                        assert_eq!(cell.tile, Tile::Doorway);
+                    }
+                    ActorKind::NicheLurker => {
+                        niche += 1;
+                        assert!(l.in_niche);
+                        assert!(cell
+                            .structures
+                            .iter()
+                            .any(|s| w.structure(*s).kind == StructureKind::Niche));
+                        let tier = w.district_at(l.pos).map_or(0, |d| d.tier);
+                        assert!(tier >= 2, "a niche lurker in tier {tier}");
+                    }
+                    other => panic!("{other:?} does not lie in wait"),
+                }
+            }
+            for m in w.molds() {
+                molds += 1;
+                let cell = w.levels[MAZE].cell(m.x, m.y).unwrap();
+                assert!(!cell.structures.is_empty());
+            }
+            for (_, a) in w.actors() {
+                if !kinds.contains(&a.kind) {
+                    kinds.push(a.kind);
+                }
+            }
+        }
+        assert!(
+            bog > 0 && spiders > 0 && niche > 0 && molds > 0,
+            "{bog} bog-dead, {spiders} spiders, {niche} niche lurkers, {molds} molds"
+        );
+        for kind in [ActorKind::GraveBeetle, ActorKind::Ghoul] {
+            assert!(kinds.contains(&kind), "no {kind:?} in six fields");
         }
     }
 

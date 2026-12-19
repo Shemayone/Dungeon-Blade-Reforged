@@ -184,6 +184,20 @@ Milestone 9, fourth part, second half: the map, the way back and the ground in c
 
 ![A chalk mark on the stone](docs/m09-chalk.png)
 
+Milestone 10, first part: the roster as data, and the dead of the first two depths.
+
+- All twenty-three creatures of the bestiary are rows in `data/creatures.ron`, each with its family (vermin, risen, spirit, construct, living), group size, dread and traits. Those of the later parts are in the file and the code knows them; until their rules are written the generator sets bone-walkers and shamblers in their places.
+- Grave beetles come to a light and lose interest when it goes out. Ghouls numb with every wound (2 off Agility for 60 turns, and at nothing the looter lies paralysed for 10) and a second ghoul comes round to another side. Scavengers chew through a rope left tied.
+- Three kinds lie in wait instead of standing about (`roster.rs`): the bog-dead under shallow water, a crypt spider over a door of a dry room, a niche lurker among the bones of one niche wall in six from depth 2. Passing within a tile is a Detection check at Hard; seen, it only rises, unseen it strikes at a flat Defence of 6. A crowbar, shovel or pickaxe in the hand goes into a niche first and takes the ambush.
+- Spider venom is a poison: weak (Brawn at Standard every 10 turns for 100, a point of stamina on a failure) or strong at depth 3 and below (Brawn at Hard every 50 turns for 300, a wound). The camp's healer ends it, and so does an antidote from the pack (T).
+- Grave mold grows on goods in damp tombs and is plain to see. A hand on the goods bursts it: Brawn at Hard or spore lung, which takes 4 off the stamina pool and makes every step louder with coughing, until the healer sees to it. A flame held to it for 3 turns burns it away, with any linen or parchment under it.
+- Stone turns edges and points (3 off, unless it is a pickaxe) and plain weapons pass through spirits; both are in the rules for the parts to come.
+- Saves are version 8. Older saves are refused with a message.
+
+![Grave mold on a coffin in the Drowned Cisterns](docs/m10-mold.png)
+
+![A ghoul and a shambler come to look](docs/m10-ghoul.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -215,7 +229,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -230,7 +244,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | H | Heavy blow |
 | G | Guard for a turn |
 | P | Push the last failed roll |
-| T | Treat the worst wound |
+| T | Drink an antidote if poisoned and carrying one; otherwise treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | S | Sneak: moves become careful steps, slower and quieter |
 | X | Use what is in reach, talk to who is in reach, take the trail at a signpost; with several choices, pick one by number |
@@ -253,7 +267,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. Next: 10, the full roster of the dead and the living.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. In hand: 10, the full roster of the dead and the living (first of five parts done).
 
 ## License
 

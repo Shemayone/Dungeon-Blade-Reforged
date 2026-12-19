@@ -127,6 +127,9 @@ impl World {
         if p.stamina <= 0 {
             return (6, vec![Modifier::new("exhausted", 0)]);
         }
+        if self.surprised {
+            return (6, vec![Modifier::new("surprised", 0)]);
+        }
         let mut parts = Vec::new();
         let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32;
         let (weapon_item, weapon) = self.wielded();
@@ -480,8 +483,16 @@ impl World {
         self.make_noise(at, 0, thud, ActorId::PLAYER, false, events);
         // Blunt weapons ignore a point of armour.
         let armour = (stats.armour - (weapon.edge == Edge::Blunt) as i32).max(0);
-        let through = damage - armour;
-        let dealt = if stats.bone {
+        let mut through = damage - armour;
+        // Stone turns an edge or a point further; a pickaxe bites.
+        let pick = item.is_some_and(|i| self.item(i).kind == ItemKind::Pickaxe);
+        let turned = stats.traits.stone && weapon.edge != Edge::Blunt && !pick;
+        if turned {
+            through -= 3;
+        }
+        let dealt = if stats.traits.spirit {
+            0
+        } else if stats.bone {
             combat::against_bone(through, weapon.edge)
         } else {
             through
@@ -490,7 +501,11 @@ impl World {
             format!("Your {}", self.item(i).kind.name())
         });
         let mut line = format!("{with} does {dealt}");
-        if stats.bone && dealt < through {
+        if stats.traits.spirit {
+            line += " (it passes through: plain steel does nothing to a spirit)";
+        } else if turned {
+            line += " (3 turned by the stone)";
+        } else if stats.bone && dealt < through {
             line += " (halved: edges and points skitter off bone)";
         } else if stats.bone && weapon.edge == Edge::Blunt {
             line += " (blunt breaks bone in full)";
@@ -552,7 +567,7 @@ impl World {
                     "The bone-walker falls apart in a clatter of bones.".into()
                 }
                 ActorKind::Shambler => "The shambler sags, splits and lies still.".into(),
-                ActorKind::Looter => format!("The {name} falls."),
+                _ => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
             self.leave_remains(at, kind);
@@ -885,6 +900,10 @@ impl World {
         let through = damage - armour;
         let threshold =
             (self.player().character.wound_threshold() - self.player().health.scars as i32).max(1);
+        let wounded = matches!(
+            wound::classify(through, threshold),
+            Hurt::Light | Hurt::Serious | Hurt::Mortal
+        );
         let place = location.name();
         let stopped = if armour > 0 {
             format!(" ({damage} less {armour} armour)")
@@ -931,6 +950,10 @@ impl World {
                 self.add_wound(location, Severity::Serious, events);
                 self.fall_dying(events);
             }
+        }
+        // Some wounds bring more with them.
+        if wounded && self.over.is_none() {
+            self.wound_effects(from, events);
         }
         // A bite that breaks the skin may carry sickness.
         if from == ActorKind::RatPack
@@ -995,6 +1018,7 @@ impl World {
             if self.over.is_some() {
                 return;
             }
+            self.ail(events);
             if let Some(left) = self.player().health.dying {
                 if left <= 1 {
                     events.push(Event::Message("The dark closes in. You die.".into()));
@@ -1098,6 +1122,27 @@ impl World {
 
     /// Works on the worst wound with Healing.
     pub(crate) fn player_treat(&mut self, events: &mut Vec<Event>) -> u32 {
+        // Poison first, if there is an antidote to hand: it will not
+        // wait for a quiet moment the way a wound will.
+        if self.player().health.poison.is_some() && !self.player().health.is_down() {
+            if let Some((antidote, _)) = self.best_tool(ItemKind::Antidote) {
+                let item = &mut self.items[antidote.0 as usize];
+                if item.count > 1 {
+                    item.count -= 1;
+                } else {
+                    self.destroy_item(antidote);
+                }
+                self.player_mut().health.poison = None;
+                events.push(Event::Message(
+                    "You get the antidote down. It is bitter, and it works: the poison is done with you.".into(),
+                ));
+                return if self.adjacent_enemies().is_empty() {
+                    cost::MOVE_ITEM
+                } else {
+                    cost::MOVE_ITEM_IN_A_FIGHT
+                };
+            }
+        }
         let Some((job, difficulty, modifiers, turns, need)) = self.treatment() else {
             events.push(Event::Message(
                 "You have no wound that needs treating.".into(),

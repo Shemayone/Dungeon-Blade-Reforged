@@ -696,6 +696,20 @@ pub fn bone_walker(
     block(0.56, 0.19 + sway, 0.02, 0.02, rgb(120, 220, 210));
 }
 
+/// Grave mold: a scatter of bright spots over the goods it grows on.
+pub fn mold(c: &mut Gd<CanvasItem>, at: Vector2) {
+    let s = TILE;
+    for (x, y, w) in [
+        (0.22, 0.30, 0.16),
+        (0.52, 0.22, 0.12),
+        (0.40, 0.50, 0.20),
+        (0.66, 0.56, 0.12),
+        (0.26, 0.66, 0.10),
+    ] {
+        c.draw_rect(part(at, s, x, y, w, w), rgb(214, 226, 92));
+    }
+}
+
 /// A bloated corpse: wide, grey-green, arms held out to take hold.
 pub fn shambler(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: u32) {
     let s = TILE;

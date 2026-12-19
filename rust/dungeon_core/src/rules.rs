@@ -235,6 +235,11 @@ impl Character {
         self.attributes[a as usize]
     }
 
+    /// Sets an attribute outright: for what numbs or drains for a time.
+    pub(crate) fn force_attribute(&mut self, a: Attribute, value: u8) {
+        self.attributes[a as usize] = value;
+    }
+
     pub fn skill(&self, s: Skill) -> u8 {
         self.skills[s as usize]
     }

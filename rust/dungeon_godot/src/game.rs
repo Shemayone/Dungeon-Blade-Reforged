@@ -422,6 +422,10 @@ impl INode2D for Game {
                     if st.kind == StructureKind::ShaftFoot && self.world.rope_at(*s) {
                         self.art.rope_from_above(&mut canvas, hovered, at);
                     }
+                    // Grave mold is always plain to see on its goods.
+                    if visible && self.world.mold_at(st.pos) && !self.art.mold(&mut canvas, at) {
+                        paint::mold(&mut canvas, at);
+                    }
                     // Work begun and not finished shows how far it has got.
                     if let Some(done) = st.progress().filter(|_| visible) {
                         let bar = Rect2::new(
@@ -567,17 +571,21 @@ impl INode2D for Game {
             } else {
                 Pose::Shift
             };
-            if !self
-                .art
-                .creature(&mut canvas, actor.kind.name(), pose, at, right)
-            {
+            // The gang's leader is one of the gang to look at.
+            let look = match actor.kind {
+                ActorKind::GangLeader => ActorKind::RivalLooter.name(),
+                kind => kind.name(),
+            };
+            if !self.art.creature(&mut canvas, look, pose, at, right) {
                 match actor.kind {
                     ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
                     ActorKind::BoneWalker => {
                         paint::bone_walker(&mut canvas, at, right, frame, lying)
                     }
-                    ActorKind::Shambler => paint::shambler(&mut canvas, at, right, frame),
-                    ActorKind::Looter => paint::player(&mut canvas, at, right),
+                    ActorKind::Looter | ActorKind::RivalLooter | ActorKind::GangLeader => {
+                        paint::player(&mut canvas, at, right)
+                    }
+                    _ => paint::shambler(&mut canvas, at, right, frame),
                 }
             }
             // What it is about: after the looter, or looking for them.
@@ -896,22 +904,75 @@ impl Game {
         let Some(at) = at else {
             return none;
         };
-        let Some(beside) = Dir8::ALL
-            .into_iter()
-            .map(|d| at.offset(d.delta().0, d.delta().1))
-            .find(|p| self.world.is_passable(*p))
-        else {
-            return none;
+        self.stand_beside(at)
+    }
+
+    /// Sets the looter down by something of the roster: "mold", a kind
+    /// that lies in wait or a creature, each by its data id. For the
+    /// test scripts.
+    #[func]
+    fn stand_by_haunt(&mut self, what: GString) -> Vector2i {
+        let what = what.to_string();
+        let here = self.world.player().pos;
+        let near = |p: &GridPos| (p.x - here.x).abs().max((p.y - here.y).abs());
+        let kind = ActorKind::from_id(&what);
+        let at = if what == "mold" {
+            self.world.molds().iter().copied().min_by_key(near)
+        } else {
+            self.world
+                .lurks()
+                .iter()
+                .filter(|l| Some(l.kind) == kind)
+                .map(|l| l.pos)
+                .chain(
+                    self.world
+                        .actors()
+                        .filter(|(_, a)| Some(a.kind) == kind && a.alive)
+                        .map(|(_, a)| a.pos),
+                )
+                .min_by_key(near)
         };
-        self.world.player_mut().pos = beside;
-        self.world.refresh_sight();
-        self.refresh_ui();
-        let target = self.player_pixel_center();
-        if let Some(camera) = &mut self.camera {
-            camera.set_position(target);
-            camera.reset_smoothing();
+        match at {
+            Some(at) => self.stand_beside(at),
+            None => Vector2i::new(-1, -1),
         }
-        Vector2i::new(at.x, at.y)
+    }
+
+    /// Does the first thing in reach whose menu label starts with
+    /// `label`, as a click on the menu would. For the test scripts.
+    #[func]
+    fn do_in_reach(&mut self, label: GString) -> bool {
+        let label = label.to_string();
+        let here = self.world.player().pos;
+        let found = Dir8::ALL
+            .into_iter()
+            .map(|d| here.offset(d.delta().0, d.delta().1))
+            .chain([here])
+            .flat_map(|p| self.world.interactions_at(p))
+            .find(|(_, action)| action.label().starts_with(&label));
+        match found {
+            Some((target, action)) => {
+                self.perform(target, action);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// What ails the looter, for the test scripts.
+    #[func]
+    fn ailments_line(&self) -> GString {
+        let h = &self.world.player().health;
+        GString::from(
+            format!(
+                "poison {} numb {} paralysed {} spore {}",
+                h.poison.is_some(),
+                h.numb.len(),
+                h.paralysed,
+                h.spore_lung
+            )
+            .as_str(),
+        )
     }
 
     /// The district the looter stands in and the middle of the `n`th
@@ -1029,6 +1090,28 @@ impl Game {
         if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
             self.perform(target, action);
         }
+    }
+}
+
+impl Game {
+    /// Sets the looter on a free tile beside `at` and brings the view.
+    fn stand_beside(&mut self, at: GridPos) -> Vector2i {
+        let Some(beside) = Dir8::ALL
+            .into_iter()
+            .map(|d| at.offset(d.delta().0, d.delta().1))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none())
+        else {
+            return Vector2i::new(-1, -1);
+        };
+        self.world.player_mut().pos = beside;
+        self.world.refresh_sight();
+        self.refresh_ui();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        Vector2i::new(at.x, at.y)
     }
 }
 
@@ -1622,6 +1705,24 @@ impl Game {
         }
         if let Some(holder) = self.world.held_by() {
             fight += &format!("   HELD by the {}", self.world.actor_name(holder));
+        }
+        if player.health.paralysed > 0 {
+            fight += &format!("   PARALYSED ({} turns)", player.health.paralysed);
+        } else if !player.health.numb.is_empty() {
+            fight += &format!(
+                "   NUMBED (Agility -{})",
+                player.health.numb.len() as u32 * u32::from(dungeon_core::roster::NUMB_AGILITY)
+            );
+        }
+        if let Some(poison) = &player.health.poison {
+            fight += if poison.strong {
+                "   POISONED (strong)"
+            } else {
+                "   POISONED"
+            };
+        }
+        if player.health.spore_lung {
+            fight += "   SPORE LUNG";
         }
         if let Some(target) = self.live_target().filter(|_| !player.health.is_down()) {
             let actor = self.world.actor(target);
@@ -2779,6 +2880,11 @@ impl Game {
                     "Spike the door shut (1 spike)".to_string()
                 }
             }
+            InteractionTarget::Structure(s) if action == Interaction::BurnMold => format!(
+                "Burn the mold off the {} ({} turns; linen and parchment burn with it)",
+                self.world.structure(s).kind.name(),
+                dungeon_core::roster::BURN_MOLD_TURNS
+            ),
             InteractionTarget::Structure(s) if action == Interaction::Smash => {
                 format!("Smash the {} (loud)", self.world.structure(s).kind.name())
             }

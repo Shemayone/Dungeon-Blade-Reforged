@@ -138,6 +138,17 @@ impl World {
             player.fumbled = false;
             player.reach_ready = reach;
         }
+        // Numbed to nothing, the looter can do no more than wait it out.
+        let action = if self.player().health.paralysed > 0
+            && !matches!(action, Action::Wait | Action::Stop | Action::SetPace(_))
+        {
+            events.push(Event::Message(
+                "You cannot move. The numbness has you.".into(),
+            ));
+            Action::Wait
+        } else {
+            action
+        };
         let spent = self.resolve(action, &mut events);
         if spent > 0 {
             // Keeping still or creeping is quiet; anything else is not.
@@ -393,6 +404,10 @@ impl World {
             _ => (Sound::Step, loud::WALK),
         };
         let mut loudness = loudness + self.mail_worn();
+        // Spore lung coughs at every step.
+        if self.player().health.spore_lung {
+            loudness += crate::roster::SPORE_NOISE;
+        }
         if burden != crate::carry::Burden::Unburdened {
             loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
         }
@@ -422,6 +437,7 @@ impl World {
             self.tread(from, forewarned, events);
         }
         self.glance_about(events);
+        self.pass_lurks(events);
         let probing = gait == Gait::Sneak && self.probe_in_hand();
         self.glance_for_traps(probing, events);
         step
@@ -502,6 +518,10 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
             (InteractionTarget::Structure(s), Interaction::Smash) => self.smash_urn(s, events),
+            (InteractionTarget::Structure(s), Interaction::BurnMold) => {
+                let at = self.structure(s).pos;
+                self.burn_mold(at, events)
+            }
             (InteractionTarget::Structure(s), Interaction::Rummage) => self.rummage(s, events),
             (InteractionTarget::Structure(s), Interaction::Work(job)) => {
                 self.start_task(s, job, events)
