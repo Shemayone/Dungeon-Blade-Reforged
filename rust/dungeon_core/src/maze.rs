@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::actor::ActorKind;
 use crate::data::pick;
 use crate::entity::{StructureKind, Stuck};
+use crate::faction::Band;
 use crate::field::{
     self, free_beside, hang, open_up, populate, stamp_fits, Chamber, Fill, Opening, Site, CARVED,
 };
@@ -786,6 +787,9 @@ pub(crate) fn kind_of(id: &str) -> Option<ActorKind> {
         "mourning_shade" => ActorKind::MourningShade,
         // A gang: the first of them set down is made its leader.
         "looter_gang" => ActorKind::RivalLooter,
+        // A cell of the cult, and one who lives off what others open.
+        "tomb_cultist" => ActorKind::TombCultist,
+        "scavenger" => ActorKind::Scavenger,
         // A swarm is in its jar until the jar breaks: jars are goods.
         "bog_dead" | "crypt_spider" | "niche_lurker" | "grave_mold" | "urn_swarm" => return None,
         "barrow_lord" | "hand_of_the_lich" => ActorKind::BoneWalker,
@@ -1775,7 +1779,12 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
     let mut risen: Vec<(ActorKind, u32)> = guards
         .iter()
         .copied()
-        .filter(|(k, _)| *k != ActorKind::RivalLooter)
+        .filter(|(k, _)| {
+            !matches!(
+                k,
+                ActorKind::RivalLooter | ActorKind::TombCultist | ActorKind::Scavenger
+            )
+        })
         .collect();
     if risen.is_empty() {
         risen.push((ActorKind::BoneWalker, 1));
@@ -1819,10 +1828,27 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
             .marks
             .first()
             .map_or(0, |(_, p)| world.zone_at(*p));
-        if kind == ActorKind::RivalLooter
-            && world.gangs().iter().any(|g| world.zone_at(g.home) == zone)
-        {
-            kind = pick(&mut world.rng, &risen);
+        // And the cult keeps one cell to a district, three about a shrine.
+        let band = match kind {
+            ActorKind::RivalLooter => Some(Band::Looters),
+            ActorKind::TombCultist => Some(Band::Cult),
+            ActorKind::Scavenger => Some(Band::Scavenger),
+            _ => None,
+        };
+        if let Some(band) = band {
+            let here = world
+                .gangs()
+                .iter()
+                .filter(|g| g.band == band && world.zone_at(g.home) == zone)
+                .count();
+            let most = if band == Band::Cult && theme.id == "shrine" {
+                3
+            } else {
+                1
+            };
+            if here >= most {
+                kind = pick(&mut world.rng, &risen);
+            }
         }
         // As many as its kind goes about in, and the room has posts for.
         let group = kind.stats().map_or((1, 1), |s| s.group);
@@ -1848,12 +1874,23 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
                 placed.extend(world.spawn_actor(kind, at));
             }
         }
-        if kind == ActorKind::RivalLooter {
-            // A gang is a gang whatever posts the room has.
-            if let Some(first) = placed.first().map(|id| world.actor(*id).pos) {
-                world.muster(first, count as usize, &mut placed);
+        match kind {
+            ActorKind::RivalLooter | ActorKind::TombCultist => {
+                // A gang is a gang whatever posts the room has.
+                if let Some(first) = placed.first().map(|id| world.actor(*id).pos) {
+                    world.muster(first, count as usize, kind, &mut placed);
+                }
+                let band = if kind == ActorKind::TombCultist {
+                    Band::Cult
+                } else {
+                    Band::Looters
+                };
+                world.form_band(&placed, band);
             }
-            world.form_gang(&placed);
+            ActorKind::Scavenger => {
+                world.form_band(&placed, Band::Scavenger);
+            }
+            _ => {}
         }
     }
     haunt(world, theme, tier, room);
@@ -2035,6 +2072,9 @@ mod tests {
         for seed in 0..6 {
             let w = generate(seed, &FieldParams::default());
             for (g, gang) in w.gangs().iter().enumerate() {
+                if gang.band != Band::Looters {
+                    continue;
+                }
                 gangs += 1;
                 let alive = w.gang_alive(g);
                 assert!((3..=5).contains(&alive.len()), "{} in a gang", alive.len());
@@ -2049,12 +2089,78 @@ mod tests {
             }
             // Nobody living stands about alone.
             for (id, a) in w.actors() {
-                if matches!(a.kind, ActorKind::RivalLooter | ActorKind::GangLeader) {
+                if matches!(
+                    a.kind,
+                    ActorKind::RivalLooter
+                        | ActorKind::GangLeader
+                        | ActorKind::TombCultist
+                        | ActorKind::Scavenger
+                ) {
                     assert!(w.gang_of(id).is_some());
                 }
             }
         }
         assert!(gangs > 0 && bound > 0, "{gangs} gangs, {bound} with a tomb");
+    }
+
+    #[test]
+    fn cultists_keep_cells_by_candlelight_and_scavengers_go_alone() {
+        let (mut cells, mut alone, mut adepts, mut hooded) = (0, 0, 0, 0);
+        for seed in 0..6 {
+            let w = generate(seed, &FieldParams::default());
+            for (g, gang) in w.gangs().iter().enumerate() {
+                let alive = w.gang_alive(g);
+                let theme = w
+                    .district_at(gang.home)
+                    .map(|d| d.theme().id.clone())
+                    .unwrap_or_default();
+                match gang.band {
+                    Band::Looters => {}
+                    Band::Cult => {
+                        cells += 1;
+                        assert!((3..=6).contains(&alive.len()), "{} in a cell", alive.len());
+                        assert!(alive
+                            .iter()
+                            .all(|m| w.actor(*m).kind == ActorKind::TombCultist));
+                        assert!(
+                            ["shrine", "keepers_quarters", "old_diggings"]
+                                .contains(&theme.as_str()),
+                            "a cell in {theme}"
+                        );
+                        assert!(!gang.name.contains('{') && !gang.leader_name.contains('{'));
+                        adepts += gang.adepts.len();
+                        hooded += alive.len();
+                        // Fresh candles burn near where they keep.
+                        assert!(w.structures().any(|(_, s)| {
+                            s.kind == StructureKind::Dressing(crate::entity::Dressing::Candles)
+                                && s.pos.level == gang.home.level
+                                && s.pos.distance(gang.home) <= 3
+                        }));
+                    }
+                    Band::Scavenger => {
+                        alone += 1;
+                        assert_eq!(alive.len(), 1);
+                        assert_eq!(w.actor(gang.leader).kind, ActorKind::Scavenger);
+                        assert!(gang.pouch.is_some());
+                    }
+                }
+            }
+            // One cell to a district, three about a shrine.
+            for (n, d) in w.districts().iter().enumerate() {
+                let here = w
+                    .gangs()
+                    .iter()
+                    .filter(|g| g.band == Band::Cult && w.zone_at(g.home) as usize == n + 1)
+                    .count();
+                assert!(here <= if d.theme().id == "shrine" { 3 } else { 1 });
+            }
+        }
+        assert!(cells > 0 && alone > 0, "{cells} cells, {alone} scavengers");
+        // About one in three knows a rite.
+        assert!(
+            adepts * 5 >= hooded && adepts * 2 <= hooded,
+            "{adepts} of {hooded}"
+        );
     }
 
     #[test]

@@ -235,7 +235,7 @@ impl World {
         self.actors().any(|(id, a)| {
             a.alive
                 && id != crate::actor::ActorId::PLAYER
-                && !matches!(a.kind, ActorKind::RivalLooter | ActorKind::GangLeader)
+                && self.gang_of(id).is_none()
                 && a.pos.level == room.level as usize
                 && room.gap(a.pos) <= reach
         })
@@ -312,7 +312,11 @@ impl World {
                     let Some(kind) = crate::maze::kind_of(&entry.id) else {
                         continue;
                     };
-                    if kind == ActorKind::RivalLooter {
+                    // The living come in bands of their own making.
+                    if matches!(
+                        kind,
+                        ActorKind::RivalLooter | ActorKind::TombCultist | ActorKind::Scavenger
+                    ) {
                         continue;
                     }
                     match table.iter_mut().find(|(k, _)| *k == kind) {
@@ -834,7 +838,7 @@ impl World {
                     && *id != crate::actor::ActorId::PLAYER
                     && a.pos.level == CRYPTS
                     && self.zone_at(a.pos) == zone
-                    && !matches!(a.kind, ActorKind::RivalLooter | ActorKind::GangLeader)
+                    && self.gang_of(*id).is_none()
             })
             .map(|(id, _)| id)
             .collect();
@@ -898,7 +902,7 @@ impl World {
     }
 
     /// Where a mound lies, as the camp would say it.
-    fn mound_place(&self, m: usize) -> String {
+    pub(crate) fn mound_place(&self, m: usize) -> String {
         let pos = self.mounds[m].0;
         let from = self.camp.trailhead.unwrap_or(GridPos::new(SURFACE, 0, 0));
         let (dx, dy) = (pos.x - from.x, pos.y - from.y);

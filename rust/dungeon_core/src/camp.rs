@@ -944,7 +944,7 @@ impl World {
         self.player_mut().health.drained = 0;
     }
 
-    fn lit_carried(&self) -> Vec<ItemId> {
+    pub(crate) fn lit_carried(&self) -> Vec<ItemId> {
         self.carried_items()
             .into_iter()
             .filter(|i| self.item(*i).lit)
@@ -2119,7 +2119,7 @@ impl World {
 }
 
 /// How a mound is said to stand.
-fn rumoured(state: MoundState) -> &'static str {
+pub(crate) fn rumoured(state: MoundState) -> &'static str {
     match state {
         MoundState::Sealed => "still sealed",
         MoundState::Open => "standing open",

@@ -13,6 +13,7 @@ pub mod action;
 pub mod actor;
 pub mod ai;
 pub mod background;
+pub mod band;
 pub mod camp;
 pub mod carry;
 pub mod check;
@@ -69,7 +70,7 @@ pub use entity::{
     Condition, Dressing, EquipSlot, GemKind, Item, ItemCategory, ItemId, ItemKind, ItemLocation,
     Make, Material, OpenState, Quality, Scenery, Structure, StructureId, StructureKind, Stuck,
 };
-pub use faction::{Approach, Gang, Mood, ParleyOffer, ParleyView, Standing};
+pub use faction::{Approach, Band, Gang, Mood, ParleyOffer, ParleyView, Standing};
 pub use field::{FieldParams, MoundInfo};
 pub use fight::{Blow, DeathReport};
 pub use gen::MoundState;

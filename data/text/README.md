@@ -10,6 +10,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `whispers.ron` | What whisperers say: attaching, hints by fact kind, their own name, the player's past deaths, stolen goods, murmurs, high-dread lines, leaving, and false sounds |
 | `parley.ron` | What looter gangs say: the leader's opening by mood, and the answers to talk, payment, haggling, refusal, threats, help and questions. Slots `{gang}`, `{leader}`, `{hurt}`, `{demand}`, `{dir}`, `{what}` |
 | `restock.ron` | What a room that changed behind the looter says when they come back to it, what gangs chalk on a wall, and what the camp says of the days away. Slots `{gang}`, `{leader}`, `{n}`, `{mound}` |
+| `cult.ron` | What tomb cultists say when met: the same lists as `parley.ron` in the cult's voice |
+| `bands.ron` | Cult cell names and titles, rites, trade and standing; the whole of the scavenger. Slots `{leader}`, `{name}`, `{item}`, `{price}`, `{mound}`, `{state}`, `{n}` |
 | `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
 | `creatures.ron` | The 24 creatures of the roster plus the barrow rat: examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |

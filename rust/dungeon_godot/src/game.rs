@@ -1215,6 +1215,94 @@ impl Game {
         found
     }
 
+    /// Sets a cell of the cult ("cult greedy", "cult friendly", "cult
+    /// wary", "cult hostile") or a scavenger ("scavenger") down in view
+    /// of the looter, for the test scripts, and says how the nearest
+    /// band that is not a looter gang stands: what it is, where its
+    /// leader is, mood, standing, how many stand, how many know a rite,
+    /// how many it has raised, its silver, what the cult makes of the
+    /// looter, whether it holds something of theirs, and whether the
+    /// talk is open.
+    #[func]
+    fn band_line(&mut self, what: GString) -> GString {
+        use dungeon_core::{Band, Mood};
+        let what = what.to_string();
+        let here = self.world.player().pos;
+        // "scavenger?" and "cult?" only ask after the nearest of them.
+        let only = match what.as_str() {
+            "scavenger?" => Some(Band::Scavenger),
+            "cult?" => Some(Band::Cult),
+            _ => None,
+        };
+        let what = if only.is_some() { String::new() } else { what };
+        if !what.is_empty() {
+            let spot = (3..=8)
+                .flat_map(|r: i32| {
+                    (-r..=r)
+                        .flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))
+                        .filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r)
+                })
+                .map(|(dx, dy)| here.offset(dx, dy))
+                .find(|p| {
+                    self.world.is_passable(*p)
+                        && self.world.actor_at(*p).is_none()
+                        && self.world.in_plain_view(here, *p)
+                });
+            if let Some(at) = spot {
+                if what == "scavenger" {
+                    self.world.spawn_scavenger(at);
+                } else if let Some(g) = self.world.spawn_cult(at, 4) {
+                    let mood = match what.trim_start_matches("cult ") {
+                        "greedy" => Mood::Greedy,
+                        "friendly" => Mood::Friendly,
+                        "hostile" => Mood::Hostile,
+                        _ => Mood::Wary,
+                    };
+                    self.world.set_gang_mood(g, mood);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        // The band just set down, or else the nearest.
+        let newest = (!what.is_empty()).then(|| self.world.gangs().len() - 1);
+        let nearest = self
+            .world
+            .gangs()
+            .iter()
+            .enumerate()
+            .filter(|(g, gang)| {
+                gang.band != Band::Looters
+                    && !self.world.gang_alive(*g).is_empty()
+                    && self.world.actor(gang.leader).pos.level == here.level
+                    && newest.is_none_or(|n| n == *g)
+                    && only.is_none_or(|b| b == gang.band)
+            })
+            .min_by_key(|(_, gang)| self.world.actor(gang.leader).pos.distance(here));
+        let line = match nearest {
+            None => format!("band none cult {}", self.world.cult_standing()),
+            Some((g, gang)) => {
+                let lead = self.world.actor(gang.leader).pos;
+                format!(
+                    "band {:?} at {},{} mood {} standing {:?} alive {} adepts {} raised {} coin {} cult {} holds {} talk {}",
+                    gang.band,
+                    lead.x,
+                    lead.y,
+                    gang.mood.map_or("unknown", |m| m.name()),
+                    gang.standing,
+                    self.world.gang_alive(g).len(),
+                    gang.adepts.len(),
+                    gang.raised,
+                    gang.haul,
+                    self.world.cult_standing(),
+                    gang.stolen.is_some(),
+                    self.parleying()
+                )
+            }
+        };
+        GString::from(line.as_str())
+    }
+
     /// Restocking, for the test scripts. With "post" the looter is set
     /// beside the signpost of the camp or of the field, whichever they
     /// are at. With "fill" every room counts as walked and the field is
