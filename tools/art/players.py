@@ -38,8 +38,8 @@ DYES = {
 
 
 class Figure:
-    def __init__(self, name):
-        self.dye = str.maketrans(DYES.get(name, {}))
+    def __init__(self, name, dyes=DYES):
+        self.dye = str.maketrans(dyes.get(name, {}))
         self.rows = [["."] * 64 for _ in range(64)]
 
     def stamp(self, x, y, art):

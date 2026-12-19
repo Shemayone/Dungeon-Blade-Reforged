@@ -1,6 +1,6 @@
 """Creature and character strips.
 
-Every creature is a 32x32 strip of four frames, facing right:
+Each strip has four square frames, facing right:
 
     0  idle
     1  idle, second beat (breathing, flicker, twitch)
@@ -13,7 +13,7 @@ and the dead frame lays the body on its side and darkens it.
 Mirror the strip horizontally for a creature facing left.
 
 Entries are dicts with "idle" (required) and optional "idle2", "attack",
-"dead" texts, and an optional "size" (default 32; bosses are 64).
+"dead" texts or assembled sprites. Frame size defaults to 32.
 """
 
 from __future__ import annotations
@@ -63,11 +63,17 @@ def fallen(base: Sprite) -> Sprite:
 
 def frames_for(entry: dict) -> list[Sprite]:
     size = entry.get("size", 32)
-    idle = fit(Sprite.parse(entry["idle"]), size, size, "bottom")
+
+    def frame(key):
+        art = entry[key]
+        sprite = art if isinstance(art, Sprite) else Sprite.parse(art)
+        return fit(sprite, size, size, "bottom")
+
+    idle = frame("idle")
     out = [idle]
     for key, derive in (("idle2", breathe), ("attack", lunge), ("dead", fallen)):
         if key in entry:
-            out.append(fit(Sprite.parse(entry[key]), size, size, "bottom"))
+            out.append(frame(key))
         else:
             out.append(derive(idle))
     return out
