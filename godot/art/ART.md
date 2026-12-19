@@ -1,8 +1,8 @@
 # Art manifest
 
 Every sprite here is original. The `spr_*` and `UI_*` files at the top level
-are Petr's sprites from the GameMaker project. Apart from the painted
-portraits, the subfolders are built from the sources in `tools/art/`. Run
+are Petr's sprites from the GameMaker project. The subfolders are built
+from the sources in `tools/art/`. Run
 
 ```sh
 python3 tools/art/build.py
@@ -12,11 +12,13 @@ The build is deterministic, so a rebuild that changes nothing leaves git
 clean. All strips are laid out left to right, one frame after another,
 like the GameMaker exports. Use nearest filtering (the project default).
 
-The paintings of the vault and the moor, the title lettering in
-`../front/` and the nine portraits in `player/` were made with OpenAI
-image generation. These files are checked in separately from the pixel
-art generator. The interface headings use [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel)
-under the [SIL Open Font License](../front/OFL.txt).
+The vault, moor and title lettering in `../front/` were made with OpenAI
+image generation and reduced to a limited colour palette for the opening screens.
+The 1280×720 layout shows the vault and lettering at 3× and the moor at
+2×. The interface uses [Jacquard 24](https://github.com/google/fonts/tree/main/ofl/jacquard24)
+for headings and [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jersey10)
+for smaller text. Both are distributed under the SIL Open Font License
+([Jacquard](../front/Jacquard24-OFL.txt), [Jersey](../front/Jersey10-OFL.txt)).
 
 ## Conventions
 
@@ -209,15 +211,16 @@ mage, sorcerer, gravedigger. The blank slate uses `wanderer`.
 | `player/<slug>_d.png` | 6 idle frames, 64×64 each, facing right |
 | `player/<slug>_a.png` | the same 6 frames mirrored individually, facing left |
 | `player/<slug>_act.png` | 2 frames, 64×64 each, strike then fallen, facing right |
-| `player/<slug>_portrait.png` | 176×176 painting for the character creation screen |
+| `player/<slug>_portrait.png` | 48×48 pixel portrait for the character creation screen |
 
 The preview plays the same idle strip as the world. The figure breathes
 in on frames 2 and 3. The mage's and sorcerer's flames flicker on odd
-frames. To rebuild just the 27 strips from the pixel patterns and palettes
-in `tools/art/players.py`, run
+frames. Each portrait is assembled pixel by pixel from a face, hair,
+headgear and clothing. Rebuild the 27 strips and nine portraits with
 
 ```sh
 ONLY=players python3 tools/art/build.py --extra
+ONLY=portraits python3 tools/art/build.py --extra
 ```
 
 ## Petr's barrow chambers: `chambers/`
@@ -254,6 +257,11 @@ The sheets hold no coffin art; coffins and sarcophagi stay those in
 `structures/`.
 
 ## Interface: `ui/`
+
+`ui/dialog.png` is a nine-patch with fixed 24-pixel corners and tiled
+rails. The menus, map, inventory and dialogue windows all use the same
+frame from [retro.tres](../front/retro.tres). The main menu's sword
+cursor is `ui/pointer.png`. Both come from `tools/art/ui_art.py`.
 
 `ui/slots.png`: equipment slot frames in the `EquipSlot` order with every
 label, in the original frame and lettering: 0 blank, 1 main hand, 2 head,

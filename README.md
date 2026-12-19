@@ -348,7 +348,7 @@ Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.
 - The world keeps where each was cut (`picture.rs`). The front end lays the picture over the tiles a cell at a time, only on tiles the looter has seen, and only where the tile is still what the picture shows: an opened doorway or a stair is drawn as itself.
-- Each background has a painted portrait and a 64×64 looter in `godot/art/player`, with six idle frames each way, a strike and a fallen pose. A blank slate starts as a hooded wanderer.
+- Each background has a 48×48 pixel portrait and a 64×64 looter in `godot/art/player`, with six idle frames each way, a strike and a fallen pose. A blank slate starts as a hooded wanderer.
 - Goods of copper, bronze, silver and gold are drawn in their metal where the art set has that picture (`items/<kind>_<metal>.png`).
 - Saves are version 17.
 
