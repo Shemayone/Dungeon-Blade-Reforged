@@ -984,7 +984,7 @@ func _run_gang() -> void:
 	if not game.say_to_gang("Refuse"):
 		# The first gang is still the nearer: speak to whoever asks.
 		print("no refusal to make: ", game.gang_line(""))
-	await _keys(KEY_KP_5, 3)
+	await _key(KEY_KP_5)
 	await _shot("154_steel")
 	print("fought: ", game.gang_line(""), " | ", game.state_line())
 	var foes := false
@@ -992,7 +992,20 @@ func _run_gang() -> void:
 		foes = foes or game.gang_line("").contains(word)
 	if not foes and game.state_line().contains("playing true"):
 		return _fail("a toll refused is settled with steel")
-	get_tree().quit(0)
+	# Quarter asked and given: the purse and the finds for a whole skin.
+	if game.gang_line("").contains("standing Foes"):
+		await _key(KEY_Y)
+		print("yielded: ", game.gang_line(""), " | ", game.silver_line())
+		if not game.gang_line("").contains("standing Truce"):
+			return _fail("looters take a surrender")
+		if not game.silver_line().begins_with("purse 0 "):
+			return _fail("a looter who yields keeps no coin")
+		var wounds: String = game.state_line()
+		await _keys(KEY_KP_5, 4)
+		if game.gang_line("").contains("standing Foes"):
+			return _fail("a surrender taken is kept")
+		await _shot("155_yielded")
+	get_tree().quit(1 if failed else 0)
 
 func _gang_number(word: String) -> int:
 	var line: String = game.gang_line("")
