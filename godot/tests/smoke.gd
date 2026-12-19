@@ -12,11 +12,32 @@ extends Node
 ## thief through the first barrow's grave goods: a necklace off a statue,
 ## an urn smashed. `--scenario=traps` walks a thief into the third barrow,
 ## where there is a pit in the floor.
+## `--scenario=save` starts a thief, walks a little and quits; run
+## `--scenario=continue` after it, with the same `--save=<folder>`, to take
+## the same thief up again from the main menu.
+## `--scenario=camp` is the whole loop: a thief wakes in camp, buys a
+## pickaxe from the smith, takes the trail to the barrows, picks up a
+## sword, comes home, sells it to the fence and spends an evening at the
+## alehouse. Run `--scenario=continue` after it to wake there again.
+## `--scenario=field` plays on the generated field: out of camp by the
+## trail, across the grass to the nearest plundered barrow, down into its
+## crypt with a torch, and up again to look at a sealed one.
+## `--scenario=map` goes down into the maze, chalks a mark, opens the map,
+## writes a note on it and walks back to the stair on one order.
+## `--scenario=roster` goes down into the maze and looks up what waits
+## there: mold on goods and a flame held to it, a niche with something in
+## it, the bog-dead under the water, a spider over a door, ghouls, beetles.
+## `--scenario=dread` looks up the guarding dead of the third depth, lifts
+## a mask from a dead face, and lets the looter's nerve break.
+## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
+## goes down it and walks through the district below and into the next.
+## The barrow scripts start in the field; `save` and `camp` start in camp.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
 var scenario := "expedition"
 var game: Node
+var seen_making := false
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -25,8 +46,61 @@ func _ready() -> void:
 		elif not arg.begins_with("--"):
 			out_dir = arg
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	# Every script but "continue" starts from nothing saved.
+	if scenario != "continue":
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--save="):
+				var dir := arg.trim_prefix("--save=")
+				for file in ["world.sav", "bones.sav", "session.replay"]:
+					if FileAccess.file_exists(dir.path_join(file)):
+						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired"]:
+		game.start_in_the_field()
+	if scenario == "camp":
+		game.use_practice_field()
+		await _run_camp()
+		return
+	if scenario == "field":
+		await _run_field()
+		return
+	if scenario == "maze":
+		await _run_maze()
+		return
+	if scenario == "map":
+		await _run_map()
+		return
+	if scenario == "roster":
+		await _run_roster()
+		return
+	if scenario == "dread":
+		await _run_dread()
+		return
+	if scenario == "haunt":
+		await _run_haunt()
+		return
+	if scenario == "gang":
+		await _run_gang()
+		return
+	if scenario == "restock":
+		await _run_restock()
+		return
+	if scenario == "bands":
+		await _run_bands()
+		return
+	if scenario == "hired":
+		await _run_hired()
+		return
+	if scenario == "save":
+		await _run_save()
+		get_tree().quit(0)
+		return
+	if scenario == "continue":
+		await _run_continue()
+		return
+	# The main menu: with nothing saved, Enter begins a new looter.
+	await _key(KEY_ENTER)
 	if scenario == "death":
 		await _run_death()
 	elif scenario == "quiet":
@@ -53,6 +127,15 @@ func _key(code: Key, shift := false) -> void:
 		Input.parse_input_event(ev)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# A new looter's field is made on another thread: wait on the trail
+	# with them, and take a picture of the wait the first time.
+	if game.is_making():
+		if not seen_making:
+			seen_making = true
+			await _snap("000_on_the_trail")
+		while game.is_making():
+			await get_tree().process_frame
+		await get_tree().process_frame
 
 func _keys(code: Key, times: int) -> void:
 	for i in times:
@@ -239,3 +322,833 @@ func _run_traps() -> void:
 	await _shot("72_the_pit")
 	await _key(KEY_I)
 	await _shot("73_belt_and_pack")
+
+func _run_save() -> void:
+	await _shot("s1_menu_empty")
+	await _key(KEY_ENTER)
+	# The thief is first on the list.
+	await _key(KEY_ENTER)
+	await _keys(KEY_RIGHT, 6)
+	await _keys(KEY_DOWN, 3)
+	await _shot("s2_walked")
+	var f := FileAccess.open(out_dir.path_join("save_state.txt"), FileAccess.WRITE)
+	f.store_string(game.state_line())
+	f.close()
+	print("state ", game.state_line())
+
+func _run_continue() -> void:
+	await _shot("c1_menu_continue")
+	await _key(KEY_ENTER)
+	await _shot("c2_continued")
+	var want := FileAccess.get_file_as_string(out_dir.path_join("save_state.txt"))
+	var got: String = game.state_line()
+	print("state ", got)
+	if want == "" or got != want:
+		push_error("continued as '%s', wanted '%s'" % [got, want])
+		get_tree().quit(1)
+		return
+	# Out to the menu and back: Escape saves, Continue loads.
+	await _keys(KEY_RIGHT, 2)
+	var moved: String = game.state_line()
+	await _key(KEY_ESCAPE)
+	await _shot("c3_menu_again")
+	await _key(KEY_ENTER)
+	if game.state_line() != moved:
+		push_error("after the menu: '%s', wanted '%s'" % [game.state_line(), moved])
+		get_tree().quit(1)
+		return
+	get_tree().quit(0)
+
+func _silver(what: String) -> int:
+	# One number out of the game's silver line, such as "purse".
+	var words: PackedStringArray = game.silver_line().split(" ")
+	return int(words[words.find(what) + 1])
+
+func _fail(why: String) -> void:
+	push_error(why + ": " + game.silver_line() + " / " + game.state_line())
+	get_tree().quit(1)
+
+func _run_camp() -> void:
+	await _key(KEY_ENTER)
+	# The thief is first on the list, and wakes by their tent.
+	await _key(KEY_ENTER)
+	await _shot("80_camp_at_dawn")
+	if _silver("purse") != 300 or not game.silver_line().contains("camp true"):
+		return _fail("a thief wakes in camp with 30 silver")
+	# Up the middle path and along to the smithy.
+	await _keys(KEY_RIGHT, 4)
+	await _keys(KEY_UP, 11)
+	await _shot("81_camp_middle")
+	await _keys(KEY_RIGHT, 13)
+	# Walking into the smith is talking to him.
+	await _key(KEY_UP)
+	await _shot("82_smith_list")
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the smith's list is open")
+	# The pickaxe is the twelfth thing he sells.
+	await _keys(KEY_DOWN, 11)
+	await _shot("83_pickaxe_chosen")
+	await _key(KEY_ENTER)
+	await _shot("84_pickaxe_bought")
+	var after_smith := _silver("purse")
+	if after_smith >= 300 or after_smith < 20:
+		return _fail("the pickaxe was paid for")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_I)
+	await _shot("85_pickaxe_in_the_pack")
+	await _key(KEY_I)
+	# Back down to the gate and out by the signpost.
+	await _keys(KEY_LEFT, 13)
+	await _keys(KEY_DOWN, 12)
+	await _key(KEY_RIGHT)
+	await _key(KEY_X)
+	await _shot("86_the_field")
+	if not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	# A sword lies in the grass two steps off.
+	await _key(KEY_KP_3)
+	await _key(KEY_RIGHT)
+	await _key(KEY_COMMA)
+	await _shot("87_sword_taken")
+	# Home again.
+	await _key(KEY_LEFT)
+	# The signpost and the old chest are both in reach: the post is first.
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _shot("88_home")
+	if not game.silver_line().contains("visit 2 camp true"):
+		return _fail("the trail leads home, a second visit")
+	# The fence's wagon is across the camp from the gate.
+	await _keys(KEY_UP, 7)
+	await _keys(KEY_RIGHT, 12)
+	await _keys(KEY_DOWN, 2)
+	await _shot("89_fence_list")
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the fence's list is open")
+	# What he will buy comes after what he offers. Up from the top comes
+	# round to the last row, and the sword is four above that.
+	await _keys(KEY_UP, 5)
+	await _shot("90_sword_chosen")
+	await _key(KEY_ENTER)
+	await _shot("91_sword_sold")
+	if _silver("purse") < after_smith + 300:
+		return _fail("the fence paid for the sword")
+	# Across the camp to the alehouse, by the paths.
+	await _key(KEY_ESCAPE)
+	await _key(KEY_UP)
+	await _keys(KEY_LEFT, 19)
+	await _keys(KEY_UP, 4)
+	await _keys(KEY_LEFT, 5)
+	await _keys(KEY_UP, 2)
+	await _shot("92_alehouse_list")
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the keeper's list is open")
+	# An evening of drink and dice, the cheapest there is.
+	await _keys(KEY_DOWN, 3)
+	await _key(KEY_ENTER)
+	await _shot("93_drink_and_dice")
+	if _silver("purse") == 410:
+		return _fail("the evening was paid for")
+	var f := FileAccess.open(out_dir.path_join("save_state.txt"), FileAccess.WRITE)
+	f.store_string(game.state_line())
+	f.close()
+	print("silver ", game.silver_line())
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+func _type(text: String) -> void:
+	# Letters as a keyboard sends them: a key with its character.
+	for i in text.length():
+		var ev := InputEventKey.new()
+		ev.unicode = text.unicode_at(i)
+		ev.keycode = KEY_SPACE if text[i] == " " else (text.to_upper().unicode_at(i) as Key)
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+func _place() -> Vector2i:
+	# Where the looter stands, from "... at level,x,y playing ...".
+	var at: String = game.state_line().get_slice(" at ", 1).get_slice(" ", 0)
+	return Vector2i(int(at.get_slice(",", 1)), int(at.get_slice(",", 2)))
+
+func _run_map() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	await _key(KEY_KP_5)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	var own: String = game.district_line(0)
+	var middle := Vector2i(int(own.get_slice(" ", 0)), int(own.get_slice(" ", 1)))
+	await _walk_to(middle, 3)
+	var near := _place()
+	var steps := await _walk_to(middle, 90)
+	print("walked ", steps, " ", game.state_line())
+	if _place() == near:
+		return _fail("the looter walks into the district")
+	# A mark on the stone, with a word.
+	if not game.hand_chalk():
+		return _fail("there is room in the pack for chalk")
+	await _key(KEY_K)
+	await _type("back")
+	await _shot("120_chalking")
+	await _key(KEY_ENTER)
+	if not game.map_line().contains("marks 1"):
+		return _fail("chalk leaves a mark: " + game.map_line())
+	await _key(KEY_KP_6)
+	await _shot("121_chalk_mark")
+	await _key(KEY_KP_4)
+	# The ground is kept drawn in chunks, and only those near the view.
+	var kept := int(game.map_line().get_slice("chunks ", 1))
+	print("chunks kept ", kept)
+	if kept < 1 or kept > 80:
+		return _fail("the ground is drawn in chunks near the view: " + str(kept))
+	# The map: the whole field, then closer.
+	await _key(KEY_M)
+	if not game.map_line().begins_with("open"):
+		return _fail("M opens the map: " + game.map_line())
+	await _shot("122_map_whole")
+	await _key(KEY_EQUAL)
+	await _key(KEY_EQUAL)
+	await _shot("123_map_close")
+	game.map_point(near.x, near.y)
+	var line: String = game.map_line()
+	print("map ", line)
+	if int(line.get_slice("route ", 1)) < 3:
+		return _fail("the map shows the way back: " + line)
+	await _key(KEY_N)
+	await _type("stair up")
+	await _key(KEY_ENTER)
+	if not game.map_line().contains("marks 2"):
+		return _fail("a note is written on the map: " + game.map_line())
+	await _shot("124_map_note")
+	# One order, and the looter walks it.
+	await _key(KEY_ENTER)
+	if game.map_line().begins_with("open"):
+		return _fail("setting out rolls the map up")
+	var frames := 0
+	while frames < 600 and not game.map_line().contains("walking 0"):
+		frames += 1
+		await get_tree().process_frame
+	print("walked back in ", frames, " frames: ", game.state_line())
+	if _place() != near:
+		return _fail("the looter walks back by the way they know")
+	await _shot("125_walked_back")
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+func _walk_to(cell: Vector2i, most: int) -> int:
+	# Step by step toward a cell, around what stands in the way.
+	var steps := 0
+	while steps < most and game.walk_toward(cell.x, cell.y):
+		steps += 1
+		await get_tree().process_frame
+	return steps
+
+func _run_field() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	# Out by the gate and the signpost.
+	await _keys(KEY_RIGHT, 4)
+	await _keys(KEY_UP, 11)
+	await _keys(KEY_DOWN, 12)
+	await _key(KEY_RIGHT)
+	await _key(KEY_X)
+	await _shot("100_trailhead")
+	if not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	var field: String = game.field_line()
+	print("field ", field)
+	if not field.contains("level 360x240"):
+		return _fail("the field is 360 by 240: " + field)
+	if int(field.get_slice("mounds ", 1)) < 80:
+		return _fail("the field has its mounds: " + field)
+	# A barrow that others have been into stands open.
+	var open_mound: Vector2i = game.mound_near("plundered")
+	if open_mound.x < 0:
+		return _fail("there is a plundered mound")
+	var steps := await _walk_to(open_mound + Vector2i(0, 2), 400)
+	print("walked ", steps, " to ", open_mound, " ", game.state_line())
+	await _shot("101_plundered_barrow")
+	await _walk_to(open_mound, 6)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mouth leads down")
+	await _key(KEY_L)
+	await _shot("102_crypt_by_torchlight")
+	# A look round what the others left.
+	await _key(KEY_E)
+	for dir in [KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_UP]:
+		await _keys(dir, 3)
+	await _shot("103_deeper_in")
+	await _key(KEY_C)
+	await _shot("104_sheet")
+	await _key(KEY_C)
+	# Up again and over to one that is still shut.
+	var here: Array = game.state_line().get_slice(" at ", 1).get_slice(" ", 0).split(",")
+	await _walk_to(open_mound, 60)
+	if not game.state_line().contains(" at 0,"):
+		print("did not find the way up from ", here, ": ", game.state_line())
+	else:
+		var sealed: Vector2i = game.mound_near("sealed")
+		steps = await _walk_to(sealed + Vector2i(0, 2), 400)
+		print("walked ", steps, " to ", sealed)
+		await _shot("105_sealed_barrow")
+		var cairn: Vector2i = game.mound_near("buried")
+		await _walk_to(cairn + Vector2i(0, 2), 400)
+		await _shot("106_buried_barrow")
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+func _run_maze() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _shot("110_by_the_stair")
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	await _key(KEY_KP_5)
+	var own: String = game.district_line(0)
+	print("district ", own)
+	if own == "no district":
+		return _fail("the landing lies in a district")
+	await _shot("111_landing")
+	# Toward the middle of the district, by its corridors.
+	var middle := Vector2i(int(own.get_slice(" ", 0)), int(own.get_slice(" ", 1)))
+	var steps := await _walk_to(middle, 60)
+	print("walked ", steps, " ", game.state_line())
+	await _shot("112_corridors")
+	steps += await _walk_to(middle, 80)
+	await _shot("113_middle")
+	# And on into the district next door.
+	var next: String = game.district_line(1)
+	print("next ", next)
+	if next != "no district" and game.state_line().contains("playing true"):
+		var there := Vector2i(int(next.get_slice(" ", 0)), int(next.get_slice(" ", 1)))
+		steps = await _walk_to(there, 220)
+		print("walked ", steps, " ", game.state_line(), " | ", game.district_line(0))
+		await _shot("114_next_district")
+	# What stands between the districts, and the hole in the moor.
+	var seen := 0
+	for kind in ["door", "bricked_wall", "rubble", "portcullis", "flooded_stretch", "archway"]:
+		var gate: Vector2i = game.stand_by_gate(kind)
+		if gate.x < 0:
+			continue
+		seen += 1
+		await _key(KEY_KP_5)
+		await _shot("115_gate_" + kind)
+	if seen < 2:
+		return _fail("districts are joined by gates of more than one kind")
+	var pit: Vector2i = game.stand_by_gate("pit")
+	if pit.x < 0:
+		return _fail("the moor has fallen in somewhere over the maze")
+	await _key(KEY_KP_5)
+	await _shot("116_pit")
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+
+func _run_roster() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	# Mold on grave goods, and a flame held to it.
+	var mold: Vector2i = game.stand_by_haunt("mold")
+	if mold.x < 0:
+		return _fail("the maze has grave mold on some of its goods")
+	await _key(KEY_KP_5)
+	await _shot("120_mold")
+	var before: String = game.state_line()
+	if not game.has_light():
+		# A mourning shade near enough puts the torch out.
+		print("the torch is out: the mold is left alone")
+	elif not game.do_in_reach("Burn the mold"):
+		return _fail("a lit torch can be held to the mold")
+	else:
+		await _key(KEY_KP_5)
+		await _shot("121_mold_burnt")
+		if game.do_in_reach("Burn the mold"):
+			return _fail("the mold is gone once it is burnt")
+		print("burnt ", before, " | ", game.state_line())
+	# Each kind in its place.
+	var seen := 0
+	for what in ["grave_beetle", "ghoul", "crypt_spider", "bog_dead", "niche_lurker"]:
+		if not game.state_line().contains("playing true"):
+			break
+		var at: Vector2i = game.stand_by_haunt(what)
+		if at.x < 0:
+			print("no ", what)
+			continue
+		seen += 1
+		if what == "niche_lurker":
+			print("looked over the niche: ", game.do_in_reach("Look over"))
+		await _keys(KEY_KP_5, 3)
+		await _shot("122_" + what)
+		print(what, " at ", at, " | ", game.state_line(), " | ", game.ailments_line())
+	if seen < 4:
+		return _fail("the maze holds most of the tier 1 and 2 roster")
+	get_tree().quit(0)
+
+
+func _restock_number(line: String, word: String) -> int:
+	return int(line.get_slice(word + " ", 1).get_slice(" ", 0))
+
+func _run_restock() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	var line: String = game.restock_line("")
+	print("in camp: ", line)
+	if not line.begins_with("restocks 0 gangs 0 of 0"):
+		return _fail("nothing has restocked before the first expedition")
+	# Out to the barrows, and down into one that stands open.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	var open_mound: Vector2i = game.mound_near("plundered")
+	await _walk_to(open_mound + Vector2i(0, 2), 400)
+	await _walk_to(open_mound, 6)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mouth leads down")
+	await _key(KEY_L)
+	await _keys(KEY_KP_5, 2)
+	var before := _restock_number(game.restock_line(""), "plundered")
+	# Home: the field has its own days while the looter has theirs.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+		return _fail("the trail leads home")
+	line = game.restock_line("")
+	print("home: ", line)
+	print("log: ", game.log_markup())
+	await _shot("160_word_at_the_fire")
+	if not line.begins_with("restocks 1 "):
+		return _fail("coming into camp restocks the field")
+	var gangs := _restock_number(line, "gangs")
+	if gangs < 2 or gangs > 4:
+		return _fail("two to four gangs work the field")
+	var opened := _restock_number(line, "opened")
+	if opened < 1 or _restock_number(line, "plundered") != before + opened:
+		return _fail("each gang opens mounds while the looter is away")
+	if _restock_number(line, "haul") <= 0 or _restock_number(line, "marks") < opened:
+		return _fail("a gang takes what it finds and leaves its mark")
+	# Out again, to a mound one of them opened.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail"):
+		return _fail("the trail leads out again")
+	var robbed: Vector2i = game.robbed_mound()
+	if robbed.x < 0:
+		return _fail("a mound has a gang's mark on it")
+	var steps := await _walk_to(robbed + Vector2i(0, 2), 900)
+	print("walked ", steps, " to ", robbed, " ", game.state_line())
+	await _shot("161_opened_by_others")
+	await _walk_to(robbed, 8)
+	print("at the mouth: ", game.state_line(), " | ", game.log_markup().get_slice("\n", 0))
+	await _shot("162_their_mark")
+	if not game.state_line().contains(" at 1,"):
+		return _fail("a mound a gang opened stands open")
+	await _key(KEY_L)
+	await _key(KEY_E)
+	await _shot("163_stripped_crypt")
+	# Every room walked and left: the table at its full width.
+	var standing := _restock_number(game.restock_line(""), "standing")
+	line = game.restock_line("fill")
+	print("filled: ", line)
+	var tally := line.get_slice(" | ", 1)
+	if _restock_number(tally, "rolled") < 100:
+		return _fail("every cleared room rolls")
+	for word in ["stayed", "occupied", "carried", "rivals", "changed"]:
+		if _restock_number(tally, word) < 1:
+			return _fail("the restock table has a row for " + word)
+	for word in ["occupied", "carried", "rivals", "changed"]:
+		if _restock_number(tally, word) >= _restock_number(tally, "stayed"):
+			return _fail("more rooms stay as they were left than go any one other way")
+	if _restock_number(line, "standing") <= standing:
+		return _fail("new occupants move in")
+	await _shot("164_restocked")
+	get_tree().quit(0)
+
+func _band_number(line: String, word: String) -> int:
+	return int(line.get_slice(" " + word + " ", 1).get_slice(" ", 0))
+
+func _run_bands() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	# A cell of the cult that takes the looter for a friend: it trades.
+	var line: String = game.band_line("cult friendly")
+	print("set down: ", line)
+	if not line.begins_with("band Cult") or _band_number(line, "alive") != 4:
+		return _fail("a cell of the cult can be set down")
+	await _key(KEY_KP_5)
+	line = game.band_line("")
+	print("hailed: ", line)
+	if not line.contains("standing Friends") or not line.ends_with("talk true"):
+		return _fail("a cell that knows the looter for a friend opens with trade")
+	await _shot("170_the_cell")
+	var purse: String = game.silver_line()
+	var coin := _band_number(line, "coin")
+	# A healing draught is beyond a new looter's purse. A torch is not.
+	if not game.say_to_gang("Buy a torch"):
+		return _fail("a cell sells a torch")
+	line = game.band_line("")
+	print("bought: ", line, " | ", purse, " | ", game.silver_line())
+	if game.silver_line() == purse or _band_number(line, "coin") <= coin:
+		return _fail("the torch is paid for")
+	await _shot("171_bought")
+	game.say_to_gang("Go your way")
+	# A second cell wants an offering, and the cult remembers it given.
+	line = game.band_line("cult greedy")
+	await _key(KEY_KP_5)
+	line = game.band_line("")
+	print("asked: ", line)
+	await _shot("172_the_bowl")
+	if game.say_to_gang("Make the offering"):
+		line = game.band_line("")
+		print("given: ", line)
+		if _band_number(line, "cult") != 1:
+			return _fail("an offering made is remembered by the cult")
+		game.say_to_gang("Go your way")
+	else:
+		# The first cell is the nearer and has the looter's ear.
+		print("no offering to make: ", line)
+	# A scavenger, spoken to before it can creep up, gives up at once.
+	line = game.band_line("scavenger")
+	print("set down: ", line)
+	if not line.begins_with("band Scavenger"):
+		return _fail("a scavenger can be set down")
+	var at := Vector2i(int(line.get_slice(" at ", 1).get_slice(",", 0)), int(line.get_slice(",", 1).get_slice(" ", 0)))
+	for i in 12:
+		line = game.band_line("scavenger?")
+		if not line.contains("standing Unmet"):
+			break
+		at = Vector2i(int(line.get_slice(" at ", 1).get_slice(",", 0)), int(line.get_slice(",", 1).get_slice(" ", 0)))
+		game.walk_toward(at.x, at.y)
+		await get_tree().process_frame
+	line = game.band_line("scavenger?")
+	print("met: ", line)
+	await _shot("173_scavenger")
+	if line.contains("standing Truce"):
+		purse = game.silver_line()
+		if line.contains("holds true") and not game.say_to_gang("Take back"):
+			return _fail("what a scavenger took can be had back")
+		if not game.say_to_gang("Ask what they have seen"):
+			return _fail("a scavenger sells what it has seen")
+		print("told: ", purse, " | ", game.silver_line())
+		if game.silver_line() == purse:
+			return _fail("the rumour is paid for")
+		await _shot("174_rumour")
+		if not game.say_to_gang("Let them go"):
+			return _fail("a scavenger can be let go")
+		line = game.band_line("scavenger?")
+		print("let go: ", line)
+		if not line.contains("standing Routed") and not line.begins_with("band none"):
+			return _fail("a scavenger let go is gone")
+	elif line.contains("standing Routed") or line.begins_with("band none"):
+		print("it got to the pack first and ran")
+	else:
+		return _fail("a scavenger steals and runs, or is caught and gives up: " + line)
+	get_tree().quit(0)
+
+func _run_gang() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	print("field: ", game.gang_line(""))
+	# A gang that wants a toll: haggled down, then paid.
+	print("set down: ", game.gang_line("greedy"))
+	await _key(KEY_KP_5)
+	var line: String = game.gang_line("")
+	print("hailed: ", line)
+	if not line.contains("standing Parley") or not line.ends_with("talk true"):
+		return _fail("a gang that sees the looter hails them and waits")
+	await _shot("150_toll")
+	var purse: String = game.silver_line()
+	if not game.say_to_gang("Haggle"):
+		return _fail("a toll can be haggled over")
+	await _shot("151_haggled")
+	if not game.say_to_gang("Pay the toll"):
+		return _fail("a toll can be paid")
+	line = game.gang_line("")
+	print("paid: ", line, " | ", purse, " | ", game.silver_line())
+	if not line.contains("standing Truce") or not line.contains("repute 1"):
+		return _fail("a toll paid buys a truce and a name for keeping bargains")
+	if game.silver_line() == purse:
+		return _fail("the toll comes out of the purse")
+	if not game.say_to_gang("Ask what"):
+		return _fail("a gang at truce says where it is bound")
+	await _shot("152_truce")
+	game.say_to_gang("Go your way")
+	# Followed: left alone, they go about their tomb.
+	var before := _gang_number("tomb")
+	if before > 0:
+		game.gang_line("aside")
+		var near := _gang_number("away")
+		for i in 12:
+			await _key(KEY_KP_5)
+		var after := _gang_number("tomb")
+		var far := _gang_number("away")
+		print("followed: tomb ", before, " to ", after, ", away ", near, " to ", far, " | ", game.gang_line(""))
+		if after >= before and far < near + 3:
+			return _fail("a gang left alone makes for its tomb")
+		await _shot("153_followed")
+	else:
+		print("this gang has no tomb in reach")
+	# Fought: walking into one at truce is talk; a refusal is steel.
+	print("set down: ", game.gang_line("greedy"))
+	await _key(KEY_KP_5)
+	if not game.say_to_gang("Refuse"):
+		# The first gang is still the nearer: speak to whoever asks.
+		print("no refusal to make: ", game.gang_line(""))
+	await _keys(KEY_KP_5, 3)
+	await _shot("154_steel")
+	print("fought: ", game.gang_line(""), " | ", game.state_line())
+	var foes := false
+	for word in ["standing Foes", "standing Routed"]:
+		foes = foes or game.gang_line("").contains(word)
+	if not foes and game.state_line().contains("playing true"):
+		return _fail("a toll refused is settled with steel")
+	get_tree().quit(0)
+
+func _gang_number(word: String) -> int:
+	var line: String = game.gang_line("")
+	var words := line.split(" ")
+	return int(words[words.find(word) + 1])
+
+func _run_haunt() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	if game.whisperer_line("") != "none zone %s " % _zone():
+		return _fail("nothing follows a looter who has taken nothing")
+	# A piece that is wanted back: carried off, it brings its owner.
+	game.whisperer_line("piece")
+	await _key(KEY_COMMA)
+	var line: String = game.whisperer_line("")
+	print("followed: ", line)
+	if line.begins_with("none"):
+		return _fail("a wanted piece carried off brings a whisperer")
+	if not line.contains("seen true"):
+		return _fail("the whisperer can be seen")
+	if game.has_light() and line.contains(" away 1 "):
+		return _fail("with a light burning it keeps to the edge of it")
+	await _shot("140_whisperer")
+	# It follows out of the district, and tells of the next one.
+	var first := _zone()
+	for what in ["mold", "bone_walker", "rat_pack", "shambler", "ghoul", "grave_beetle"]:
+		game.dread_line(0)
+		if game.stand_by_haunt(what).x < 0:
+			continue
+		if _zone() != first and _zone() != "0":
+			break
+	print("district ", first, " to ", _zone(), " | ", game.state_line())
+	if _zone() == first:
+		return _fail("the maze has more than one district to walk into")
+	await _key(KEY_KP_5)
+	line = game.whisperer_line("")
+	if line.begins_with("none"):
+		return _fail("it follows the piece out of the district")
+	var told := false
+	for i in 80:
+		game.dread_line(0)
+		if game.whisperer_line("speak").ends_with(" true"):
+			told = true
+			break
+	if not told:
+		return _fail("sooner or later it says something true of the place")
+	if not game.log_markup().contains("[color=#8fd6c4]"):
+		return _fail("what it says is in the whisper colour")
+	print("log: ", game.log_markup())
+	await _shot("141_whisper_in_the_log")
+	# Laid back where it was given, the piece takes its owner with it.
+	if game.state_line().contains("playing true"):
+		line = game.whisperer_line("back")
+		print("laid back: ", line)
+		if not line.begins_with("none"):
+			return _fail("it goes when the piece is laid back in its tomb")
+		await _shot("142_laid_back")
+	get_tree().quit(0)
+
+func _zone() -> String:
+	# The district the looter stands in, from the whisperer's line.
+	var line: String = game.whisperer_line("")
+	var words := line.split(" ")
+	return words[words.find("zone") + 1]
+
+func _run_dread() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	# Nerve gone: the looter runs without being told to.
+	if game.state_line().contains("playing true"):
+		var before: String = game.state_line()
+		print(game.dread_line(99))
+		await _key(KEY_KP_5)
+		var line: String = game.dread_line(-1)
+		print("broke: ", line)
+		if line.ends_with("panic 0") and not line.contains("haunted"):
+			return _fail("dread at Nerve breaks the looter")
+		await _shot("132_panic")
+		for i in 40:
+			await get_tree().process_frame
+		await _shot("133_after_the_panic")
+		print("ran ", before, " | ", game.state_line(), " | ", game.dread_line(-1))
+	var seen := 0
+	for what in ["stone_warden", "wight", "mourning_shade", "masked_dead"]:
+		if not game.state_line().contains("playing true"):
+			break
+		game.dread_line(0)
+		var at: Vector2i = game.stand_by_haunt(what)
+		if at.x < 0:
+			# This field's districts have none: set one down to look at.
+			print("no ", what, " in this field")
+			at = game.raise_haunt(what)
+			if at.x >= 0:
+				at = game.stand_by_haunt(what)
+		if at.x < 0:
+			continue
+		seen += 1
+		await _key(KEY_KP_5)
+		await _shot("130_" + what)
+		if what == "masked_dead":
+			var took: bool = game.do_in_reach("Take the mask")
+			print("took the mask: ", took)
+			if not took:
+				return _fail("the mask can be lifted from the masked dead")
+			await _key(KEY_KP_5)
+			await _shot("131_mask_taken")
+		else:
+			await _keys(KEY_KP_5, 2)
+		print(what, " at ", at, " | ", game.state_line(), " | ", game.dread_line(-1))
+	if seen < 3:
+		return _fail("the maze holds the guarding dead of the third depth")
+	get_tree().quit(0)
+
+func _hand(line: String, n: int) -> String:
+	# The nth hired hand's part of the game's hired line.
+	return line.get_slice(" | ", n)
+
+func _run_hired() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	var line: String = game.hired_line()
+	print("in camp: ", line)
+	if not line.begins_with("hands 0 out 0"):
+		return _fail("nobody is hired before the looter asks")
+	# A thief's thirty silver buys a torchbearer for the day.
+	var purse := _silver("purse")
+	if not game.deal_at_post("Hire a torchbearer"):
+		return _fail("the hiring post has a torchbearer to hire")
+	line = game.hired_line()
+	print("hired: ", line, " | ", game.silver_line())
+	if not line.begins_with("hands 1 out 1") or _silver("purse") != purse - 50:
+		return _fail("a torchbearer hires on for five silver, paid in advance")
+	await _shot("180_hired_at_the_post")
+	await _key(KEY_ESCAPE)
+	# No man-at-arms comes to a camp without a palisade.
+	if game.deal_at_post("Hire a man-at-arms") and game.hired_line().begins_with("hands 2"):
+		return _fail("men-at-arms wait for the palisade")
+	await _key(KEY_ESCAPE)
+	# Out to the barrows together.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	line = game.hired_line()
+	print("on the field: ", line)
+	var far := _band_number(_hand(line, 1), "far")
+	if far < 0 or far > 5:
+		return _fail("the torchbearer walks the trail with the looter")
+	# Down into a mound that stands open, with no light of the looter's own.
+	var open_mound: Vector2i = game.mound_near("plundered")
+	await _walk_to(open_mound + Vector2i(0, 2), 400)
+	await _walk_to(open_mound, 6)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mouth leads down")
+	await _keys(KEY_KP_5, 6)
+	line = game.hired_line()
+	print("below: ", line, " | light of their own: ", game.has_light())
+	far = _band_number(_hand(line, 1), "far")
+	if far < 0 or far > 4:
+		return _fail("the torchbearer comes down after the looter")
+	if game.has_light():
+		return _fail("the looter carries no light of their own")
+	await _shot("181_by_the_torchbearers_light")
+	# The orders list, and an order given from it.
+	await _key(KEY_O)
+	await _shot("182_orders")
+	if not game.hired_line().contains("list true"):
+		return _fail("O opens the orders")
+	await _key(KEY_ESCAPE)
+	var turn := int(game.state_line().get_slice(" turn ", 1).get_slice(" ", 0))
+	if not game.order_hand("wait here"):
+		return _fail("a hand can be told to wait")
+	line = game.hired_line()
+	print("told to wait: ", line, " | ", game.state_line())
+	if not _hand(line, 1).contains(" Wait "):
+		return _fail("the torchbearer waits where told")
+	if int(game.state_line().get_slice(" turn ", 1).get_slice(" ", 0)) != turn + 2:
+		return _fail("an order is two turns")
+	await _key(KEY_ESCAPE)
+	# Something for them to carry.
+	if not game.order_hand("carry this"):
+		print("not beside them to hand anything over: ", game.hired_line())
+	await _shot("183_the_pack")
+	await _key(KEY_I)
+	if not game.state_line().contains("playing true"):
+		return _fail("the pack closes and the game goes on")
+	if not game.order_hand("follow me"):
+		return _fail("a hand can be told to follow again")
+	await _key(KEY_ESCAPE)
+	# Home, and paid off.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+		return _fail("the trail leads home")
+	line = game.hired_line()
+	print("home: ", line)
+	print("log: ", game.log_markup())
+	if not line.begins_with("hands 1 out 0") or not _hand(line, 1).contains("Roll") or _band_number(_hand(line, 1), "trips") != 1:
+		return _fail("the torchbearer comes home, is paid off and has one expedition behind them")
+	await _shot("184_home_with_the_hand")
+	get_tree().quit(0)

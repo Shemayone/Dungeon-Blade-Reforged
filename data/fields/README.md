@@ -24,14 +24,14 @@ The region around the camp is divided into rings. The ring a field lies in decid
 | --- | --- | --- | --- | --- | --- |
 | `cairn_scatter` | 4 | 240 by 160 | 40 to 60 | 70 / 30 / 0 | none |
 | `barrow_field` | 3 | 360 by 240 | 80 to 100 | 20 / 62 / 18 | none |
-| `maze_field` | 2 | 360 by 240 | 90 to 110 | 20 / 60 / 20 | 10 to 12 districts, 350 to 450 rooms, 250 to 400 side crypts |
+| `maze_field` | 2 | 360 by 240 | 90 to 110 | 20 / 60 / 20 | 11 to 12 districts, 350 to 450 rooms, 250 to 400 side crypts |
 | `deep_field` | one in the region | 360 by 240 | 95 to 110 | 20 / 56 / 24 | 12 districts, 380 to 450 rooms, 280 to 400 side crypts, the deep below |
 
 A cairn has one chamber, a barrow two or three, and a great barrow four to six. So a fifth of the crypts in a full field are a single chamber, and a cairn scatter has none above three.
 
 ### Why the district cell is 80 tiles
 
-The maze is laid out on a coarse grid of 80 by 80 cells, four across and three down under a full field, and ten to twelve of the twelve cells become districts. The twelfth, when left out, is solid rock or flooded.
+The maze is laid out on a coarse grid of 80 by 80 cells, four across and three down under a full field, and eleven or twelve of the twelve cells become districts. The twelfth, when left out, is solid rock or flooded.
 
 A smaller cell cannot hold the rooms the design asks for. A district of 30 to 40 rooms and 20 to 30 side crypts covers 2,500 to 3,800 tiles with its stamps, walls included. In a 60 by 60 cell that is 70% to 105% of the ground before a single corridor is cut. In an 80 by 80 cell it is 40% to 60%, which leaves the 30% to 45% of open floor the design documents aim for once corridors are in. The checker holds every theme to 60% at its largest counts.
 

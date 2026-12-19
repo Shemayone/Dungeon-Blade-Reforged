@@ -7,10 +7,11 @@
 //! The looter sees a cell when it is in their line of sight and lit, and
 //! always sees the cells right next to them.
 
-use crate::entity::{ItemId, ItemKind, ItemLocation};
+use crate::entity::{ItemId, ItemKind, ItemLocation, OpenState, StructureKind};
 use crate::fov;
 use crate::geom::GridPos;
 use crate::schedule::TURN;
+use crate::tile::Tile;
 use crate::world::World;
 
 /// Turns of daylight in a day.
@@ -23,6 +24,9 @@ pub const DUSK_TURNS: u64 = 120;
 pub const FULL_LIGHT: u8 = 10;
 /// Cells of dim light beyond a flame's bright radius.
 pub const DIM_RING: i32 = 2;
+
+/// Cells a burning brazier lights brightly.
+pub const BRAZIER_LIGHT: i32 = 4;
 /// Brightness at or below this is dim: enough to see by, not to see well.
 pub const DIM_LIGHT: u8 = DIM_RING as u8;
 /// How far the looter makes things out on the surface on a dark night.
@@ -59,7 +63,7 @@ impl ItemKind {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DayPhase {
     Morning,
     Midday,
@@ -118,7 +122,7 @@ pub fn daylight(turn: u64) -> u8 {
 
 /// What the looter sees right now on the level they are on, and how
 /// bright each cell is. Rebuilt after every action.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sight {
     pub level: usize,
     width: i32,
@@ -157,7 +161,7 @@ impl World {
         else {
             return true;
         };
-        !cell.tile.is_walkable()
+        cell.tile.is_opaque()
             || cell
                 .structures
                 .iter()
@@ -167,7 +171,7 @@ impl World {
     /// Brightness of the sky over a level: the sun on the surface, nothing
     /// below ground.
     pub fn ambient_light(&self, level: usize) -> u8 {
-        if level == 0 {
+        if self.is_open_sky(level) {
             daylight(self.turn())
         } else {
             0
@@ -232,15 +236,83 @@ impl World {
                 }
             });
         }
+        // Braziers somebody keeps burning, near enough to matter.
+        for st in &self.structures {
+            if st.kind != StructureKind::Brazier
+                || st.state != OpenState::Open
+                || st.gone
+                || st.pos.level != here.level
+                || (st.pos.x - here.x).abs() > SIGHT_RADIUS + BRAZIER_LIGHT + DIM_RING
+                || (st.pos.y - here.y).abs() > SIGHT_RADIUS + BRAZIER_LIGHT + DIM_RING
+            {
+                continue;
+            }
+            let pos = st.pos;
+            let reach = BRAZIER_LIGHT + DIM_RING;
+            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
+                if let Some(i) = index(x, y) {
+                    let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
+                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                    light[i] = light[i].max(level);
+                }
+            });
+        }
 
+        // The torches of the living, who do not dig in the dark.
+        if let Some(radius) = ItemKind::Torch.light_radius() {
+            for pos in self.gang_lights().into_iter().chain(self.hired_lights()) {
+                if pos.level != here.level
+                    || (pos.x - here.x).abs() > SIGHT_RADIUS + radius + DIM_RING
+                    || (pos.y - here.y).abs() > SIGHT_RADIUS + radius + DIM_RING
+                {
+                    continue;
+                }
+                let reach = radius + DIM_RING;
+                fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
+                    if let Some(i) = index(x, y) {
+                        let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
+                        let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                        light[i] = light[i].max(level);
+                    }
+                });
+            }
+        }
+
+        let open_sky = self.is_open_sky(here.level);
         let mut visible = vec![false; cells];
         fov::field_of_view((here.x, here.y), SIGHT_RADIUS, opaque, |x, y| {
             if let Some(i) = index(x, y) {
-                let reach = if here.level == 0 { NIGHT_SIGHT } else { 1 };
+                let reach = if open_sky { NIGHT_SIGHT } else { 1 };
                 let near = (x - here.x).abs() <= reach && (y - here.y).abs() <= reach;
                 visible[i] = near || light[i] > 0;
             }
         });
+
+        // A mound is a hill, not a wall: once any of it is in view its
+        // whole shape is, though not what lies behind it.
+        if open_sky {
+            let level = &self.levels[here.level];
+            let mut edge: Vec<(i32, i32)> = (0..cells)
+                .filter(|&i| visible[i] && matches!(level.cells[i].tile, Tile::Mound(_)))
+                .map(|i| (i as i32 % width, i as i32 / width))
+                .collect();
+            while let Some((x, y)) = edge.pop() {
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let Some(i) = index(x + dx, y + dy) else {
+                        continue;
+                    };
+                    if !visible[i] && matches!(level.cells[i].tile, Tile::Mound(_)) {
+                        visible[i] = true;
+                        edge.push((x + dx, y + dy));
+                    }
+                }
+            }
+        }
+
+        // The camp is home: all of it is known, and nothing in it hides.
+        if self.at_camp() {
+            visible.fill(true);
+        }
 
         let level = &mut self.levels[here.level];
         for (i, seen) in visible.iter().enumerate() {
@@ -278,6 +350,16 @@ impl World {
     pub(crate) fn burn(&mut self, from: u64, to: u64) -> Vec<ItemId> {
         let turns = (to / TURN - from / TURN) as u32;
         let mut out = Vec::new();
+        if turns == 0 {
+            return out;
+        }
+        // Damp or foul air burns a flame faster or slower.
+        let rate = self
+            .theme_rules_at(self.player().pos)
+            .map_or(100, |r| r.light_burn);
+        self.burn_carry += turns * rate;
+        let turns = self.burn_carry / 100;
+        self.burn_carry %= 100;
         if turns == 0 {
             return out;
         }
@@ -381,7 +463,10 @@ mod tests {
             w.is_visible(GridPos::new(0, 8, 8)),
             "the near face of a mound"
         );
-        assert!(!w.is_visible(GridPos::new(0, 11, 11)), "inside the mound");
+        assert!(
+            w.is_visible(GridPos::new(0, 11, 11)),
+            "the whole shape of a mound that is in view"
+        );
     }
 
     #[test]

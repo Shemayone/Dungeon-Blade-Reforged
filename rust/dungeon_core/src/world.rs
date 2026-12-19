@@ -3,7 +3,7 @@
 use crate::action::Action;
 use crate::actor::{Actor, ActorId, ActorKind};
 use crate::ai::{Heard, Mind, State};
-use crate::background::{Background, KitPlace, COMMON_KIT};
+use crate::background::{common_kit, Background, KitPlace};
 use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::combat::AttackRoll;
 use crate::container::{Container, ContainerId};
@@ -24,7 +24,7 @@ use crate::rules::{Character, Skill};
 use crate::task::{Job, Pace, Task};
 use crate::wound::Location;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MoveOutcome {
     Blocked,
     Moved,
@@ -32,7 +32,7 @@ pub enum MoveOutcome {
     ChangedLevel,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum InteractionTarget {
     Structure(StructureId),
     Item(ItemId),
@@ -43,7 +43,7 @@ pub enum InteractionTarget {
     Trap(u32),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Interaction {
     Examine,
     Open,
@@ -84,6 +84,14 @@ pub enum Interaction {
     Unlock,
     /// Drive a spike under a shut door, or knock it out.
     Spike,
+    /// Greet one of the camp's people and see what they offer.
+    Talk,
+    /// Take the trail between the camp and the barrows.
+    Travel,
+    /// Hold a flame to grave mold until it is gone.
+    BurnMold,
+    /// Lift the mask from the face of the masked dead.
+    TakeMask,
 }
 
 impl Interaction {
@@ -116,12 +124,16 @@ impl Interaction {
             Self::Disarm => "Disarm",
             Self::Unlock => "Unlock",
             Self::Spike => "Spike",
+            Self::Talk => "Talk to",
+            Self::Travel => "Take the trail at",
+            Self::BurnMold => "Burn the mold off",
+            Self::TakeMask => "Take the mask from",
         }
     }
 }
 
 /// Something that happened as a result of an action, for the front end.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     Message(String),
     /// A storage was opened and should be shown.
@@ -155,13 +167,28 @@ pub enum Event {
     },
     /// A sound that reached the looter from out of sight.
     Heard(Heard),
+    /// A gang has hailed the looter, or been walked up to: there is
+    /// something to be said.
+    Parley,
+    /// Something a ghost said, for the log's whisper colour.
+    Whisper(String),
     /// A creature has seen the looter and is coming.
     Spotted(ActorId),
     /// A hunter has given up.
     Lost(ActorId),
+    /// One of the camp's people is ready to deal.
+    Trade(crate::camp::Trader),
+    /// The trail has been walked, to the camp or away from it.
+    Travelled {
+        to_camp: bool,
+    },
+    /// Silver changed hands.
+    Paid,
+    /// A rating went up.
+    Advanced,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct World {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -191,22 +218,100 @@ pub struct World {
     pub(crate) last_loud: Option<GridPos>,
     /// Blows have been traded and the fight is not yet over.
     pub(crate) fight_on: bool,
-    /// Alarm of each level, in hundredths.
+    /// Alarm of each level, in hundredths: that of the mound or district
+    /// the looter is in. The alarm of places they have left waits in
+    /// `alarm_parked`.
     pub(crate) alarm_x100: Vec<u32>,
+    /// The level and zone `alarm_x100` speaks of.
+    pub(crate) alarm_zone: (usize, u16),
+    /// Level, zone, alarm in hundredths and the turn it was left at.
+    pub(crate) alarm_parked: Vec<(usize, u16, u32, u64)>,
+    /// The turn the parked last took their coarse step.
+    pub(crate) coarse_turn: u64,
     /// Turns in a row with nothing louder than 3.
     pub(crate) quiet_turns: u32,
     /// Turns spent underground since the last wandering check.
     pub(crate) under_turns: u32,
+    /// Turns underground since a draught last tried the looter's flame.
+    pub(crate) gutter_turns: u32,
+    /// Hundredths of a turn of fuel owed by a place that burns it
+    /// faster or slower than the open air.
+    pub(crate) burn_carry: u32,
     /// Nothing wanders in: for tests that are about something else.
     pub(crate) no_wandering: bool,
     /// The long job in hand.
     pub(crate) task: Option<Task>,
+    /// Places where something lies in wait.
+    pub(crate) lurks: Vec<crate::roster::Lurk>,
+    /// Goods with grave mold on them, by where they lie.
+    pub(crate) molds: Vec<GridPos>,
+    /// Goods a flame has been held to: linen and scrolls there are ash.
+    pub(crate) scorched: Vec<GridPos>,
+    /// The looter is taken unawares: a flat Defence of 6.
+    pub(crate) surprised: bool,
+    /// What the guarding dead will come for.
+    pub(crate) claims: Vec<crate::guardian::Claim>,
+    /// The gangs of the living under this field.
+    pub(crate) gangs: Vec<crate::faction::Gang>,
+    /// What the gangs make of the looter, -3 to 3.
+    pub(crate) repute: i32,
+    /// The gang being spoken with.
+    pub(crate) talking: Option<usize>,
+    /// What the cult makes of the looter, -3 to 3.
+    pub(crate) cult_standing: i32,
+    /// Hired help: who is out, who is on the roll, what is owed.
+    pub(crate) hire: crate::hire::Hire,
+    /// The chambers of the field as they were cut, for restocking.
+    pub(crate) rooms: Vec<crate::restock::Room>,
+    /// The other gangs that work this field out of the camp.
+    pub(crate) rivals: Vec<crate::restock::Rival>,
+    /// Times the field has been restocked.
+    pub(crate) restocks: u32,
+    /// The ghost that follows the looter.
+    pub(crate) haunt: Option<crate::haunt::Whisperer>,
+    /// Notable pieces and the tombs they were laid in.
+    pub(crate) origins: Vec<crate::haunt::Origin>,
+    /// Looters who died here before: name and cause.
+    pub(crate) past_dead: Vec<(String, String)>,
+    /// Turns with no light at all, toward the next point of dread.
+    pub(crate) dark_turns: u32,
+    /// Turns of daylight, toward the next point of dread gone.
+    pub(crate) day_turns: u32,
+    /// Turns of running in panic still to come.
+    pub(crate) panic_left: u32,
+    /// The panic is one frozen turn (Guts 6).
+    pub(crate) frozen: bool,
+    /// Panics this expedition; the second scars.
+    pub(crate) panics: u8,
+    /// Nerve scarred off for good.
+    pub(crate) nerve_lost: u8,
+    /// Where the looter came onto this level.
+    pub(crate) last_entrance: Option<GridPos>,
+    pub(crate) was_level: usize,
+    /// The state of fear last told to the player.
+    pub(crate) fear_was: crate::dread::Fear,
+    /// The walk in hand.
+    pub(crate) travel: Option<crate::travel::Travel>,
+    /// Chalk on the stone and notes on the map.
+    pub(crate) marks: Vec<crate::travel::Mark>,
+    /// Marks made with the stick of chalk in use.
+    pub(crate) chalk_used: u8,
+    /// What the next chalk mark is to say.
+    pub(crate) chalk_text: String,
     pub(crate) pace: Pace,
     /// This action was a turn of rest, or of toil.
     pub(crate) resting: bool,
     pub(crate) toiling: bool,
     /// The mounds of the field: where each is entered, and its state.
     pub(crate) mounds: Vec<(GridPos, MoundState)>,
+    /// More about each mound of a generated field, in the same order.
+    /// Empty on the practice field.
+    pub(crate) mound_info: Vec<crate::field::MoundInfo>,
+    /// The districts of the maze under the field. Empty where there is
+    /// no maze.
+    pub(crate) districts: Vec<crate::maze::District>,
+    /// The ways between the districts and what stands in each.
+    pub(crate) gates: Vec<crate::maze::Gate>,
     /// Steps taken overloaded since the last point of stamina they cost.
     pub(crate) haul_steps: u32,
     pub(crate) traps: Vec<crate::trap::Trap>,
@@ -219,6 +324,10 @@ pub struct World {
     pub(crate) belt: ContainerId,
     /// The turn something was last drawn from the belt for nothing.
     pub(crate) belt_drawn: Option<u64>,
+    /// The camp and what it remembers of the looter.
+    pub(crate) camp: crate::camp::CampState,
+    /// Where a new looter wakes in camp.
+    pub(crate) camp_bed: Option<GridPos>,
 }
 
 impl World {
@@ -245,8 +354,45 @@ impl World {
             last_loud: None,
             fight_on: false,
             alarm_x100: vec![0; 2],
+            alarm_zone: (0, 0),
+            alarm_parked: Vec::new(),
+            coarse_turn: 0,
+            mound_info: Vec::new(),
+            districts: Vec::new(),
+            gates: Vec::new(),
             quiet_turns: 0,
             under_turns: 0,
+            gutter_turns: 0,
+            burn_carry: 0,
+            lurks: Vec::new(),
+            molds: Vec::new(),
+            scorched: Vec::new(),
+            surprised: false,
+            claims: Vec::new(),
+            gangs: Vec::new(),
+            repute: 0,
+            talking: None,
+            cult_standing: 0,
+            hire: crate::hire::Hire::default(),
+            rooms: Vec::new(),
+            rivals: Vec::new(),
+            restocks: 0,
+            haunt: None,
+            origins: Vec::new(),
+            past_dead: Vec::new(),
+            dark_turns: 0,
+            day_turns: 0,
+            panic_left: 0,
+            frozen: false,
+            panics: 0,
+            nerve_lost: 0,
+            last_entrance: None,
+            was_level: usize::MAX,
+            fear_was: crate::dread::Fear::Steady,
+            travel: None,
+            marks: Vec::new(),
+            chalk_used: 0,
+            chalk_text: String::new(),
             no_wandering: false,
             task: None,
             pace: Pace::Usual,
@@ -260,6 +406,8 @@ impl World {
             asleep_until: 0,
             belt: ContainerId(0),
             belt_drawn: None,
+            camp: crate::camp::CampState::default(),
+            camp_bed: None,
         }
     }
 
@@ -285,9 +433,38 @@ impl World {
         w
     }
 
-    /// A new expedition: the looter as created, with the kit of their
-    /// background (or only the common kit), standing among the barrows.
+    /// A new looter on a generated field: about a hundred mounds, each
+    /// with its crypt, and the trail to camp at the southern edge.
     pub fn new_game(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) -> Self {
+        Self::new_game_watched(seed, name, character, background, &mut |_| {})
+    }
+
+    /// As [`World::new_game`], telling `watch` what stage the field is
+    /// at, for a front end that makes it on another thread and has the
+    /// looter wait on the trail meanwhile.
+    pub fn new_game_watched(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+        watch: &mut dyn FnMut(&'static str),
+    ) -> Self {
+        let params = crate::field::FieldParams::default();
+        let mut w = crate::field::generate_watched(seed, &params, watch);
+        w.outfit(name, character, background);
+        w.refresh_sight();
+        w
+    }
+
+    /// The small fixed field the first builds were made on: four barrows
+    /// a short walk apart, with one of everything in them. Tests and the
+    /// scripted runs use it, because every step on it is known.
+    pub fn new_practice(
         seed: u64,
         name: &str,
         character: Character,
@@ -295,6 +472,8 @@ impl World {
     ) -> Self {
         let mut w = Self::demo_map(seed);
         w.outfit(name, character, background);
+        // The trail to camp begins a few paces from where the looter stands.
+        w.build_camp(GridPos::new(0, 3, 4));
 
         // The side room of the first barrow has not been opened in an age.
         if let Some(door) = w
@@ -317,7 +496,7 @@ impl World {
         // The pack first, so there is somewhere to put things; then the
         // background's gear, which takes a slot before common gear does.
         let own = background.map(|b| b.kit()).unwrap_or_default();
-        let (bags, rest): (Vec<_>, Vec<_>) = COMMON_KIT
+        let (bags, rest): (Vec<_>, Vec<_>) = common_kit()
             .iter()
             .partition(|(kind, _)| *kind == ItemKind::Bag);
         for (kind, place) in bags.into_iter().chain(own).chain(rest) {
@@ -619,6 +798,14 @@ impl World {
         &self.structures[id.0 as usize]
     }
 
+    /// Every structure with its id.
+    pub fn structures(&self) -> impl Iterator<Item = (StructureId, &Structure)> {
+        self.structures
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (StructureId(i as u32), s))
+    }
+
     pub fn item(&self, id: ItemId) -> &Item {
         &self.items[id.0 as usize]
     }
@@ -695,7 +882,7 @@ impl World {
 
     // ---- spawning ------------------------------------------------------
 
-    fn new_container(&mut self, size: Option<(u32, u32)>) -> Option<ContainerId> {
+    pub(crate) fn new_container(&mut self, size: Option<(u32, u32)>) -> Option<ContainerId> {
         let (w, h) = size?;
         self.containers.push(Container::new(w, h));
         Some(ContainerId(self.containers.len() as u32 - 1))
@@ -791,12 +978,16 @@ impl World {
             .iter()
             .find(|s| s.container == Some(id))
             .map(|s| s.pos)
+            .or_else(|| self.pack_pos(id))
     }
 
     /// Name of the structure a storage belongs to, for window titles.
     pub fn storage_name(&self, id: ContainerId) -> &'static str {
         if id == self.belt {
             return "belt";
+        }
+        if self.pack_pos(id).is_some() {
+            return "hired hand's pack";
         }
         self.structures
             .iter()
@@ -876,6 +1067,12 @@ impl World {
             if st.hidden {
                 continue;
             }
+            if near && matches!(st.kind, StructureKind::CampFolk(_)) {
+                out.push((target, Interaction::Talk));
+            }
+            if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
+                out.push((target, Interaction::Travel));
+            }
             if near && st.kind.is_surface() {
                 out.push((target, Interaction::Rummage));
             }
@@ -903,6 +1100,9 @@ impl World {
                 && (st.spiked || self.best_tool(ItemKind::Spikes).is_some())
             {
                 out.push((target, Interaction::Spike));
+            }
+            if near && self.mold_at(st.pos) && self.carried_light().is_some() {
+                out.push((target, Interaction::BurnMold));
             }
             if near && st.kind == StructureKind::Urn {
                 out.push((target, Interaction::Lift));
@@ -940,6 +1140,9 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
+            if near && self.actor(a).masked && self.actor(a).alive {
+                out.push((target, Interaction::TakeMask));
+            }
             if self.actor(a).kind.stats().is_some() {
                 let bow = self.wielded().1.ranged;
                 if !bow && self.in_melee_reach(a) {
@@ -1255,6 +1458,43 @@ impl World {
     }
 
     /// The alarm of a level: how stirred up it is by the noise made there.
+    /// The mound or district a cell belongs to; 0 for none.
+    pub fn zone_at(&self, pos: GridPos) -> u16 {
+        self.levels
+            .get(pos.level)
+            .map_or(0, |l| l.zone(pos.x, pos.y))
+    }
+
+    /// Brings `alarm_x100` in line with where the looter stands: the
+    /// alarm of the place they left is set aside, and that of the place
+    /// they are in now is taken up, less what quiet has worn off it.
+    pub(crate) fn follow_alarm(&mut self) {
+        let here = self.player().pos;
+        let now = (here.level, self.zone_at(here));
+        if now == self.alarm_zone || here.level >= self.alarm_x100.len() {
+            return;
+        }
+        let (level, zone) = self.alarm_zone;
+        let turn = self.turn();
+        if let Some(left) = self.alarm_x100.get_mut(level) {
+            if *left > 0 {
+                self.alarm_parked.push((level, zone, *left, turn));
+            }
+            *left = 0;
+        }
+        self.alarm_zone = now;
+        if let Some(i) = self
+            .alarm_parked
+            .iter()
+            .position(|(l, z, _, _)| (*l, *z) == now)
+        {
+            let (_, _, alarm, since) = self.alarm_parked.swap_remove(i);
+            // One point for every hundred turns it was left alone.
+            let settled = ((turn - since) / 100) as u32 * 100;
+            self.alarm_x100[here.level] = alarm.saturating_sub(settled);
+        }
+    }
+
     pub fn alarm(&self, level: usize) -> f32 {
         self.alarm_x100.get(level).copied().unwrap_or(0) as f32 / 100.0
     }

@@ -18,7 +18,7 @@ use crate::schedule::TURN;
 use crate::world::{Event, World};
 use crate::wound::Location;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TrapKind {
     Pit,
     SpikedPit,
@@ -180,7 +180,7 @@ pub fn tier_difficulty(tier: u8) -> Difficulty {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Trap {
     pub kind: TrapKind,
     pub pos: GridPos,
@@ -210,7 +210,7 @@ impl Trap {
 }
 
 /// Gas hanging in the air: three tiles wide, for twenty turns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cloud {
     pub kind: TrapKind,
     pub pos: GridPos,
@@ -300,7 +300,7 @@ impl World {
         out
     }
 
-    fn reveal_trap(&mut self, id: usize, events: &mut Vec<Event>) {
+    pub(crate) fn reveal_trap(&mut self, id: usize, events: &mut Vec<Event>) {
         self.traps[id].found = true;
         events.push(Event::Message(self.traps[id].kind.tell().to_string()));
     }
@@ -366,7 +366,8 @@ impl World {
             let trap = &self.traps[id];
             let seen = if trap.kind == TrapKind::Ward {
                 let character = self.player().character.clone();
-                let modifiers = self.find_modifiers();
+                let mut modifiers = self.find_modifiers();
+                modifiers.extend(self.lore_modifier());
                 let result = check::check(
                     &mut self.play_rng,
                     &character,
@@ -738,7 +739,8 @@ impl World {
                     events,
                     "The word on the seal goes out like a coal, and something a long way down takes notice.",
                 );
-                self.player_mut().dread += 2;
+                let rise = self.dread_rise(2);
+                self.player_mut().dread += rise;
                 // The answer: whatever sleeps on this level does not
                 // sleep now.
                 let sleepers: Vec<ActorId> = self
@@ -825,11 +827,11 @@ impl World {
                                 .into(),
                         ));
                     } else {
-                        self.player_mut().dread += 4;
-                        events.push(Event::Message(
-                            "Every shadow has something in it. It is the air, and knowing that does not help. Your dread rises by 4."
-                                .into(),
-                        ));
+                        let rise = self.dread_rise(4);
+                        self.player_mut().dread += rise;
+                        events.push(Event::Message(format!(
+                            "Every shadow has something in it. It is the air, and knowing that does not help. Your dread rises by {rise}."
+                        )));
                     }
                 }
             }

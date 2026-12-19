@@ -9,7 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{
-    EquipSlot, Item, ItemKind, OpenState, Structure, StructureKind, Tile, Trap, TrapKind,
+    Building, Dressing, EquipSlot, Item, ItemKind, OpenState, Prop, Scenery, Structure,
+    StructureKind, Tile, Trader, Trap, TrapKind,
 };
 use godot::classes::{CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
@@ -159,6 +160,29 @@ impl Art {
         self.blit_sheet(c, &path, pose as u32, at, !facing_right)
     }
 
+    /// The ghost that follows: its sprite, thin enough to see the stone
+    /// through, thinner as `alpha` falls.
+    pub fn ghost(&self, c: &mut Gd<CanvasItem>, frame: u32, at: Vector2, alpha: f32) -> bool {
+        let Some(texture) = self.sheet("creatures/whisperer") else {
+            return false;
+        };
+        let side = texture.get_height() as f32;
+        let count = (texture.get_width() as f32 / side).floor().max(1.0) as u32;
+        let src = Rect2::new(
+            Vector2::new((frame % count.min(2)) as f32 * side, 0.0),
+            Vector2::splat(side),
+        );
+        c.draw_texture_rect_region_ex(&texture, Self::cell_rect(at), src)
+            .modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha))
+            .done();
+        true
+    }
+
+    /// The bright patch of grave mold over whatever it grows on.
+    pub fn mold(&self, c: &mut Gd<CanvasItem>, at: Vector2) -> bool {
+        self.blit_sheet(c, "creatures/grave_mold", 0, at, false)
+    }
+
     /// Draws one frame of a sprite stretched over `dest`. A frame past the
     /// end of the strip falls back to the last one.
     fn blit(&self, c: &mut Gd<CanvasItem>, name: &str, frame: u32, dest: Rect2) -> bool {
@@ -196,15 +220,68 @@ impl Art {
     }
 
     /// `door_closed` picks the shut look for a doorway.
-    pub fn tile(&self, c: &mut Gd<CanvasItem>, tile: Tile, door_closed: bool, at: Vector2) -> bool {
+    /// `set` names the tileset of a maze district, which is laid out as
+    /// the old wall strip is.
+    pub fn tile(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        tile: Tile,
+        door_closed: bool,
+        set: Option<&str>,
+        at: Vector2,
+    ) -> bool {
+        if let Some(set) = set {
+            let frame = match tile {
+                Tile::Doorway => Some(if door_closed { 14 } else { 13 }),
+                Tile::StoneFloor { .. } | Tile::Wall(_) | Tile::StairsDown | Tile::StairsUp => {
+                    Some(tile.legacy_id() - 10)
+                }
+                Tile::Pillar => Some(0),
+                _ => None,
+            };
+            if let Some(frame) = frame {
+                if self.blit_sheet(c, &format!("tiles/{set}"), frame, at, false) {
+                    if tile == Tile::Pillar {
+                        crate::paint::pillar(c, at);
+                    }
+                    return true;
+                }
+            }
+        }
         let dest = Self::cell_rect(at);
         match tile {
             Tile::Void => false,
+            Tile::Path => {
+                // Trodden earth over the grass, two looks in a checker.
+                let cell = at / TILE;
+                let look = (cell.x as i32 + cell.y as i32).rem_euclid(2) as u32;
+                self.blit(c, "spr_grass_new", look, dest);
+                self.blit_sheet(c, "surface/features", 7 + look, at, false)
+            }
             Tile::Grass { variant } => self.blit(c, "spr_grass_new", variant as u32, dest),
             Tile::Mound(piece) => {
                 // The corner pieces of the mound are see-through.
                 self.blit(c, "spr_grass_new", piece as u32 % 21, dest);
                 self.blit(c, "spr_barrows_tileset_2", piece as u32, dest)
+            }
+            Tile::Bog { variant } => {
+                self.blit(c, "spr_grass_new", variant as u32, dest);
+                self.blit_sheet(c, "surface/features", 4 + variant as u32 % 2, at, false)
+            }
+            // Water lies still, in two looks set in a checker.
+            Tile::Water { deep } => {
+                let cell = at / TILE;
+                let look = (cell.x as i32 + cell.y as i32).rem_euclid(2) as u32;
+                self.blit_sheet(c, "tiles/special", deep as u32 * 2 + look, at, false)
+            }
+            // Bare dug earth: the eighth of the special floors.
+            Tile::EarthFloor => self.blit_sheet(c, "tiles/special", 6, at, false),
+            Tile::Pillar => {
+                let done = self.blit(c, "spr_wall_tileset", 0, dest);
+                if done {
+                    crate::paint::pillar(c, at);
+                }
+                done
             }
             // The wall strip is laid out in the old tile numbers, from 10.
             Tile::Doorway => self.blit(
@@ -283,6 +360,39 @@ impl Art {
                         "obstacles/portcullis",
                         if opened { 2 } else { begun as u32 },
                     ),
+                    StructureKind::Fresco => staged("structures/fresco", 0),
+                    StructureKind::Tablet => staged("structures/inscription", 0),
+                    StructureKind::Brazier => {
+                        let flame = 1 + ((st.pos.x + st.pos.y) & 1) as u32;
+                        staged("structures/brazier", if opened { flame } else { 0 })
+                    }
+                    StructureKind::Dressing(Dressing::Bones) => staged(
+                        "structures/bones",
+                        (st.pos.x + st.pos.y).rem_euclid(3) as u32,
+                    ),
+                    StructureKind::Dressing(Dressing::Candles) => staged("structures/candles", 0),
+                    StructureKind::Dressing(Dressing::Web) => staged("structures/web", 0),
+                    StructureKind::Dressing(Dressing::OrganJars) => {
+                        staged("structures/organ_jars", opened as u32)
+                    }
+                    // Plain frames, no highlighted twin.
+                    StructureKind::Scenery(scenery) => {
+                        let frame = match scenery {
+                            Scenery::StandingStone => 0,
+                            Scenery::CarvedStone => 1,
+                            Scenery::Reeds => 6,
+                            Scenery::Bush => 9,
+                            Scenery::DeadTree => 10,
+                        };
+                        return self.blit_sheet(c, "surface/features", frame, at, false);
+                    }
+                    StructureKind::MarkerStones => {
+                        return self.blit_sheet(c, "surface/features", 2, at, false);
+                    }
+                    StructureKind::SecretDoor => {
+                        return self.blit(c, "spr_door", highlight as u32, Self::cell_rect(at));
+                    }
+                    StructureKind::Throne | StructureKind::Flagstone => return false,
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.
@@ -298,6 +408,99 @@ impl Art {
             open as u32 * 2 + highlight as u32,
             Self::cell_rect(at),
         )
+    }
+
+    /// The camp's people, its small furniture and the signpost. `frame`
+    /// runs with the clock. `None` for anything that is not of the camp.
+    pub fn camp_thing(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        kind: StructureKind,
+        frame: u32,
+        at: Vector2,
+    ) -> Option<bool> {
+        Some(match kind {
+            StructureKind::CampFolk(trader) => {
+                let sheet = match trader {
+                    Trader::Fence => "creatures/fence",
+                    Trader::Smith => "creatures/smith",
+                    Trader::Outfitter => "creatures/outfitter",
+                    Trader::Keeper => "creatures/alehouse_keeper",
+                    Trader::Diggers => "creatures/old_digger",
+                    Trader::Bonesetter => "creatures/bonesetter",
+                    Trader::Witch => "creatures/hedge_witch",
+                    Trader::Hiring => "creatures/hireling",
+                    Trader::Patron => "creatures/tomb_cultist",
+                };
+                // Each keeps their own time, and now and then makes
+                // the gesture of their trade.
+                let beat = frame / 2 + trader as u32 * 3;
+                let pose = if beat.is_multiple_of(11) { 2 } else { beat % 2 };
+                self.blit_sheet(c, sheet, pose, at, false)
+            }
+            StructureKind::Prop(prop) => match prop {
+                Prop::Campfire => self.blit_sheet(c, "surface/features", 12 + frame % 2, at, false),
+                Prop::Lantern => self.blit_sheet(c, "camp/props", 7 + (frame / 2) % 2, at, false),
+                other => {
+                    let n = match other {
+                        Prop::PalisadeH => 0,
+                        Prop::PalisadeV => 1,
+                        Prop::PalisadeCorner => 2,
+                        Prop::Anvil => 3,
+                        Prop::Barrel => 4,
+                        Prop::Crates => 5,
+                        Prop::Sacks => 6,
+                        Prop::Bench => 9,
+                        Prop::Well => 10,
+                        _ => 11,
+                    };
+                    self.blit_sheet(c, "camp/props", n, at, false)
+                }
+            },
+            StructureKind::Signpost => self.blit_sheet(c, "surface/features", 11, at, false),
+            // A building is drawn whole, over its four cells, after the
+            // ground is down.
+            StructureKind::Building(_) | StructureKind::BuildingPart => true,
+            _ => return None,
+        })
+    }
+
+    /// A building of the camp over the two-by-two cells from `at`,
+    /// darkened by `shade` (0 full day, 1 black).
+    pub fn building(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        building: Building,
+        shade: f32,
+        at: Vector2,
+    ) -> bool {
+        let Some(texture) = self.sheet("camp/buildings") else {
+            return false;
+        };
+        let n = match building {
+            Building::FenceWagon => 0,
+            Building::Smithy => 1,
+            Building::OutfitterStall => 2,
+            Building::Alehouse => 3,
+            Building::RumourTable => 4,
+            Building::HealerTent => 5,
+            Building::WitchHut => 6,
+            Building::HiringPost => 7,
+            Building::PlayerTent | Building::RedTent => 8,
+        };
+        let side = texture.get_height() as f32;
+        let src = Rect2::new(Vector2::new(n as f32 * side, 0.0), Vector2::splat(side));
+        let lit = 1.0 - shade.clamp(0.0, 0.85);
+        // The veiled buyer's tent is the looter's own, dyed.
+        let tint = if building == Building::RedTent {
+            Color::from_rgba(lit, lit * 0.45, lit * 0.42, 1.0)
+        } else {
+            Color::from_rgba(lit, lit, lit, 1.0)
+        };
+        c.draw_texture_rect_region_ex(&texture, Rect2::new(at, Vector2::splat(TILE * 2.0)), src)
+            .modulate(tint)
+            .done();
+        true
     }
 
     /// A trap the looter has found, as it stands: set, sprung or open.
@@ -330,6 +533,11 @@ impl Art {
 
     /// The way into a mound as it is found: 0 open, 1 sealed, 2 buried,
     /// 3 plundered, 4 collapsed, 5 dug out.
+    /// Whether there is a picture of a mound's mouth to draw.
+    pub fn has_mound_mouth(&self) -> bool {
+        self.sheet("surface/mound_entrance").is_some()
+    }
+
     pub fn mound_entrance(&self, c: &mut Gd<CanvasItem>, look: u32, at: Vector2) -> bool {
         self.blit(c, "spr_grass_new", 0, Self::cell_rect(at));
         self.blit_sheet(c, "surface/mound_entrance", look, at, false)

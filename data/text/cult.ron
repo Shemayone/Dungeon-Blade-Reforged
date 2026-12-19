@@ -1,0 +1,118 @@
+// What the tomb cultists of [faction_cult] say when met under the earth.
+// The same lists as parley.ron, in another voice: {gang} is the name
+// the cell goes by, {leader} whoever speaks for it, {demand} an
+// offering in silver, {hurt} one of them who is hurt, {dir} a
+// direction, {what} a creature with its article.
+(
+    open: (
+        wary: [
+            "The chanting stops. \"You are standing in a holy place with a spade,\" says {leader}. \"Explain yourself to [faction_cult].\"",
+            "Hooded heads turn, all at once. \"Whose errand?\" says {leader}. \"Yours, or somebody's who sent you?\"",
+            "{leader} lifts a candle to see you by. \"The living do not come here by chance. Speak.\"",
+        ],
+        greedy: [
+            "\"All who pass give to [sorceress_title],\" says {leader}, and holds out a bowl. \"{demand} silver. It is not a toll. It is an offering.\"",
+            "{leader} looks at your pack as at something already given. \"{demand} silver for the candles, and you may go on.\"",
+        ],
+        friendly: [
+            "\"A friend of the Thread,\" says {leader}, and the knives are put up. \"Come to the light. We have things you will want, and you have things we do.\"",
+            "{leader} inclines a hooded head. \"You are known to us, and well. Trade, or ask, or pass.\"",
+        ],
+        hostile: [
+            "The chant does not stop. It only changes, and the hooded ones rise with it and come.",
+            "\"Defiler,\" says a voice, quite gently, and the candles are all at once behind them and they are in front.",
+        ],
+        desperate: [
+            "\"You, with the hands of the living,\" says {leader}. \"What we called up turned on {hurt}. We know the words for the dead, not for this.\"",
+            "{leader} is kneeling in blood that is not theirs. \"{hurt} is going. [sorceress] forgive me, I am asking a grave-robber. Help.\"",
+        ],
+    ),
+    calmed: [
+        "{leader} weighs it, and you. \"Then pass, and touch nothing that has wax on it.\"",
+        "It is enough. The hoods turn back to their candles, and the chant takes up where it left off.",
+    ],
+    soured: [
+        "{leader} is not persuaded. \"Lies are also an offering, a poor one. {demand} silver will mend it.\"",
+        "\"You talk like a fence,\" says {leader}. \"Give like one. {demand} silver.\"",
+    ],
+    paid: [
+        "The silver goes into the bowl without being counted. \"It will burn for her,\" says {leader}. \"Go where you like among us.\"",
+        "{leader} marks your sleeve with a thumb of red wax. \"Given is given. None of ours will hinder you.\"",
+    ],
+    cannot_pay: [
+        "\"An offering is something you have,\" says {leader}, looking at your purse.",
+    ],
+    haggled: [
+        "\"She does not haggle,\" says {leader}, \"but I am not she. {demand}.\"",
+        "{leader} almost smiles under the hood. \"{demand}, then, and the rest in good conduct.\"",
+    ],
+    haggle_failed: [
+        "\"{demand},\" says {leader} again, in exactly the same voice.",
+    ],
+    refused: [
+        "\"Then you will give the other way,\" says {leader}, and the knives come out from the sleeves.",
+        "{leader} sets the bowl down carefully before anything else happens.",
+    ],
+    threatened_off: [
+        "They do not answer. They take up their candles and go, unhurried, and {leader} looks back once as if learning your face for someone else.",
+        "\"Not here,\" says {leader} to the others, \"not before the rite is done.\" They withdraw into the dark, chanting again.",
+    ],
+    threat_failed: [
+        "\"We are promised more than you can take from us,\" says {leader}, and they come on.",
+        "{leader} laughs under the hood. \"Death? You threaten us with that?\"",
+    ],
+    betrayed: [
+        "\"Marked and false!\" The cry runs from candle to candle. [faction_cult_cap] will know of it before you see daylight.",
+    ],
+    struck: [
+        "\"Blood, then,\" says {leader}. \"She has a use for that too.\"",
+    ],
+    helped: [
+        "The wound closes under your hands. {leader} watches as if it were a rite they had never seen. \"The Thread remembers who mends it.\"",
+        "{hurt} breathes easier. {leader} touches red wax to your wrist. \"Show that to any of ours.\"",
+    ],
+    help_failed: [
+        "It is past what you know. {leader} nods slowly. \"You put your hands in it. That is counted.\"",
+    ],
+    no_help: [
+        "{leader} says nothing, and begins instead the words that are said over the dying, so that {hurt} may be of use after.",
+    ],
+    news_goal: [
+        "\"We keep a rite {dir}. Do not walk into the middle of it.\"",
+    ],
+    news_done: [
+        "\"We have said what the living may hear.\"",
+    ],
+    news_danger: [
+        "\"{what} walks {dir}. It is not one of ours, whatever you have heard.\"",
+        "\"Go carefully {dir}. {what} is there, and it does not answer to the words.\"",
+    ],
+    news_quiet: [
+        "\"The dead hereabouts are quiet. We have not asked them to be otherwise. Yet.\"",
+    ],
+    farewell: [
+        "\"Walk in her sight,\" says {leader}.",
+        "{leader} turns back to the candles without another word.",
+    ],
+    walked_off: [
+        "You turn your back on the bowl. \"What is not given is taken,\" says {leader}.",
+    ],
+    routed: [
+        "The cultists break off and go into the dark, snuffing their candles as they pass them. One stops to look at your face before the last light goes.",
+        "\"Enough. She will have them later.\" They draw off together, carrying {hurt}.",
+    ],
+    leader_falls: [
+        "{leader} is down, and the chant falters for the length of a breath.",
+    ],
+    at_work: [
+        "Chanting {dir}, low and many-voiced, where nothing living should be.",
+        "A smell of hot tallow, and voices {dir} saying the same words over and over.",
+        "Fresh candles burn in a niche that held only dust. Somebody tends them, and is not far off {dir}.",
+    ],
+    work_done: [
+        "The chanting {dir} rises to a shout and stops. Then something that was lying down gets up.",
+    ],
+    gone: [
+        "The candles of {gang} go out one after another, and the dark is only dark again.",
+    ],
+)

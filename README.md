@@ -101,6 +101,185 @@ Milestone 7, second part:
 
 ![A pit found and made safe](docs/m07-pit-found.png)
 
+Milestone 8, first part:
+
+- Data files: every item, metal, gem, creature, background and loot table is a row in a RON file under `data/` (`data.rs`), checked on load. A wrong row stops the game with its file and line
+- Saving (`save.rs`): the whole world in one small compressed file, with a version, written on the stairs, every 300 turns, when leaving and at once on death. A save from a newer build is refused with a clear message. Dead looters are kept in a list of the fallen
+- A main menu: Continue, New looter, The fallen, Quit. Escape during play saves and returns to it
+- A workflow runs the tests on every pull request
+
+![The main menu with a saved looter](docs/m08-menu-continue.png)
+
+Milestone 8, second part: the looters' camp.
+
+- A new looter wakes in camp with the silver of their background. The camp is its own map (`data/camp.ron`): alehouse, smithy, outfitter, fence, bonesetter, hedge witch, the old diggers' table and your own tent with a chest for what you leave behind
+- Walk into someone to deal with them (`camp.rs`, `camp_ui.rs`). The smith and the outfitter sell, the fence buys anything, names stones and keeps your coin for a fee, the smith buys sound arms and mends worn ones, the witch sells draughts and takes dread off
+- One Bargain roll with each trader on each visit moves their prices within bounds
+- The bonesetter heals for silver and nights; nights in camp are nights the barrows have to themselves
+- A place by the fire, a bed or a room; a meal; drink and dice, songs, the bath-house, a feast. Silver spent on entertainment becomes development points, and points raise skills and attributes at the alehouse. A critical success in the field is a lesson that takes two points off the next step in that skill. Doubles on a night of drink and dice are remembered: robbed, a brawl, a debt, a friend, a wager won, a legend
+- The old diggers sell rumours about mounds, true about as often as they cost. They are kept on the character sheet
+- The signpost by the south gate is the trail to the barrows: 300 turns each way, during which nothing in the field moves
+
+![The smith's list](docs/m08-smith.png)
+
+![An evening at the alehouse](docs/m08-alehouse.png)
+
+Milestone 9, first part: the field itself.
+
+- A game is now played on a generated field of 360 by 240 tiles: about a hundred mounds set on a loose lattice, each a cairn, a barrow or a great barrow, and each sealed, buried, plundered, fallen in, or only a heap of marker stones.
+- Under every mound is a crypt built from the hand-drawn chambers in `data/stamps/crypts.ron`: an entry under the mouth and further chambers hung on its exits, with passages and crossings between. Burials, goods, traps, hidden flagstones and whatever still walks there are set in the chambers' sockets.
+- Bog lies toward the edges, standing stones and scrub between the mounds, and the trail from camp comes in from the south.
+- Each mound's crypt is a place of its own: the noise made in one stirs that one.
+- A field is made in about a quarter of a second and checked before it is used: every mound can be walked to from the trail and every chamber reached from its mouth. Saves are version 3; older saves are refused with a plain message.
+- The small field of the earlier milestones is kept for the scripted runs.
+
+![A sealed great barrow](docs/m09-sealed-barrow.png)
+
+![A plundered crypt by torchlight](docs/m09-crypt.png)
+
+Milestone 9, second part: the maze.
+
+- Under a maze field lies a third level: ten to twelve districts on a grid of 80-tile cells, joined by a spanning tree and a few more links, each with a door or an open arch at its threshold.
+- A district's tier grows with its distance from the trail, and its theme is dealt for its tier from `data/districts/`: ossuary galleries, kin vaults, keepers' quarters, drowned halls, warriors' rest, old diggings, shrine, kings' row.
+- Each theme's layout recipe cuts the corridors (spines, galleries, halls with rooms, rings, an axis, causeways over water, an avenue with courts, wandering cave tunnels). Rooms and side crypts from the theme's stamps are hung on the corridors and on each other, and filled by the theme's table of what rooms hold.
+- About a dozen mounds have a stair in their crypt that comes down on a landing in the maze, on the same tile.
+- Districts are drawn in their own stone, name themselves when first entered, and show in the status line.
+- A field with its maze is made in about a third of a second. Saves are version 4.
+
+![A landing in the kin vaults](docs/m09-maze-landing.png)
+
+![A family vault in the next district](docs/m09-maze-vault.png)
+
+Milestone 9, third part: a field that is checked before anyone walks on it.
+
+- Ten checks in `rust/dungeon_core/src/validate.rs`, each a function from a field to what is wrong with it and each with a test that breaks one thing: mounds counted and reachable, crypts whole, eleven to thirteen stairs that land, every floor of the maze reachable, districts and rooms counted, loops and dead ends and open floor, two to four ways out of a district, danger that rises away from the trail. A field that fails is rolled again.
+- `tests/gen_seeds.rs` makes two hundred fields in a release build: all sound, about one in twelve on its second roll, the slowest in a second. `tests/economy.rs` holds that deeper districts are richer and deadlier.
+- The maze is fuller: side passages are cut for rooms that found no place, large rooms go in first, cross passages give every district its loops, and passages left leading nowhere are filled in. A field now has about 335 rooms and 280 side crypts in eleven or twelve districts.
+- Each stage of the generator draws from its own stream, so a change to what fills the rooms leaves the walls where they were.
+- Only creatures within sixty tiles of the looter, in a place whose alarm is up, or after something take turns. The rest are parked and take one coarse step every hundred turns (`sim.rs`).
+- A new looter's field is made on another thread while a screen names the stage it is at. Saves are version 5.
+
+![Waiting while the field is made](docs/m09-on-the-trail.png)
+
+Milestone 9, fourth part, first half: gates, the pit and the rules of a district.
+
+- What stands between two districts is dealt from a table weighted by both themes: an open arch, a door (a third of them stuck), a bricked wall, a fall of rubble, a hidden door, a flooded stretch, a portcullis or a locked seal. The ways that hold the maze together only get what a pickaxe, a shovel or wet boots get through; a share of the other ways is hidden. An eleventh check holds a field to that.
+- Somewhere the moor has fallen in over the maze: a pit that a rope goes down, and one of the ways in that the field counts.
+- A district sets its own rules from its theme file: how far noise carries, how fast a flame burns, how often wanderers are rolled, draughts that put a light out, how much dread it adds, how many braziers still burn, and whether the roof comes down when a wall is broken or rubble cleared.
+- Saves are version 6.
+
+![A fall of rubble between two districts](docs/m09-gate-rubble.png)
+
+![The pit in the moor](docs/m09-pit.png)
+
+Milestone 9, fourth part, second half: the map, the way back and the ground in chunks.
+
+- M unrolls the map of the level the looter is on: everything seen, from the whole field down to a district in four steps of zoom, with the names of districts walked, mounds as they were found, stairs and shafts, chalk marks, notes and a pin for every mound the diggers have talked about.
+- Enter on the map walks the looter to the cursor by the way they know, a step a turn over remembered tiles only (`travel.rs`). A creature coming into view, a noise, a blow, a wound, a failing light, dusk or anything else worth a line in the log stops the walk, and so does any key. The walk never steps into something standing unseen in the dark.
+- K chalks a mark on the stone underfoot, with or without words; it is drawn in the world and on the map, and read in passing. A stick makes twenty marks. N on the map writes a note that costs no time, and Delete strikes it.
+- The ground is drawn in chunks of 24 by 24 tiles that are kept until a tile in them changes or is seen for the first time (`chunk.rs`); only what moves, what stands on the ground and the dark are drawn every frame.
+- Saves are version 7.
+
+![The map, with a note and the way back](docs/m09-map.png)
+
+![A chalk mark on the stone](docs/m09-chalk.png)
+
+Milestone 10, first part: the roster as data, and the dead of the first two depths.
+
+- All twenty-three creatures of the bestiary are rows in `data/creatures.ron`, each with its family (vermin, risen, spirit, construct, living), group size, dread and traits. Those of the later parts are in the file and the code knows them; until their rules are written the generator sets bone-walkers and shamblers in their places.
+- Grave beetles come to a light and lose interest when it goes out. Ghouls numb with every wound (2 off Agility for 60 turns, and at nothing the looter lies paralysed for 10) and a second ghoul comes round to another side. Scavengers chew through a rope left tied.
+- Three kinds lie in wait instead of standing about (`roster.rs`): the bog-dead under shallow water, a crypt spider over a door of a dry room, a niche lurker among the bones of one niche wall in six from depth 2. Passing within a tile is a Detection check at Hard; seen, it only rises, unseen it strikes at a flat Defence of 6. A crowbar, shovel or pickaxe in the hand goes into a niche first and takes the ambush.
+- Spider venom is a poison: weak (Brawn at Standard every 10 turns for 100, a point of stamina on a failure) or strong at depth 3 and below (Brawn at Hard every 50 turns for 300, a wound). The camp's healer ends it, and so does an antidote from the pack (T).
+- Grave mold grows on goods in damp tombs and is plain to see. A hand on the goods bursts it: Brawn at Hard or spore lung, which takes 4 off the stamina pool and makes every step louder with coughing, until the healer sees to it. A flame held to it for 3 turns burns it away, with any linen or parchment under it.
+- Stone turns edges and points (3 off, unless it is a pickaxe) and plain weapons pass through spirits; both are in the rules for the parts to come.
+- Saves are version 8. Older saves are refused with a message.
+
+![Grave mold on a coffin in the Drowned Cisterns](docs/m10-mold.png)
+
+![A ghoul and a shambler come to look](docs/m10-ghoul.png)
+
+Milestone 10, second part: dread, spirits and the dead that guard something.
+
+- Dread is now a meter with consequences (`dread.rs`). It rises at the first sight of each group of the dead or of spirits (Guts against the creature's tier, Easy to Heroic), by a point for every 30 turns with no light at all, from a restless tomb and from living through a mortal wound. It falls by a point for every 200 turns of daylight on the surface, and at camp as before. Nerve is 6 plus twice Willpower plus twice Guts.
+- At half of Nerve the looter is shaken (-1 to Willpower checks, and whispers in the log); at three quarters haunted (-1 to every check and attack, and sounds in the log that are not there). At Nerve they drop what is in their hands, scream at loudness 7 and run for the way in for 3 to 8 turns, and dread falls to three quarters. A second panic in one expedition takes a point of Nerve for good. Guts 4 shrugs off the sight of the lesser dead; Guts 6 turns panic into one frozen turn.
+- The mourning shade (`spirit.rs`) goes through walls, senses the living within 10 tiles (through stone if they are shaken), puts out torches within 3 tiles at once and lamps on the toss of a coin each turn, and strikes only in the dark, past armour, for 2 dread a hit. Plain weapons pass through spirits; a lit torch in the hand does half damage and the old alloy all of it.
+- Organ jars rattle when lifted. One that breaks in a hasty Take all may loose an urn swarm: a cloud that makes no attack, takes 2 stamina and gives 1 dread to whoever stands in it each turn, and fades after 60 turns.
+- A wight (`guardian.rs`) owns the goods laid within 3 tiles of its tomb. Whoever carries one is hunted without needing to be seen, and no soft step shakes it off; goods put down end the hunt, and the wight carries them home. Its wounds take 2 more stamina and a point of the stamina pool until a night's sleep at camp. Its tomb is colder than the passage.
+- The masked dead sleeps through noise and looting while the mask is on. Taking the mask (silver or gold, 2 by 2 in the pack) wakes it at once, and it wants the mask back the way a wight wants its goods.
+- A stone warden wakes when the looter comes within 4 tiles in plain view, never goes more than 7 tiles from its plinth, and leaves the two cut stones of its eyes when it is broken.
+- Saves are version 9.
+
+![A stone warden steps down from its plinth](docs/m10-stone-warden.png)
+
+![The mask is off, and the dead want it back](docs/m10-mask-taken.png)
+
+Milestone 10, third part: whisperers.
+
+- A whisperer (`haunt.rs`) is a ghost that cannot be fought. It is not a creature on the map but a thing the world keeps: it has a name of its own, stands on the nearest tile in view that the light does not reach, and comes to the looter's shoulder when there is no light at all. One follows at a time.
+- It comes on a wandering result (86 to 95 on the table), or with a piece of note that is wanted back. Every storied piece remembers the tomb it was laid in; the first time one is carried off, one in three turns out to be wanted, and its owner comes with it.
+- About every 100 turns it speaks (70 when the looter is shaken, 40 when haunted), by a d6: a true thing about what lies within 24 tiles (an armed trap not yet found, something waiting out of sight, grave goods, a hidden door, the way up, whether a tomb is restless), a second true thing or a lie when the looter is haunted, a lie that points the wrong way, its own name or its piece, a looter of this save who died here before, or nothing. What it says is written in a colour of its own in the log, from `data/text/whispers.ron`.
+- After a hint, the better of Lore and Empathy is rolled at Standard. A success says whether it spoke true; a failure leaves the looter to guess.
+- Being followed costs a point of dread every 150 turns, and the dark costs two points where it cost one.
+- One that came wandering stops at the door of the next district. One that came with a piece follows anywhere until the piece is laid back within a step of its tomb, which also takes 2 dread off, or is left behind. At camp the fires send it away and the piece is the looter's to sell; one in six follows there instead, stands by the bed so that a night's sleep takes no dread off, and goes out again with the looter unless the witch's cleansing lays it.
+- The whispers of the shaken and the false sounds of the haunted now come from the same text file.
+- Saves are version 10.
+
+![A pale shape at the end of the passage, and what it said](docs/m10-whisperer.png)
+
+Milestone 10, fourth part: looter gangs.
+
+- The living dig here too (`faction.rs`). A gang is three to five rival looters and a leader, with a name, a light of its own and a tomb in mind. The maze sets one in a district whose theme has them, and the wandering table brings one in on 76 to 85.
+- A gang that sees the looter within 8 tiles rolls its mood: wary 40 in 100, greedy 25, friendly 15, hostile 15, desperate 5. What earlier gangs had from the looter moves the roll by 10 a point, from -3 (a robber of the living) to +3.
+- A list opens with what can be tried. The wary ask a question: Empathy at Standard keeps it at talk, and failing turns it into a toll; 3 silver a head smooths it over without a roll. The greedy name a toll of a third of the purse, 10 silver at the least: Bargain against the leader halves it once, paying buys a truce, refusing is steel. A threat is Empathy against the leader and their numbers, and ends in their going or in a fight. The desperate have someone bleeding: Healing at Standard makes a friend of the gang and of every gang after it. The hostile do not talk, and whoever they saw first is taken unawares.
+- A bargain kept is +1 to the looter's name among the gangs, a threat or a blow at those who had not agreed to anything -1, a blow at those under truce -2, breaking them -1, mending their hurt +2.
+- A gang holds or breaks as one, at morale 7, or 5 with its leader down. Broken, it goes out the way it came in good order and remembers. The fallen leave 5 to 30 silver and their share of what the gang has taken.
+- Left alone, or under truce, a gang walks to the nearest unopened burial it can reach, works at the lid for 40 turns, which can be heard, and leaves it open and robbed. Then it goes up. Under truce it says where it is bound, so it can be followed, or beaten to the tomb. A friend is also told what to keep clear of.
+- Walking into one of a gang that is not at war is talk, not a blow. Striking one from the list of targets still works, and is remembered.
+- Saves are version 11.
+
+![A toll, haggled down](docs/m10-gang.png)
+
+Milestone 10, fifth part: the field goes on without you.
+
+- Every return to camp is a restock (`restock.rs`). Each room the looter walked through and left with nothing standing in it rolls once on a hundred: 1 to 60 it stays as it was left, 61 to 75 something new has moved in from the district's own table, 76 to 85 something new that brought goods from elsewhere, 86 to 95 rival looters have been through, and 96 and over the room itself has changed. A room within 20 tiles of a lair, or 12 of the standing dead, adds 15. A room with a door the looter spiked takes 15 off.
+- Rivals take everything that was left, open what was shut, and chalk the wall. One time in four one of them is still there, with a dagger, 5 to 30 silver and sometimes a torch and a coat.
+- A changed room has fallen in (rubble on a quarter of its floor, to be cleared like any other), stands under shallow water, or has a wall broken through from the room beyond.
+- The first time the looter comes back into a room that is not as they left it, the log says so.
+- The dead spread: at each restock one to three burials that lay quiet, the deepest first, have something standing by them. About one restock in six a district of the maze rises a tier.
+- Two to four other gangs work the field out of the same camp. At each restock a gang opens one to three mounds near its own digging, and goes first to one whose capstone somebody else has already broken. It kills about half of what guarded the crypt, may leave one of its own there (5 in 100 a tier), strips every chamber, leaves the mound plundered with its mark chalked at the mouth, and sells to the fence, who then pays less for the kinds he was sold. The camp says who opened what, and the journal keeps it.
+- A gang of three or more tries the maze about one restock in eight and half of those do not come back: their gear lies in a room of a deeper district and they stand there still. A gang down to one is finished, and new gangs come to keep at least two in the field.
+- A gang met under the earth is one of the camp's own while any is free to be. Cut down to the last, it does not dig again.
+- Saves are version 12.
+
+![The camp's talk after a day away](docs/m10-restock.png)
+
+Milestone 10, sixth part: tomb cultists and the scavenger.
+
+- A gang is now one kind of band (`faction.rs`, `band.rs`). The other two are a cell of the cult and a lone scavenger. All three are met, spoken with and fought through the same list on the screen.
+- Tomb cultists keep a rite in cells of three to six, one cell to a district and up to three about a shrine. Fresh candles burn where they keep, and their chanting carries 30 tiles every 40 turns. They do not go after tombs.
+- How a cell takes the looter follows what the cult makes of them, from -3 to +3. At -2 or worse it attacks on sight, at +2 or better it welcomes. Between, it rolls: hostile 30 in 100, an offering demanded 20, wary 45, one of them hurt 5, moved by 15 a point. An offering made is +1, a blow at those who had not agreed to anything -1, a blow under truce -2, breaking them -1, mending their hurt +2. What the gangs make of the looter is a separate score.
+- One cultist in three knows a rite. At war, such a one throws black fire for 5 damage at 2 to 6 tiles, once in 5 turns for the cell, and raises the fallen: three turns of speaking over remains or a dead looter within 4 tiles and it stands as a bone-walker, with what it carried left where it lay. A blow at the speaker breaks the words. A cell raises three at most. Cult morale is 8.
+- A cell at truce sells healing draughts, antidotes, oil and torches at 150 in 100 of their worth (120 to a friend), and buys the three dearest grave goods in the pack at 50 in 100 (60 from a friend), while its own 30 to 120 silver lasts.
+- A scavenger carries no light. Within 20 tiles it creeps up on the looter; within 12, unseen, its traces are found (boot prints and a snuffed candle stub). Beside the looter it tries the pack: Detection at Standard, or Hard if it was not in view. Unnoticed, it takes the dearest one-cell thing and runs, and is gone for good once out of sight. Noticed, it gives up on 2d6 over 5 and otherwise runs with nothing.
+- Morale 5. Hurt and broken, it gives up five times in six. Walking up to one before it strikes makes it give up at once. A scavenger that has given up hands back what it took, tells one true thing about a mound for 5 silver (it goes in the journal), and can be let go. Killed, it leaves a dagger, 2 to 12 silver, one tool, up to three small finds and anything of the looter's.
+- Saves are version 13.
+
+![A cell of the Red Thread, trading](docs/m10-bands.png)
+
+Milestone 10, seventh part: hired help.
+
+- The hiring post takes silver for five trades (`hire.rs`, numbers in `data/camp.ron`, lines in `data/text/hired.ron`): a torchbearer at 5 a day, a porter at 8, a digger at 12, a lore-reader at 20 and a man-at-arms at 25 and a tenth of what the fence pays. Pay is by the day, in advance. A looter keeps half their Empathy in hands, rounded up, three at most. Men-at-arms come only once the camp has its palisade.
+- A hand walks the trail with the looter, follows two tiles behind, and comes up and down by the way the looter went. O opens the orders: follow, wait here, hold this spot, dig that, carry this, go back to camp. An order is talk: two turns and as loud. Walking into a hand changes places.
+- The torchbearer's torch lights the way with both of the looter's hands free, and carries 10 stones. The porter carries 30 in a pack that is opened from beside them. A hand close by is +1 on the opening check of a job. A digger close by makes a job of toil two thirds as long, and told to dig, clears rubble, a bricked wall, a capstone or a buried entrance alone in the plain time. A lore-reader's Lore of 4 stands in for the looter's when naming a stone or reading a ward, and they point out a ward within two tiles before it is trodden on. A man-at-arms goes to meet what comes for the looter and holds a spot when told.
+- Each hand makes the noise of a walker. A creature that finds a hand in its way strikes at the hand, one time in three even with the looter in reach, and what goes to light goes to the torchbearer. Hands have the Defence and hits of their table and die of them. The body lies where it fell, with what it carried beside it, and can be raised like any other.
+- Nerve is two dice against morale (5, 6, 6, 5, 8): at the first sight of anything of the third tier, when the looter takes a serious wound, when another hand dies, and at the way down past the crypts, where the lore-reader stops whatever the dice say. A hand that breaks runs and is gone in six turns. One in three of those is never seen again, with the pack.
+- A hand near a dying looter tries once to stop the bleeding: their Healing at Severe.
+- Home again the hands set down what they carried and are paid off. A day past the one paid for is owed at double. The kin of a dead hand are owed ten days of pay. Leaving camp with that unpaid shuts the post for three visits. Three expeditions prove a hand: +1 morale and a silver less a day. A feast, and a name in the camp, each take a silver off as well.
+- A scavenger that has given up can be hired to carry at Empathy, Hard, for half a porter's pay. One in six of them leaves with the pack when out of sight.
+- Saves are version 14.
+
+![The orders for a hired torchbearer](docs/m10-hired.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -110,6 +289,7 @@ Graphics are the original sprites, exported from the GameMaker project as frame 
 | `rust/dungeon_core` | All game rules. Plain Rust, no engine dependency, unit tested. |
 | `rust/dungeon_godot` | GDExtension (godot-rust) that draws the world and handles input. |
 | `godot/` | The Godot project: one scene with a `Game` node. |
+| `data/` | The game's numbers and text as RON files. See `data/README.md`. |
 
 Rules go in `dungeon_core` and get a test; the Godot crate only shows state and forwards input.
 
@@ -122,6 +302,7 @@ cargo build                    # builds the extension into target/debug
 godot --path godot --import    # first time only: lets Godot import the art
 godot --path godot             # or open godot/project.godot in the editor and press F5
 cargo test -p dungeon_core
+cargo test -p dungeon_core --release --test gen_seeds --test economy   # 200 fields, two minutes
 ```
 
 A scripted smoke test plays a short session and saves screenshots:
@@ -130,7 +311,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, or `--scenario=rope` for a thief lowered into a collapsed one. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. `--scenario=dread` lets the looter's nerve break, then looks up a stone warden, a wight, a mourning shade and the masked dead, and takes the mask. `--scenario=haunt` carries off a torc that is wanted back, is followed by its owner into another district, hears something true there and lays the torc back. `--scenario=gang` meets a gang that wants a toll, haggles, pays, asks where it is bound and watches it go, then refuses a second gang. `--scenario=restock` goes out, comes home to the talk of what the other gangs opened, walks to a mound with their mark on it, and then restocks every room of the field at once. `--scenario=bands` buys a torch from a friendly cell of the cult, makes an offering to a second, and walks up to a scavenger, who gives up and sells a rumour. `--scenario=hired` hires a torchbearer at the post, goes down a barrow by their light, gives orders, looks in their pack and comes home to pay them off. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -145,10 +326,12 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | H | Heavy blow |
 | G | Guard for a turn |
 | P | Push the last failed roll |
-| T | Treat the worst wound |
+| T | Drink an antidote if poisoned and carrying one; otherwise treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | S | Sneak: moves become careful steps, slower and quieter |
-| X | Use what is in reach; with several choices, pick one by number |
+| X | Use what is in reach, talk to who is in reach, take the trail at a signpost; with several choices, pick one by number |
+| , | Pick up what lies at your feet |
+| Up / Down, Enter, Esc | In a trader's list: choose, deal, walk away |
 | E | Search around you (5 turns) |
 | Q | Stand and listen (3 turns) |
 | R | Rest until rested or disturbed |
@@ -159,11 +342,15 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
 | I | Inventory (drag items between slots, belt, bag, chest; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack) |
+| M | The map of the level: arrows move the cursor, + / - zoom, Enter walks there, N writes a note, Delete strikes it, Tab goes to the next mark |
+| K | Chalk a mark, with or without words, on the stone underfoot |
+| O | Orders for the hired hands in earshot; walking into a hand changes places with them |
 | + / - | Zoom |
+| Esc | Close the inventory; otherwise save and go to the main menu |
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers. Next: 8, save, data files and first camp.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. In hand: 10, the full roster of the dead and the living (four of five parts done: the creatures of the fourth and fifth tier remain).
 
 ## License
 

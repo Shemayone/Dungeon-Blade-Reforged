@@ -19,7 +19,7 @@ use crate::world::{Event, World};
 use crate::wound::{Location, Severity, Wound};
 
 /// A kind of long work.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Job {
     /// Lever the lid off a sarcophagus.
     PryLid,
@@ -39,7 +39,7 @@ pub enum Job {
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct JobSpec {
     pub base_turns: u32,
     pub skill: Skill,
@@ -111,8 +111,18 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
     }
 }
 
+/// How loud a digger's own work at a job is, and what it sounds like.
+pub(crate) fn din_of(job: Job) -> (i32, Sound) {
+    match job {
+        Job::ClearRubble | Job::DigOut => (din::SHOVEL, Sound::ShovelDig),
+        _ => (din::PICKAXE, Sound::PickStrike),
+    }
+}
+
 /// How the looter goes about things when nothing is trying to kill them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum Pace {
     /// +2, and twice the time.
     Careful,
@@ -141,7 +151,7 @@ impl Pace {
 }
 
 /// The work in hand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Task {
     pub job: Job,
     pub target: Option<StructureId>,
@@ -349,6 +359,7 @@ impl World {
         let mut out = self.kit(job).map(|k| k.modifiers).unwrap_or_default();
         out.extend(self.pace_modifier());
         out.extend(self.sight_modifier());
+        out.extend(self.helper_modifier());
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             out.push(Modifier::new("wounds", -hurt));
@@ -606,9 +617,11 @@ impl World {
         }
         self.player_mut().stamina -= due as i32;
         self.toiling = true;
-        self.structures[id.0 as usize].work_done = done + 1;
+        // A digger alongside does half as much again.
+        let step = 1 + self.digger_lends(task.job);
+        self.structures[id.0 as usize].work_done = done + step;
         self.make_noise(at, task.loudness, task.sound, ActorId::PLAYER, true, events);
-        if done + 1 >= total {
+        if done + step >= total {
             self.task = None;
             self.finish_job(id, task.job, events);
         }
@@ -662,7 +675,7 @@ impl World {
         }
     }
 
-    fn finish_job(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) {
+    pub(crate) fn finish_job(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) {
         let at = self.structure(id).pos;
         self.structures[id.0 as usize].state = OpenState::Open;
         let (sound, loudness, text) = match job {
@@ -705,6 +718,9 @@ impl World {
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
+        if matches!(job, Job::BreakWall | Job::ClearRubble | Job::DigOut) {
+            self.shake_the_roof(at, events);
+        }
         self.spring_attached(id, events);
         if job == Job::PryLid {
             self.unseal(id, events, true);
@@ -716,17 +732,84 @@ impl World {
         }
     }
 
+    /// Breaking and digging where the roof is bad may bring more of it
+    /// down: on the far side of the work, never between the looter and
+    /// the way they came.
+    fn shake_the_roof(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        let chance = self.theme_rules_at(at).map_or(0, |r| r.collapse_chance);
+        if chance == 0 || !self.play_rng.percent(chance) {
+            return;
+        }
+        let from = self.player().pos;
+        let beyond = at.offset((at.x - from.x).signum(), (at.y - from.y).signum());
+        let clear = beyond != at
+            && self.levels[beyond.level]
+                .cell(beyond.x, beyond.y)
+                .is_some_and(|c| c.tile.is_walkable() && !c.has_entities())
+            && self.actor_at(beyond).is_none();
+        if !clear {
+            return;
+        }
+        let rubble = self.spawn_structure(StructureKind::Rubble, beyond);
+        self.structures[rubble.0 as usize].base_turns = 120;
+        self.make_noise(
+            beyond,
+            din::CAVE_IN,
+            Sound::RubbleFall,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
+        events.push(Event::Message(
+            "The work has shaken something loose. More of the roof comes down beyond, and the way on is choked with rubble."
+                .into(),
+        ));
+        self.refresh_sight();
+    }
+
     // ---- rope ------------------------------------------------------------
 
-    /// The shaft a foot belongs to: straight up.
+    /// The shaft a foot belongs to: straight up, through however many
+    /// levels the hole goes.
     fn shaft_over(&self, foot: GridPos) -> Option<StructureId> {
-        let top = GridPos::new(foot.level.checked_sub(1)?, foot.x, foot.y);
-        self.levels[top.level]
-            .cell(top.x, top.y)?
-            .structures
-            .iter()
-            .copied()
-            .find(|s| self.structure(*s).kind == StructureKind::Shaft)
+        (0..foot.level).rev().find_map(|level| {
+            self.levels[level]
+                .cell(foot.x, foot.y)?
+                .structures
+                .iter()
+                .copied()
+                .find(|s| self.structure(*s).kind == StructureKind::Shaft)
+        })
+    }
+
+    /// Where a shaft comes out below: at its foot if one is marked
+    /// further down, else on the level under it.
+    fn shaft_foot(&self, top: GridPos) -> GridPos {
+        (top.level + 1..self.levels.len())
+            .find(|level| {
+                self.levels[*level].cell(top.x, top.y).is_some_and(|c| {
+                    c.structures
+                        .iter()
+                        .any(|s| self.structure(*s).kind == StructureKind::ShaftFoot)
+                })
+            })
+            .map_or(GridPos::new(top.level + 1, top.x, top.y), |level| {
+                GridPos::new(level, top.x, top.y)
+            })
+    }
+
+    /// Parts a tied rope for good: gnawed through, it is no use to anyone.
+    pub(crate) fn cut_rope(&mut self, id: StructureId) {
+        let top = match self.structure(id).kind {
+            StructureKind::Shaft => Some(id),
+            StructureKind::ShaftFoot => self.shaft_over(self.structure(id).pos),
+            _ => None,
+        };
+        if let Some(top) = top {
+            if let Some(rope) = self.structures[top.0 as usize].rope.take() {
+                self.destroy_item(rope);
+            }
+        }
     }
 
     /// Whether a rope hangs where the looter could climb it: at a shaft,
@@ -843,14 +926,18 @@ impl World {
         }
         let down = kind == StructureKind::Shaft;
         let arrival = if down {
-            let foot = GridPos::new(at.level + 1, at.x, at.y);
+            let foot = self.shaft_foot(at);
             (self.levels.get(foot.level).is_some()
                 && self.is_passable(foot)
                 && self.actor_at(foot).is_none())
             .then_some(foot)
         } else {
             // Out at the lip: the nearest free ground beside the hole.
-            let top = GridPos::new(at.level - 1, at.x, at.y);
+            let top = self
+                .shaft_over(at)
+                .map_or(GridPos::new(at.level - 1, at.x, at.y), |s| {
+                    self.structure(s).pos
+                });
             [
                 Dir8::S,
                 Dir8::N,
@@ -1241,7 +1328,7 @@ mod tests {
         ];
         for (state, tool, job) in cases {
             let warrior = Background::Warrior;
-            let mut w = World::new_game(7, "Tester", warrior.character(), Some(warrior));
+            let mut w = World::new_practice(7, "Tester", warrior.character(), Some(warrior));
             w.no_wandering = true;
             for actor in w.actors.iter_mut().skip(1) {
                 actor.alive = false;

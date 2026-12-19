@@ -2,7 +2,7 @@
 //! effort, and six wound points fill with real injuries.
 
 /// Where a blow lands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Location {
     Head,
     Body,
@@ -30,7 +30,9 @@ impl Location {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Severity {
     Light,
     Serious,
@@ -52,7 +54,7 @@ impl Severity {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Wound {
     pub location: Location,
     pub severity: Severity,
@@ -75,7 +77,7 @@ impl Wound {
 
 /// What a blow does, by its damage after armour against the target's
 /// wound threshold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Hurt {
     /// Stopped by armour.
     None,
@@ -113,7 +115,7 @@ pub const BLEED_STAMINA_TURNS: u32 = 5;
 pub const BLEED_WOUND_TURNS: u32 = 20;
 
 /// The injuries of a looter.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Health {
     pub wounds: Vec<Wound>,
     /// Turns left to live, when dying.
@@ -127,6 +129,22 @@ pub struct Health {
     pub diseased: bool,
     /// Stamina pool lost to disease so far.
     pub pool_lost: i32,
+    /// Mortal wounds survived: each takes one off the wound threshold.
+    pub scars: u8,
+    /// Last night's drink is still felt.
+    pub sore_head: bool,
+    /// Venom in the blood.
+    pub poison: Option<crate::roster::Poison>,
+    /// Turns left of each numbing touch; each takes 2 off Agility.
+    pub numb: Vec<u32>,
+    /// Agility as it was before it was numbed.
+    pub agility_was: Option<u8>,
+    /// Turns left unable to move.
+    pub paralysed: u32,
+    /// Grave mold in the lungs: a smaller stamina pool and a cough.
+    pub spore_lung: bool,
+    /// Stamina pool a wight has drained, until a night at camp.
+    pub drained: i32,
 }
 
 impl Health {
@@ -139,9 +157,19 @@ impl Health {
         }
     }
 
-    /// Penalty to every check from all wounds together.
+    /// Penalty to every check from all wounds together, and from a
+    /// sore head.
     pub fn penalty(&self) -> i32 {
-        self.wounds.iter().map(|w| w.penalty()).sum()
+        self.wounds.iter().map(|w| w.penalty()).sum::<i32>() + self.sore_head as i32
+    }
+
+    /// What the log calls that penalty.
+    pub fn penalty_label(&self) -> &'static str {
+        match (self.wounds.iter().any(|w| w.penalty() > 0), self.sore_head) {
+            (true, true) => "wounds and a sore head",
+            (false, true) => "a sore head",
+            _ => "wounds",
+        }
     }
 
     pub fn is_down(&self) -> bool {

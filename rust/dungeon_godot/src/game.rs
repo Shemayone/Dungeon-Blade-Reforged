@@ -3,7 +3,7 @@
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
     GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Pace, Sound, State,
-    StructureKind, World,
+    StructureKind, Trader, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -14,8 +14,12 @@ use godot::prelude::*;
 
 use crate::art::{Art, Pose};
 use crate::audio::{sound_id, Audio};
+use crate::camp_ui::{self, CampUi};
+use crate::chunk::{self, Chunk};
 use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
+use crate::map_ui::{MapData, MapUi, Pin, PinKind};
+use crate::menu_ui::{Entry, MenuUi};
 use crate::paint::{self, TILE};
 
 const LOG_LINES: usize = 9;
@@ -33,12 +37,39 @@ pub struct Game {
     camera: Option<Gd<Camera2D>>,
     menu: Option<Gd<PopupMenu>>,
     menu_actions: Vec<(InteractionTarget, Interaction)>,
-    log_label: Option<Gd<Label>>,
+    log_label: Option<Gd<godot::classes::RichTextLabel>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
     sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
     creation: Option<Gd<CreationUi>>,
+    main_menu: Option<Gd<MenuUi>>,
+    /// The list of the camp trader the looter is dealing with.
+    camp: Option<Gd<CampUi>>,
+    /// The map of the level, over everything while it is open.
+    map: Option<Gd<MapUi>>,
+    /// Words being chosen for a chalk mark.
+    chalking: Option<String>,
+    /// The list on the screen is what can be told to the hired hands.
+    ordering: bool,
+    /// The ground as it was last drawn, by level and place in the grid
+    /// of chunks, each with a hash of what its tiles looked like.
+    chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
+    /// Something may have changed the look of the ground.
+    ground_stale: bool,
+    /// New looters wake in the field, not in camp: for the test scripts
+    /// that go straight to a barrow.
+    field_start: bool,
+    /// The trail leads to the practice field.
+    practice: bool,
+    /// The main menu is up.
+    in_menu: bool,
+    /// Where the game is saved.
+    save_dir: std::path::PathBuf,
+    /// The turn of the last save made while playing.
+    saved_turn: u64,
+    /// The session so far, kept in debug builds for bug reports.
+    replay: Option<dungeon_core::save::Replay>,
     /// False while the looter is still being created.
     playing: bool,
     seed: u64,
@@ -57,6 +88,20 @@ pub struct Game {
     /// When the last sound of long work was played, so that work run
     /// fast is not a wall of noise.
     work_sound_at: f64,
+    /// The field of a new looter, while it is being made.
+    making: Option<Making>,
+    making_panel: Option<Gd<godot::classes::PanelContainer>>,
+    making_label: Option<Gd<Label>>,
+}
+
+/// A field being made on another thread, and who it is for.
+struct Making {
+    handle: std::thread::JoinHandle<World>,
+    /// What the generator is doing now.
+    stage: std::sync::Arc<std::sync::Mutex<&'static str>>,
+    name: String,
+    character: Character,
+    background: Option<Background>,
 }
 
 #[godot_api]
@@ -77,6 +122,19 @@ impl INode2D for Game {
             sheet_panel: None,
             inventory: None,
             creation: None,
+            main_menu: None,
+            camp: None,
+            field_start: false,
+            practice: false,
+            map: None,
+            chalking: None,
+            ordering: false,
+            chunks: std::collections::HashMap::new(),
+            ground_stale: true,
+            in_menu: true,
+            save_dir: std::path::PathBuf::new(),
+            saved_turn: 0,
+            replay: None,
             playing: false,
             seed: 0,
             messages: Vec::new(),
@@ -89,6 +147,9 @@ impl INode2D for Game {
             sneaking: false,
             choices: Vec::new(),
             work_sound_at: -1.0,
+            making: None,
+            making_panel: None,
+            making_label: None,
         }
     }
 
@@ -104,6 +165,17 @@ impl INode2D for Game {
             .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
             .unwrap_or(seed);
         self.seed = seed;
+        // `-- --save=<folder>` keeps the save somewhere else, for tests.
+        let user_dir = godot::classes::ProjectSettings::singleton()
+            .globalize_path("user://save")
+            .to_string();
+        self.save_dir = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .find_map(|a| Some(a.to_string().strip_prefix("--save=")?.to_string()))
+            .unwrap_or(user_dir)
+            .into();
         self.world = World::new_demo(seed);
         self.art = Art::load();
         self.audio = Audio::new();
@@ -129,10 +201,15 @@ impl INode2D for Game {
         hud.add_child(&status);
         self.status_label = Some(status);
 
-        let mut log = Label::new_alloc();
+        // Rich text, so that what a ghost says can have a colour of its
+        // own. It takes no clicks: the ground under it is still ground.
+        let mut log = godot::classes::RichTextLabel::new_alloc();
         log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
         log.set_position(Vector2::new(12.0, -236.0));
         log.set_size(Vector2::new(1240.0, 226.0));
+        log.set_use_bbcode(true);
+        log.set_scroll_active(false);
+        log.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         log.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
         hud.add_child(&log);
@@ -158,6 +235,22 @@ impl INode2D for Game {
         inventory.set_visible(false);
         hud.add_child(&inventory);
         self.inventory = Some(inventory);
+
+        let mut camp = CampUi::new_alloc();
+        camp.bind_mut().game = Some(self.to_gd());
+        camp.set_position(Vector2::new(12.0, 64.0));
+        camp.set_size(camp_ui::SIZE);
+        camp.set_visible(false);
+        hud.add_child(&camp);
+        self.camp = Some(camp);
+
+        let mut map = MapUi::new_alloc();
+        map.bind_mut().game = Some(self.to_gd());
+        map.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        map.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        map.set_visible(false);
+        hud.add_child(&map);
+        self.map = Some(map);
 
         let mut menu = PopupMenu::new_alloc();
         menu.connect(
@@ -192,26 +285,71 @@ impl INode2D for Game {
         let mut top = CanvasLayer::new_alloc();
         top.set_layer(10);
         self.base_mut().add_child(&top);
+
+        // The walk out to the barrows, shown while their field is made.
+        let mut making_panel = godot::classes::PanelContainer::new_alloc();
+        making_panel.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        making_panel.set_visible(false);
+        let mut dark = godot::classes::StyleBoxFlat::new_gd();
+        dark.set_bg_color(Color::from_rgba8(10, 9, 9, 255));
+        making_panel.add_theme_stylebox_override("panel", &dark);
+        let mut making = Label::new_alloc();
+        making.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        making.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+        making_panel.add_child(&making);
+        top.add_child(&making_panel);
+        self.making_label = Some(making);
+        self.making_panel = Some(making_panel);
         let mut creation = CreationUi::new_alloc();
         creation.bind_mut().game = Some(self.to_gd());
         creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
         top.add_child(&creation);
         creation.bind_mut().start(seed);
+        creation.set_visible(false);
         self.creation = Some(creation);
+
+        // The main menu comes first.
+        let mut main_menu = MenuUi::new_alloc();
+        main_menu.bind_mut().game = Some(self.to_gd());
+        main_menu.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        top.add_child(&main_menu);
+        self.main_menu = Some(main_menu);
+        self.open_menu(String::new());
         self.refresh_ui();
+    }
+
+    fn exit_tree(&mut self) {
+        // Leaving by any road saves the living.
+        self.save_now();
     }
 
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
         self.audio.tick(delta as f32);
+        self.watch_the_making();
+        // A looter in a panic runs without being told to, eight steps a
+        // second.
+        let beat = |t: f64| (t * 8.0) as u64;
+        if self.playing
+            && self.world.panicking() > 0
+            && self.world.death().is_none()
+            && beat(self.anim_time) != beat(self.anim_time - delta)
+        {
+            self.act(Action::Wait);
+        }
         // Long work runs on by itself, several turns a frame, until it
         // is done, something stops it, or a key is pressed.
         if self.playing {
-            for _ in 0..6 {
-                if self.world.task().is_none() || self.world.death().is_some() {
+            for n in 0..6 {
+                let walking = self.world.task().is_none() && self.world.walk().is_some();
+                if (self.world.task().is_none() && !walking) || self.world.death().is_some() {
                     break;
                 }
                 self.act(Action::Continue);
+                // A walk is watched, two steps a frame.
+                if walking && n >= 1 {
+                    break;
+                }
             }
         }
         let mouse = self.base().get_global_mouse_position();
@@ -230,6 +368,9 @@ impl INode2D for Game {
             .filter(|c| self.world.is_visible(pos) && (c.has_entities() || creature))
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
+        if self.playing {
+            self.tend_the_ground();
+        }
         self.base_mut().queue_redraw();
     }
 
@@ -246,6 +387,9 @@ impl INode2D for Game {
         let x1 = (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width);
         let y1 = (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height);
 
+        // Buildings stand over four cells, so they go down after the ground.
+        let mut buildings = Vec::new();
+        let beat = (self.anim_time * 4.0) as u32;
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = level.cell(x, y) else {
@@ -259,27 +403,10 @@ impl INode2D for Game {
                 let visible = self.world.is_visible(pos);
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
-                let door_closed = cell.structures.iter().any(|s| {
-                    let st = self.world.structure(*s);
-                    st.kind == StructureKind::Door && st.blocks_movement()
-                });
-                // The way into a mound is drawn as the mound is found.
-                let mound = self.world.mound_at(pos).map(|(state, opened)| match state {
-                    MoundState::Open => 0,
-                    MoundState::Sealed if opened => 0,
-                    MoundState::Sealed => 1,
-                    MoundState::Buried if opened => 5,
-                    MoundState::Buried => 2,
-                    MoundState::Plundered => 3,
-                    MoundState::Collapsed => 4,
-                });
-                let drawn = match mound {
-                    Some(look) => self.art.mound_entrance(&mut canvas, look, at),
-                    None => false,
-                };
-                if !drawn && !self.art.tile(&mut canvas, cell.tile, door_closed, at) {
-                    paint::tile(&mut canvas, cell.tile, at);
-                }
+                // The ground itself is already there, drawn by its chunk.
+                // What shuts a mound is in the picture of its mouth.
+                let drawn =
+                    self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
                     // A niche under plaster is wall until it is found.
@@ -290,12 +417,30 @@ impl INode2D for Game {
                         .container
                         .is_some_and(|c| !self.world.container(c).is_empty())
                         || st.burial.is_some();
+                    if let StructureKind::Building(building) = st.kind {
+                        let shade = if visible {
+                            (6.0 - self.world.sight().brightness(pos).min(6) as f32) * 0.09
+                        } else {
+                            0.7
+                        };
+                        buildings.push((building, shade, at));
+                    }
+                    if let Some(done) = self.art.camp_thing(&mut canvas, st.kind, beat, at) {
+                        if !done {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
                     // What shuts a mound is already in the picture of it.
                     if !drawn && !self.art.structure(&mut canvas, st, laden, hovered, at) {
                         paint::structure(&mut canvas, st, at);
                     }
                     if st.kind == StructureKind::ShaftFoot && self.world.rope_at(*s) {
                         self.art.rope_from_above(&mut canvas, hovered, at);
+                    }
+                    // Grave mold is always plain to see on its goods.
+                    if visible && self.world.mold_at(st.pos) && !self.art.mold(&mut canvas, at) {
+                        paint::mold(&mut canvas, at);
                     }
                     // Work begun and not finished shows how far it has got.
                     if let Some(done) = st.progress().filter(|_| visible) {
@@ -363,6 +508,15 @@ impl INode2D for Game {
             }
         }
 
+        for (building, shade, at) in buildings {
+            if !self.art.building(&mut canvas, building, shade, at) {
+                canvas.draw_rect(
+                    Rect2::new(at, Vector2::splat(TILE * 2.0)),
+                    Color::from_rgba8(126, 96, 62, 255),
+                );
+            }
+        }
+
         if let Some((x, y)) = self.hover {
             let rect = Rect2::new(
                 Vector2::new(x as f32, y as f32) * TILE,
@@ -373,6 +527,52 @@ impl INode2D for Game {
                 .filled(false)
                 .width(1.0)
                 .done();
+        }
+
+        // Chalk on the stone shows wherever it has been seen.
+        let level_now = self.world.player().pos.level;
+        for mark in self.world.marks() {
+            let (x, y) = (mark.pos.x, mark.pos.y);
+            if !mark.chalk
+                || mark.pos.level != level_now
+                || x < x0
+                || x >= x1
+                || y < y0
+                || y >= y1
+                || !self.world.is_remembered(mark.pos)
+            {
+                continue;
+            }
+            let at = Vector2::new(x as f32, y as f32) * TILE;
+            let white = Color::from_rgba(0.95, 0.95, 0.9, 0.9);
+            // An arrow scrawled low on the stone.
+            let (a, b) = (
+                at + Vector2::new(7.0, TILE - 7.0),
+                at + Vector2::new(17.0, TILE - 15.0),
+            );
+            canvas.draw_line_ex(a, b, white).width(1.5).done();
+            canvas
+                .draw_line_ex(b, b + Vector2::new(-5.0, 0.5), white)
+                .width(1.5)
+                .done();
+            canvas
+                .draw_line_ex(b, b + Vector2::new(-0.5, 5.0), white)
+                .width(1.5)
+                .done();
+        }
+
+        // What follows: a pale shape at the edge of the light that is
+        // never quite still and never quite there.
+        if let Some(pos) = self.world.whisperer_in_view() {
+            if pos.x >= x0 && pos.x < x1 && pos.y >= y0 && pos.y < y1 {
+                let sway = (self.anim_time * 1.3).sin() as f32;
+                let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE + Vector2::new(0.0, sway);
+                let alpha = 0.5 + 0.12 * (self.anim_time * 0.9).cos() as f32;
+                let frame = (self.anim_time * 1.5) as u32;
+                if !self.art.ghost(&mut canvas, frame, at, alpha) {
+                    paint::ghost(&mut canvas, at, alpha);
+                }
+            }
         }
 
         let p = self.world.player().pos;
@@ -388,7 +588,9 @@ impl INode2D for Game {
             let frame = (self.anim_time * 4.0) as u32 + id.0;
             let right = actor.facing_right;
             let state = actor.mind.state;
-            let lying = state == State::Dormant;
+            // A statue stands asleep; the rest of the dead lie.
+            let statue = state == State::Dormant && actor.kind == ActorKind::StoneWarden;
+            let lying = state == State::Dormant && !statue;
             // It strikes when it has the looter in reach, and shifts its
             // weight the rest of the time.
             let pose = if lying {
@@ -396,22 +598,27 @@ impl INode2D for Game {
             } else if state == State::Hunting && actor.pos.is_adjacent(p) && frame.is_multiple_of(4)
             {
                 Pose::Strike
-            } else if frame.is_multiple_of(2) {
+            } else if statue || frame.is_multiple_of(2) {
                 Pose::Idle
             } else {
                 Pose::Shift
             };
-            if !self
-                .art
-                .creature(&mut canvas, actor.kind.name(), pose, at, right)
-            {
+            // The gang's leader is one of the gang to look at.
+            let look = match actor.kind {
+                ActorKind::GangLeader => ActorKind::RivalLooter.name(),
+                kind if kind.trade().is_some() => "hireling",
+                kind => kind.name(),
+            };
+            if !self.art.creature(&mut canvas, look, pose, at, right) {
                 match actor.kind {
                     ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
                     ActorKind::BoneWalker => {
                         paint::bone_walker(&mut canvas, at, right, frame, lying)
                     }
-                    ActorKind::Shambler => paint::shambler(&mut canvas, at, right, frame),
-                    ActorKind::Looter => paint::player(&mut canvas, at, right),
+                    ActorKind::Looter | ActorKind::RivalLooter | ActorKind::GangLeader => {
+                        paint::player(&mut canvas, at, right)
+                    }
+                    _ => paint::shambler(&mut canvas, at, right, frame),
                 }
             }
             // What it is about: after the looter, or looking for them.
@@ -464,6 +671,14 @@ impl INode2D for Game {
     }
 
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        if self.making.is_some() {
+            // Nothing to do on the trail but walk it.
+            return;
+        }
+        if self.in_menu {
+            self.menu_input(event);
+            return;
+        }
         if !self.playing {
             self.creation_input(event);
             return;
@@ -481,7 +696,16 @@ impl INode2D for Game {
             return;
         }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
-            if key.is_pressed() {
+            if key.is_pressed() && (self.map_open() || self.chalking.is_some()) {
+                self.map_key(
+                    key.get_keycode(),
+                    key.get_unicode(),
+                    key.is_echo(),
+                    key.is_shift_pressed(),
+                );
+            } else if key.is_pressed() && (self.dealing().is_some() || self.parleying()) {
+                self.camp_key(key.get_keycode(), key.is_echo());
+            } else if key.is_pressed() {
                 self.on_key(key.get_keycode(), key.is_echo(), key.is_shift_pressed());
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
@@ -494,7 +718,906 @@ impl INode2D for Game {
 
 #[godot_api]
 impl Game {
+    /// Whether a new looter's field is still being made: the test
+    /// scripts wait on this before they press anything more.
+    #[func]
+    fn is_making(&self) -> bool {
+        self.making.is_some()
+    }
+
+    /// New looters wake in the field beside the first barrow instead of
+    /// in camp. The test scripts for the barrows ask for this.
+    #[func]
+    fn start_in_the_field(&mut self) {
+        self.field_start = true;
+    }
+
+    /// New looters wake in camp as in a game, but the trail leads to the
+    /// small practice field, where the test scripts know every step.
+    #[func]
+    fn use_practice_field(&mut self) {
+        self.practice = true;
+    }
+
+    /// The mouth of the nearest mound in the given state ("sealed",
+    /// "buried", "plundered", "collapsed", or "any") that the looter has
+    /// not been named yet: for the test scripts. `(-1, -1)` when none.
+    #[func]
+    fn mound_near(&self, state: GString) -> Vector2i {
+        let wanted = match state.to_string().as_str() {
+            "sealed" => Some(MoundState::Sealed),
+            "buried" => Some(MoundState::Buried),
+            "plundered" => Some(MoundState::Plundered),
+            "collapsed" => Some(MoundState::Collapsed),
+            _ => None,
+        };
+        let here = self.world.player().pos;
+        self.world
+            .mounds()
+            .iter()
+            .filter(|(_, state)| wanted.is_none_or(|w| w == *state))
+            .min_by_key(|(at, _)| at.distance(here))
+            .map_or(Vector2i::new(-1, -1), |(at, _)| Vector2i::new(at.x, at.y))
+    }
+
+    /// One step toward a cell of the looter's level, around whatever is
+    /// in the way: for the test scripts. False when there, or beside it
+    /// with the cell itself shut, or when no way is known.
+    #[func]
+    fn walk_toward(&mut self, x: i32, y: i32) -> bool {
+        let here = self.world.player().pos;
+        let goal = GridPos::new(here.level, x, y);
+        if here == goal {
+            return false;
+        }
+        let step = if here.is_adjacent(goal) && self.world.is_passable(goal) {
+            Some((x, y))
+        } else {
+            // A shut door is a way: walking into it opens it.
+            dungeon_core::path::first_step((here.x, here.y), (x, y), 60_000, |cx, cy| {
+                let at = GridPos::new(here.level, cx, cy);
+                self.world.is_passable(at)
+                    || self.world.levels[here.level]
+                        .cell(cx, cy)
+                        .is_some_and(|cell| {
+                            cell.structures
+                                .iter()
+                                .all(|s| self.world.structure(*s).kind == StructureKind::Door)
+                                && cell.tile.is_walkable()
+                        })
+            })
+        };
+        let Some((sx, sy)) = step else {
+            return false;
+        };
+        let Some(dir) = Dir8::ALL
+            .into_iter()
+            .find(|d| d.delta() == (sx - here.x, sy - here.y))
+        else {
+            return false;
+        };
+        self.act(Action::Move(dir));
+        // A step, or a door opened, or a blow struck: all are progress.
+        self.playing
+    }
+
+    /// Sets the looter down beside the nearest stair from a crypt to the
+    /// maze and gives the stair's cell: for the test scripts, which have
+    /// no day to spend breaking into a barrow. `(-1, -1)` when the field
+    /// has no maze.
+    #[func]
+    fn stand_by_maze_stair(&mut self) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let Some(level) = self.world.levels.get(1) else {
+            return none;
+        };
+        let here = self.world.player().pos;
+        let mut best: Option<(i32, i32)> = None;
+        for y in 0..level.height {
+            for x in 0..level.width {
+                if level.tile(x, y) == dungeon_core::Tile::StairsDown {
+                    let d = (x - here.x).abs().max((y - here.y).abs());
+                    if best.is_none_or(|(bx, by)| d < (bx - here.x).abs().max((by - here.y).abs()))
+                    {
+                        best = Some((x, y));
+                    }
+                }
+            }
+        }
+        let Some((x, y)) = best else {
+            return none;
+        };
+        let stair = GridPos::new(1, x, y);
+        let Some(beside) = Dir8::ALL
+            .into_iter()
+            .map(|d| stair.offset(d.delta().0, d.delta().1))
+            .find(|p| self.world.is_passable(*p))
+        else {
+            return none;
+        };
+        self.world.player_mut().pos = beside;
+        self.world.refresh_sight();
+        self.refresh_ui();
+        Vector2i::new(x, y)
+    }
+
+    /// The cursor is somewhere new: is there a known way to it?
+    #[func]
+    fn map_cursor_moved(&mut self) {
+        let Some(mut map) = self.map.clone() else {
+            return;
+        };
+        let (x, y) = map.bind().cursor;
+        let route = self.world.route_to(x, y).unwrap_or_default();
+        map.bind_mut().route = route;
+        map.queue_redraw();
+    }
+
+    /// Rolls the map up and sets out for the cursor.
+    #[func]
+    fn map_walk(&mut self) {
+        let Some(map) = self.map.clone() else {
+            return;
+        };
+        let (x, y) = map.bind().cursor;
+        self.close_map();
+        self.act(Action::Travel(x, y));
+    }
+
+    /// The map's cursor, zoom and whether it is open: for the test
+    /// scripts.
+    #[func]
+    fn map_line(&self) -> GString {
+        let line = match &self.map {
+            Some(map) if map.is_visible() => {
+                let m = map.bind();
+                format!(
+                    "open step {} cursor {},{} route {} marks {}",
+                    m.step(),
+                    m.cursor.0,
+                    m.cursor.1,
+                    m.route.len(),
+                    self.world.marks().len()
+                )
+            }
+            _ => format!(
+                "shut marks {} walking {} chunks {}",
+                self.world.marks().len(),
+                self.world.walk().map_or(0, |t| t.left()),
+                self.chunks_kept()
+            ),
+        };
+        GString::from(line.as_str())
+    }
+
+    /// Puts the map's cursor on a tile: for the test scripts.
+    #[func]
+    fn map_point(&mut self, x: i32, y: i32) {
+        if let Some(map) = &mut self.map {
+            map.bind_mut().go_to((x, y));
+        }
+        self.map_cursor_moved();
+    }
+
+    /// Puts a stick of chalk in the looter's pack: for the test scripts.
+    #[func]
+    fn hand_chalk(&mut self) -> bool {
+        let Some(bag) = self.world.player_bag() else {
+            return false;
+        };
+        self.world
+            .spawn_item(
+                dungeon_core::ItemKind::Chalk,
+                dungeon_core::ItemLocation::Container(bag),
+            )
+            .is_some()
+    }
+
+    /// Sets the looter down beside the nearest gate of a kind ("door",
+    /// "bricked_wall", "rubble", "portcullis", ...), or beside the pit
+    /// in the moor for "pit", and gives that cell: for the test scripts.
+    /// `(-1, -1)` when the field has none.
+    #[func]
+    fn stand_by_gate(&mut self, kind: GString) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let kind = kind.to_string();
+        let here = self.world.player().pos;
+        let at = if kind == "pit" {
+            dungeon_core::validate::pits(&self.world)
+                .first()
+                .map(|(x, y)| GridPos::new(0, *x, *y))
+        } else {
+            self.world
+                .gates()
+                .iter()
+                .filter(|g| g.kind.id() == kind)
+                .min_by_key(|g| (g.at.x - here.x).abs().max((g.at.y - here.y).abs()))
+                .map(|g| g.at)
+        };
+        let Some(at) = at else {
+            return none;
+        };
+        self.stand_beside(at)
+    }
+
+    /// Sets the looter down by something of the roster: "mold", a kind
+    /// that lies in wait or a creature, each by its data id. For the
+    /// test scripts.
+    #[func]
+    fn stand_by_haunt(&mut self, what: GString) -> Vector2i {
+        let what = what.to_string();
+        let here = self.world.player().pos;
+        // The nearest on the level the looter is on, before any other.
+        let near = |p: &GridPos| {
+            (
+                p.level != here.level,
+                (p.x - here.x).abs().max((p.y - here.y).abs()),
+            )
+        };
+        let kind = ActorKind::from_id(&what);
+        let at = if what == "mold" {
+            self.world.molds().iter().copied().min_by_key(near)
+        } else {
+            self.world
+                .lurks()
+                .iter()
+                .filter(|l| Some(l.kind) == kind)
+                .map(|l| l.pos)
+                .chain(
+                    self.world
+                        .actors()
+                        .filter(|(_, a)| Some(a.kind) == kind && a.alive)
+                        .map(|(_, a)| a.pos),
+                )
+                .min_by_key(near)
+        };
+        match at {
+            Some(at) => self.stand_beside(at),
+            None => Vector2i::new(-1, -1),
+        }
+    }
+
+    /// Sets one of a kind two tiles from the looter, where the field in
+    /// hand has none of its own. For the test scripts.
+    #[func]
+    fn raise_haunt(&mut self, what: GString) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let Some(kind) = ActorKind::from_id(&what.to_string()) else {
+            return none;
+        };
+        let here = self.world.player().pos;
+        let place = (-2..=2)
+            .flat_map(|dy| (-2..=2).map(move |dx| (dx, dy)))
+            .filter(|(dx, dy): &(i32, i32)| dx.abs().max(dy.abs()) == 2)
+            .map(|(dx, dy)| here.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(place) = place else {
+            return none;
+        };
+        if self.world.spawn_actor(kind, place).is_none() {
+            return none;
+        }
+        self.world.refresh_sight();
+        self.refresh_ui();
+        Vector2i::new(place.x, place.y)
+    }
+
+    /// Does the first thing in reach whose menu label starts with
+    /// `label`, as a click on the menu would. For the test scripts.
+    #[func]
+    fn do_in_reach(&mut self, label: GString) -> bool {
+        let label = label.to_string();
+        let here = self.world.player().pos;
+        let found = Dir8::ALL
+            .into_iter()
+            .map(|d| here.offset(d.delta().0, d.delta().1))
+            .chain([here])
+            .flat_map(|p| self.world.interactions_at(p))
+            .find(|(_, action)| action.label().starts_with(&label));
+        match found {
+            Some((target, action)) => {
+                self.perform(target, action);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sets the looter's dread, for the test scripts, and says where it
+    /// stands: dread, Nerve, state and turns of panic left.
+    #[func]
+    fn dread_line(&mut self, set: i32) -> GString {
+        if set >= 0 {
+            self.world.player_mut().dread = set;
+        }
+        GString::from(
+            format!(
+                "dread {} of {} {} panic {}",
+                self.world.player().dread,
+                self.world.nerve(),
+                self.world.fear().name(),
+                self.world.panicking()
+            )
+            .as_str(),
+        )
+    }
+
+    /// The ghost that follows, for the test scripts. "piece" lays a
+    /// torc that is wanted back at the looter's feet; "speak" has the
+    /// ghost speak now and says what kind of thing it said; "back" sets
+    /// the looter down at the tomb and lays the piece there. Anything
+    /// else only asks. Gives "none", or its name, where it stands, how
+    /// far from the looter, the looter's district and what was said.
+    #[func]
+    fn whisperer_line(&mut self, what: GString) -> GString {
+        let mut said = "";
+        match what.to_string().as_str() {
+            "piece" => {
+                let mut torc = dungeon_core::loot::Find::plain(dungeon_core::ItemKind::Torc);
+                torc.notable = true;
+                let here = self.world.player().pos;
+                self.world.lay_wanted_piece(torc, here);
+                self.refresh_ui();
+            }
+            "speak" => {
+                let mut events = Vec::new();
+                said = match self.world.whisper(&mut events) {
+                    dungeon_core::Said::True => "true",
+                    dungeon_core::Said::False => "false",
+                    dungeon_core::Said::Other => "other",
+                    dungeon_core::Said::Nothing => "nothing",
+                };
+                for event in events {
+                    match event {
+                        dungeon_core::Event::Whisper(text) => self.log_whisper(&text),
+                        dungeon_core::Event::Message(text) => self.log(&text),
+                        _ => {}
+                    }
+                }
+            }
+            "back" => {
+                if let Some((item, tomb)) = self.world.whisperer().and_then(|h| h.piece) {
+                    self.world.player_mut().pos = tomb;
+                    self.world.refresh_sight();
+                    self.act(Action::MoveItem(item, dungeon_core::ItemDest::Ground));
+                }
+            }
+            _ => {}
+        }
+        let here = self.world.player().pos;
+        let line = match self.world.whisperer() {
+            None => format!("none zone {} {said}", self.world.zone_at(here)),
+            Some(h) => format!(
+                "{} at {},{} away {} zone {} seen {} {said}",
+                h.name,
+                h.pos.x,
+                h.pos.y,
+                h.pos.distance(here),
+                self.world.zone_at(here),
+                self.world.whisperer_in_view().is_some()
+            ),
+        };
+        GString::from(line.as_str())
+    }
+
+    /// The gangs, for the test scripts. A mood ("wary", "greedy",
+    /// "friendly", "hostile", "desperate") sets a gang of four down
+    /// six tiles off in that mood; anything else only asks. Gives how
+    /// many gangs the field has, and of the one nearest on this level
+    /// its mood, standing, how many stand, how far its leader is from
+    /// the looter and from its tomb, its haul, and the looter's name
+    /// among the gangs and whether the talk is open.
+    #[func]
+    fn gang_line(&mut self, what: GString) -> GString {
+        use dungeon_core::Mood;
+        let what = what.to_string();
+        let mood = match what.as_str() {
+            "wary" => Some(Mood::Wary),
+            "greedy" => Some(Mood::Greedy),
+            "friendly" => Some(Mood::Friendly),
+            "hostile" => Some(Mood::Hostile),
+            "desperate" => Some(Mood::Desperate),
+            _ => None,
+        };
+        let here = self.world.player().pos;
+        if what == "aside" {
+            // Out of the doorway: the looter changes places with the
+            // one of the nearest gang who stands furthest from its tomb.
+            let nearest = self
+                .world
+                .gangs()
+                .iter()
+                .enumerate()
+                .filter(|(g, _)| !self.world.gang_alive(*g).is_empty())
+                .min_by_key(|(_, gang)| self.world.actor(gang.leader).pos.distance(here))
+                .map(|(g, gang)| (g, gang.goal));
+            if let Some((g, Some(tomb))) = nearest {
+                let at = self.world.structure(tomb).pos;
+                let last = self
+                    .world
+                    .gang_alive(g)
+                    .into_iter()
+                    .max_by_key(|m| self.world.actor(*m).pos.distance(at));
+                if let Some(last) = last {
+                    self.world.change_places(last);
+                    self.refresh_ui();
+                }
+            }
+        }
+        let here = self.world.player().pos;
+        if let Some(mood) = mood {
+            let spot = (3..=8)
+                .flat_map(|r: i32| {
+                    (-r..=r)
+                        .flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))
+                        .filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r)
+                })
+                .map(|(dx, dy)| here.offset(dx, dy))
+                .find(|p| {
+                    self.world.is_passable(*p)
+                        && self.world.actor_at(*p).is_none()
+                        && self.world.in_plain_view(here, *p)
+                });
+            if let Some(g) = spot.and_then(|at| self.world.spawn_gang(at, 4)) {
+                self.world.set_gang_mood(g, mood);
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        let nearest = self
+            .world
+            .gangs()
+            .iter()
+            .enumerate()
+            .filter(|(g, gang)| {
+                !self.world.gang_alive(*g).is_empty()
+                    && self.world.actor(gang.leader).pos.level == here.level
+            })
+            .min_by_key(|(_, gang)| self.world.actor(gang.leader).pos.distance(here));
+        let line = match nearest {
+            None => format!(
+                "gangs {} none here repute {}",
+                self.world.gangs().len(),
+                self.world.repute()
+            ),
+            Some((g, gang)) => {
+                let lead = self.world.actor(gang.leader).pos;
+                let to_tomb = gang
+                    .goal
+                    .map_or(-1, |t| self.world.structure(t).pos.distance(lead) as i32);
+                format!(
+                    "gangs {} mood {} standing {:?} alive {} away {} tomb {} haul {} repute {} talk {}",
+                    self.world.gangs().len(),
+                    gang.mood.map_or("unknown", |m| m.name()),
+                    gang.standing,
+                    self.world.gang_alive(g).len(),
+                    lead.distance(here),
+                    to_tomb,
+                    gang.haul,
+                    self.world.repute(),
+                    self.parleying()
+                )
+            }
+        };
+        GString::from(line.as_str())
+    }
+
+    /// Says the thing on the gang's list whose label begins with
+    /// `label`, as Enter on that row would. For the test scripts.
+    #[func]
+    fn say_to_gang(&mut self, label: GString) -> bool {
+        if !self.parleying() {
+            return false;
+        }
+        let found = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.bind_mut().choose(&label.to_string()));
+        if found {
+            self.camp_deal_now();
+        }
+        found
+    }
+
+    /// Sets a cell of the cult ("cult greedy", "cult friendly", "cult
+    /// wary", "cult hostile") or a scavenger ("scavenger") down in view
+    /// of the looter, for the test scripts, and says how the nearest
+    /// band that is not a looter gang stands: what it is, where its
+    /// leader is, mood, standing, how many stand, how many know a rite,
+    /// how many it has raised, its silver, what the cult makes of the
+    /// looter, whether it holds something of theirs, and whether the
+    /// talk is open.
+    /// How things stand with the hired hands: for the test scripts.
+    #[func]
+    fn hired_line(&self) -> GString {
+        let hire = self.world.hire();
+        let here = self.world.player().pos;
+        let mut line = format!(
+            "hands {} out {} limit {} owed {} shunned {} list {}",
+            hire.hands.len(),
+            self.world.hands_out().len(),
+            self.world.hire_limit(),
+            hire.owed,
+            hire.shunned,
+            self.ordering
+        );
+        for hand in &hire.hands {
+            let far = hand
+                .actor
+                .map(|a| self.world.actor(a).pos)
+                .filter(|p| p.level == here.level)
+                .map_or(-1, |p| p.distance(here) as i32);
+            let carried = hand
+                .pack
+                .map_or(0, |p| self.world.container(p).items().len());
+            line += &format!(
+                " | {} {:?} {:?} {:?} far {far} trips {} carries {carried}",
+                hand.name, hand.trade, hand.lot, hand.order, hand.trips
+            );
+        }
+        GString::from(line.as_str())
+    }
+
+    /// Stands the looter by the hiring post and takes the row of its
+    /// list whose label begins with `label`, as walking up and pressing
+    /// Enter on it would. For the test scripts.
+    #[func]
+    fn deal_at_post(&mut self, label: GString) -> bool {
+        let post = self
+            .world
+            .camp_folk()
+            .find(|(_, t)| *t == Trader::Hiring)
+            .map(|(id, _)| self.world.structure(id).pos);
+        let Some(post) = post.filter(|_| self.world.at_camp()) else {
+            return false;
+        };
+        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+            .into_iter()
+            .map(|(dx, dy)| post.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(free) = free else {
+            return false;
+        };
+        self.world.player_mut().pos = free;
+        self.world.refresh_sight();
+        self.open_camp(Trader::Hiring);
+        let found = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.bind_mut().choose(&label.to_string()));
+        if found {
+            self.camp_deal_now();
+        }
+        self.refresh_ui();
+        found
+    }
+
+    /// Gives the order whose row begins with `label`, as O and Enter on
+    /// that row would. For the test scripts.
+    #[func]
+    fn order_hand(&mut self, label: GString) -> bool {
+        self.open_orders();
+        if !self.ordering {
+            return false;
+        }
+        let label = label.to_string();
+        let found = self.camp.as_mut().is_some_and(|c| {
+            let mut ui = c.bind_mut();
+            ui.choose_containing(&label)
+        });
+        if found {
+            self.camp_deal_now();
+        }
+        found
+    }
+
+    #[func]
+    fn band_line(&mut self, what: GString) -> GString {
+        use dungeon_core::{Band, Mood};
+        let what = what.to_string();
+        let here = self.world.player().pos;
+        // "scavenger?" and "cult?" only ask after the nearest of them.
+        let only = match what.as_str() {
+            "scavenger?" => Some(Band::Scavenger),
+            "cult?" => Some(Band::Cult),
+            _ => None,
+        };
+        let what = if only.is_some() { String::new() } else { what };
+        if !what.is_empty() {
+            let spot = (3..=8)
+                .flat_map(|r: i32| {
+                    (-r..=r)
+                        .flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))
+                        .filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r)
+                })
+                .map(|(dx, dy)| here.offset(dx, dy))
+                .find(|p| {
+                    self.world.is_passable(*p)
+                        && self.world.actor_at(*p).is_none()
+                        && self.world.in_plain_view(here, *p)
+                });
+            if let Some(at) = spot {
+                if what == "scavenger" {
+                    self.world.spawn_scavenger(at);
+                } else if let Some(g) = self.world.spawn_cult(at, 4) {
+                    let mood = match what.trim_start_matches("cult ") {
+                        "greedy" => Mood::Greedy,
+                        "friendly" => Mood::Friendly,
+                        "hostile" => Mood::Hostile,
+                        _ => Mood::Wary,
+                    };
+                    self.world.set_gang_mood(g, mood);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        // The band just set down, or else the nearest.
+        let newest = (!what.is_empty()).then(|| self.world.gangs().len() - 1);
+        let nearest = self
+            .world
+            .gangs()
+            .iter()
+            .enumerate()
+            .filter(|(g, gang)| {
+                gang.band != Band::Looters
+                    && !self.world.gang_alive(*g).is_empty()
+                    && self.world.actor(gang.leader).pos.level == here.level
+                    && newest.is_none_or(|n| n == *g)
+                    && only.is_none_or(|b| b == gang.band)
+            })
+            .min_by_key(|(_, gang)| self.world.actor(gang.leader).pos.distance(here));
+        let line = match nearest {
+            None => format!("band none cult {}", self.world.cult_standing()),
+            Some((g, gang)) => {
+                let lead = self.world.actor(gang.leader).pos;
+                format!(
+                    "band {:?} at {},{} mood {} standing {:?} alive {} adepts {} raised {} coin {} cult {} holds {} talk {}",
+                    gang.band,
+                    lead.x,
+                    lead.y,
+                    gang.mood.map_or("unknown", |m| m.name()),
+                    gang.standing,
+                    self.world.gang_alive(g).len(),
+                    gang.adepts.len(),
+                    gang.raised,
+                    gang.haul,
+                    self.world.cult_standing(),
+                    gang.stolen.is_some(),
+                    self.parleying()
+                )
+            }
+        };
+        GString::from(line.as_str())
+    }
+
+    /// Restocking, for the test scripts. With "post" the looter is set
+    /// beside the signpost of the camp or of the field, whichever they
+    /// are at. With "fill" every room counts as walked and the field is
+    /// restocked on the spot. Says how restocking stands: times done,
+    /// gangs still digging of all there have been, what they have taken
+    /// and opened, mounds plundered, chalk marks, creatures standing.
+    #[func]
+    fn restock_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if what == "post" {
+            let level = if self.world.at_camp() {
+                self.world.player().pos.level
+            } else {
+                0
+            };
+            let post = self
+                .world
+                .structures()
+                .find(|(_, s)| s.kind == StructureKind::Signpost && s.pos.level == level)
+                .map(|(_, s)| s.pos);
+            let beside = post.and_then(|post| {
+                Dir8::ALL
+                    .into_iter()
+                    .map(|d| post.offset(d.delta().0, d.delta().1))
+                    .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none())
+            });
+            let Some(beside) = beside else {
+                return GString::from("no post");
+            };
+            self.world.player_mut().pos = beside;
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        let mut tally = String::new();
+        if what == "fill" {
+            self.world.walk_every_room();
+            let (events, line) = self.world.restock_now();
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+            tally = format!(" | {line}");
+        }
+        let rivals = self.world.rivals();
+        let plundered = self
+            .world
+            .mounds()
+            .iter()
+            .filter(|(_, s)| *s == MoundState::Plundered)
+            .count();
+        GString::from(
+            format!(
+                "restocks {} gangs {} of {} haul {} opened {} plundered {} marks {} standing {}{tally}",
+                self.world.restocks(),
+                rivals.iter().filter(|r| !r.lost).count(),
+                rivals.len(),
+                rivals.iter().map(|r| r.haul).sum::<u32>(),
+                rivals.iter().map(|r| r.opened).sum::<u32>(),
+                plundered,
+                self.world.marks().iter().filter(|m| m.chalk).count(),
+                self.world.actors().filter(|(_, a)| a.alive).count() - 1,
+            )
+            .as_str(),
+        )
+    }
+
+    /// The mouth of the nearest mound a gang of the camp has opened and
+    /// chalked, for the test scripts. `(-1, -1)` when there is none.
+    #[func]
+    fn robbed_mound(&self) -> Vector2i {
+        let here = self.world.player().pos;
+        self.world
+            .mounds()
+            .iter()
+            .filter(|(at, _)| self.world.marks().iter().any(|m| m.chalk && m.pos == *at))
+            .min_by_key(|(at, _)| at.distance(here))
+            .map_or(Vector2i::new(-1, -1), |(at, _)| Vector2i::new(at.x, at.y))
+    }
+
+    /// The log as it is shown, markup and all, for the test scripts.
+    #[func]
+    fn log_markup(&self) -> GString {
+        self.log_label
+            .as_ref()
+            .map(|l| l.get_text())
+            .unwrap_or_default()
+    }
+
+    /// Whether the looter has a flame in hand, for the test scripts.
+    #[func]
+    fn has_light(&self) -> bool {
+        self.world.carried_light().is_some()
+    }
+
+    /// What ails the looter, for the test scripts.
+    #[func]
+    fn ailments_line(&self) -> GString {
+        let h = &self.world.player().health;
+        GString::from(
+            format!(
+                "poison {} numb {} paralysed {} spore {}",
+                h.poison.is_some(),
+                h.numb.len(),
+                h.paralysed,
+                h.spore_lung
+            )
+            .as_str(),
+        )
+    }
+
+    /// The district the looter stands in and the middle of the `n`th
+    /// district it is joined to (0 for its own): for the test scripts.
+    #[func]
+    fn district_line(&self, n: i32) -> GString {
+        let here = self.world.player().pos;
+        let Some(own) = self.world.district_at(here) else {
+            return GString::from("no district");
+        };
+        let d = if n == 0 {
+            own
+        } else {
+            match own.links.get(n as usize - 1) {
+                Some(l) => &self.world.districts()[*l as usize],
+                None => return GString::from("no district"),
+            }
+        };
+        // The floor nearest the middle: the middle itself may be rock.
+        let (mx, my) = (d.rect.0 + d.rect.2 / 2, d.rect.1 + d.rect.3 / 2);
+        let level = &self.world.levels[here.level];
+        let mut spot = (mx, my);
+        let mut least = i32::MAX;
+        for y in d.rect.1..d.rect.1 + d.rect.3 {
+            for x in d.rect.0..d.rect.0 + d.rect.2 {
+                let far = (x - mx).abs() + (y - my).abs();
+                if far < least && level.tile(x, y).is_walkable() {
+                    least = far;
+                    spot = (x, y);
+                }
+            }
+        }
+        GString::from(
+            format!(
+                "{} {} {} tier {} rooms {} crypts {} | {}",
+                spot.0,
+                spot.1,
+                d.theme().id,
+                d.tier,
+                d.rooms,
+                d.side_crypts,
+                d.name
+            )
+            .as_str(),
+        )
+    }
+
+    /// How large the field is and what stands on it: for the test scripts.
+    #[func]
+    fn field_line(&self) -> GString {
+        let level = self.world.current_level();
+        GString::from(
+            format!(
+                "level {}x{} mounds {}",
+                level.width,
+                level.height,
+                self.world.mounds().len()
+            )
+            .as_str(),
+        )
+    }
+
+    /// What the looter has: for the test scripts.
+    #[func]
+    fn silver_line(&self) -> GString {
+        let camp = self.world.camp();
+        GString::from(
+            format!(
+                "purse {} banked {} points {} visit {} camp {} dealing {}",
+                self.world.purse(),
+                camp.banked,
+                camp.points,
+                camp.visit,
+                self.world.at_camp(),
+                self.dealing().is_some()
+            )
+            .as_str(),
+        )
+    }
+
+    /// Makes the deal selected in the camp list. Deferred from a click.
+    #[func]
+    fn camp_deal_now(&mut self) {
+        let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
+            return;
+        };
+        // The pack is looked into with the list out of the way.
+        if matches!(chosen, Ok(Action::Order(_, dungeon_core::Order::Carry))) {
+            self.close_camp();
+        }
+        match chosen {
+            Ok(action) => self.act(action),
+            Err(why) if why.is_empty() => self.log("Not now."),
+            Err(why) => self.log(&why),
+        }
+    }
+
     /// An entry of the right-click menu was chosen.
+    /// Who the looter is, when and where: for the test scripts.
+    #[func]
+    fn state_line(&self) -> GString {
+        let p = self.world.player();
+        GString::from(
+            format!(
+                "{} turn {} at {},{},{} playing {}",
+                p.name,
+                self.world.turn(),
+                p.pos.level,
+                p.pos.x,
+                p.pos.y,
+                self.playing
+            )
+            .as_str(),
+        )
+    }
+
     #[func]
     fn on_menu_index(&mut self, index: i64) {
         if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
@@ -503,10 +1626,368 @@ impl Game {
     }
 }
 
+/// Marks a log line as a ghost's, and the colour such a line is shown in.
+const WHISPER_MARK: char = '\u{1}';
+const WHISPER_COLOUR: &str = "8fd6c4";
+
 impl Game {
+    /// Sets the looter on a free tile beside `at` and brings the view.
+    fn stand_beside(&mut self, at: GridPos) -> Vector2i {
+        let Some(beside) = Dir8::ALL
+            .into_iter()
+            .map(|d| at.offset(d.delta().0, d.delta().1))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none())
+        else {
+            return Vector2i::new(-1, -1);
+        };
+        self.world.player_mut().pos = beside;
+        self.world.refresh_sight();
+        self.refresh_ui();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        Vector2i::new(at.x, at.y)
+    }
+}
+
+/// How a tile of ground is to be drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct GroundLook {
+    tile: dungeon_core::Tile,
+    door_closed: bool,
+    /// The look of a mound's mouth, where this is one.
+    mound: Option<u32>,
+}
+
+impl Game {
+    /// What the ground of a cell looks like to the looter.
+    fn ground_look(&self, pos: GridPos, cell: &dungeon_core::Cell) -> GroundLook {
+        let door_closed = cell.structures.iter().any(|s| {
+            let st = self.world.structure(*s);
+            st.kind == StructureKind::Door && st.blocks_movement()
+        });
+        // The way into a mound is drawn as the mound is found.
+        let mouth = matches!(cell.tile, dungeon_core::Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE);
+        let mound = mouth
+            .then(|| self.world.mound_at(pos))
+            .flatten()
+            .map(|(state, opened)| match state {
+                MoundState::Open => 0,
+                MoundState::Sealed if opened => 0,
+                MoundState::Sealed => 1,
+                MoundState::Buried if opened => 5,
+                MoundState::Buried => 2,
+                MoundState::Plundered => 3,
+                MoundState::Collapsed => 4,
+            });
+        // A door under plaster is wall until it is found.
+        let walled = cell.structures.iter().any(|s| {
+            let st = self.world.structure(*s);
+            st.kind == StructureKind::SecretDoor && st.hidden
+        });
+        let tile = if walled {
+            dungeon_core::Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))
+        } else {
+            cell.tile
+        };
+        GroundLook {
+            tile,
+            door_closed,
+            mound,
+        }
+    }
+
+    /// The tiles of a chunk, clipped to the level.
+    fn chunk_cells(&self, level: usize, cx: i32, cy: i32) -> (i32, i32, i32, i32) {
+        let (w, h) = self
+            .world
+            .levels
+            .get(level)
+            .map_or((0, 0), |l| (l.width, l.height));
+        (
+            cx * chunk::SIDE,
+            cy * chunk::SIDE,
+            ((cx + 1) * chunk::SIDE).min(w),
+            ((cy + 1) * chunk::SIDE).min(h),
+        )
+    }
+
+    /// Draws the remembered ground of one chunk. Called by the chunk
+    /// when the engine wants it drawn again.
+    pub(crate) fn draw_ground(&self, canvas: &mut Gd<CanvasItem>, level: usize, cx: i32, cy: i32) {
+        let Some(map) = self.world.levels.get(level) else {
+            return;
+        };
+        let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let Some(cell) = map.cell(x, y) else {
+                    continue;
+                };
+                let pos = GridPos::new(level, x, y);
+                // Unknown cells and solid rock stay black.
+                if !self.world.is_remembered(pos) || cell.tile == dungeon_core::Tile::Void {
+                    continue;
+                }
+                let at = Vector2::new(x as f32, y as f32) * TILE;
+                let look = self.ground_look(pos, cell);
+                let drawn = match look.mound {
+                    Some(mouth) => self.art.mound_entrance(canvas, mouth, at),
+                    None => false,
+                };
+                let set = self
+                    .world
+                    .district_at(pos)
+                    .map(|d| match d.theme().id.as_str() {
+                        "ossuary_galleries" => "ossuary",
+                        other => other,
+                    });
+                if !drawn && !self.art.tile(canvas, look.tile, look.door_closed, set, at) {
+                    paint::tile(canvas, look.tile, at);
+                }
+            }
+        }
+    }
+
+    /// A number that changes when the look of a chunk's ground does.
+    fn ground_hash(&self, level: usize, cx: i32, cy: i32) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        let Some(map) = self.world.levels.get(level) else {
+            return 0;
+        };
+        let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let pos = GridPos::new(level, x, y);
+                match map.cell(x, y).filter(|_| self.world.is_remembered(pos)) {
+                    Some(cell) => self.ground_look(pos, cell).hash(&mut hasher),
+                    None => 0u8.hash(&mut hasher),
+                }
+            }
+        }
+        hasher.finish()
+    }
+
+    /// The tiles the camera sees, with a margin: x0, y0, x1, y1.
+    fn cells_in_view(&self) -> Option<(i32, i32, i32, i32)> {
+        let camera = self.camera.as_ref()?;
+        let half = self.base().get_viewport_rect().size / camera.get_zoom() / 2.0;
+        let center = camera.get_screen_center_position();
+        let level = self.world.current_level();
+        Some((
+            (((center.x - half.x) / TILE).floor() as i32 - 1).max(0),
+            (((center.y - half.y) / TILE).floor() as i32 - 1).max(0),
+            (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width),
+            (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height),
+        ))
+    }
+
+    /// Keeps a chunk of ground under everything the camera sees: makes
+    /// those that are missing, has those drawn again whose tiles have
+    /// changed, and lets go of those left far behind.
+    fn tend_the_ground(&mut self) {
+        let Some((x0, y0, x1, y1)) = self.cells_in_view() else {
+            return;
+        };
+        let level = self.world.player().pos.level;
+        let (c0, r0) = (x0.div_euclid(chunk::SIDE), y0.div_euclid(chunk::SIDE));
+        let (c1, r1) = (
+            (x1 - 1).max(x0).div_euclid(chunk::SIDE),
+            (y1 - 1).max(y0).div_euclid(chunk::SIDE),
+        );
+        let stale = std::mem::take(&mut self.ground_stale);
+        for cy in r0..=r1 {
+            for cx in c0..=c1 {
+                let key = (level, cx, cy);
+                if !stale && self.chunks.contains_key(&key) {
+                    continue;
+                }
+                let hash = self.ground_hash(level, cx, cy);
+                match self.chunks.get_mut(&key) {
+                    Some((node, was)) => {
+                        if *was != hash {
+                            *was = hash;
+                            node.queue_redraw();
+                        }
+                    }
+                    None => {
+                        let mut node = Chunk::new_alloc();
+                        {
+                            let mut chunk = node.bind_mut();
+                            chunk.game = Some(self.to_gd());
+                            chunk.level = level;
+                            chunk.at = (cx, cy);
+                        }
+                        // Under what the game draws itself.
+                        node.set_draw_behind_parent(true);
+                        self.base_mut().add_child(&node);
+                        self.chunks.insert(key, (node, hash));
+                    }
+                }
+            }
+        }
+        // Those of other levels, or well out of view, are let go.
+        let far = |k: &(usize, i32, i32)| {
+            k.0 != level || k.1 < c0 - 3 || k.1 > c1 + 3 || k.2 < r0 - 3 || k.2 > r1 + 3
+        };
+        let gone: Vec<(usize, i32, i32)> = self.chunks.keys().filter(|k| far(k)).copied().collect();
+        for key in gone {
+            if let Some((mut node, _)) = self.chunks.remove(&key) {
+                node.queue_free();
+            }
+        }
+    }
+
+    /// Forgets every drawn chunk: the world is another one.
+    fn clear_the_ground(&mut self) {
+        for (_, (mut node, _)) in self.chunks.drain() {
+            node.queue_free();
+        }
+        self.ground_stale = true;
+    }
+
+    /// How many chunks of ground are kept drawn: for the test scripts.
+    pub(crate) fn chunks_kept(&self) -> usize {
+        self.chunks.len()
+    }
+
     fn player_pixel_center(&self) -> Vector2 {
         let p = self.world.player().pos;
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
+    }
+
+    /// Where the save is kept.
+    fn save_dir(&self) -> &std::path::Path {
+        &self.save_dir
+    }
+
+    /// Saves a looter who is out and alive. The dead were saved when they
+    /// died.
+    fn save_now(&mut self) {
+        if !self.playing || self.world.death().is_some() {
+            return;
+        }
+        self.saved_turn = self.world.turn();
+        if let Err(e) = dungeon_core::save::save(self.save_dir(), &self.world) {
+            self.log(&e.to_string());
+        }
+        if let Some(replay) = &self.replay {
+            let _ = dungeon_core::save::save_replay(self.save_dir(), replay);
+        }
+    }
+
+    /// Puts the main menu up over whatever was going on.
+    fn open_menu(&mut self, trouble: String) {
+        self.save_now();
+        self.close_camp();
+        self.in_menu = true;
+        self.playing = false;
+        self.set_inventory_visible(false);
+        if let Some(creation) = &mut self.creation {
+            creation.set_visible(false);
+        }
+        if let Some(panel) = &mut self.death_panel {
+            panel.set_visible(false);
+        }
+        let (saved, trouble) = match dungeon_core::save::peek(self.save_dir()) {
+            Ok(header) => (Some(header), trouble),
+            Err(dungeon_core::save::SaveError::Missing) => (None, trouble),
+            Err(e) => (None, e.to_string()),
+        };
+        let bones = dungeon_core::save::bones(self.save_dir()).unwrap_or_default();
+        if let Some(menu) = &mut self.main_menu {
+            menu.bind_mut().open(saved, bones, trouble);
+            menu.set_visible(true);
+        }
+    }
+
+    fn menu_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() {
+            return;
+        }
+        let Some(mut menu) = self.main_menu.clone() else {
+            return;
+        };
+        match key.get_keycode() {
+            Key::UP | Key::KP_8 => menu.bind_mut().cycle(-1),
+            Key::DOWN | Key::KP_2 => menu.bind_mut().cycle(1),
+            Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
+                menu.call_deferred("choose_now", &[]);
+            }
+            _ => {}
+        }
+    }
+
+    /// An entry of the main menu was chosen. Returns what went wrong, if
+    /// something did.
+    pub(crate) fn menu_chosen(&mut self, entry: Entry) -> Option<String> {
+        match entry {
+            Entry::Continue => match dungeon_core::save::load(self.save_dir()) {
+                Ok(world) => {
+                    self.world = world;
+                    self.clear_the_ground();
+                    self.enter_play();
+                    let name = self.world.player().name.clone();
+                    self.log(&format!("{name} takes up where they left off."));
+                    self.refresh_ui();
+                }
+                Err(e) => return Some(e.to_string()),
+            },
+            Entry::NewLooter => {
+                self.in_menu = false;
+                if let Some(menu) = &mut self.main_menu {
+                    menu.set_visible(false);
+                }
+                self.world = World::new_demo(self.seed);
+                self.clear_the_ground();
+                if let Some(mut creation) = self.creation.clone() {
+                    creation.bind_mut().start(self.seed);
+                    creation.set_visible(true);
+                }
+                self.refresh_ui();
+            }
+            Entry::Quit => {
+                self.base().get_tree().quit();
+            }
+            Entry::Fallen => {}
+        }
+        None
+    }
+
+    /// Hides the menus and hands the keys to the looter.
+    fn enter_play(&mut self) {
+        // The ghosts of the place know who died here before.
+        let dead = dungeon_core::save::bones(self.save_dir())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|b| (b.name, b.cause))
+            .collect();
+        self.world.remember_the_dead(dead);
+        self.in_menu = false;
+        self.playing = true;
+        self.target = None;
+        self.sneaking = false;
+        self.open_storage = None;
+        self.messages.clear();
+        self.saved_turn = self.world.turn();
+        self.replay = cfg!(debug_assertions).then(|| dungeon_core::save::Replay::new(&self.world));
+        if let Some(menu) = &mut self.main_menu {
+            menu.set_visible(false);
+        }
+        if let Some(creation) = &mut self.creation {
+            creation.set_visible(false);
+        }
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
     }
 
     /// Keys on the creation screen: up and down pick a background, Enter
@@ -539,20 +2020,96 @@ impl Game {
         character: Character,
         background: Option<Background>,
     ) {
-        self.world = World::new_game(self.seed, name, character, background);
-        self.playing = true;
-        self.target = None;
-        self.sneaking = false;
-        self.messages.clear();
-        let target = self.player_pixel_center();
-        if let Some(camera) = &mut self.camera {
-            camera.set_position(target);
-            camera.reset_smoothing();
+        // The scripted runs keep the small practice field, where every
+        // step is known; a game is played on a field of its own, which
+        // takes long enough to make that it is made on another thread.
+        if self.field_start || self.practice {
+            let world = World::new_practice(self.seed, name, character, background);
+            self.arrive(world, name, background);
+            return;
         }
+        let stage = std::sync::Arc::new(std::sync::Mutex::new("Setting out"));
+        let told = stage.clone();
+        let (seed, who, sheet) = (self.seed, name.to_string(), character.clone());
+        let handle = std::thread::spawn(move || {
+            World::new_game_watched(seed, &who, sheet, background, &mut |now| {
+                if let Ok(mut stage) = told.lock() {
+                    *stage = now;
+                }
+            })
+        });
+        self.making = Some(Making {
+            handle,
+            stage,
+            name: name.to_string(),
+            character,
+            background,
+        });
+        if let Some(panel) = &mut self.making_panel {
+            panel.set_visible(true);
+        }
+        self.watch_the_making();
+    }
+
+    /// Shows how far the field has come and, once it is made, puts the
+    /// looter in it.
+    fn watch_the_making(&mut self) {
+        let Some(making) = &self.making else {
+            return;
+        };
+        if !making.handle.is_finished() {
+            let stage = making.stage.lock().map_or("Setting out", |s| *s);
+            let text = format!(
+                "{} packs by lamplight. Somewhere out on the moor:\n\n{stage}",
+                making.name
+            );
+            if let Some(label) = &mut self.making_label {
+                label.set_text(&text);
+            }
+            return;
+        }
+        let Some(making) = self.making.take() else {
+            return;
+        };
+        let world = making.handle.join().unwrap_or_else(|_| {
+            // The thread died of something. Made here it either works
+            // or says what is wrong where it can be seen.
+            godot_error!("the field could not be made on its own thread; making it again");
+            World::new_game(
+                self.seed,
+                &making.name,
+                making.character.clone(),
+                making.background,
+            )
+        });
+        if let Some(panel) = &mut self.making_panel {
+            panel.set_visible(false);
+        }
+        self.arrive(world, &making.name, making.background);
+    }
+
+    /// Puts a new looter into their world and hands over the keys.
+    fn arrive(&mut self, world: World, name: &str, background: Option<Background>) {
+        self.world = world;
+        self.clear_the_ground();
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
-        self.log(&format!(
-            "{name}, {what}, stands among the barrows at dawn."
-        ));
+        if self.field_start {
+            self.enter_play();
+            self.save_now();
+            self.log(&format!(
+                "{name}, {what}, stands among the barrows at dawn."
+            ));
+        } else {
+            // Those who made their own looter come with a thief's purse.
+            let silver = background.unwrap_or(Background::Thief).silver();
+            self.world.start_at_camp(silver);
+            self.enter_play();
+            self.save_now();
+            self.log(&format!(
+                "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
+            ));
+            self.log("Walk into someone to deal with them. The trail to the barrows begins at the signpost by the south gate.");
+        }
         self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
         self.refresh_ui();
     }
@@ -587,12 +2144,27 @@ impl Game {
             ch.carry_limit(),
             ch.wound_threshold(),
             ch.initiative(),
-            ch.nerve(),
+            self.world.nerve(),
             defence,
             parts.join(", "),
             weapon.damage,
             player.health.summary()
         );
+        let camp = self.world.camp();
+        out += &format!("  Development points {}", camp.points);
+        if !camp.lessons.is_empty() {
+            let learned: Vec<&str> = camp.lessons.iter().map(|s| s.name()).collect();
+            out += &format!("     Lessons: {}", learned.join(", "));
+        }
+        out += "  \n";
+        if !camp.rumours.is_empty() {
+            out += "\n  What the old diggers said:\n";
+            // The newest last, and no more than fit.
+            let from = camp.rumours.len().saturating_sub(6);
+            for r in &camp.rumours[from..] {
+                out += &format!("  Day {}: {}  \n", r.day, r.text);
+            }
+        }
         out
     }
 
@@ -600,17 +2172,43 @@ impl Game {
         self.messages.push(text.to_string());
         let start = self.messages.len().saturating_sub(LOG_LINES);
         self.messages.drain(..start);
+        self.show_log();
+    }
+
+    /// What a ghost says: in the log like anything else, but marked, and
+    /// shown in the whisper colour.
+    fn log_whisper(&mut self, text: &str) {
+        self.log(&format!("{WHISPER_MARK}{text}"));
+    }
+
+    fn show_log(&mut self) {
+        let lines: Vec<String> = self
+            .messages
+            .iter()
+            .map(|line| {
+                // Square brackets are the label's own markup.
+                let plain = line.trim_start_matches(WHISPER_MARK).replace('[', "[lb]");
+                if line.starts_with(WHISPER_MARK) {
+                    format!("[color=#{WHISPER_COLOUR}]\u{201c}{plain}\u{201d}[/color]")
+                } else {
+                    plain
+                }
+            })
+            .collect();
         if let Some(label) = &mut self.log_label {
-            label.set_text(&self.messages.join("\n"));
+            label.set_text(&lines.join("\n"));
         }
     }
 
     /// Brings labels and the inventory panel in line with the world.
     pub(crate) fn refresh_ui(&mut self) {
+        self.ground_stale = true;
         let p = self.world.player().pos;
         if self.playing {
             let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
+            let camp = self.world.at_camp();
             self.audio.set_bed(match p.level {
+                _ if camp => "amb_camp",
                 0 if night => "amb_surface_night",
                 0 => "amb_surface_day",
                 1 => "amb_crypt",
@@ -623,10 +2221,21 @@ impl Game {
         let burning = self.playing && self.world.carried_light().is_some();
         let feet = self.player_pixel_center();
         self.audio.set_torch(burning, feet);
-        let place = if p.level == 0 {
+        let place = if self.world.at_camp() {
+            format!("The looters' {}", self.world.camp_stage().name())
+        } else if p.level == 0 {
             "Surface".to_string()
         } else {
-            format!("Underground, depth {}", p.level)
+            match self.world.district_at(p) {
+                Some(district) => {
+                    let mut name = district.name.clone();
+                    if let Some(first) = name.get_mut(0..1) {
+                        first.make_ascii_uppercase();
+                    }
+                    format!("{name}, depth {}", district.tier)
+                }
+                None => format!("Underground, depth {}", p.level),
+            }
         };
         let turn = self.world.turn();
         let left = dungeon_core::light::daylight_left(turn);
@@ -663,6 +2272,24 @@ impl Game {
         }
         if let Some(holder) = self.world.held_by() {
             fight += &format!("   HELD by the {}", self.world.actor_name(holder));
+        }
+        if player.health.paralysed > 0 {
+            fight += &format!("   PARALYSED ({} turns)", player.health.paralysed);
+        } else if !player.health.numb.is_empty() {
+            fight += &format!(
+                "   NUMBED (Agility -{})",
+                player.health.numb.len() as u32 * u32::from(dungeon_core::roster::NUMB_AGILITY)
+            );
+        }
+        if let Some(poison) = &player.health.poison {
+            fight += if poison.strong {
+                "   POISONED (strong)"
+            } else {
+                "   POISONED"
+            };
+        }
+        if player.health.spore_lung {
+            fight += "   SPORE LUNG";
         }
         if let Some(target) = self.live_target().filter(|_| !player.health.is_down()) {
             let actor = self.world.actor(target);
@@ -719,10 +2346,31 @@ impl Game {
                 None => "   RESTING (any key stops)".to_string(),
             };
         }
-        if player.dread > 0 {
-            fight += &format!("   Dread {}", player.dread);
+        if self.world.panicking() > 0 {
+            fight += "   PANIC";
         }
-        if p.level > 0 {
+        if player.dread > 0 {
+            fight += &format!("   Dread {} of {}", player.dread, self.world.nerve());
+            match self.world.fear() {
+                dungeon_core::dread::Fear::Steady => {}
+                fear => fight += &format!(" ({})", fear.name()),
+            }
+        }
+        let camp = self.world.camp();
+        fight += &format!(
+            "   Silver {}",
+            dungeon_core::camp::silver(self.world.purse())
+        );
+        if camp.banked > 0 {
+            fight += &format!(
+                " (+{} with the fence)",
+                dungeon_core::camp::silver(camp.banked)
+            );
+        }
+        if camp.points > 0 {
+            fight += &format!("   Points {}", camp.points);
+        }
+        if p.level > 0 && !self.world.at_camp() {
             // The looter has a feel for the place, not a number.
             fight += match self.world.alarm(p.level) {
                 a if a < 1.0 => "   The barrow is still",
@@ -734,7 +2382,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Orders: O   Click: use   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -744,6 +2392,7 @@ impl Game {
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
         }
+        self.refresh_camp();
         let beside = self.shown_storage().is_some();
         if let Some(inv) = &mut self.inventory {
             inv.set_size(inventory_ui::panel_size(beside));
@@ -797,6 +2446,7 @@ impl Game {
                 *id != ActorId::PLAYER
                     && a.alive
                     && a.kind.stats().is_some()
+                    && self.world.hand_of(*id).is_none()
                     // What looks like a heap of bones is not marked.
                     && (a.revealed || a.kind != ActorKind::BoneWalker)
                     && self.world.is_visible(a.pos)
@@ -892,6 +2542,7 @@ impl Game {
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
         self.world = World::new_demo(self.seed);
+        self.clear_the_ground();
         self.playing = false;
         self.sneaking = false;
         self.target = None;
@@ -911,7 +2562,7 @@ impl Game {
 
     fn on_key(&mut self, key: Key, echo: bool, shift: bool) {
         // Any key lays long work down, and does nothing else.
-        if self.world.task().is_some() {
+        if self.world.task().is_some() || self.world.walk().is_some() {
             if !echo {
                 self.act(Action::Stop);
             }
@@ -993,14 +2644,43 @@ impl Game {
             Key::R => self.act(Action::Rest),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
+            Key::M if !echo => self.open_map(),
+            Key::O if !echo => self.open_orders(),
+            Key::K if !echo => {
+                if self
+                    .world
+                    .best_tool(dungeon_core::ItemKind::Chalk)
+                    .is_none()
+                {
+                    self.log("You have no chalk.");
+                } else {
+                    self.chalking = Some(String::new());
+                    self.show_chalking();
+                }
+            }
             Key::X => self.use_in_reach(),
+            // Pick up what lies underfoot.
+            Key::COMMA => {
+                let here = self.world.player().pos;
+                if self
+                    .world
+                    .current_level()
+                    .cell(here.x, here.y)
+                    .is_some_and(|c| !c.items.is_empty())
+                {
+                    self.perform(InteractionTarget::ItemsAt(here), Interaction::TakeAll);
+                } else {
+                    self.log("There is nothing at your feet to pick up.");
+                }
+            }
             Key::TAB => self.cycle_target(),
             Key::F => self.attack(self.plain_blow()),
             Key::H => self.attack(Blow::Heavy),
             Key::G => self.act(Action::Guard),
             Key::T => self.act(Action::Treat),
             Key::P => self.act(Action::Push),
-            Key::ESCAPE => self.set_inventory_visible(false),
+            Key::ESCAPE if self.inventory_visible() => self.set_inventory_visible(false),
+            Key::ESCAPE | Key::F10 => self.open_menu(String::new()),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
             Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),
             _ => {}
@@ -1016,8 +2696,13 @@ impl Game {
 
     /// Sends one player action to the world and plays back what happened.
     pub(crate) fn act(&mut self, action: Action) {
+        if let Some(replay) = &mut self.replay {
+            replay.actions.push(action);
+        }
         let events = self.world.perform(action);
-        let underground = self.world.player().pos.level > 0;
+        let mut save_due =
+            self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
+        let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         for event in events {
             match event {
                 Event::Message(text) => self.log(&text),
@@ -1034,15 +2719,27 @@ impl Game {
                         self.open_storage = None;
                     }
                 }
-                Event::ActorMoved { actor, .. } => {
+                Event::ActorMoved { actor, to, .. } => {
                     if actor == ActorId::PLAYER {
                         let target = self.player_pixel_center();
                         if let Some(camera) = &mut self.camera {
                             camera.set_position(target);
                         }
+                        // Chalk underfoot is read in passing, unless the
+                        // looter is walking a way they know.
+                        let words = self
+                            .world
+                            .marks()
+                            .iter()
+                            .find(|m| m.chalk && m.pos == to && !m.text.is_empty())
+                            .map(|m| m.text.clone());
+                        if let Some(words) = words.filter(|_| self.world.walk().is_none()) {
+                            self.log(&format!("Chalked here: {words}"));
+                        }
                     }
                 }
                 Event::LevelChanged { down } => {
+                    save_due = true;
                     let target = self.player_pixel_center();
                     if let Some(camera) = &mut self.camera {
                         camera.set_position(target);
@@ -1054,6 +2751,25 @@ impl Game {
                         "You are back under the sky."
                     });
                 }
+                Event::Trade(trader) => {
+                    self.set_inventory_visible(false);
+                    self.audio.play("ui_open");
+                    self.open_camp(trader);
+                }
+                Event::Travelled { to_camp } => {
+                    save_due = true;
+                    self.close_camp();
+                    let target = self.player_pixel_center();
+                    if let Some(camera) = &mut self.camera {
+                        camera.set_position(target);
+                        camera.reset_smoothing();
+                    }
+                    if to_camp {
+                        self.audio.play("sting_home");
+                    }
+                }
+                Event::Paid => self.audio.play("trade_coins"),
+                Event::Advanced => self.audio.play("check_critical"),
                 Event::Blocked => {}
                 Event::Check(roll) => {
                     self.audio.play("dice_roll");
@@ -1091,6 +2807,15 @@ impl Game {
                         self.audio.play_at("mail_jingle", px, gain);
                     }
                 }
+                Event::Parley => {
+                    self.set_inventory_visible(false);
+                    self.audio.play("ui_open");
+                    self.open_parley();
+                }
+                Event::Whisper(text) => {
+                    self.audio.play("whisper");
+                    self.log_whisper(&text);
+                }
                 Event::Heard(heard) => {
                     let listener = self.player_pixel_center();
                     self.audio.play_heard(&heard, listener);
@@ -1111,8 +2836,16 @@ impl Game {
                         self.target = None;
                     }
                 }
-                Event::Died(cause) => self.show_death(&cause),
+                Event::Died(cause) => {
+                    if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
+                        self.log(&e.to_string());
+                    }
+                    self.show_death(&cause);
+                }
             }
+        }
+        if save_due {
+            self.save_now();
         }
         // Walking away from an open chest puts it out of reach.
         if self
@@ -1122,6 +2855,588 @@ impl Game {
             self.open_storage = None;
         }
         self.refresh_ui();
+    }
+
+    /// The trader whose list is open.
+    fn dealing(&self) -> Option<Trader> {
+        self.camp
+            .as_ref()
+            .filter(|c| c.is_visible())
+            .and_then(|c| c.bind().trader())
+    }
+
+    /// Whether the list on the screen is what can be said to a gang.
+    fn parleying(&self) -> bool {
+        self.camp
+            .as_ref()
+            .is_some_and(|c| c.is_visible() && c.bind().talking())
+    }
+
+    /// A gang has hailed the looter: what can be said to it.
+    fn open_parley(&mut self) {
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.refresh_parley();
+    }
+
+    /// Brings the list in line with how things stand with the gang. It
+    /// closes when there is nobody left to talk to.
+    fn refresh_parley(&mut self) {
+        if self.ordering {
+            self.refresh_orders();
+            return;
+        }
+        let view = self
+            .world
+            .parley()
+            .filter(|_| self.playing && self.world.death().is_none());
+        let Some(view) = view else {
+            self.close_camp();
+            return;
+        };
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .parley_offers()
+            .into_iter()
+            .map(|o| camp_ui::Row {
+                label: o.label,
+                price: String::new(),
+                note: o.note,
+                live: o.live,
+                pays: false,
+                act: Action::Parley(o.approach),
+            })
+            .collect();
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut()
+                .show(None, view.title, view.means, view.about, rows);
+        }
+    }
+
+    /// O: what can be told to the hired hands in earshot.
+    fn open_orders(&mut self) {
+        if self.world.order_rows().is_empty() {
+            self.log("There is nobody in earshot to tell.");
+            return;
+        }
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.ordering = true;
+        self.refresh_orders();
+    }
+
+    /// Brings the orders in line with who is in earshot and what they
+    /// are doing. The list closes when nobody is.
+    fn refresh_orders(&mut self) {
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .order_rows()
+            .into_iter()
+            .map(|o| camp_ui::Row {
+                label: o.label,
+                price: String::new(),
+                note: o.note,
+                live: o.live,
+                pays: false,
+                act: Action::Order(o.hand, o.order),
+            })
+            .collect();
+        if rows.is_empty() || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let out = self.world.hands_out().len();
+        let means = format!(
+            "{out} in your pay, of {} you could keep. An order is two turns.",
+            self.world.hire_limit()
+        );
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut().show(
+                None,
+                "Your hired hands".to_string(),
+                means,
+                String::new(),
+                rows,
+            );
+        }
+    }
+
+    fn open_camp(&mut self, trader: Trader) {
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                Some(trader),
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.refresh_camp();
+    }
+
+    fn close_camp(&mut self) {
+        self.ordering = false;
+        if let Some(camp) = &mut self.camp {
+            if camp.is_visible() {
+                camp.set_visible(false);
+                camp.bind_mut().close();
+            }
+        }
+    }
+
+    /// Brings the open list in line with the world: prices, what is
+    /// carried, what the silver comes to. Walking off closes it.
+    fn refresh_camp(&mut self) {
+        if self.parleying() {
+            self.refresh_parley();
+            return;
+        }
+        let Some(trader) = self.dealing() else {
+            return;
+        };
+        let here = self.world.player().pos;
+        let near = self
+            .world
+            .camp_folk()
+            .any(|(id, t)| t == trader && self.world.structure(id).pos.is_adjacent(here));
+        if !near || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let silver = dungeon_core::camp::silver;
+        let mut rows: Vec<camp_ui::Row> = self
+            .world
+            .offers(trader)
+            .into_iter()
+            .map(|o| camp_ui::Row {
+                label: o.label,
+                price: match o.price {
+                    Some(p) => format!("{} silver", silver(p)),
+                    None => String::new(),
+                },
+                note: o.note,
+                live: o.live,
+                pays: false,
+                act: Action::Deal(o.deal),
+            })
+            .collect();
+        for (id, price, why) in self.world.bids(trader) {
+            rows.push(camp_ui::Row {
+                label: format!("Sell the {}", self.world.item(id).display_name()),
+                price: format!("pays {}", silver(price)),
+                note: why,
+                live: true,
+                pays: true,
+                act: Action::Deal(dungeon_core::Deal::Sell(trader, id)),
+            });
+        }
+        let person = trader.person();
+        let camp = self.world.camp();
+        let mut means = format!("Your purse: {} silver", silver(self.world.purse()));
+        if camp.banked > 0 {
+            means += &format!("   With the fence: {}", silver(camp.banked));
+        }
+        means += &format!("   Development points: {}", camp.points);
+        if camp.debt > 0 {
+            means += &format!("   Owed to the keeper: {}", camp.debt);
+        }
+        let (title, place) = (person.name.clone(), person.place.clone());
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut().show(Some(trader), title, place, means, rows);
+        }
+    }
+
+    /// Keys while a trader's list is open.
+    fn camp_key(&mut self, key: Key, echo: bool) {
+        let Some(mut camp) = self.camp.clone() else {
+            return;
+        };
+        match key {
+            Key::UP | Key::KP_8 => camp.bind_mut().cycle(-1),
+            Key::DOWN | Key::KP_2 => camp.bind_mut().cycle(1),
+            Key::PAGEUP | Key::KP_9 => camp.bind_mut().cycle(-10),
+            Key::PAGEDOWN | Key::KP_3 => camp.bind_mut().cycle(10),
+            Key::ENTER | Key::KP_ENTER | Key::SPACE if !echo => self.camp_deal_now(),
+            Key::ESCAPE | Key::X if !echo => {
+                self.audio.play("ui_close");
+                self.close_camp();
+            }
+            Key::C if !echo => {
+                if let Some(sheet) = &mut self.sheet_panel {
+                    let show = !sheet.is_visible();
+                    sheet.set_visible(show);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn map_open(&self) -> bool {
+        self.map.as_ref().is_some_and(|m| m.is_visible())
+    }
+
+    /// The colour of a tile on the map.
+    fn map_colour(&self, pos: GridPos) -> [u8; 4] {
+        use dungeon_core::Tile;
+        let Some(cell) = self.world.levels[pos.level].cell(pos.x, pos.y) else {
+            return [0, 0, 0, 0];
+        };
+        if !self.world.is_remembered(pos) || cell.tile == Tile::Void {
+            return [0, 0, 0, 0];
+        }
+        // What stands there says more than the floor under it.
+        let mut thing: Option<[u8; 3]> = None;
+        for s in &cell.structures {
+            let st = self.world.structure(*s);
+            if st.hidden {
+                if st.kind == StructureKind::SecretDoor {
+                    thing = Some([86, 80, 74]);
+                }
+                continue;
+            }
+            thing = match st.kind {
+                StructureKind::Door | StructureKind::SecretDoor => Some([176, 124, 64]),
+                StructureKind::Rubble | StructureKind::BrickedWall => Some([128, 104, 84]),
+                StructureKind::Portcullis => Some([150, 150, 160]),
+                StructureKind::Building(_) | StructureKind::BuildingPart => Some([126, 96, 62]),
+                _ => thing,
+            };
+        }
+        // Each district has its own stone.
+        let stone: [u8; 3] =
+            self.world
+                .district_at(pos)
+                .map_or([92, 88, 84], |d| match d.theme().id.as_str() {
+                    "ossuary_galleries" => [112, 106, 92],
+                    "kin_vaults" => [104, 92, 84],
+                    "keepers_quarters" => [96, 100, 88],
+                    "drowned_halls" => [72, 96, 104],
+                    "warriors_rest" => [108, 88, 80],
+                    "old_diggings" => [104, 90, 66],
+                    "shrine" => [112, 100, 116],
+                    "kings_row" => [120, 108, 76],
+                    _ => [92, 88, 84],
+                });
+        let rgb: [u8; 3] = thing.unwrap_or(match cell.tile {
+            Tile::Grass { .. } => [58, 82, 44],
+            Tile::Path => [132, 112, 78],
+            Tile::Bog { .. } => [52, 66, 52],
+            Tile::Water { deep: false } => [58, 96, 122],
+            Tile::Water { deep: true } => [34, 60, 96],
+            Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE => [30, 24, 20],
+            Tile::Mound(_) => [88, 104, 60],
+            Tile::Wall(_) => [stone[0] / 3, stone[1] / 3, stone[2] / 3],
+            Tile::Pillar => [stone[0] / 2, stone[1] / 2, stone[2] / 2],
+            Tile::EarthFloor => [96, 78, 58],
+            Tile::StairsDown | Tile::StairsUp => [226, 190, 96],
+            Tile::StoneFloor { .. } | Tile::Doorway => stone,
+            Tile::Void => [0, 0, 0],
+        });
+        // What is in view now is brighter than what is remembered.
+        let lift: u8 = if self.world.is_visible(pos) { 40 } else { 0 };
+        [
+            rgb[0].saturating_add(lift),
+            rgb[1].saturating_add(lift),
+            rgb[2].saturating_add(lift),
+            255,
+        ]
+    }
+
+    /// Everything the map shows of the level the looter is on.
+    fn map_data(&self) -> MapData {
+        use dungeon_core::Tile;
+        let here = self.world.player().pos;
+        let level = self.world.current_level();
+        let (w, h) = (level.width, level.height);
+        let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+        let mut pins = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let pos = GridPos::new(here.level, x, y);
+                pixels.extend_from_slice(&self.map_colour(pos));
+                if !self.world.is_remembered(pos) {
+                    continue;
+                }
+                let Some(cell) = level.cell(x, y) else {
+                    continue;
+                };
+                let kind = match cell.tile {
+                    Tile::StairsDown => Some(PinKind::Down),
+                    Tile::StairsUp => Some(PinKind::Up),
+                    Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE => {
+                        self.world.mound_at(pos).map(|(state, opened)| {
+                            PinKind::Mound(match state {
+                                MoundState::Open => 0,
+                                MoundState::Sealed | MoundState::Buried if opened => 0,
+                                MoundState::Sealed | MoundState::Buried => 1,
+                                MoundState::Plundered => 2,
+                                MoundState::Collapsed => 3,
+                            })
+                        })
+                    }
+                    _ => cell
+                        .structures
+                        .iter()
+                        .map(|s| self.world.structure(*s))
+                        .find(|st| {
+                            !st.hidden
+                                && matches!(
+                                    st.kind,
+                                    StructureKind::Shaft | StructureKind::ShaftFoot
+                                )
+                        })
+                        .map(|_| PinKind::Shaft),
+                };
+                if let Some(kind) = kind {
+                    let text = match kind {
+                        PinKind::Down => "A stair down",
+                        PinKind::Up => "A stair up",
+                        PinKind::Shaft => "A shaft",
+                        PinKind::Mound(0) => "A mound, open",
+                        PinKind::Mound(1) => "A mound, shut",
+                        PinKind::Mound(2) => "A mound, robbed",
+                        _ => "A mound, fallen in",
+                    };
+                    pins.push(Pin {
+                        cell: (x, y),
+                        kind,
+                        text: text.to_string(),
+                    });
+                }
+            }
+        }
+        for mark in self
+            .world
+            .marks()
+            .iter()
+            .filter(|m| m.pos.level == here.level)
+        {
+            pins.push(Pin {
+                cell: (mark.pos.x, mark.pos.y),
+                kind: if mark.chalk {
+                    PinKind::Chalk
+                } else {
+                    PinKind::Note
+                },
+                text: if mark.text.is_empty() {
+                    "your mark".to_string()
+                } else {
+                    mark.text.clone()
+                },
+            });
+        }
+        // What the diggers said, pinned where they said it was.
+        if here.level == 0 && !self.world.at_camp() {
+            for rumour in &self.world.camp().rumours {
+                if let Some((at, _)) = self.world.mounds().get(rumour.mound) {
+                    pins.push(Pin {
+                        cell: (at.x, at.y),
+                        kind: PinKind::Rumour,
+                        text: rumour.text.clone(),
+                    });
+                }
+            }
+        }
+        let mut names = Vec::new();
+        if self.world.district_at(here).is_some() {
+            for d in self.world.districts().iter().filter(|d| d.visited) {
+                let mut name = d.name.clone();
+                if let Some(first) = name.get_mut(0..1) {
+                    first.make_ascii_uppercase();
+                }
+                names.push((
+                    (
+                        d.rect.0 as f32 + d.rect.2 as f32 / 2.0,
+                        d.rect.1 as f32 + d.rect.3 as f32 / 2.0,
+                    ),
+                    name,
+                ));
+            }
+        }
+        let title = if self.world.at_camp() {
+            "The looters' camp".to_string()
+        } else {
+            match here.level {
+                0 => "The moor".to_string(),
+                1 => "Under the mounds".to_string(),
+                _ => "The maze".to_string(),
+            }
+        };
+        MapData {
+            width: w,
+            height: h,
+            pixels,
+            title,
+            looter: (here.x, here.y),
+            names,
+            pins,
+        }
+    }
+
+    /// Unrolls the map of the level the looter is on.
+    fn open_map(&mut self) {
+        self.set_inventory_visible(false);
+        self.close_camp();
+        let data = self.map_data();
+        if let Some(map) = &mut self.map {
+            map.set_visible(true);
+            map.bind_mut().show(data, true);
+        }
+        self.audio.play("ui_open");
+    }
+
+    fn close_map(&mut self) {
+        if let Some(map) = &mut self.map {
+            if map.is_visible() {
+                map.set_visible(false);
+                self.audio.play("ui_close");
+            }
+        }
+    }
+
+    fn show_chalking(&mut self) {
+        if let Some(words) = &self.chalking {
+            let line = format!("Chalk what? {words}_   (Enter: mark it, Esc: leave it)");
+            // The question takes the place of its own last asking.
+            if self
+                .messages
+                .last()
+                .is_some_and(|m| m.starts_with("Chalk what?"))
+            {
+                self.messages.pop();
+            }
+            self.log(&line);
+        }
+    }
+
+    /// A letter typed into a note or a chalk mark.
+    fn typed(words: &mut String, key: Key, unicode: u32) {
+        if key == Key::BACKSPACE {
+            words.pop();
+        } else if let Some(ch) = char::from_u32(unicode).filter(|c| !c.is_control()) {
+            if words.chars().count() < dungeon_core::travel::NOTE_LENGTH {
+                words.push(ch);
+            }
+        }
+    }
+
+    /// Keys while the map is open, or while words are being chalked.
+    fn map_key(&mut self, key: Key, unicode: u32, echo: bool, shift: bool) {
+        if let Some(mut words) = self.chalking.take() {
+            match key {
+                Key::ENTER | Key::KP_ENTER => {
+                    self.messages.pop();
+                    self.world.chalk_words(&words);
+                    self.act(Action::Chalk);
+                }
+                Key::ESCAPE => {
+                    self.messages.pop();
+                    self.log("You put the chalk away.");
+                }
+                _ => {
+                    Self::typed(&mut words, key, unicode);
+                    self.chalking = Some(words);
+                    self.show_chalking();
+                }
+            }
+            return;
+        }
+        let Some(mut map) = self.map.clone() else {
+            return;
+        };
+        let typing = map.bind().typing.clone();
+        if let Some(mut words) = typing {
+            match key {
+                Key::ENTER | Key::KP_ENTER => {
+                    let (x, y) = map.bind().cursor;
+                    for e in self.world.write_note(x, y, &words) {
+                        if let dungeon_core::Event::Message(text) = e {
+                            self.log(&text);
+                        }
+                    }
+                    map.bind_mut().typing = None;
+                    let data = self.map_data();
+                    map.bind_mut().show(data, false);
+                }
+                Key::ESCAPE => map.bind_mut().typing = None,
+                _ => {
+                    Self::typed(&mut words, key, unicode);
+                    map.bind_mut().typing = Some(words);
+                }
+            }
+            map.queue_redraw();
+            return;
+        }
+        let far = if shift { 8 } else { 1 };
+        let moved = match key {
+            Key::KP_1 | Key::END => Some((-1, 1)),
+            Key::KP_2 | Key::DOWN => Some((0, 1)),
+            Key::KP_3 | Key::PAGEDOWN => Some((1, 1)),
+            Key::KP_4 | Key::LEFT => Some((-1, 0)),
+            Key::KP_6 | Key::RIGHT => Some((1, 0)),
+            Key::KP_7 => Some((-1, -1)),
+            Key::KP_8 | Key::UP => Some((0, -1)),
+            Key::KP_9 | Key::PAGEUP => Some((1, -1)),
+            _ => None,
+        };
+        if let Some((dx, dy)) = moved {
+            map.bind_mut().nudge(dx * far, dy * far);
+            self.map_cursor_moved();
+            return;
+        }
+        if echo {
+            return;
+        }
+        match key {
+            Key::KP_ADD | Key::EQUAL | Key::PLUS => map.bind_mut().zoom(1),
+            Key::KP_SUBTRACT | Key::MINUS => map.bind_mut().zoom(-1),
+            Key::ENTER | Key::KP_ENTER => self.map_walk(),
+            Key::N => {
+                let (x, y) = map.bind().cursor;
+                let pos = GridPos::new(self.world.player().pos.level, x, y);
+                if self.world.is_remembered(pos) {
+                    map.bind_mut().typing = Some(String::new());
+                }
+            }
+            Key::DELETE => {
+                let (x, y) = map.bind().cursor;
+                for e in self.world.write_note(x, y, "") {
+                    if let dungeon_core::Event::Message(text) = e {
+                        self.log(&text);
+                    }
+                }
+                let data = self.map_data();
+                map.bind_mut().show(data, false);
+            }
+            Key::TAB => {
+                map.bind_mut().next_mark();
+                self.map_cursor_moved();
+            }
+            Key::HOME | Key::KP_5 => {
+                let here = self.world.player().pos;
+                map.bind_mut().go_to((here.x, here.y));
+                self.map_cursor_moved();
+            }
+            Key::M | Key::ESCAPE => self.close_map(),
+            _ => {}
+        }
     }
 
     fn hovered_pos(&self) -> Option<GridPos> {
@@ -1267,6 +3582,14 @@ impl Game {
                     "Spike the door shut (1 spike)".to_string()
                 }
             }
+            InteractionTarget::Actor(_) if action == Interaction::TakeMask => {
+                "Take the mask from its face (it will wake, and it will want it back)".to_string()
+            }
+            InteractionTarget::Structure(s) if action == Interaction::BurnMold => format!(
+                "Burn the mold off the {} ({} turns; linen and parchment burn with it)",
+                self.world.structure(s).kind.name(),
+                dungeon_core::roster::BURN_MOLD_TURNS
+            ),
             InteractionTarget::Structure(s) if action == Interaction::Smash => {
                 format!("Smash the {} (loud)", self.world.structure(s).kind.name())
             }
@@ -1274,6 +3597,23 @@ impl Game {
                 "Lift the {} and carry it (needs a free hand)",
                 self.world.structure(s).kind.name()
             ),
+            InteractionTarget::Structure(_) if action == Interaction::Travel => format!(
+                "Take the trail {} ({} turns)",
+                if self.world.at_camp() {
+                    "out to the barrows"
+                } else {
+                    "home to camp"
+                },
+                dungeon_core::data::data().camp.trail_turns
+            ),
+            InteractionTarget::Structure(s) if action == Interaction::Talk => {
+                match self.world.structure(s).kind {
+                    StructureKind::CampFolk(trader) => {
+                        format!("Talk to {}", trader.person().name)
+                    }
+                    kind => format!("Talk to {}", kind.name()),
+                }
+            }
             InteractionTarget::Structure(s) => {
                 format!("{} {}", action.label(), self.world.structure(s).kind.name())
             }

@@ -1,0 +1,596 @@
+//! Saving and loading.
+//!
+//! A save is a folder. `world.sav` holds the whole world as it stands:
+//! looters dig, break and carry things off, so nothing is rebuilt from a
+//! seed. `bones.sav` lists the looters who died there. Every file starts
+//! with the same short header, which can be read without the rest, then
+//! the body: the state in a compact binary form, compressed.
+//!
+//! Files are written to a temporary name and renamed into place, so a
+//! crash never leaves half a save.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::action::Action;
+use crate::light;
+use crate::world::World;
+
+/// The shape of the saved state. Every change to a saved type raises
+/// this and adds a step to [`MIGRATIONS`].
+pub const VERSION: u32 = 14;
+/// Turns between saves made while playing.
+pub const AUTOSAVE_TURNS: u64 = 300;
+
+const MAGIC: [u8; 4] = *b"DBLD";
+const WORLD_FILE: &str = "world.sav";
+const BONES_FILE: &str = "bones.sav";
+const REPLAY_FILE: &str = "session.replay";
+
+/// A step from one version to the next: the old body in, the new out.
+type Migration = fn(&[u8]) -> Result<Vec<u8>, String>;
+
+/// One step for each version that has been left behind, oldest first:
+/// `MIGRATIONS[0]` turns version 1 into version 2.
+const MIGRATIONS: &[Migration] = &[
+    before_the_camp,
+    before_the_field,
+    before_the_maze,
+    before_the_sleepers,
+    before_the_gates,
+    before_the_marks,
+    before_the_roster,
+    before_the_dread,
+    before_the_whisperers,
+    before_the_gangs,
+    before_the_restock,
+    before_the_bands,
+    before_the_hired,
+];
+
+/// Version 1 was the build without a camp, which no one outside played.
+/// Its worlds have no camp to come home to and are not brought forward.
+fn before_the_camp(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the camp was built, and cannot be continued".to_string())
+}
+
+/// Version 2 was played on the practice field only, before fields were
+/// generated. Nobody outside played it either.
+fn before_the_field(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the barrow fields were generated, and cannot be continued".to_string())
+}
+
+fn before_the_maze(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before there was a maze under the barrows, and cannot be continued"
+            .to_string(),
+    )
+}
+
+/// Version 4 kept every creature of the field on the clock. Its worlds
+/// do not say who is parked, nor how far each district lies from the
+/// trail, and are not brought forward.
+fn before_the_sleepers(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before the far districts learned to sleep, and cannot be continued"
+            .to_string(),
+    )
+}
+
+/// Version 5 had a door or an arch between districts and nothing else.
+/// Its worlds do not say what stands in each way and are not brought
+/// forward.
+fn before_the_gates(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before the ways between districts had their gates, and cannot be continued"
+            .to_string(),
+    )
+}
+
+/// Version 6 kept no chalk marks, notes or walk in hand. Its worlds are
+/// not brought forward.
+fn before_the_marks(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before looters kept marks on their maps, and cannot be continued".to_string())
+}
+
+/// Version 7 knew three kinds of creature and none that lay in wait.
+/// Its worlds are not brought forward.
+fn before_the_roster(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the rest of the dead were counted, and cannot be continued".to_string())
+}
+
+/// Version 8 had no nerve to lose and no dead that kept count of their
+/// goods. Its worlds are not brought forward.
+fn before_the_dread(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before the dead kept count of their goods, and cannot be continued"
+            .to_string(),
+    )
+}
+
+/// Version 9 had no ghosts that follow, and its notable pieces did not
+/// remember their tombs. Its worlds are not brought forward.
+fn before_the_whisperers(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the dead learned to follow, and cannot be continued".to_string())
+}
+
+/// Version 10 had no gangs of the living under the earth. Its worlds
+/// are not brought forward.
+fn before_the_gangs(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the living dug beside the dead, and cannot be continued".to_string())
+}
+
+/// Version 11 kept no record of its rooms, so nothing could change
+/// behind the looter's back. Its worlds are not brought forward.
+fn before_the_restock(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the field went on without you, and cannot be continued".to_string())
+}
+
+/// Version 12 knew the living under the earth only as looter gangs.
+/// Its worlds are not brought forward.
+fn before_the_bands(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the cult lit its candles, and cannot be continued".to_string())
+}
+
+/// Version 13 had a hiring post with nobody at it. Its worlds are not
+/// brought forward.
+fn before_the_hired(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before anyone would hire on, and cannot be continued".to_string())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveError {
+    /// There is nothing saved there.
+    Missing,
+    Io(String),
+    /// Not a save, or a damaged one.
+    Corrupt(String),
+    /// Written by a newer build than this one.
+    Newer {
+        found: u32,
+        known: u32,
+    },
+}
+
+impl std::fmt::Display for SaveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing => write!(f, "There is no saved game."),
+            Self::Io(e) => write!(f, "The save could not be read or written: {e}."),
+            Self::Corrupt(e) => write!(f, "The save is damaged: {e}."),
+            Self::Newer { found, known } => write!(
+                f,
+                "This save was made by a newer build of the game (save version {found}, this build reads up to {known})."
+            ),
+        }
+    }
+}
+
+impl From<std::io::Error> for SaveError {
+    fn from(e: std::io::Error) -> Self {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            Self::Missing
+        } else {
+            Self::Io(e.to_string())
+        }
+    }
+}
+
+/// What a save says about itself before it is loaded.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Header {
+    pub version: u32,
+    /// Fingerprint of the data files the save was made with.
+    pub data_hash: u64,
+    pub looter: String,
+    pub turn: u64,
+    /// Days since the looter set out, counted from 1.
+    pub day: u32,
+    /// What killed the looter, if they are dead.
+    pub dead_of: Option<String>,
+}
+
+impl Header {
+    pub fn of(world: &World) -> Header {
+        let turn = world.turn();
+        Header {
+            version: VERSION,
+            data_hash: crate::data::data().hash,
+            looter: world.player().name.clone(),
+            turn,
+            day: (turn / (light::DAY_TURNS + light::NIGHT_TURNS)) as u32 + 1,
+            dead_of: world.death().map(|d| d.cause.clone()),
+        }
+    }
+
+    /// One line for the menu.
+    pub fn line(&self) -> String {
+        match &self.dead_of {
+            Some(cause) => format!("{}, dead on day {}: {}", self.looter, self.day, cause),
+            None => format!("{}, day {}, turn {}", self.looter, self.day, self.turn),
+        }
+    }
+}
+
+/// A looter who did not come back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Bones {
+    pub name: String,
+    pub cause: String,
+    pub turn: u64,
+    pub day: u32,
+    /// Where they fell: level, x, y.
+    pub place: (u32, i32, i32),
+    /// What they carried, by name.
+    pub carried: Vec<String>,
+}
+
+/// A session from its first moment: the world as it began and every
+/// action taken since. Playing it again gives the same world.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Replay {
+    pub start: World,
+    pub actions: Vec<Action>,
+}
+
+impl Replay {
+    pub fn new(start: &World) -> Replay {
+        Replay {
+            start: start.clone(),
+            actions: Vec::new(),
+        }
+    }
+
+    /// The world after every action has been taken again.
+    pub fn run(&self) -> World {
+        let mut world = self.start.clone();
+        for action in &self.actions {
+            world.perform(*action);
+        }
+        world
+    }
+}
+
+fn encode<T: Serialize>(header: &Header, body: &T) -> Result<Vec<u8>, SaveError> {
+    let head = postcard::to_allocvec(header).map_err(|e| SaveError::Io(e.to_string()))?;
+    let raw = postcard::to_allocvec(body).map_err(|e| SaveError::Io(e.to_string()))?;
+    let packed = miniz_oxide::deflate::compress_to_vec(&raw, 6);
+    let mut out = Vec::with_capacity(packed.len() + head.len() + 16);
+    out.extend_from_slice(&MAGIC);
+    out.extend_from_slice(&header.version.to_le_bytes());
+    out.extend_from_slice(&(head.len() as u32).to_le_bytes());
+    out.extend_from_slice(&head);
+    out.extend_from_slice(&packed);
+    Ok(out)
+}
+
+/// Splits a file into its header and its still-packed body.
+fn split(bytes: &[u8]) -> Result<(Header, &[u8]), SaveError> {
+    let corrupt = |why: &str| SaveError::Corrupt(why.to_string());
+    if bytes.len() < 12 || bytes[..4] != MAGIC {
+        return Err(corrupt("it is not a Dungeon Blade save"));
+    }
+    let version = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+    if version > VERSION {
+        return Err(SaveError::Newer {
+            found: version,
+            known: VERSION,
+        });
+    }
+    if version == 0 {
+        return Err(corrupt("it has no version"));
+    }
+    let len = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let end = 12usize
+        .checked_add(len)
+        .filter(|e| *e <= bytes.len())
+        .ok_or_else(|| corrupt("the header is cut short"))?;
+    let header: Header =
+        postcard::from_bytes(&bytes[12..end]).map_err(|_| corrupt("the header cannot be read"))?;
+    Ok((header, &bytes[end..]))
+}
+
+/// Brings a body written at `from` up to the newest shape.
+fn upgrade(mut body: Vec<u8>, from: u32, steps: &[Migration]) -> Result<Vec<u8>, SaveError> {
+    for step in steps.iter().skip(from as usize - 1) {
+        body = step(&body).map_err(SaveError::Corrupt)?;
+    }
+    Ok(body)
+}
+
+fn decode<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<(Header, T), SaveError> {
+    let (header, packed) = split(bytes)?;
+    let raw = miniz_oxide::inflate::decompress_to_vec(packed)
+        .map_err(|_| SaveError::Corrupt("the body cannot be unpacked".to_string()))?;
+    let raw = upgrade(raw, header.version, MIGRATIONS)?;
+    let body = postcard::from_bytes(&raw)
+        .map_err(|_| SaveError::Corrupt("the body cannot be read".to_string()))?;
+    Ok((header, body))
+}
+
+/// Writes to a temporary file, flushes it, then renames it over the old
+/// one.
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), SaveError> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut tmp = PathBuf::from(path);
+    tmp.set_extension("tmp");
+    {
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+    }
+    fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+/// Saves the world into the folder.
+pub fn save(dir: &Path, world: &World) -> Result<(), SaveError> {
+    let bytes = encode(&Header::of(world), world)?;
+    write_atomic(&dir.join(WORLD_FILE), &bytes)
+}
+
+/// Loads the world saved in the folder.
+pub fn load(dir: &Path) -> Result<World, SaveError> {
+    let bytes = fs::read(dir.join(WORLD_FILE))?;
+    let (_, world) = decode::<World>(&bytes)?;
+    Ok(world)
+}
+
+/// Reads only what the save says about itself.
+pub fn peek(dir: &Path) -> Result<Header, SaveError> {
+    let bytes = fs::read(dir.join(WORLD_FILE))?;
+    split(&bytes).map(|(h, _)| h)
+}
+
+/// The looters who died in this world, oldest first.
+pub fn bones(dir: &Path) -> Result<Vec<Bones>, SaveError> {
+    match fs::read(dir.join(BONES_FILE)) {
+        Ok(bytes) => decode::<Vec<Bones>>(&bytes).map(|(_, b)| b),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Saves a dead looter's world at once and adds them to the bones, so
+/// that death cannot be undone by closing the game. Does nothing for the
+/// living, and nothing the second time.
+pub fn record_death(dir: &Path, world: &World) -> Result<(), SaveError> {
+    let Some(report) = world.death() else {
+        return Ok(());
+    };
+    save(dir, world)?;
+    let header = Header::of(world);
+    let player = world.player();
+    let entry = Bones {
+        name: player.name.clone(),
+        cause: report.cause.clone(),
+        turn: report.turn,
+        day: header.day,
+        place: (player.pos.level as u32, player.pos.x, player.pos.y),
+        carried: world
+            .carried_items()
+            .into_iter()
+            .map(|i| world.item(i).display_name())
+            .collect(),
+    };
+    let mut all = bones(dir)?;
+    if all
+        .iter()
+        .any(|b| b.name == entry.name && b.turn == entry.turn)
+    {
+        return Ok(());
+    }
+    all.push(entry);
+    let bytes = encode(&header, &all)?;
+    write_atomic(&dir.join(BONES_FILE), &bytes)
+}
+
+/// Removes the saved world, keeping the bones.
+pub fn forget(dir: &Path) -> Result<(), SaveError> {
+    match fs::remove_file(dir.join(WORLD_FILE)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Writes a session's replay beside the save.
+pub fn save_replay(dir: &Path, replay: &Replay) -> Result<(), SaveError> {
+    let bytes = encode(&Header::of(&replay.start), replay)?;
+    write_atomic(&dir.join(REPLAY_FILE), &bytes)
+}
+
+pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
+    let bytes = fs::read(dir.join(REPLAY_FILE))?;
+    decode::<Replay>(&bytes).map(|(_, r)| r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::background::Background;
+    use crate::geom::Dir8;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("dungeon-blade-test-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn played(seed: u64, steps: usize) -> (World, Vec<Action>) {
+        let mut world = World::new_practice(
+            seed,
+            "Ansa",
+            Background::Thief.character(),
+            Some(Background::Thief),
+        );
+        let moves = [
+            Action::Move(Dir8::E),
+            Action::Move(Dir8::S),
+            Action::Search,
+            Action::Sneak(Dir8::E),
+            Action::Wait,
+            Action::Move(Dir8::SE),
+            Action::Listen,
+        ];
+        let mut taken = Vec::new();
+        for i in 0..steps {
+            let action = moves[i % moves.len()];
+            world.perform(action);
+            taken.push(action);
+        }
+        (world, taken)
+    }
+
+    #[test]
+    fn a_saved_world_loads_back_the_same() {
+        let dir = scratch("roundtrip");
+        let (world, _) = played(7, 60);
+        save(&dir, &world).unwrap();
+        let loaded = load(&dir).unwrap();
+        assert_eq!(loaded, world);
+
+        // And goes on the same way from there.
+        let (mut a, mut b) = (world, loaded);
+        for _ in 0..40 {
+            a.perform(Action::Move(Dir8::E));
+            b.perform(Action::Move(Dir8::E));
+        }
+        assert_eq!(a, b);
+
+        let header = peek(&dir).unwrap();
+        assert_eq!(header.looter, "Ansa");
+        assert_eq!(header.version, VERSION);
+        assert_eq!(header.day, 1);
+        assert_eq!(header.data_hash, crate::data::data().hash);
+        assert!(header.line().starts_with("Ansa, day 1, turn "));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_save_is_small_and_leaves_no_temporary_file() {
+        let dir = scratch("size");
+        let (world, _) = played(7, 10);
+        save(&dir, &world).unwrap();
+        save(&dir, &world).unwrap();
+        let size = fs::metadata(dir.join(WORLD_FILE)).unwrap().len();
+        assert!(size < 200_000, "{size} bytes");
+        let names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(names, [WORLD_FILE]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn nothing_saved_a_damaged_save_and_a_newer_save_each_say_so() {
+        let dir = scratch("bad");
+        assert_eq!(load(&dir).unwrap_err(), SaveError::Missing);
+        assert_eq!(bones(&dir).unwrap(), []);
+
+        let (world, _) = played(3, 5);
+        save(&dir, &world).unwrap();
+        let path = dir.join(WORLD_FILE);
+        let good = fs::read(&path).unwrap();
+
+        let mut cut = good.clone();
+        cut.truncate(good.len() / 2);
+        fs::write(&path, &cut).unwrap();
+        assert!(matches!(load(&dir), Err(SaveError::Corrupt(_))));
+
+        fs::write(&path, b"not a save at all").unwrap();
+        assert!(matches!(load(&dir), Err(SaveError::Corrupt(_))));
+
+        let mut newer = good.clone();
+        newer[4..8].copy_from_slice(&(VERSION + 1).to_le_bytes());
+        fs::write(&path, &newer).unwrap();
+        let e = load(&dir).unwrap_err();
+        assert_eq!(
+            e,
+            SaveError::Newer {
+                found: VERSION + 1,
+                known: VERSION
+            }
+        );
+        assert!(e.to_string().contains("newer build"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_bodies_are_brought_forward_one_version_at_a_time() {
+        fn one_to_two(body: &[u8]) -> Result<Vec<u8>, String> {
+            let mut out = body.to_vec();
+            out.push(2);
+            Ok(out)
+        }
+        fn two_to_three(body: &[u8]) -> Result<Vec<u8>, String> {
+            let mut out = body.to_vec();
+            out.push(3);
+            Ok(out)
+        }
+        fn broken(_: &[u8]) -> Result<Vec<u8>, String> {
+            Err("the field list is gone".to_string())
+        }
+        let steps: &[Migration] = &[one_to_two, two_to_three];
+        assert_eq!(upgrade(vec![1], 1, steps).unwrap(), [1, 2, 3]);
+        assert_eq!(upgrade(vec![1], 2, steps).unwrap(), [1, 3]);
+        assert_eq!(upgrade(vec![1], 3, steps).unwrap(), [1]);
+        assert!(matches!(
+            upgrade(vec![1], 1, &[broken]),
+            Err(SaveError::Corrupt(_))
+        ));
+        // This build has a step for every version before its own.
+        assert_eq!(MIGRATIONS.len() as u32, VERSION - 1);
+    }
+
+    #[test]
+    fn a_replay_ends_where_the_session_did() {
+        let dir = scratch("replay");
+        let (start, _) = played(11, 0);
+        let (end, actions) = played(11, 80);
+        let replay = Replay { start, actions };
+        assert_eq!(replay.run(), end);
+        save_replay(&dir, &replay).unwrap();
+        assert_eq!(load_replay(&dir).unwrap().run(), end);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_dead_are_saved_at_once_and_stay_dead() {
+        let dir = scratch("death");
+        let (mut world, _) = played(5, 3);
+        record_death(&dir, &world).unwrap();
+        assert_eq!(bones(&dir).unwrap(), [], "the living leave no bones");
+
+        world.die("a fall".to_string(), &mut Vec::new());
+        record_death(&dir, &world).unwrap();
+        record_death(&dir, &world).unwrap();
+        let all = bones(&dir).unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(
+            (all[0].name.as_str(), all[0].cause.as_str()),
+            ("Ansa", "a fall")
+        );
+        assert!(
+            all[0].carried.iter().any(|n| n.contains("dagger")),
+            "{:?}",
+            all[0].carried
+        );
+
+        let header = peek(&dir).unwrap();
+        assert_eq!(header.dead_of.as_deref(), Some("a fall"));
+        assert!(load(&dir).unwrap().death().is_some());
+
+        forget(&dir).unwrap();
+        assert_eq!(load(&dir).unwrap_err(), SaveError::Missing);
+        assert_eq!(bones(&dir).unwrap().len(), 1, "the bones stay");
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

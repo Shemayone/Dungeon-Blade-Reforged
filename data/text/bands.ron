@@ -1,0 +1,118 @@
+// The rest of what the living under the earth say and do that is not a
+// gang's parley: the names tomb cultists go by, their rites and their
+// trade, and the whole of the scavenger.
+//
+// Slots: {leader} or {name} a person, {item} a thing with its article
+// dropped, {price} a sum in silver, {dir} a direction, {mound} a place
+// on the field, {state} how it stands.
+(
+    cult: (
+        cells: [
+            "the Candle-bearers",
+            "the Ninth Vigil",
+            "the Waxen Hands",
+            "the Low Choir",
+            "the Tallow Brethren",
+            "the Red Vigil",
+        ],
+        titles: [
+            "Brother {name}",
+            "Sister {name}",
+            "Old {name}",
+            "{name} the Candle",
+        ],
+        about: [
+            "{n} in hoods, with candles.",
+        ],
+        raise_begin: [
+            "One of the cultists kneels by the dead and begins to speak to it, low and fast.",
+            "A cultist lays a hand on the fallen and starts on words that have too many joints in them.",
+        ],
+        raise_done: [
+            "The words end. What was lying there gets up on its bones and turns its face to you.",
+            "The dead thing stands, unsteady, and the cultist who called it points at you.",
+        ],
+        raise_broken: [
+            "The blow breaks the words in the cultist's mouth. Whatever was coming does not come.",
+        ],
+        black_fire: [
+            "A cultist speaks one word and throws it. Fire with no light in it crosses the room and takes hold of you.",
+            "Black fire leaps from a cultist's open hand. It is cold until it lands.",
+        ],
+        bought: [
+            "{leader} takes the silver and hands over {item}. \"Use it in her sight.\"",
+            "\"{price} silver. It is fairly made,\" says {leader}, and gives you {item}.",
+        ],
+        sold: [
+            "{leader} turns {item} over in the candlelight and pays {price} silver for it without a word about where it came from.",
+            "\"She has a use for such things.\" {price} silver, counted into your hand, and {item} goes into a sleeve.",
+        ],
+        no_coin: [
+            "\"That is {price} silver,\" says {leader}, \"and you have not got it.\"",
+        ],
+        standing: [
+            "an enemy of the Thread",
+            "ill thought of",
+            "a stranger",
+            "one who has given",
+            "a friend of the Thread",
+        ],
+    ),
+    scavenger: (
+        names: [
+            "Nan Quick",
+            "Pim",
+            "Lop-ear",
+            "Weasel Tam",
+            "Thin Ysolde",
+            "Rag Hob",
+            "Corry",
+            "Mouse",
+        ],
+        tell: [
+            "Fresh boot prints in the dust, small ones, and a snuffed candle stub still soft. Somebody is keeping out of your light.",
+            "A candle stub, pinched out a moment ago, and the print of a thin boot beside it.",
+        ],
+        theft: [
+            "A tug at your pack, so light you nearly miss it. Somebody small is running, and your {item} is running with them.",
+            "Fingers in your pack and gone again. A scavenger pelts off into the dark with your {item}.",
+        ],
+        nothing_to_take: [
+            "Fingers go through your pack and find nothing worth the risk. Somebody small runs off empty-handed.",
+        ],
+        caught: [
+            "You catch a thin wrist with its hand still in your pack.",
+            "Something brushes your pack, and you turn in time to see who.",
+        ],
+        yields: [
+            "\"Don't! Don't, I never took a thing!\" {name} drops flat and shows you both empty hands.",
+            "{name} throws the dagger down and sits on the floor. \"Not worth dying for. Nothing down here is.\"",
+        ],
+        yields_with: [
+            "\"Take it, take it back!\" {name} holds out your {item} at arm's length with their eyes shut.",
+        ],
+        gives_back: [
+            "You take your {item} out of {name}'s hand. They do not argue.",
+        ],
+        rumour: [
+            "{name} bites the coin and talks fast. \"I watch them all, I do. {mound} is {state}. Seen it with these eyes.\"",
+            "\"Five's fair.\" {name} leans close. \"{mound}: {state}. I'd stake my boots, if I had a second pair.\"",
+        ],
+        nothing_known: [
+            "\"That's all I know, honest. You've had it.\"",
+        ],
+        no_coin: [
+            "{name} looks at your purse and then at you. \"Five. You haven't got five?\"",
+        ],
+        let_go: [
+            "{name} is up and gone before you finish saying it.",
+            "\"You're a prince.\" The patter of thin boots, and then nothing.",
+        ],
+        flees: [
+            "The scavenger breaks and runs.",
+        ],
+        about: [
+            "A scavenger: thin, quick, and very sorry.",
+        ],
+    ),
+)

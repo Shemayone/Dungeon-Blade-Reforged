@@ -4,7 +4,7 @@
 use crate::rng::Rng;
 use crate::rules::{Attribute, Character, Skill};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Difficulty {
     Easy,
     Standard,
@@ -44,7 +44,7 @@ impl Difficulty {
 }
 
 /// Something that helps or hinders a check, with the name the log gives it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Modifier {
     pub label: String,
     pub value: i32,
@@ -65,7 +65,7 @@ pub const SUPPORT_RATING: u8 = 4;
 pub const DEGREE_STEP: i32 = 3;
 
 /// A rolled check with everything that went into it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CheckResult {
     pub skill: Skill,
     pub attribute: Attribute,
@@ -91,11 +91,20 @@ pub struct CheckResult {
 /// The modifiers a character brings to any check of a skill: +1 for each
 /// supporting skill rated 4 or more.
 pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> {
-    Skill::ALL
+    let mut all: Vec<Modifier> = Skill::ALL
         .into_iter()
         .filter(|s| s.supports().contains(&skill) && character.skill(*s) >= SUPPORT_RATING)
         .map(|s| Modifier::new(s.name(), 1))
-        .collect()
+        .collect();
+    match character.fear() {
+        0 => {}
+        1 if skill.attribute() == Attribute::Willpower => {
+            all.push(Modifier::new("shaken by dread", -1))
+        }
+        1 => {}
+        _ => all.push(Modifier::new("haunted by dread", -1)),
+    }
+    all
 }
 
 fn outcome(dice: (u8, u8), bonus: i32, target: i32) -> (bool, bool, bool, u32) {

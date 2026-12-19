@@ -19,7 +19,7 @@ use crate::task::{Job, Pace};
 use crate::world::{Event, Interaction, InteractionTarget, World};
 
 /// Where a dragged item is put down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ItemDest {
     /// Into a storage, at a cell or the first free spot.
     Container(ContainerId, Option<(u32, u32)>),
@@ -28,7 +28,7 @@ pub enum ItemDest {
     Ground,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Move(Dir8),
     /// Stand still for one turn.
@@ -63,6 +63,16 @@ pub enum Action {
     Rotate(ItemId),
     /// Halve a stack.
     Split(ItemId),
+    /// Do business with one of the camp's people.
+    Deal(crate::camp::Deal),
+    /// Walk to a remembered cell of this level by the way that is known.
+    Travel(i32, i32),
+    /// Chalk a mark on the stone underfoot.
+    Chalk,
+    /// Try something with the gang in front of the looter.
+    Parley(crate::faction::Approach),
+    /// Tell a hired hand, by their place on the roll, what to do.
+    Order(u8, crate::hire::Order),
 }
 
 /// Costs in hundredths of a turn.
@@ -94,7 +104,7 @@ pub mod cost {
 }
 
 /// How a step is taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Gait {
     Walk,
     /// Backing off with the guard up.
@@ -122,6 +132,7 @@ impl World {
                 | Action::Split(_)
         ) {
             self.task = None;
+            self.travel = None;
         }
         if action != Action::Push {
             self.pending = None;
@@ -131,7 +142,24 @@ impl World {
             player.fumbled = false;
             player.reach_ready = reach;
         }
-        let spent = self.resolve(action, &mut events);
+        // Numbed to nothing, the looter can do no more than wait it out.
+        let action = if self.player().health.paralysed > 0
+            && !matches!(action, Action::Wait | Action::Stop | Action::SetPace(_))
+        {
+            events.push(Event::Message(
+                "You cannot move. The numbness has you.".into(),
+            ));
+            Action::Wait
+        } else {
+            action
+        };
+        // In a panic the looter's legs are not the player's to command.
+        let spent = if self.panic_left > 0 && !self.player().health.is_down() {
+            self.panic_step(&mut events)
+        } else {
+            self.panic_left = 0;
+            self.resolve(action, &mut events)
+        };
         if spent > 0 {
             // Keeping still or creeping is quiet; anything else is not.
             self.quiet =
@@ -156,8 +184,18 @@ impl World {
             }
             self.pass_time(spent, &mut events);
             self.interrupt_task(&mut events);
+            self.interrupt_travel(&mut events);
+        }
+        let lessons = self.learn_from(&events);
+        events.extend(lessons);
+        if self.player().health.sore_head && self.turn() >= self.camp.sore_until {
+            self.player_mut().health.sore_head = false;
+            events.push(Event::Message("Your head has cleared.".into()));
         }
         self.refresh_sight();
+        self.hire_settle(&mut events);
+        self.haunt_settle(&mut events);
+        self.settle_dread(&mut events);
         events
     }
 
@@ -193,8 +231,18 @@ impl World {
             Action::Treat => self.player_treat(events),
             Action::Push => self.push_roll(events),
             Action::Wait => cost::WAIT,
+            Action::Continue if self.task.is_none() && self.travel.is_some() => {
+                self.travel_step(events)
+            }
             Action::Continue => self.continue_task(events),
-            Action::Stop => self.stop_task(events),
+            Action::Stop => {
+                self.stop_travel(events);
+                self.stop_task(events)
+            }
+            Action::Travel(x, y) => self.start_travel(x, y, events),
+            Action::Chalk => self.chalk_mark(events),
+            Action::Parley(approach) => self.player_parley(approach, events),
+            Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
             Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
@@ -203,10 +251,16 @@ impl World {
             Action::MoveItem(item, dest) => self.player_move_item(item, dest, events),
             Action::Rotate(item) => self.rotate_item(item, events),
             Action::Split(item) => self.split_stack(item, events),
+            Action::Deal(deal) => self.deal(deal, events),
         }
     }
 
     /// A step, or what walking into something does.
+    /// A walking step, for a travel order.
+    pub(crate) fn player_step_walking(&mut self, dir: Dir8, events: &mut Vec<Event>) -> u32 {
+        self.player_step(dir, Gait::Walk, events)
+    }
+
     fn player_step(&mut self, dir: Dir8, gait: Gait, events: &mut Vec<Event>) -> u32 {
         // From the bottom of a pit every way is up.
         if self.in_pit() {
@@ -220,6 +274,13 @@ impl World {
         let from = self.player().pos;
         let target = from.offset(dx, dy);
         if let Some(other) = self.actor_at(target) {
+            // Walking up to one of a gang that is not at war is talk.
+            if let Some(spent) = self.swap_with_hand(other, events) {
+                return spent;
+            }
+            if self.hail(other, events) {
+                return cost::FREE;
+            }
             // Walking into a creature strikes at it.
             if self.actor(other).kind.stats().is_some() && !self.player().health.is_down() {
                 return self.player_attack(other, Blow::Strike, events);
@@ -249,6 +310,27 @@ impl World {
                         .copied()
                         .find(|s| self.structure(*s).blocks_movement())
                 });
+            // Walking into one of the camp's people is a greeting, and
+            // into the signpost a setting out.
+            if let Some(door) = door {
+                match self.structure(door).kind {
+                    StructureKind::CampFolk(_) => {
+                        return self.player_interact(
+                            InteractionTarget::Structure(door),
+                            Interaction::Talk,
+                            events,
+                        );
+                    }
+                    StructureKind::Building(_)
+                    | StructureKind::BuildingPart
+                    | StructureKind::Prop(_)
+                    | StructureKind::Signpost => {
+                        events.push(Event::Blocked);
+                        return cost::FREE;
+                    }
+                    _ => {}
+                }
+            }
             if let Some(door) = door.filter(|d| self.structure(*d).kind != StructureKind::Door) {
                 // Walking into what is in the way sets about it, with
                 // the first tool that answers; or says what would.
@@ -344,6 +426,10 @@ impl World {
             _ => (Sound::Step, loud::WALK),
         };
         let mut loudness = loudness + self.mail_worn();
+        // Spore lung coughs at every step.
+        if self.player().health.spore_lung {
+            loudness += crate::roster::SPORE_NOISE;
+        }
         if burden != crate::carry::Burden::Unburdened {
             loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
         }
@@ -355,7 +441,10 @@ impl World {
             .level_change()
         {
             let new_level = target.level as i32 + change;
-            if new_level >= 0 && (new_level as usize) < self.levels.len() {
+            if new_level >= 0
+                && (new_level as usize) < self.levels.len()
+                && self.camp.level != Some(new_level as usize)
+            {
                 let arrival = GridPos::new(new_level as usize, target.x, target.y);
                 // Whatever sits at the foot of the stairs keeps the player
                 // on them until it moves off.
@@ -370,6 +459,7 @@ impl World {
             self.tread(from, forewarned, events);
         }
         self.glance_about(events);
+        self.pass_lurks(events);
         let probing = gait == Gait::Sneak && self.probe_in_hand();
         self.glance_for_traps(probing, events);
         step
@@ -382,6 +472,27 @@ impl World {
         events: &mut Vec<Event>,
     ) -> u32 {
         match (target, interaction) {
+            (InteractionTarget::Structure(s), Interaction::Talk) => {
+                let st = self.structure(s);
+                match st.kind {
+                    StructureKind::CampFolk(trader) if self.player().pos.is_adjacent(st.pos) => {
+                        self.talk(trader, events)
+                    }
+                    _ => {
+                        events.push(Event::Message("There is nobody there to talk to.".into()));
+                        cost::FREE
+                    }
+                }
+            }
+            (InteractionTarget::Structure(s), Interaction::Travel) => {
+                let st = self.structure(s);
+                if st.kind == StructureKind::Signpost && self.player().pos.is_adjacent(st.pos) {
+                    self.travel(events)
+                } else {
+                    events.push(Event::Message("The trail begins at the signpost.".into()));
+                    cost::FREE
+                }
+            }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
                 events.push(Event::Message(
                     self.structure(s).kind.description().to_string(),
@@ -429,6 +540,10 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
             (InteractionTarget::Structure(s), Interaction::Smash) => self.smash_urn(s, events),
+            (InteractionTarget::Structure(s), Interaction::BurnMold) => {
+                let at = self.structure(s).pos;
+                self.burn_mold(at, events)
+            }
             (InteractionTarget::Structure(s), Interaction::Rummage) => self.rummage(s, events),
             (InteractionTarget::Structure(s), Interaction::Work(job)) => {
                 self.start_task(s, job, events)
@@ -475,6 +590,12 @@ impl World {
                 if done {
                     self.handled(at, Sound::ItemTake, events);
                     self.study(i, events);
+                    if self.item(i).kind == crate::entity::ItemKind::OrganJar {
+                        events.push(Event::Message(
+                            "Something in the jar shifts and rattles as you lift it. Carried with care it will keep."
+                                .into(),
+                        ));
+                    }
                     cost::TAKE
                 } else {
                     cost::FREE
@@ -485,6 +606,7 @@ impl World {
                 self.player_attack(a, blow, events)
             }
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
+            (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {
@@ -531,7 +653,7 @@ impl World {
     /// container inside something they can reach, or an open structure
     /// next to them.
     pub fn storage_in_reach(&self, id: ContainerId) -> bool {
-        if id == self.belt {
+        if id == self.belt || self.pack_in_reach(id) {
             return true;
         }
         if let Some(st) = self.structures.iter().find(|s| s.container == Some(id)) {
@@ -713,7 +835,12 @@ impl World {
         cost::REFILL
     }
 
-    fn player_move_item(&mut self, item: ItemId, dest: ItemDest, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn player_move_item(
+        &mut self,
+        item: ItemId,
+        dest: ItemDest,
+        events: &mut Vec<Event>,
+    ) -> u32 {
         let name = self.item(item).display_name();
         // Digging in the pack with something at your throat takes twice
         // as long.
@@ -780,6 +907,9 @@ impl World {
                     events.push(Event::Message("You can't reach that.".into()));
                     return cost::FREE;
                 }
+                if self.pack_refuses(c, item, events) {
+                    return cost::FREE;
+                }
                 if !self.move_to_container(item, c, at) {
                     events.push(Event::Message(format!("The {name} does not fit there.")));
                     return cost::FREE;
@@ -838,6 +968,7 @@ impl World {
         let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
         let speed = self.player().speed();
         self.player_mut().next_time += schedule::ticks(spent, speed);
+        self.refresh_zone();
         while let Some(id) = schedule::next_actor(&self.actors) {
             if id == ActorId::PLAYER || self.over.is_some() {
                 break;
@@ -955,10 +1086,9 @@ mod tests {
                 }
             }
         }
-        assert!(
-            moves > 40,
-            "two rats over 40 turns moved only {moves} times"
-        );
+        // The pack on the looter's level wanders. Those below are
+        // outside the simulation zone and wait for someone to come down.
+        assert!(moves >= 30, "the rats moved only {moves} times in 40 turns");
         assert_ne!(rats(&w), before);
         // They never leave their level.
         let levels: Vec<usize> = rats(&w).iter().map(|(_, p)| p.level).collect();
@@ -1128,7 +1258,7 @@ mod tests {
     use crate::tile::Tile;
 
     fn game(background: Background, seed: u64) -> World {
-        World::new_game(seed, "Tester", background.character(), Some(background))
+        World::new_practice(seed, "Tester", background.character(), Some(background))
     }
 
     /// Stands the looter in front of the stuck door of the first barrow.
@@ -1186,7 +1316,7 @@ mod tests {
         assert_eq!(torches, 5);
 
         // No background: the common kit and nothing in the hands.
-        let w = World::new_game(3, "Nobody", crate::rules::Character::default(), None);
+        let w = World::new_practice(3, "Nobody", crate::rules::Character::default(), None);
         assert_eq!(worn(&w, EquipSlot::MainHand), None);
         assert_eq!(worn(&w, EquipSlot::Body), Some(ItemKind::LinenTunic));
         assert!(w.player_bag().is_some());
@@ -1293,6 +1423,8 @@ mod tests {
             let mut wins = 0;
             for _ in 0..tries {
                 w.player_mut().stamina = 10;
+                // Hours at a door in the dark would break anyone.
+                w.player_mut().dread = 0;
                 w.set_stuck(door);
                 let events = w.interact(InteractionTarget::Structure(door), Interaction::Force);
                 if w.structure(door).state == OpenState::Open {

@@ -29,7 +29,15 @@ pub fn fill_grass(world: &mut World) {
 /// Mound tileset piece for a surface cell of a barrow, or `None` for grass.
 /// Mirrors the cascade of `if`s in `make_barrow_tomb_new`, where later rules
 /// override earlier ones.
-fn mound_piece(xx: i32, yy: i32, x0: i32, y0: i32, x1: i32, y1: i32, door: i32) -> Option<u8> {
+pub(crate) fn mound_piece(
+    xx: i32,
+    yy: i32,
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    door: i32,
+) -> Option<u8> {
     let mut v: Option<u8> = Some(8);
     let set = |v: &mut Option<u8>, n: u8| *v = Some(n);
 
@@ -168,7 +176,7 @@ fn mound_piece(xx: i32, yy: i32, x0: i32, y0: i32, x1: i32, y1: i32, door: i32) 
 /// Builds a barrow with its mound at `(x, y)` of the given size. Returns
 /// false (and builds nothing) if it is smaller than 6x6.
 /// How a mound is found by whoever comes to rob it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MoundState {
     /// The way in stands open.
     Open,
@@ -183,8 +191,18 @@ pub enum MoundState {
     Collapsed,
 }
 
+impl MoundState {
+    pub const ALL: [MoundState; 5] = [
+        Self::Open,
+        Self::Sealed,
+        Self::Buried,
+        Self::Plundered,
+        Self::Collapsed,
+    ];
+}
+
 /// What shuts off the richer room of a mound.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum VaultSeal {
     Bricked,
     Rubble,
@@ -454,7 +472,7 @@ fn make_entrance_hall(
 
 /// Something a looter might find loose in a tomb: one roll on the goods
 /// table at a commoner's worth.
-fn random_find(world: &mut World) -> Option<Find> {
+pub(crate) fn random_find(world: &mut World) -> Option<Find> {
     let burial = Burial::new(Rank::Commoner, 1, TombState::Damp);
     let budget = world.rng.range(5, 60);
     let kind = Good::roll(&mut world.rng);
@@ -466,7 +484,12 @@ fn random_find(world: &mut World) -> Option<Find> {
 /// Puts between `min` and `max` rolls of a freeholder's goods into a
 /// structure's storage: what the living shut away, not what the dead
 /// were sent off with.
-fn fill_storage(world: &mut World, structure: crate::entity::StructureId, min: i32, max: i32) {
+pub(crate) fn fill_storage(
+    world: &mut World,
+    structure: crate::entity::StructureId,
+    min: i32,
+    max: i32,
+) {
     let burial = Burial::new(Rank::Freeholder, 1, TombState::Damp);
     for _ in 0..world.rng.range(min, max) {
         let budget = world.rng.range(20, 120);

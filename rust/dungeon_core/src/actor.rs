@@ -9,7 +9,9 @@ use crate::geom::GridPos;
 use crate::rules::Character;
 use crate::wound::Health;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct ActorId(pub u32);
 
 impl ActorId {
@@ -17,30 +19,111 @@ impl ActorId {
     pub const PLAYER: ActorId = ActorId(0);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ActorKind {
     Looter,
     RatPack,
     BoneWalker,
     Shambler,
+    GraveBeetle,
+    Scavenger,
+    Ghoul,
+    BogDead,
+    CryptSpider,
+    NicheLurker,
+    RivalLooter,
+    GangLeader,
+    Wight,
+    MourningShade,
+    StoneWarden,
+    MaskedDead,
+    TombCultist,
+    UrnSwarm,
+    BarrowLord,
+    Wraith,
+    BoneHeap,
+    BloodBound,
+    HandOfTheLich,
+    LichDragon,
+    /// Hired hands, whose rows are in `data/camp.ron`.
+    Torchbearer,
+    Porter,
+    Digger,
+    LoreReader,
+    ManAtArms,
 }
 
 impl ActorKind {
+    /// Every kind with a row in `data/creatures.ron`.
+    pub const CREATURES: [ActorKind; 23] = [
+        Self::RatPack,
+        Self::BoneWalker,
+        Self::Shambler,
+        Self::GraveBeetle,
+        Self::Scavenger,
+        Self::Ghoul,
+        Self::BogDead,
+        Self::CryptSpider,
+        Self::NicheLurker,
+        Self::RivalLooter,
+        Self::GangLeader,
+        Self::Wight,
+        Self::MourningShade,
+        Self::StoneWarden,
+        Self::MaskedDead,
+        Self::TombCultist,
+        Self::UrnSwarm,
+        Self::BarrowLord,
+        Self::Wraith,
+        Self::BoneHeap,
+        Self::BloodBound,
+        Self::HandOfTheLich,
+        Self::LichDragon,
+    ];
+
+    /// The kind a theme file or a stamp names, if the roster has it.
+    pub fn from_id(id: &str) -> Option<ActorKind> {
+        Some(match id {
+            "rat_pack" => Self::RatPack,
+            "bone_walker" => Self::BoneWalker,
+            "shambler" => Self::Shambler,
+            "grave_beetle" => Self::GraveBeetle,
+            "scavenger" => Self::Scavenger,
+            "ghoul" => Self::Ghoul,
+            "bog_dead" => Self::BogDead,
+            "crypt_spider" => Self::CryptSpider,
+            "niche_lurker" => Self::NicheLurker,
+            "looter_gang" | "rival_looter" => Self::RivalLooter,
+            "gang_leader" => Self::GangLeader,
+            "wight" => Self::Wight,
+            "mourning_shade" => Self::MourningShade,
+            "stone_warden" => Self::StoneWarden,
+            "masked_dead" => Self::MaskedDead,
+            "tomb_cultist" => Self::TombCultist,
+            "urn_swarm" => Self::UrnSwarm,
+            "barrow_lord" => Self::BarrowLord,
+            "wraith" => Self::Wraith,
+            "bone_heap" => Self::BoneHeap,
+            "blood_bound" => Self::BloodBound,
+            "hand_of_the_lich" => Self::HandOfTheLich,
+            "lich_dragon" => Self::LichDragon,
+            _ => return None,
+        })
+    }
+
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Looter => "looter",
-            Self::RatPack => "rat pack",
-            Self::BoneWalker => "bone-walker",
-            Self::Shambler => "shambler",
+        match (crate::data::data().creature(self), self.trade()) {
+            (Some(c), _) => &c.name,
+            (None, Some(trade)) => trade.name(),
+            (None, None) => "looter",
         }
     }
 
     pub fn description(self) -> &'static str {
-        match self {
-            Self::Looter => "A grave robber, like you.",
-            Self::RatPack => "A pack of lean barrow rats, eight or so, nosing about for something to gnaw. They leave the hale alone and follow the smell of blood.",
-            Self::BoneWalker => "Bones that stand. Blades skitter off them; something heavy and blunt breaks them.",
-            Self::Shambler => "A bloated corpse, slow and strong. Once it has hold of you it does not let go.",
+        match (crate::data::data().creature(self), self.trade()) {
+            (Some(c), _) => &c.description,
+            (None, Some(trade)) => &trade.def().description,
+            (None, None) => "A grave robber, like you.",
         }
     }
 
@@ -54,7 +137,7 @@ impl ActorKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Actor {
     pub kind: ActorKind,
     /// The looter's own name; empty for creatures.
@@ -96,6 +179,15 @@ pub struct Actor {
     pub fumbled: bool,
     /// A spear's free strike is still to come this turn.
     pub reach_ready: bool,
+    /// Outside the simulation zone: it takes no turns until the looter
+    /// comes near or its place is stirred up.
+    pub parked: bool,
+    /// The looter has had their first sight of it, or of its group.
+    pub met: bool,
+    /// The mask is on its face (the masked dead).
+    pub masked: bool,
+    /// Clock time at which it is gone of itself (a swarm).
+    pub expires: Option<u64>,
 }
 
 impl Actor {
@@ -122,6 +214,10 @@ impl Actor {
             guarding: false,
             fumbled: false,
             reach_ready: false,
+            parked: false,
+            met: false,
+            masked: kind == ActorKind::MaskedDead,
+            expires: None,
             next_time: now,
             alive: true,
         }
@@ -137,7 +233,13 @@ impl Actor {
     /// The stamina pool as it stands: the character's, less what disease
     /// has taken.
     pub fn stamina_max(&self) -> i32 {
-        (self.character.stamina_pool() - self.health.pool_lost).max(2)
+        let spores = if self.health.spore_lung {
+            crate::roster::SPORE_POOL
+        } else {
+            0
+        };
+        (self.character.stamina_pool() - self.health.pool_lost - self.health.drained - spores)
+            .max(2)
     }
 
     /// Counts rest toward stamina. Standing still is worth six times a

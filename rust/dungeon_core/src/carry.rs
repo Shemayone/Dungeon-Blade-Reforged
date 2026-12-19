@@ -18,7 +18,9 @@ use crate::rules::Skill;
 use crate::world::{Event, World};
 
 /// How much the load slows the looter down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Burden {
     /// Within the carry limit.
     Unburdened,
@@ -325,8 +327,9 @@ impl World {
         let mut modifiers: Vec<Modifier> = self.sight_modifier().into_iter().collect();
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
+        modifiers.extend(self.lore_modifier());
         let result = check::check(
             &mut self.play_rng,
             &character,
@@ -351,7 +354,7 @@ impl World {
 
     // ---- urns ----------------------------------------------------------
 
-    fn remove_structure(&mut self, id: StructureId) {
+    pub(crate) fn remove_structure(&mut self, id: StructureId) {
         let pos = self.structure(id).pos;
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.retain(|s| *s != id);
@@ -485,11 +488,15 @@ impl World {
         }
         let name = self.item(id).display_name();
         let here = self.player().pos;
+        let jar = self.item(id).kind == ItemKind::OrganJar;
         self.destroy_item(id);
         events.push(Event::Message(format!(
             "The {name} slips out of your hands and breaks."
         )));
         self.make_noise(here, 4, Sound::PotBreak, ActorId::PLAYER, true, events);
+        if jar {
+            self.break_jar(here, events);
+        }
         true
     }
 

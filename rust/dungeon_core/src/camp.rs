@@ -1,0 +1,3166 @@
+//! The looters' camp: a small map of people who turn silver into gear,
+//! healing, rest, rumours and a better looter.
+//!
+//! The camp is one more level of the world, reached by the trail. Each
+//! service is a person standing at their place; talking to one opens
+//! their list of [`Offer`]s, and taking one is a [`Deal`]. Every price
+//! and rule here is a row in `data/camp.ron`.
+
+use serde::{Deserialize, Serialize};
+
+use crate::check::{self, Modifier};
+use crate::data::data;
+use crate::entity::{
+    Condition, ItemCategory, ItemId, ItemKind, ItemLocation, Make, Material, Quality, StructureId,
+    StructureKind,
+};
+use crate::gen::MoundState;
+use crate::geom::GridPos;
+use crate::light;
+use crate::loot::Find;
+use crate::map::Level;
+use crate::rules::{Attribute, Skill};
+use crate::schedule;
+use crate::text::text;
+use crate::tile::Tile;
+use crate::world::{Event, World};
+use crate::wound::Severity;
+
+/// The people worth visiting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Trader {
+    Fence,
+    Smith,
+    Outfitter,
+    Keeper,
+    Diggers,
+    Bonesetter,
+    Witch,
+    Hiring,
+    Patron,
+}
+
+impl Trader {
+    pub const ALL: [Trader; 9] = [
+        Self::Fence,
+        Self::Smith,
+        Self::Outfitter,
+        Self::Keeper,
+        Self::Diggers,
+        Self::Bonesetter,
+        Self::Witch,
+        Self::Hiring,
+        Self::Patron,
+    ];
+
+    fn row(self) -> &'static TraderRow {
+        &data().camp.traders[self as usize]
+    }
+
+    /// Their name and lines, from `data/text/camp.ron`.
+    pub fn person(self) -> &'static crate::text::Person {
+        text()
+            .person(&self.row().person)
+            .expect("checked when the data was loaded")
+    }
+
+    pub fn name(self) -> &'static str {
+        &self.person().name
+    }
+
+    /// Whether prices with them are haggled over.
+    fn haggles(self) -> bool {
+        matches!(
+            self,
+            Self::Fence | Self::Smith | Self::Outfitter | Self::Witch
+        )
+    }
+}
+
+/// The places of the camp, two tiles by two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Building {
+    Alehouse,
+    RumourTable,
+    Smithy,
+    OutfitterStall,
+    HealerTent,
+    FenceWagon,
+    WitchHut,
+    HiringPost,
+    RedTent,
+    PlayerTent,
+}
+
+impl Building {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Alehouse => "alehouse",
+            Self::RumourTable => "rumour table",
+            Self::Smithy => "smithy",
+            Self::OutfitterStall => "outfitter's stall",
+            Self::HealerTent => "healer's tent",
+            Self::FenceWagon => "fence's wagon",
+            Self::WitchHut => "witch's hut",
+            Self::HiringPost => "hiring post",
+            Self::RedTent => "red tent",
+            Self::PlayerTent => "your tent",
+        }
+    }
+}
+
+/// Things that stand about the camp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Prop {
+    PalisadeH,
+    PalisadeV,
+    PalisadeCorner,
+    Anvil,
+    Barrel,
+    Crates,
+    Sacks,
+    Lantern,
+    Bench,
+    Well,
+    HitchingPost,
+    Campfire,
+}
+
+impl Prop {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::PalisadeH | Self::PalisadeV | Self::PalisadeCorner => "palisade",
+            Self::Anvil => "anvil",
+            Self::Barrel => "barrel",
+            Self::Crates => "crates",
+            Self::Sacks => "sacks",
+            Self::Lantern => "lantern post",
+            Self::Bench => "bench",
+            Self::Well => "well",
+            Self::HitchingPost => "hitching post",
+            Self::Campfire => "campfire",
+        }
+    }
+}
+
+/// How far the camp has grown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Stage {
+    Camp,
+    Palisade,
+    Town,
+}
+
+impl Stage {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Camp => "camp",
+            Self::Palisade => "palisade",
+            Self::Town => "town",
+        }
+    }
+}
+
+/// What the bonesetter treats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Treatment {
+    Light,
+    Serious,
+    Mortal,
+    Disease,
+}
+
+/// Where the night is spent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Lodging {
+    Fire,
+    Bed,
+    Room,
+}
+
+impl Lodging {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fire => "a place by the fire",
+            Self::Bed => "a bed",
+            Self::Room => "a private room",
+        }
+    }
+}
+
+/// Entertainment: the only spending that makes a better looter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Revel {
+    DrinkAndDice,
+    SongAndStory,
+    BathHouse,
+    Feast,
+}
+
+impl Revel {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::DrinkAndDice => "drink and dice",
+            Self::SongAndStory => "a song and a story from the old diggers",
+            Self::BathHouse => "the bath-house and the barber",
+            Self::Feast => "a feast for the camp",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum RumourTier {
+    TavernTalk,
+    DiggersWord,
+}
+
+impl RumourTier {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::TavernTalk => "tavern talk",
+            Self::DiggersWord => "a digger's word",
+        }
+    }
+}
+
+/// A rating that silver spent at the alehouse can raise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Rating {
+    Attribute(Attribute),
+    Skill(Skill),
+}
+
+/// Something done with one of the camp's people.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Deal {
+    /// Buy a row of the trader's stock, by its place in `data/camp.ron`.
+    Buy(u16),
+    Sell(Trader, ItemId),
+    /// Have the fence name a stone.
+    Identify(ItemId),
+    /// Have the smith take a step of wear off.
+    Repair(ItemId),
+    /// Leave all carried coin with the fence, for his fee.
+    Deposit,
+    /// Take this much silver out.
+    Withdraw(u32),
+    /// Have everything the bonesetter can treat seen to.
+    Heal,
+    Lodge(Lodging),
+    Meal,
+    /// Spend this much silver on entertainment.
+    Revel(Revel, u32),
+    Raise(Rating),
+    Rumour(RumourTier),
+    /// Have the witch take the dread off.
+    Cleanse,
+    /// Take on a hand at the hiring post, for the day.
+    Hire(crate::hire::Trade),
+    /// Pay what is owed at the hiring post.
+    Settle,
+}
+
+impl Deal {
+    /// Who the deal is made with.
+    pub fn trader(self) -> Trader {
+        match self {
+            Self::Buy(row) => data()
+                .camp
+                .stock
+                .get(row as usize)
+                .map_or(Trader::Outfitter, |r| r.trader),
+            Self::Sell(trader, _) => trader,
+            Self::Identify(_) | Self::Deposit | Self::Withdraw(_) => Trader::Fence,
+            Self::Repair(_) => Trader::Smith,
+            Self::Heal => Trader::Bonesetter,
+            Self::Lodge(_) | Self::Meal | Self::Revel(..) | Self::Raise(_) => Trader::Keeper,
+            Self::Rumour(_) => Trader::Diggers,
+            Self::Cleanse => Trader::Witch,
+            Self::Hire(_) | Self::Settle => Trader::Hiring,
+        }
+    }
+}
+
+// ---- the rows of data/camp.ron ------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TraderRow {
+    pub id: Trader,
+    /// Their id in `data/text/camp.ron`.
+    pub person: String,
+    /// What a looter's Bargain is rolled against.
+    pub bargain: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Buying {
+    pub step: i32,
+    pub most: i32,
+    pub fumble: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FenceRow {
+    pub pays: i32,
+    pub step: i32,
+    pub least: i32,
+    pub most: i32,
+    pub unidentified: u32,
+    pub flood_step: u32,
+    pub flood_most: u32,
+    pub identify: u32,
+    pub bank_fee: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SmithRow {
+    pub pays: u32,
+    pub repair: u32,
+    pub pristine: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StockRow {
+    pub trader: Trader,
+    pub item: ItemKind,
+    #[serde(default)]
+    pub metal: Option<Material>,
+    pub stage: Stage,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HealRow {
+    pub id: Treatment,
+    pub price: u32,
+    pub nights: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LodgingRow {
+    pub id: Lodging,
+    pub price: u32,
+    pub stamina: u32,
+    pub dread: i32,
+    pub theft: u32,
+    pub stage: Stage,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MealRow {
+    pub price: u32,
+    pub dread: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevelRow {
+    pub id: Revel,
+    pub least: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RumourRow {
+    pub id: RumourTier,
+    pub price: u32,
+    /// Chance in twenty that it is so.
+    pub truth: u32,
+}
+
+/// Everything in `data/camp.ron`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampData {
+    pub map: Vec<String>,
+    pub trail_turns: u64,
+    pub deal_turns: u64,
+    pub stages: Vec<(Stage, u32)>,
+    pub traders: Vec<TraderRow>,
+    pub buying: Buying,
+    pub fence: FenceRow,
+    pub smith: SmithRow,
+    pub witch_buys: Vec<ItemKind>,
+    pub stock: Vec<StockRow>,
+    pub healing: Vec<HealRow>,
+    pub heal_discount: u32,
+    pub heal_discount_most: u32,
+    pub lodging: Vec<LodgingRow>,
+    pub meal: MealRow,
+    pub silver_per_point: u32,
+    pub revels: Vec<RevelRow>,
+    pub bath_dread: i32,
+    pub carouse_from: u32,
+    pub sore_head: u32,
+    pub sore_head_turns: u64,
+    pub debt: u32,
+    pub wager_most: u32,
+    pub lesson: i32,
+    pub rumours: Vec<RumourRow>,
+    pub cleansing: u32,
+    pub hired: crate::hire::HireData,
+}
+
+const PEOPLE: &str = "arsohfwpv";
+const BUILDINGS: &str = "ARSOHFWPVT";
+const PROPS: &str = "nbckleui*";
+
+fn person_of(ch: char) -> Option<Trader> {
+    Some(match ch {
+        'a' => Trader::Keeper,
+        'r' => Trader::Diggers,
+        's' => Trader::Smith,
+        'o' => Trader::Outfitter,
+        'h' => Trader::Bonesetter,
+        'f' => Trader::Fence,
+        'w' => Trader::Witch,
+        'p' => Trader::Hiring,
+        'v' => Trader::Patron,
+        _ => return None,
+    })
+}
+
+fn building_of(ch: char) -> Option<Building> {
+    Some(match ch {
+        'A' => Building::Alehouse,
+        'R' => Building::RumourTable,
+        'S' => Building::Smithy,
+        'O' => Building::OutfitterStall,
+        'H' => Building::HealerTent,
+        'F' => Building::FenceWagon,
+        'W' => Building::WitchHut,
+        'P' => Building::HiringPost,
+        'V' => Building::RedTent,
+        'T' => Building::PlayerTent,
+        _ => return None,
+    })
+}
+
+fn prop_of(ch: char) -> Option<Prop> {
+    Some(match ch {
+        'n' => Prop::Anvil,
+        'b' => Prop::Barrel,
+        'c' => Prop::Crates,
+        'k' => Prop::Sacks,
+        'l' => Prop::Lantern,
+        'e' => Prop::Bench,
+        'u' => Prop::Well,
+        'i' => Prop::HitchingPost,
+        '*' => Prop::Campfire,
+        _ => return None,
+    })
+}
+
+impl CampData {
+    /// Checks the file against itself and against the text.
+    pub fn check(&self, file: &str, items: &[crate::data::ItemDef]) -> Result<(), String> {
+        // The item rows are passed in: the game's data is still loading.
+        let wears = |kind: ItemKind| items[kind as usize].wears;
+        let bad = |what: String| Err(format!("data/{file}: {what}"));
+        self.hired.check(file)?;
+        let width = self.map.first().map_or(0, |r| r.chars().count());
+        if width < 8 || self.map.len() < 8 {
+            return bad("the map is too small".into());
+        }
+        let count = |ch: char| {
+            self.map
+                .iter()
+                .map(|r| r.chars().filter(|c| *c == ch).count())
+                .sum::<usize>()
+        };
+        for (y, row) in self.map.iter().enumerate() {
+            if row.chars().count() != width {
+                return bad(format!("map row {} is not {width} wide", y + 1));
+            }
+            for (x, ch) in row.chars().enumerate() {
+                let known = ".,#>@x+".contains(ch)
+                    || PEOPLE.contains(ch)
+                    || BUILDINGS.contains(ch)
+                    || PROPS.contains(ch);
+                if !known {
+                    return bad(format!("map row {}: '{ch}' is not in the legend", y + 1));
+                }
+                if BUILDINGS.contains(ch) {
+                    let at = |dx: usize, dy: usize| {
+                        self.map
+                            .get(y + dy)
+                            .and_then(|r| r.chars().nth(x + dx))
+                            .unwrap_or(' ')
+                    };
+                    if at(1, 0) != '+' || at(0, 1) != '+' || at(1, 1) != '+' {
+                        return bad(format!(
+                            "map row {}: the building '{ch}' needs three + tiles",
+                            y + 1
+                        ));
+                    }
+                }
+            }
+        }
+        for ch in PEOPLE.chars().chain(BUILDINGS.chars()).chain(">@x".chars()) {
+            if count(ch) != 1 {
+                return bad(format!("the map needs exactly one '{ch}'"));
+            }
+        }
+        if self.traders.len() != Trader::ALL.len()
+            || self
+                .traders
+                .iter()
+                .zip(Trader::ALL)
+                .any(|(row, id)| row.id != id)
+        {
+            return bad("traders must list all nine, in order".into());
+        }
+        for row in &self.traders {
+            if text().person(&row.person).is_none() {
+                return bad(format!(
+                    "{:?}: nobody called \"{}\" in data/text/camp.ron",
+                    row.id, row.person
+                ));
+            }
+        }
+        if self.stages.iter().map(|s| s.0).collect::<Vec<_>>()
+            != [Stage::Camp, Stage::Palisade, Stage::Town]
+            || self.stages[0].1 != 0
+            || self.stages.windows(2).any(|w| w[0].1 >= w[1].1)
+        {
+            return bad("stages must be camp, palisade and town, each dearer than the last".into());
+        }
+        for (i, row) in self.stock.iter().enumerate() {
+            if !row.trader.haggles() || row.trader == Trader::Fence {
+                return bad(format!(
+                    "stock row {}: {:?} sells nothing",
+                    i + 1,
+                    row.trader
+                ));
+            }
+            if row.metal.is_some() != wears(row.item) {
+                return bad(format!(
+                    "stock row {}: {:?} {} a metal",
+                    i + 1,
+                    row.item,
+                    if wears(row.item) {
+                        "needs"
+                    } else {
+                        "cannot have"
+                    }
+                ));
+            }
+        }
+        let ids = |have: Vec<u8>, n: usize, what: &str| {
+            if have == (0..n as u8).collect::<Vec<_>>() {
+                Ok(())
+            } else {
+                bad(format!("{what} must have each row once, in order"))
+            }
+        };
+        ids(
+            self.healing.iter().map(|r| r.id as u8).collect(),
+            4,
+            "healing",
+        )?;
+        ids(
+            self.lodging.iter().map(|r| r.id as u8).collect(),
+            3,
+            "lodging",
+        )?;
+        ids(
+            self.revels.iter().map(|r| r.id as u8).collect(),
+            4,
+            "revels",
+        )?;
+        ids(
+            self.rumours.iter().map(|r| r.id as u8).collect(),
+            2,
+            "rumours",
+        )?;
+        if self.healing.iter().any(|r| r.price < 1 || r.nights < 1)
+            || self.revels.iter().any(|r| r.least < 1)
+            || self.rumours.iter().any(|r| r.price < 1 || r.truth > 20)
+            || self.meal.price < 1
+            || self.cleansing < 1
+            || self.silver_per_point < 1
+            || self.trail_turns < 1
+        {
+            return bad("a price below 1, or odds above twenty in twenty".into());
+        }
+        if self.fence.least > self.fence.pays || self.fence.pays > self.fence.most {
+            return bad("the fence's least, usual and most must rise".into());
+        }
+        Ok(())
+    }
+}
+
+// ---- what the world remembers of the camp -------------------------------
+
+/// Something the old diggers said about a mound.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rumour {
+    pub text: String,
+    /// The mound it is about, by its place in the world's list.
+    pub mound: usize,
+    pub tier: RumourTier,
+    /// The day it was bought.
+    pub day: u32,
+    /// Whether it is so. The journal never says.
+    pub(crate) truth: bool,
+}
+
+impl Rumour {
+    /// Something the whole camp saw, and so is true.
+    pub(crate) fn known(text: String, mound: usize, tier: RumourTier, day: u32) -> Self {
+        Self {
+            text,
+            mound,
+            tier,
+            day,
+            truth: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampState {
+    /// The level the camp is on, once it is built.
+    pub level: Option<usize>,
+    /// Where the trail comes into camp, and where it meets the field.
+    pub(crate) gate: Option<GridPos>,
+    pub(crate) trailhead: Option<GridPos>,
+    /// Silver left with the fence, in tenths.
+    pub banked: u32,
+    /// Silver the fence has paid out, to every looter of this world.
+    pub fenced: u32,
+    /// Development points not yet spent.
+    pub points: u32,
+    /// Silver spent on entertainment toward the next point.
+    pub fun: u32,
+    /// Times the looter has come into camp.
+    pub visit: u32,
+    /// How the haggling went with each trader this visit, in percent.
+    pub(crate) haggled: Vec<(Trader, i32)>,
+    /// How many of each kind the fence has taken this visit.
+    pub(crate) sold: Vec<(ItemKind, u32)>,
+    pub(crate) raised_skill: bool,
+    pub(crate) raised_attribute: bool,
+    /// Skills with a lesson learned in the field.
+    pub lessons: Vec<Skill>,
+    /// Owed to the keeper, in silver, and for how many visits.
+    pub debt: u32,
+    pub(crate) debt_visits: u32,
+    pub rumours: Vec<Rumour>,
+    /// The diggers owe a word for nothing.
+    pub free_word: bool,
+    /// The camp was feasted since the last visit: hired help is cheaper.
+    pub feast: bool,
+    /// The camp tells this looter's story.
+    pub legend: bool,
+    /// The turn until which last night's drink is still felt.
+    pub sore_until: u64,
+}
+
+/// A line of a trader's list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Offer {
+    pub label: String,
+    /// In tenths of silver; `None` where there is nothing to pay.
+    pub price: Option<u32>,
+    pub deal: Deal,
+    /// Whether it can be taken now.
+    pub live: bool,
+    /// Why not, or what it does.
+    pub note: String,
+}
+
+/// Silver from tenths, as text: "12" or "12.5".
+pub fn silver(tenths: u32) -> String {
+    if tenths.is_multiple_of(10) {
+        format!("{}", tenths / 10)
+    } else {
+        format!("{}.{}", tenths / 10, tenths % 10)
+    }
+}
+
+/// Rounds tenths to whole silver, never less than one.
+fn whole(tenths: u32) -> u32 {
+    (((tenths + 5) / 10).max(1)) * 10
+}
+
+impl World {
+    // ---- the place -------------------------------------------------------
+
+    /// The camp's own level, if the world has a camp.
+    pub fn camp(&self) -> &CampState {
+        &self.camp
+    }
+
+    pub fn at_camp(&self) -> bool {
+        self.camp.level == Some(self.player().pos.level)
+    }
+
+    /// Whether a level lies under the sky: the field, and the camp.
+    pub fn is_open_sky(&self, level: usize) -> bool {
+        level == 0 || self.camp.level == Some(level)
+    }
+
+    pub fn camp_stage(&self) -> Stage {
+        data()
+            .camp
+            .stages
+            .iter()
+            .rev()
+            .find(|(_, at)| self.camp.fenced >= *at)
+            .map_or(Stage::Camp, |(s, _)| *s)
+    }
+
+    /// Lays the camp out as one more level, and plants the signpost on
+    /// the field where the trail meets it.
+    pub fn build_camp(&mut self, trailhead: GridPos) {
+        if self.camp.level.is_some() {
+            return;
+        }
+        let rows = &data().camp.map;
+        let (w, h) = (rows[0].chars().count() as i32, rows.len() as i32);
+        let level = self.levels.len();
+        self.levels.push(Level::new(w, h));
+        self.alarm_x100.push(0);
+        self.camp.level = Some(level);
+
+        let cell = |x: i32, y: i32| -> char {
+            if x < 0 || y < 0 {
+                return ' ';
+            }
+            rows.get(y as usize)
+                .and_then(|r| r.chars().nth(x as usize))
+                .unwrap_or(' ')
+        };
+        for y in 0..h {
+            for x in 0..w {
+                let ch = cell(x, y);
+                let pos = GridPos::new(level, x, y);
+                let tile = if ch == ',' {
+                    Tile::Path
+                } else {
+                    Tile::Grass {
+                        variant: ((x * 7 + y * 13) % 4) as u8,
+                    }
+                };
+                self.levels[level].set_tile(x, y, tile);
+                let kind = if ch == '#' {
+                    let across = cell(x - 1, y) == '#' || cell(x + 1, y) == '#';
+                    let down = cell(x, y - 1) == '#' || cell(x, y + 1) == '#';
+                    Some(StructureKind::Prop(match (across, down) {
+                        (true, true) => Prop::PalisadeCorner,
+                        (false, true) => Prop::PalisadeV,
+                        _ => Prop::PalisadeH,
+                    }))
+                } else if ch == '+' {
+                    Some(StructureKind::BuildingPart)
+                } else if ch == '>' {
+                    Some(StructureKind::Signpost)
+                } else if ch == 'x' {
+                    Some(StructureKind::Chest)
+                } else {
+                    person_of(ch)
+                        .map(StructureKind::CampFolk)
+                        .or(building_of(ch).map(StructureKind::Building))
+                        .or(prop_of(ch).map(StructureKind::Prop))
+                };
+                if let Some(kind) = kind {
+                    self.spawn_structure(kind, pos);
+                }
+                if ch == '>' {
+                    // The looter arrives on the path beside the post.
+                    self.camp.gate = Some(GridPos::new(level, x - 1, y));
+                }
+                if ch == '@' {
+                    self.camp.gate.get_or_insert(pos);
+                    self.camp_bed = Some(pos);
+                }
+            }
+        }
+        self.spawn_structure(StructureKind::Signpost, trailhead);
+        self.camp.trailhead = Some(trailhead);
+    }
+
+    /// Puts a new looter in camp at dawn with their purse.
+    pub fn start_at_camp(&mut self, silver: u32) {
+        let Some(bed) = self.camp_bed else {
+            return;
+        };
+        self.player_mut().pos = bed;
+        self.earn(silver * 10, &mut Vec::new());
+        self.camp.visit = 1;
+        self.refresh_sight();
+    }
+
+    fn person_in_reach(&self, trader: Trader) -> bool {
+        let here = self.player().pos;
+        self.structures().any(|(_, s)| {
+            s.kind == StructureKind::CampFolk(trader) && s.pos.is_adjacent(here) && !s.gone
+        })
+    }
+
+    // ---- silver ----------------------------------------------------------
+
+    fn carried_coins(&self) -> Vec<ItemId> {
+        self.carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).kind == ItemKind::Coins)
+            .collect()
+    }
+
+    /// Coin carried, in tenths of silver.
+    pub fn purse(&self) -> u32 {
+        self.carried_coins()
+            .into_iter()
+            .map(|i| self.item(i).value())
+            .sum()
+    }
+
+    /// Coin carried and silver with the fence, in tenths.
+    pub fn funds(&self) -> u32 {
+        self.purse() + self.camp.banked
+    }
+
+    /// Hands the looter something: into what they carry if it fits, at
+    /// their feet if not.
+    pub(crate) fn hand(&mut self, find: Find, events: &mut Vec<Event>) -> Option<ItemId> {
+        let here = self.player().pos;
+        let id = self.put(find, ItemLocation::Ground(here))?;
+        let name = self.item(id).display_name();
+        let fits = self
+            .carried_storages()
+            .into_iter()
+            .any(|c| self.move_to_container(id, c, None));
+        if !fits {
+            events.push(Event::Message(format!(
+                "The {name} does not fit in what you carry. It lies at your feet."
+            )));
+        }
+        Some(id)
+    }
+
+    /// Pays the looter in coin: crowns for the hundreds, silver, and
+    /// copper for the tenths.
+    pub(crate) fn earn(&mut self, tenths: u32, events: &mut Vec<Event>) {
+        let coin = |make: Make| data().materials.coins[make as usize].1;
+        let mut left = tenths;
+        let mut purses = Vec::new();
+        if left >= 100 * coin(Make::Silver) {
+            purses.push((Make::Gold, left / coin(Make::Gold)));
+            left %= coin(Make::Gold);
+        }
+        purses.push((Make::Silver, left / coin(Make::Silver)));
+        left %= coin(Make::Silver);
+        purses.push((Make::Copper, left / coin(Make::Copper)));
+        for (make, mut count) in purses {
+            while count > 0 {
+                let n = count.min(ItemKind::Coins.stack_limit());
+                count -= n;
+                let find = Find {
+                    make: Some(make),
+                    count: n,
+                    ..Find::plain(ItemKind::Coins)
+                };
+                self.hand(find, events);
+            }
+        }
+    }
+
+    /// Takes payment: from the purse first, smallest coin first, then
+    /// from what the fence holds. Change comes back in coin. False, and
+    /// nothing taken, if there is not enough.
+    pub(crate) fn pay(&mut self, tenths: u32, events: &mut Vec<Event>) -> bool {
+        if tenths > self.funds() {
+            return false;
+        }
+        let mut coins = self.carried_coins();
+        coins.sort_by_key(|i| self.item(*i).value() / self.item(*i).count.max(1));
+        let mut owed = tenths;
+        for id in coins {
+            if owed == 0 {
+                break;
+            }
+            let (count, total) = (self.item(id).count.max(1), self.item(id).value());
+            let each = total / count;
+            let take = owed.div_ceil(each).min(count);
+            if take == count {
+                self.destroy_item(id);
+            } else {
+                self.items[id.0 as usize].count -= take;
+            }
+            let paid = take * each;
+            if paid >= owed {
+                let change = paid - owed;
+                owed = 0;
+                if change > 0 {
+                    self.earn(change, events);
+                }
+            } else {
+                owed -= paid;
+            }
+        }
+        self.camp.banked -= owed;
+        true
+    }
+
+    // ---- the trail -------------------------------------------------------
+
+    /// Lets a stretch of time go by with the looter out of the field:
+    /// nothing there takes its turns, and takes them all at once later.
+    pub(crate) fn skip(&mut self, turns: u64, events: &mut Vec<Event>) {
+        let before = self.turn();
+        self.player_mut().next_time += turns * schedule::TURN;
+        self.time = self.player().next_time;
+        let now = self.time;
+        for actor in self.actors.iter_mut().skip(1) {
+            actor.next_time = actor.next_time.max(now);
+        }
+        // The field forgets the noise.
+        let settled = (turns / 100) as u32 * 100;
+        for alarm in &mut self.alarm_x100 {
+            *alarm = alarm.saturating_sub(settled);
+        }
+        let whole = light::DAY_TURNS + light::NIGHT_TURNS;
+        let dawns = ((before + turns) / whole - before / whole) as u32;
+        self.suffer(turns.min(u32::MAX as u64) as u32, dawns, events);
+    }
+
+    /// Turns until the next dawn.
+    fn until_dawn(&self) -> u64 {
+        let whole = light::DAY_TURNS + light::NIGHT_TURNS;
+        whole - light::turn_of_day(self.turn())
+    }
+
+    /// Sleeps through to a dawn, `nights` dawns from now.
+    fn sleep(&mut self, nights: u32, events: &mut Vec<Event>) {
+        for light in self.lit_carried() {
+            self.items[light.0 as usize].lit = false;
+        }
+        let whole = light::DAY_TURNS + light::NIGHT_TURNS;
+        let turns = self.until_dawn() + whole * (nights.max(1) as u64 - 1);
+        self.skip(turns, events);
+        self.asleep_until = 0;
+        // What a wight took comes back with a night's sleep.
+        self.player_mut().health.drained = 0;
+    }
+
+    pub(crate) fn lit_carried(&self) -> Vec<ItemId> {
+        self.carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).lit)
+            .collect()
+    }
+
+    /// Walks the trail between the field and the camp.
+    pub(crate) fn travel(&mut self, events: &mut Vec<Event>) -> u32 {
+        let (Some(gate), Some(trailhead)) = (self.camp.gate, self.camp.trailhead) else {
+            return 0;
+        };
+        let say = |events: &mut Vec<Event>, text: String| events.push(Event::Message(text));
+        if self.fight_on {
+            say(events, "Not with something at your heels.".into());
+            return 0;
+        }
+        if self.burden() >= crate::carry::Burden::Pinned {
+            say(
+                events,
+                "You cannot move under this load, let alone walk the trail.".into(),
+            );
+            return 0;
+        }
+        let to_camp = !self.at_camp();
+        let turns = data().camp.trail_turns;
+        let trail = text().term("trail").to_string();
+        self.task = None;
+        for light in self.lit_carried() {
+            self.items[light.0 as usize].lit = false;
+        }
+        self.player_mut().pos = if to_camp { gate } else { trailhead };
+        self.skip(turns, events);
+        if self.over.is_some() {
+            return 0;
+        }
+        if to_camp {
+            self.camp.visit += 1;
+            self.camp.haggled.clear();
+            self.camp.sold.clear();
+            self.camp.raised_skill = false;
+            self.camp.raised_attribute = false;
+            if self.camp.debt > 0 {
+                self.camp.debt_visits += 1;
+            }
+            let lines = &text().camp.arrival;
+            let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
+            say(events, format!("{turns} turns on {trail}. {line}"));
+            self.hired_travel(true, events);
+            self.restock(events);
+        } else {
+            self.camp.feast = false;
+            let left = light::daylight_left(self.turn());
+            say(
+                events,
+                if left > 0 {
+                    format!("{turns} turns on {trail}, and the barrows lie before you. {left} turns of daylight are left.")
+                } else {
+                    format!("{turns} turns on {trail}. You come among the barrows in the dark.")
+                },
+            );
+            self.hired_travel(false, events);
+        }
+        events.push(Event::Travelled { to_camp });
+        self.refresh_sight();
+        0
+    }
+
+    // ---- haggling --------------------------------------------------------
+
+    /// Greets a trader: their line, and the one roll of Bargain that
+    /// sets their prices for this visit.
+    pub(crate) fn talk(&mut self, trader: Trader, events: &mut Vec<Event>) -> u32 {
+        let person = trader.person();
+        let line =
+            &person.greetings[self.play_rng.below_incl(person.greetings.len() as u32 - 1) as usize];
+        events.push(Event::Message(format!("{}: \"{line}\"", person.name)));
+        if trader.haggles() && !self.camp.haggled.iter().any(|(t, _)| *t == trader) {
+            let character = self.player().character.clone();
+            let mut modifiers = Vec::new();
+            let hurt = self.player().health.penalty();
+            if hurt > 0 {
+                modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
+            }
+            let result = check::check_against(
+                &mut self.play_rng,
+                &character,
+                Skill::Bargain,
+                trader.row().bargain,
+                modifiers,
+            );
+            let d = &data().camp;
+            let percent = if trader == Trader::Fence {
+                if result.fumble {
+                    d.fence.least
+                } else if !result.success {
+                    d.fence.pays - d.fence.step
+                } else {
+                    (d.fence.pays + d.fence.step * result.degrees as i32).min(d.fence.most)
+                }
+            } else if result.fumble {
+                d.buying.fumble
+            } else if result.success {
+                -(d.buying.step * result.degrees as i32).min(d.buying.most)
+            } else {
+                0
+            };
+            self.camp.haggled.push((trader, percent));
+            events.push(Event::Check(result));
+            events.push(Event::Message(if trader == Trader::Fence {
+                format!("He will pay {percent} in the hundred this visit.")
+            } else if percent < 0 {
+                format!("You talk the prices down by {} in the hundred.", -percent)
+            } else if percent > 0 {
+                format!("You talk yourself into paying {percent} in the hundred more.")
+            } else {
+                "The prices stay where they are.".to_string()
+            }));
+        }
+        events.push(Event::Trade(trader));
+        0
+    }
+
+    fn haggle(&self, trader: Trader) -> i32 {
+        self.camp.haggled.iter().find(|(t, _)| *t == trader).map_or(
+            if trader == Trader::Fence {
+                data().camp.fence.pays
+            } else {
+                0
+            },
+            |(_, p)| *p,
+        )
+    }
+
+    // ---- prices ----------------------------------------------------------
+
+    fn stock_find(row: &StockRow) -> Find {
+        let mut find = Find::plain(row.item);
+        if let Some(material) = row.metal {
+            find.quality = Some(Quality {
+                material,
+                condition: Condition::Average,
+            });
+        }
+        find
+    }
+
+    /// What a row of stock costs this looter today, in tenths.
+    pub fn buy_price(&self, row: usize) -> Option<u32> {
+        let stock = data().camp.stock.get(row)?;
+        let list = Self::stock_find(stock).value() as u32 * 10;
+        let percent = (100 + self.haggle(stock.trader)) as u32;
+        Some(whole(list * percent / 100))
+    }
+
+    /// The item's worth with its stone named, in tenths.
+    pub(crate) fn true_value(&self, id: ItemId) -> u32 {
+        let mut item = self.item(id).clone();
+        item.identified = true;
+        item.value()
+    }
+
+    /// Everything of worth lying in the field, shut in something that
+    /// stands there or still buried with the dead, with what the fence
+    /// would usually pay for it, in tenths of a silver piece. Coin
+    /// counts at its face. What the looter carries is left out.
+    pub fn loot_lying(&self) -> Vec<(GridPos, u32)> {
+        let pays = data().camp.fence.pays as u32;
+        let mut out = Vec::new();
+        // Where each thing that holds something stands.
+        let stands: std::collections::HashMap<crate::container::ContainerId, GridPos> = self
+            .structures
+            .iter()
+            .filter_map(|s| s.container.map(|c| (c, s.pos)))
+            .collect();
+        for n in 0..self.items.len() {
+            let id = ItemId(n as u32);
+            let item = self.item(id);
+            let at = match item.location {
+                ItemLocation::Ground(pos) => Some(pos),
+                ItemLocation::Container(c) => stands.get(&c).copied(),
+                _ => None,
+            };
+            let Some(at) = at else {
+                continue;
+            };
+            let value = self.true_value(id);
+            let paid = if item.kind == ItemKind::Coins {
+                value
+            } else {
+                value * pays / 100
+            };
+            if paid > 0 {
+                out.push((at, paid));
+            }
+        }
+        // What is still shut in with the dead is not made until a lid
+        // comes off. It is rolled here on a stream of its own, as it
+        // would be then: a fair measure, not a foretelling.
+        for (n, s) in self.structures.iter().enumerate() {
+            let Some(burial) = s.burial else {
+                continue;
+            };
+            let mut rng = crate::rng::Rng::new(self.rng.clone().next_u64() ^ (n as u64) << 20);
+            let worth: i32 = crate::loot::goods(&mut rng, burial)
+                .iter()
+                .map(|f| {
+                    if f.kind == ItemKind::Coins {
+                        f.value() * 10
+                    } else {
+                        f.value() * 10 * pays as i32 / 100
+                    }
+                })
+                .sum();
+            if worth > 0 {
+                out.push((s.pos, worth as u32));
+            }
+        }
+        out
+    }
+
+    /// What a trader would pay for a carried item, in tenths, and why
+    /// that much. `None` if they do not buy such things.
+    pub fn bid(&self, trader: Trader, id: ItemId) -> Option<(u32, String)> {
+        let item = self.item(id);
+        if item.kind == ItemKind::Coins || !self.carried_items().contains(&id) {
+            return None;
+        }
+        // Nobody buys a pack with things still in it.
+        if item
+            .container
+            .is_some_and(|c| !self.container(c).items().is_empty())
+        {
+            return None;
+        }
+        let d = &data().camp;
+        let value = self.true_value(id);
+        match trader {
+            Trader::Fence => {
+                let mut percent = self.haggle(Trader::Fence) as u32;
+                let mut why = format!("{percent} in the hundred");
+                if !item.identified {
+                    percent = percent * d.fence.unidentified / 100;
+                    why.push_str(", halved for a stone nobody has named");
+                }
+                let before = self
+                    .camp
+                    .sold
+                    .iter()
+                    .find(|(k, _)| *k == item.kind)
+                    .map_or(0, |(_, n)| *n);
+                let flood = (before * d.fence.flood_step).min(d.fence.flood_most);
+                if flood > 0 {
+                    why.push_str(&format!(", {flood} less for the {before} he already has"));
+                }
+                Some((whole(value * percent / 100 * (100 - flood) / 100), why))
+            }
+            Trader::Smith => {
+                let gear = matches!(item.kind.category(), ItemCategory::Weapon)
+                    || item.kind.armour().is_some();
+                let sound = item
+                    .quality
+                    .is_none_or(|q| q.condition >= Condition::Average);
+                (gear && sound).then(|| {
+                    (
+                        whole(value * d.smith.pays / 100),
+                        format!("{} in the hundred for sound arms", d.smith.pays),
+                    )
+                })
+            }
+            Trader::Witch => d
+                .witch_buys
+                .contains(&item.kind)
+                .then(|| (whole(value), "full value".to_string())),
+            _ => None,
+        }
+    }
+
+    /// What the smith asks to take a step of wear off, in tenths.
+    pub fn repair_price(&self, id: ItemId) -> Option<u32> {
+        let item = self.item(id);
+        let q = item.quality?;
+        let d = &data().camp.smith;
+        let share = match q.condition {
+            Condition::Pristine => return None,
+            Condition::Good if self.camp_stage() < Stage::Town => return None,
+            Condition::Good => d.pristine,
+            _ => d.repair,
+        };
+        Some(whole(item.kind.def().price * 10 * share / 100))
+    }
+
+    /// What the bonesetter would treat, what it costs in tenths and how
+    /// many nights it takes.
+    pub fn healing_bill(&self) -> Option<(u32, u32, Vec<Treatment>)> {
+        let d = &data().camp;
+        let health = &self.player().health;
+        let mut parts = Vec::new();
+        if health.stabilised {
+            parts.push(Treatment::Mortal);
+        } else {
+            for w in &health.wounds {
+                parts.push(match w.severity {
+                    Severity::Light => Treatment::Light,
+                    Severity::Serious => Treatment::Serious,
+                });
+            }
+        }
+        if health.diseased || health.pool_lost > 0 {
+            parts.push(Treatment::Disease);
+        }
+        if parts.is_empty() {
+            return None;
+        }
+        let price: u32 = parts.iter().map(|t| d.healing[*t as usize].price).sum();
+        let nights = parts
+            .iter()
+            .map(|t| d.healing[*t as usize].nights)
+            .max()
+            .unwrap_or(1);
+        let healing = self.player().character.skill(Skill::Healing) as u32;
+        let off = ((healing - 1) * d.heal_discount).min(d.heal_discount_most);
+        Some((whole(price * 10 * (100 - off) / 100), nights, parts))
+    }
+
+    /// Points a step of a rating costs now, with any lesson counted.
+    pub fn raise_cost(&self, rating: Rating) -> Option<u32> {
+        let c = &self.player().character;
+        match rating {
+            Rating::Attribute(a) => c.attribute_raise_cost(a).map(|p| p as u32),
+            Rating::Skill(s) => c.skill_raise_cost(s).map(|p| {
+                let lesson = if self.camp.lessons.contains(&s) {
+                    data().camp.lesson
+                } else {
+                    0
+                };
+                (p - lesson).max(1) as u32
+            }),
+        }
+    }
+
+    // ---- the lists -------------------------------------------------------
+
+    /// Everything a trader offers this looter now.
+    pub fn offers(&self, trader: Trader) -> Vec<Offer> {
+        let d = &data().camp;
+        let stage = self.camp_stage();
+        let funds = self.funds();
+        let mut out = Vec::new();
+        let afford = |price: u32| {
+            if price <= funds {
+                String::new()
+            } else {
+                "You cannot pay for it.".to_string()
+            }
+        };
+        for (i, row) in d.stock.iter().enumerate() {
+            if row.trader != trader || row.stage > stage {
+                continue;
+            }
+            let find = Self::stock_find(row);
+            let mut item = crate::entity::Item::blank(row.item);
+            item.quality = find.quality;
+            item.make = find.make;
+            item.count = find.count;
+            let price = self.buy_price(i).unwrap_or(0);
+            out.push(Offer {
+                label: item.display_name(),
+                price: Some(price),
+                deal: Deal::Buy(i as u16),
+                live: price <= funds,
+                note: afford(price),
+            });
+        }
+        match trader {
+            Trader::Fence => {
+                for id in self.carried_items() {
+                    let item = self.item(id);
+                    if !item.identified {
+                        let price = whole(self.true_value(id) * d.fence.identify / 100);
+                        out.push(Offer {
+                            label: format!("Name the {}", item.display_name()),
+                            price: Some(price),
+                            deal: Deal::Identify(id),
+                            live: price <= funds,
+                            note: afford(price),
+                        });
+                    }
+                }
+                let purse = self.purse();
+                out.push(Offer {
+                    label: format!("Leave your coin with him ({} silver)", silver(purse)),
+                    price: Some(purse * d.fence.bank_fee / 100),
+                    deal: Deal::Deposit,
+                    live: purse >= 10,
+                    note: format!(
+                        "He keeps {} in the hundred. Everyone in camp takes his chit.",
+                        d.fence.bank_fee
+                    ),
+                });
+                for amount in [10, 50, 200] {
+                    if self.camp.banked >= amount * 10 {
+                        out.push(Offer {
+                            label: format!("Take out {amount} silver"),
+                            price: None,
+                            deal: Deal::Withdraw(amount),
+                            live: true,
+                            note: format!("He holds {} for you.", silver(self.camp.banked)),
+                        });
+                    }
+                }
+            }
+            Trader::Smith => {
+                for id in self.carried_items() {
+                    if let Some(price) = self.repair_price(id) {
+                        let item = self.item(id);
+                        out.push(Offer {
+                            label: format!("Mend the {}", item.display_name()),
+                            price: Some(price),
+                            deal: Deal::Repair(id),
+                            live: price <= funds,
+                            note: afford(price),
+                        });
+                    }
+                }
+            }
+            Trader::Bonesetter => {
+                if let Some((price, nights, parts)) = self.healing_bill() {
+                    out.push(Offer {
+                        label: format!(
+                            "Be treated: {} {}",
+                            parts.len(),
+                            if parts.len() == 1 { "hurt" } else { "hurts" }
+                        ),
+                        price: Some(price),
+                        deal: Deal::Heal,
+                        live: price <= funds,
+                        note: if price <= funds {
+                            format!(
+                            "{nights} {} lying up. The barrows have those nights to themselves.",
+                            if nights == 1 { "night" } else { "nights" }
+                        )
+                        } else {
+                            afford(price)
+                        },
+                    });
+                }
+            }
+            Trader::Keeper => {
+                let barred = self.camp.debt > 0 && self.camp.debt_visits >= 3;
+                let bleeding = self.player().health.is_bleeding();
+                for row in &d.lodging {
+                    if row.stage > stage {
+                        continue;
+                    }
+                    let price = row.price * 10;
+                    let note = if barred && row.price > 0 {
+                        "Not until the debt is paid.".to_string()
+                    } else if bleeding {
+                        "You are bleeding. See to it first.".to_string()
+                    } else if price > funds {
+                        afford(price)
+                    } else {
+                        let mut note = format!(
+                            "Sleep till dawn. {} of your stamina back",
+                            if row.stamina >= 100 { "All" } else { "Half" }
+                        );
+                        if row.dread > 0 {
+                            note.push_str(&format!(", {} dread gone", row.dread));
+                        }
+                        if row.theft > 0 {
+                            note.push_str(". Things go missing by the fire");
+                        }
+                        note.push('.');
+                        note
+                    };
+                    out.push(Offer {
+                        label: format!("Sleep: {}", row.id.name()),
+                        price: (row.price > 0).then_some(price),
+                        deal: Deal::Lodge(row.id),
+                        live: !bleeding && price <= funds && !(barred && row.price > 0),
+                        note,
+                    });
+                }
+                let meal = d.meal.price * 10;
+                out.push(Offer {
+                    label: "A hot meal".into(),
+                    price: Some(meal),
+                    deal: Deal::Meal,
+                    live: meal <= funds && !barred,
+                    note: if barred {
+                        "Not until the debt is paid.".into()
+                    } else {
+                        format!("{} dread gone.", d.meal.dread)
+                    },
+                });
+                for row in &d.revels {
+                    let amounts: &[u32] = match row.id {
+                        Revel::DrinkAndDice => &[10, 50, 100, 200],
+                        _ => &[row.least],
+                    };
+                    for &amount in amounts {
+                        let price = amount.max(row.least) * 10;
+                        let note = if barred {
+                            "Not until the debt is paid.".to_string()
+                        } else if price > funds {
+                            afford(price)
+                        } else {
+                            match row.id {
+                                Revel::DrinkAndDice if bleeding => {
+                                    "You are bleeding. See to it first.".to_string()
+                                }
+                                Revel::DrinkAndDice if amount >= d.carouse_from => {
+                                    "The night, and whatever the dice make of it.".to_string()
+                                }
+                                Revel::DrinkAndDice => "A quiet night.".to_string(),
+                                Revel::SongAndStory => {
+                                    "A piece of tavern talk comes with it.".into()
+                                }
+                                Revel::BathHouse => format!("{} dread gone.", d.bath_dread),
+                                Revel::Feast => "The camp remembers who paid.".into(),
+                            }
+                        };
+                        out.push(Offer {
+                            label: format!("{}: {amount} silver", capital(row.id.name())),
+                            price: Some(price),
+                            deal: Deal::Revel(row.id, amount.max(row.least)),
+                            live: price <= funds
+                                && !barred
+                                && !(row.id == Revel::DrinkAndDice && bleeding),
+                            note,
+                        });
+                    }
+                }
+                if self.camp.debt > 0 {
+                    out.push(Offer {
+                        label: format!("You owe her {} silver", self.camp.debt),
+                        price: None,
+                        deal: Deal::Meal,
+                        live: false,
+                        note: "It is taken from the next thing you pay her for.".into(),
+                    });
+                }
+                let c = &self.player().character;
+                let ratings = Skill::ALL
+                    .into_iter()
+                    .map(Rating::Skill)
+                    .chain(Attribute::ALL.into_iter().map(Rating::Attribute));
+                for rating in ratings {
+                    let Some(cost) = self.raise_cost(rating) else {
+                        continue;
+                    };
+                    let (name, now, used) = match rating {
+                        Rating::Skill(s) => (s.name(), c.skill(s), self.camp.raised_skill),
+                        Rating::Attribute(a) => {
+                            (a.name(), c.attribute(a), self.camp.raised_attribute)
+                        }
+                    };
+                    if cost > self.camp.points
+                        && !matches!(rating, Rating::Skill(s) if self.camp.lessons.contains(&s))
+                    {
+                        // Only what is within reach, or has a lesson on
+                        // it, is listed.
+                        continue;
+                    }
+                    let lesson =
+                        matches!(rating, Rating::Skill(s) if self.camp.lessons.contains(&s));
+                    out.push(Offer {
+                        label: format!("Raise {name} from {now} to {}: {cost} points", now + 1),
+                        price: None,
+                        deal: Deal::Raise(rating),
+                        live: cost <= self.camp.points && !used,
+                        note: if used {
+                            "One step of each kind a visit.".into()
+                        } else if cost > self.camp.points {
+                            format!("You have {} points. A lesson learned in the field counts toward this.", self.camp.points)
+                        } else if lesson {
+                            "A lesson learned in the field counts toward this.".into()
+                        } else {
+                            String::new()
+                        },
+                    });
+                }
+            }
+            Trader::Diggers => {
+                for row in &d.rumours {
+                    let free = row.id == RumourTier::DiggersWord && self.camp.free_word;
+                    let price = if free { 0 } else { row.price * 10 };
+                    let any = !self.mounds.is_empty();
+                    out.push(Offer {
+                        label: capital(row.id.name()),
+                        price: (!free).then_some(price),
+                        deal: Deal::Rumour(row.id),
+                        live: any && price <= funds,
+                        note: if !any {
+                            "They have nothing new.".into()
+                        } else if free {
+                            "They owe you this one.".into()
+                        } else if price > funds {
+                            afford(price)
+                        } else {
+                            match row.id {
+                                RumourTier::TavernTalk => {
+                                    "A mound, and how it is said to stand.".into()
+                                }
+                                RumourTier::DiggersWord => {
+                                    "The same, from someone who was there.".into()
+                                }
+                            }
+                        },
+                    });
+                }
+            }
+            Trader::Witch => {
+                let price = d.cleansing * 10;
+                let dread = self.player().dread;
+                let followed = self.whisperer().is_some();
+                out.push(Offer {
+                    label: "Cleansing".into(),
+                    price: Some(price),
+                    deal: Deal::Cleanse,
+                    live: (dread > 0 || followed) && price <= funds,
+                    note: if dread == 0 && !followed {
+                        "You carry no dread.".into()
+                    } else if price > funds {
+                        afford(price)
+                    } else if followed {
+                        format!("All {dread} of your dread gone, and what followed you sent away.")
+                    } else {
+                        format!("All {dread} of your dread gone.")
+                    },
+                });
+            }
+            Trader::Hiring => out.extend(self.hire_offers()),
+            Trader::Outfitter | Trader::Patron => {}
+        }
+        out
+    }
+
+    /// What a trader would pay for each thing carried.
+    pub fn bids(&self, trader: Trader) -> Vec<(ItemId, u32, String)> {
+        self.carried_items()
+            .into_iter()
+            .filter_map(|id| self.bid(trader, id).map(|(price, why)| (id, price, why)))
+            .collect()
+    }
+
+    /// What a trader says when there is nothing to buy or sell.
+    pub fn idle_line(&mut self, trader: Trader) -> String {
+        let person = trader.person();
+        let lines = if person.idle.is_empty() {
+            &person.greetings
+        } else {
+            &person.idle
+        };
+        lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
+    }
+
+    // ---- deals -----------------------------------------------------------
+
+    /// Makes a deal. Returns the turns it took, in hundredths.
+    pub(crate) fn deal(&mut self, deal: Deal, events: &mut Vec<Event>) -> u32 {
+        let say = |events: &mut Vec<Event>, text: String| events.push(Event::Message(text));
+        let trader = deal.trader();
+        if !self.at_camp() || !self.person_in_reach(trader) {
+            say(events, "There is nobody here to deal with.".into());
+            return 0;
+        }
+        // The lists say what can be had; anything else is refused.
+        if !matches!(deal, Deal::Sell(..)) {
+            match self.offers(trader).into_iter().find(|o| o.deal == deal) {
+                Some(offer) if offer.live => {}
+                Some(offer) => {
+                    say(events, offer.note);
+                    return 0;
+                }
+                None => {
+                    say(events, "That is not on offer.".into());
+                    return 0;
+                }
+            }
+        }
+        let d = &data().camp;
+        let name = trader.name();
+        let turns = (d.deal_turns * 100) as u32;
+        match deal {
+            Deal::Buy(row) => {
+                let stock = &d.stock[row as usize];
+                let price = self.buy_price(row as usize).unwrap_or(0);
+                self.pay(price, events);
+                let id = self.hand(Self::stock_find(stock), events);
+                let what = id.map_or(String::new(), |i| self.item(i).display_name());
+                say(
+                    events,
+                    format!("You buy the {what} for {} silver.", silver(price)),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Sell(_, id) => {
+                let Some((price, _)) = self.bid(trader, id) else {
+                    say(events, format!("{} does not buy that.", capital(name)));
+                    return 0;
+                };
+                let (kind, what) = (self.item(id).kind, self.item(id).display_name());
+                self.destroy_item(id);
+                self.earn(price, events);
+                if trader == Trader::Fence {
+                    self.hired_cut(price, events);
+                    self.camp.fenced += price / 10;
+                    match self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
+                        Some((_, n)) => *n += 1,
+                        None => self.camp.sold.push((kind, 1)),
+                    }
+                }
+                say(
+                    events,
+                    format!("You sell the {what} for {} silver.", silver(price)),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Identify(id) => {
+                let price = whole(self.true_value(id) * d.fence.identify / 100);
+                self.pay(price, events);
+                self.items[id.0 as usize].identified = true;
+                let what = self.item(id).display_name();
+                say(
+                    events,
+                    format!(
+                        "He turns it under his glass. \"{}.\" That is {} silver for the telling.",
+                        capital(&what),
+                        silver(price)
+                    ),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Repair(id) => {
+                let price = self.repair_price(id).unwrap_or(0);
+                self.pay(price, events);
+                let item = &mut self.items[id.0 as usize];
+                if let Some(q) = &mut item.quality {
+                    q.condition = Condition::ALL[(q.condition as usize + 1).min(4)];
+                }
+                let what = self.item(id).display_name();
+                say(
+                    events,
+                    format!("She hands it back: a {what}. {} silver.", silver(price)),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Deposit => {
+                let purse = self.purse();
+                let fee = purse * d.fence.bank_fee / 100;
+                for id in self.carried_coins() {
+                    self.destroy_item(id);
+                }
+                self.camp.banked += purse - fee;
+                say(
+                    events,
+                    format!(
+                        "He counts it twice and writes it down: {} silver, less {} for his trouble.",
+                        silver(purse),
+                        silver(fee)
+                    ),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Withdraw(amount) => {
+                self.camp.banked -= amount * 10;
+                self.earn(amount * 10, events);
+                say(
+                    events,
+                    format!("He counts {amount} silver out onto the cloth."),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Heal => {
+                let Some((price, nights, parts)) = self.healing_bill() else {
+                    return 0;
+                };
+                self.pay(price, events);
+                let scar = parts.contains(&Treatment::Mortal);
+                let health = &mut self.player_mut().health;
+                health.wounds.clear();
+                health.dying = None;
+                health.stabilised = false;
+                health.bleed_clock = 0;
+                health.diseased = false;
+                health.pool_lost = 0;
+                health.spore_lung = false;
+                health.poison = None;
+                if scar {
+                    health.scars += 1;
+                }
+                self.sleep(nights, events);
+                let p = self.player_mut();
+                p.stamina = p.stamina_max();
+                say(
+                    events,
+                    format!(
+                        "{} sets to work. {nights} {} later you walk out of the tent whole{}. {} silver.",
+                        capital(name),
+                        if nights == 1 { "night" } else { "nights" },
+                        if scar { ", with a scar that will always be the weak place" } else { "" },
+                        silver(price)
+                    ),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Lodge(kind) => {
+                let row = &d.lodging[kind as usize];
+                self.settle(row.price, events);
+                self.sleep(1, events);
+                let p = self.player_mut();
+                let pool = p.stamina_max();
+                p.stamina = (p.stamina + pool * row.stamina as i32 / 100).min(pool);
+                // What followed to camp stands by the bed all night.
+                let watched = self.whisperer().is_some();
+                let p = self.player_mut();
+                if !watched {
+                    p.dread = (p.dread - row.dread).max(0);
+                }
+                say(
+                    events,
+                    format!("You sleep: {}. The sun comes up.", row.id.name()),
+                );
+                if watched {
+                    say(
+                        events,
+                        "It stood at the edge of the firelight all night. You wake no lighter."
+                            .into(),
+                    );
+                }
+                if row.theft > 0 && self.play_rng.range(1, 6) as u32 <= row.theft {
+                    self.pilfer(events);
+                }
+            }
+            Deal::Meal => {
+                self.settle(d.meal.price, events);
+                let p = self.player_mut();
+                p.dread = (p.dread - d.meal.dread).max(0);
+                say(events, "Hot food, and a bench out of the wind.".into());
+                events.push(Event::Paid);
+            }
+            Deal::Revel(kind, amount) => {
+                self.settle(amount, events);
+                events.push(Event::Paid);
+                self.camp.fun += amount;
+                let gained = self.camp.fun / d.silver_per_point;
+                self.camp.fun %= d.silver_per_point;
+                self.camp.points += gained;
+                let stories = &text().camp.carousing;
+                let story = |w: &mut World, lines: &[String]| {
+                    lines[w.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
+                };
+                match kind {
+                    Revel::DrinkAndDice => {
+                        let lines = if amount > d.sore_head {
+                            &stories.ruinous
+                        } else if amount >= d.carouse_from {
+                            &stories.generous
+                        } else {
+                            &stories.modest
+                        };
+                        let line = story(self, lines);
+                        say(events, line);
+                        self.sleep(1, events);
+                        let p = self.player_mut();
+                        let pool = p.stamina_max();
+                        p.stamina = (p.stamina + pool / 2).min(pool);
+                        if amount >= d.carouse_from {
+                            self.carouse(amount, events);
+                        }
+                        if amount > d.sore_head {
+                            self.camp.sore_until = self.turn() + d.sore_head_turns;
+                            self.player_mut().health.sore_head = true;
+                            say(
+                                events,
+                                format!(
+                                    "Your head is sore: -1 to every check for {} turns.",
+                                    d.sore_head_turns
+                                ),
+                            );
+                        }
+                    }
+                    Revel::SongAndStory => {
+                        say(
+                            events,
+                            "The old diggers sing the long one, and tell the short one after."
+                                .into(),
+                        );
+                        self.rumour(RumourTier::TavernTalk, events);
+                    }
+                    Revel::BathHouse => {
+                        let p = self.player_mut();
+                        p.dread = (p.dread - d.bath_dread).max(0);
+                        say(events, "Hot water, a sharp razor, and the smell of the barrows gone for a day.".into());
+                    }
+                    Revel::Feast => {
+                        self.camp.feast = true;
+                        say(
+                            events,
+                            "The whole camp eats on your silver, and says so.".into(),
+                        );
+                    }
+                }
+                if gained > 0 {
+                    say(
+                        events,
+                        format!(
+                            "You have {gained} more development {}: {} in all.",
+                            if gained == 1 { "point" } else { "points" },
+                            self.camp.points
+                        ),
+                    );
+                }
+            }
+            Deal::Raise(rating) => {
+                let cost = self.raise_cost(rating).unwrap_or(0);
+                self.camp.points -= cost;
+                let c = &mut self.player_mut().character;
+                let (what, now) = match rating {
+                    Rating::Skill(s) => {
+                        let r = c.skill(s) + 1;
+                        c.raise_skill(s);
+                        (s.name(), r)
+                    }
+                    Rating::Attribute(a) => {
+                        let r = c.attribute(a) + 1;
+                        c.raise_attribute(a);
+                        (a.name(), r)
+                    }
+                };
+                match rating {
+                    Rating::Skill(s) => {
+                        self.camp.raised_skill = true;
+                        self.camp.lessons.retain(|l| *l != s);
+                    }
+                    Rating::Attribute(_) => self.camp.raised_attribute = true,
+                }
+                say(
+                    events,
+                    format!("Talk, practice and a clear head: your {what} is now {now}."),
+                );
+                events.push(Event::Advanced);
+            }
+            Deal::Rumour(tier) => {
+                let free = tier == RumourTier::DiggersWord && self.camp.free_word;
+                if free {
+                    self.camp.free_word = false;
+                } else {
+                    self.pay(d.rumours[tier as usize].price * 10, events);
+                    events.push(Event::Paid);
+                }
+                self.rumour(tier, events);
+            }
+            Deal::Cleanse => {
+                self.pay(d.cleansing * 10, events);
+                self.player_mut().dread = 0;
+                say(
+                    events,
+                    "Smoke, salt and a word you do not catch. The weight goes off you.".into(),
+                );
+                self.lay_whisperer(events);
+                events.push(Event::Paid);
+            }
+            Deal::Hire(trade) => {
+                if !self.hire_hand(trade, events) {
+                    return 0;
+                }
+            }
+            Deal::Settle => self.settle_hire(events),
+        }
+        turns
+    }
+
+    /// Pays the keeper, and with it anything owed her.
+    fn settle(&mut self, price: u32, events: &mut Vec<Event>) {
+        self.pay(price * 10, events);
+        if self.camp.debt > 0 && self.funds() >= self.camp.debt * 10 {
+            let debt = self.camp.debt;
+            self.pay(debt * 10, events);
+            self.camp.debt = 0;
+            self.camp.debt_visits = 0;
+            events.push(Event::Message(format!(
+                "She takes the {debt} silver you owe her off the top."
+            )));
+        }
+    }
+
+    /// The smallest thing of worth goes missing from the pack.
+    fn pilfer(&mut self, events: &mut Vec<Event>) {
+        let small: Vec<ItemId> = self
+            .carried_items()
+            .into_iter()
+            .filter(|i| {
+                let item = self.item(*i);
+                matches!(item.location, ItemLocation::Container(_))
+                    && item.kind.grid_size() == (1, 1)
+                    && item.container.is_none()
+            })
+            .collect();
+        let Some(&id) = small.iter().min_by_key(|i| self.item(**i).value()) else {
+            return;
+        };
+        let what = self.item(id).display_name();
+        self.destroy_item(id);
+        events.push(Event::Message(format!(
+            "Somebody went through your things in the night. Your {what} is gone."
+        )));
+    }
+
+    /// The morning after a night of drink and dice: doubles mean the
+    /// night is remembered.
+    fn carouse(&mut self, amount: u32, events: &mut Vec<Event>) {
+        let d = &data().camp;
+        let dice = (self.play_rng.range(1, 6), self.play_rng.range(1, 6));
+        if dice.0 != dice.1 {
+            return;
+        }
+        let say = |events: &mut Vec<Event>, text: String| events.push(Event::Message(text));
+        match dice.0 {
+            1 => {
+                let coins = self.carried_coins();
+                if coins.is_empty() {
+                    let dearest = self
+                        .carried_items()
+                        .into_iter()
+                        .filter(|i| {
+                            let item = self.item(*i);
+                            matches!(item.location, ItemLocation::Container(_))
+                                && item.kind.grid_size() == (1, 1)
+                        })
+                        .max_by_key(|i| self.item(*i).value());
+                    if let Some(id) = dearest {
+                        let what = self.item(id).display_name();
+                        self.destroy_item(id);
+                        say(events, format!("Robbed. You wake without your {what}."));
+                    }
+                } else {
+                    let lost = self.purse();
+                    for id in coins {
+                        self.destroy_item(id);
+                    }
+                    say(
+                        events,
+                        format!(
+                            "Robbed. You wake without the {} silver you had on you.",
+                            silver(lost)
+                        ),
+                    );
+                }
+            }
+            2 => {
+                say(events, "A brawl. Nobody remembers who started it.".into());
+                let location = crate::wound::Location::from_d6(self.play_rng.range(1, 6) as u32);
+                self.add_wound(location, Severity::Light, events);
+            }
+            3 => {
+                self.camp.debt += d.debt;
+                self.camp.debt_visits = 0;
+                say(
+                    events,
+                    format!(
+                        "You put it on the slate. You owe the keeper {} silver.",
+                        self.camp.debt
+                    ),
+                );
+            }
+            4 => {
+                self.camp.free_word = true;
+                say(
+                    events,
+                    "You made a friend among the old diggers. They owe you a digger's word.".into(),
+                );
+            }
+            5 => {
+                let won = (amount * 2).min(d.wager_most);
+                self.earn(won * 10, events);
+                say(
+                    events,
+                    format!("A wager won. {won} silver comes back across the table."),
+                );
+            }
+            _ => {
+                self.camp.legend = true;
+                self.camp.points += 1;
+                say(
+                    events,
+                    format!(
+                        "A legend. The camp is telling your story this morning, and most of it is true. One more development point: {} in all.",
+                        self.camp.points
+                    ),
+                );
+            }
+        }
+    }
+
+    /// The old diggers say something about a mound. Whether it is so is
+    /// settled now and never told.
+    fn rumour(&mut self, tier: RumourTier, events: &mut Vec<Event>) {
+        if self.mounds.is_empty() {
+            return;
+        }
+        let row = &data().camp.rumours[tier as usize];
+        // One they have not spoken of, if there is one.
+        let fresh: Vec<usize> = (0..self.mounds.len())
+            .filter(|i| !self.camp.rumours.iter().any(|r| r.mound == *i))
+            .collect();
+        let pool = if fresh.is_empty() {
+            (0..self.mounds.len()).collect()
+        } else {
+            fresh
+        };
+        let mound = pool[self.play_rng.below_incl(pool.len() as u32 - 1) as usize];
+        let (pos, state) = self.mounds[mound];
+        let truth = self.play_rng.range(1, 20) as u32 <= row.truth;
+        let told = if truth {
+            state
+        } else {
+            let others: Vec<MoundState> = MoundState::ALL
+                .into_iter()
+                .filter(|s| *s != state)
+                .collect();
+            others[self.play_rng.below_incl(others.len() as u32 - 1) as usize]
+        };
+        let from = self.camp.trailhead.unwrap_or(GridPos::new(0, 0, 0));
+        let (dx, dy) = (pos.x - from.x, pos.y - from.y);
+        let way = compass(dx, dy);
+        let place = match tier {
+            RumourTier::TavernTalk => format!("the mound {way} of the signpost"),
+            RumourTier::DiggersWord => format!(
+                "the mound {} paces {way} of the signpost",
+                dx.abs().max(dy.abs())
+            ),
+        };
+        let lines = &text().mound_rumours;
+        let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
+        let said = sentence(
+            &line
+                .replace("{mound}", &place)
+                .replace("{state}", rumoured(told)),
+        );
+        events.push(Event::Message(format!("The old diggers: \"{said}\"")));
+        let day = (self.turn() / (light::DAY_TURNS + light::NIGHT_TURNS)) as u32 + 1;
+        self.camp.rumours.push(Rumour {
+            text: said,
+            mound,
+            tier,
+            day,
+            truth,
+        });
+    }
+
+    /// A critical success in the field leaves a lesson on the skill.
+    pub(crate) fn learn_from(&mut self, events: &[Event]) -> Vec<Event> {
+        let mut out = Vec::new();
+        if self.at_camp() {
+            return out;
+        }
+        for event in events {
+            let Event::Check(result) = event else {
+                continue;
+            };
+            if result.critical && !self.camp.lessons.contains(&result.skill) {
+                self.camp.lessons.push(result.skill);
+                out.push(Event::Message(format!(
+                    "A lesson in {}: the next step in it will cost {} points less.",
+                    result.skill.name(),
+                    data().camp.lesson
+                )));
+            }
+        }
+        out
+    }
+
+    /// The camp's people and the looter's tent need no actor.
+    pub fn camp_folk(&self) -> impl Iterator<Item = (StructureId, Trader)> + '_ {
+        self.structures().filter_map(|(id, s)| match s.kind {
+            StructureKind::CampFolk(t) => Some((id, t)),
+            _ => None,
+        })
+    }
+}
+
+/// How a mound is said to stand.
+pub(crate) fn rumoured(state: MoundState) -> &'static str {
+    match state {
+        MoundState::Sealed => "still sealed",
+        MoundState::Open => "standing open",
+        MoundState::Buried => "buried under its own turf",
+        MoundState::Plundered => "dug out already",
+        MoundState::Collapsed => "fallen in",
+    }
+}
+
+pub(crate) fn compass(dx: i32, dy: i32) -> &'static str {
+    let (ax, ay) = (dx.abs(), dy.abs());
+    if ax > 2 * ay {
+        if dx > 0 {
+            "east"
+        } else {
+            "west"
+        }
+    } else if ay > 2 * ax {
+        if dy > 0 {
+            "south"
+        } else {
+            "north"
+        }
+    } else {
+        match (dx > 0, dy > 0) {
+            (true, true) => "south-east",
+            (true, false) => "north-east",
+            (false, true) => "south-west",
+            (false, false) => "north-west",
+        }
+    }
+}
+
+fn capital(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+/// Capitals after a full stop, for a line with a slot at its start.
+pub(crate) fn sentence(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut start = true;
+    for ch in s.chars() {
+        if start && ch.is_alphabetic() {
+            out.extend(ch.to_uppercase());
+            start = false;
+        } else {
+            out.push(ch);
+            if matches!(ch, '.' | '?' | '!') {
+                start = true;
+            } else if !ch.is_whitespace() && ch != '"' {
+                start = false;
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::action::Action;
+    use crate::background::Background;
+    use crate::entity::GemKind;
+    use crate::world::{Interaction, InteractionTarget};
+    use crate::wound::{Location, Wound};
+
+    fn camp(seed: u64, background: Background) -> World {
+        let mut w = World::new_practice(seed, "Ansa", background.character(), Some(background));
+        w.start_at_camp(background.silver());
+        w
+    }
+
+    /// Stands the looter next to one of the camp's people.
+    fn beside(w: &mut World, trader: Trader) {
+        let (_, st) = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::CampFolk(trader))
+            .expect("everyone is on the map");
+        let at = st.pos;
+        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+            .into_iter()
+            .map(|(dx, dy)| at.offset(dx, dy))
+            .find(|p| w.is_passable(*p))
+            .expect("somewhere to stand");
+        w.player_mut().pos = free;
+        w.refresh_sight();
+    }
+
+    /// Sets how the haggling went, so that prices are known.
+    fn haggled(w: &mut World, trader: Trader, percent: i32) {
+        w.camp.haggled.retain(|(t, _)| *t != trader);
+        w.camp.haggled.push((trader, percent));
+    }
+
+    fn stock_row(trader: Trader, item: ItemKind, metal: Option<Material>) -> u16 {
+        data()
+            .camp
+            .stock
+            .iter()
+            .position(|r| r.trader == trader && r.item == item && r.metal == metal)
+            .expect("in stock") as u16
+    }
+
+    fn give(w: &mut World, find: Find) -> ItemId {
+        w.hand(find, &mut Vec::new()).expect("it exists")
+    }
+
+    fn messages(events: &[Event]) -> String {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Message(m) => Some(m.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    fn carries(w: &World, kind: ItemKind) -> usize {
+        w.carried_items()
+            .into_iter()
+            .filter(|i| w.item(*i).kind == kind)
+            .count()
+    }
+
+    #[test]
+    fn the_camp_is_laid_out_with_its_people_and_a_new_looter_wakes_there_with_silver() {
+        let w = camp(7, Background::Thief);
+        assert!(w.at_camp());
+        assert_eq!(w.purse(), 300, "thirty silver");
+        assert_eq!(w.camp_folk().count(), 9);
+        for trader in Trader::ALL {
+            assert_eq!(w.camp_folk().filter(|(_, t)| *t == trader).count(), 1);
+            assert!(!trader.name().is_empty());
+        }
+        let level = w.camp().level.unwrap();
+        let buildings = w
+            .structures()
+            .filter(|(_, s)| matches!(s.kind, StructureKind::Building(_)))
+            .count();
+        assert_eq!(buildings, 10);
+        let posts: Vec<usize> = w
+            .structures()
+            .filter(|(_, s)| s.kind == StructureKind::Signpost)
+            .map(|(_, s)| s.pos.level)
+            .collect();
+        assert_eq!(posts.len(), 2);
+        assert!(posts.contains(&0) && posts.contains(&level));
+        // It is morning, and the camp lies under the sky.
+        assert!(w.is_open_sky(level) && !w.is_open_sky(1));
+        assert!(w.ambient_light(level) > 0);
+        // The palisade keeps a looter in.
+        assert!(!w.is_passable(GridPos::new(level, 0, 5)));
+        assert_eq!(w.camp_stage(), Stage::Camp);
+    }
+
+    #[test]
+    fn walking_into_someone_greets_them_and_rolls_bargain_once_a_visit() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Smith);
+        let smith = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::CampFolk(Trader::Smith))
+            .map(|(id, _)| id)
+            .unwrap();
+        assert!(w
+            .interactions_at(w.structure(smith).pos)
+            .contains(&(InteractionTarget::Structure(smith), Interaction::Talk)));
+        let events = w.interact(InteractionTarget::Structure(smith), Interaction::Talk);
+        assert!(events.contains(&Event::Trade(Trader::Smith)));
+        let rolls = |e: &[Event]| e.iter().filter(|e| matches!(e, Event::Check(_))).count();
+        assert_eq!(rolls(&events), 1);
+        assert_eq!(w.camp.haggled.len(), 1);
+        let again = w.interact(InteractionTarget::Structure(smith), Interaction::Talk);
+        assert_eq!(rolls(&again), 0, "the price is settled for this visit");
+        assert!(again.contains(&Event::Trade(Trader::Smith)));
+
+        // The keeper does not haggle.
+        beside(&mut w, Trader::Keeper);
+        let keeper = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::CampFolk(Trader::Keeper))
+            .map(|(id, _)| id)
+            .unwrap();
+        let events = w.interact(InteractionTarget::Structure(keeper), Interaction::Talk);
+        assert_eq!(rolls(&events), 0);
+    }
+
+    #[test]
+    fn bargain_moves_prices_within_their_bounds() {
+        for seed in 0..60 {
+            let mut w = camp(seed, Background::Thief);
+            w.talk(Trader::Fence, &mut Vec::new());
+            w.talk(Trader::Outfitter, &mut Vec::new());
+            let fence = w.haggle(Trader::Fence);
+            let buy = w.haggle(Trader::Outfitter);
+            assert!((40..=65).contains(&fence) && fence % 5 == 0, "{fence}");
+            assert!((-15..=5).contains(&buy) && buy % 5 == 0, "{buy}");
+        }
+    }
+
+    #[test]
+    fn buying_takes_silver_and_hands_over_the_goods() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Smith);
+        haggled(&mut w, Trader::Smith, 0);
+        let pick = stock_row(Trader::Smith, ItemKind::Pickaxe, Some(Material::Iron));
+        assert_eq!(w.buy_price(pick as usize), Some(250));
+        let events = w.perform(Action::Deal(Deal::Buy(pick)));
+        assert!(
+            messages(&events).contains("You buy the iron pickaxe for 25 silver"),
+            "{}",
+            messages(&events)
+        );
+        assert_eq!(carries(&w, ItemKind::Pickaxe), 1);
+        assert_eq!(w.purse(), 50);
+        assert!(events.contains(&Event::Paid));
+
+        // A sword is out of reach now, and the smith says so.
+        let sword = stock_row(Trader::Smith, ItemKind::Sword, Some(Material::Iron));
+        let events = w.perform(Action::Deal(Deal::Buy(sword)));
+        assert_eq!(carries(&w, ItemKind::Sword), 0);
+        assert!(messages(&events).contains("cannot pay"));
+        assert_eq!(w.purse(), 50);
+
+        // Talked down by fifteen in the hundred, a 15 silver crowbar is 13.
+        haggled(&mut w, Trader::Smith, -15);
+        let crowbar = stock_row(Trader::Smith, ItemKind::Crowbar, Some(Material::Iron));
+        assert_eq!(w.buy_price(crowbar as usize), Some(130));
+        // Steel waits for the palisade.
+        let steel = stock_row(Trader::Smith, ItemKind::Sword, Some(Material::Steel));
+        assert!(!w
+            .offers(Trader::Smith)
+            .iter()
+            .any(|o| o.deal == Deal::Buy(steel)));
+        w.camp.fenced = 2000;
+        assert_eq!(w.camp_stage(), Stage::Palisade);
+        assert!(w
+            .offers(Trader::Smith)
+            .iter()
+            .any(|o| o.deal == Deal::Buy(steel)));
+    }
+
+    #[test]
+    fn nobody_deals_from_across_the_camp_or_out_in_the_field() {
+        let mut w = camp(7, Background::Thief);
+        let torch = stock_row(Trader::Outfitter, ItemKind::Torch, None);
+        let before = carries(&w, ItemKind::Torch);
+        let events = w.perform(Action::Deal(Deal::Buy(torch)));
+        assert!(messages(&events).contains("nobody here"));
+        assert_eq!(carries(&w, ItemKind::Torch), before);
+        assert_eq!(w.purse(), 300);
+    }
+
+    #[test]
+    fn payment_makes_change_and_draws_on_the_fence_last() {
+        let mut w = camp(7, Background::Thief);
+        // Thirty silver in the purse. Pay 12.5.
+        assert!(w.pay(125, &mut Vec::new()));
+        assert_eq!(w.purse(), 175);
+        assert!(!w.pay(176, &mut Vec::new()), "not enough");
+        assert_eq!(w.purse(), 175);
+        w.camp.banked = 400;
+        assert_eq!(w.funds(), 575);
+        assert!(w.pay(300, &mut Vec::new()));
+        assert_eq!((w.purse(), w.camp.banked), (0, 275));
+        // A fortune comes in crowns.
+        w.earn(2505, &mut Vec::new());
+        assert_eq!(w.purse(), 2505);
+        let gold: u32 = w
+            .carried_items()
+            .into_iter()
+            .map(|i| w.item(i))
+            .filter(|i| i.kind == ItemKind::Coins && i.make == Some(Make::Gold))
+            .map(|i| i.count)
+            .sum();
+        assert_eq!(gold, 25);
+    }
+
+    #[test]
+    fn the_fence_pays_half_less_for_unnamed_stones_and_less_again_for_a_glut() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Fence);
+        haggled(&mut w, Trader::Fence, 50);
+        let chalice = |w: &mut World| {
+            give(
+                w,
+                Find {
+                    make: Some(Make::Silver),
+                    ..Find::plain(ItemKind::Chalice)
+                },
+            )
+        };
+        let first = chalice(&mut w);
+        assert_eq!(w.bid(Trader::Fence, first).unwrap().0, 200, "half of 40");
+        let before = w.purse();
+        let events = w.perform(Action::Deal(Deal::Sell(Trader::Fence, first)));
+        assert!(messages(&events).contains("for 20 silver"));
+        assert_eq!(w.purse(), before + 200);
+        assert_eq!(w.camp.fenced, 20);
+        assert_eq!(carries(&w, ItemKind::Chalice), 0);
+
+        // The second cup of the visit pays 5 in the hundred less, and so
+        // on down to 30 less.
+        let second = chalice(&mut w);
+        assert_eq!(w.bid(Trader::Fence, second).unwrap().0, 190);
+        w.camp.sold = vec![(ItemKind::Chalice, 9)];
+        assert_eq!(w.bid(Trader::Fence, second).unwrap().0, 140);
+
+        // A ruby nobody has named sells for half of what he would pay.
+        let ruby = give(
+            &mut w,
+            Find {
+                gem: Some(GemKind::Ruby),
+                ..Find::plain(ItemKind::Gem)
+            },
+        );
+        assert!(!w.item(ruby).identified);
+        assert_eq!(w.bid(Trader::Fence, ruby).unwrap().0, 750);
+        let price = w
+            .offers(Trader::Fence)
+            .into_iter()
+            .find(|o| o.deal == Deal::Identify(ruby))
+            .unwrap()
+            .price;
+        assert_eq!(price, Some(300), "a tenth of its worth");
+        // Named, it is worth the telling.
+        w.camp.banked = 300;
+        w.perform(Action::Deal(Deal::Identify(ruby)));
+        assert!(w.item(ruby).identified);
+        assert_eq!(w.bid(Trader::Fence, ruby).unwrap().0, 1500);
+        // Coins are money, not goods.
+        let coin = w.carried_coins()[0];
+        assert_eq!(w.bid(Trader::Fence, coin), None);
+        // The market has forgotten by the next visit.
+        w.travel(&mut Vec::new());
+        w.travel(&mut Vec::new());
+        assert!(w.camp.sold.is_empty() && w.camp.haggled.is_empty());
+    }
+
+    #[test]
+    fn the_smith_buys_sound_arms_and_the_witch_buys_jars() {
+        let mut w = camp(7, Background::Thief);
+        let sword = |w: &mut World, condition| {
+            give(
+                w,
+                Find {
+                    quality: Some(Quality {
+                        material: Material::Iron,
+                        condition,
+                    }),
+                    ..Find::plain(ItemKind::Sword)
+                },
+            )
+        };
+        let good = sword(&mut w, Condition::Average);
+        let rusted = sword(&mut w, Condition::Rusted);
+        assert_eq!(
+            w.bid(Trader::Smith, good).unwrap().0,
+            480,
+            "60 in the hundred of 80"
+        );
+        assert_eq!(w.bid(Trader::Smith, rusted), None);
+        assert!(
+            w.bid(Trader::Fence, rusted).is_some(),
+            "the fence takes anything"
+        );
+        let jar = give(&mut w, Find::plain(ItemKind::OrganJar));
+        assert_eq!(w.bid(Trader::Witch, jar).unwrap().0, 250);
+        assert_eq!(w.bid(Trader::Smith, jar), None);
+        assert_eq!(w.bid(Trader::Keeper, jar), None);
+
+        // Mending: a quarter of the iron price a step, as far as good.
+        beside(&mut w, Trader::Smith);
+        w.camp.banked = 1000;
+        assert_eq!(w.repair_price(rusted), Some(200));
+        w.perform(Action::Deal(Deal::Repair(rusted)));
+        assert_eq!(
+            w.item(rusted).quality.unwrap().condition,
+            Condition::Damaged
+        );
+        assert_eq!(w.camp.banked + w.purse(), 1000 + 300 - 200);
+        w.items[rusted.0 as usize]
+            .quality
+            .as_mut()
+            .unwrap()
+            .condition = Condition::Good;
+        assert_eq!(w.repair_price(rusted), None, "pristine waits for the town");
+        w.camp.fenced = 10_000;
+        assert_eq!(w.repair_price(rusted), Some(400));
+    }
+
+    #[test]
+    fn coin_left_with_the_fence_costs_his_fee_and_comes_back_on_demand() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Fence);
+        w.earn(1700, &mut Vec::new());
+        assert_eq!(w.purse(), 2000);
+        w.perform(Action::Deal(Deal::Deposit));
+        assert_eq!((w.purse(), w.camp.banked), (0, 1900));
+        w.perform(Action::Deal(Deal::Withdraw(50)));
+        assert_eq!((w.purse(), w.camp.banked), (500, 1400));
+        // More than he holds is not on offer.
+        w.camp.banked = 90;
+        let events = w.perform(Action::Deal(Deal::Withdraw(10)));
+        assert!(messages(&events).contains("not on offer"));
+        assert_eq!(w.camp.banked, 90);
+    }
+
+    #[test]
+    fn the_bonesetter_heals_for_silver_and_nights() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Bonesetter);
+        assert!(w.offers(Trader::Bonesetter).is_empty(), "nothing to treat");
+        let wound = |severity| Wound {
+            location: Location::Body,
+            severity,
+            treated: true,
+        };
+        w.player_mut().health.wounds = vec![wound(Severity::Light), wound(Severity::Serious)];
+        w.player_mut().stamina = 2;
+        w.camp.banked = 1000;
+        let (price, nights, parts) = w.healing_bill().unwrap();
+        assert_eq!((price, nights), (600, 3));
+        assert_eq!(parts, [Treatment::Light, Treatment::Serious]);
+        let day = |w: &World| w.turn() / (light::DAY_TURNS + light::NIGHT_TURNS);
+        let before = day(&w);
+        let events = w.perform(Action::Deal(Deal::Heal));
+        assert!(
+            messages(&events).contains("3 nights later"),
+            "{}",
+            messages(&events)
+        );
+        assert!(w.player().health.wounds.is_empty());
+        assert_eq!(w.player().stamina, w.player().stamina_max());
+        assert_eq!(day(&w), before + 3);
+        assert!(light::turn_of_day(w.turn()) < 5, "it is dawn");
+        assert_eq!(w.funds(), 1000 + 300 - 600);
+
+        // One brought in at death's door walks out with a scar.
+        w.player_mut().health.stabilised = true;
+        w.player_mut().health.wounds = vec![wound(Severity::Serious); 2];
+        let (price, nights, parts) = w.healing_bill().unwrap();
+        assert_eq!((price, nights, parts), (1500, 7, vec![Treatment::Mortal]));
+        w.camp.banked += 2000;
+        w.perform(Action::Deal(Deal::Heal));
+        assert_eq!(w.player().health.scars, 1);
+        assert!(!w.player().health.stabilised);
+
+        // A healer's own hands take a quarter off at most.
+        let mut mage = camp(7, Background::Ranger);
+        mage.player_mut().health.wounds = vec![wound(Severity::Light)];
+        let healing = mage.player().character.skill(Skill::Healing) as u32;
+        assert!(healing > 1);
+        assert_eq!(
+            mage.healing_bill().unwrap().0,
+            whole(100 * (100 - (healing - 1) * 5) / 100)
+        );
+    }
+
+    #[test]
+    fn a_bed_gives_back_stamina_and_takes_off_dread_and_a_night_passes() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        w.perform(Action::Wait);
+        w.player_mut().stamina = 1;
+        w.player_mut().dread = 5;
+        assert!(light::turn_of_day(w.turn()) > 0);
+        let events = w.perform(Action::Deal(Deal::Lodge(Lodging::Bed)));
+        assert!(
+            messages(&events).contains("You sleep"),
+            "{}",
+            messages(&events)
+        );
+        assert_eq!(w.player().stamina, w.player().stamina_max());
+        assert_eq!(w.player().dread, 3);
+        assert_eq!(w.purse(), 280);
+        assert!(
+            light::turn_of_day(w.turn()) < 5,
+            "it is dawn: {}",
+            light::turn_of_day(w.turn())
+        );
+        // The private room waits for the palisade.
+        assert!(!w
+            .offers(Trader::Keeper)
+            .iter()
+            .any(|o| o.deal == Deal::Lodge(Lodging::Room)));
+        // The fire is free, gives half, and now and then costs a small thing.
+        let mut lost = 0;
+        for seed in 0..60 {
+            let mut w = camp(seed, Background::Thief);
+            beside(&mut w, Trader::Keeper);
+            w.player_mut().stamina = 0;
+            let things = w.carried_items().len();
+            w.perform(Action::Deal(Deal::Lodge(Lodging::Fire)));
+            assert_eq!(w.player().stamina, w.player().stamina_max() / 2);
+            assert_eq!(w.purse() / 10 * 10, w.purse());
+            lost += (w.carried_items().len() < things) as u32;
+        }
+        assert!((3..=20).contains(&lost), "{lost} of 60");
+        // Nobody sleeps while they bleed.
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        w.player_mut().health.wounds = vec![Wound {
+            location: Location::Body,
+            severity: Severity::Serious,
+            treated: false,
+        }];
+        let turn = w.turn();
+        let events = w.perform(Action::Deal(Deal::Lodge(Lodging::Bed)));
+        assert!(messages(&events).contains("bleeding"));
+        assert_eq!(w.turn(), turn);
+    }
+
+    #[test]
+    fn silver_spent_on_entertainment_becomes_points_and_points_become_ratings() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        w.camp.banked = 5000;
+        assert_eq!(w.camp.points, 0);
+        w.perform(Action::Deal(Deal::Revel(Revel::BathHouse, 20)));
+        assert_eq!((w.camp.points, w.camp.fun), (0, 20));
+        w.perform(Action::Deal(Deal::Revel(Revel::Feast, 150)));
+        assert_eq!((w.camp.points, w.camp.fun), (1, 70));
+        assert!(w.camp.feast);
+        w.camp.points = 6;
+
+        // Detection 3 to 4 costs 6 points; one skill step a visit.
+        let detection = Rating::Skill(Skill::Detection);
+        assert_eq!(w.player().character.skill(Skill::Detection), 3);
+        assert_eq!(w.raise_cost(detection), Some(6));
+        let events = w.perform(Action::Deal(Deal::Raise(detection)));
+        assert!(events.contains(&Event::Advanced));
+        assert_eq!(w.player().character.skill(Skill::Detection), 4);
+        assert_eq!(w.camp.points, 0);
+        w.camp.points = 20;
+        let events = w.perform(Action::Deal(Deal::Raise(Rating::Skill(Skill::Lore))));
+        assert!(
+            messages(&events).contains("One step of each kind"),
+            "{}",
+            messages(&events)
+        );
+        // An attribute step is its own allowance.
+        let strength = w.player().character.attribute(Attribute::Strength);
+        w.perform(Action::Deal(Deal::Raise(Rating::Attribute(
+            Attribute::Strength,
+        ))));
+        assert_eq!(
+            w.player().character.attribute(Attribute::Strength),
+            strength + 1
+        );
+        // The next visit allows another.
+        w.travel(&mut Vec::new());
+        w.travel(&mut Vec::new());
+        beside(&mut w, Trader::Keeper);
+        let lore = w.player().character.skill(Skill::Lore);
+        w.perform(Action::Deal(Deal::Raise(Rating::Skill(Skill::Lore))));
+        assert_eq!(w.player().character.skill(Skill::Lore), lore + 1);
+    }
+
+    #[test]
+    fn a_critical_success_in_the_field_is_a_lesson_worth_two_points() {
+        let mut w = camp(7, Background::Thief);
+        let result = check::resolve(
+            &w.player().character.clone(),
+            Skill::Might,
+            check::Difficulty::Hard,
+            Vec::new(),
+            (6, 6),
+        );
+        // At camp nothing is learned.
+        assert!(w.learn_from(&[Event::Check(result.clone())]).is_empty());
+        w.travel(&mut Vec::new());
+        let told = w.learn_from(&[Event::Check(result.clone())]);
+        assert_eq!(told.len(), 1);
+        assert_eq!(w.camp.lessons, [Skill::Might]);
+        assert!(
+            w.learn_from(&[Event::Check(result)]).is_empty(),
+            "one lesson a skill"
+        );
+        w.travel(&mut Vec::new());
+        let might = Rating::Skill(Skill::Might);
+        // Might 1 to 2 costs 2: with the lesson, the least a step can cost.
+        assert_eq!(w.raise_cost(might), Some(1));
+        w.camp.points = 1;
+        beside(&mut w, Trader::Keeper);
+        w.perform(Action::Deal(Deal::Raise(might)));
+        assert_eq!(w.player().character.skill(Skill::Might), 2);
+        assert!(w.camp.lessons.is_empty(), "the lesson is spent");
+        assert_eq!(w.raise_cost(might), Some(4));
+    }
+
+    #[test]
+    fn a_night_of_drink_and_dice_is_sometimes_remembered() {
+        let (mut robbed, mut brawl, mut debt, mut friend, mut won, mut legend, mut quiet) =
+            (0, 0, 0, 0, 0, 0, 0);
+        for seed in 0..400 {
+            let mut w = camp(seed, Background::Thief);
+            beside(&mut w, Trader::Keeper);
+            w.camp.banked = 3000;
+            let events = w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 200)));
+            let said = messages(&events);
+            assert_eq!(w.camp.points - w.camp.legend as u32, 2, "{said}");
+            assert!(w.player().health.sore_head, "200 silver is a sore head");
+            assert_eq!(
+                w.player().health.penalty(),
+                1 + w.player().health.wounds.len() as i32
+            );
+            assert!(light::turn_of_day(w.turn()) < 5);
+            if said.contains("Robbed.") {
+                robbed += 1;
+                assert_eq!(w.purse(), 0);
+            } else if said.contains("A brawl.") {
+                brawl += 1;
+                assert_eq!(w.player().health.wounds.len(), 1);
+            } else if said.contains("on the slate") {
+                debt += 1;
+                assert_eq!(w.camp.debt, 50);
+            } else if said.contains("made a friend") {
+                friend += 1;
+                assert!(w.camp.free_word);
+            } else if said.contains("A wager won") {
+                won += 1;
+                assert_eq!(w.funds(), 3000 + 300 - 2000 + 2000);
+            } else if said.contains("A legend.") {
+                legend += 1;
+                assert_eq!(w.camp.points, 3);
+            } else {
+                quiet += 1;
+            }
+        }
+        // Doubles come up one night in six, each pair as often as another.
+        assert!((300..=360).contains(&quiet), "{quiet}");
+        for n in [robbed, brawl, debt, friend, won, legend] {
+            assert!((3..=25).contains(&n), "{n}");
+        }
+        // A sore head clears in the course of the morning.
+        let mut w = camp(1, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        w.camp.banked = 3000;
+        w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 200)));
+        w.player_mut().health.wounds.clear();
+        for _ in 0..data().camp.sore_head_turns {
+            w.perform(Action::Wait);
+        }
+        assert!(!w.player().health.sore_head);
+        // A small night is only a night.
+        let mut w = camp(1, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        let events = w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 10)));
+        assert!(!w.player().health.sore_head);
+        assert_eq!((w.camp.points, w.camp.fun, w.purse()), (0, 10, 200));
+        assert!(!messages(&events).contains("Robbed"));
+    }
+
+    #[test]
+    fn a_debt_is_paid_off_the_top_and_bars_the_door_after_three_visits() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        w.camp.debt = 50;
+        // Too poor to clear it: the meal is served and the debt stands.
+        w.perform(Action::Deal(Deal::Meal));
+        assert_eq!((w.camp.debt, w.purse()), (50, 290));
+        for _ in 0..3 {
+            w.travel(&mut Vec::new());
+            w.travel(&mut Vec::new());
+        }
+        beside(&mut w, Trader::Keeper);
+        let events = w.perform(Action::Deal(Deal::Meal));
+        assert!(messages(&events).contains("debt"), "{}", messages(&events));
+        assert_eq!(w.purse(), 290);
+        // The fire is still free.
+        assert!(w
+            .offers(Trader::Keeper)
+            .iter()
+            .any(|o| o.deal == Deal::Lodge(Lodging::Fire) && o.live));
+        // With silver in hand the next thing bought clears it.
+        w.camp.debt_visits = 0;
+        w.camp.banked = 1000;
+        w.perform(Action::Deal(Deal::Meal));
+        assert_eq!(w.camp.debt, 0);
+        assert_eq!(w.funds(), 1000 + 290 - 10 - 500);
+    }
+
+    #[test]
+    fn rumours_name_a_mound_and_are_true_about_as_often_as_they_cost() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Diggers);
+        w.camp.banked = 100_000;
+        assert!(!w.mounds.is_empty());
+        let events = w.perform(Action::Deal(Deal::Rumour(RumourTier::TavernTalk)));
+        let said = messages(&events);
+        assert!(said.contains("The old diggers: \""), "{said}");
+        assert!(
+            !said.contains('{') && said.contains("of the signpost"),
+            "{said}"
+        );
+        assert_eq!(w.camp.rumours.len(), 1);
+        assert_eq!(w.funds(), 100_000 + 300 - 100);
+
+        let share = |tier: RumourTier| {
+            let mut w = camp(11, Background::Thief);
+            beside(&mut w, Trader::Diggers);
+            w.camp.banked = 1_000_000;
+            for _ in 0..400 {
+                w.perform(Action::Deal(Deal::Rumour(tier)));
+            }
+            // What was said is so exactly when the rumour is marked true.
+            for r in &w.camp.rumours {
+                let state = w.mounds[r.mound].1;
+                assert_eq!(
+                    r.text.to_lowercase().contains(rumoured(state)),
+                    r.truth,
+                    "{}",
+                    r.text
+                );
+            }
+            w.camp.rumours.iter().filter(|r| r.truth).count()
+        };
+        let talk = share(RumourTier::TavernTalk);
+        let word = share(RumourTier::DiggersWord);
+        assert!((250..=310).contains(&talk), "{talk} of 400 at 14 in 20");
+        assert!((315..=365).contains(&word), "{word} of 400 at 17 in 20");
+
+        // A word owed is a word free.
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Diggers);
+        w.camp.free_word = true;
+        w.perform(Action::Deal(Deal::Rumour(RumourTier::DiggersWord)));
+        assert_eq!(w.purse(), 300);
+        assert!(!w.camp.free_word);
+        assert!(w.camp.rumours[0].text.contains("paces"));
+    }
+
+    #[test]
+    fn the_witch_takes_the_dread_off() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Witch);
+        let events = w.perform(Action::Deal(Deal::Cleanse));
+        assert!(messages(&events).contains("no dread"));
+        w.player_mut().dread = 7;
+        w.perform(Action::Deal(Deal::Cleanse));
+        assert_eq!((w.player().dread, w.purse()), (0, 0));
+    }
+
+    #[test]
+    fn the_trail_takes_its_turns_and_nothing_in_the_field_moves_meanwhile() {
+        let mut w = camp(7, Background::Thief);
+        let creatures =
+            |w: &World| -> Vec<GridPos> { w.actors().skip(1).map(|(_, a)| a.pos).collect() };
+        let before = creatures(&w);
+        let post = |w: &World, level: usize| {
+            w.structures()
+                .find(|(_, s)| s.kind == StructureKind::Signpost && s.pos.level == level)
+                .map(|(id, s)| (id, s.pos))
+                .unwrap()
+        };
+        let camp_level = w.camp().level.unwrap();
+        let (sign, at) = post(&w, camp_level);
+        // Not from across the camp.
+        let events = w.interact(InteractionTarget::Structure(sign), Interaction::Travel);
+        assert!(w.at_camp(), "{}", messages(&events));
+        w.player_mut().pos = at.offset(-1, 0);
+        let turn = w.turn();
+        let events = w.interact(InteractionTarget::Structure(sign), Interaction::Travel);
+        assert!(events.contains(&Event::Travelled { to_camp: false }));
+        assert!(!w.at_camp());
+        assert_eq!(w.player().pos, GridPos::new(0, 3, 4));
+        assert_eq!(w.turn(), turn + 300);
+        assert!(messages(&events).contains("turns of daylight are left"));
+        assert_eq!(
+            creatures(&w),
+            before,
+            "nothing took three hundred turns at once"
+        );
+        // The first step in the field is one turn for everything.
+        w.perform(Action::Wait);
+        assert_eq!(w.turn(), turn + 301);
+
+        // And home again.
+        let (sign, _) = post(&w, 0);
+        let events = w.interact(InteractionTarget::Structure(sign), Interaction::Travel);
+        assert!(events.contains(&Event::Travelled { to_camp: true }));
+        assert!(w.at_camp());
+        assert_eq!(w.camp.visit, 2);
+        assert_eq!(w.turn(), turn + 601);
+
+        // Not with something at your heels.
+        w.fight_on = true;
+        let (sign, at) = post(&w, camp_level);
+        w.player_mut().pos = at.offset(-1, 0);
+        let events = w.interact(InteractionTarget::Structure(sign), Interaction::Travel);
+        assert!(messages(&events).contains("at your heels"));
+        assert!(w.at_camp());
+    }
+
+    #[test]
+    fn the_loop_closes_buy_haul_sell_raise_quit_and_continue() {
+        use crate::save::{self, Replay};
+        let mut w = camp(7, Background::Gravedigger);
+        let mut replay = Replay::new(&w);
+        fn act(replay: &mut Replay, w: &mut World, action: Action) -> Vec<Event> {
+            replay.actions.push(action);
+            w.perform(action)
+        }
+        let folk = |w: &World, trader: Trader| {
+            w.structures()
+                .find(|(_, s)| s.kind == StructureKind::CampFolk(trader))
+                .map(|(id, _)| id)
+                .unwrap()
+        };
+        let post = |w: &World| {
+            let level = w.player().pos.level;
+            w.structures()
+                .find(|(_, s)| s.kind == StructureKind::Signpost && s.pos.level == level)
+                .map(|(id, s)| (id, s.pos))
+                .unwrap()
+        };
+
+        // Buy a crowbar from the smith.
+        beside(&mut w, Trader::Smith);
+        replay.start = w.clone();
+        let smith = folk(&w, Trader::Smith);
+        act(
+            &mut replay,
+            &mut w,
+            Action::Interact(InteractionTarget::Structure(smith), Interaction::Talk),
+        );
+        let crowbar = stock_row(Trader::Smith, ItemKind::Crowbar, Some(Material::Iron));
+        act(&mut replay, &mut w, Action::Deal(Deal::Buy(crowbar)));
+        assert_eq!(carries(&w, ItemKind::Crowbar), 1);
+
+        // Out to the barrows, and rob what lies about: the field has
+        // loot on the ground near the first mound.
+        // Breaking into a mound has its own tests: here a goblet has
+        // been thrown out of one, a few steps from the trail.
+        w.spawn_item(
+            ItemKind::Goblet,
+            ItemLocation::Ground(GridPos::new(0, 6, 4)),
+        )
+        .unwrap();
+        let (sign, at) = post(&w);
+        w.player_mut().pos = at.offset(-1, 0);
+        replay.start = w.clone();
+        replay.actions.clear();
+        act(
+            &mut replay,
+            &mut w,
+            Action::Interact(InteractionTarget::Structure(sign), Interaction::Travel),
+        );
+        assert!(!w.at_camp());
+        let prize = (0..w.items.len() as u32)
+            .map(ItemId)
+            .find(|i| {
+                let item = w.item(*i);
+                matches!(item.location, ItemLocation::Ground(p) if p.level == 0)
+                    && item.kind == ItemKind::Goblet
+            })
+            .expect("the goblet lies where it was left");
+        let ItemLocation::Ground(there) = w.item(prize).location else {
+            unreachable!()
+        };
+        // Walk to it.
+        for _ in 0..200 {
+            let here = w.player().pos;
+            if here.is_adjacent(there) {
+                break;
+            }
+            let dir = crate::geom::Dir8::ALL
+                .into_iter()
+                .min_by_key(|d| {
+                    let (dx, dy) = d.delta();
+                    let p = here.offset(dx, dy);
+                    if w.is_passable(p) {
+                        (p.x - there.x).abs().max((p.y - there.y).abs())
+                    } else {
+                        i32::MAX
+                    }
+                })
+                .unwrap();
+            act(&mut replay, &mut w, Action::Move(dir));
+        }
+        act(
+            &mut replay,
+            &mut w,
+            Action::Interact(InteractionTarget::Item(prize), Interaction::Take),
+        );
+        assert!(
+            w.carried_items().contains(&prize),
+            "the haul is in the pack"
+        );
+
+        // Home, sell it, drink the takings and learn something.
+        let (sign, at) = post(&w);
+        w.player_mut().pos = at.offset(1, 0);
+        replay.start = w.clone();
+        replay.actions.clear();
+        act(
+            &mut replay,
+            &mut w,
+            Action::Interact(InteractionTarget::Structure(sign), Interaction::Travel),
+        );
+        assert!(w.at_camp());
+        beside(&mut w, Trader::Fence);
+        replay.start = w.clone();
+        replay.actions.clear();
+        let fence = folk(&w, Trader::Fence);
+        act(
+            &mut replay,
+            &mut w,
+            Action::Interact(InteractionTarget::Structure(fence), Interaction::Talk),
+        );
+        let purse = w.purse();
+        act(
+            &mut replay,
+            &mut w,
+            Action::Deal(Deal::Sell(Trader::Fence, prize)),
+        );
+        assert!(w.purse() > purse, "the fence paid");
+        assert!(w.camp.fenced > 0);
+
+        beside(&mut w, Trader::Keeper);
+        w.camp.banked = 2000;
+        replay.start = w.clone();
+        replay.actions.clear();
+        act(
+            &mut replay,
+            &mut w,
+            Action::Deal(Deal::Revel(Revel::DrinkAndDice, 100)),
+        );
+        act(
+            &mut replay,
+            &mut w,
+            Action::Deal(Deal::Revel(Revel::DrinkAndDice, 100)),
+        );
+        assert!(w.camp.points >= 2);
+        let toil = w.player().character.skill(Skill::Toil);
+        let packing = w.player().character.skill(Skill::Packing);
+        act(
+            &mut replay,
+            &mut w,
+            Action::Deal(Deal::Raise(Rating::Skill(Skill::Lore))),
+        );
+        assert_eq!(w.player().character.skill(Skill::Lore), 2);
+        assert_eq!((toil, packing), (4, 3));
+
+        // The session replays to the same world.
+        assert_eq!(replay.run(), w);
+
+        // Quit, and continue the next day.
+        let dir = std::env::temp_dir().join(format!("dungeon-blade-loop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        save::save(&dir, &w).unwrap();
+        let mut back = save::load(&dir).unwrap();
+        assert_eq!(back, w);
+        assert!(save::peek(&dir).unwrap().day >= 3);
+        assert!(back.at_camp());
+        assert_eq!(back.player().character.skill(Skill::Lore), 2);
+        // The next day's first deal goes the same way in both.
+        let a = w.perform(Action::Deal(Deal::Meal));
+        let b = back.perform(Action::Deal(Deal::Meal));
+        assert_eq!(a, b);
+        assert_eq!(back, w);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_stock_row_has_a_price_of_at_least_a_silver() {
+        let w = camp(7, Background::Thief);
+        for (i, row) in data().camp.stock.iter().enumerate() {
+            let price = w.buy_price(i).unwrap();
+            assert!(
+                price >= 10 && price.is_multiple_of(10),
+                "{:?}: {price}",
+                row.item
+            );
+            let list = World::stock_find(row).value() as u32 * 10;
+            assert_eq!(price, whole(list), "{:?}", row.item);
+        }
+        // The price formula: iron price, times the metal, times the wear.
+        let sword = |material, condition| {
+            let mut item = crate::entity::Item::blank(ItemKind::Sword);
+            item.quality = Some(Quality {
+                material,
+                condition,
+            });
+            item.value()
+        };
+        assert_eq!(sword(Material::Bronze, Condition::Damaged), 320);
+        assert_eq!(sword(Material::Iron, Condition::Average), 800);
+        assert_eq!(sword(Material::Steel, Condition::Good), 3600);
+    }
+
+    #[test]
+    fn a_bad_camp_file_is_refused() {
+        let d = &data().camp;
+        let mut bad = d.clone();
+        bad.map[3] = bad.map[3].replace('a', ".");
+        assert!(bad
+            .check("camp.ron", &data().items)
+            .unwrap_err()
+            .contains("exactly one 'a'"));
+        let mut bad = d.clone();
+        bad.stock[0].metal = None;
+        assert!(bad
+            .check("camp.ron", &data().items)
+            .unwrap_err()
+            .contains("needs a metal"));
+        let mut bad = d.clone();
+        bad.traders[0].person = "nobody".into();
+        assert!(bad
+            .check("camp.ron", &data().items)
+            .unwrap_err()
+            .contains("nobody called"));
+        let mut bad = d.clone();
+        bad.map[2].push('.');
+        assert!(bad
+            .check("camp.ron", &data().items)
+            .unwrap_err()
+            .contains("wide"));
+        assert_eq!(d.check("camp.ron", &data().items), Ok(()));
+    }
+}

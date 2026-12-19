@@ -1,0 +1,684 @@
+//! The game's prose, read from `data/text`.
+//!
+//! Text files never spell out the names of the setting: they write a
+//! key in square brackets, such as `[camp]`, and [`fill`] puts the name
+//! from `names.ron` in its place.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Deserialize)]
+struct Names {
+    terms: BTreeMap<String, String>,
+    #[serde(default)]
+    dead_given: Vec<String>,
+    #[serde(default)]
+    dead_epithets: Vec<String>,
+    #[serde(default)]
+    living_given: Vec<String>,
+    #[serde(default)]
+    living_bynames: Vec<String>,
+    #[serde(default)]
+    gang_names: Vec<String>,
+}
+
+/// A gang's first words, by its mood.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Openings {
+    pub wary: Vec<String>,
+    pub greedy: Vec<String>,
+    pub friendly: Vec<String>,
+    pub hostile: Vec<String>,
+    pub desperate: Vec<String>,
+}
+
+/// What a room that changed says for itself.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomNews {
+    pub occupied: Vec<String>,
+    pub carried: Vec<String>,
+    pub rivals: Vec<String>,
+    pub body: Vec<String>,
+    pub fallen: Vec<String>,
+    pub flooded: Vec<String>,
+    pub broken: Vec<String>,
+    pub grave: Vec<String>,
+}
+
+/// What the camp says of the days the looter was away.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampNews {
+    pub robbed: Vec<String>,
+    pub lost_one: Vec<String>,
+    pub went_under: Vec<String>,
+    pub lost: Vec<String>,
+    pub broke_up: Vec<String>,
+    pub new_gang: Vec<String>,
+    pub dead_spread: Vec<String>,
+    pub district_rises: Vec<String>,
+}
+
+/// What tomb cultists do and say beyond their parley.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CultText {
+    pub cells: Vec<String>,
+    pub titles: Vec<String>,
+    pub about: Vec<String>,
+    pub raise_begin: Vec<String>,
+    pub raise_done: Vec<String>,
+    pub raise_broken: Vec<String>,
+    pub black_fire: Vec<String>,
+    pub bought: Vec<String>,
+    pub sold: Vec<String>,
+    pub no_coin: Vec<String>,
+    /// How the cult holds the looter, worst to best: five of them.
+    pub standing: Vec<String>,
+}
+
+/// Everything about the scavenger.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScavengerText {
+    pub names: Vec<String>,
+    pub tell: Vec<String>,
+    pub theft: Vec<String>,
+    pub nothing_to_take: Vec<String>,
+    pub caught: Vec<String>,
+    pub yields: Vec<String>,
+    pub yields_with: Vec<String>,
+    pub gives_back: Vec<String>,
+    pub rumour: Vec<String>,
+    pub nothing_known: Vec<String>,
+    pub no_coin: Vec<String>,
+    pub let_go: Vec<String>,
+    pub flees: Vec<String>,
+    pub about: Vec<String>,
+}
+
+/// `data/text/bands.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bands {
+    pub cult: CultText,
+    pub scavenger: ScavengerText,
+}
+
+/// The text of restocking, from `data/text/restock.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Restock {
+    pub news: RoomNews,
+    pub marks: Vec<String>,
+    pub camp: CampNews,
+}
+
+/// Everything looter gangs say, from `data/text/parley.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parley {
+    pub open: Openings,
+    pub calmed: Vec<String>,
+    pub soured: Vec<String>,
+    pub paid: Vec<String>,
+    pub cannot_pay: Vec<String>,
+    pub haggled: Vec<String>,
+    pub haggle_failed: Vec<String>,
+    pub refused: Vec<String>,
+    pub threatened_off: Vec<String>,
+    pub threat_failed: Vec<String>,
+    pub betrayed: Vec<String>,
+    pub struck: Vec<String>,
+    pub helped: Vec<String>,
+    pub help_failed: Vec<String>,
+    pub no_help: Vec<String>,
+    pub news_goal: Vec<String>,
+    pub news_done: Vec<String>,
+    pub news_danger: Vec<String>,
+    pub news_quiet: Vec<String>,
+    pub farewell: Vec<String>,
+    pub walked_off: Vec<String>,
+    pub routed: Vec<String>,
+    pub leader_falls: Vec<String>,
+    pub at_work: Vec<String>,
+    pub work_done: Vec<String>,
+    pub gone: Vec<String>,
+}
+
+/// What a whisperer's hint is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum WhisperFact {
+    Trap,
+    Cache,
+    SecretDoor,
+    NextRoom,
+    WayOut,
+    Restless,
+}
+
+/// One thing a whisperer may say about the place, with slots to fill.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Hint {
+    pub fact: WhisperFact,
+    pub text: String,
+}
+
+/// Everything whisperers say, from `data/text/whispers.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Whispers {
+    pub attach: Vec<String>,
+    pub hints: Vec<Hint>,
+    pub owner: Vec<String>,
+    pub past_death: Vec<String>,
+    pub stolen: Vec<String>,
+    pub murmur: Vec<String>,
+    pub high_dread: Vec<String>,
+    pub leave: Vec<String>,
+    pub follows_to_camp: Vec<String>,
+    pub false_sounds: Vec<String>,
+}
+
+/// One of the camp's people: where they are found and what they say.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Person {
+    pub id: String,
+    pub place: String,
+    pub name: String,
+    pub examine: String,
+    pub greetings: Vec<String>,
+    pub marked: Vec<String>,
+    pub idle: Vec<String>,
+    pub farewells: Vec<String>,
+}
+
+/// What the looter remembers of a night at the alehouse.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Carousing {
+    pub modest: Vec<String>,
+    pub generous: Vec<String>,
+    pub ruinous: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct CampText {
+    pub arrival: Vec<String>,
+    pub people: Vec<Person>,
+    pub carousing: Carousing,
+    pub epitaphs: Vec<String>,
+    pub hireling: Hireling,
+}
+
+/// What a hired hand says underground.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hireling {
+    pub hired: Vec<String>,
+    pub afraid: Vec<String>,
+    pub hurt: Vec<String>,
+    pub flees: Vec<String>,
+    pub content: Vec<String>,
+}
+
+/// What is said of hired hands, from `data/text/hired.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiredText {
+    pub follow: Vec<String>,
+    pub wait: Vec<String>,
+    pub hold: Vec<String>,
+    pub dig: Vec<String>,
+    pub dig_nothing: Vec<String>,
+    pub dug: Vec<String>,
+    pub carry: Vec<String>,
+    pub full: Vec<String>,
+    pub go_home: Vec<String>,
+    pub wont_go: Vec<String>,
+    pub below: Vec<String>,
+    pub steady: Vec<String>,
+    pub falls: Vec<String>,
+    pub light_falls: Vec<String>,
+    pub kin: Vec<String>,
+    pub comes_home: Vec<String>,
+    pub came_back: Vec<String>,
+    pub never_seen: Vec<String>,
+    pub overnight: Vec<String>,
+    pub share: Vec<String>,
+    pub proven: Vec<String>,
+    pub saves: Vec<String>,
+    pub fails_to_save: Vec<String>,
+    pub helps: Vec<String>,
+    pub warns: Vec<String>,
+    pub reads: Vec<String>,
+    pub hired: Vec<String>,
+    pub refuse_count: Vec<String>,
+    pub refuse_debt: Vec<String>,
+    pub refuse_shunned: Vec<String>,
+    pub refuse_stage: Vec<String>,
+    pub settled: Vec<String>,
+    pub unpaid: Vec<String>,
+    pub swap: Vec<String>,
+    pub scavenger_hired: Vec<String>,
+    pub scavenger_refuses: Vec<String>,
+    pub scavenger_gone: Vec<String>,
+}
+
+impl HiredText {
+    fn lists(&mut self) -> Vec<&mut Vec<String>> {
+        vec![
+            &mut self.follow,
+            &mut self.wait,
+            &mut self.hold,
+            &mut self.dig,
+            &mut self.dig_nothing,
+            &mut self.dug,
+            &mut self.carry,
+            &mut self.full,
+            &mut self.go_home,
+            &mut self.wont_go,
+            &mut self.below,
+            &mut self.steady,
+            &mut self.falls,
+            &mut self.light_falls,
+            &mut self.kin,
+            &mut self.comes_home,
+            &mut self.came_back,
+            &mut self.never_seen,
+            &mut self.overnight,
+            &mut self.share,
+            &mut self.proven,
+            &mut self.saves,
+            &mut self.fails_to_save,
+            &mut self.helps,
+            &mut self.warns,
+            &mut self.reads,
+            &mut self.hired,
+            &mut self.refuse_count,
+            &mut self.refuse_debt,
+            &mut self.refuse_shunned,
+            &mut self.refuse_stage,
+            &mut self.settled,
+            &mut self.unpaid,
+            &mut self.swap,
+            &mut self.scavenger_hired,
+            &mut self.scavenger_refuses,
+            &mut self.scavenger_gone,
+        ]
+    }
+}
+
+/// What a rumour is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum FactKind {
+    MoundState,
+    MoundEntrance,
+    MoundRich,
+    Restless,
+    DistrictTheme,
+    CreatureTell,
+    BossName,
+    BossWeakness,
+    GangWhereabouts,
+    LooterBody,
+    Cache,
+    Trap,
+    SecretDoor,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Fact {
+    fact: FactKind,
+    text: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Rumours {
+    facts: Vec<Fact>,
+}
+
+/// All the text the rules use.
+#[derive(Debug, Clone)]
+pub struct Text {
+    terms: BTreeMap<String, String>,
+    pub camp: CampText,
+    /// What the diggers say about the state of a mound, with `{mound}`
+    /// and `{state}` to fill.
+    pub mound_rumours: Vec<String>,
+    pub whispers: Whispers,
+    /// Given names and epithets of the buried.
+    pub dead_given: Vec<String>,
+    pub dead_epithets: Vec<String>,
+    pub parley: Parley,
+    /// Names of the living and of their gangs.
+    pub living_given: Vec<String>,
+    pub living_bynames: Vec<String>,
+    pub gang_names: Vec<String>,
+    pub restock: Restock,
+    /// The cult's parley, and the rest of what bands say.
+    pub cult: Parley,
+    pub bands: Bands,
+    pub hired: HiredText,
+}
+
+/// Puts the setting's names in place of `[keys]`. An unknown key stays
+/// as it is, brackets and all, so that it is seen and fixed.
+fn fill_with(terms: &BTreeMap<String, String>, text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        match after.find(']') {
+            Some(close) if terms.contains_key(&after[..close]) => {
+                out.push_str(&terms[&after[..close]]);
+                rest = &after[close + 1..];
+            }
+            _ => {
+                out.push('[');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Reads a file of parley lines and puts the setting's names in.
+fn load_parley(source: &str, file: &str, fix: &dyn Fn(&mut String)) -> Result<Parley, String> {
+    let mut parley: Parley = ron::from_str(source).map_err(|e| format!("data/text/{file}: {e}"))?;
+    for lines in [
+        &mut parley.open.wary,
+        &mut parley.open.greedy,
+        &mut parley.open.friendly,
+        &mut parley.open.hostile,
+        &mut parley.open.desperate,
+        &mut parley.calmed,
+        &mut parley.soured,
+        &mut parley.paid,
+        &mut parley.cannot_pay,
+        &mut parley.haggled,
+        &mut parley.haggle_failed,
+        &mut parley.refused,
+        &mut parley.threatened_off,
+        &mut parley.threat_failed,
+        &mut parley.betrayed,
+        &mut parley.struck,
+        &mut parley.helped,
+        &mut parley.help_failed,
+        &mut parley.no_help,
+        &mut parley.news_goal,
+        &mut parley.news_done,
+        &mut parley.news_danger,
+        &mut parley.news_quiet,
+        &mut parley.farewell,
+        &mut parley.walked_off,
+        &mut parley.routed,
+        &mut parley.leader_falls,
+        &mut parley.at_work,
+        &mut parley.work_done,
+        &mut parley.gone,
+    ] {
+        if lines.is_empty() {
+            return Err(format!("data/text/{file}: a list with nothing in it"));
+        }
+        lines.iter_mut().for_each(fix);
+    }
+    Ok(parley)
+}
+
+fn load() -> Result<Text, String> {
+    let spot = |file: &str, e: ron::error::SpannedError| {
+        format!(
+            "data/text/{file}, line {}, column {}: {}",
+            e.span.start.line, e.span.start.col, e.code
+        )
+    };
+    let names: Names = ron::from_str(include_str!("../../../data/text/names.ron"))
+        .map_err(|e| spot("names.ron", e))?;
+    let mut camp: CampText = ron::from_str(include_str!("../../../data/text/camp.ron"))
+        .map_err(|e| spot("camp.ron", e))?;
+    let rumours: Rumours = ron::from_str(include_str!("../../../data/text/rumours.ron"))
+        .map_err(|e| spot("rumours.ron", e))?;
+
+    let mut whispers: Whispers = ron::from_str(include_str!("../../../data/text/whispers.ron"))
+        .map_err(|e| spot("whispers.ron", e))?;
+
+    let terms = names.terms;
+    let fix = |s: &mut String| *s = fill_with(&terms, s);
+    for lines in [
+        &mut whispers.attach,
+        &mut whispers.owner,
+        &mut whispers.past_death,
+        &mut whispers.stolen,
+        &mut whispers.murmur,
+        &mut whispers.high_dread,
+        &mut whispers.leave,
+        &mut whispers.follows_to_camp,
+        &mut whispers.false_sounds,
+    ] {
+        lines.iter_mut().for_each(fix);
+    }
+    for hint in &mut whispers.hints {
+        fix(&mut hint.text);
+    }
+    let parley = load_parley(
+        include_str!("../../../data/text/parley.ron"),
+        "parley.ron",
+        &fix,
+    )?;
+    let cult = load_parley(
+        include_str!("../../../data/text/cult.ron"),
+        "cult.ron",
+        &fix,
+    )?;
+    let mut bands: Bands = ron::from_str(include_str!("../../../data/text/bands.ron"))
+        .map_err(|e| format!("data/text/bands.ron: {e}"))?;
+    {
+        let c = &mut bands.cult;
+        let s = &mut bands.scavenger;
+        for lines in [
+            &mut c.cells,
+            &mut c.titles,
+            &mut c.about,
+            &mut c.raise_begin,
+            &mut c.raise_done,
+            &mut c.raise_broken,
+            &mut c.black_fire,
+            &mut c.bought,
+            &mut c.sold,
+            &mut c.no_coin,
+            &mut c.standing,
+            &mut s.names,
+            &mut s.tell,
+            &mut s.theft,
+            &mut s.nothing_to_take,
+            &mut s.caught,
+            &mut s.yields,
+            &mut s.yields_with,
+            &mut s.gives_back,
+            &mut s.rumour,
+            &mut s.nothing_known,
+            &mut s.no_coin,
+            &mut s.let_go,
+            &mut s.flees,
+            &mut s.about,
+        ] {
+            if lines.is_empty() {
+                return Err("data/text/bands.ron: a list with nothing in it".into());
+            }
+            lines.iter_mut().for_each(&fix);
+        }
+        if c.standing.len() != 5 {
+            return Err("data/text/bands.ron: five standings, worst to best".into());
+        }
+    }
+    let mut hired: HiredText = ron::from_str(include_str!("../../../data/text/hired.ron"))
+        .map_err(|e| spot("hired.ron", e))?;
+    for lines in hired.lists() {
+        if lines.is_empty() {
+            return Err("data/text/hired.ron: a list with nothing in it".into());
+        }
+        lines.iter_mut().for_each(&fix);
+    }
+    {
+        let h = &mut camp.hireling;
+        for lines in [
+            &mut h.hired,
+            &mut h.afraid,
+            &mut h.hurt,
+            &mut h.flees,
+            &mut h.content,
+        ] {
+            if lines.is_empty() {
+                return Err("data/text/camp.ron: hireling: a list with nothing in it".into());
+            }
+        }
+    }
+    let mut restock: Restock = ron::from_str(include_str!("../../../data/text/restock.ron"))
+        .map_err(|e| format!("data/text/restock.ron: {e}"))?;
+    for lines in [
+        &mut restock.news.occupied,
+        &mut restock.news.carried,
+        &mut restock.news.rivals,
+        &mut restock.news.body,
+        &mut restock.news.fallen,
+        &mut restock.news.flooded,
+        &mut restock.news.broken,
+        &mut restock.news.grave,
+        &mut restock.marks,
+        &mut restock.camp.robbed,
+        &mut restock.camp.lost_one,
+        &mut restock.camp.went_under,
+        &mut restock.camp.lost,
+        &mut restock.camp.broke_up,
+        &mut restock.camp.new_gang,
+        &mut restock.camp.dead_spread,
+        &mut restock.camp.district_rises,
+    ] {
+        if lines.is_empty() {
+            return Err("data/text/restock.ron: a list with nothing in it".into());
+        }
+        lines.iter_mut().for_each(fix);
+    }
+    camp.arrival.iter_mut().for_each(fix);
+    camp.epitaphs.iter_mut().for_each(fix);
+    for lines in [
+        &mut camp.carousing.modest,
+        &mut camp.carousing.generous,
+        &mut camp.carousing.ruinous,
+    ] {
+        lines.iter_mut().for_each(fix);
+    }
+    for p in &mut camp.people {
+        fix(&mut p.place);
+        fix(&mut p.name);
+        fix(&mut p.examine);
+        for lines in [
+            &mut p.greetings,
+            &mut p.marked,
+            &mut p.idle,
+            &mut p.farewells,
+        ] {
+            lines.iter_mut().for_each(fix);
+        }
+    }
+    let mound_rumours: Vec<String> = rumours
+        .facts
+        .into_iter()
+        .filter(|f| f.fact == FactKind::MoundState)
+        .map(|f| fill_with(&terms, &f.text))
+        .collect();
+    if mound_rumours.is_empty() {
+        return Err("data/text/rumours.ron: no rumour about the state of a mound".into());
+    }
+    Ok(Text {
+        terms,
+        camp,
+        mound_rumours,
+        whispers,
+        dead_given: names.dead_given,
+        dead_epithets: names.dead_epithets,
+        parley,
+        living_given: names.living_given,
+        living_bynames: names.living_bynames,
+        gang_names: names.gang_names,
+        restock,
+        cult,
+        bands,
+        hired,
+    })
+}
+
+static TEXT: OnceLock<Text> = OnceLock::new();
+
+/// The game's text, loaded on first use.
+pub fn text() -> &'static Text {
+    TEXT.get_or_init(|| match load() {
+        Ok(text) => text,
+        Err(e) => panic!("The game's text does not load. {e}"),
+    })
+}
+
+/// Puts the setting's names in place of `[keys]`.
+pub fn fill(s: &str) -> String {
+    fill_with(&text().terms, s)
+}
+
+impl Text {
+    /// A name of the setting by its key.
+    pub fn term(&self, key: &str) -> &str {
+        self.terms.get(key).map_or("", |s| s.as_str())
+    }
+
+    pub fn person(&self, id: &str) -> Option<&Person> {
+        self.camp.people.iter().find(|p| p.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_of_the_setting_are_filled_in() {
+        let camp = text().term("camp").to_string();
+        assert!(!camp.is_empty());
+        assert_eq!(fill("Back to [camp]."), format!("Back to {camp}."));
+        assert_eq!(
+            fill("An [unknown] key and a lone [ stay."),
+            "An [unknown] key and a lone [ stay."
+        );
+    }
+
+    #[test]
+    fn the_camp_text_has_its_nine_people_and_no_brackets_left() {
+        let t = text();
+        assert_eq!(t.camp.people.len(), 9);
+        for p in &t.camp.people {
+            assert!(
+                !p.greetings.is_empty() && !p.farewells.is_empty(),
+                "{}",
+                p.id
+            );
+            for line in p
+                .greetings
+                .iter()
+                .chain(&p.idle)
+                .chain(&p.farewells)
+                .chain([&p.examine])
+            {
+                assert!(!line.contains('['), "{line}");
+            }
+        }
+        assert!(t.camp.arrival.iter().all(|l| !l.contains('[')));
+        assert!(t
+            .mound_rumours
+            .iter()
+            .all(|l| l.contains("{mound}") && l.contains("{state}")));
+    }
+}

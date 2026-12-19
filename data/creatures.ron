@@ -1,0 +1,156 @@
+#![enable(implicit_some)]
+// The creatures of the barrows: the stat blocks of the Bestiary tab.
+//
+// attack, defence, damage, armour, threshold and hits are used as the
+// Rules reference has them. pace_x100 is turns per step in hundredths:
+// 100 is a looter's walk. morale is rolled on 2d6 when things go badly and
+// a roll above it breaks the creature; leave it out for the dead, who
+// never check. might is Strength plus Might, for grabbing and shoving.
+// bone halves edges and points. swarm ignores shields and parries. grabs
+// makes its first hit a hold. sight is how far it sees in the dark and
+// sight_of_light how far it sees a carried light. family is Vermin, Risen
+// (the default), Spirit, Construct or Living. dread is what first sight
+// costs where it is not the tier. group is how many are placed together.
+// traits are the special rules, one small rule each: drawn_to_light,
+// shell, chews, numbing, flanks, venom, lurks, water_bound (tiles),
+// burns, stone, spirit, ignores_armour.
+[
+    (
+        id: RatPack,
+        name: "rat pack",
+        description: "A pack of lean barrow rats, eight or so, nosing about for something to gnaw. They leave the hale alone and follow the smell of blood.",
+        stats: (tier: 1, attack: 3, defence: 10, damage: 2, armour: 0, threshold: 3, hits: 3, pace_x100: 80, morale: 6, initiative: 8, might: 2, swarm: true, sight: 3, sight_of_light: 12, family: Vermin, group: (1, 2)),
+    ),
+    (
+        id: BoneWalker,
+        name: "bone-walker",
+        description: "Bones that stand. Blades skitter off them; something heavy and blunt breaks them.",
+        stats: (tier: 1, attack: 4, defence: 9, damage: 4, armour: 0, threshold: 5, hits: 3, pace_x100: 100, initiative: 5, might: 4, bone: true, sight: 8, sight_of_light: 20, group: (1, 4)),
+    ),
+    (
+        id: Shambler,
+        name: "shambler",
+        description: "A bloated corpse, slow and strong. Once it has hold of you it does not let go.",
+        stats: (tier: 1, attack: 3, defence: 7, damage: 5, armour: 0, threshold: 6, hits: 5, pace_x100: 150, initiative: 3, might: 7, grabs: true, sight: 8, sight_of_light: 20, group: (1, 2), traits: (burns: true)),
+    ),
+    (
+        id: GraveBeetle,
+        name: "grave beetle",
+        description: "A beetle the size of a shield, and never alone. It goes to light as a moth does, and chews what it finds there: leather, rope, you.",
+        stats: (tier: 1, attack: 3, defence: 8, damage: 2, armour: 2, threshold: 4, hits: 2, pace_x100: 120, morale: 9, initiative: 4, might: 3, sight: 2, sight_of_light: 16, family: Vermin, group: (2, 5), traits: (drawn_to_light: true, shell: true, chews: true)),
+    ),
+    (
+        id: Scavenger,
+        name: "scavenger",
+        description: "A lone looter too poor or too frightened to dig. Quick fingers, quicker feet, and no stomach for a fight.",
+        stats: (tier: 1, attack: 4, defence: 10, damage: 3, armour: 1, threshold: 6, hits: 6, pace_x100: 100, morale: 5, initiative: 9, might: 4, sight: 1, sight_of_light: 20, family: Living),
+    ),
+    (
+        id: Ghoul,
+        name: "ghoul",
+        description: "Lean, grey and patient. They eat the dead and prefer the dying, and they come from more than one side.",
+        stats: (tier: 2, attack: 5, defence: 10, damage: 5, armour: 0, threshold: 7, hits: 4, pace_x100: 90, initiative: 8, might: 6, sight: 8, sight_of_light: 20, group: (2, 4), traits: (numbing: true, flanks: true)),
+    ),
+    (
+        id: BogDead,
+        name: "bog-dead",
+        description: "A body the peat kept. It lies under the water until someone wades close, and then it takes hold.",
+        stats: (tier: 2, attack: 5, defence: 9, damage: 5, armour: 1, threshold: 8, hits: 4, pace_x100: 130, initiative: 4, might: 8, grabs: true, sight: 6, sight_of_light: 12, group: (1, 3), traits: (lurks: true, water_bound: 6)),
+    ),
+    (
+        id: CryptSpider,
+        name: "crypt spider",
+        description: "A pale spider as long as an arm, flat against the lintel. It drops on the first to pass under, and its bite is poison.",
+        stats: (tier: 2, attack: 6, defence: 11, damage: 3, armour: 1, threshold: 6, hits: 3, pace_x100: 70, morale: 7, initiative: 10, might: 3, sight: 6, sight_of_light: 14, family: Vermin, group: (1, 3), traits: (lurks: true, venom: true)),
+    ),
+    (
+        id: NicheLurker,
+        name: "niche lurker",
+        description: "One of the bodies in the wall is not at rest. It waits among the others for a hand.",
+        stats: (tier: 2, attack: 6, defence: 8, damage: 4, armour: 0, threshold: 7, hits: 3, pace_x100: 120, initiative: 7, might: 7, grabs: true, sight: 8, sight_of_light: 20, traits: (lurks: true)),
+    ),
+    (
+        id: RivalLooter,
+        name: "rival looter",
+        description: "Someone else with a spade and the same idea. A person: they carry light, they can be talked to, and they remember.",
+        stats: (tier: 2, attack: 5, defence: 11, damage: 5, armour: 1, threshold: 7, hits: 6, pace_x100: 100, morale: 7, initiative: 7, might: 5, sight: 1, sight_of_light: 20, family: Living, group: (3, 5)),
+    ),
+    (
+        id: GangLeader,
+        name: "gang leader",
+        description: "The one the others look at before they do anything. Better armed, and harder to frighten.",
+        stats: (tier: 2, attack: 6, defence: 12, damage: 6, armour: 2, threshold: 8, hits: 6, pace_x100: 100, morale: 8, initiative: 8, might: 6, sight: 1, sight_of_light: 20, family: Living),
+    ),
+    (
+        id: Wight,
+        name: "wight",
+        description: "A lord of the old people, guarding what was buried with it. Its tomb is colder than the corridor, and it knows who has its goods.",
+        stats: (tier: 3, attack: 8, defence: 13, damage: 7, armour: 2, threshold: 10, hits: 6, pace_x100: 100, initiative: 7, might: 8, sight: 10, sight_of_light: 24, dread: 3, traits: (drains: true)),
+    ),
+    (
+        id: MourningShade,
+        name: "mourning shade",
+        description: "Grief with no body left to hold it. Flames lean away from it, and it strikes only where there is no light.",
+        stats: (tier: 3, attack: 7, defence: 14, damage: 4, armour: 0, threshold: 6, hits: 4, pace_x100: 80, initiative: 9, might: 0, sight: 12, sight_of_light: 24, family: Spirit, traits: (spirit: true, ignores_armour: true)),
+    ),
+    (
+        id: StoneWarden,
+        name: "stone warden",
+        description: "A statue with clean feet in a dusty room. Swords skid off it; a pickaxe does not.",
+        stats: (tier: 3, attack: 7, defence: 10, damage: 9, armour: 5, threshold: 12, hits: 6, pace_x100: 140, initiative: 3, might: 10, sight: 8, sight_of_light: 12, family: Construct, group: (1, 2), traits: (stone: true)),
+    ),
+    (
+        id: MaskedDead,
+        name: "masked dead",
+        description: "A body of rank under a mask of metal. While the mask is on its face nothing wakes it.",
+        stats: (tier: 3, attack: 8, defence: 12, damage: 7, armour: 2, threshold: 9, hits: 5, pace_x100: 100, initiative: 7, might: 7, sight: 10, sight_of_light: 24),
+    ),
+    (
+        id: TombCultist,
+        name: "tomb cultist",
+        description: "One of the living who serve what lies below. They chant, they carry candles, and some of them know a rite.",
+        stats: (tier: 3, attack: 7, defence: 12, damage: 6, armour: 1, threshold: 8, hits: 6, pace_x100: 100, morale: 8, initiative: 7, might: 5, sight: 1, sight_of_light: 20, family: Living, group: (3, 6)),
+    ),
+    (
+        id: UrnSwarm,
+        name: "urn swarm",
+        description: "Small hungry things that were kept in jars. Loose, they are a cloud that drinks the strength of whatever breathes in it.",
+        stats: (tier: 3, attack: 0, defence: 13, damage: 0, armour: 0, threshold: 6, hits: 4, pace_x100: 80, initiative: 9, might: 0, swarm: true, sight: 8, sight_of_light: 16, family: Spirit, traits: (spirit: true)),
+    ),
+    (
+        id: BarrowLord,
+        name: "barrow lord",
+        description: "The master of a great tomb, with a guard about it and its name on every lintel. Somewhere in this field its weakness is written down.",
+        stats: (tier: 4, attack: 10, defence: 15, damage: 9, armour: 4, threshold: 12, hits: 10, pace_x100: 100, initiative: 8, might: 10, sight: 12, sight_of_light: 24, dread: 4),
+    ),
+    (
+        id: Wraith,
+        name: "wraith",
+        description: "One of the old dead that walks through stone. Frost on the wall is the only warning.",
+        stats: (tier: 4, attack: 9, defence: 15, damage: 6, armour: 0, threshold: 8, hits: 6, pace_x100: 80, initiative: 10, might: 0, sight: 12, sight_of_light: 24, family: Spirit, dread: 4, traits: (spirit: true, ignores_armour: true)),
+    ),
+    (
+        id: BoneHeap,
+        name: "bone heap",
+        description: "A hundred dead fused into one thing that fills the passage from wall to wall. It is slow. It does not stop.",
+        stats: (tier: 4, attack: 9, defence: 8, damage: 8, armour: 2, threshold: 14, hits: 14, pace_x100: 200, initiative: 2, might: 14, bone: true, sight: 6, sight_of_light: 16, traits: (burns: true)),
+    ),
+    (
+        id: BloodBound,
+        name: "blood-bound",
+        description: "Living, and not their own: a red thread at the wrist ties them to the sorceress. They do not fear and they do not tire.",
+        stats: (tier: 4, attack: 10, defence: 13, damage: 8, armour: 2, threshold: 11, hits: 6, pace_x100: 100, initiative: 9, might: 7, sight: 1, sight_of_light: 20, family: Living, group: (2, 4)),
+    ),
+    (
+        id: HandOfTheLich,
+        name: "hand of the lich",
+        description: "One of the three who command the dead of a field. What any of the dead here sees, it knows.",
+        stats: (tier: 5, attack: 12, defence: 17, damage: 10, armour: 4, threshold: 14, hits: 12, pace_x100: 100, initiative: 10, might: 12, sight: 14, sight_of_light: 30, dread: 5),
+    ),
+    (
+        id: LichDragon,
+        name: "lich-dragon",
+        description: "What the kings of the barrows made of themselves at the end. It is not to be fought; it is to be outlived, undone or bargained past.",
+        stats: (tier: 5, attack: 14, defence: 18, damage: 14, armour: 6, threshold: 18, hits: 30, pace_x100: 100, initiative: 12, might: 20, sight: 16, sight_of_light: 40, dread: 6),
+    ),
+]

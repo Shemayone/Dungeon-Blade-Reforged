@@ -23,13 +23,17 @@ pub const ARRIVE_MIN: u32 = 8;
 pub const ARRIVE_MAX: u32 = 24;
 
 /// What a wandering result brings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Wandering {
     Creature,
     /// One tier higher than the place: until deeper tiers have their
     /// creatures, two of this one.
     Stronger,
     Sign,
+    /// A ghost that follows and whispers.
+    Whisperer,
+    /// Living looters with a mood of their own.
+    Looters,
 }
 
 impl Wandering {
@@ -39,16 +43,15 @@ impl Wandering {
             1..=35 => Self::Creature,
             36..=65 => Self::Sign,
             66..=75 => Self::Stronger,
-            // Living looters and whisperers join the table with the
-            // roster; until then their rows are signs of them.
-            76..=95 => Self::Sign,
+            76..=85 => Self::Looters,
+            86..=95 => Self::Whisperer,
             _ => Self::Creature,
         }
     }
 }
 
 /// A sign: a line of text, and whether it tries the nerve.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sign {
     pub text: String,
     pub dread: bool,
@@ -75,7 +78,12 @@ impl World {
     /// The chance in percent of a wandering result on a level right now.
     pub fn wandering_chance(&self, level: usize) -> u32 {
         let tier = level.max(1) as u32;
-        (BASE_CHANCE + (tier - 1) + self.alarm_x100[level] / 200).min(CHANCE_CEILING)
+        // A district sets its own base; elsewhere it is the common one.
+        let base = self
+            .theme_rules_at(self.player().pos)
+            .filter(|_| self.player().pos.level == level)
+            .map_or(BASE_CHANCE, |r| r.wander_base);
+        (base + (tier - 1) + self.alarm_x100[level] / 200).min(CHANCE_CEILING)
     }
 
     /// The turn hooks for noise: alarm rises with loud turns and falls
@@ -85,6 +93,9 @@ impl World {
         if self.over.is_some() {
             return;
         }
+        self.follow_alarm();
+        self.note_district(events);
+        self.note_room(events);
         let level = self.player().pos.level;
         let rise = match self.loudest {
             5..=7 => 3,
@@ -109,10 +120,15 @@ impl World {
             self.fight_on = false;
             self.alarm_x100[level] += 200;
         }
-        if level == 0 {
+        if self.is_open_sky(level) {
             return;
         }
         self.under_turns += turns;
+        self.gutter_turns += turns;
+        while self.gutter_turns >= 10 {
+            self.gutter_turns -= 10;
+            self.gutter(events);
+        }
         while self.under_turns >= CHECK_EVERY {
             self.under_turns -= CHECK_EVERY;
             self.wandering_check(events);
@@ -136,6 +152,37 @@ impl World {
             Wandering::Creature => 1,
             Wandering::Stronger => 2,
             Wandering::Sign => 0,
+            Wandering::Looters => {
+                // One gang at a time on a level: more is the sign of one.
+                let busy =
+                    self.gangs.iter().enumerate().any(|(g, gang)| {
+                        gang.home.level == level && !self.gang_alive(g).is_empty()
+                    });
+                let leader = if busy {
+                    None
+                } else {
+                    self.arrive(ActorKind::RivalLooter)
+                };
+                match leader {
+                    Some(leader) => {
+                        let size = self.play_rng.range(3, 5) as u32;
+                        let at = self.actor(leader).pos;
+                        self.actors[leader.0 as usize].alive = false;
+                        if self.spawn_gang(at, size).is_none() {
+                            self.sign(events);
+                        }
+                    }
+                    None => self.sign(events),
+                }
+                return;
+            }
+            Wandering::Whisperer => {
+                // One at a time: a second is only the sign of one.
+                if !self.whisperer_comes(None, events) {
+                    self.sign(events);
+                }
+                return;
+            }
         };
         let mut came = 0;
         if count > 0 {
@@ -255,7 +302,7 @@ impl World {
         if success {
             events.push(Event::Message("You hold your nerve.".into()));
         } else {
-            let rise = if fumble { 2 } else { 1 };
+            let rise = self.dread_rise(if fumble { 2 } else { 1 });
             let player = self.player_mut();
             player.dread += rise;
             events.push(Event::Message(format!(
@@ -294,7 +341,9 @@ mod tests {
         // factions; 10 for something stronger; the rest are signs.
         assert_eq!(count(Wandering::Creature), 40);
         assert_eq!(count(Wandering::Stronger), 10);
-        assert_eq!(count(Wandering::Sign), 50);
+        assert_eq!(count(Wandering::Sign), 30);
+        assert_eq!(count(Wandering::Looters), 10);
+        assert_eq!(count(Wandering::Whisperer), 10);
     }
 
     #[test]

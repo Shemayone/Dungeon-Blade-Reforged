@@ -17,7 +17,7 @@ use crate::world::{Event, World};
 use crate::wound::{self, Hurt, Location, Severity, Wound};
 
 /// The way a blow is struck.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Blow {
     Strike,
     /// +3 damage for 3 stamina (2 with a two-handed weapon) and -2 to the
@@ -33,7 +33,7 @@ pub enum Blow {
 
 /// A failed roll the looter may still push: 3 stamina to roll the lower
 /// die again.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pending {
     Attack {
         target: ActorId,
@@ -54,7 +54,7 @@ pub enum Pending {
 }
 
 /// How an expedition ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DeathReport {
     pub cause: String,
     pub turn: u64,
@@ -127,6 +127,9 @@ impl World {
         if p.stamina <= 0 {
             return (6, vec![Modifier::new("exhausted", 0)]);
         }
+        if self.surprised {
+            return (6, vec![Modifier::new("surprised", 0)]);
+        }
         let mut parts = Vec::new();
         let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32;
         let (weapon_item, weapon) = self.wielded();
@@ -162,7 +165,7 @@ impl World {
         }
         let hurt = p.health.penalty();
         if hurt > 0 {
-            parts.push(Modifier::new("wounds", -hurt));
+            parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         if self.sight().brightness(p.pos) == 0 {
             parts.push(Modifier::new("darkness", -3));
@@ -201,12 +204,15 @@ impl World {
         if weapon.two_handed && off_hand_full {
             parts.push(Modifier::new("one-handed grip", -2));
         }
+        if ch.fear() >= 2 {
+            parts.push(Modifier::new("haunted by dread", -1));
+        }
         if matches!(blow, Blow::Aimed(_)) {
             parts.push(Modifier::new("aimed", -2));
         }
         let hurt = p.health.penalty();
         if hurt > 0 {
-            parts.push(Modifier::new("wounds", -hurt));
+            parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         let there = self.actor(target).pos;
         let light = self.sight().brightness(there);
@@ -290,6 +296,9 @@ impl World {
             events.push(Event::Message(text.to_string()));
             cost::FREE
         };
+        if self.hand_of(target).is_some() {
+            return fail("They are in your pay. Tell them to go if you want them gone.");
+        }
         if target == ActorId::PLAYER || !self.actor(target).alive {
             return fail("There is nothing there to strike.");
         }
@@ -335,6 +344,8 @@ impl World {
         let state = self.actor(target).mind.state;
         let unaware = state.is_unaware() && blow != Blow::Reach;
         let defence = if unaware { 6 } else { stats.defence };
+        // A blow at one of a gang is a blow at all of them.
+        self.gang_struck(target, events);
         let name = if unaware && self.actor(target).revealed {
             format!("unsuspecting {name}")
         } else {
@@ -480,8 +491,28 @@ impl World {
         self.make_noise(at, 0, thud, ActorId::PLAYER, false, events);
         // Blunt weapons ignore a point of armour.
         let armour = (stats.armour - (weapon.edge == Edge::Blunt) as i32).max(0);
-        let through = damage - armour;
-        let dealt = if stats.bone {
+        let mut through = damage - armour;
+        // Stone turns an edge or a point further; a pickaxe bites.
+        let pick = item.is_some_and(|i| self.item(i).kind == ItemKind::Pickaxe);
+        let turned = stats.traits.stone && weapon.edge != Edge::Blunt && !pick;
+        if turned {
+            through -= 3;
+        }
+        // Against a spirit only the alloy of the old smiths bites whole,
+        // and fire by half.
+        let alloy = item.is_some_and(|i| {
+            self.item(i)
+                .quality
+                .is_some_and(|q| q.material == crate::entity::Material::MagicalAlloy)
+        });
+        let burning = item.is_some_and(|i| self.item(i).lit);
+        let dealt = if stats.traits.spirit && alloy {
+            through
+        } else if stats.traits.spirit && burning {
+            through / 2
+        } else if stats.traits.spirit {
+            0
+        } else if stats.bone {
             combat::against_bone(through, weapon.edge)
         } else {
             through
@@ -490,7 +521,15 @@ impl World {
             format!("Your {}", self.item(i).kind.name())
         });
         let mut line = format!("{with} does {dealt}");
-        if stats.bone && dealt < through {
+        if stats.traits.spirit && alloy {
+            line += " (the old alloy bites what steel cannot)";
+        } else if stats.traits.spirit && burning {
+            line += " (halved: fire is half a weapon against a spirit)";
+        } else if stats.traits.spirit {
+            line += " (it passes through: plain steel does nothing to a spirit)";
+        } else if turned {
+            line += " (3 turned by the stone)";
+        } else if stats.bone && dealt < through {
             line += " (halved: edges and points skitter off bone)";
         } else if stats.bone && weapon.edge == Edge::Blunt {
             line += " (blunt breaks bone in full)";
@@ -520,7 +559,7 @@ impl World {
     }
 
     /// Takes Hits off a creature, and ends it or tests its nerve.
-    fn hurt_creature(&mut self, target: ActorId, hits: u32, events: &mut Vec<Event>) {
+    pub(crate) fn hurt_creature(&mut self, target: ActorId, hits: u32, events: &mut Vec<Event>) {
         if hits == 0 {
             return;
         }
@@ -552,10 +591,14 @@ impl World {
                     "The bone-walker falls apart in a clatter of bones.".into()
                 }
                 ActorKind::Shambler => "The shambler sags, splits and lies still.".into(),
-                ActorKind::Looter => format!("The {name} falls."),
+                _ => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
-            self.leave_remains(at, kind);
+            self.guardian_falls(target, events);
+            if !self.gang_drops(target, at) {
+                self.leave_remains(at, kind);
+            }
+            self.gang_morale(target, true, events);
             return;
         }
         // A serious wound tests the nerve of anything that has one.
@@ -565,6 +608,10 @@ impl World {
     }
 
     pub(crate) fn morale_check(&mut self, id: ActorId, morale: i32, events: &mut Vec<Event>) {
+        // A gang holds or breaks as one.
+        if self.gang_morale(id, false, events) {
+            return;
+        }
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
         if roll > morale {
             let seen = self.is_visible(self.actor(id).pos);
@@ -609,7 +656,7 @@ impl World {
         let mut modifiers = Vec::new();
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         let result = check::check_against(
             &mut self.play_rng,
@@ -773,6 +820,9 @@ impl World {
         let Some(stats) = actor.kind.stats() else {
             return false;
         };
+        if stats.traits.spirit {
+            return self.spirit_senses(id);
+        }
         let (from, to) = (actor.pos, self.player().pos);
         if from.level != to.level {
             return false;
@@ -845,7 +895,14 @@ impl World {
         }
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
         let damage = stats.damage + 2 * roll.degrees as i32;
-        self.hurt_player(damage, location, kind, events);
+        // A spirit's touch is not turned by mail.
+        self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
+        if kind == ActorKind::MourningShade && self.over.is_none() {
+            events.push(Event::Message(
+                "Its grief goes into you with the cold.".into(),
+            ));
+            self.add_dread(crate::spirit::SHADE_DREAD, events);
+        }
     }
 
     /// Applies damage to the looter at a location: armour, then the
@@ -883,7 +940,12 @@ impl World {
             0
         };
         let through = damage - armour;
-        let threshold = self.player().character.wound_threshold();
+        let threshold =
+            (self.player().character.wound_threshold() - self.player().health.scars as i32).max(1);
+        let wounded = matches!(
+            wound::classify(through, threshold),
+            Hurt::Light | Hurt::Serious | Hurt::Mortal
+        );
         let place = location.name();
         let stopped = if armour > 0 {
             format!(" ({damage} less {armour} armour)")
@@ -931,6 +993,10 @@ impl World {
                 self.fall_dying(events);
             }
         }
+        // Some wounds bring more with them.
+        if wounded && self.over.is_none() {
+            self.wound_effects(from, events);
+        }
         // A bite that breaks the skin may carry sickness.
         if from == ActorKind::RatPack
             && through * 2 > threshold
@@ -944,7 +1010,12 @@ impl World {
         }
     }
 
-    fn add_wound(&mut self, location: Location, severity: Severity, events: &mut Vec<Event>) {
+    pub(crate) fn add_wound(
+        &mut self,
+        location: Location,
+        severity: Severity,
+        events: &mut Vec<Event>,
+    ) {
         let health = &mut self.player_mut().health;
         health.wounds.push(Wound {
             location,
@@ -971,7 +1042,7 @@ impl World {
         )));
     }
 
-    fn die(&mut self, cause: String, events: &mut Vec<Event>) {
+    pub(crate) fn die(&mut self, cause: String, events: &mut Vec<Event>) {
         if self.over.is_some() {
             return;
         }
@@ -989,6 +1060,9 @@ impl World {
             if self.over.is_some() {
                 return;
             }
+            self.ail(events);
+            self.dread_turn(events);
+            self.haunt_turn(events);
             if let Some(left) = self.player().health.dying {
                 if left <= 1 {
                     events.push(Event::Message("The dark closes in. You die.".into()));
@@ -1082,7 +1156,7 @@ impl World {
         };
         let hurt = health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         // Bandaging by feel is poor bandaging.
         modifiers.extend(self.sight_modifier());
@@ -1092,6 +1166,27 @@ impl World {
 
     /// Works on the worst wound with Healing.
     pub(crate) fn player_treat(&mut self, events: &mut Vec<Event>) -> u32 {
+        // Poison first, if there is an antidote to hand: it will not
+        // wait for a quiet moment the way a wound will.
+        if self.player().health.poison.is_some() && !self.player().health.is_down() {
+            if let Some((antidote, _)) = self.best_tool(ItemKind::Antidote) {
+                let item = &mut self.items[antidote.0 as usize];
+                if item.count > 1 {
+                    item.count -= 1;
+                } else {
+                    self.destroy_item(antidote);
+                }
+                self.player_mut().health.poison = None;
+                events.push(Event::Message(
+                    "You get the antidote down. It is bitter, and it works: the poison is done with you.".into(),
+                ));
+                return if self.adjacent_enemies().is_empty() {
+                    cost::MOVE_ITEM
+                } else {
+                    cost::MOVE_ITEM_IN_A_FIGHT
+                };
+            }
+        }
         let Some((job, difficulty, modifiers, turns, need)) = self.treatment() else {
             events.push(Event::Message(
                 "You have no wound that needs treating.".into(),
@@ -1140,6 +1235,8 @@ impl World {
                 events.push(Event::Message(
                     "You get the bleeding stopped. You will live, but you are in no state to fight.".into(),
                 ));
+                // To have been that close to it leaves a mark.
+                self.add_dread(crate::dread::MORTAL_WOUND, events);
             } else {
                 events.push(Event::Message("Your hands slip. It is not enough.".into()));
             }
@@ -1190,7 +1287,7 @@ mod tests {
 
     /// A new looter alone in open grass by day, with nothing else alive.
     fn arena(background: Background, seed: u64) -> World {
-        let mut w = World::new_game(seed, "Tester", background.character(), Some(background));
+        let mut w = World::new_practice(seed, "Tester", background.character(), Some(background));
         for actor in w.actors.iter_mut().skip(1) {
             actor.alive = false;
         }
@@ -1592,7 +1689,7 @@ mod tests {
         // at a time; in the open the same three are all on the looter.
         let held = (0..100)
             .filter(|seed| {
-                let mut w = World::new_game(
+                let mut w = World::new_practice(
                     *seed,
                     "Tester",
                     Background::Warrior.character(),

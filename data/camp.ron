@@ -1,0 +1,243 @@
+// The looters' camp: its map, who sells what, and what everything costs.
+// The numbers are those of "Camp services and what they cost" in the Items
+// and economy tab. Prices are in silver.
+//
+// map legend
+//   .  grass            ,  trodden path       #  palisade
+//   >  the signpost where the trail to the barrows begins
+//   @  where a new looter wakes
+//   x  the stash chest in your tent
+//   Buildings are two tiles by two: the letter marks the top left corner
+//   and the other three tiles are written +.
+//     A alehouse   R rumour table   S smithy   O outfitter's stall
+//     H healer's tent   F fence's wagon   W witch's hut   P hiring post
+//     V the red tent   T your tent
+//   People stand where their small letter is:
+//     a keeper   r old diggers   s smith   o outfitter   h bonesetter
+//     f fence   w witch   p out-of-work diggers   v the veiled buyer
+//   Props: n anvil  b barrel  c crates  k sacks  l lantern post  e bench
+//          u well  i hitching post  * campfire
+(
+    map: [
+        "####################################",
+        "#..................................#",
+        "#..A+..e...R+.......l......S+.n....#",
+        "#..++.a....++.r............++.s....#",
+        "#......*.........,,................#",
+        "#..b.c,,,,,,,,,,,,,,,,,,,,,,,,,....#",
+        "#..........,..............,.O+.....#",
+        "#..H+......,.....,u.......,.++.o...#",
+        "#..++.h....,..............,..k.c...#",
+        "#.....,,,,,,,,,,,,,,,,,,,,,,,,,....#",
+        "#..l.............,,........F+......#",
+        "#..W+............,,........++.f....#",
+        "#..++.w..........,,................#",
+        "#................,,....P+..........#",
+        "#..V+.....T+.....,,....++.p..i.....#",
+        "#..++.v...++x@...,,................#",
+        "#................,,>...............#",
+        "#################,,#################",
+    ],
+
+    // Turns the trail takes, each way.
+    trail_turns: 300,
+    // Turns a deal takes: a little talk.
+    deal_turns: 2,
+
+    // How the camp grows, by the silver the fence has paid out to every
+    // looter of this world.
+    stages: [(Camp, 0), (Palisade, 2000), (Town, 10000)],
+
+    // Bargain: the target a looter's Bargain check is rolled against, and
+    // what a degree of success moves the price by, in percent.
+    traders: [
+        (id: Fence, person: "fence", bargain: 12),
+        (id: Smith, person: "smith", bargain: 10),
+        (id: Outfitter, person: "outfitter", bargain: 10),
+        (id: Keeper, person: "keeper", bargain: 10),
+        (id: Diggers, person: "diggers", bargain: 10),
+        (id: Bonesetter, person: "bonesetter", bargain: 10),
+        (id: Witch, person: "witch", bargain: 11),
+        (id: Hiring, person: "hiring", bargain: 10),
+        (id: Patron, person: "patron", bargain: 14),
+    ],
+    buying: (step: 5, most: 15, fumble: 5),
+    fence: (
+        pays: 50,
+        step: 5,
+        least: 40,
+        most: 65,
+        unidentified: 50,
+        flood_step: 5,
+        flood_most: 30,
+        identify: 10,
+        bank_fee: 5,
+    ),
+    smith: (pays: 60, repair: 25, pristine: 50),
+    // The witch pays full value for these.
+    witch_buys: [OrganJar],
+
+    // What is for sale. metal is left out for things without one. stage is
+    // the first stage of the camp at which the row is offered.
+    stock: [
+        (trader: Smith, item: Knife, metal: Iron, stage: Camp),
+        (trader: Smith, item: Dagger, metal: Iron, stage: Camp),
+        (trader: Smith, item: Handaxe, metal: Iron, stage: Camp),
+        (trader: Smith, item: Axe, metal: Iron, stage: Camp),
+        (trader: Smith, item: Spear, metal: Iron, stage: Camp),
+        (trader: Smith, item: Mace, metal: Iron, stage: Camp),
+        (trader: Smith, item: Sword, metal: Iron, stage: Camp),
+        (trader: Smith, item: TwoHandedAxe, metal: Iron, stage: Camp),
+        (trader: Smith, item: TwoHandedMace, metal: Iron, stage: Camp),
+        (trader: Smith, item: TwoHandedSword, metal: Iron, stage: Camp),
+        (trader: Smith, item: Shield, metal: Iron, stage: Camp),
+        (trader: Smith, item: Pickaxe, metal: Iron, stage: Camp),
+        (trader: Smith, item: Shovel, metal: Iron, stage: Camp),
+        (trader: Smith, item: Crowbar, metal: Iron, stage: Camp),
+        (trader: Smith, item: Spikes, stage: Camp),
+        (trader: Smith, item: ChainmailCoif, metal: Iron, stage: Camp),
+        (trader: Smith, item: ChainmailLegs, metal: Iron, stage: Camp),
+        (trader: Smith, item: ChainmailCoat, metal: Iron, stage: Camp),
+        (trader: Smith, item: Dagger, metal: Steel, stage: Palisade),
+        (trader: Smith, item: Axe, metal: Steel, stage: Palisade),
+        (trader: Smith, item: Spear, metal: Steel, stage: Palisade),
+        (trader: Smith, item: Mace, metal: Steel, stage: Palisade),
+        (trader: Smith, item: Sword, metal: Steel, stage: Palisade),
+        (trader: Smith, item: Pickaxe, metal: Steel, stage: Palisade),
+        (trader: Smith, item: Crowbar, metal: Steel, stage: Palisade),
+
+        (trader: Outfitter, item: Torch, stage: Camp),
+        (trader: Outfitter, item: OilLamp, stage: Camp),
+        (trader: Outfitter, item: OilFlask, stage: Camp),
+        (trader: Outfitter, item: Rope, stage: Camp),
+        (trader: Outfitter, item: Chalk, stage: Camp),
+        (trader: Outfitter, item: Bandage, stage: Camp),
+        (trader: Outfitter, item: Rations, stage: Camp),
+        (trader: Outfitter, item: Waterskin, stage: Camp),
+        (trader: Outfitter, item: AlarmLine, stage: Camp),
+        (trader: Outfitter, item: Lockpicks, stage: Camp),
+        (trader: Outfitter, item: FirePot, stage: Camp),
+        (trader: Outfitter, item: Sack, stage: Camp),
+        (trader: Outfitter, item: Bag, stage: Camp),
+        (trader: Outfitter, item: Pack, stage: Camp),
+        (trader: Outfitter, item: Bow, stage: Camp),
+        (trader: Outfitter, item: Arrows, stage: Camp),
+        (trader: Outfitter, item: LeatherCap, stage: Camp),
+        (trader: Outfitter, item: LeatherCoat, stage: Camp),
+        (trader: Outfitter, item: LeatherLegs, stage: Camp),
+        (trader: Outfitter, item: LeatherBoots, stage: Camp),
+        (trader: Outfitter, item: LinenBoots, stage: Camp),
+        (trader: Outfitter, item: LinenTunic, stage: Camp),
+
+        (trader: Witch, item: HealingDraught, stage: Camp),
+        (trader: Witch, item: Antidote, stage: Camp),
+        (trader: Witch, item: Scroll, stage: Palisade),
+    ],
+
+    // The bonesetter. nights is how long the looter lies up. Each rating
+    // of Healing above 1 takes heal_discount percent off, to heal_discount_most.
+    healing: [
+        (id: Light, price: 10, nights: 1),
+        (id: Serious, price: 50, nights: 3),
+        (id: Mortal, price: 150, nights: 7),
+        (id: Disease, price: 40, nights: 2),
+    ],
+    heal_discount: 5,
+    heal_discount_most: 25,
+
+    // The alehouse. stamina is the share of the pool a night gives back,
+    // in percent; theft the chance in six of losing a small thing.
+    lodging: [
+        (id: Fire, price: 0, stamina: 50, dread: 0, theft: 1, stage: Camp),
+        (id: Bed, price: 2, stamina: 100, dread: 2, theft: 0, stage: Camp),
+        (id: Room, price: 10, stamina: 100, dread: 4, theft: 0, stage: Palisade),
+    ],
+    meal: (price: 1, dread: 1),
+
+    // Entertainment: least is the smallest spend that counts.
+    silver_per_point: 100,
+    revels: [
+        (id: DrinkAndDice, least: 10),
+        (id: SongAndStory, least: 30),
+        (id: BathHouse, least: 20),
+        (id: Feast, least: 150),
+    ],
+    bath_dread: 3,
+    // A night of drink and dice with this much spent is rolled for, and
+    // with more than sore_head spent leaves one for sore_head_turns.
+    carouse_from: 50,
+    sore_head: 100,
+    sore_head_turns: 900,
+    debt: 50,
+    wager_most: 200,
+    // A lesson takes this many points off the next step in its skill.
+    lesson: 2,
+
+    // The old diggers. truth is the chance in twenty that a rumour is so.
+    rumours: [
+        (id: TavernTalk, price: 10, truth: 14),
+        (id: DiggersWord, price: 30, truth: 17),
+    ],
+
+    // The witch's services.
+    cleansing: 30,
+
+    // Hired help, from the hiring post. Pay is silver a day, in advance;
+    // share is the part of what the fence pays that is theirs, in
+    // percent; carries is in stones. A looter may hire half their
+    // Empathy, rounded up, and never more than most. A hand kept out
+    // past dawn is owed overnight times the pay for each further day.
+    // The kin of a dead hand are owed kin_days of pay; left unpaid,
+    // nobody hires on for shunned visits. After proven expeditions a
+    // hand has +1 morale and asks a silver less. One in lost_in of those
+    // who break is never seen again. A scavenger hired underground
+    // carries for scavenger_pay percent of a porter's pay, and one in
+    // scavenger_runs runs off with the pack.
+    hired: (
+        most: 3,
+        overnight: 2,
+        kin_days: 10,
+        shunned: 3,
+        proven: 3,
+        lost_in: 3,
+        scavenger_pay: 50,
+        scavenger_runs: 6,
+        hands: [
+            (
+                id: Torchbearer,
+                name: "torchbearer",
+                description: "Somebody's younger son with a bundle of torches and a strong wish to be elsewhere. Carries the light two steps behind you.",
+                pay: 5, share: 0, carries: 10, toil: 0, lore: 0, healing: 1, fights: false, stage: Camp,
+                stats: (tier: 1, attack: 0, defence: 8, damage: 0, armour: 0, threshold: 6, hits: 1, pace_x100: 100, morale: 5, initiative: 5, might: 3, sight: 1, sight_of_light: 20, family: Living),
+            ),
+            (
+                id: Porter,
+                name: "porter",
+                description: "A broad back and a large pack. Waits where told or follows, and carries what you cannot.",
+                pay: 8, share: 0, carries: 30, toil: 0, lore: 0, healing: 1, fights: false, stage: Camp,
+                stats: (tier: 1, attack: 0, defence: 8, damage: 0, armour: 0, threshold: 6, hits: 2, pace_x100: 100, morale: 6, initiative: 5, might: 5, sight: 1, sight_of_light: 20, family: Living),
+            ),
+            (
+                id: Digger,
+                name: "digger",
+                description: "Works with their own pickaxe and shovel, beside you or alone, and will swing the pick at what comes out of the hole.",
+                pay: 12, share: 0, carries: 0, toil: 3, lore: 0, healing: 1, fights: true, stage: Camp,
+                stats: (tier: 1, attack: 3, defence: 9, damage: 5, armour: 0, threshold: 6, hits: 2, pace_x100: 100, morale: 6, initiative: 5, might: 6, sight: 1, sight_of_light: 20, family: Living),
+            ),
+            (
+                id: LoreReader,
+                name: "lore-reader",
+                description: "Reads the old letters, names what you dig up, and says so before you put a hand where a rite was laid. Goes no deeper than the crypts.",
+                pay: 20, share: 0, carries: 0, toil: 0, lore: 4, healing: 2, fights: false, stage: Camp,
+                stats: (tier: 1, attack: 0, defence: 8, damage: 0, armour: 0, threshold: 6, hits: 1, pace_x100: 100, morale: 5, initiative: 5, might: 3, sight: 1, sight_of_light: 20, family: Living),
+            ),
+            (
+                id: ManAtArms,
+                name: "man-at-arms",
+                description: "Mail, a shield and a sword that has been used. Fights beside you, holds a doorway when told, and takes a tenth of what the fence pays.",
+                pay: 25, share: 10, carries: 0, toil: 0, lore: 0, healing: 1, fights: true, stage: Palisade,
+                stats: (tier: 2, attack: 6, defence: 12, damage: 5, armour: 1, threshold: 7, hits: 3, pace_x100: 100, morale: 8, initiative: 7, might: 6, sight: 1, sight_of_light: 20, family: Living),
+            ),
+        ],
+    ),
+)

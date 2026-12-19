@@ -15,7 +15,9 @@ use crate::rules::Skill;
 use crate::schedule::TURN;
 use crate::world::{Event, World};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum State {
     /// Lying still. Sees nothing; a sound of 5 wakes it.
     Dormant,
@@ -96,7 +98,7 @@ impl State {
 }
 
 /// A creature's state and what it knows.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Mind {
     pub state: State,
     /// What it does when nothing is going on.
@@ -133,14 +135,18 @@ impl ActorKind {
     /// What this kind does when left alone.
     pub fn rest_state(self) -> State {
         match self {
-            Self::BoneWalker => State::Dormant,
+            Self::BoneWalker | Self::MaskedDead | Self::StoneWarden | Self::Wight => State::Dormant,
             _ => State::Idle,
         }
     }
 
     /// True for creatures with hands for a door.
     pub fn opens_doors(self) -> bool {
-        matches!(self, Self::BoneWalker | Self::Shambler | Self::Looter)
+        use crate::combat::Family;
+        match self.stats() {
+            None => true,
+            Some(stats) => matches!(stats.family, Family::Risen | Family::Living) && !stats.swarm,
+        }
     }
 
     /// The sound of it moving, and how loud.
@@ -148,8 +154,15 @@ impl ActorKind {
         match self {
             Self::RatPack => (Sound::RatScurry, loud::WALK),
             Self::BoneWalker => (Sound::BoneRattle, loud::WALK),
-            Self::Shambler => (Sound::ShamblerDrag, loud::DRAG),
-            Self::Looter => (Sound::Step, loud::WALK),
+            Self::Shambler | Self::BogDead | Self::BoneHeap => (Sound::ShamblerDrag, loud::DRAG),
+            Self::GraveBeetle | Self::CryptSpider => (Sound::RatScurry, loud::WALK),
+            Self::Ghoul
+            | Self::NicheLurker
+            | Self::Wight
+            | Self::MaskedDead
+            | Self::BarrowLord
+            | Self::HandOfTheLich => (Sound::BoneRattle, loud::WALK),
+            _ => (Sound::Step, loud::WALK),
         }
     }
 
@@ -158,8 +171,14 @@ impl ActorKind {
         match self {
             Self::RatPack => Sound::RatSqueak,
             Self::BoneWalker => Sound::BoneRattle,
-            Self::Shambler => Sound::ShamblerGroan,
-            Self::Looter => Sound::Hurt,
+            Self::Shambler | Self::Ghoul | Self::BogDead | Self::BoneHeap => Sound::ShamblerGroan,
+            Self::GraveBeetle | Self::CryptSpider => Sound::RatSqueak,
+            Self::NicheLurker
+            | Self::Wight
+            | Self::MaskedDead
+            | Self::BarrowLord
+            | Self::HandOfTheLich => Sound::BoneRattle,
+            _ => Sound::Hurt,
         }
     }
 }
@@ -204,7 +223,7 @@ impl Dir8 {
 }
 
 /// A sound the looter heard without seeing what made it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Heard {
     pub sound: Sound,
     /// `None` when it comes from where the looter stands, or from
@@ -272,7 +291,11 @@ impl World {
                 continue;
             };
             let other = at.level as i32 + change;
-            if left <= noise::STAIR_LOSS || other < 0 || other as usize >= self.levels.len() {
+            if left <= noise::STAIR_LOSS
+                || other < 0
+                || other as usize >= self.levels.len()
+                || self.camp.level == Some(other as usize)
+            {
                 continue;
             }
             let other = other as usize;
@@ -323,7 +346,11 @@ impl World {
         if loudness <= 0 {
             return;
         }
-        let maps = self.noise_maps(at, loudness);
+        // Some places carry sound further than others.
+        let carried = self
+            .theme_rules_at(at)
+            .map_or(loudness, |r| (loudness * r.noise_carry as i32 + 50) / 100);
+        let maps = self.noise_maps(at, carried);
         if !own && !(at.level == player.level && self.is_visible(at)) {
             let left = Self::loudness_at(&maps, player);
             // One line for a run of the same sound, not one a step.
@@ -362,6 +389,20 @@ impl World {
     fn hears(&mut self, id: ActorId, source: GridPos, left: i32, events: &mut Vec<Event>) {
         let state = self.actor(id).mind.state;
         if state.hearing().is_none_or(|threshold| left < threshold) {
+            return;
+        }
+        if state == State::Dormant && self.sleeps_through(id) {
+            return;
+        }
+        // A hired hand goes where they are told, not where the noise is.
+        if self.hand_of(id).is_some() {
+            return;
+        }
+        // A gang about its own business does not go to look at sounds.
+        if self
+            .gang_of(id)
+            .is_some_and(|g| self.gangs[g].standing != crate::faction::Standing::Foes)
+        {
             return;
         }
         let sees = state != State::Dormant && self.creature_sees_player(id);
@@ -407,6 +448,7 @@ impl World {
 
     /// Touching the goods of the dead wakes those that lie near.
     pub(crate) fn disturb(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        self.touch_goods(at, events);
         let sleepers: Vec<ActorId> = self
             .actors()
             .filter(|(_, a)| {
@@ -419,6 +461,7 @@ impl World {
                     })
             })
             .map(|(id, _)| id)
+            .filter(|id| !self.sleeps_through(*id))
             .collect();
         for id in sleepers {
             self.start_hunting(id, false, events);
@@ -461,7 +504,7 @@ impl World {
         }
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            out.push(Modifier::new("wounds", -hurt));
+            out.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         out
     }
@@ -529,6 +572,13 @@ impl World {
         if was == State::Hunting {
             return;
         }
+        // A gang hunts when the gang is at war, and not before.
+        if self
+            .gang_of(id)
+            .is_some_and(|g| self.gangs[g].standing != crate::faction::Standing::Foes)
+        {
+            return;
+        }
         let seen = self.is_visible(self.actor(id).pos);
         let (now, target) = (self.time, self.player().pos);
         let actor = &mut self.actors[id.0 as usize];
@@ -556,6 +606,7 @@ impl World {
                     "Something heavy turns toward you. The shambler is coming.".into()
                 }
                 (ActorKind::Looter, _) => String::new(),
+                (other, _) => format!("The {} has seen you.", other.name()),
             }));
         }
         // Those placed with it hear it and come to look.
@@ -579,7 +630,6 @@ impl World {
         let Some(stats) = kind.stats() else {
             return cost::WAIT;
         };
-        let state = self.actor(id).mind.state;
         let here = self.actor(id).pos;
         let player = self.player().pos;
         let same_level = here.level == player.level;
@@ -597,6 +647,21 @@ impl World {
                 "The air turns sweet and foul. Something rotten is very close.".into(),
             ));
         }
+        // What it guards may decide the turn for it, and spirits go by
+        // their own rules altogether.
+        if let Some(spent) = self.guardian_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.spirit_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.hired_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.gang_turn(id, events) {
+            return spent;
+        }
+        let state = self.actor(id).mind.state;
         if state == State::Dormant {
             return cost::WAIT;
         }
@@ -610,6 +675,8 @@ impl World {
                         && same_level
                         && here.distance(player) <= 6
                 }
+                // Beetles go to light and to nothing else.
+                _ if stats.traits.drawn_to_light => sees && self.light_to_go_to(),
                 _ => sees && self.notices(id, events),
             };
             if roused {
@@ -678,6 +745,19 @@ impl World {
                 })
             }
             State::Hunting => {
+                // A light gone out is nothing to a beetle, and the
+                // bog-dead will not go far from its water.
+                let lost_light = stats.traits.drawn_to_light && !self.light_to_go_to();
+                let bound = stats.traits.water_bound as u32;
+                let too_far = bound > 0 && player.distance(self.actor(id).mind.home) > bound;
+                if lost_light || (too_far && !near) {
+                    self.actors[id.0 as usize].grabbing = false;
+                    self.stop_hunting(id, events);
+                    return cost::WAIT;
+                }
+                if stats.traits.chews {
+                    self.chew_rope(id, events);
+                }
                 if sees {
                     let mind = &mut self.actors[id.0 as usize].mind;
                     mind.seen_at = self.time;
@@ -691,10 +771,15 @@ impl World {
                     self.stop_hunting(id, events);
                     return cost::WAIT;
                 }
+                // A hired hand in the way, or carrying the light, may
+                // take the blow meant for the looter.
+                if let Some(spent) = self.goes_for_hand(id, events) {
+                    return spent;
+                }
                 if near {
                     // Fire in the hand unnerves vermin.
-                    if let (ActorKind::RatPack, Some(morale), true) =
-                        (kind, stats.morale, self.carried_light().is_some())
+                    if let (crate::combat::Family::Vermin, Some(morale), true) =
+                        (stats.family, stats.morale, self.carried_light().is_some())
                     {
                         self.morale_check(id, morale, events);
                         if self.actor(id).mind.state == State::Fleeing {
@@ -713,7 +798,13 @@ impl World {
                 let Some(goal) = goal.filter(|g| g.level == here.level && *g != here) else {
                     return cost::WAIT;
                 };
-                let spent = self.step_toward(id, goal, events).unwrap_or(cost::WAIT);
+                let spent = match self.flank_step(id).filter(|_| stats.traits.flanks) {
+                    Some(side) => {
+                        self.move_creature(id, side, events);
+                        cost::STEP
+                    }
+                    None => self.step_toward(id, goal, events).unwrap_or(cost::WAIT),
+                };
                 // A levelled spear meets whatever steps up to it.
                 let adjacent = self.actor(id).pos.is_adjacent(self.player().pos);
                 if adjacent && self.player().reach_ready && self.wielded().1.reach {
@@ -746,6 +837,9 @@ impl World {
     /// A hunted looter out of the hunter's sight and moving quietly may
     /// shake it off: Stealth at Hard, once every 20 turns.
     fn hides_from(&mut self, id: ActorId, events: &mut Vec<Event>) -> bool {
+        if self.knows_where(id) {
+            return false;
+        }
         if !self.quiet || self.time < self.actor(id).mind.unnoticed_until {
             return false;
         }
@@ -800,7 +894,7 @@ impl World {
     }
 
     /// A shut door that is not stuck, on a cell.
-    fn door_to_open(&self, pos: GridPos) -> Option<crate::entity::StructureId> {
+    pub(crate) fn door_to_open(&self, pos: GridPos) -> Option<crate::entity::StructureId> {
         self.levels[pos.level]
             .cell(pos.x, pos.y)?
             .structures
@@ -818,7 +912,12 @@ impl World {
     /// One step along the shortest way to a cell, opening a door if one
     /// is in the way and the creature has hands. `None` if there is no
     /// way.
-    fn step_toward(&mut self, id: ActorId, goal: GridPos, events: &mut Vec<Event>) -> Option<u32> {
+    pub(crate) fn step_toward(
+        &mut self,
+        id: ActorId,
+        goal: GridPos,
+        events: &mut Vec<Event>,
+    ) -> Option<u32> {
         let from = self.actor(id).pos;
         if from.level != goal.level {
             return None;
@@ -857,6 +956,16 @@ impl World {
         }
         self.move_creature(id, next, events);
         Some(cost::STEP)
+    }
+
+    /// A step toward a place, or a turn spent if there is no way.
+    pub(crate) fn walk_creature_toward(
+        &mut self,
+        id: ActorId,
+        goal: GridPos,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        self.step_toward(id, goal, events).unwrap_or(cost::WAIT)
     }
 
     fn step_away_from_player(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
@@ -1076,6 +1185,8 @@ mod tests {
         let walk = |quiet: bool| {
             let mut w = World::from_rows(TWO_ROOMS, Background::Thief, 4);
             let shambler = w.find(ActorKind::Shambler);
+            // This is about soft feet, not about nerve.
+            w.actors[shambler.0 as usize].met = true;
             w.player_mut().pos = at(1, 4);
             w.refresh_sight();
             let mut checks = 0;

@@ -4,7 +4,7 @@
 //! the same atlas order.
 
 /// Piece of an underground tomb wall outline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum WallPiece {
     /// Top or bottom edge; the variant (0..=2) picks one of three looks.
     Horizontal(u8),
@@ -19,7 +19,9 @@ pub enum WallPiece {
 /// Index of the walkable entrance piece inside the barrow mound tileset.
 pub const MOUND_ENTRANCE: u8 = 32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum Tile {
     /// Nothing (solid rock underground).
     #[default]
@@ -28,9 +30,26 @@ pub enum Tile {
     Grass {
         variant: u8,
     },
+    /// Trodden earth: the paths of the camp.
+    Path,
     /// Underground floor, four looks.
     StoneFloor {
         variant: u8,
+    },
+    /// Bare earth underground: unpaved graves and caves.
+    EarthFloor,
+    /// A column left standing in a room. Nothing passes and nothing is
+    /// seen past it.
+    Pillar,
+    /// Standing water and sucking mud at the edge of the field. Nobody
+    /// walks it; anyone can see across it.
+    Bog {
+        variant: u8,
+    },
+    /// Standing water under the earth. The shallows are waded; the deep
+    /// is not crossed.
+    Water {
+        deep: bool,
     },
     Wall(WallPiece),
     /// Stairs leading one level down.
@@ -50,13 +69,25 @@ impl Tile {
     pub fn is_walkable(self) -> bool {
         match self {
             Tile::Grass { .. }
+            | Tile::Path
             | Tile::StoneFloor { .. }
+            | Tile::EarthFloor
             | Tile::StairsDown
             | Tile::StairsUp
-            | Tile::Doorway => true,
+            | Tile::Doorway
+            | Tile::Water { deep: false } => true,
             Tile::Mound(piece) => piece == MOUND_ENTRANCE,
-            Tile::Void | Tile::Wall(_) => false,
+            Tile::Void
+            | Tile::Wall(_)
+            | Tile::Pillar
+            | Tile::Bog { .. }
+            | Tile::Water { deep: true } => false,
         }
+    }
+
+    /// Whether the tile itself stops sight.
+    pub fn is_opaque(self) -> bool {
+        !self.is_walkable() && !matches!(self, Tile::Bog { .. } | Tile::Water { .. })
     }
 
     /// Level change caused by stepping onto this tile: `+1` goes down,
@@ -74,7 +105,9 @@ impl Tile {
     pub fn legacy_id(self) -> u32 {
         match self {
             Tile::Void => 0,
-            Tile::Grass { .. } => 1,
+            Tile::Grass { .. } | Tile::Path | Tile::Bog { .. } => 1,
+            Tile::EarthFloor | Tile::Water { .. } => 10,
+            Tile::Pillar => 14,
             Tile::StoneFloor { variant } => 10 + variant as u32,
             Tile::Wall(WallPiece::Horizontal(v)) => 14 + v as u32,
             Tile::Wall(WallPiece::Left) => 17,
