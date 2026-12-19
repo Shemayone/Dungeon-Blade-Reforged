@@ -1664,6 +1664,21 @@ impl Game {
     }
 }
 
+/// Where a neighbouring tile lies, in the words of the Use list.
+fn side_name(dx: i32, dy: i32) -> &'static str {
+    match (dx, dy) {
+        (0, -1) => "to the north",
+        (1, -1) => "to the north-east",
+        (1, 0) => "to the east",
+        (1, 1) => "to the south-east",
+        (0, 1) => "to the south",
+        (-1, 1) => "to the south-west",
+        (-1, 0) => "to the west",
+        (-1, -1) => "to the north-west",
+        _ => "underfoot",
+    }
+}
+
 /// Marks a log line as a ghost's, and the colour such a line is shown in.
 const WHISPER_MARK: char = '\u{1}';
 const WHISPER_COLOUR: &str = "8fd6c4";
@@ -2494,7 +2509,7 @@ impl Game {
         self.refresh_ui();
     }
 
-    fn inventory_visible(&self) -> bool {
+    pub(crate) fn inventory_visible(&self) -> bool {
         self.inventory.as_ref().is_some_and(|i| i.is_visible())
     }
 
@@ -3528,6 +3543,18 @@ impl Game {
                 self.target = Some(creature);
                 self.attack(self.plain_blow());
             } else if let Some((target, action)) = self.world.default_interaction(pos) {
+                // A click on something open looks into it; a click on
+                // the one already being looked into shuts it.
+                let can_shut = self
+                    .world
+                    .interactions_at(pos)
+                    .contains(&(target, Interaction::Close));
+                let action =
+                    if action == Interaction::Rummage && can_shut && self.looking_into(target) {
+                        Interaction::Close
+                    } else {
+                        action
+                    };
                 self.perform(target, action);
             }
         } else if button == MouseButton::RIGHT {
@@ -3560,6 +3587,7 @@ impl Game {
     fn use_in_reach(&mut self) {
         let here = self.world.player().pos;
         let mut choices = Vec::new();
+        let mut sides = Vec::new();
         for dy in -1..=1 {
             for dx in -1..=1 {
                 for (target, action) in self.world.interactions_at(here.offset(dx, dy)) {
@@ -3567,13 +3595,17 @@ impl Game {
                         action,
                         Interaction::Examine | Interaction::Attack(_) | Interaction::Shove
                     );
+                    // What is already being looked into needs no second look.
+                    let shown = action == Interaction::Rummage && self.looking_into(target);
                     if hands_on
+                        && !shown
                         && matches!(
                             target,
                             InteractionTarget::Structure(_) | InteractionTarget::Trap(_)
                         )
                     {
                         choices.push((target, action));
+                        sides.push(side_name(dx, dy));
                     }
                 }
             }
@@ -3593,15 +3625,35 @@ impl Game {
             1 => self.perform(choices[0].0, choices[0].1),
             _ => {
                 choices.truncate(9);
-                let list: Vec<String> = choices
+                let labels: Vec<String> = choices
+                    .iter()
+                    .map(|(t, a)| self.menu_label(*t, *a))
+                    .collect();
+                // Two piles of rubble read alike: say which is which.
+                let list: Vec<String> = labels
                     .iter()
                     .enumerate()
-                    .map(|(n, (t, a))| format!("{}: {}", n + 1, self.menu_label(*t, *a)))
+                    .map(|(n, label)| {
+                        if labels.iter().filter(|l| *l == label).count() > 1 {
+                            format!("{}: {label}, {}", n + 1, sides[n])
+                        } else {
+                            format!("{}: {label}", n + 1)
+                        }
+                    })
                     .collect();
                 self.log(&format!("In reach: {}", list.join("   ")));
                 self.choices = choices;
             }
         }
+    }
+
+    /// Whether the pack screen is open on what this structure holds.
+    fn looking_into(&self, target: InteractionTarget) -> bool {
+        let InteractionTarget::Structure(s) = target else {
+            return false;
+        };
+        let held = self.world.structure(s).container;
+        self.inventory_visible() && held.is_some() && self.open_storage.map(|(c, _)| c) == held
     }
 
     fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
@@ -3673,6 +3725,11 @@ impl Game {
                 self.world.structure(s).kind.name(),
                 dungeon_core::roster::BURN_MOLD_TURNS
             ),
+            InteractionTarget::Structure(s)
+                if action == Interaction::Rummage && self.world.structure(s).kind.is_openable() =>
+            {
+                format!("Look in the {}", self.world.structure(s).kind.name())
+            }
             InteractionTarget::Structure(s) if action == Interaction::Smash => {
                 format!("Smash the {} (loud)", self.world.structure(s).kind.name())
             }
