@@ -165,7 +165,7 @@ if __name__ == "__main__" and "--creatures" in sys.argv:
 
 # Modules with a build() that returns {path under godot/art: PIL image}.
 EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "structures_extra", "tiles_districts",
-                 "surface_camp", "ui_art")
+                 "surface_camp", "ui_art", "petr_barrows")
 
 
 def build_extra(only: str | None = None) -> list[Path]:
@@ -182,7 +182,10 @@ def build_extra(only: str | None = None) -> list[Path]:
         for rel, image in mod.build().items():
             path = ART / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            image.save(path)
+            if isinstance(image, str):
+                path.write_text(image)
+            else:
+                image.save(path)
             written.append(path)
     print(f"{len(written)} extra sheets")
     return written
