@@ -358,6 +358,8 @@ pub enum ItemLocation {
     Ground(GridPos),
     Container(ContainerId),
     Equipped(EquipSlot),
+    /// Used up or destroyed: a torch burnt to the stub, oil poured out.
+    Gone,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -368,6 +370,10 @@ pub struct Item {
     pub container: Option<ContainerId>,
     /// Metal and wear, for kinds that have them.
     pub quality: Option<Quality>,
+    /// Burning right now (light sources only).
+    pub lit: bool,
+    /// Turns of burning left (light sources only).
+    pub fuel: u32,
 }
 
 impl Item {

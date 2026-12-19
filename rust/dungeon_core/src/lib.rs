@@ -13,8 +13,10 @@ pub mod action;
 pub mod actor;
 pub mod container;
 pub mod entity;
+pub mod fov;
 pub mod gen;
 pub mod geom;
+pub mod light;
 pub mod map;
 pub mod rng;
 pub mod rules;
@@ -30,6 +32,7 @@ pub use entity::{
     StructureKind,
 };
 pub use geom::{Dir8, GridPos};
+pub use light::{DayPhase, Sight};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
 pub use rules::{Attribute, Character, Skill};
 pub use tile::Tile;

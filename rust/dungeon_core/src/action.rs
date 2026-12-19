@@ -41,6 +41,9 @@ pub mod cost {
     pub const TAKE: u32 = 100;
     /// Moving an item between hands, pack, storage and ground.
     pub const MOVE_ITEM: u32 = 100;
+    /// Striking a light with flint and steel.
+    pub const LIGHT: u32 = 100;
+    pub const REFILL: u32 = 200;
 }
 
 impl World {
@@ -51,6 +54,7 @@ impl World {
         if spent > 0 {
             self.pass_time(spent, &mut events);
         }
+        self.refresh_sight();
         events
     }
 
@@ -152,6 +156,18 @@ impl World {
                     cost::FREE
                 }
             }
+            (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
+            (InteractionTarget::Item(i), Interaction::Snuff) => {
+                if self.item(i).lit && self.item_in_reach(i) {
+                    self.items[i.0 as usize].lit = false;
+                    events.push(Event::Message(format!(
+                        "You put out the {}.",
+                        self.item(i).kind.name()
+                    )));
+                }
+                cost::FREE
+            }
+            (InteractionTarget::Item(i), Interaction::Refill) => self.refill_item(i, events),
             (InteractionTarget::ItemsAt(pos), Interaction::TakeAll) => {
                 let items: Vec<ItemId> = self.levels[pos.level]
                     .cell(pos.x, pos.y)
@@ -190,7 +206,58 @@ impl World {
             ItemLocation::Ground(pos) => self.player().pos.is_adjacent(pos),
             ItemLocation::Equipped(_) => true,
             ItemLocation::Container(c) => self.storage_in_reach(c),
+            ItemLocation::Gone => false,
         }
+    }
+
+    /// Sets a torch or lamp burning. One from the pack goes into a free
+    /// hand first; one lying on the ground burns where it lies.
+    fn light_item(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let name = self.item(id).kind.name();
+        let mut fail = |text: String| {
+            events.push(Event::Message(text));
+            cost::FREE
+        };
+        if !self.item_in_reach(id) {
+            return fail("You can't reach that.".into());
+        }
+        if self.light_interaction(id) != Some(Interaction::Light) {
+            return fail(format!("The {name} will not light."));
+        }
+        if let ItemLocation::Container(_) = self.item(id).location {
+            let free = [EquipSlot::OffHand, EquipSlot::MainHand]
+                .into_iter()
+                .find(|s| self.player().equipment[s.index()].is_none());
+            let Some(slot) = free else {
+                return fail(format!("You need a free hand to hold the {name}."));
+            };
+            self.equip(id, slot);
+        }
+        self.items[id.0 as usize].lit = true;
+        events.push(Event::Message(format!(
+            "You strike a spark and the {name} catches. It will burn for {} turns.",
+            self.item(id).fuel
+        )));
+        cost::LIGHT
+    }
+
+    /// Fills an empty lamp from a flask of oil in the pack.
+    fn refill_item(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let kind = self.item(id).kind;
+        if !self.item_in_reach(id) || self.light_interaction(id) != Some(Interaction::Refill) {
+            events.push(Event::Message("You have nothing to fill it with.".into()));
+            return cost::FREE;
+        }
+        let Some(flask) = self.oil_at_hand() else {
+            return cost::FREE;
+        };
+        self.destroy_item(flask);
+        self.items[id.0 as usize].fuel = kind.burn_turns();
+        events.push(Event::Message(format!(
+            "You empty a flask of oil into the {}.",
+            kind.name()
+        )));
+        cost::REFILL
     }
 
     fn player_move_item(&mut self, item: ItemId, dest: ItemDest, events: &mut Vec<Event>) -> u32 {
@@ -239,6 +306,7 @@ impl World {
     /// Charges the player `spent` hundredths of a turn and runs every other
     /// actor that is due before the player may act again.
     fn pass_time(&mut self, spent: u32, events: &mut Vec<Event>) {
+        let before = self.time;
         let speed = self.player().speed();
         self.player_mut().next_time += schedule::ticks(spent, speed);
         while let Some(id) = schedule::next_actor(&self.actors) {
@@ -251,6 +319,31 @@ impl World {
             actor.next_time += schedule::ticks(spent, actor.speed());
         }
         self.time = self.player().next_time;
+
+        for item in self.burn(before, self.time) {
+            let name = self.item(item).kind.name();
+            let seen = self.item_in_reach(item);
+            if self.item(item).kind.burns_away() {
+                self.destroy_item(item);
+                if seen {
+                    events.push(Event::Message(format!(
+                        "Your {name} gutters and burns out."
+                    )));
+                }
+            } else if seen {
+                events.push(Event::Message(format!("The {name} runs dry and goes out.")));
+            }
+        }
+        let left = crate::light::daylight_left(self.turn());
+        let was = crate::light::daylight_left(before / schedule::TURN);
+        let dusk = crate::light::DUSK_TURNS;
+        if was > dusk && left <= dusk {
+            events.push(Event::Message("The sun is low. Dusk is coming on.".into()));
+        } else if was > 0 && left == 0 {
+            events.push(Event::Message("Night falls over the barrows.".into()));
+        } else if was == 0 && left > 0 {
+            events.push(Event::Message("The sun comes up.".into()));
+        }
     }
 
     /// One creature decides and acts. Returns the cost of what it did.

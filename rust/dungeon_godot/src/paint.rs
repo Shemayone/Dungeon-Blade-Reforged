@@ -335,7 +335,7 @@ pub fn rat(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: u32) 
     let dark = rgb(70, 60, 56);
     let belly = rgb(150, 138, 124);
     let pink = rgb(214, 150, 150);
-    let step = frame % 2 == 0;
+    let step = frame.is_multiple_of(2);
 
     // Shadow on the ground.
     block(0.2, 0.82, 0.6, 0.06, Color::from_rgba8(0, 0, 0, 70));
