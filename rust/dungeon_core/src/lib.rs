@@ -35,6 +35,7 @@ pub mod haunt;
 pub mod hire;
 pub mod light;
 pub mod loot;
+pub mod lord;
 pub mod map;
 pub mod maze;
 pub mod names;

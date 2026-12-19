@@ -795,8 +795,10 @@ pub(crate) fn kind_of(id: &str) -> Option<ActorKind> {
         "wraith" => ActorKind::Wraith,
         "bone_heap" => ActorKind::BoneHeap,
         "blood_bound" => ActorKind::BloodBound,
-        // Stand-ins until the lords and the hands have their parts.
-        "barrow_lord" | "hand_of_the_lich" => ActorKind::BoneWalker,
+        // A lord sits in the lair of its district and nowhere else.
+        "barrow_lord" => return None,
+        // A stand-in until the hands have their part.
+        "hand_of_the_lich" => ActorKind::BoneWalker,
         _ => ActorKind::Shambler,
     })
 }
@@ -1820,7 +1822,11 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
         },
         trap: if trap { 100 } else { 0 },
         guards: &risen,
-        boss: ActorKind::Shambler,
+        boss: if share(theme, tier, "barrow_lord") > 0 {
+            ActorKind::BarrowLord
+        } else {
+            ActorKind::Shambler
+        },
     };
     populate(world, std::slice::from_ref(&room.chamber), &fill);
 

@@ -2059,6 +2059,11 @@ impl World {
         if self.mounds.is_empty() {
             return;
         }
+        // One time in three the talk is of a lord, while there is one
+        // they have not told all of.
+        if self.lord_rumour(tier, events) {
+            return;
+        }
         let row = &data().camp.rumours[tier as usize];
         // One they have not spoken of, if there is one.
         let fresh: Vec<usize> = (0..self.mounds.len())

@@ -92,6 +92,8 @@ pub enum Interaction {
     BurnMold,
     /// Ask one cut loose from the thread what they remember.
     Question,
+    /// Say a barrow lord's true name to its face.
+    SpeakName,
     /// Lift the mask from the face of the masked dead.
     TakeMask,
 }
@@ -131,6 +133,7 @@ impl Interaction {
             Self::BurnMold => "Burn the mold off",
             Self::TakeMask => "Take the mask from",
             Self::Question => "Question",
+            Self::SpeakName => "Speak the true name of",
         }
     }
 }
@@ -266,6 +269,8 @@ pub struct World {
     pub(crate) hire: crate::hire::Hire,
     /// Wraiths gone into the stone, and the clock time each comes back.
     pub(crate) withdrawn: Vec<(ActorId, u64)>,
+    /// The barrow lords of the field, each with its name and its bane.
+    pub(crate) lords: Vec<crate::lord::Lord>,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -380,6 +385,7 @@ impl World {
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
+            lords: Vec::new(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1158,6 +1164,9 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
+            if self.can_speak_name(a) {
+                out.push((target, Interaction::SpeakName));
+            }
             if near && self.actor(a).freed && self.actor(a).alive {
                 out.push((target, Interaction::Question));
             }

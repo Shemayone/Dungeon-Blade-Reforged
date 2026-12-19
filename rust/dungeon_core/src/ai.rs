@@ -655,6 +655,9 @@ impl World {
         if let Some(spent) = self.spirit_turn(id, events) {
             return spent;
         }
+        if let Some(spent) = self.lord_turn(id, events) {
+            return spent;
+        }
         if let Some(spent) = self.deep_turn(id, events) {
             return spent;
         }

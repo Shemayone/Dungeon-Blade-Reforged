@@ -147,6 +147,27 @@ pub fn pillar(c: &mut Gd<CanvasItem>, at: Vector2) {
     }
 }
 
+/// The stone that drops in the doorway of a lord's hall: down, it
+/// fills the tile; heaved up, only its foot shows under the lintel.
+pub fn slab(c: &mut Gd<CanvasItem>, at: Vector2, up: bool) {
+    let s = TILE;
+    if up {
+        c.draw_rect(part(at, s, 0.04, 0.0, 0.92, 0.16), rgb(132, 128, 140));
+        c.draw_rect(part(at, s, 0.04, 0.16, 0.92, 0.04), rgb(60, 56, 68));
+        return;
+    }
+    c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(30, 28, 34));
+    c.draw_rect(part(at, s, 0.04, 0.02, 0.92, 0.94), rgb(132, 128, 140));
+    c.draw_rect(part(at, s, 0.04, 0.02, 0.92, 0.06), rgb(164, 160, 172));
+    c.draw_rect(part(at, s, 0.04, 0.86, 0.92, 0.1), rgb(92, 88, 100));
+    // Tool marks, and the ring it was lowered by.
+    for (x, y, w) in [(0.14, 0.24, 0.3), (0.5, 0.4, 0.34), (0.2, 0.62, 0.26)] {
+        c.draw_rect(part(at, s, x, y, w, 0.03), rgb(104, 100, 112));
+    }
+    c.draw_rect(part(at, s, 0.42, 0.1, 0.16, 0.1), rgb(70, 60, 50));
+    c.draw_rect(part(at, s, 0.46, 0.13, 0.08, 0.05), rgb(132, 128, 140));
+}
+
 /// A timber post wedged under a cracked lintel. It leans as the work
 /// on it goes on.
 pub fn ceiling_prop(c: &mut Gd<CanvasItem>, at: Vector2, worked: f32) {
@@ -209,6 +230,7 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     match st.kind {
         StructureKind::Throne => throne(c, at),
         StructureKind::CeilingProp => ceiling_prop(c, at, st.progress().unwrap_or(0.0)),
+        StructureKind::Slab => slab(c, at, open),
         StructureKind::Flagstone => flagstone(c, at, open),
         StructureKind::SecretDoor => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(52, 50, 58));

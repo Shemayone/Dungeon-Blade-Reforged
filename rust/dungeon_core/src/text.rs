@@ -349,6 +349,10 @@ pub struct Text {
     /// What the diggers say about the state of a mound, with `{mound}`
     /// and `{state}` to fill.
     pub mound_rumours: Vec<String>,
+    /// What they say of a barrow lord, with `{mound}`, `{boss}` and
+    /// `{weakness}` to fill.
+    pub lord_names: Vec<String>,
+    pub lord_weaknesses: Vec<String>,
     pub whispers: Whispers,
     /// Given names and epithets of the buried.
     pub dead_given: Vec<String>,
@@ -587,12 +591,20 @@ fn load() -> Result<Text, String> {
             lines.iter_mut().for_each(fix);
         }
     }
-    let mound_rumours: Vec<String> = rumours
-        .facts
-        .into_iter()
-        .filter(|f| f.fact == FactKind::MoundState)
-        .map(|f| fill_with(&terms, &f.text))
-        .collect();
+    let about = |kind: FactKind| -> Vec<String> {
+        rumours
+            .facts
+            .iter()
+            .filter(|f| f.fact == kind)
+            .map(|f| fill_with(&terms, &f.text))
+            .collect()
+    };
+    let mound_rumours = about(FactKind::MoundState);
+    let lord_names = about(FactKind::BossName);
+    let lord_weaknesses = about(FactKind::BossWeakness);
+    if lord_names.is_empty() || lord_weaknesses.is_empty() {
+        return Err("data/text/rumours.ron: no rumour about a barrow lord".into());
+    }
     if mound_rumours.is_empty() {
         return Err("data/text/rumours.ron: no rumour about the state of a mound".into());
     }
@@ -600,6 +612,8 @@ fn load() -> Result<Text, String> {
         terms,
         camp,
         mound_rumours,
+        lord_names,
+        lord_weaknesses,
         whispers,
         dead_given: names.dead_given,
         dead_epithets: names.dead_epithets,

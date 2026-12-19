@@ -473,6 +473,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     }
     world.rng = stage_rng(seed, "scenery");
     scatter_scenery(&mut world, &plans, margin, on_trail);
+    world.rng = stage_rng(seed, "lords");
+    world.found_lords();
 
     world.build_camp(trailhead);
     world.player_mut().pos = trailhead;
@@ -1352,7 +1354,12 @@ fn crypt_fill<'a>(plan: &Plan, tier: u8, rank: Rank) -> Fill<'a> {
         } else {
             &[(ActorKind::BoneWalker, 100)]
         },
-        boss: ActorKind::Shambler,
+        // A great barrow of the second tier and below has its lord.
+        boss: if tier >= 2 {
+            ActorKind::BarrowLord
+        } else {
+            ActorKind::Shambler
+        },
     }
 }
 
@@ -1534,6 +1541,10 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                 '@' => {
                     // What the place was kept for. Until the roster of
                     // milestone 10, the strongest of the restless dead.
+                    if fill.boss == ActorKind::BarrowLord {
+                        world.seat_lord(pos, &mut posts);
+                        continue;
+                    }
                     world.spawn_actor(fill.boss, pos);
                     while let Some(post) = posts.pop() {
                         let kind = pick(&mut world.rng, fill.guards);
@@ -1808,6 +1819,13 @@ mod tests {
         // It is dark down there, and the looter's sight is their own.
         assert!(!w.is_visible(below.offset(0, -6)));
 
+        // This is about the way there and back: what lies in wait in
+        // this crypt has other tests.
+        for actor in w.actors.iter_mut().skip(1) {
+            if actor.pos.level == CRYPTS && actor.pos.distance(below) < 30 {
+                actor.alive = false;
+            }
+        }
         // Up, and home by the post at the trailhead.
         let aside = free_beside(&w, below).expect("room to step off the stair");
         walk(&mut w, (aside.x, aside.y));
@@ -1815,6 +1833,10 @@ mod tests {
         for _ in 0..8 {
             if w.player().pos.level == SURFACE || w.death().is_some() {
                 break;
+            }
+            // A stair is taken by stepping onto it.
+            if w.player().pos == below {
+                walk(&mut w, (aside.x, aside.y));
             }
             walk(&mut w, (mouth.x, mouth.y));
         }
