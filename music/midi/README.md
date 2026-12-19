@@ -10,6 +10,14 @@ The horns call **G–D–E♭–B♭** at the title screen. An English horn carr
 
 The opening low strings and timpani in *The Crown Beneath the Hill* adapt a four-bar rhythmic figure from *Anvil Corvus*. *Keep the Door* takes its title from the lintel hymn in the game.
 
+## Alternate main menus
+
+| Cue | Opening | Time | Meter | Loop in bars |
+| --- | --- | ---: | :---: | ---: |
+| [The Bronze Standard](mus_bronze.mid) | A march for low strings, war drums and brass. A lone English horn takes over at bar 21. | 1:41 | 4/4 | 1–52 |
+| [Ashes of the First King](mus_ashes.mid) | Low and high choirs trade phrases over a procession in E minor. The final fanfare turns to E major. | 1:44 | 3/4 | 1–44 |
+| [Riders of the Hollowmoor](mus_riders.mid) | A horn call above the harp, then a riding rhythm and a full string melody. | 1:43 | 6/8 | 1–64 |
+
 ## Playback and editing
 
 Open each Standard MIDI File (format 1, 480 ticks per quarter note) with a General MIDI instrument or import it into a sequencer with its tempo map. Each ensemble part has its own track, patch, pan and dynamics. Channel 10 carries percussion. CC11 shapes the sustained phrases.
