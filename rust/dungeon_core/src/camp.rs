@@ -1520,7 +1520,11 @@ impl World {
                     let lesson =
                         matches!(rating, Rating::Skill(s) if self.camp.lessons.contains(&s));
                     out.push(Offer {
-                        label: format!("Raise {name} from {now} to {}: {cost} points", now + 1),
+                        label: format!(
+                            "Raise {name} from {now} to {}: {cost} {}",
+                            now + 1,
+                            if cost == 1 { "point" } else { "points" }
+                        ),
                         price: None,
                         deal: Deal::Raise(rating),
                         live: cost <= self.camp.points && !used,
