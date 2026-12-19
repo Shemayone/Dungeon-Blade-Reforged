@@ -260,7 +260,7 @@ impl World {
 
         // The torches of the living, who do not dig in the dark.
         if let Some(radius) = ItemKind::Torch.light_radius() {
-            for pos in self.gang_lights() {
+            for pos in self.gang_lights().into_iter().chain(self.hired_lights()) {
                 if pos.level != here.level
                     || (pos.x - here.x).abs() > SIGHT_RADIUS + radius + DIM_RING
                     || (pos.y - here.y).abs() > SIGHT_RADIUS + radius + DIM_RING

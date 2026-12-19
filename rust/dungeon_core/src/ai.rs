@@ -394,6 +394,10 @@ impl World {
         if state == State::Dormant && self.sleeps_through(id) {
             return;
         }
+        // A hired hand goes where they are told, not where the noise is.
+        if self.hand_of(id).is_some() {
+            return;
+        }
         // A gang about its own business does not go to look at sounds.
         if self
             .gang_of(id)
@@ -651,6 +655,9 @@ impl World {
         if let Some(spent) = self.spirit_turn(id, events) {
             return spent;
         }
+        if let Some(spent) = self.hired_turn(id, events) {
+            return spent;
+        }
         if let Some(spent) = self.gang_turn(id, events) {
             return spent;
         }
@@ -763,6 +770,11 @@ impl World {
                 if lost > GIVE_UP_TURNS * TURN {
                     self.stop_hunting(id, events);
                     return cost::WAIT;
+                }
+                // A hired hand in the way, or carrying the light, may
+                // take the blow meant for the looter.
+                if let Some(spent) = self.goes_for_hand(id, events) {
+                    return spent;
                 }
                 if near {
                     // Fire in the hand unnerves vermin.
@@ -900,7 +912,12 @@ impl World {
     /// One step along the shortest way to a cell, opening a door if one
     /// is in the way and the creature has hands. `None` if there is no
     /// way.
-    fn step_toward(&mut self, id: ActorId, goal: GridPos, events: &mut Vec<Event>) -> Option<u32> {
+    pub(crate) fn step_toward(
+        &mut self,
+        id: ActorId,
+        goal: GridPos,
+        events: &mut Vec<Event>,
+    ) -> Option<u32> {
         let from = self.actor(id).pos;
         if from.level != goal.level {
             return None;

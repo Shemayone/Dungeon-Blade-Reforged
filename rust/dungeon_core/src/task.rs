@@ -111,6 +111,14 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
     }
 }
 
+/// How loud a digger's own work at a job is, and what it sounds like.
+pub(crate) fn din_of(job: Job) -> (i32, Sound) {
+    match job {
+        Job::ClearRubble | Job::DigOut => (din::SHOVEL, Sound::ShovelDig),
+        _ => (din::PICKAXE, Sound::PickStrike),
+    }
+}
+
 /// How the looter goes about things when nothing is trying to kill them.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
@@ -351,6 +359,7 @@ impl World {
         let mut out = self.kit(job).map(|k| k.modifiers).unwrap_or_default();
         out.extend(self.pace_modifier());
         out.extend(self.sight_modifier());
+        out.extend(self.helper_modifier());
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             out.push(Modifier::new("wounds", -hurt));
@@ -608,9 +617,11 @@ impl World {
         }
         self.player_mut().stamina -= due as i32;
         self.toiling = true;
-        self.structures[id.0 as usize].work_done = done + 1;
+        // A digger alongside does half as much again.
+        let step = 1 + self.digger_lends(task.job);
+        self.structures[id.0 as usize].work_done = done + step;
         self.make_noise(at, task.loudness, task.sound, ActorId::PLAYER, true, events);
-        if done + 1 >= total {
+        if done + step >= total {
             self.task = None;
             self.finish_job(id, task.job, events);
         }
@@ -664,7 +675,7 @@ impl World {
         }
     }
 
-    fn finish_job(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) {
+    pub(crate) fn finish_job(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) {
         let at = self.structure(id).pos;
         self.structures[id.0 as usize].state = OpenState::Open;
         let (sound, loudness, text) = match job {

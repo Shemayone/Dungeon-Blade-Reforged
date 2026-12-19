@@ -27,6 +27,10 @@ impl World {
     fn should_be_awake(&self, id: ActorId, stirred: &[(usize, u16)]) -> bool {
         let a = self.actor(id);
         let p = self.player().pos;
+        // A hired hand left on another level is still on the clock.
+        if self.hand_of(id).is_some() {
+            return true;
+        }
         if a.pos.level == p.level
             && (a.pos.x - p.x).abs() <= AWAKE_RADIUS
             && (a.pos.y - p.y).abs() <= AWAKE_RADIUS

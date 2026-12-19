@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -88,6 +88,9 @@ func _ready() -> void:
 		return
 	if scenario == "bands":
 		await _run_bands()
+		return
+	if scenario == "hired":
+		await _run_hired()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -1061,4 +1064,91 @@ func _run_dread() -> void:
 		print(what, " at ", at, " | ", game.state_line(), " | ", game.dread_line(-1))
 	if seen < 3:
 		return _fail("the maze holds the guarding dead of the third depth")
+	get_tree().quit(0)
+
+func _hand(line: String, n: int) -> String:
+	# The nth hired hand's part of the game's hired line.
+	return line.get_slice(" | ", n)
+
+func _run_hired() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	var line: String = game.hired_line()
+	print("in camp: ", line)
+	if not line.begins_with("hands 0 out 0"):
+		return _fail("nobody is hired before the looter asks")
+	# A thief's thirty silver buys a torchbearer for the day.
+	var purse := _silver("purse")
+	if not game.deal_at_post("Hire a torchbearer"):
+		return _fail("the hiring post has a torchbearer to hire")
+	line = game.hired_line()
+	print("hired: ", line, " | ", game.silver_line())
+	if not line.begins_with("hands 1 out 1") or _silver("purse") != purse - 50:
+		return _fail("a torchbearer hires on for five silver, paid in advance")
+	await _shot("180_hired_at_the_post")
+	await _key(KEY_ESCAPE)
+	# No man-at-arms comes to a camp without a palisade.
+	if game.deal_at_post("Hire a man-at-arms") and game.hired_line().begins_with("hands 2"):
+		return _fail("men-at-arms wait for the palisade")
+	await _key(KEY_ESCAPE)
+	# Out to the barrows together.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	line = game.hired_line()
+	print("on the field: ", line)
+	var far := _band_number(_hand(line, 1), "far")
+	if far < 0 or far > 5:
+		return _fail("the torchbearer walks the trail with the looter")
+	# Down into a mound that stands open, with no light of the looter's own.
+	var open_mound: Vector2i = game.mound_near("plundered")
+	await _walk_to(open_mound + Vector2i(0, 2), 400)
+	await _walk_to(open_mound, 6)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mouth leads down")
+	await _keys(KEY_KP_5, 6)
+	line = game.hired_line()
+	print("below: ", line, " | light of their own: ", game.has_light())
+	far = _band_number(_hand(line, 1), "far")
+	if far < 0 or far > 4:
+		return _fail("the torchbearer comes down after the looter")
+	if game.has_light():
+		return _fail("the looter carries no light of their own")
+	await _shot("181_by_the_torchbearers_light")
+	# The orders list, and an order given from it.
+	await _key(KEY_O)
+	await _shot("182_orders")
+	if not game.hired_line().contains("list true"):
+		return _fail("O opens the orders")
+	await _key(KEY_ESCAPE)
+	var turn := int(game.state_line().get_slice(" turn ", 1).get_slice(" ", 0))
+	if not game.order_hand("wait here"):
+		return _fail("a hand can be told to wait")
+	line = game.hired_line()
+	print("told to wait: ", line, " | ", game.state_line())
+	if not _hand(line, 1).contains(" Wait "):
+		return _fail("the torchbearer waits where told")
+	if int(game.state_line().get_slice(" turn ", 1).get_slice(" ", 0)) != turn + 2:
+		return _fail("an order is two turns")
+	await _key(KEY_ESCAPE)
+	# Something for them to carry.
+	if not game.order_hand("carry this"):
+		print("not beside them to hand anything over: ", game.hired_line())
+	await _shot("183_the_pack")
+	await _key(KEY_I)
+	if not game.state_line().contains("playing true"):
+		return _fail("the pack closes and the game goes on")
+	if not game.order_hand("follow me"):
+		return _fail("a hand can be told to follow again")
+	await _key(KEY_ESCAPE)
+	# Home, and paid off.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+		return _fail("the trail leads home")
+	line = game.hired_line()
+	print("home: ", line)
+	print("log: ", game.log_markup())
+	if not line.begins_with("hands 1 out 0") or not _hand(line, 1).contains("Roll") or _band_number(_hand(line, 1), "trips") != 1:
+		return _fail("the torchbearer comes home, is paid off and has one expedition behind them")
+	await _shot("184_home_with_the_hand")
 	get_tree().quit(0)

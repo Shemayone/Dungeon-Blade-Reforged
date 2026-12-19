@@ -211,6 +211,105 @@ pub struct CampText {
     pub people: Vec<Person>,
     pub carousing: Carousing,
     pub epitaphs: Vec<String>,
+    pub hireling: Hireling,
+}
+
+/// What a hired hand says underground.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hireling {
+    pub hired: Vec<String>,
+    pub afraid: Vec<String>,
+    pub hurt: Vec<String>,
+    pub flees: Vec<String>,
+    pub content: Vec<String>,
+}
+
+/// What is said of hired hands, from `data/text/hired.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiredText {
+    pub follow: Vec<String>,
+    pub wait: Vec<String>,
+    pub hold: Vec<String>,
+    pub dig: Vec<String>,
+    pub dig_nothing: Vec<String>,
+    pub dug: Vec<String>,
+    pub carry: Vec<String>,
+    pub full: Vec<String>,
+    pub go_home: Vec<String>,
+    pub wont_go: Vec<String>,
+    pub below: Vec<String>,
+    pub steady: Vec<String>,
+    pub falls: Vec<String>,
+    pub light_falls: Vec<String>,
+    pub kin: Vec<String>,
+    pub comes_home: Vec<String>,
+    pub came_back: Vec<String>,
+    pub never_seen: Vec<String>,
+    pub overnight: Vec<String>,
+    pub share: Vec<String>,
+    pub proven: Vec<String>,
+    pub saves: Vec<String>,
+    pub fails_to_save: Vec<String>,
+    pub helps: Vec<String>,
+    pub warns: Vec<String>,
+    pub reads: Vec<String>,
+    pub hired: Vec<String>,
+    pub refuse_count: Vec<String>,
+    pub refuse_debt: Vec<String>,
+    pub refuse_shunned: Vec<String>,
+    pub refuse_stage: Vec<String>,
+    pub settled: Vec<String>,
+    pub unpaid: Vec<String>,
+    pub swap: Vec<String>,
+    pub scavenger_hired: Vec<String>,
+    pub scavenger_refuses: Vec<String>,
+    pub scavenger_gone: Vec<String>,
+}
+
+impl HiredText {
+    fn lists(&mut self) -> Vec<&mut Vec<String>> {
+        vec![
+            &mut self.follow,
+            &mut self.wait,
+            &mut self.hold,
+            &mut self.dig,
+            &mut self.dig_nothing,
+            &mut self.dug,
+            &mut self.carry,
+            &mut self.full,
+            &mut self.go_home,
+            &mut self.wont_go,
+            &mut self.below,
+            &mut self.steady,
+            &mut self.falls,
+            &mut self.light_falls,
+            &mut self.kin,
+            &mut self.comes_home,
+            &mut self.came_back,
+            &mut self.never_seen,
+            &mut self.overnight,
+            &mut self.share,
+            &mut self.proven,
+            &mut self.saves,
+            &mut self.fails_to_save,
+            &mut self.helps,
+            &mut self.warns,
+            &mut self.reads,
+            &mut self.hired,
+            &mut self.refuse_count,
+            &mut self.refuse_debt,
+            &mut self.refuse_shunned,
+            &mut self.refuse_stage,
+            &mut self.settled,
+            &mut self.unpaid,
+            &mut self.swap,
+            &mut self.scavenger_hired,
+            &mut self.scavenger_refuses,
+            &mut self.scavenger_gone,
+        ]
+    }
 }
 
 /// What a rumour is about.
@@ -263,6 +362,7 @@ pub struct Text {
     /// The cult's parley, and the rest of what bands say.
     pub cult: Parley,
     pub bands: Bands,
+    pub hired: HiredText,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -417,6 +517,28 @@ fn load() -> Result<Text, String> {
             return Err("data/text/bands.ron: five standings, worst to best".into());
         }
     }
+    let mut hired: HiredText = ron::from_str(include_str!("../../../data/text/hired.ron"))
+        .map_err(|e| spot("hired.ron", e))?;
+    for lines in hired.lists() {
+        if lines.is_empty() {
+            return Err("data/text/hired.ron: a list with nothing in it".into());
+        }
+        lines.iter_mut().for_each(&fix);
+    }
+    {
+        let h = &mut camp.hireling;
+        for lines in [
+            &mut h.hired,
+            &mut h.afraid,
+            &mut h.hurt,
+            &mut h.flees,
+            &mut h.content,
+        ] {
+            if lines.is_empty() {
+                return Err("data/text/camp.ron: hireling: a list with nothing in it".into());
+            }
+        }
+    }
     let mut restock: Restock = ron::from_str(include_str!("../../../data/text/restock.ron"))
         .map_err(|e| format!("data/text/restock.ron: {e}"))?;
     for lines in [
@@ -488,6 +610,7 @@ fn load() -> Result<Text, String> {
         restock,
         cult,
         bands,
+        hired,
     })
 }
 

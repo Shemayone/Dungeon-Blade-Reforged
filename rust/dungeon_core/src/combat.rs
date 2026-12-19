@@ -171,7 +171,10 @@ fn alone() -> (u8, u8) {
 impl ActorKind {
     /// The creature's row in `data/creatures.ron`. A looter has none.
     pub fn stats(self) -> Option<CreatureStats> {
-        crate::data::data().creature(self).map(|c| c.stats)
+        crate::data::data()
+            .creature(self)
+            .map(|c| c.stats)
+            .or_else(|| self.trade().map(|t| t.def().stats))
     }
 }
 
