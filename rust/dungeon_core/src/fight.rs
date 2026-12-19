@@ -867,6 +867,10 @@ impl World {
         let Some(stats) = actor.kind.stats() else {
             return false;
         };
+        // The marked are not the living, to the lesser dead.
+        if self.dead_ignore(id) {
+            return false;
+        }
         if stats.traits.spirit {
             return self.spirit_senses(id);
         }

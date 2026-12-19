@@ -286,6 +286,9 @@ pub struct World {
     pub(crate) restocks: u32,
     /// The ghost that follows the looter.
     pub(crate) haunt: Option<crate::haunt::Whisperer>,
+    /// The rites the looter knows, their marks, and what sorcery has
+    /// left standing.
+    pub(crate) sorcery: crate::rite::Sorcery,
     /// Notable pieces and the tombs they were laid in.
     pub(crate) origins: Vec<crate::haunt::Origin>,
     /// Looters who died here before: name and cause.
@@ -400,6 +403,7 @@ impl World {
             rivals: Vec::new(),
             restocks: 0,
             haunt: None,
+            sorcery: crate::rite::Sorcery::default(),
             origins: Vec::new(),
             past_dead: Vec::new(),
             dark_turns: 0,
@@ -553,6 +557,23 @@ impl World {
                 Quality::PLAIN
             };
             w.spawn_item_with(*kind, location, quality);
+        }
+
+        // A new looter has made no bargains yet, but for the sorcerer,
+        // who made one before they came: a mark, and the rite it bought.
+        w.sorcery = crate::rite::Sorcery::default();
+        if background == Some(Background::Sorcerer) {
+            w.sorcery.marks = 1;
+            w.teach(crate::rite::RiteId::BloodMend);
+            // The scroll in their pack is one they have still to learn.
+            let scrolls: Vec<ItemId> = w
+                .carried_items()
+                .into_iter()
+                .filter(|i| w.item(*i).rite == Some(crate::rite::RiteId::BloodMend))
+                .collect();
+            for scroll in scrolls {
+                w.items[scroll.0 as usize].rite = Some(crate::rite::RiteId::CorpseLight);
+            }
         }
     }
 
@@ -999,10 +1020,13 @@ impl World {
         }
         let container = self.new_container(kind.container_size());
         let quality = kind.has_quality().then_some(quality);
+        // A scroll has one rite on it, settled by which scroll it is.
+        let rite = (kind == ItemKind::Scroll).then(|| crate::rite::RiteId::of_scroll(id.0));
         self.items.push(Item {
             location,
             container,
             quality,
+            rite,
             ..Item::blank(kind)
         });
         Some(id)

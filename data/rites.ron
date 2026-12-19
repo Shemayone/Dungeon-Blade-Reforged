@@ -1,0 +1,121 @@
+// Rites: what a looter with Witchcraft can do, and what each one costs.
+//
+// hardness is what the Witchcraft check is rolled against:
+//   Fixed(Easy | Standard | Hard | Severe | Heroic)
+//   ByTier    8 plus twice the tier of the dead thing it is done to
+//   Defence   the Defence of what it is thrown at
+// A scroll of the rite is learned with Lore at the same difficulty; ByTier
+// and Defence are learned at Hard.
+//
+// prices, all of them paid whether the rite works or not:
+//   Blood          a light wound, taken on purpose
+//   Nerve(n)       n dread
+//   Offering(n)    grave goods worth n silver for each tier of the place,
+//                  destroyed
+//   Attention(n)   a sound of loudness n that only the dead hear
+//   Years          a point of an attribute, chosen by the looter, for good
+//   Mark(n)        n marks, for good
+(
+    rites: [
+        (
+            id: CorpseLight,
+            name: "Corpse-light",
+            hardness: Fixed(Standard),
+            turns: 5,
+            prices: [Nerve(2)],
+            about: "A cold light that needs no fuel, follows you and leaves both hands free.",
+        ),
+        (
+            id: SpeakWithTheDead,
+            name: "Speak with the dead",
+            hardness: Fixed(Hard),
+            turns: 20,
+            prices: [Blood],
+            about: "One question to a body beside you. The answer is true.",
+        ),
+        (
+            id: WardTheThreshold,
+            name: "Ward the threshold",
+            hardness: Fixed(Hard),
+            turns: 10,
+            prices: [Offering(50)],
+            about: "The dead up to the tier of your Witchcraft cannot cross a doorway beside you.",
+        ),
+        (
+            id: StillTheRestless,
+            name: "Still the restless",
+            hardness: ByTier,
+            turns: 5,
+            prices: [Attention(10)],
+            about: "One risen dead within three tiles lies down again until it is disturbed.",
+        ),
+        (
+            id: Unseal,
+            name: "Unseal",
+            hardness: Fixed(Severe),
+            turns: 10,
+            prices: [Years],
+            about: "A lock, a bricked wall, a capstone or a portcullis beside you opens without a sound.",
+        ),
+        (
+            id: BloodMend,
+            name: "Blood-mend",
+            hardness: Fixed(Standard),
+            turns: 1,
+            prices: [Mark(1)],
+            about: "A serious wound closes to a light one that is seen to, or the dying are held back.",
+        ),
+        (
+            id: BindAWhisperer,
+            name: "Bind a whisperer",
+            hardness: Fixed(Severe),
+            turns: 30,
+            prices: [Nerve(3), Mark(1)],
+            about: "The ghost that follows you becomes a scout that tells what is in the next room.",
+        ),
+        (
+            id: BlackFire,
+            name: "Black fire",
+            hardness: Defence,
+            turns: 1,
+            prices: [Blood, Attention(8)],
+            about: "Fire that lights nothing, thrown at what you can see. Armour does not stop it, and it burns spirit and bone alike.",
+        ),
+    ],
+
+    // Turns of study a scroll takes.
+    study_turns: 100,
+    // Corpse-light: how far it reaches and how long it lasts.
+    light_radius: 4,
+    light_turns: 900,
+    // How long a light that turned to darkness lasts.
+    dark_turns: 100,
+    ward_turns: 600,
+    // How near a ward that invites calls the dead from.
+    ward_calls: 20,
+    still_reach: 3,
+    fire_reach: 6,
+    fire_damage: 8,
+    // Dread for each thing asked of a bound whisperer, and how far off
+    // the room it tells of may be.
+    ask_dread: 1,
+    ask_reach: 16,
+    // How far a body knows the place it lies in.
+    body_knows: 15,
+    // A miscast that wakes the dead wakes them this far off.
+    miscast_wakes: 10,
+
+    // The ladder of marks. from is the fewest marks of the rung.
+    //   prices     percent worse at camp, buying and selling
+    //   wake       loudness more that the dormant dead need to wake
+    //   ignored    the dead of this tier and under leave the looter be
+    //              unless attacked or robbed
+    //   refuse     who will not deal: Nobody, Hired, Most (all but the
+    //              fence and the witch), All
+    ladder: [
+        (from: 1, sign: "Your nails have gone grey, and your hands are cold.", prices: 10, wake: 1, ignored: 0, refuse: Nobody),
+        (from: 3, sign: "Your breath no longer fogs, and your eyes catch the light like a cat's.", prices: 25, wake: 1, ignored: 1, refuse: Hired),
+        (from: 5, sign: "You have no reflection, and the torch throws no shadow behind you.", prices: 25, wake: 1, ignored: 2, refuse: Most),
+        (from: 6, sign: "The mark is your face now.", prices: 25, wake: 1, ignored: 2, refuse: All),
+    ],
+)

@@ -228,6 +228,10 @@ pub struct Character {
     /// that every check sees it.
     #[serde(default)]
     fear: u8,
+    /// Marked past bearing the sun, and standing in it: every check
+    /// sees it.
+    #[serde(default)]
+    sun_shy: bool,
 }
 
 impl Default for Character {
@@ -236,6 +240,7 @@ impl Default for Character {
             attributes: [ATTRIBUTE_START; 6],
             skills: [SKILL_START; 18],
             fear: 0,
+            sun_shy: false,
         }
     }
 }
@@ -253,6 +258,14 @@ impl Character {
     /// 0 steady, 1 shaken, 2 haunted.
     pub fn fear(&self) -> u8 {
         self.fear
+    }
+
+    pub fn sun_shy(&self) -> bool {
+        self.sun_shy
+    }
+
+    pub(crate) fn set_sun_shy(&mut self, shy: bool) {
+        self.sun_shy = shy;
     }
 
     pub(crate) fn set_fear(&mut self, fear: u8) {

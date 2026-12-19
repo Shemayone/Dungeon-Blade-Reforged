@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 18;
+pub const VERSION: u32 = 19;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -53,6 +53,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_lords,
     before_the_pictures,
     before_the_hands,
+    before_the_rites,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -176,6 +177,12 @@ fn before_the_hands(_: &[u8]) -> Result<Vec<u8>, String> {
         "it was made before the hands of the lich took command, and cannot be continued"
             .to_string(),
     )
+}
+
+/// Version 18 had scrolls with nothing written on them and no place
+/// for marks. Its worlds are not brought forward.
+fn before_the_rites(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the rites could be learned, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

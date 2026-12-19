@@ -125,6 +125,8 @@ func _ready() -> void:
 		await _run_loot()
 	elif scenario == "traps":
 		await _run_traps()
+	elif scenario == "rites":
+		await _run_rites()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -408,6 +410,82 @@ func _silver(what: String) -> int:
 	# One number out of the game's silver line, such as "purse".
 	var words: PackedStringArray = game.silver_line().split(" ")
 	return int(words[words.find(what) + 1])
+
+# A sorcerer in the first barrow: the rites screen, a scroll studied, a
+# cold light raised, a question put to the dead, and the marks counted.
+func _run_rites() -> void:
+	await _keys(KEY_DOWN, 6)
+	await _shot("220_creation_sorcerer")
+	await _key(KEY_ENTER)
+	var line: String = game.sorcery_line()
+	print("at the start: ", line)
+	if not line.begins_with("marks 1 rites blood_mend "):
+		return _fail("a sorcerer begins with a mark and Blood-mend")
+	# A rite is long, and what lives in the barrow does not wait for it:
+	# this script has the place to itself.
+	_alone()
+	await _keys(KEY_DOWN, 9)
+	await _keys(KEY_RIGHT, 5)
+	await _keys(KEY_UP, 2)
+	game.dread_line(0)
+	# The list: the rite they know, and the scroll they carry.
+	await _key(KEY_Z)
+	await _shot("221_rites_screen")
+	await _key(KEY_ESCAPE)
+	if not game.state_line().contains("playing true"):
+		return _fail("Escape leaves the rites screen and not the game")
+	# A hundred turns over the scroll, in the dark.
+	_alone()
+	if not game.do_rite("Study the scroll"):
+		return _fail("a carried scroll can be studied")
+	print("after study: ", game.sorcery_line())
+	# The cold light. A rite may fail, and takes its price all the same.
+	game.teach_rite("corpse_light")
+	for i in 5:
+		if not game.sorcery_line().contains("light 0 "):
+			break
+		game.dread_line(0)
+		_alone()
+		if not game.do_rite("Corpse-light"):
+			return _fail("a known rite is on the list")
+		await get_tree().process_frame
+	line = game.sorcery_line()
+	print("after the light: ", line, " | ", game.dread_line(-1))
+	if line.contains("light 0 "):
+		return _fail("the corpse-light is raised within five tries")
+	await _shot("222_corpse_light")
+	# One question to the dead beside the looter, paid for in blood.
+	game.teach_rite("speak_with_the_dead")
+	await _key(KEY_RIGHT)
+	var asked := false
+	for i in 5:
+		game.dread_line(0)
+		_alone()
+		if not game.do_rite("Where is the way"):
+			return _fail("there is a body in reach to ask")
+		await get_tree().process_frame
+		if game.log_markup().contains("on your map now"):
+			asked = true
+			break
+	if not asked:
+		return _fail("the dead answer within five tries")
+	await _shot("223_the_dead_answer")
+	# The third mark shows in the top line.
+	game.teach_rite("marks 3")
+	await _key(KEY_KP_5)
+	line = game.sorcery_line()
+	print("at the end: ", line)
+	if not line.begins_with("marks 3 "):
+		return _fail("marks are counted")
+	await _shot("224_three_marks")
+
+
+# Takes what walks the first barrow, and what wanders into it, off the
+# field.
+func _alone() -> void:
+	for what in ["rat_pack", "bone_walker", "shambler", "grave_beetle", "ghoul"]:
+		game.deep_line(what, true)
+
 
 func _fail(why: String) -> void:
 	failed = true

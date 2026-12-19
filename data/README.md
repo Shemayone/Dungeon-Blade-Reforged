@@ -11,6 +11,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `camp.ron` | The camp's map, who sells what, and what every service costs |
 | `stamps/*.ron`, `districts/*.ron`, `fields/*.ron` | Read by the game since milestone 9: the chambers crypts and maze districts are built from, the eight district themes, mound sizes and states, and the field's size, mound counts and maze |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
+| `rites.ron` | The rites: what each is rolled against, how long it takes and its prices; the numbers of each effect; the ladder of marks |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |
 

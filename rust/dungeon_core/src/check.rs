@@ -104,6 +104,9 @@ pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> 
         1 => {}
         _ => all.push(Modifier::new("haunted by dread", -1)),
     }
+    if character.sun_shy() {
+        all.push(Modifier::new("the mark in daylight", -1));
+    }
     all
 }
 

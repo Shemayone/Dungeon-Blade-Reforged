@@ -832,6 +832,8 @@ pub struct Item {
     pub opens: Option<StructureId>,
     /// Turned on its side in the grid.
     pub rotated: bool,
+    /// The rite written on it (scrolls).
+    pub rite: Option<crate::rite::RiteId>,
 }
 
 impl Item {
@@ -853,13 +855,16 @@ impl Item {
             notable: false,
             opens: None,
             rotated: false,
+            rite: None,
         }
     }
 
     /// Name as shown to the player, with "storied" before a piece of
     /// note.
     pub fn display_name(&self) -> String {
-        if self.notable {
+        if let Some(rite) = self.rite {
+            format!("scroll of {}", rite.name())
+        } else if self.notable {
             format!("storied {}", self.plain_name())
         } else {
             self.plain_name()

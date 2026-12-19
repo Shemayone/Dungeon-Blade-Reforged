@@ -75,6 +75,12 @@ pub enum Action {
     Order(u8, crate::hire::Order),
     /// Take the stair the looter stands on.
     TakeStair,
+    /// Perform a rite the looter knows.
+    Rite(crate::rite::RiteId, crate::rite::RiteChoice),
+    /// Read a scroll through, to learn the rite on it.
+    Study(ItemId),
+    /// Send the bound whisperer to look into the next room.
+    AskScout,
 }
 
 /// Costs in hundredths of a turn.
@@ -247,6 +253,9 @@ impl World {
             Action::Travel(x, y) => self.start_travel(x, y, events),
             Action::Chalk => self.chalk_mark(events),
             Action::TakeStair => self.player_takes_stair(events),
+            Action::Rite(rite, choice) => self.perform_rite(rite, choice, events),
+            Action::Study(item) => self.study_scroll(item, events),
+            Action::AskScout => self.ask_scout(events),
             Action::Parley(approach) => self.player_parley(approach, events),
             Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
@@ -1122,6 +1131,7 @@ impl World {
         let turns = (self.turn() - before / schedule::TURN) as u32;
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
+        self.sorcery_turn(events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }
