@@ -124,6 +124,19 @@ Milestone 8, second part: the looters' camp.
 
 ![An evening at the alehouse](docs/m08-alehouse.png)
 
+Milestone 9, first part: the field itself.
+
+- A game is now played on a generated field of 360 by 240 tiles: about a hundred mounds set on a loose lattice, each a cairn, a barrow or a great barrow, and each sealed, buried, plundered, fallen in, or only a heap of marker stones.
+- Under every mound is a crypt built from the hand-drawn chambers in `data/stamps/crypts.ron`: an entry under the mouth and further chambers hung on its exits, with passages and crossings between. Burials, goods, traps, hidden flagstones and whatever still walks there are set in the chambers' sockets.
+- Bog lies toward the edges, standing stones and scrub between the mounds, and the trail from camp comes in from the south.
+- Each mound's crypt is a place of its own: the noise made in one stirs that one.
+- A field is made in about a quarter of a second and checked before it is used: every mound can be walked to from the trail and every chamber reached from its mouth. Saves are version 3; older saves are refused with a plain message.
+- The small field of the earlier milestones is kept for the scripted runs.
+
+![A sealed great barrow](docs/m09-sealed-barrow.png)
+
+![A plundered crypt by torchlight](docs/m09-crypt.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -154,7 +167,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 

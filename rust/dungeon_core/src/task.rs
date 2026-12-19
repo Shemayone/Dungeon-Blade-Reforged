@@ -1243,7 +1243,7 @@ mod tests {
         ];
         for (state, tool, job) in cases {
             let warrior = Background::Warrior;
-            let mut w = World::new_game(7, "Tester", warrior.character(), Some(warrior));
+            let mut w = World::new_practice(7, "Tester", warrior.character(), Some(warrior));
             w.no_wandering = true;
             for actor in w.actors.iter_mut().skip(1) {
                 actor.alive = false;

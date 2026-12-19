@@ -665,10 +665,21 @@ impl World {
             }
             let id = StructureId(i as u32);
             if st.hidden {
+                let kind = st.kind;
                 self.structures[i].hidden = false;
                 events.push(Event::Message(
-                    "The plaster here rings hollow. Behind it is a niche, walled up with its dead."
-                        .into(),
+                    match kind {
+                        crate::entity::StructureKind::SecretDoor => {
+                            // Found, it is a door like any other.
+                            self.structures[i].kind = crate::entity::StructureKind::Door;
+                            "A draught moves along the wall. There is a door here, faced with stone to pass for wall."
+                        }
+                        crate::entity::StructureKind::Flagstone => {
+                            "One flagstone rocks under your hand. There is a hollow beneath it."
+                        }
+                        _ => "The plaster here rings hollow. Behind it is a niche, walled up with its dead.",
+                    }
+                    .into(),
                 ));
                 found += 1;
             } else if let Some(cache) = st.cache.filter(|_| st.burial.is_none()) {

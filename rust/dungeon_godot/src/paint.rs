@@ -90,6 +90,21 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
                 );
             }
         }
+        Tile::EarthFloor => {
+            c.draw_rect(full, rgb(92, 74, 54));
+            c.draw_rect(part(at, s, 0.2, 0.3, 0.14, 0.08), rgb(74, 58, 42));
+            c.draw_rect(part(at, s, 0.6, 0.65, 0.12, 0.08), rgb(108, 88, 64));
+        }
+        Tile::Pillar => {
+            c.draw_rect(full, floor(0));
+            pillar(c, at);
+        }
+        Tile::Bog { variant } => {
+            c.draw_rect(full, rgb(52, 74, 58));
+            let x = 0.15 + 0.3 * (variant % 2) as f32;
+            c.draw_rect(part(at, s, x, 0.3, 0.4, 0.12), rgb(36, 52, 56));
+            c.draw_rect(part(at, s, 0.3, 0.65, 0.35, 0.1), rgb(40, 58, 60));
+        }
         Tile::Mound(piece) if piece == MOUND_ENTRANCE => {
             c.draw_rect(full, rgb(96, 90, 84));
             c.draw_rect(part(at, s, 0.15, 0.1, 0.7, 0.9), rgb(14, 12, 16));
@@ -108,10 +123,89 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
     }
 }
 
+/// A round column of drums, standing on whatever floor is drawn first.
+pub fn pillar(c: &mut Gd<CanvasItem>, at: Vector2) {
+    let s = TILE;
+    c.draw_rect(part(at, s, 0.2, 0.78, 0.6, 0.16), rgb(40, 38, 46));
+    c.draw_rect(part(at, s, 0.26, 0.1, 0.48, 0.74), rgb(150, 146, 156));
+    c.draw_rect(part(at, s, 0.26, 0.1, 0.12, 0.74), rgb(178, 174, 184));
+    c.draw_rect(part(at, s, 0.62, 0.1, 0.12, 0.74), rgb(112, 108, 120));
+    c.draw_rect(part(at, s, 0.2, 0.04, 0.6, 0.1), rgb(168, 164, 174));
+    c.draw_rect(part(at, s, 0.2, 0.74, 0.6, 0.1), rgb(128, 124, 136));
+    for band in [0.32, 0.54] {
+        c.draw_rect(part(at, s, 0.26, band, 0.48, 0.03), rgb(104, 100, 112));
+    }
+}
+
+/// A high seat of stone with a worn step.
+pub fn throne(c: &mut Gd<CanvasItem>, at: Vector2) {
+    let s = TILE;
+    let stone = rgb(132, 126, 138);
+    let dark = rgb(84, 80, 92);
+    c.draw_rect(part(at, s, 0.22, 0.04, 0.56, 0.5), stone);
+    c.draw_rect(part(at, s, 0.28, 0.1, 0.44, 0.38), dark);
+    c.draw_rect(part(at, s, 0.36, 0.0, 0.28, 0.08), rgb(164, 158, 170));
+    c.draw_rect(part(at, s, 0.12, 0.44, 0.76, 0.16), stone);
+    c.draw_rect(part(at, s, 0.12, 0.36, 0.12, 0.3), rgb(156, 150, 162));
+    c.draw_rect(part(at, s, 0.76, 0.36, 0.12, 0.3), rgb(156, 150, 162));
+    c.draw_rect(part(at, s, 0.18, 0.6, 0.64, 0.2), dark);
+    c.draw_rect(part(at, s, 0.08, 0.8, 0.84, 0.14), stone);
+    c.draw_rect(part(at, s, 0.34, 0.5, 0.32, 0.06), rgb(118, 44, 40));
+}
+
+/// A floor slab that has been found to sit loose.
+pub fn flagstone(c: &mut Gd<CanvasItem>, at: Vector2, lifted: bool) {
+    let s = TILE;
+    if lifted {
+        c.draw_rect(part(at, s, 0.14, 0.2, 0.72, 0.66), rgb(22, 20, 26));
+        c.draw_rect(part(at, s, 0.1, 0.06, 0.72, 0.22), rgb(138, 134, 146));
+        c.draw_rect(part(at, s, 0.1, 0.24, 0.72, 0.05), rgb(96, 92, 104));
+    } else {
+        c.draw_rect_ex(part(at, s, 0.12, 0.14, 0.76, 0.72), rgb(46, 44, 52))
+            .filled(false)
+            .width(2.0)
+            .done();
+        c.draw_rect(part(at, s, 0.44, 0.44, 0.12, 0.08), rgb(46, 44, 52));
+    }
+}
+
 pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     let s = TILE;
     let open = st.state == OpenState::Open;
     match st.kind {
+        StructureKind::Throne => throne(c, at),
+        StructureKind::Flagstone => flagstone(c, at, open),
+        StructureKind::SecretDoor => {
+            c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(52, 50, 58));
+            c.draw_rect(part(at, s, 0.0, 0.35, 1.0, 0.3), rgb(120, 116, 128));
+        }
+        StructureKind::Fresco => {
+            c.draw_rect(part(at, s, 0.1, 0.2, 0.8, 0.6), rgb(150, 96, 70));
+            c.draw_rect(part(at, s, 0.2, 0.3, 0.2, 0.4), rgb(196, 168, 96));
+            c.draw_rect(part(at, s, 0.55, 0.35, 0.25, 0.3), rgb(70, 96, 120));
+        }
+        StructureKind::Tablet => {
+            c.draw_rect(part(at, s, 0.15, 0.2, 0.7, 0.6), rgb(140, 136, 146));
+            for row in 0..3 {
+                c.draw_rect(
+                    part(at, s, 0.22, 0.3 + 0.14 * row as f32, 0.56, 0.05),
+                    rgb(70, 66, 78),
+                );
+            }
+        }
+        StructureKind::Brazier => {
+            c.draw_rect(part(at, s, 0.46, 0.5, 0.08, 0.4), rgb(70, 62, 56));
+            c.draw_rect(part(at, s, 0.25, 0.36, 0.5, 0.16), rgb(96, 84, 72));
+            c.draw_rect(part(at, s, 0.3, 0.84, 0.4, 0.08), rgb(70, 62, 56));
+        }
+        StructureKind::Dressing(_) => {
+            c.draw_rect(part(at, s, 0.25, 0.6, 0.5, 0.2), rgb(190, 184, 166));
+            c.draw_rect(part(at, s, 0.35, 0.48, 0.2, 0.14), rgb(206, 200, 182));
+        }
+        StructureKind::Scenery(_) | StructureKind::MarkerStones => {
+            c.draw_rect(part(at, s, 0.3, 0.15, 0.4, 0.75), rgb(128, 126, 122));
+            c.draw_rect(part(at, s, 0.3, 0.15, 0.12, 0.75), rgb(156, 154, 150));
+        }
         StructureKind::CampFolk(_) => player(c, at, true),
         StructureKind::Building(_) | StructureKind::BuildingPart => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(110, 82, 52));
