@@ -284,7 +284,7 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
             .filter(|(tier, size, _)| *tier == 1 && (*size == cairn || *size == barrow))
             .map(|(_, _, under)| under)
             .collect();
-        for pair in small.chunks_exact(2) {
+        for pair in small.as_chunks::<2>().0 {
             hauls.push(haul(pair.iter().flat_map(|p| p.iter().copied()).collect()));
         }
     }
