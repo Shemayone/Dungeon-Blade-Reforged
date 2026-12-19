@@ -159,6 +159,43 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             }
         }
         StructureKind::ShaftFoot => {}
+        StructureKind::Urn => {
+            c.draw_circle(at + Vector2::new(0.5, 0.6) * s, 0.26 * s, rgb(150, 96, 62));
+            c.draw_rect(part(at, s, 0.38, 0.18, 0.24, 0.2), rgb(126, 80, 52));
+        }
+        StructureKind::Coffin => {
+            c.draw_rect(part(at, s, 0.12, 0.3, 0.76, 0.42), rgb(104, 86, 66));
+            if !open {
+                c.draw_rect(part(at, s, 0.16, 0.34, 0.68, 0.34), rgb(128, 106, 80));
+            }
+        }
+        StructureKind::Niche => {
+            c.draw_rect(part(at, s, 0.2, 0.1, 0.6, 0.5), rgb(20, 18, 18));
+            c.draw_rect(part(at, s, 0.2, 0.55, 0.6, 0.08), rgb(120, 116, 108));
+        }
+        StructureKind::Altar | StructureKind::OfferingTable | StructureKind::Plinth => {
+            let wide = if st.kind == StructureKind::Plinth {
+                0.4
+            } else {
+                0.8
+            };
+            c.draw_rect(
+                part(at, s, (1.0 - wide) / 2.0, 0.4, wide, 0.45),
+                rgb(132, 128, 120),
+            );
+            c.draw_rect(
+                part(at, s, (1.0 - wide) / 2.0 - 0.04, 0.34, wide + 0.08, 0.1),
+                rgb(160, 156, 146),
+            );
+        }
+        StructureKind::Remains | StructureKind::DeadLooter => {
+            let bone = rgb(206, 198, 176);
+            c.draw_circle(at + Vector2::new(0.3, 0.5) * s, 0.1 * s, bone);
+            c.draw_rect(part(at, s, 0.4, 0.46, 0.4, 0.08), bone);
+            if st.kind == StructureKind::DeadLooter {
+                c.draw_rect(part(at, s, 0.5, 0.56, 0.26, 0.2), rgb(120, 84, 50));
+            }
+        }
         StructureKind::Door => {
             let wood = rgb(120, 74, 36);
             if open {
@@ -371,9 +408,42 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 );
             }
         }
-        K::Bag => {
+        K::Bag | K::Sack | K::Pack => {
             c.draw_circle(p(0.5, 0.6), unit * 0.3, rgb(176, 138, 88));
             c.draw_rect(boxed(0.4, 0.15, 0.2, 0.2), rgb(130, 98, 60));
+        }
+        // Fired clay: a belly and a neck.
+        K::Urn | K::Bowl | K::OrganJar => {
+            c.draw_circle(p(0.5, 0.6), unit * 0.3, rgb(150, 96, 62));
+            c.draw_rect(boxed(0.38, 0.14, 0.24, 0.22), rgb(126, 80, 52));
+        }
+        // Worked metal a hand can close on.
+        K::Torc | K::Brooch | K::ArmRing => {
+            c.draw_arc_ex(p(0.5, 0.5), unit * 0.24, 0.6, 5.7, 16, gold)
+                .width(thick)
+                .done();
+        }
+        K::Goblet | K::DrinkingHorn | K::Figurine | K::BurialMask => {
+            c.draw_rect(boxed(0.3, 0.16, 0.4, 0.5), gold);
+            c.draw_rect(boxed(0.44, 0.66, 0.12, 0.2), gold);
+        }
+        K::Testament => {
+            c.draw_rect(boxed(0.2, 0.24, 0.6, 0.52), rgb(170, 132, 96));
+            c.draw_circle(p(0.5, 0.5), unit * 0.08, rgb(150, 40, 36));
+        }
+        // Small kit: a wrapped bundle.
+        K::Chalk
+        | K::Spikes
+        | K::Lockpicks
+        | K::Key
+        | K::AlarmLine
+        | K::Rations
+        | K::Waterskin
+        | K::HealingDraught
+        | K::Antidote
+        | K::FirePot => {
+            c.draw_rect(boxed(0.26, 0.3, 0.48, 0.4), leather);
+            c.draw_rect(boxed(0.26, 0.46, 0.48, 0.06), linen);
         }
     }
 }

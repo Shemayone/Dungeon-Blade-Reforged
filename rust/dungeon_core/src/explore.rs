@@ -139,6 +139,9 @@ impl World {
                 found += 1;
             }
         }
+        if success {
+            found += self.find_caches(events);
+        }
         if found == 0 {
             events.push(Event::Message(
                 "You go over the floor and the walls around you and find nothing.".into(),

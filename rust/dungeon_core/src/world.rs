@@ -70,6 +70,12 @@ pub enum Interaction {
     Untie,
     /// Go down a roped shaft, or up from its foot.
     Climb,
+    /// Take a standing urn up whole.
+    Lift,
+    /// Break a standing urn where it stands.
+    Smash,
+    /// Go over what lies on or in a thing: a niche, an altar, a statue.
+    Rummage,
 }
 
 impl Interaction {
@@ -96,6 +102,9 @@ impl Interaction {
             Self::TieRope => "Tie a rope off at",
             Self::Untie => "Take up the rope at",
             Self::Climb => "Climb the rope at",
+            Self::Lift => "Lift",
+            Self::Smash => "Smash",
+            Self::Rummage => "Look over",
         }
     }
 }
@@ -187,6 +196,8 @@ pub struct World {
     pub(crate) toiling: bool,
     /// The mounds of the field: where each is entered, and its state.
     pub(crate) mounds: Vec<(GridPos, MoundState)>,
+    /// Steps taken overloaded since the last point of stamina they cost.
+    pub(crate) haul_steps: u32,
 }
 
 impl World {
@@ -221,6 +232,7 @@ impl World {
             resting: false,
             toiling: false,
             mounds: Vec::new(),
+            haul_steps: 0,
         }
     }
 
@@ -369,6 +381,8 @@ impl World {
         );
         gen::make_barrow_as(&mut w, 62, 26, 8, 7, MoundState::Plundered, None);
 
+        w.furnish_demo();
+
         // What lives here, and what does not but moves anyway. Rats in
         // the grass and in two of the halls; a bone-walker shut in the
         // side room of the first barrow; a shambler in the side room of
@@ -412,6 +426,62 @@ impl World {
         w
     }
 
+    /// Grave furniture for the first two barrows, so that every way of
+    /// getting at goods is a short walk from the start: a statue
+    /// wearing a necklace and an urn in the first, a coffin, a niche,
+    /// an offering table, an altar and a dead looter in the second.
+    fn furnish_demo(&mut self) {
+        use crate::entity::Make;
+        use crate::loot::{Burial, Find, Rank, TombState};
+        let at = |x, y| GridPos::new(1, x, y);
+        let made = |kind: ItemKind, make: Make| Find {
+            make: Some(make),
+            ..Find::plain(kind)
+        };
+        let place = |w: &mut World, kind: StructureKind, pos: GridPos| {
+            (w.is_passable(pos) && w.cell_is_bare(pos)).then(|| w.spawn_structure(kind, pos))
+        };
+        let damp = |rank| Burial::new(rank, 1, TombState::Damp);
+        if let Some(statue) = place(self, StructureKind::Statue, at(9, 12)) {
+            self.stock(statue, vec![made(ItemKind::Necklace, Make::Silver)]);
+        }
+        if let Some(urn) = place(self, StructureKind::Urn, at(12, 12)) {
+            self.bury(urn, damp(Rank::Freeholder));
+        }
+        if let Some(coffin) = place(self, StructureKind::Coffin, at(14, 27)) {
+            self.bury(coffin, damp(Rank::Warrior));
+        }
+        if let Some(niche) = place(self, StructureKind::Niche, at(15, 23)) {
+            self.bury(niche, damp(Rank::Commoner));
+        }
+        if let Some(niche) = place(self, StructureKind::Niche, at(15, 25)) {
+            self.bury(niche, damp(Rank::Freeholder));
+            self.structures[niche.0 as usize].hidden = true;
+        }
+        if let Some(table) = place(self, StructureKind::OfferingTable, at(12, 22)) {
+            self.stock(
+                table,
+                vec![
+                    made(ItemKind::Bowl, Make::Copper),
+                    made(ItemKind::Goblet, Make::Bronze),
+                ],
+            );
+        }
+        if let Some(altar) = place(self, StructureKind::Altar, at(9, 22)) {
+            self.stock(altar, vec![made(ItemKind::Chalice, Make::Silver)]);
+        }
+        if let Some(body) = place(self, StructureKind::DeadLooter, at(9, 27)) {
+            let mut kit = vec![
+                Find::plain(ItemKind::Rope),
+                Find::plain(ItemKind::Torch),
+                Find::plain(ItemKind::OilFlask),
+                Find::plain(ItemKind::Spikes),
+            ];
+            kit.extend(crate::loot::coins(14));
+            self.stock(body, kit);
+        }
+    }
+
     /// True if nothing stands on a cell: no structure and no actor.
     fn cell_is_bare(&self, pos: GridPos) -> bool {
         self.actor_at(pos).is_none()
@@ -422,7 +492,8 @@ impl World {
 
     /// A world from rows of text, for tests: one underground level with
     /// `#` wall, `.` floor, `+` a shut door, `C` a chest, `S` a
-    /// sarcophagus, `@` the looter, `b` a bone-walker, `s` a shambler
+    /// sarcophagus, `U` an urn, `K` a coffin, `N` a niche, `T` a statue,
+    /// `@` the looter, `b` a bone-walker, `s` a shambler
     /// and `r` a rat pack. Nothing wanders in.
     #[cfg(test)]
     pub(crate) fn from_rows(rows: &[&str], background: Background, seed: u64) -> Self {
@@ -451,6 +522,18 @@ impl World {
                     }
                     'S' => {
                         w.spawn_structure(StructureKind::Sarcophagus, pos);
+                    }
+                    'U' => {
+                        w.spawn_structure(StructureKind::Urn, pos);
+                    }
+                    'K' => {
+                        w.spawn_structure(StructureKind::Coffin, pos);
+                    }
+                    'N' => {
+                        w.spawn_structure(StructureKind::Niche, pos);
+                    }
+                    'T' => {
+                        w.spawn_structure(StructureKind::Statue, pos);
                     }
                     '@' => start = pos,
                     'b' => actors.push((ActorKind::BoneWalker, pos)),
@@ -573,6 +656,10 @@ impl World {
             work_total: 0,
             base_turns: 0,
             rope: None,
+            hidden: false,
+            gone: false,
+            burial: None,
+            cache: None,
         });
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.push(id);
@@ -618,13 +705,10 @@ impl World {
         let container = self.new_container(kind.container_size());
         let quality = kind.has_quality().then_some(quality);
         self.items.push(Item {
-            kind,
             location,
             container,
             quality,
-            lit: false,
-            fuel: kind.burn_turns(),
-            count: kind.bundle(),
+            ..Item::blank(kind)
         });
         Some(id)
     }
@@ -643,6 +727,12 @@ impl World {
             .iter()
             .find(|s| s.container == Some(id))
             .map(|s| s.kind.name())
+            .or_else(|| {
+                self.items
+                    .iter()
+                    .find(|i| i.container == Some(id))
+                    .map(|i| i.kind.name())
+            })
             .unwrap_or("container")
     }
 
@@ -707,6 +797,13 @@ impl World {
         for &s in &cell.structures {
             let target = InteractionTarget::Structure(s);
             let st = self.structure(s);
+            // What is plastered over is not there until it is found.
+            if st.hidden {
+                continue;
+            }
+            if near && st.kind.is_surface() {
+                out.push((target, Interaction::Rummage));
+            }
             if near && st.kind.is_openable() {
                 out.push((
                     target,
@@ -721,6 +818,10 @@ impl World {
             }
             if near && st.kind == StructureKind::Chest && st.state == OpenState::Closed {
                 out.push((target, Interaction::Break));
+            }
+            if near && st.kind == StructureKind::Urn {
+                out.push((target, Interaction::Lift));
+                out.push((target, Interaction::Smash));
             }
             if near && st.is_obstacle() {
                 out.extend(
@@ -781,7 +882,11 @@ impl World {
     /// reach, otherwise look at it.
     pub fn default_interaction(&self, pos: GridPos) -> Option<(InteractionTarget, Interaction)> {
         let cell = self.levels.get(pos.level)?.cell(pos.x, pos.y)?;
-        let top = *cell.structures.last()?;
+        let top = *cell
+            .structures
+            .iter()
+            .rev()
+            .find(|s| !self.structure(**s).hidden)?;
         self.interactions_at(pos)
             .into_iter()
             .find(|(t, _)| *t == InteractionTarget::Structure(top))
@@ -848,13 +953,17 @@ impl World {
         if !self.player().pos.is_adjacent(pos) {
             return fail("You can't reach that.".into());
         }
-        let Some(bag) = self.player_bag() else {
-            return fail("You have no bag to put it in.".into());
-        };
-        if self.move_to_container(id, bag, None) {
+        let storages = self.carried_storages();
+        if storages.is_empty() {
+            return fail("You have nothing to put it in.".into());
+        }
+        if storages
+            .into_iter()
+            .any(|c| self.move_to_container(id, c, None))
+        {
             (Event::Message(format!("You take the {name}.")), true)
         } else {
-            fail(format!("The {name} does not fit in your bag."))
+            fail(format!("The {name} does not fit in what you carry."))
         }
     }
 
@@ -932,6 +1041,19 @@ impl World {
                 .map(|(_, x, y)| (*x, *y)),
             _ => None,
         };
+        // Like goes with like: coin onto coin, stone onto stone.
+        if old != ItemLocation::Container(dest) || at.is_some() {
+            let before = self.item(id).count;
+            if self.merge_into(id, dest, at) {
+                return true;
+            }
+            // Dropped on a full stack of its like: what fitted went.
+            let onto_other =
+                at.is_some_and(|(x, y)| self.container(dest).get(x, y).is_some_and(|o| o != id));
+            if onto_other {
+                return self.item(id).count < before;
+            }
+        }
         let (w, h) = self.item(id).kind.grid_size();
         self.detach(id);
         let cont = &mut self.containers[dest.0 as usize];
@@ -971,8 +1093,13 @@ impl World {
     /// pack.
     pub fn carried_items(&self) -> Vec<ItemId> {
         let mut out: Vec<ItemId> = self.player().equipment.iter().flatten().copied().collect();
-        if let Some(bag) = self.player_bag() {
-            out.extend(self.container(bag).items().into_iter().map(|(i, _, _)| i));
+        for storage in self.carried_storages() {
+            out.extend(
+                self.container(storage)
+                    .items()
+                    .into_iter()
+                    .map(|(i, _, _)| i),
+            );
         }
         out
     }

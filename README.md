@@ -80,6 +80,17 @@ Milestone 6, tools and obstacles:
 
 ![Breaking a capstone](docs/m06-breaking-the-capstone.png)
 
+Milestone 7, items and containers (first part):
+
+- Every item has a weight and a price (`entity.rs`). Gear is priced by its metal and wear, grave goods by what they are made of: copper or clay, bronze, silver, gold. Coins go a hundred to a cell and weigh a stone a hundred; stones of a kind go ten to a cell
+- The load (`carry.rs`): 10 stones and 4 more for each point of Strength and of Packing. Over that the looter is burdened (a step and a half, louder, -2 to Agility, no stamina back while walking); over half as much again, overloaded (two turns a step, a point of stamina every five steps, -4, no climbing); over twice, pinned until something is put down. Dropping the pack is free
+- Grave goods are rolled when a burial is first opened (`loot.rs`): the rank of the dead sets how many rolls and their worth, the tier scales it, a d100 picks the type, and the state of the tomb sets the wear on metal. A stone lid may hide quiet bones, something that sits up, an empty robbed box, a crossbow, or a false bottom that a search finds
+- More ways to goods than a lid: an urn opened, lifted and carried out whole, or smashed (loud, and what is breakable breaks); a coffin pried in 10 turns with a crowbar and 20 without; a niche gone through in 2 turns, or found under plaster by a search; a necklace taken straight off a statue; what a destroyed creature leaves behind
+- A stone is an "uncut stone" until one look with Lore names it, or someone at camp does
+- The pack window shows the load, and the weight and worth of what the pointer is on
+
+![An urn smashed](docs/m07-urn-smashed.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -127,6 +138,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | T | Treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | S | Sneak: moves become careful steps, slower and quieter |
+| X | Use what is in reach; with several choices, pick one by number |
 | E | Search around you (5 turns) |
 | Q | Stand and listen (3 turns) |
 | R | Rest until rested or disturbed |
@@ -141,7 +153,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles. Next: 7, items and containers.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers, first part. Next: the rest of 7 (traps, locks, the belt).
 
 ## License
 

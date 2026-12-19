@@ -132,7 +132,15 @@ impl World {
             let resting = action == Action::Wait || self.resting;
             let health = &self.player().health;
             // Toil gives nothing back.
-            if !health.is_down() && !health.is_bleeding() && !self.toiling {
+            // Toil gives nothing back, and neither does walking under
+            // more than can be carried easily.
+            let hauling = !resting
+                && matches!(
+                    action,
+                    Action::Move(_) | Action::Sneak(_) | Action::StepBack(_)
+                )
+                && self.burden() != crate::carry::Burden::Unburdened;
+            if !health.is_down() && !health.is_bleeding() && !self.toiling && !hauling {
                 self.player_mut().recover(spent.div_ceil(100), resting);
             }
             self.pass_time(spent, &mut events);
@@ -252,6 +260,11 @@ impl World {
             events.push(Event::Blocked);
             return cost::FREE;
         }
+        // The load has its say before the feet do.
+        if !self.haul(events) {
+            return cost::FREE;
+        }
+        let burden = self.burden();
         let threats = self.adjacent_enemies();
         if careful {
             if threats.is_empty() {
@@ -294,13 +307,17 @@ impl World {
             Gait::Sneak => cost::SNEAK,
             _ => cost::STEP,
         };
-        let step = pace * self.player().health.move_cost_percent() / 100;
+        let step =
+            pace * self.player().health.move_cost_percent() / 100 * burden.step_percent() / 100;
         // Every step is heard, mail most of all.
         let (sound, loudness) = match gait {
             Gait::Sneak => (Sound::SneakStep, loud::SNEAK),
             _ => (Sound::Step, loud::WALK),
         };
-        let loudness = loudness + self.mail_worn();
+        let mut loudness = loudness + self.mail_worn();
+        if burden != crate::carry::Burden::Unburdened {
+            loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
+        }
         self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
 
         // Stairs: same x/y, neighbouring level.
@@ -355,6 +372,14 @@ impl World {
                 // A stone lid is not lifted, it is worked off.
                 self.start_task(s, Job::PryLid, events)
             }
+            (InteractionTarget::Structure(s), Interaction::Open)
+                if self.structure(s).kind == StructureKind::Coffin =>
+            {
+                self.pry_coffin(s, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
+            (InteractionTarget::Structure(s), Interaction::Smash) => self.smash_urn(s, events),
+            (InteractionTarget::Structure(s), Interaction::Rummage) => self.rummage(s, events),
             (InteractionTarget::Structure(s), Interaction::Work(job)) => {
                 self.start_task(s, job, events)
             }
@@ -382,6 +407,9 @@ impl World {
                 self.make_noise(at, loud::DOOR, sound, ActorId::PLAYER, true, events);
                 // Lifting the lid of a tomb is touching the goods of the dead.
                 if moved && opened && kind != StructureKind::Door {
+                    if kind.is_burial() {
+                        self.unseal(s, events, true);
+                    }
                     self.disturb(at, events);
                 }
                 cost::OPEN_CLOSE
@@ -393,6 +421,7 @@ impl World {
                 events.push(event);
                 if done {
                     self.handled(at, Sound::ItemTake, events);
+                    self.study(i, events);
                     cost::TAKE
                 } else {
                     cost::FREE
@@ -424,10 +453,16 @@ impl World {
                     .unwrap_or_default();
                 let mut spent = cost::FREE;
                 for i in items {
+                    // Grabbing by the armful breaks what is breakable.
+                    if self.fumbles(i, events) {
+                        spent += cost::TAKE;
+                        continue;
+                    }
                     let (event, done) = self.take(i);
                     events.push(event);
                     if done {
                         spent += cost::TAKE;
+                        self.study(i, events);
                     }
                 }
                 if spent > 0 {
@@ -444,7 +479,9 @@ impl World {
     /// next to them.
     pub fn storage_in_reach(&self, id: ContainerId) -> bool {
         if let Some(st) = self.structures.iter().find(|s| s.container == Some(id)) {
-            return st.state == OpenState::Open && self.player().pos.is_adjacent(st.pos);
+            let open = st.state == OpenState::Open
+                || (st.kind.is_surface() && st.kind != StructureKind::Niche);
+            return open && !st.hidden && !st.gone && self.player().pos.is_adjacent(st.pos);
         }
         self.items
             .iter()
@@ -636,6 +673,12 @@ impl World {
         let from = self.item(item).location;
         let from_pos = self.item_pos(item);
         let spent = self.place_item(item, dest, from, rummage, &name, events);
+        // Out of a tomb and into the hand is the first good look at it.
+        if self.item(item).location != from
+            && matches!(from, ItemLocation::Container(c) if !self.carried_storages().contains(&c))
+        {
+            self.study(item, events);
+        }
         if spent > 0
             || (dest == ItemDest::Ground && from != ItemLocation::Ground(self.player().pos))
         {
@@ -694,9 +737,25 @@ impl World {
                     cost::MOVE_ITEM
                 }
             }
+            ItemDest::Ground if self.item(item).kind == crate::entity::ItemKind::Urn => {
+                self.drop_urn(item, events);
+                cost::FREE
+            }
             ItemDest::Ground => {
                 self.drop_item(item);
                 events.push(Event::Message(format!("You drop the {name}.")));
+                // A pack let fall is heard.
+                if self.item(item).container.is_some() {
+                    let here = self.player().pos;
+                    self.make_noise(
+                        here,
+                        loud::DRAG,
+                        Sound::ItemDrop,
+                        ActorId::PLAYER,
+                        true,
+                        events,
+                    );
+                }
                 // Letting go of something is free, as in a fight it must be.
                 cost::FREE
             }

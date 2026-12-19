@@ -152,6 +152,10 @@ impl World {
         if p.fumbled {
             parts.push(Modifier::new("off balance", -2));
         }
+        // A load slows the feet, not the sword arm.
+        if !(can_parry && parry > dodge) {
+            parts.extend(self.burden_modifier());
+        }
         let crowd = self.adjacent_enemies().len() as i32 - 1;
         if crowd > 0 {
             parts.push(Modifier::new("outnumbered", -2 * crowd));
@@ -551,6 +555,7 @@ impl World {
                 ActorKind::Looter => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
+            self.leave_remains(at, kind);
             return;
         }
         // A serious wound tests the nerve of anything that has one.

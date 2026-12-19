@@ -88,6 +88,10 @@ pub enum Sound {
     RubbleFall,
     RopeDrop,
     RopeClimb,
+    /// Fired clay breaking.
+    PotBreak,
+    /// A trap letting go.
+    TrapSpring,
 }
 
 impl Sound {
@@ -121,6 +125,8 @@ impl Sound {
             Self::GateLift => "iron shrieking in its grooves",
             Self::CapstoneCrack | Self::WallBreak | Self::RubbleFall => "stone falling",
             Self::RopeDrop | Self::RopeClimb => "a rope creaking",
+            Self::PotBreak => "pottery breaking",
+            Self::TrapSpring => "a sharp snap",
         }
     }
 }

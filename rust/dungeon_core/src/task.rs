@@ -706,6 +706,7 @@ impl World {
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
         if job == Job::PryLid {
+            self.unseal(id, events, true);
             if let Some(storage) = self.structure(id).container {
                 events.push(Event::ContainerOpened(storage));
             }
@@ -740,22 +741,9 @@ impl World {
         }
     }
 
-    /// Carrying enough that a climb is hard work: a pack more than half
-    /// full.
+    /// Carrying enough that a climb is hard work: over the carry limit.
     pub fn is_loaded(&self) -> bool {
-        let Some(bag) = self.player_bag() else {
-            return false;
-        };
-        let bag = self.container(bag);
-        let used: u32 = bag
-            .items()
-            .into_iter()
-            .map(|(i, _, _)| {
-                let (w, h) = self.item(i).kind.grid_size();
-                w * h
-            })
-            .sum();
-        used * 2 > bag.width * bag.height
+        self.burden() >= crate::carry::Burden::Burdened
     }
 
     pub(crate) fn tie_rope(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
@@ -843,6 +831,9 @@ impl World {
         }
         if self.held_by().is_some() {
             return fail("Not while something has hold of you.");
+        }
+        if self.burden() >= crate::carry::Burden::Overloaded {
+            return fail("Not under this load. The rope would hold; your arms would not.");
         }
         let loaded = self.is_loaded();
         let effort = if loaded { 2 } else { 1 };

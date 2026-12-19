@@ -455,6 +455,7 @@ impl World {
         if mail > 0 {
             out.push(Modifier::new("chainmail", -mail));
         }
+        out.extend(self.burden_modifier());
         if self.actor(id).mind.state == State::Investigating {
             out.push(Modifier::new("it is distracted", 2));
         }

@@ -52,6 +52,8 @@ pub struct Game {
     audio: Audio,
     /// Moves are careful steps while this is on.
     sneaking: bool,
+    /// Choices offered by the Use key, waiting for a number.
+    choices: Vec<(InteractionTarget, Interaction)>,
     /// When the last sound of long work was played, so that work run
     /// fast is not a wall of noise.
     work_sound_at: f64,
@@ -85,6 +87,7 @@ impl INode2D for Game {
             death_label: None,
             audio: Audio::default(),
             sneaking: false,
+            choices: Vec::new(),
             work_sound_at: -1.0,
         }
     }
@@ -279,8 +282,16 @@ impl INode2D for Game {
                 }
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
+                    // A niche under plaster is wall until it is found.
+                    if st.hidden {
+                        continue;
+                    }
+                    let laden = st
+                        .container
+                        .is_some_and(|c| !self.world.container(c).is_empty())
+                        || st.burial.is_some();
                     // What shuts a mound is already in the picture of it.
-                    if !drawn && !self.art.structure(&mut canvas, st, hovered, at) {
+                    if !drawn && !self.art.structure(&mut canvas, st, laden, hovered, at) {
                         paint::structure(&mut canvas, st, at);
                     }
                     if st.kind == StructureKind::ShaftFoot && self.world.rope_at(*s) {
@@ -304,9 +315,9 @@ impl INode2D for Game {
                 let shown = if visible { cell.items.len().min(3) } else { 0 };
                 for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
                     let at = at + Vector2::new((n + 3 - shown) as f32 * 5.0 - 10.0, 0.0);
-                    let kind = self.world.item(*i).kind;
-                    if !self.art.ground_item(&mut canvas, kind, hovered, at) {
-                        paint::item(&mut canvas, kind, at, Vector2::splat(TILE));
+                    let item = self.world.item(*i);
+                    if !self.art.ground_item(&mut canvas, item, hovered, at) {
+                        paint::item(&mut canvas, item.kind, at, Vector2::splat(TILE));
                     }
                 }
                 // Darkness: remembered cells are a dim blue-grey, cells in
@@ -646,6 +657,15 @@ impl Game {
         if self.sneaking {
             fight += "   SNEAKING";
         }
+        let burden = self.world.burden();
+        if burden != dungeon_core::Burden::Unburdened {
+            fight += &format!(
+                "   {} ({} of {})",
+                burden.name().to_uppercase(),
+                dungeon_core::stones(self.world.carried_weight()),
+                dungeon_core::stones(self.world.carry_limit())
+            );
+        }
         match self.world.chosen_pace() {
             Pace::Usual => {}
             pace => fight += &format!("   Pace: {}", pace.name()),
@@ -679,7 +699,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nSneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -689,10 +709,25 @@ impl Game {
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
         }
+        let beside = self.shown_storage().is_some();
         if let Some(inv) = &mut self.inventory {
-            inv.set_size(inventory_ui::panel_size(self.open_storage.is_some()));
+            inv.set_size(inventory_ui::panel_size(beside));
             inv.queue_redraw();
         }
+    }
+
+    /// The storage shown beside the pack: the one opened, or else a
+    /// sack or an urn held in the hands.
+    pub(crate) fn shown_storage(&self) -> Option<ContainerId> {
+        self.open_storage.map(|(c, _)| c).or_else(|| {
+            [
+                dungeon_core::EquipSlot::OffHand,
+                dungeon_core::EquipSlot::MainHand,
+            ]
+            .into_iter()
+            .filter_map(|s| self.world.player().equipment[s.index()])
+            .find_map(|i| self.world.item(i).container)
+        })
     }
 
     fn set_inventory_visible(&mut self, visible: bool) {
@@ -847,6 +882,27 @@ impl Game {
             }
             return;
         }
+        // A number answers the Use key's question; anything else
+        // withdraws it.
+        if !self.choices.is_empty() && !echo {
+            let choices = std::mem::take(&mut self.choices);
+            let digits = [
+                Key::KEY_1,
+                Key::KEY_2,
+                Key::KEY_3,
+                Key::KEY_4,
+                Key::KEY_5,
+                Key::KEY_6,
+                Key::KEY_7,
+                Key::KEY_8,
+                Key::KEY_9,
+            ];
+            let picked = digits.iter().position(|d| *d == key);
+            if let Some((target, action)) = picked.and_then(|n| choices.get(n)).copied() {
+                self.perform(target, action);
+                return;
+            }
+        }
         let dir = match key {
             Key::KP_1 | Key::END => Some(Dir8::SW),
             Key::KP_2 | Key::DOWN => Some(Dir8::S),
@@ -902,6 +958,7 @@ impl Game {
             Key::R => self.act(Action::Rest),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
+            Key::X => self.use_in_reach(),
             Key::TAB => self.cycle_target(),
             Key::F => self.attack(self.plain_blow()),
             Key::H => self.attack(Blow::Heavy),
@@ -1077,6 +1134,41 @@ impl Game {
         }
     }
 
+    /// The Use key: everything hands can be laid on from here. One
+    /// choice is done at once; several are listed, to be picked by
+    /// number.
+    fn use_in_reach(&mut self) {
+        let here = self.world.player().pos;
+        let mut choices = Vec::new();
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                for (target, action) in self.world.interactions_at(here.offset(dx, dy)) {
+                    let hands_on = !matches!(
+                        action,
+                        Interaction::Examine | Interaction::Attack(_) | Interaction::Shove
+                    );
+                    if hands_on && matches!(target, InteractionTarget::Structure(_)) {
+                        choices.push((target, action));
+                    }
+                }
+            }
+        }
+        match choices.len() {
+            0 => self.log("There is nothing in reach to use."),
+            1 => self.perform(choices[0].0, choices[0].1),
+            _ => {
+                choices.truncate(9);
+                let list: Vec<String> = choices
+                    .iter()
+                    .enumerate()
+                    .map(|(n, (t, a))| format!("{}: {}", n + 1, self.menu_label(*t, *a)))
+                    .collect();
+                self.log(&format!("In reach: {}", list.join("   ")));
+                self.choices = choices;
+            }
+        }
+    }
+
     fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
         match target {
             InteractionTarget::Structure(s) if action == Interaction::Force => format!(
@@ -1102,11 +1194,33 @@ impl Game {
                 self.world.structure(s).kind.name(),
                 self.world.break_chance()
             ),
+            InteractionTarget::Structure(s)
+                if action == Interaction::Open
+                    && self.world.structure(s).kind == StructureKind::Coffin =>
+            {
+                let turns = if self
+                    .world
+                    .best_tool(dungeon_core::ItemKind::Crowbar)
+                    .is_some()
+                {
+                    "10 turns with the crowbar"
+                } else {
+                    "20 turns without a crowbar"
+                };
+                format!("Pry the lid off the coffin ({turns}, 1 stamina)")
+            }
+            InteractionTarget::Structure(s) if action == Interaction::Smash => {
+                format!("Smash the {} (loud)", self.world.structure(s).kind.name())
+            }
+            InteractionTarget::Structure(s) if action == Interaction::Lift => format!(
+                "Lift the {} and carry it (needs a free hand)",
+                self.world.structure(s).kind.name()
+            ),
             InteractionTarget::Structure(s) => {
                 format!("{} {}", action.label(), self.world.structure(s).kind.name())
             }
             InteractionTarget::Item(i) => {
-                format!("{} {}", action.label(), self.world.item(i).kind.name())
+                format!("{} {}", action.label(), self.world.item(i).display_name())
             }
             InteractionTarget::Actor(a) => {
                 let name = self.world.actor_name(a);
