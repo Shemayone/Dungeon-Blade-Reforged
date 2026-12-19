@@ -405,6 +405,7 @@ impl INode2D for Game {
         self.anim_time += delta;
         self.audio.tick(delta as f32);
         self.watch_the_making();
+        self.keep_the_looter_in_view();
         // A looter in a panic runs without being told to, eight steps a
         // second.
         let beat = |t: f64| (t * 8.0) as u64;
@@ -2844,6 +2845,39 @@ impl Game {
         true
     }
 
+    /// The pack screen is wide and lies over the middle of the view.
+    /// While it is up the view slides so that the looter, and whatever
+    /// they are looking into, stand in the strip that is left beside it.
+    fn keep_the_looter_in_view(&mut self) {
+        // The pack came up over the sheet: the sheet gives way.
+        if self.inventory_visible() {
+            if let Some(sheet) = &mut self.sheet_panel {
+                if sheet.is_visible() {
+                    sheet.set_visible(false);
+                }
+            }
+        }
+        let shift = match &self.inventory {
+            Some(pack) if pack.is_visible() => {
+                let width = self.base().get_viewport_rect().size.x;
+                let edge = pack.get_position().x + pack.get_size().x;
+                // No room beside it: leave the view alone.
+                if width - edge < 2.0 * TILE * self.zoom {
+                    0.0
+                } else {
+                    (edge + width) / 2.0 - width / 2.0
+                }
+            }
+            _ => 0.0,
+        };
+        if let Some(camera) = &mut self.camera {
+            let offset = Vector2::new(-shift / self.zoom, 0.0);
+            if camera.get_offset() != offset {
+                camera.set_offset(offset);
+            }
+        }
+    }
+
     pub(crate) fn inventory_visible(&self) -> bool {
         self.inventory.as_ref().is_some_and(|i| i.is_visible())
     }
@@ -3078,8 +3112,12 @@ impl Game {
         match key {
             Key::I => self.set_inventory_visible(!self.inventory_visible()),
             Key::C => {
+                let show = self.sheet_panel.as_ref().is_some_and(|s| !s.is_visible());
+                // There is not room for the sheet beside the pack.
+                if show && self.inventory_visible() {
+                    self.set_inventory_visible(false);
+                }
                 if let Some(sheet) = &mut self.sheet_panel {
-                    let show = !sheet.is_visible();
                     sheet.set_visible(show);
                 }
             }
