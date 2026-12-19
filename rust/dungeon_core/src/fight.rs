@@ -1661,7 +1661,7 @@ mod tests {
             }
             // What will not hold is known a third of the way in, and
             // that is sooner than blood loss adds a wound.
-            assert!(TREAT_TURNS / FAILED_DRESSING < wound::BLEED_WOUND_TURNS);
+            const { assert!(TREAT_TURNS / FAILED_DRESSING < wound::BLEED_WOUND_TURNS) };
             assert_eq!(
                 w.time() - time,
                 (TREAT_TURNS / FAILED_DRESSING) as u64 * TURN
