@@ -2551,7 +2551,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Orders: O   Click: use   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat: T   Yield: Y\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Orders: O   Click: use   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -2868,6 +2868,7 @@ impl Game {
             Key::G => self.act(Action::Guard),
             Key::T => self.act(Action::Treat),
             Key::P => self.act(Action::Push),
+            Key::Y => self.act(Action::Parley(dungeon_core::faction::Approach::Yield)),
             Key::ESCAPE if self.inventory_visible() => self.set_inventory_visible(false),
             Key::ESCAPE | Key::F10 => self.open_menu(String::new()),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),

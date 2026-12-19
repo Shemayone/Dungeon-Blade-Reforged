@@ -109,6 +109,10 @@ pub const DOWN_AT: u32 = 6;
 pub const STABILISED_AT: u32 = 5;
 /// Turns of dying per point of Brawn.
 pub const DYING_TURNS_PER_BRAWN: u32 = 5;
+/// Turns a light wound takes off what a dying looter has left.
+pub const DYING_LIGHT: u32 = 2;
+/// Turns a serious wound takes off it. A mortal one ends it.
+pub const DYING_SERIOUS: u32 = 5;
 /// A bleeding body wound costs one stamina every this many turns.
 pub const BLEED_STAMINA_TURNS: u32 = 5;
 /// With no stamina left, bleeding costs a wound point every this many turns.

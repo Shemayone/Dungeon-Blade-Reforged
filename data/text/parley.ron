@@ -120,4 +120,16 @@
     gone: [
         "The lights of {gang} go up out of the place and are gone.",
     ],
+    yielded: [
+        "You let go of what you hold and show your hands. {leader} looks at them a long moment. \"Sensible. Turn out the pack.\"",
+        "\"Enough,\" you say, and it is. {leader} whistles the others back. \"Alive is cheap today. Everything that shines, on the floor.\"",
+    ],
+    no_quarter: [
+        "\"After what you did to one of mine?\" says {leader}. Nobody lowers a blade.",
+        "You show your hands. {gang} have a death to answer, and keep coming.",
+    ],
+    stripped: [
+        "Nobody strikes again. {leader} crouches by you and goes through your pack as if you were already a grave.",
+        "\"Leave it,\" says {leader}, and the blades stop. \"No sense blunting an edge. See what it carried.\"",
+    ],
 )

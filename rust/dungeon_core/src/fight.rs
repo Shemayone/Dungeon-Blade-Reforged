@@ -877,6 +877,10 @@ impl World {
         if self.over.is_some() || !self.actor(id).alive {
             return;
         }
+        // Looters do not hack at a body: they go through its pack.
+        if self.player().health.is_down() && self.rob_the_fallen(id, events) {
+            return;
+        }
         let kind = self.actor(id).kind;
         let stats = kind.stats().expect("creatures have stats");
         let name = kind.name();
@@ -988,6 +992,32 @@ impl World {
         } else {
             String::new()
         };
+        // A body already going takes no new wounds: each blow that
+        // would have wounded brings the end nearer, and a mortal one is
+        // the end.
+        if wounded && self.player().health.is_down() {
+            let left = self.player().health.dying.unwrap_or(0);
+            let off = match wound::classify(through, threshold) {
+                Hurt::Light => wound::DYING_LIGHT,
+                Hurt::Serious => wound::DYING_SERIOUS,
+                _ => left,
+            };
+            if off >= left {
+                events.push(Event::Message(format!(
+                    "A blow to the {place} for {through}{stopped}. It is the last."
+                )));
+                let cause = format!("Finished on the ground by {}", self.last_harm);
+                self.die(cause, events);
+            } else {
+                let left = left - off;
+                self.player_mut().health.dying = Some(left);
+                events.push(Event::Message(format!(
+                    "A blow to the {place} for {through}{stopped}. You are past feeling it: {left} {} left.",
+                    if left == 1 { "turn is" } else { "turns are" }
+                )));
+            }
+            return;
+        }
         match wound::classify(through, threshold) {
             Hurt::None => events.push(Event::Message(format!(
                 "A blow to the {place}, and your armour turns it{stopped}."
@@ -1632,6 +1662,54 @@ mod tests {
             w.perform(Action::Wait);
         }
         assert!(w.player().stamina >= stamina);
+    }
+
+    #[test]
+    fn blows_on_the_dying_bring_the_end_nearer_and_add_no_wounds() {
+        let mut w = arena(Background::Warrior, 2);
+        w.last_harm = "a bone-walker".into();
+        w.fall_dying(&mut Vec::new());
+        w.player_mut().health.dying = Some(12);
+        let wounds = w.player().health.wounds.len();
+        let threshold = w.player().character.wound_threshold();
+        let from = ActorKind::BoneWalker;
+
+        // A graze is still only a graze.
+        w.hurt_player_with(1, Location::Body, from, false, &mut Vec::new());
+        assert_eq!(w.player().health.dying, Some(12));
+
+        // A light wound's worth takes two turns off, a serious one five.
+        let mut events = Vec::new();
+        w.hurt_player_with(threshold / 2 + 1, Location::Body, from, false, &mut events);
+        assert_eq!(w.player().health.dying, Some(12 - wound::DYING_LIGHT));
+        w.hurt_player_with(threshold + 1, Location::Legs, from, false, &mut events);
+        let left = 12 - wound::DYING_LIGHT - wound::DYING_SERIOUS;
+        assert_eq!(w.player().health.dying, Some(left));
+        assert_eq!(w.player().health.wounds.len(), wounds, "no new wounds");
+        assert!(events.iter().any(
+            |e| matches!(e, Event::Message(m) if m.ends_with(&format!("{left} turns are left.")))
+        ));
+        assert!(w.death().is_none());
+
+        // A mortal blow is the end, and is named for what it was.
+        let mut events = Vec::new();
+        w.hurt_player_with(2 * threshold, Location::Head, from, false, &mut events);
+        let cause = events.iter().find_map(|e| match e {
+            Event::Died(cause) => Some(cause.clone()),
+            _ => None,
+        });
+        assert_eq!(
+            cause.as_deref(),
+            Some("Finished on the ground by a bone-walker")
+        );
+        assert_eq!(w.player().health.wounds.len(), wounds);
+
+        // So is a lesser one when less is left than it takes.
+        let mut w = arena(Background::Warrior, 2);
+        w.fall_dying(&mut Vec::new());
+        w.player_mut().health.dying = Some(wound::DYING_SERIOUS);
+        w.hurt_player_with(threshold + 1, Location::Body, from, false, &mut Vec::new());
+        assert!(w.death().is_some());
     }
 
     #[test]
