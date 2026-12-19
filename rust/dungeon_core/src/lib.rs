@@ -43,6 +43,7 @@ pub mod task;
 pub mod text;
 pub mod tile;
 pub mod trap;
+pub mod travel;
 pub mod validate;
 mod wander;
 pub mod world;

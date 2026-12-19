@@ -22,6 +22,8 @@ extends Node
 ## `--scenario=field` plays on the generated field: out of camp by the
 ## trail, across the grass to the nearest plundered barrow, down into its
 ## crypt with a torch, and up again to look at a sealed one.
+## `--scenario=map` goes down into the maze, chalks a mark, opens the map,
+## writes a note on it and walks back to the stair on one order.
 ## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
 ## goes down it and walks through the district below and into the next.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
@@ -49,7 +51,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -60,6 +62,9 @@ func _ready() -> void:
 		return
 	if scenario == "maze":
 		await _run_maze()
+		return
+	if scenario == "map":
+		await _run_map()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -422,6 +427,92 @@ func _run_camp() -> void:
 	f.store_string(game.state_line())
 	f.close()
 	print("silver ", game.silver_line())
+	print("state ", game.state_line())
+	get_tree().quit(0)
+
+func _type(text: String) -> void:
+	# Letters as a keyboard sends them: a key with its character.
+	for i in text.length():
+		var ev := InputEventKey.new()
+		ev.unicode = text.unicode_at(i)
+		ev.keycode = KEY_SPACE if text[i] == " " else (text.to_upper().unicode_at(i) as Key)
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+func _place() -> Vector2i:
+	# Where the looter stands, from "... at level,x,y playing ...".
+	var at: String = game.state_line().get_slice(" at ", 1).get_slice(" ", 0)
+	return Vector2i(int(at.get_slice(",", 1)), int(at.get_slice(",", 2)))
+
+func _run_map() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	await _key(KEY_KP_5)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	var own: String = game.district_line(0)
+	var middle := Vector2i(int(own.get_slice(" ", 0)), int(own.get_slice(" ", 1)))
+	await _walk_to(middle, 3)
+	var near := _place()
+	var steps := await _walk_to(middle, 90)
+	print("walked ", steps, " ", game.state_line())
+	if _place() == near:
+		return _fail("the looter walks into the district")
+	# A mark on the stone, with a word.
+	if not game.hand_chalk():
+		return _fail("there is room in the pack for chalk")
+	await _key(KEY_K)
+	await _type("back")
+	await _shot("120_chalking")
+	await _key(KEY_ENTER)
+	if not game.map_line().contains("marks 1"):
+		return _fail("chalk leaves a mark: " + game.map_line())
+	await _key(KEY_KP_6)
+	await _shot("121_chalk_mark")
+	await _key(KEY_KP_4)
+	# The ground is kept drawn in chunks, and only those near the view.
+	var kept := int(game.map_line().get_slice("chunks ", 1))
+	print("chunks kept ", kept)
+	if kept < 1 or kept > 80:
+		return _fail("the ground is drawn in chunks near the view: " + str(kept))
+	# The map: the whole field, then closer.
+	await _key(KEY_M)
+	if not game.map_line().begins_with("open"):
+		return _fail("M opens the map: " + game.map_line())
+	await _shot("122_map_whole")
+	await _key(KEY_EQUAL)
+	await _key(KEY_EQUAL)
+	await _shot("123_map_close")
+	game.map_point(near.x, near.y)
+	var line: String = game.map_line()
+	print("map ", line)
+	if int(line.get_slice("route ", 1)) < 3:
+		return _fail("the map shows the way back: " + line)
+	await _key(KEY_N)
+	await _type("stair up")
+	await _key(KEY_ENTER)
+	if not game.map_line().contains("marks 2"):
+		return _fail("a note is written on the map: " + game.map_line())
+	await _shot("124_map_note")
+	# One order, and the looter walks it.
+	await _key(KEY_ENTER)
+	if game.map_line().begins_with("open"):
+		return _fail("setting out rolls the map up")
+	var frames := 0
+	while frames < 600 and not game.map_line().contains("walking 0"):
+		frames += 1
+		await get_tree().process_frame
+	print("walked back in ", frames, " frames: ", game.state_line())
+	if _place() != near:
+		return _fail("the looter walks back by the way they know")
+	await _shot("125_walked_back")
 	print("state ", game.state_line())
 	get_tree().quit(0)
 

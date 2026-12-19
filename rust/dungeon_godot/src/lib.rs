@@ -8,9 +8,11 @@ use godot::prelude::*;
 mod art;
 mod audio;
 mod camp_ui;
+mod chunk;
 mod creation_ui;
 mod game;
 mod inventory_ui;
+mod map_ui;
 mod menu_ui;
 mod paint;
 
