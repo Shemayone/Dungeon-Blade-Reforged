@@ -43,7 +43,7 @@
         id: Scavenger,
         name: "scavenger",
         description: "A lone looter too poor or too frightened to dig. Quick fingers, quicker feet, and no stomach for a fight.",
-        stats: (tier: 1, attack: 4, defence: 10, damage: 3, armour: 1, threshold: 6, hits: 6, pace_x100: 100, morale: 5, initiative: 9, might: 4, sight: 1, sight_of_light: 20, family: Living),
+        stats: (tier: 1, attack: 3, defence: 10, damage: 3, armour: 0, threshold: 5, hits: 2, pace_x100: 100, morale: 5, initiative: 9, might: 4, sight: 1, sight_of_light: 20, family: Living),
     ),
     (
         id: Ghoul,
@@ -73,13 +73,13 @@
         id: RivalLooter,
         name: "rival looter",
         description: "Someone else with a spade and the same idea. A person: they carry light, they can be talked to, and they remember.",
-        stats: (tier: 2, attack: 5, defence: 11, damage: 5, armour: 1, threshold: 7, hits: 6, pace_x100: 100, morale: 7, initiative: 7, might: 5, sight: 1, sight_of_light: 20, family: Living, group: (3, 5)),
+        stats: (tier: 2, attack: 4, defence: 10, damage: 4, armour: 1, threshold: 6, hits: 3, pace_x100: 100, morale: 6, initiative: 7, might: 5, sight: 1, sight_of_light: 20, family: Living, group: (2, 4)),
     ),
     (
         id: GangLeader,
         name: "gang leader",
         description: "The one the others look at before they do anything. Better armed, and harder to frighten.",
-        stats: (tier: 2, attack: 6, defence: 12, damage: 6, armour: 2, threshold: 8, hits: 6, pace_x100: 100, morale: 8, initiative: 8, might: 6, sight: 1, sight_of_light: 20, family: Living),
+        stats: (tier: 2, attack: 5, defence: 11, damage: 5, armour: 1, threshold: 7, hits: 4, pace_x100: 100, morale: 8, initiative: 8, might: 6, sight: 1, sight_of_light: 20, family: Living),
     ),
     (
         id: Wight,
@@ -109,7 +109,7 @@
         id: TombCultist,
         name: "tomb cultist",
         description: "One of the living who serve what lies below. They chant, they carry candles, and some of them know a rite.",
-        stats: (tier: 3, attack: 7, defence: 12, damage: 6, armour: 1, threshold: 8, hits: 6, pace_x100: 100, morale: 8, initiative: 7, might: 5, sight: 1, sight_of_light: 20, family: Living, group: (3, 6)),
+        stats: (tier: 3, attack: 7, defence: 12, damage: 6, armour: 1, threshold: 8, hits: 4, pace_x100: 100, morale: 8, initiative: 7, might: 5, sight: 1, sight_of_light: 20, family: Living, group: (3, 6)),
     ),
     (
         id: UrnSwarm,

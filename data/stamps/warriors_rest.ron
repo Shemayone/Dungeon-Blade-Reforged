@@ -205,7 +205,7 @@ StampSet(
             role: Cell,
             tiers: (2, 5),
             weight: 14,
-            ranks: [Warrior],
+            ranks: [Commoner, Freeholder, Warrior],
             rows: [
                 "#####",
                 "#dSd#",
@@ -220,7 +220,7 @@ StampSet(
             role: Cell,
             tiers: (2, 5),
             weight: 12,
-            ranks: [Warrior],
+            ranks: [Commoner, Freeholder, Warrior],
             rows: [
                 "#######",
                 "#S.S.S#",
@@ -235,7 +235,7 @@ StampSet(
             role: Cell,
             tiers: (2, 5),
             weight: 10,
-            ranks: [Warrior],
+            ranks: [Freeholder, Warrior],
             rows: [
                 "#####",
                 "#NmN#",
@@ -266,7 +266,7 @@ StampSet(
             role: Tomb,
             tiers: (2, 5),
             weight: 12,
-            ranks: [Warrior],
+            ranks: [Freeholder, Warrior],
             rows: [
                 "#############",
                 "#S.S.S.S.S.S#",

@@ -140,6 +140,18 @@ impl Burial {
     pub fn multiplier(self) -> i32 {
         crate::data::data().loot.tiers[self.tier as usize - 1].value_x10
     }
+
+    /// What such a burial fetches at the fence, taken one with another,
+    /// in silver: the middle of its rolls at the middle of their worth.
+    /// For whoever reckons a tomb without lifting its lid.
+    pub fn reckoned(self) -> u32 {
+        let data = crate::data::data();
+        let (lo, hi) = self.rank.rolls();
+        let (low, high) = self.rank.value();
+        let pays = data.camp.fence.pays;
+        // Rolls and worth are each twice their middle here.
+        ((lo + hi) * (low + high) * self.multiplier() * pays / 4_000).max(1) as u32
+    }
 }
 
 /// What lifting a stone lid finds.
@@ -226,6 +238,23 @@ impl Find {
     }
 }
 
+/// A share of a worth in silver, as coin: what a roll pays when it has
+/// nothing better to show. Under five silver it is counted out in copper
+/// bits, so a pauper's fare is not rounded away.
+fn share(worth: i32, percent: u32) -> Vec<Find> {
+    let tenths = worth * percent as i32 / 10;
+    if tenths >= 50 {
+        coins(tenths / 10)
+    } else if tenths > 0 {
+        vec![Find {
+            count: tenths as u32,
+            ..Find::made(ItemKind::Coins, Make::Copper)
+        }]
+    } else {
+        Vec::new()
+    }
+}
+
 /// Coin to a value in silver: crowns for a fortune, silver for a purse,
 /// copper for a pauper's fare.
 pub fn coins(value: i32) -> Vec<Find> {
@@ -282,8 +311,40 @@ fn stone(rng: &mut Rng, budget: i32) -> Option<GemKind> {
 }
 
 /// One roll on the goods table, worth no more than the budget. What the
-/// roll cannot afford comes as coin instead.
+/// roll cannot afford comes as coin instead: as much as a fence would
+/// have paid for the good, since coin is spent at its face. What a good
+/// leaves of the roll's worth buys a lesser thing or two beside it, and
+/// the last of it lies about as coin, in part.
 pub fn good(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Vec<Find> {
+    let coin = &crate::data::data().loot.coin;
+    let Some(mut out) = pieces(rng, good, budget, burial) else {
+        return share(budget, coin.pays);
+    };
+    let spent = |finds: &[Find]| finds.iter().map(Find::value).sum::<i32>();
+    let mut left = budget - spent(&out);
+    for _ in 0..coin.more {
+        if left < CHANGE {
+            break;
+        }
+        let kind = Good::roll(rng);
+        if let Some(more) = pieces(rng, kind, left, burial) {
+            left -= spent(&more);
+            out.extend(more);
+        }
+    }
+    if left >= CHANGE {
+        let (least, most) = coin.change;
+        out.extend(share(left, rng.range(least as i32, most as i32) as u32));
+    }
+    out
+}
+
+/// The least a roll must have left, in silver, for it to show.
+const CHANGE: i32 = 5;
+
+/// The good itself, if the budget buys one. `None` for coin, and for
+/// what the budget does not reach.
+fn pieces(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Option<Vec<Find>> {
     let piece = |rng: &mut Rng, kinds: &[ItemKind]| -> Option<Find> {
         // Try the kinds in a random order from a random start.
         let start = rng.below_incl(kinds.len() as u32 - 1) as usize;
@@ -422,16 +483,7 @@ pub fn good(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Vec<Find>
             (find.value() <= budget).then(|| vec![find])
         }
     };
-    let mut out = found.unwrap_or_default();
-    // What is left of the roll's worth lies about as coin, in part.
-    let spent: i32 = out.iter().map(Find::value).sum();
-    let left = budget - spent;
-    if out.is_empty() {
-        out.extend(coins(budget));
-    } else if left >= 5 {
-        out.extend(coins(rng.range(left / 2, left)));
-    }
-    out
+    found.filter(|f| !f.is_empty())
 }
 
 /// A piece with a history: gold, a great stone, or a blade of the best
@@ -489,6 +541,31 @@ pub fn goods(rng: &mut Rng, burial: Burial) -> Vec<Find> {
     }
     if rng.percent(burial.rank.notable()) {
         out.push(notable(rng, burial));
+    }
+    heap(out)
+}
+
+/// Coin of one metal lies in one heap, a hundred to a stack, after the
+/// goods: several rolls do not leave several small purses.
+fn heap(finds: Vec<Find>) -> Vec<Find> {
+    let mut counts = [0u32; Make::ALL.len()];
+    let mut out = Vec::with_capacity(finds.len());
+    for find in finds {
+        match find.make {
+            Some(make) if find.kind == ItemKind::Coins => counts[make as usize] += find.count,
+            _ => out.push(find),
+        }
+    }
+    for make in Make::ALL.into_iter().rev() {
+        let mut left = counts[make as usize];
+        while left > 0 {
+            let count = left.min(ItemKind::Coins.stack_limit());
+            out.push(Find {
+                count,
+                ..Find::made(ItemKind::Coins, make)
+            });
+            left -= count;
+        }
     }
     out
 }
@@ -836,6 +913,98 @@ mod tests {
         };
         assert_eq!(steel(1), 0);
         assert!(steel(2) < steel(3) && steel(3) < steel(5));
+    }
+
+    #[test]
+    fn a_roll_that_comes_up_coin_pays_what_a_fence_would_have() {
+        let mut rng = Rng::new(6);
+        let burial = Burial::new(Rank::Freeholder, 1, TombState::Damp);
+        // Half of forty, in silver.
+        let purse = good(&mut rng, Good::Coins, 40, burial);
+        assert_eq!(purse.len(), 1);
+        assert_eq!((purse[0].make, purse[0].count), (Some(Make::Silver), 20));
+        // Half of seven is three and a half: thirty-five copper bits.
+        let purse = good(&mut rng, Good::Coins, 7, burial);
+        assert_eq!((purse[0].make, purse[0].count), (Some(Make::Copper), 35));
+        // A stone no budget of five reaches is paid the same way.
+        let purse = good(&mut rng, Good::Gems, 5, burial);
+        assert_eq!((purse[0].make, purse[0].count), (Some(Make::Copper), 25));
+        // And a roll never lays down more than it is worth.
+        for _ in 0..2_000 {
+            let budget = rng.range(1, 400);
+            let kind = Good::roll(&mut rng);
+            let worth: i32 = good(&mut rng, kind, budget, burial)
+                .iter()
+                .map(|f| match f.kind {
+                    // Copper bits are tenths, and `value` is whole silver.
+                    ItemKind::Coins if f.make == Some(Make::Copper) => 0,
+                    _ => f.value(),
+                })
+                .sum();
+            assert!(worth <= budget, "{kind:?}: {worth} out of {budget}");
+        }
+    }
+
+    #[test]
+    fn what_a_good_leaves_of_a_roll_buys_lesser_things_beside_it() {
+        let mut rng = Rng::new(8);
+        let burial = Burial::new(Rank::Noble, 1, TombState::SealedDry);
+        let (mut one, mut more) = (0, 0);
+        for _ in 0..500 {
+            let finds = good(&mut rng, Good::Vessel, 200, burial);
+            let things = finds.iter().filter(|f| f.kind != ItemKind::Coins).count();
+            assert!((1..=7).contains(&things), "{things} things");
+            if things == 1 {
+                one += 1;
+            } else {
+                more += 1;
+            }
+        }
+        // A gold cup leaves fifty, which is a silver ring or a jar more
+        // often than not.
+        assert!(more > one, "{more} against {one}");
+    }
+
+    #[test]
+    fn coin_of_one_metal_lies_in_one_heap() {
+        let mut rng = Rng::new(12);
+        for rank in [Rank::Freeholder, Rank::Noble, Rank::Royal] {
+            for _ in 0..300 {
+                let finds = goods(&mut rng, Burial::new(rank, 3, TombState::Damp));
+                for make in Make::ALL {
+                    let stacks: Vec<u32> = finds
+                        .iter()
+                        .filter(|f| f.kind == ItemKind::Coins && f.make == Some(make))
+                        .map(|f| f.count)
+                        .collect();
+                    let short = stacks.iter().filter(|c| **c < 100).count();
+                    assert!(short <= 1, "{make:?} in stacks of {stacks:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_tomb_is_reckoned_at_the_middle_of_its_rolls() {
+        // Two and a half rolls of forty-five, half as much again at the
+        // second tier, at the fence's half.
+        assert_eq!(
+            Burial::new(Rank::Warrior, 2, TombState::Damp).reckoned(),
+            84
+        );
+        assert!(Burial::new(Rank::Commoner, 1, TombState::Damp).reckoned() >= 1);
+        let mut last = 0;
+        for rank in [
+            Rank::Commoner,
+            Rank::Freeholder,
+            Rank::Warrior,
+            Rank::Noble,
+            Rank::Royal,
+        ] {
+            let worth = Burial::new(rank, 1, TombState::Damp).reckoned();
+            assert!(worth > last, "{} is reckoned at {worth}", rank.name());
+            last = worth;
+        }
     }
 
     #[test]

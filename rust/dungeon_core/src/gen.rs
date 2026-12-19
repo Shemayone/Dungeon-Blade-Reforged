@@ -355,7 +355,7 @@ fn add_vault_right(world: &mut World, x: i32, y: i32, w: i32, h: i32, seal: Vaul
             chest_y.clamp(room_y + 1, room_y + room_h - 2),
         ),
     );
-    fill_storage(world, chest, 3, 6);
+    fill_storage(world, chest, 1, 3, 6);
 }
 
 pub fn make_barrow(world: &mut World, x: i32, y: i32, width: i32, height: i32) -> bool {
@@ -471,10 +471,11 @@ fn make_entrance_hall(
 }
 
 /// Something a looter might find loose in a tomb: one roll on the goods
-/// table at a commoner's worth.
-pub(crate) fn random_find(world: &mut World) -> Option<Find> {
-    let burial = Burial::new(Rank::Commoner, 1, TombState::Damp);
-    let budget = world.rng.range(5, 60);
+/// table at a commoner's worth, for the tier of the place.
+pub(crate) fn random_find(world: &mut World, tier: u8) -> Option<Find> {
+    let burial = Burial::new(Rank::Commoner, tier, TombState::Damp);
+    let (low, high) = Rank::Commoner.value();
+    let budget = world.rng.range(low, high) * burial.multiplier() / 10;
     let kind = Good::roll(&mut world.rng);
     loot::good(&mut world.rng, kind, budget, burial)
         .into_iter()
@@ -482,17 +483,19 @@ pub(crate) fn random_find(world: &mut World) -> Option<Find> {
 }
 
 /// Puts between `min` and `max` rolls of a freeholder's goods into a
-/// structure's storage: what the living shut away, not what the dead
-/// were sent off with.
+/// structure's storage, at the worth of the tier: what the living shut
+/// away, not what the dead were sent off with.
 pub(crate) fn fill_storage(
     world: &mut World,
     structure: crate::entity::StructureId,
+    tier: u8,
     min: i32,
     max: i32,
 ) {
-    let burial = Burial::new(Rank::Freeholder, 1, TombState::Damp);
+    let burial = Burial::new(Rank::Freeholder, tier, TombState::Damp);
+    let (low, high) = Rank::Freeholder.value();
     for _ in 0..world.rng.range(min, max) {
-        let budget = world.rng.range(20, 120);
+        let budget = world.rng.range(low, high) * burial.multiplier() / 10;
         let kind = Good::roll(&mut world.rng);
         let finds = loot::good(&mut world.rng, kind, budget, burial);
         world.stock(structure, finds);
@@ -518,12 +521,12 @@ fn add_side_room_left(world: &mut World, x: i32, y: i32, h: i32, room_w: i32, ro
             let pos = GridPos::new(UNDERGROUND, fx, fy);
             if world.rng.percent(25) {
                 let chest = world.spawn_structure(StructureKind::Chest, pos);
-                fill_storage(world, chest, 1, 4);
+                fill_storage(world, chest, 1, 1, 4);
                 // Some were shut with more than a lid.
                 if world.rng.percent(30) {
                     world.structures[chest.0 as usize].locked = true;
                 }
-            } else if let Some(find) = random_find(world) {
+            } else if let Some(find) = random_find(world, 1) {
                 world.put(find, ItemLocation::Ground(pos));
             }
         }

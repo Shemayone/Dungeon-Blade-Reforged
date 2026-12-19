@@ -691,6 +691,21 @@ fn whole(tenths: u32) -> u32 {
     (((tenths + 5) / 10).max(1)) * 10
 }
 
+/// One thing of worth lying in the field, as [`World::loot_pieces`]
+/// counts it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LootPiece {
+    pub at: GridPos,
+    /// What the fence would usually pay, in tenths of a silver piece.
+    /// Coin counts at its face.
+    pub paid: u32,
+    /// The cells of a pack it takes.
+    pub cells: u32,
+    /// In tenths of a stone.
+    pub weight: u32,
+    pub coin: bool,
+}
+
 impl World {
     // ---- the place -------------------------------------------------------
 
@@ -1119,7 +1134,25 @@ impl World {
     /// would usually pay for it, in tenths of a silver piece. Coin
     /// counts at its face. What the looter carries is left out.
     pub fn loot_lying(&self) -> Vec<(GridPos, u32)> {
+        self.loot_pieces().iter().map(|p| (p.at, p.paid)).collect()
+    }
+
+    /// As [`World::loot_lying`], with what a pack would have to say
+    /// about each piece: the cells it takes and what it weighs.
+    pub fn loot_pieces(&self) -> Vec<LootPiece> {
         let pays = data().camp.fence.pays as u32;
+        let piece = |at: GridPos, item: &crate::entity::Item| {
+            let coin = item.kind == ItemKind::Coins;
+            let value = item.value();
+            let (w, h) = item.kind.grid_size();
+            LootPiece {
+                at,
+                paid: if coin { value } else { value * pays / 100 },
+                cells: w * h,
+                weight: item.weight(),
+                coin,
+            }
+        };
         let mut out = Vec::new();
         // Where each thing that holds something stands.
         let stands: std::collections::HashMap<crate::container::ContainerId, GridPos> = self
@@ -1138,15 +1171,9 @@ impl World {
             let Some(at) = at else {
                 continue;
             };
-            let value = self.true_value(id);
-            let paid = if item.kind == ItemKind::Coins {
-                value
-            } else {
-                value * pays / 100
-            };
-            if paid > 0 {
-                out.push((at, paid));
-            }
+            let mut named = item.clone();
+            named.identified = true;
+            out.push(piece(at, &named));
         }
         // What is still shut in with the dead is not made until a lid
         // comes off. It is rolled here on a stream of its own, as it
@@ -1156,20 +1183,17 @@ impl World {
                 continue;
             };
             let mut rng = crate::rng::Rng::new(self.rng.clone().next_u64() ^ (n as u64) << 20);
-            let worth: i32 = crate::loot::goods(&mut rng, burial)
-                .iter()
-                .map(|f| {
-                    if f.kind == ItemKind::Coins {
-                        f.value() * 10
-                    } else {
-                        f.value() * 10 * pays as i32 / 100
-                    }
-                })
-                .sum();
-            if worth > 0 {
-                out.push((s.pos, worth as u32));
+            for find in crate::loot::goods(&mut rng, burial) {
+                let mut item = crate::entity::Item::blank(find.kind);
+                item.quality = find.quality;
+                item.make = find.make;
+                item.gem = find.gem;
+                item.count = find.count;
+                item.identified = true;
+                out.push(piece(s.pos, &item));
             }
         }
+        out.retain(|p| p.paid > 0);
         out
     }
 

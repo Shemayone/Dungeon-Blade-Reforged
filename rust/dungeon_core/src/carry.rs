@@ -620,7 +620,8 @@ impl World {
         let id = self.spawn_structure(StructureKind::Remains, at);
         if self.play_rng.percent(chance) {
             let burial = loot::Burial::new(loot::Rank::Commoner, 1, loot::TombState::Damp);
-            let budget = self.play_rng.range(5, 30);
+            let (low, high) = loot::Rank::Commoner.value();
+            let budget = self.play_rng.range(low, high);
             let good = match self.play_rng.range(1, 3) {
                 1 => Good::Coins,
                 2 => Good::Jewellery,
