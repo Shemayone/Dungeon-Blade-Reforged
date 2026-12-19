@@ -46,8 +46,6 @@ pub struct CreationUi {
     elapsed: f64,
     rng: Rng,
     hover: Option<Hit>,
-    font: Gd<godot::classes::Font>,
-    moor: Gd<godot::classes::Texture2D>,
     replaces: bool,
     /// Confirm before losing points or replacing a living looter.
     warned: bool,
@@ -69,8 +67,6 @@ impl IControl for CreationUi {
             hover: None,
             warned: false,
             replaces: false,
-            font: load::<godot::classes::FontFile>("res://front/Cinzel.ttf").upcast(),
-            moor: load("res://front/moor.webp"),
             art: crate::art::Art::default(),
         }
     }
@@ -116,8 +112,8 @@ impl IControl for CreationUi {
     }
 
     fn draw(&mut self) {
-        let mut p = Page::new(self.to_gd().upcast(), &self.moor, self.font.clone());
-        p.c.draw_rect(PAGE, Color::from_rgba(0.045, 0.027, 0.032, 0.88));
+        let mut p = Page::new(self.to_gd().upcast());
+        p.window(PAGE);
         p.heading(32., 51., "A new looter", 34);
         p.rule(305., 40., 595.);
         let left = CREATION_POINTS - self.character.points_spent();
@@ -222,15 +218,15 @@ impl CreationUi {
                 p.c.draw_rect(area, Color::from_rgba(0., 0., 0., 0.24));
             }
             let caption = rect(area.position.x, area.position.y + 79., 96., 25.);
-            p.c.draw_rect(caption, if chosen { RED } else { PANEL });
+            p.c.draw_rect(caption, if chosen { SELECTED } else { PANEL });
             p.c.draw_string_ex(
                 &p.body,
-                caption.position + Vector2::new(0., 17.),
+                caption.position + Vector2::new(0., 18.),
                 b.map_or("Blank slate", |b| b.name()),
             )
             .alignment(godot::global::HorizontalAlignment::CENTER)
             .width(96.)
-            .font_size(14)
+            .font_size(18)
             .modulate(if chosen { LIGHT } else { INK })
             .done();
             p.outline(area, if chosen || hot { GOLD } else { LINE });
@@ -243,7 +239,7 @@ impl CreationUi {
             ("Blank slate", "No trade, no past worth telling. Every point is yours to place. You set out with only the common kit."),
             |b| (b.name(), b.description()));
         p.heading(32., 486., name, 23);
-        p.paragraph(rect(32., 514., 310., 72.), description, 15, INK);
+        p.paragraph(rect(32., 514., 310., 64.), description, 15, INK);
         if let Some(b) = self.background {
             let strengths = b.strong_skills().map(|s| s.name()).join("  ·  ");
             p.text(32., 591., &strengths, 14, GOLD);
@@ -291,7 +287,7 @@ impl CreationUi {
                 LINE
             };
             if hot {
-                p.c.draw_rect(area, RED);
+                p.c.draw_rect(area, SELECTED);
             }
             p.outline(area, if hot { GOLD } else { LINE });
             let middle = area.center();
@@ -421,7 +417,7 @@ impl CreationUi {
             16,
             GOLD,
         );
-        p.paragraph(rect(235., 669., 685., 40.), desc, 14, INK);
+        p.paragraph(rect(235., 669., 685., 36.), desc, 14, INK);
     }
 
     fn layout(&self) -> Vec<(Rect2, Hit)> {

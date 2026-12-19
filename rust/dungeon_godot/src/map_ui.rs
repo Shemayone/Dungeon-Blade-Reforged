@@ -13,11 +13,7 @@ use godot::prelude::*;
 
 use crate::game::Game;
 
-const INK: Color = Color::from_rgba(0.89, 0.86, 0.8, 1.0);
-const FAINT: Color = Color::from_rgba(0.62, 0.58, 0.52, 1.0);
-const GOLD: Color = Color::from_rgba(0.81, 0.67, 0.35, 1.0);
-const GROUND: Color = Color::from_rgba(0.05, 0.045, 0.045, 1.0);
-const PANEL: Color = Color::from_rgba(0.1, 0.08, 0.08, 0.92);
+use crate::front::{dialog, FAINT, GOLD, INK, PANEL};
 const CHALK: Color = Color::from_rgba(0.95, 0.95, 0.92, 1.0);
 const RUMOUR: Color = Color::from_rgba(0.72, 0.52, 0.86, 1.0);
 const WAY: Color = Color::from_rgba(0.95, 0.8, 0.4, 0.85);
@@ -25,8 +21,8 @@ const WAY: Color = Color::from_rgba(0.95, 0.8, 0.4, 0.85);
 /// Screen pixels to a tile at each step of zoom: the whole field, then
 /// closer, down to one district filling the screen.
 pub(crate) const STEPS: [f32; 4] = [3.0, 6.0, 12.0, 24.0];
-const TOP: f32 = 40.0;
-const BOTTOM: f32 = 34.0;
+const TOP: f32 = 54.0;
+const BOTTOM: f32 = 52.0;
 
 /// What a pin on the map stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,20 +108,20 @@ impl IControl for MapUi {
             if let Some(font) = &font {
                 // A dark edge keeps words readable over the ground.
                 c.draw_string_ex(font, at + Vector2::new(1.0, 1.0), s)
-                    .font_size(px)
+                    .font_size(px + 4)
                     .modulate(Color::from_rgba(0.0, 0.0, 0.0, 0.85))
                     .done();
                 c.draw_string_ex(font, at, s)
-                    .font_size(px)
+                    .font_size(px + 4)
                     .modulate(col)
                     .done();
             }
         };
         let width = |s: &str, px: i32| {
             font.as_ref()
-                .map_or(0.0, |f| f.get_string_size_ex(s).font_size(px).done().x)
+                .map_or(0.0, |f| f.get_string_size_ex(s).font_size(px + 4).done().x)
         };
-        c.draw_rect(Rect2::new(Vector2::ZERO, size), GROUND);
+        c.draw_rect(Rect2::new(Vector2::ZERO, size), PANEL);
 
         let scale = STEPS[self.step];
         let origin = self.origin(size);
@@ -270,20 +266,21 @@ impl IControl for MapUi {
         }
 
         // Head and foot.
-        c.draw_rect(Rect2::new(Vector2::ZERO, Vector2::new(size.x, TOP)), PANEL);
-        c.draw_rect(
+        let frame = dialog(&self.base());
+        c.draw_style_box(&frame, Rect2::new(Vector2::ZERO, Vector2::new(size.x, TOP)));
+        c.draw_style_box(
+            &frame,
             Rect2::new(
                 Vector2::new(0.0, size.y - BOTTOM),
                 Vector2::new(size.x, BOTTOM),
             ),
-            PANEL,
         );
-        text(&mut c, Vector2::new(14.0, 27.0), &self.data.title, 20, GOLD);
+        text(&mut c, Vector2::new(26.0, 34.0), &self.data.title, 20, GOLD);
         let what = self.under_cursor();
         let w = width(&what, 15);
         text(
             &mut c,
-            Vector2::new(size.x - 14.0 - w, 26.0),
+            Vector2::new(size.x - 26.0 - w, 33.0),
             &what,
             15,
             INK,
@@ -303,7 +300,7 @@ impl IControl for MapUi {
         };
         text(
             &mut c,
-            Vector2::new(14.0, size.y - 11.0),
+            Vector2::new(26.0, size.y - 20.0),
             &foot,
             14,
             if self.typing.is_some() { GOLD } else { FAINT },

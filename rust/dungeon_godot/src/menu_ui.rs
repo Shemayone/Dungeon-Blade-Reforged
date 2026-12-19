@@ -50,10 +50,10 @@ pub struct MenuUi {
     trouble: String,
     selected: Entry,
     screen: Screen,
-    vault: Gd<Texture2D>,
-    font: Gd<godot::classes::Font>,
-    moor: Gd<Texture2D>,
-    logo: Gd<Texture2D>,
+    vault: OnReady<Gd<Texture2D>>,
+    moor: OnReady<Gd<Texture2D>>,
+    logo: OnReady<Gd<Texture2D>>,
+    pointer: OnReady<Gd<Texture2D>>,
 }
 
 #[godot_api]
@@ -67,10 +67,10 @@ impl IControl for MenuUi {
             trouble: String::new(),
             selected: Entry::NewLooter,
             screen: Screen::Title,
-            vault: load("res://front/vault.webp"),
-            font: load::<godot::classes::FontFile>("res://front/Cinzel.ttf").upcast(),
-            moor: load("res://front/moor.webp"),
-            logo: load("res://front/title.webp"),
+            vault: OnReady::from_loaded("res://front/vault.webp"),
+            moor: OnReady::from_loaded("res://front/moor.webp"),
+            logo: OnReady::from_loaded("res://front/title.webp"),
+            pointer: OnReady::from_loaded("res://art/ui/pointer.png"),
         }
     }
 
@@ -85,11 +85,11 @@ impl IControl for MenuUi {
     }
 
     fn draw(&mut self) {
-        let painting = match self.screen {
-            Screen::Title | Screen::Fallen => &self.vault,
-            _ => &self.moor,
-        };
-        let mut p = Page::new(self.to_gd().upcast(), painting, self.font.clone());
+        let mut p = Page::new(self.to_gd().upcast());
+        if matches!(self.screen, Screen::Trail(..) | Screen::Prologue(_)) {
+            p.c.draw_texture_rect(&*self.moor, rect(0., 0., 1280., 496.), false);
+            p.window(rect(16., 496., 1248., 208.));
+        }
         match &self.screen {
             Screen::Title => self.title(&mut p),
             Screen::Fallen => self.fallen(&mut p),
@@ -226,7 +226,7 @@ impl MenuUi {
         } else {
             360.
         };
-        rect(83., top + i as f32 * 51., 354., 45.)
+        rect(112., top + i as f32 * 51., 354., 45.)
     }
 
     fn entry_at(&self, at: Vector2) -> Option<Entry> {
@@ -266,59 +266,49 @@ impl MenuUi {
     }
 
     fn title(&self, p: &mut Page) {
-        // Fade out the painting just behind the type.
-        let shade = Color::from_rgba(0.02, 0.01, 0.01, 0.62);
-        let clear = Color::from_rgba(0.02, 0.01, 0.01, 0.);
-        let fade = [
-            Vector2::new(240., 0.),
-            Vector2::new(600., 0.),
-            Vector2::new(600., SIZE.y),
-            Vector2::new(240., SIZE.y),
-        ];
-        p.c.draw_rect(rect(0., 0., 240., SIZE.y), shade);
-        p.c.draw_polygon(
-            &PackedVector2Array::from(&fade[..]),
-            &PackedColorArray::from(&[shade, clear, clear, shade][..]),
-        );
-        p.c.draw_texture_rect(&self.logo, rect(20., 80., 490., 188.), false);
+        // A 166 by 64 logotype at 3x, with the vault on the same grid.
+        p.window(PAGE);
+        p.c.draw_texture_rect(&*self.vault, rect(572., 12., 696., 696.), false);
+        p.c.draw_texture_rect_ex(&*self.logo, rect(42., 74., 498., 192.), false)
+            .modulate(Color::from_rgba(1.28, 1.28, 1.28, 1.))
+            .done();
+        p.window(rect(76., 308., 428., 342.));
         for (i, &(entry, label)) in self.entries().iter().enumerate() {
             let row = self.row(i);
             let hot = entry == self.selected;
             if hot {
-                p.c.draw_rect(row, RED);
-                p.outline(row, GOLD);
-                p.outline(row.grow(-4.), LINE);
-                for x in [row.position.x, row.end().x] {
-                    let tip = Vector2::new(x, row.center().y);
-                    p.jewel(tip, 10., GOLD);
-                    p.jewel(tip, 7., RED);
-                    p.jewel(tip, 3., LIGHT);
-                }
+                p.c.draw_rect(row, SELECTED);
+                p.c.draw_texture_rect(
+                    &*self.pointer,
+                    rect(row.position.x + 27., row.position.y + 13., 58., 18.),
+                    false,
+                );
             }
-            p.center(row, label, 25, if hot { LIGHT } else { INK });
+            p.center(row, label, 32, if hot { GOLD } else { INK });
         }
         if !self.trouble.is_empty() {
-            p.paragraph(rect(42., 619., 442., 70.), &self.trouble, 14, GOLD);
+            p.paragraph(rect(104., 601., 370., 40.), &self.trouble, 14, GOLD);
         } else if let Some(h) = &self.saved {
-            p.c.draw_multiline_string_ex(&p.body, Vector2::new(32., 623.), &h.line())
+            p.c.draw_multiline_string_ex(&p.body, Vector2::new(99., 605.), &h.line())
                 .alignment(godot::global::HorizontalAlignment::CENTER)
-                .width(456.)
-                .font_size(16)
+                .width(382.)
+                .max_lines(2)
+                .font_size(18)
                 .modulate(GOLD)
                 .done();
         } else {
-            p.rule(130., 600., 260.);
+            p.rule(158., 592., 264.);
         }
         p.center(
-            rect(10., 661., 500., 32.),
-            "↑  ↓   Choose      ·      Enter   Select",
+            rect(40., 654., 500., 34.),
+            "Up / Down    Choose        Enter    Select",
             15,
             INK,
         );
     }
 
     fn fallen(&self, p: &mut Page) {
-        p.c.draw_rect(PAGE, Color::from_rgba(0.04, 0.02, 0.02, 0.87));
+        p.window(PAGE);
         p.center(rect(0., 34., 1280., 60.), "The fallen", 42, GOLD);
         p.rule(270., 110., 740.);
         if self.bones.is_empty() {
