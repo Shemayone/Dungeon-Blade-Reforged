@@ -16,6 +16,8 @@ Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for
 
 ![The eight backgrounds and the blank slate, shown at twice their pixel size](docs/looters.png)
 
+![The nine people you can trade or talk with in camp, from Garrow Pell to the veiled buyer](docs/camp-folk.png)
+
 ![Barrow on the surface](docs/barrow.png)
 ![Underground tomb](docs/underground.png)
 
