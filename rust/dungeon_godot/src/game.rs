@@ -45,7 +45,7 @@ pub struct Game {
     creation: Option<Gd<CreationUi>>,
     main_menu: Option<Gd<MenuUi>>,
     /// The list of the camp trader the looter is dealing with.
-    camp: Option<Gd<CampUi>>,
+    pub(crate) camp: Option<Gd<CampUi>>,
     /// The map of the level, over everything while it is open.
     map: Option<Gd<MapUi>>,
     /// Words being chosen for a chalk mark.
@@ -1654,7 +1654,7 @@ impl Game {
 
     /// Makes the deal selected in the camp list. Deferred from a click.
     #[func]
-    fn camp_deal_now(&mut self) {
+    pub(crate) fn camp_deal_now(&mut self) {
         let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
             return;
         };
@@ -2266,7 +2266,27 @@ impl Game {
             })
             .collect();
         if let Some(label) = &mut self.log_label {
-            label.set_text(&lines.join("\n"));
+            // A long line folds and takes more than one row: show only as
+            // many of the newest as fit, so the last word is never cut off.
+            let font = label.get_theme_default_font();
+            let size = label.get_theme_default_font_size();
+            let across = label.get_size().x - 60.0;
+            let rows = |n: usize| -> usize {
+                let plain = self.messages[n].trim_start_matches(WHISPER_MARK);
+                let wide = font.as_ref().map_or(0.0, |f| {
+                    f.get_string_size_ex(plain).font_size(size).done().x
+                });
+                (wide / across).floor() as usize + 1
+            };
+            let mut first = lines.len();
+            let mut used = 0;
+            while first > 0 && used + rows(first - 1) <= LOG_LINES {
+                first -= 1;
+                used += rows(first);
+            }
+            // One message longer than the whole log still shows.
+            let first = first.min(lines.len().saturating_sub(1));
+            label.set_text(&lines[first..].join("\n"));
         }
     }
 
@@ -2487,6 +2507,18 @@ impl Game {
     fn set_inventory_visible(&mut self, visible: bool) {
         if !visible {
             self.open_storage = None;
+        } else if self.open_storage.is_none() {
+            // Something that already stands open beside the looter is
+            // looked into with the pack: nearest first, underfoot before
+            // the rest, so nothing has to be shut and opened again.
+            let here = self.world.player().pos;
+            self.open_storage = self
+                .world
+                .structures()
+                .filter(|(_, s)| s.state == OpenState::Open && s.pos.is_adjacent(here))
+                .filter_map(|(_, s)| Some((s.container?, s.pos)))
+                .filter(|(c, _)| self.world.storage_in_reach(*c))
+                .min_by_key(|(_, pos)| pos.distance(here));
         }
         if let Some(inv) = &mut self.inventory {
             inv.set_visible(visible);
@@ -3579,7 +3611,17 @@ impl Game {
             }
         }
         match choices.len() {
-            0 => self.log("There is nothing in reach to use."),
+            0 => {
+                let tile = self.world.current_level().tile(here.x, here.y);
+                if tile.level_change().is_some() {
+                    // A stair is taken by walking onto it.
+                    self.log(
+                        "You stand on the way down or up. Step off it and on again to take it.",
+                    );
+                } else {
+                    self.log("There is nothing in reach to use.");
+                }
+            }
             1 => self.perform(choices[0].0, choices[0].1),
             _ => {
                 choices.truncate(9);

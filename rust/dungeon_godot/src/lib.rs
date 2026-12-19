@@ -15,6 +15,7 @@ mod inventory_ui;
 mod map_ui;
 mod menu_ui;
 mod paint;
+mod qa;
 
 struct DungeonBlade;
 

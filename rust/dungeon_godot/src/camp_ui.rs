@@ -21,8 +21,10 @@ pub(crate) const SIZE: Vector2 = Vector2::new(590.0, 420.0);
 const PAD: f32 = 16.0;
 const LIST_TOP: f32 = 92.0;
 const ROW_H: f32 = 22.0;
-/// Rows shown at once; the list scrolls with the selection.
-const SHOWN: usize = 12;
+/// Rows shown at once; the list scrolls with the selection. Under them
+/// is room for three lines of what the chosen row is.
+const SHOWN: usize = 11;
+const NOTE_LINES: i32 = 3;
 
 /// One thing that can be done here.
 #[derive(Debug, Clone, PartialEq)]
@@ -52,6 +54,35 @@ pub struct CampUi {
     means: String,
     rows: Vec<Row>,
     selected: usize,
+}
+
+impl CampUi {
+    /// The rows as text, for the playtest driver.
+    pub(crate) fn qa_rows(&self) -> String {
+        self.rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                format!(
+                    "{i:>2} {}{} | {} | {}\n",
+                    if r.live { "" } else { "(x) " },
+                    r.label,
+                    r.price,
+                    r.note
+                )
+            })
+            .collect()
+    }
+    /// Chooses the first row whose label holds `label`, for the playtest driver.
+    pub(crate) fn qa_select(&mut self, label: &str) -> bool {
+        match self.rows.iter().position(|r| r.label.contains(label)) {
+            Some(i) => {
+                self.selected = i;
+                true
+            }
+            None => false,
+        }
+    }
 }
 
 #[godot_api]
@@ -177,8 +208,15 @@ impl IControl for CampUi {
                 FAINT,
             );
         }
-        if let Some(row) = self.rows.get(self.selected) {
-            text(&mut c, Vector2::new(PAD, foot + 16.0), &row.note, 14, INK);
+        if let (Some(row), Some(font)) = (self.rows.get(self.selected), &font) {
+            // Long notes fold; the count of rows keeps the right-hand end
+            // of the first line.
+            c.draw_multiline_string_ex(font, Vector2::new(PAD, foot + 16.0), &row.note)
+                .width(SIZE.x - 2.0 * PAD - if self.rows.len() > SHOWN { 96.0 } else { 0.0 })
+                .font_size(13)
+                .max_lines(NOTE_LINES)
+                .modulate(INK)
+                .done();
         }
         text(
             &mut c,

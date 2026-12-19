@@ -68,6 +68,19 @@ the gems jet, garnet, pearl, amethyst, sapphire, ruby.
 
 Items without a size in brackets are 1x1.
 
+**Makes.** Items with a make (`Item.make`: copper, bronze, silver, gold)
+also have one pair of files per make, so gold coins and silver coins look
+different: `items/<slug>_<make>.png` and `items/<slug>_<make>_inv.png`,
+laid out like the plain files. Look these up first when the item has a
+make, and fall back to the plain `<slug>` files otherwise. Kinds with
+makes: coins, chalice, plate, necklace, ring, ring_with_a_gem,
+necklace_with_a_gem, torc, brooch, arm_ring, goblet, drinking_horn,
+grave_figurine, burial_mask, bowl. A copper bowl is fired clay.
+
+`gem` is the stone before it is identified: a rough grey stone with a
+glint, so it no longer looks like a sapphire. The antidote is a tall
+sealed vial, unlike the round healing draught.
+
 ## Creatures: `creatures/`
 
 `creatures/<slug>.png`, the slug made from `ActorKind::name()` the same
@@ -178,6 +191,57 @@ scorch, cracks.
 | `surface/features.png` | 32x32: standing_stone, standing_stone_carved, cairn_small, cairn_opened, bog_a, bog_b, reeds, path_a, path_b, bush, dead_tree, signpost, campfire_a, campfire_b, campfire_out, tent_flap |
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
+
+## Player: `player/`
+
+One set per starting background in `data/backgrounds.ron`, slug = the
+background id in lower case: thief, ranger, warrior, knight, barbarian,
+mage, sorcerer, gravedigger. Each figure wears and holds its starting kit.
+
+| File | Frames |
+| --- | --- |
+| `player/<slug>_d.png` | 6 idle frames, 32x32, facing right: the layout of `spr_pc_sorcer_d` |
+| `player/<slug>_a.png` | the same 6 frames mirrored, facing left: the layout of `spr_pc_sorcer_a` |
+| `player/<slug>_act.png` | 2 frames, 32x32, facing right (mirror for left): 0 strike, 1 dead |
+| `player/<slug>_portrait.png` | 80x80 card for the character creation screen: stone frame, head and shoulders at 3x |
+
+Idle frames 2 and 3 breathe in; the mage's lamp flame and the sorcerer's
+glow flicker on frames 1, 3 and 5. The player lookup can take
+`player/<slug>_d` and `player/<slug>_a` in place of the `spr_pc_sorcer_*`
+names with the same `frame % 6`.
+
+## Petr's barrow chambers: `chambers/`
+
+Cut from Petr's own barrow tilesets (`burrowset1.png`,
+`burrowsetZAVERYPILIRE.png` and its floorless version), whose originals
+are kept untouched in `tools/art/petr_source/`; `tools/art/petr_barrows.py`
+cuts them. The black backdrop is made transparent; the black outlines stay.
+
+These are drawn at **64 px per grid cell**: cell `(c, r)` of a chamber is
+the 64x64 square at `(c*64, r*64)`. Draw them at half size so one cell
+covers one 32px tile, like the mound pieces. Each chamber image comes with
+a `.txt` floor plan, one character per cell, top row first:
+
+- `.` floor: the player can stand here
+- `#` wall: solid stone
+- space: outside the chamber (leave the tile as it is)
+
+Place the chamber with its top-left at the plan's top-left tile; the
+open ends of the plan (the `.` on the border) are the doorways.
+
+| File | Size in cells | What it is |
+| --- | --- | --- |
+| `chambers/octagon.png` | 9x9 | octagonal burial chamber with an earth floor, lintel door at the bottom, passage cut to the top |
+| `chambers/octagon_open.png` | 9x9 | the same walls with no floor, to lay over a district's floor tiles |
+| `chambers/octagon_passage.png` | 9x9 | octagonal chamber with floored passages leaving top and bottom |
+| `chambers/hall.png` | 9x5 | long rectangular hall with carved back wall and a dark front ledge |
+| `chambers/hall_open.png` | 9x5 | the same hall with no floor |
+| `chambers/wall_ends.png` | 12 frames, 64x64 | single wall-end squares for capping passage walls, in the source sheet's reading order (its 4x3 block, row by row) |
+| `chambers/upright_stones.png` | 3 frames, 64x192 | free-standing upright stones (3 cells tall), to stand as pillars in a chamber or field |
+| `chambers/facing_stones.png` | 128x64 (2 cells) | a run of facing stones for a wall top |
+
+The sheets hold no coffin art; coffins and sarcophagi stay those in
+`structures/`.
 
 ## Interface: `ui/`
 
