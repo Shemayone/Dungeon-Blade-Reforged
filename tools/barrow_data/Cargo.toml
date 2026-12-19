@@ -1,0 +1,15 @@
+[package]
+name = "barrow_data"
+description = "Schema, loader and validator for Dungeon Blade's barrow content: chamber stamps, district themes and field profiles under data/."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+ron = "0.12"
+serde = { version = "1", features = ["derive"] }
+
+# Stands alone on purpose: the game workspace does not depend on this tool,
+# and this empty table keeps cargo from treating it as a stray member.
+[workspace]
