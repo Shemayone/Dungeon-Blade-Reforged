@@ -198,6 +198,31 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 _ => c.draw_rect(boxed(0.5, 0.06, 0.38, 0.22), steel),
             }
         }
+        K::Crowbar => {
+            // A bar with a hooked claw at the top.
+            let iron = rgb(92, 96, 104);
+            c.draw_line_ex(p(0.5, 0.16), p(0.5, 0.94), iron)
+                .width(thick)
+                .done();
+            c.draw_line_ex(p(0.5, 0.16), p(0.72, 0.06), iron)
+                .width(thick)
+                .done();
+            c.draw_line_ex(p(0.44, 0.94), p(0.56, 0.94), iron)
+                .width(thick * 1.4)
+                .done();
+        }
+        K::Rope => {
+            // A coil: rings of hemp with a loose end.
+            let hemp = rgb(196, 170, 112);
+            for (r, w) in [(0.34, 1.0), (0.24, 1.0), (0.14, 0.8)] {
+                c.draw_arc_ex(p(0.5, 0.5), unit * r, 0.0, std::f32::consts::TAU, 20, hemp)
+                    .width(thick * w)
+                    .done();
+            }
+            c.draw_line_ex(p(0.74, 0.7), p(0.9, 0.92), hemp)
+                .width(thick * 0.8)
+                .done();
+        }
         K::Bow => {
             c.draw_arc_ex(p(0.3, 0.5), size.y * 0.42, -1.2, 1.2, 12, wood)
                 .width(thick)

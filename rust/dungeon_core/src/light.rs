@@ -14,23 +14,32 @@ use crate::schedule::TURN;
 use crate::world::World;
 
 /// Turns of daylight in a day.
-pub const DAY_TURNS: u64 = 1200;
+pub const DAY_TURNS: u64 = 3600;
 /// Turns of darkness that follow.
-pub const NIGHT_TURNS: u64 = 600;
+pub const NIGHT_TURNS: u64 = 5040;
 /// Turns at the end of the day over which the light fails.
 pub const DUSK_TURNS: u64 = 120;
 /// Brightness of full daylight, and the top of the brightness scale.
 pub const FULL_LIGHT: u8 = 10;
+/// Cells of dim light beyond a flame's bright radius.
+pub const DIM_RING: i32 = 2;
+/// Brightness at or below this is dim: enough to see by, not to see well.
+pub const DIM_LIGHT: u8 = DIM_RING as u8;
+/// How far the looter makes things out on the surface on a dark night.
+pub const NIGHT_SIGHT: i32 = 2;
+/// Fuel left at which the looter is warned, in turns.
+pub const FUEL_WARNINGS: [u32; 2] = [60, 20];
 /// How far the looter can make things out, however bright it is.
 pub const SIGHT_RADIUS: i32 = 24;
 
 impl ItemKind {
-    /// How many cells a burning item of this kind lights, or `None` if it
-    /// is not a light source.
+    /// How many cells a burning item of this kind lights brightly, or
+    /// `None` if it is not a light source. Dim light reaches
+    /// [`DIM_RING`] cells further.
     pub fn light_radius(self) -> Option<i32> {
         match self {
             ItemKind::Torch => Some(5),
-            ItemKind::OilLamp => Some(6),
+            ItemKind::OilLamp => Some(4),
             _ => None,
         }
     }
@@ -38,8 +47,8 @@ impl ItemKind {
     /// Turns a fresh or freshly filled light source burns.
     pub fn burn_turns(self) -> u32 {
         match self {
-            ItemKind::Torch => 300,
-            ItemKind::OilLamp => 600,
+            ItemKind::Torch => 360,
+            ItemKind::OilLamp => 1440,
             _ => 0,
         }
     }
@@ -214,10 +223,11 @@ impl World {
             let Some(radius) = self.item(item).kind.light_radius() else {
                 continue;
             };
-            fov::field_of_view((pos.x, pos.y), radius, opaque, |x, y| {
+            let reach = radius + DIM_RING;
+            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
                 if let Some(i) = index(x, y) {
                     let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
-                    let level = (radius - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
                     light[i] = light[i].max(level);
                 }
             });
@@ -226,7 +236,8 @@ impl World {
         let mut visible = vec![false; cells];
         fov::field_of_view((here.x, here.y), SIGHT_RADIUS, opaque, |x, y| {
             if let Some(i) = index(x, y) {
-                let near = (x - here.x).abs() <= 1 && (y - here.y).abs() <= 1;
+                let reach = if here.level == 0 { NIGHT_SIGHT } else { 1 };
+                let near = (x - here.x).abs() <= reach && (y - here.y).abs() <= reach;
                 visible[i] = near || light[i] > 0;
             }
         });
@@ -290,24 +301,25 @@ mod tests {
 
     #[test]
     fn the_day_has_light_dusk_and_night() {
+        let (day, whole) = (DAY_TURNS, DAY_TURNS + NIGHT_TURNS);
         assert_eq!(day_phase(0), DayPhase::Morning);
-        assert_eq!(day_phase(500), DayPhase::Midday);
-        assert_eq!(day_phase(900), DayPhase::Afternoon);
-        assert_eq!(day_phase(1100), DayPhase::Dusk);
-        assert_eq!(day_phase(1200), DayPhase::Night);
-        assert_eq!(day_phase(1799), DayPhase::Night);
-        assert_eq!(day_phase(1800), DayPhase::Morning);
+        assert_eq!(day_phase(day / 2), DayPhase::Midday);
+        assert_eq!(day_phase(day * 3 / 4), DayPhase::Afternoon);
+        assert_eq!(day_phase(day - 100), DayPhase::Dusk);
+        assert_eq!(day_phase(day), DayPhase::Night);
+        assert_eq!(day_phase(whole - 1), DayPhase::Night);
+        assert_eq!(day_phase(whole), DayPhase::Morning);
 
         assert_eq!(daylight(0), FULL_LIGHT);
-        assert_eq!(daylight(1080), FULL_LIGHT);
-        assert_eq!(daylight(1140), 5);
-        assert_eq!(daylight(1199), 1);
-        assert_eq!(daylight(1200), 0);
-        assert_eq!(daylight(1500), 0);
-        assert_eq!(daylight_left(200), 1000);
-        assert_eq!(daylight_left(1300), 0);
+        assert_eq!(daylight(day - DUSK_TURNS), FULL_LIGHT);
+        assert_eq!(daylight(day - DUSK_TURNS / 2), 5);
+        assert_eq!(daylight(day - 1), 1);
+        assert_eq!(daylight(day), 0);
+        assert_eq!(daylight(day + 300), 0);
+        assert_eq!(daylight_left(200), day - 200);
+        assert_eq!(daylight_left(day + 100), 0);
         // It only ever gets darker through the day.
-        for t in 1..1800 {
+        for t in 1..whole {
             assert!(daylight(t) <= daylight(t - 1));
         }
     }
@@ -394,7 +406,7 @@ mod tests {
             ItemLocation::Equipped(EquipSlot::OffHand)
         );
         assert_eq!(w.carried_light(), Some(torch));
-        assert_eq!(w.turn(), 1, "striking a light takes a turn");
+        assert_eq!(w.turn(), 3, "striking a light with flint takes three turns");
         assert!(visible_count(&w) > 20);
         assert!(w.is_visible(GridPos::new(1, 10, 9)));
         // Brightest at the looter's feet, dimmer further off.
@@ -442,11 +454,15 @@ mod tests {
     fn a_torch_burns_out_and_another_is_lit_from_the_pack() {
         let mut w = in_the_barrow();
         let first = light_up(&mut w);
-        // The turn spent lighting it has already burnt one off.
-        assert_eq!(w.item(first).fuel, 299);
-        for _ in 0..298 {
-            w.perform(Action::Wait);
+        // The turns spent lighting it have already burnt three off.
+        assert_eq!(w.item(first).fuel, 357);
+        let mut log = Vec::new();
+        for _ in 0..356 {
+            log.extend(w.perform(Action::Wait));
         }
+        let log = messages(&log);
+        assert!(log.contains(&"Your torch is burning low: 60 turns left."));
+        assert!(log.contains(&"Your torch is burning low: 20 turns left."));
         assert_eq!(w.item(first).fuel, 1);
         assert!(w.item(first).lit);
         let events = w.perform(Action::Wait);
@@ -472,7 +488,7 @@ mod tests {
         w.perform(Action::Move(Dir8::N));
         w.perform(Action::Move(Dir8::N));
         assert!(w.sight().brightness(lit_cell) >= 5);
-        assert_eq!(w.item(torch).fuel, 300 - 3, "it burns on the ground too");
+        assert_eq!(w.item(torch).fuel, 360 - 5, "it burns on the ground too");
         // Back, and into the pack with it.
         w.perform(Action::Move(Dir8::S));
         let bag = w.player_bag().unwrap();
@@ -500,7 +516,7 @@ mod tests {
         ));
         assert!(w.item(lamp).lit);
         let mut dry = false;
-        for _ in 0..600 {
+        for _ in 0..1440 {
             let events = w.perform(Action::Wait);
             dry |= messages(&events).contains(&"The oil lamp runs dry and goes out.");
         }
@@ -517,7 +533,7 @@ mod tests {
             Interaction::Refill,
         ));
         assert_eq!(w.item(flask).location, ItemLocation::Gone);
-        assert_eq!(w.item(lamp).fuel, 600);
+        assert_eq!(w.item(lamp).fuel, 1440);
         assert_eq!(w.light_interaction(lamp), Some(Interaction::Light));
         assert_eq!(find(&w, ItemKind::OilFlask), None);
     }
@@ -569,7 +585,7 @@ mod tests {
         assert_eq!(w.ambient_light(0), 0);
         assert!(!w.is_visible(far));
         assert!(w.is_remembered(far));
-        assert_eq!(visible_count(&w), 9);
+        assert_eq!(visible_count(&w), 25, "two cells around on a dark night");
         // A torch works up here too.
         light_up(&mut w);
         assert!(visible_count(&w) > 60);

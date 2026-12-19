@@ -160,6 +160,11 @@ pub const ATTRIBUTE_START: u8 = 2;
 /// Skills begin at 1.
 pub const SKILL_START: u8 = 1;
 
+/// Points a new looter has to spend.
+pub const CREATION_POINTS: i32 = 40;
+/// No rating may start above this.
+pub const CREATION_MAX_RATING: u8 = 5;
+
 /// Name of a skill rating, where the sheet gives one.
 pub fn skill_rating_name(rating: u8) -> &'static str {
     match rating {
@@ -234,6 +239,44 @@ impl Character {
         self.skills[s as usize]
     }
 
+    /// Stamina pool: spent on blows, dodges, digging and running.
+    pub fn stamina_pool(&self) -> i32 {
+        6 + 2 * self.attribute(Attribute::Endurance) as i32 + 2 * self.skill(Skill::Stamina) as i32
+    }
+
+    /// Weight in stones carried without penalty.
+    pub fn carry_limit(&self) -> i32 {
+        10 + 4 * self.attribute(Attribute::Strength) as i32 + 4 * self.skill(Skill::Packing) as i32
+    }
+
+    /// Damage in one blow above this is a serious wound.
+    pub fn wound_threshold(&self) -> i32 {
+        4 + self.attribute(Attribute::Endurance) as i32 + self.skill(Skill::Brawn) as i32
+    }
+
+    /// Who acts first when a fight starts.
+    pub fn initiative(&self) -> i32 {
+        self.attribute(Attribute::Agility) as i32 + self.attribute(Attribute::Wits) as i32
+    }
+
+    /// Dread held before panicking.
+    pub fn nerve(&self) -> i32 {
+        6 + 2 * self.attribute(Attribute::Willpower) as i32 + 2 * self.skill(Skill::Guts) as i32
+    }
+
+    /// Points it would take to raise an attribute one step, or `None` at
+    /// the top.
+    pub fn attribute_raise_cost(&self, a: Attribute) -> Option<i32> {
+        let r = self.attribute(a);
+        (r < MAX_RATING).then(|| attribute_total_cost(r + 1) - attribute_total_cost(r))
+    }
+
+    /// Points it would take to raise a skill one step, or `None` at the top.
+    pub fn skill_raise_cost(&self, s: Skill) -> Option<i32> {
+        let r = self.skill(s);
+        (r < MAX_RATING).then(|| skill_total_cost(r + 1) - skill_total_cost(r))
+    }
+
     /// Creation points spent so far.
     pub fn points_spent(&self) -> i32 {
         self.attributes
@@ -300,6 +343,23 @@ mod tests {
             (1..=6).map(attribute_total_cost).collect::<Vec<_>>(),
             vec![-2, 0, 2, 6, 14, 24]
         );
+    }
+
+    #[test]
+    fn derived_values_follow_the_formulas() {
+        let mut c = Character::default();
+        assert_eq!(c.stamina_pool(), 6 + 4 + 2);
+        assert_eq!(c.carry_limit(), 10 + 8 + 4);
+        assert_eq!(c.wound_threshold(), 4 + 2 + 1);
+        assert_eq!(c.initiative(), 4);
+        assert_eq!(c.nerve(), 6 + 4 + 2);
+        assert!(c.set_attribute(Attribute::Endurance, 4, 40));
+        assert!(c.set_skill(Skill::Stamina, 3, 40));
+        assert!(c.set_skill(Skill::Brawn, 3, 40));
+        assert_eq!(c.stamina_pool(), 6 + 8 + 6);
+        assert_eq!(c.wound_threshold(), 4 + 4 + 3);
+        assert_eq!(c.skill_raise_cost(Skill::Stamina), Some(6));
+        assert_eq!(c.attribute_raise_cost(Attribute::Endurance), Some(8));
     }
 
     #[test]
