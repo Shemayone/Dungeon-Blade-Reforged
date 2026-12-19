@@ -467,11 +467,12 @@ func _run_camp() -> void:
 	await _shot("89_fence_list")
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the fence's list is open")
-	# What he will buy comes after what he offers. Up from the top comes
-	# round to the last row, and the sword is four above that.
-	await _keys(KEY_UP, 5)
-	await _shot("90_sword_chosen")
-	await _key(KEY_ENTER)
+	# What he will buy comes after what he offers, with what is worn or
+	# in hand last of all. The sword is in the bag.
+	await _shot("90_fence_rows")
+	if not game.qa_pick("iron sword"):
+		return _fail("the fence bids for the sword")
+	await get_tree().process_frame
 	await _shot("91_sword_sold")
 	if _silver("purse") < after_smith + 300:
 		return _fail("the fence paid for the sword")
