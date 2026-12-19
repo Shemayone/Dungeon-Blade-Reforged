@@ -141,6 +141,7 @@ Tags are free snake_case words for the generator and for tools. These have a mea
 | `tools`, `arms`, `lore` | The room's goods lean toward that kind |
 | `robbed_look` | Dress the room as broken into, whatever its state |
 | `final_lair` | The socket for the story's last hall |
+| `art_octagon`, `art_octagon_passage`, `art_hall` | The chamber is drawn whole from the picture of that name in `godot/art/chambers`. Its walls and floor must lie as the picture's plan does (`rust/dungeon_core/src/picture.rs`), so set `rotate: false, mirror: false`; furniture and sockets go on the picture's floor cells |
 
 ## Rules the checker enforces
 

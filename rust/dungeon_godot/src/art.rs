@@ -76,6 +76,11 @@ fn item_slug(item: &Item) -> String {
     }
 }
 
+/// The name the player sprites of a background are filed under.
+pub fn background_slug(background: dungeon_core::Background) -> String {
+    slug(&background.name().to_lowercase())
+}
+
 fn slug(name: &str) -> String {
     name.chars()
         .map(|c| if c == ' ' || c == '-' { '_' } else { c })
@@ -548,6 +553,40 @@ impl Art {
         self.blit_sheet(c, "surface/mound_entrance", look, at, false)
     }
 
+    /// One cell of a chamber that is drawn whole from one picture. The
+    /// pictures are twice the size of the tiles, 64 px to the cell.
+    pub fn chamber_cell(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        file: &str,
+        column: i32,
+        row: i32,
+        at: Vector2,
+    ) -> bool {
+        let Some(texture) = self.sheet(&format!("chambers/{file}")) else {
+            return false;
+        };
+        let src = Rect2::new(
+            Vector2::new(column as f32, row as f32) * 64.0,
+            Vector2::splat(64.0),
+        );
+        c.draw_texture_rect_region(&texture, Self::cell_rect(at), src);
+        true
+    }
+
+    /// The file of an item's picture: the one for what it is made of
+    /// where the set has one (`ring_gold`), else the plain one (`ring`).
+    fn item_file(&self, item: &Item, ending: &str) -> String {
+        let plain = item_slug(item);
+        if let Some(make) = item.make {
+            let made = format!("items/{plain}_{}{ending}", make.name());
+            if self.sheet(&made).is_some() {
+                return made;
+            }
+        }
+        format!("items/{plain}{ending}")
+    }
+
     pub fn ground_item(
         &self,
         c: &mut Gd<CanvasItem>,
@@ -561,7 +600,7 @@ impl Art {
             ItemKind::ChainmailCoat => "spr_i_arm_chainmail_2",
             ItemKind::Bag => "spr_i_bag",
             _ => {
-                let path = format!("items/{}", item_slug(item));
+                let path = self.item_file(item, "");
                 return self.blit_sheet(c, &path, highlight as u32, at, false);
             }
         };
@@ -575,7 +614,7 @@ impl Art {
             ItemKind::ChainmailCoat => "spr_i_arm_chainmail_inv",
             ItemKind::Bag => "spr_i_bag",
             _ => {
-                let path = format!("items/{}_inv", item_slug(item));
+                let path = self.item_file(item, "_inv");
                 let Some(texture) = self.sheet(&path) else {
                     return false;
                 };
@@ -595,19 +634,48 @@ impl Art {
         self.blit_fitted(c, name, 0, area)
     }
 
+    /// The looter: six idle frames facing each way, and a sheet with
+    /// one frame striking and one fallen, by the background they were
+    /// made with. A looter with no background wears the old sprite.
     pub fn player(
         &self,
         c: &mut Gd<CanvasItem>,
         at: Vector2,
         facing_right: bool,
         frame: u32,
+        look: Option<&str>,
+        pose: Pose,
     ) -> bool {
+        if let Some(look) = look {
+            let drawn = match pose {
+                Pose::Strike => {
+                    self.blit_sheet(c, &format!("player/{look}_act"), 0, at, !facing_right)
+                }
+                Pose::Fallen => self.blit_sheet(c, &format!("player/{look}_act"), 1, at, false),
+                _ => {
+                    let side = if facing_right { "d" } else { "a" };
+                    self.blit_sheet(c, &format!("player/{look}_{side}"), frame % 6, at, false)
+                }
+            };
+            if drawn {
+                return true;
+            }
+        }
         let name = if facing_right {
             "spr_pc_sorcer_d"
         } else {
             "spr_pc_sorcer_a"
         };
         self.blit(c, name, frame % 6, Self::cell_rect(at))
+    }
+
+    /// The portrait of a background, for the creation screen.
+    pub fn portrait(&self, c: &mut Gd<CanvasItem>, look: &str, dest: Rect2) -> bool {
+        let Some(texture) = self.sheet(&format!("player/{look}_portrait")) else {
+            return false;
+        };
+        c.draw_texture_rect(&texture, dest, false);
+        true
     }
 
     /// Equipment slot frame. The strip has the labels painted in; slots it

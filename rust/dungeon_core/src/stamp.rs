@@ -959,10 +959,10 @@ mod tests {
     #[test]
     fn the_files_load_embedded_and_from_disk() {
         let c = Content::parse(EMBEDDED).expect("embedded content loads");
-        assert_eq!(c.crypts.stamps.len(), 28);
+        assert_eq!(c.crypts.stamps.len(), 31);
         assert!(c.profile("maze_field").is_some());
         assert_eq!(c.mounds.sizes.len(), 3);
-        assert_eq!(content().crypts.stamps.len(), 28);
+        assert_eq!(content().crypts.stamps.len(), 31);
         assert_eq!((c.sets.len(), c.themes.len()), (9, 8));
     }
 

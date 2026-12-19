@@ -31,6 +31,9 @@ pub struct Game {
     pub(crate) world: World,
     pub(crate) art: Art,
     anim_time: f64,
+    /// The looter is drawn striking until the clock of the animation
+    /// passes this.
+    strike_until: f64,
     /// Storage (a chest) currently shown next to the inventory, and where
     /// it stands.
     pub(crate) open_storage: Option<(ContainerId, GridPos)>,
@@ -88,6 +91,9 @@ pub struct Game {
     sneaking: bool,
     /// Choices offered by the Use key, waiting for a number.
     choices: Vec<(InteractionTarget, Interaction)>,
+    /// When more is in reach than one list holds, the Use key asks
+    /// which thing first: what can be done with each, and its side.
+    choice_groups: Vec<(Vec<(InteractionTarget, Interaction)>, &'static str)>,
     /// When the last sound of long work was played, so that work run
     /// fast is not a wall of noise.
     work_sound_at: f64,
@@ -115,6 +121,7 @@ impl INode2D for Game {
             world: World::empty(0),
             art: Art::default(),
             anim_time: 0.0,
+            strike_until: 0.0,
             open_storage: None,
             pack_for_storage: false,
             camera: None,
@@ -150,6 +157,7 @@ impl INode2D for Game {
             audio: Audio::default(),
             sneaking: false,
             choices: Vec::new(),
+            choice_groups: Vec::new(),
             work_sound_at: -1.0,
             making: None,
             making_panel: None,
@@ -670,10 +678,22 @@ impl INode2D for Game {
         }
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
         let facing_right = self.world.player().facing_right;
-        if !self
-            .art
-            .player(&mut canvas, at, facing_right, (self.anim_time * 6.0) as u32)
-        {
+        let look = self.world.background().map(crate::art::background_slug);
+        let pose = if self.world.death().is_some() {
+            Pose::Fallen
+        } else if self.anim_time < self.strike_until {
+            Pose::Strike
+        } else {
+            Pose::Idle
+        };
+        if !self.art.player(
+            &mut canvas,
+            at,
+            facing_right,
+            (self.anim_time * 6.0) as u32,
+            look.as_deref(),
+            pose,
+        ) {
             paint::player(&mut canvas, at, facing_right);
         }
     }
@@ -948,6 +968,25 @@ impl Game {
         }
         if let Some(stone) = stone {
             self.perform(InteractionTarget::Structure(stone), Interaction::Examine);
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// Sets the looter down inside the first chamber drawn from the
+    /// named picture ("octagon", "octagon_passage", "hall"): for the
+    /// test scripts. False when the field has none.
+    #[func]
+    fn stand_in_chamber(&mut self, picture: GString) -> bool {
+        let Some(at) = self.world.picture_spot(&picture.to_string()) else {
+            return false;
+        };
+        self.world.player_mut().pos = at;
+        self.world.refresh_sight();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
         }
         self.refresh_ui();
         true
@@ -1700,6 +1739,9 @@ impl Game {
     }
 }
 
+/// As many lines as the number keys can answer.
+const MOST_CHOICES: usize = 9;
+
 /// Where a neighbouring tile lies, in the words of the Use list.
 fn side_name(dx: i32, dy: i32) -> &'static str {
     match (dx, dy) {
@@ -1822,6 +1864,24 @@ impl Game {
                 }
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let look = self.ground_look(pos, cell);
+                // A chamber drawn whole from one picture: its cell goes
+                // over the tile wherever the tile is still what the
+                // picture shows, stone for stone and floor for floor.
+                if let Some(part) = self.world.picture_at(pos) {
+                    use dungeon_core::Tile;
+                    let agrees = match look.tile {
+                        Tile::Wall(_) => part.shows == '#',
+                        Tile::EarthFloor | Tile::StoneFloor { .. } => part.shows == '.',
+                        _ => false,
+                    };
+                    if agrees
+                        && self
+                            .art
+                            .chamber_cell(canvas, part.art.file(), part.column, part.row, at)
+                    {
+                        continue;
+                    }
+                }
                 let drawn = match look.mound {
                     Some(mouth) => self.art.mound_entrance(canvas, mouth, at),
                     None => false,
@@ -2692,8 +2752,9 @@ impl Game {
         }
         // A number answers the Use key's question; anything else
         // withdraws it.
-        if !self.choices.is_empty() && !echo {
+        if !(self.choices.is_empty() && self.choice_groups.is_empty()) && !echo {
             let choices = std::mem::take(&mut self.choices);
+            let groups = std::mem::take(&mut self.choice_groups);
             let digits = [
                 Key::KEY_1,
                 Key::KEY_2,
@@ -2708,6 +2769,12 @@ impl Game {
             let picked = digits.iter().position(|d| *d == key);
             if let Some((target, action)) = picked.and_then(|n| choices.get(n)).copied() {
                 self.perform(target, action);
+                return;
+            }
+            // The thing is named: now what to do with it.
+            if let Some((group, side)) = picked.and_then(|n| groups.into_iter().nth(n)) {
+                let sides = vec![side; group.len()];
+                self.offer(group, sides);
                 return;
             }
         }
@@ -2908,6 +2975,9 @@ impl Game {
                     self.log(&roll.describe());
                 }
                 Event::Attack(roll) => {
+                    if roll.label.starts_with("You ") {
+                        self.strike_until = self.anim_time + 0.3;
+                    }
                     self.audio.play("dice_roll");
                     self.log(&roll.describe());
                 }
@@ -3667,28 +3737,71 @@ impl Game {
                     self.log("There is nothing in reach to use.");
                 }
             }
-            1 => self.perform(choices[0].0, choices[0].1),
-            _ => {
-                choices.truncate(9);
-                let labels: Vec<String> = choices
-                    .iter()
-                    .map(|(t, a)| self.menu_label(*t, *a))
-                    .collect();
-                // Two piles of rubble read alike: say which is which.
-                let list: Vec<String> = labels
+            n if n > MOST_CHOICES => {
+                // More than one list holds: ask which thing first.
+                let mut groups: Vec<(Vec<(InteractionTarget, Interaction)>, &'static str)> =
+                    Vec::new();
+                for (choice, side) in choices.into_iter().zip(sides) {
+                    match groups.iter_mut().find(|(g, _)| g[0].0 == choice.0) {
+                        Some((group, _)) => group.push(choice),
+                        None => groups.push((vec![choice], side)),
+                    }
+                }
+                groups.truncate(MOST_CHOICES);
+                let list: Vec<String> = groups
                     .iter()
                     .enumerate()
-                    .map(|(n, label)| {
-                        if labels.iter().filter(|l| *l == label).count() > 1 {
-                            format!("{}: {label}, {}", n + 1, sides[n])
-                        } else {
-                            format!("{}: {label}", n + 1)
-                        }
+                    .map(|(n, (group, side))| {
+                        format!("{}: the {}, {side}", n + 1, self.target_name(group[0].0))
                     })
                     .collect();
-                self.log(&format!("In reach: {}", list.join("   ")));
-                self.choices = choices;
+                self.log(&format!(
+                    "There is a good deal in reach. Which? {}",
+                    list.join("   ")
+                ));
+                self.choice_groups = groups;
             }
+            _ => self.offer(choices, sides),
+        }
+    }
+
+    /// Does the one thing offered, or lists what is offered to be
+    /// picked by number.
+    fn offer(
+        &mut self,
+        mut choices: Vec<(InteractionTarget, Interaction)>,
+        sides: Vec<&'static str>,
+    ) {
+        if let [(target, action)] = choices[..] {
+            return self.perform(target, action);
+        }
+        choices.truncate(MOST_CHOICES);
+        let labels: Vec<String> = choices
+            .iter()
+            .map(|(t, a)| self.menu_label(*t, *a))
+            .collect();
+        // Two piles of rubble read alike: say which is which.
+        let list: Vec<String> = labels
+            .iter()
+            .enumerate()
+            .map(|(n, label)| {
+                if labels.iter().filter(|l| *l == label).count() > 1 {
+                    format!("{}: {label}, {}", n + 1, sides[n])
+                } else {
+                    format!("{}: {label}", n + 1)
+                }
+            })
+            .collect();
+        self.log(&format!("In reach: {}", list.join("   ")));
+        self.choices = choices;
+    }
+
+    /// The plain name of a thing in the Use list.
+    fn target_name(&self, target: InteractionTarget) -> &'static str {
+        match target {
+            InteractionTarget::Structure(s) => self.world.structure(s).kind.name(),
+            InteractionTarget::Trap(t) => self.world.traps()[t as usize].kind.name(),
+            _ => "thing",
         }
     }
 
