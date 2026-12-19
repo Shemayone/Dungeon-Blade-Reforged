@@ -236,6 +236,17 @@ impl World {
                 }
             });
         }
+        // The corpse-light: no flame, and it goes where the looter goes.
+        if self.corpse_light() {
+            let reach = crate::rite::rites().light_radius + DIM_RING;
+            fov::field_of_view((here.x, here.y), reach, opaque, |x, y| {
+                if let Some(i) = index(x, y) {
+                    let far = GridPos::new(here.level, x, y).distance(here) as i32;
+                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                    light[i] = light[i].max(level);
+                }
+            });
+        }
         // Braziers somebody keeps burning, near enough to matter.
         for st in &self.structures {
             if st.kind != StructureKind::Brazier
@@ -276,6 +287,12 @@ impl World {
                     }
                 });
             }
+        }
+
+        // A rite turned inside out: under the earth, every flame burns
+        // and shows nothing.
+        if self.darkened() && !self.is_open_sky(here.level) {
+            light.fill(0);
         }
 
         let open_sky = self.is_open_sky(here.level);

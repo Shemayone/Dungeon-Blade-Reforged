@@ -235,7 +235,12 @@ impl World {
         h.quiet += 1;
         h.weighed += 1;
         let (quiet, weighed) = (h.quiet, h.weighed);
-        if weighed >= FOLLOW_DREAD_EVERY {
+        if weighed >= FOLLOW_DREAD_EVERY && self.whisperers_are_company() {
+            // Bound, or kin to the marked: it follows and weighs nothing.
+            if let Some(h) = self.haunt.as_mut() {
+                h.weighed = 0;
+            }
+        } else if weighed >= FOLLOW_DREAD_EVERY {
             if let Some(h) = self.haunt.as_mut() {
                 h.weighed = 0;
             }

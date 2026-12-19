@@ -216,7 +216,7 @@ impl World {
     }
 
     /// The tier a room's occupants and goods are rolled on.
-    fn room_tier(&self, n: usize) -> u8 {
+    pub(crate) fn room_tier(&self, n: usize) -> u8 {
         let room = &self.rooms[n];
         let tier = if room.level as usize == MAZE {
             (room.zone as usize)

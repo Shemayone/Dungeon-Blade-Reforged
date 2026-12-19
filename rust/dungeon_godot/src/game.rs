@@ -60,6 +60,8 @@ pub struct Game {
     chalking: Option<String>,
     /// The list on the screen is what can be told to the hired hands.
     ordering: bool,
+    /// The list on screen is the rites the looter knows.
+    riting: bool,
     /// The ground as it was last drawn, by level and place in the grid
     /// of chunks, each with a hash of what its tiles looked like.
     chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
@@ -132,7 +134,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
-O: orders to hired hands.   C: character sheet.
+O: orders to hired hands.   Z: rites and scrolls.   C: character sheet.
 
 THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
@@ -171,6 +173,7 @@ impl INode2D for Game {
             map: None,
             chalking: None,
             ordering: false,
+            riting: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
             in_menu: true,
@@ -608,6 +611,37 @@ impl INode2D for Game {
                 .done();
         }
 
+        // A warded threshold: a line of ash across it, faintly alight.
+        for ward in self.world.wards() {
+            let (x, y) = (ward.pos.x, ward.pos.y);
+            if ward.pos.level != self.world.player().pos.level
+                || x < x0
+                || x >= x1
+                || y < y0
+                || y >= y1
+                || !self.world.is_remembered(ward.pos)
+            {
+                continue;
+            }
+            let at = Vector2::new(x as f32, y as f32) * TILE;
+            let ash = Color::from_rgba(0.72, 0.74, 0.8, 0.85);
+            let glow = Color::from_rgba(0.55, 0.75, 0.95, 0.35);
+            for (ax, ay, bx, by) in [(3.0, 15.0, 29.0, 17.0), (3.0, 17.0, 29.0, 15.0)] {
+                canvas
+                    .draw_line_ex(at + Vector2::new(ax, ay), at + Vector2::new(bx, by), ash)
+                    .width(1.5)
+                    .done();
+            }
+            canvas
+                .draw_rect_ex(
+                    Rect2::new(at + Vector2::new(2.0, 12.0), Vector2::new(TILE - 4.0, 8.0)),
+                    glow,
+                )
+                .filled(false)
+                .width(1.0)
+                .done();
+        }
+
         // Chalk on the stone shows wherever it has been seen.
         let level_now = self.world.player().pos.level;
         for mark in self.world.marks() {
@@ -870,6 +904,51 @@ impl Game {
         }
         self.refresh_ui();
         true
+    }
+
+    /// How the looter stands with sorcery. For the test scripts.
+    #[func]
+    fn sorcery_line(&self) -> GString {
+        GString::from(self.world.sorcery_line().as_str())
+    }
+
+    /// Teaches the looter a rite by its id ("corpse_light", ...), or
+    /// sets their marks with "marks N". For the test scripts.
+    #[func]
+    fn teach_rite(&mut self, what: GString) -> bool {
+        let what = what.to_string();
+        if let Some(n) = what.strip_prefix("marks ") {
+            self.world.set_marks(n.parse().unwrap_or(0));
+            self.refresh_ui();
+            return true;
+        }
+        match dungeon_core::rite::RiteId::from_id(&what) {
+            Some(rite) => {
+                self.world.teach(rite);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Chooses the row of the rites screen that holds `label`, as Z and
+    /// Enter on it would. For the test scripts.
+    #[func]
+    fn do_rite(&mut self, label: GString) -> bool {
+        self.open_rites();
+        if !self.riting {
+            return false;
+        }
+        let label = label.to_string();
+        let found = self.camp.as_mut().is_some_and(|c| {
+            let mut ui = c.bind_mut();
+            ui.choose_containing(&label)
+        });
+        if found {
+            self.camp_deal_now();
+        }
+        self.close_camp();
+        found
     }
 
     /// Whether the looter still lives. For the test scripts.
@@ -1823,8 +1902,15 @@ impl Game {
         let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
             return;
         };
-        // The pack is looked into with the list out of the way.
-        if matches!(chosen, Ok(Action::Order(_, dungeon_core::Order::Carry))) {
+        // The pack is looked into with the list out of the way, and a
+        // rite is watched with it out of the way.
+        if matches!(
+            chosen,
+            Ok(Action::Order(_, dungeon_core::Order::Carry)
+                | Action::Rite(..)
+                | Action::Study(_)
+                | Action::AskScout)
+        ) {
             self.close_camp();
         }
         // Selling what is worn or in hand is asked for twice.
@@ -2563,6 +2649,11 @@ impl Game {
                 let item = self.world.item(item);
                 format!("Light: {}, {} turns", item.kind.name(), item.fuel)
             }
+            None if self.world.darkened() => "Light: put out by the rite".to_string(),
+            None if self.world.corpse_light() => format!(
+                "Light: corpse-light, {} turns",
+                self.world.corpse_light_left()
+            ),
             None => "Light: none".to_string(),
         };
         let player = self.world.player();
@@ -2661,6 +2752,11 @@ impl Game {
         }
         if self.world.panicking() > 0 {
             fight += "   PANIC";
+        }
+        match self.world.sorcerer_marks() {
+            0 => {}
+            1 => fight += "   1 mark",
+            n => fight += &format!("   {n} marks"),
         }
         if player.dread > 0 {
             fight += &format!("   Dread {} of {}", player.dread, self.world.nerve());
@@ -3142,6 +3238,7 @@ impl Game {
             Key::Q => self.act(Action::Listen),
             Key::M if !echo => self.open_map(),
             Key::O if !echo => self.open_orders(),
+            Key::Z if !echo => self.open_rites(),
             Key::K if !echo => {
                 if self
                     .world
@@ -3402,6 +3499,10 @@ impl Game {
             self.refresh_orders();
             return;
         }
+        if self.riting {
+            self.refresh_rites();
+            return;
+        }
         let view = self
             .world
             .parley()
@@ -3426,6 +3527,61 @@ impl Game {
         if let Some(ui) = &mut self.camp {
             ui.bind_mut()
                 .show(None, view.title, view.means, view.about, rows);
+        }
+    }
+
+    /// Z: the rites the looter knows and the scrolls they could study.
+    fn open_rites(&mut self) {
+        if self.world.rite_rows().is_empty() {
+            self.log("You know no rites, and carry no scroll to learn one from.");
+            return;
+        }
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.riting = true;
+        self.refresh_rites();
+    }
+
+    fn refresh_rites(&mut self) {
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .rite_rows()
+            .into_iter()
+            .map(|r| camp_ui::Row {
+                label: r.label,
+                price: r.price,
+                note: r.note,
+                live: r.live,
+                pays: false,
+                act: r.act,
+            })
+            .collect();
+        if rows.is_empty() || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let marks = self.world.sorcerer_marks();
+        let means = format!(
+            "{} of {} rites known. {}. Every rite takes its price whether it works or not.",
+            self.world.sorcery().known.len(),
+            self.world.rite_limit(),
+            match marks {
+                0 => "No marks".to_string(),
+                1 => "1 mark".to_string(),
+                n => format!("{n} marks"),
+            }
+        );
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut()
+                .show(None, "Rites".to_string(), means, String::new(), rows);
         }
     }
 
@@ -3501,6 +3657,7 @@ impl Game {
 
     fn close_camp(&mut self) {
         self.ordering = false;
+        self.riting = false;
         if let Some(camp) = &mut self.camp {
             if camp.is_visible() {
                 camp.set_visible(false);

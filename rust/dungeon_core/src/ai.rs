@@ -385,10 +385,48 @@ impl World {
         }
     }
 
+    /// A sound only the dead hear: a rite paid for in attention. Every
+    /// risen thing and spirit it reaches takes it for a noise there.
+    pub(crate) fn call_the_dead(&mut self, at: GridPos, loudness: i32, events: &mut Vec<Event>) {
+        if loudness <= 0 {
+            return;
+        }
+        let maps = self.noise_maps(at, loudness);
+        let listeners: Vec<(ActorId, i32)> = self
+            .actors()
+            .filter(|(id, a)| {
+                *id != ActorId::PLAYER
+                    && a.alive
+                    && a.kind.stats().is_some_and(|s| {
+                        matches!(
+                            s.family,
+                            crate::combat::Family::Risen | crate::combat::Family::Spirit
+                        )
+                    })
+            })
+            .map(|(id, a)| (id, Self::loudness_at(&maps, a.pos)))
+            .filter(|(_, left)| *left > 0)
+            .collect();
+        for (id, left) in listeners {
+            self.actors[id.0 as usize].parked = false;
+            self.hears(id, at, left, events);
+        }
+    }
+
     /// A creature takes in a sound that reached it.
     fn hears(&mut self, id: ActorId, source: GridPos, left: i32, events: &mut Vec<Event>) {
         let state = self.actor(id).mind.state;
-        if state.hearing().is_none_or(|threshold| left < threshold) {
+        // The marked are half the barrow's own: what sleeps there
+        // sleeps a little deeper for them.
+        let hush = if state == State::Dormant {
+            self.mark_hush()
+        } else {
+            0
+        };
+        if state
+            .hearing()
+            .is_none_or(|threshold| left < threshold + hush)
+        {
             return;
         }
         if state == State::Dormant && self.sleeps_through(id) {
@@ -877,6 +915,11 @@ impl World {
     // ---- moving --------------------------------------------------------
 
     fn move_creature(&mut self, id: ActorId, to: GridPos, events: &mut Vec<Event>) {
+        // A warded threshold is a wall to what it was laid against.
+        if self.warded(id, to) {
+            self.ward_holds(id, to, events);
+            return;
+        }
         let from = self.actor(id).pos;
         let kind = self.actor(id).kind;
         let actor = &mut self.actors[id.0 as usize];

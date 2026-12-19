@@ -1185,7 +1185,10 @@ impl World {
         let stock = data().camp.stock.get(row)?;
         let list = Self::stock_find(stock).value() as u32 * 10;
         let percent = (100 + self.haggle(stock.trader)) as u32;
-        Some(whole(list * percent / 100))
+        // The marked pay more for the same thing.
+        Some(whole(
+            list * percent / 100 * (100 + self.mark_surcharge()) / 100,
+        ))
     }
 
     /// The item's worth with its stone named, in tenths.
@@ -1320,6 +1323,25 @@ impl World {
                 .contains(&item.kind)
                 .then(|| (whole(value), "full value".to_string())),
             _ => None,
+        }
+    }
+
+    /// Why one of the camp's people will not deal with the looter as
+    /// marked as they are, if they will not.
+    pub fn mark_bar(&self, trader: Trader, deal: Deal) -> Option<String> {
+        use crate::rite::Refuse;
+        let name = trader.name();
+        match self.mark_refusal() {
+            Refuse::Nobody => None,
+            Refuse::Hired => matches!(deal, Deal::Hire(_)).then(|| {
+                "Nobody at the post will meet your eye. They have seen your breath not fog, and will not go under the earth with you.".to_string()
+            }),
+            Refuse::Most => (!matches!(trader, Trader::Fence | Trader::Witch)).then(|| {
+                format!("The {name} looks for your shadow, does not find it, and will not deal with you. Only the fence and the witch still will.")
+            }),
+            Refuse::All => Some(format!(
+                "The {name} will not look at you. The camp is closed to what you have become."
+            )),
         }
     }
 
@@ -1735,6 +1757,11 @@ impl World {
             say(events, "There is nobody here to deal with.".into());
             return 0;
         }
+        // The marked are dealt with less and less.
+        if let Some(why) = self.mark_bar(trader, deal) {
+            say(events, why);
+            return 0;
+        }
         // The lists say what can be had; anything else is refused.
         if !matches!(deal, Deal::Sell(..)) {
             match self.offers(trader).into_iter().find(|o| o.deal == deal) {
@@ -1962,7 +1989,14 @@ impl World {
             Deal::Revel(kind, amount) => {
                 self.settle(amount, events);
                 events.push(Event::Paid);
-                self.camp.fun += amount;
+                // From the third mark nobody drinks easy beside the
+                // looter: the same evening costs double.
+                let counted = if self.sorcerer_marks() >= 3 {
+                    amount / 2
+                } else {
+                    amount
+                };
+                self.camp.fun += counted;
                 let gained = self.camp.fun / d.silver_per_point;
                 self.camp.fun %= d.silver_per_point;
                 self.camp.points += gained;
