@@ -1,10 +1,10 @@
 # Sound
 
-Every sound in this folder is synthesized by `tools/audio/build_audio.py` from noise, oscillators, a plucked-string model and struck-object models. No recordings, sample packs or generation services are used, so all of it is original and can be rebuilt from code.
+The [orchestral score](../../music/midi/README.md) includes six recorded performances. `tools/audio/build_audio.py` indexes them in the manifest and leaves their Ogg files intact. It synthesizes the other sounds from noise, oscillators, plucked strings and struck objects.
 
 ```sh
 pip install numpy scipy soundfile        # ffmpeg is also needed, for Ogg Vorbis
-python3 tools/audio/build_audio.py       # rebuild everything (about a minute)
+python3 tools/audio/build_audio.py       # rebuild synthesized sounds and refresh the manifest
 python3 tools/audio/build_audio.py --only whisper,door_open
 godot --headless --path godot --import   # after adding new files
 python3 tools/audio/build_audio.py --imports   # then turn looping on in the new .import files
@@ -12,7 +12,7 @@ godot --headless --path godot --import
 godot --headless --path godot res://tests/audio_check.tscn   # checks every file; exit code 0 when all pass
 ```
 
-Each sound draws from its own random stream, seeded from its name, so a rebuild writes identical files and adding a sound never changes another.
+Each synthesized sound draws from its own random stream, seeded from its name, so a rebuild writes identical files and adding a sound never changes another.
 
 ## Layout
 
@@ -22,13 +22,15 @@ Each sound draws from its own random stream, seeded from its name, so a rebuild 
 | `loop/` | Mono Ogg, looping | Positional loops: a held torch, cultists chanting, the dread heartbeat |
 | `ui/` | Mono 16-bit WAV | Interface: clicks, windows, dice and check results, trade |
 | `ambient/` | Stereo Ogg, looping, 64 s | One bed per place, plus a dread layer to fade in over it |
-| `music/` | Stereo Ogg | Title theme and camp tune (looping), death and homecoming stings |
+| `music/` | Stereo Ogg | Five orchestral loops, one victory cue, two legacy tunes and two stings |
 
 `sounds.json` lists every sound with its bus, loop flag, whether it is positional, a starting volume in dB, its files, and the game event it is for. When a sound has several files, pick one at random each time it plays, and vary pitch by a few percent for steps and hits.
 
 ## Buses
 
 `godot/default_bus_layout.tres` adds six buses under Master: Music, Ambience, SFX, UI, and Voices and Magic, which both send to SFX. The options screen in milestone 14 sets their volumes.
+
+The game crossfades music and ambient beds independently. The menu and creation screens use `mus_crown`. Camp uses `mus_riders` and the field uses `mus_surface`. Crypt visits alternate `mus_crypt` and `mus_ashes`. A boss defeat briefly takes over the Music bus with `mus_bronze`, which plays once.
 
 ## How the game should use them
 
@@ -56,7 +58,8 @@ These follow the design document: "distant doors, dragging steps and whispers ar
 | Traps | `trap_click`, `pit_open`, `blade_trap`, `dart_trap`, `gas_hiss`, `curse_toll` |
 | Interface | `ui_click`, `ui_open`, `ui_close`, `page_turn`, `dice_roll`, `check_success`, `check_fail`, `check_critical`, `check_fumble`, `trade_coins`, `notable_find` |
 | Ambience | `amb_surface_day`, `amb_surface_night`, `amb_crypt`, `amb_maze`, `amb_deep`, `amb_camp`, `amb_dread` |
-| Music | `mus_title`, `mus_camp`, `sting_death`, `sting_home` |
+| Score | `mus_crown`, `mus_riders`, `mus_surface`, `mus_crypt`, `mus_ashes`, `mus_bronze` |
+| Legacy music and stings | `mus_title`, `mus_camp`, `sting_death`, `sting_home` |
 
 ## Adding a sound
 
