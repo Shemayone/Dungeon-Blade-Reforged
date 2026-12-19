@@ -1887,7 +1887,16 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
             } else {
                 free_beside(world, post)
             };
-            if let Some(at) = at {
+            // A gang keeps together: none of it takes a post the first
+            // of them cannot see, behind a wall or a hidden door.
+            let first = placed.first().map(|id| world.actor(*id).pos);
+            let apart = band.is_some()
+                && first.zip(at).is_some_and(|(first, at)| {
+                    !crate::path::line_clear((first.x, first.y), (at.x, at.y), |x, y| {
+                        world.blocks_sight(GridPos::new(first.level, x, y))
+                    })
+                });
+            if let Some(at) = at.filter(|_| !apart) {
                 placed.extend(world.spawn_actor(kind, at));
             }
         }
@@ -2111,6 +2120,19 @@ mod tests {
             }
             // Nobody living stands about alone.
             for (id, a) in w.actors() {
+                // And no wall or hidden door stands between a gang's own.
+                if let Some(g) = w.gang_of(id) {
+                    let home = w.gangs()[g].home;
+                    let seen =
+                        crate::path::line_clear((home.x, home.y), (a.pos.x, a.pos.y), |x, y| {
+                            w.blocks_sight(GridPos::new(home.level, x, y))
+                        });
+                    assert!(
+                        seen,
+                        "seed {seed}: one of {} out of sight of the rest",
+                        w.gangs()[g].name
+                    );
+                }
                 if matches!(
                     a.kind,
                     ActorKind::RivalLooter
