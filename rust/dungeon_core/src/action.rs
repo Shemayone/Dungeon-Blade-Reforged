@@ -73,6 +73,8 @@ pub enum Action {
     Parley(crate::faction::Approach),
     /// Tell a hired hand, by their place on the roll, what to do.
     Order(u8, crate::hire::Order),
+    /// Take the stair the looter stands on.
+    TakeStair,
 }
 
 /// Costs in hundredths of a turn.
@@ -243,6 +245,7 @@ impl World {
             }
             Action::Travel(x, y) => self.start_travel(x, y, events),
             Action::Chalk => self.chalk_mark(events),
+            Action::TakeStair => self.player_takes_stair(events),
             Action::Parley(approach) => self.player_parley(approach, events),
             Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
@@ -437,26 +440,7 @@ impl World {
         }
         self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
 
-        // Stairs: same x/y, neighbouring level.
-        if let Some(change) = self.levels[target.level]
-            .tile(target.x, target.y)
-            .level_change()
-        {
-            let new_level = target.level as i32 + change;
-            if new_level >= 0
-                && (new_level as usize) < self.levels.len()
-                && self.camp.level != Some(new_level as usize)
-            {
-                let arrival = GridPos::new(new_level as usize, target.x, target.y);
-                // Whatever sits at the foot of the stairs keeps the player
-                // on them until it moves off.
-                if self.actor_at(arrival).is_none() {
-                    self.player_mut().pos = arrival;
-                    events.push(Event::LevelChanged { down: change > 0 });
-                    self.make_noise(arrival, 0, Sound::Stairs, ActorId::PLAYER, false, events);
-                }
-            }
-        }
+        self.take_way(target, events);
         if self.player().pos == target {
             self.tread(from, forewarned, events);
         }
@@ -465,6 +449,72 @@ impl World {
         let probing = gait == Gait::Sneak && self.probe_in_hand();
         self.glance_for_traps(probing, events);
         step
+    }
+
+    /// Takes the stair or mound mouth at `at`, if there is one and the
+    /// far end is clear: same x and y, on the neighbouring level.
+    fn take_way(&mut self, at: GridPos, events: &mut Vec<Event>) -> bool {
+        let Some(change) = self.levels[at.level].tile(at.x, at.y).level_change() else {
+            return false;
+        };
+        let new_level = at.level as i32 + change;
+        if new_level < 0
+            || (new_level as usize) >= self.levels.len()
+            || self.camp.level == Some(new_level as usize)
+        {
+            return false;
+        }
+        let arrival = GridPos::new(new_level as usize, at.x, at.y);
+        // Whatever sits at the foot of the stairs keeps the player
+        // on them until it moves off.
+        if self.actor_at(arrival).is_some() {
+            return false;
+        }
+        self.player_mut().pos = arrival;
+        events.push(Event::LevelChanged { down: change > 0 });
+        self.make_noise(arrival, 0, Sound::Stairs, ActorId::PLAYER, false, events);
+        true
+    }
+
+    /// The looter stands on a stair, having come by it or been set
+    /// down on it, and takes it without stepping off first.
+    fn player_takes_stair(&mut self, events: &mut Vec<Event>) -> u32 {
+        let here = self.player().pos;
+        if self.levels[here.level]
+            .tile(here.x, here.y)
+            .level_change()
+            .is_none()
+        {
+            events.push(Event::Message(
+                "There is no stair or way down where you stand.".into(),
+            ));
+            return cost::FREE;
+        }
+        if self.player().health.is_down() {
+            events.push(Event::Message("You cannot rise.".into()));
+            return cost::FREE;
+        }
+        if self.held_by().is_some() {
+            events.push(Event::Message(
+                "Something has hold of you. You cannot leave.".into(),
+            ));
+            return cost::FREE;
+        }
+        // Leaving something that is after you gives it a free strike.
+        for enemy in self.adjacent_enemies() {
+            self.creature_attack(enemy, true, events);
+        }
+        if self.over.is_some() || self.player().health.is_down() {
+            return cost::STEP;
+        }
+        if !self.take_way(here, events) {
+            events.push(Event::Message(
+                "Something stands in the way at the far end.".into(),
+            ));
+            return cost::STEP;
+        }
+        self.glance_about(events);
+        cost::STEP * self.player().health.move_cost_percent() / 100
     }
 
     fn player_interact(
@@ -932,7 +982,44 @@ impl World {
                 if from == ItemLocation::Equipped(slot) {
                     return cost::FREE;
                 }
-                if !self.equip(item, slot) {
+                if !self.item(item).kind.equip_slots().contains(&slot) {
+                    events.push(Event::Message(format!("The {name} can't go there.")));
+                    return cost::FREE;
+                }
+                // What is there already changes places with it: back to
+                // where the new thing came from, else into the pack, else
+                // to the looter's feet.
+                if let Some(old) = self.player().equipment[slot.index()] {
+                    let old_name = self.item(old).display_name();
+                    self.drop_item(old);
+                    if !self.equip(item, slot) {
+                        self.equip(old, slot);
+                        events.push(Event::Message(format!("The {name} can't go there.")));
+                        return cost::FREE;
+                    }
+                    let mut homes: Vec<ContainerId> = Vec::new();
+                    if let ItemLocation::Container(c) = from {
+                        homes.push(c);
+                    }
+                    homes.extend(self.player_bag());
+                    let back_in_hand = match from {
+                        ItemLocation::Equipped(other) => self.equip(old, other),
+                        _ => false,
+                    };
+                    let stowed = back_in_hand
+                        || homes.into_iter().any(|c| {
+                            self.item(old).container != Some(c)
+                                && !self.pack_refuses(c, old, &mut Vec::new())
+                                && self.move_to_container(old, c, None)
+                        });
+                    events.push(Event::Message(if stowed {
+                        format!("You put the {old_name} away and take the {name}.")
+                    } else {
+                        format!(
+                            "You take the {name}. There is no room for the {old_name}: it lies at your feet."
+                        )
+                    }));
+                } else if !self.equip(item, slot) {
                     events.push(Event::Message(format!("The {name} can't go there.")));
                     return cost::FREE;
                 }
@@ -1052,6 +1139,79 @@ mod tests {
     }
 
     #[test]
+    fn a_stair_underfoot_is_taken_where_the_looter_stands() {
+        use crate::background::Background;
+        use crate::tile::Tile;
+        let mut w = World::from_rows(&["#####", "#...#", "#####"], Background::Knight, 3);
+        // Nothing to take on plain floor.
+        let before = w.player().pos;
+        w.perform(Action::TakeStair);
+        assert_eq!(w.player().pos, before);
+        assert_eq!(w.time(), 0);
+        // A stair up under the looter's feet.
+        w.levels[before.level].set_tile(before.x, before.y, Tile::StairsUp);
+        let events = w.perform(Action::TakeStair);
+        assert_eq!(
+            w.player().pos,
+            GridPos::new(before.level - 1, before.x, before.y)
+        );
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::LevelChanged { down: false })));
+        assert!(w.time() > 0);
+    }
+
+    #[test]
+    fn a_thing_put_where_another_is_worn_changes_places_with_it() {
+        use crate::action::ItemDest;
+        use crate::background::Background;
+        let mut w = World::from_rows(&["#####", "#...#", "#####"], Background::Knight, 3);
+        let slot = EquipSlot::MainHand;
+        let old = w.player().equipment[slot.index()].expect("a knight has a weapon in hand");
+        let bag = w.player_bag().expect("a knight has a bag");
+        let dagger = w
+            .spawn_item(ItemKind::Dagger, ItemLocation::Container(bag))
+            .expect("room for a dagger");
+        w.perform(Action::MoveItem(dagger, ItemDest::Equip(slot)));
+        assert_eq!(w.player().equipment[slot.index()], Some(dagger));
+        assert_eq!(w.item(old).location, ItemLocation::Container(bag));
+        // And from the ground, with the old one going into the bag.
+        let here = w.player().pos;
+        let club = w
+            .spawn_item(ItemKind::Dagger, ItemLocation::Ground(here))
+            .unwrap();
+        w.perform(Action::MoveItem(club, ItemDest::Equip(slot)));
+        assert_eq!(w.player().equipment[slot.index()], Some(club));
+        assert_eq!(w.item(dagger).location, ItemLocation::Container(bag));
+        // What cannot be worn there leaves everything as it was.
+        let bandage = w
+            .spawn_item(ItemKind::Bandage, ItemLocation::Container(bag))
+            .unwrap();
+        w.perform(Action::MoveItem(bandage, ItemDest::Equip(slot)));
+        assert_eq!(w.player().equipment[slot.index()], Some(club));
+    }
+
+    #[test]
+    fn the_first_wounding_blow_on_a_downed_looter_is_the_last() {
+        use crate::background::Background;
+        use crate::wound::Location;
+        let mut w = World::from_rows(&["#####", "#...#", "#####"], Background::Thief, 3);
+        w.player_mut().health.dying = Some(8);
+        let mut events = Vec::new();
+        // A blow the armour turns changes nothing.
+        w.hurt_player(0, Location::Body, ActorKind::RatPack, &mut events);
+        assert!(w.death().is_none());
+        w.hurt_player(30, Location::Body, ActorKind::Shambler, &mut events);
+        let death = w.death().expect("the blow ends it");
+        assert!(death.cause.starts_with("Finished where they lay"));
+        let mortal = events
+            .iter()
+            .filter(|e| matches!(e, Event::Message(m) if m.contains("mortal wound")))
+            .count();
+        assert_eq!(mortal, 0);
+    }
+
+    #[test]
     fn the_demo_has_rats_on_both_levels() {
         let w = demo();
         let levels: Vec<usize> = rats(&w).iter().map(|(_, p)| p.level).collect();
@@ -1167,16 +1327,24 @@ mod tests {
         assert_eq!(w.time(), 3 * TURN);
         w.perform(Action::MoveItem(sword, ItemDest::Equip(EquipSlot::OffHand)));
         assert_eq!(w.time(), 4 * TURN);
-        // A slot that is taken: nothing happens, no time passes.
-        let events = w.perform(Action::MoveItem(
+        // A slot that is taken: the two change places, from hand to
+        // hand, for a turn.
+        let held = w.player().equipment[EquipSlot::MainHand.index()];
+        w.perform(Action::MoveItem(
             sword,
             ItemDest::Equip(EquipSlot::MainHand),
         ));
-        assert_eq!(events.len(), 1);
-        assert_eq!(w.time(), 4 * TURN);
+        assert_eq!(
+            w.player().equipment[EquipSlot::MainHand.index()],
+            Some(sword)
+        );
+        assert!(
+            held.is_some_and(|h| w.item(h).location != ItemLocation::Equipped(EquipSlot::MainHand))
+        );
+        assert_eq!(w.time(), 5 * TURN);
         // Dropping is free.
         w.perform(Action::MoveItem(sword, ItemDest::Ground));
-        assert_eq!(w.time(), 4 * TURN);
+        assert_eq!(w.time(), 5 * TURN);
         assert_eq!(w.item(sword).location, ItemLocation::Ground(w.player().pos));
     }
 

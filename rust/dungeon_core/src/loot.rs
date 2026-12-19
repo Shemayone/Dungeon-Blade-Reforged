@@ -750,13 +750,29 @@ impl World {
                 );
             }
             Lying::TrappedLid => {
-                let finds = self.grave_goods(burial, at);
+                // Nobody sets a bow to guard bare bones: such a coffin
+                // always holds something.
+                let mut finds = self.grave_goods(burial, at);
+                for _ in 0..8 {
+                    if !finds.is_empty() {
+                        break;
+                    }
+                    finds = self.grave_goods(burial, at);
+                }
+                if finds.is_empty() {
+                    finds.push(notable(&mut self.play_rng, burial));
+                }
+                say(
+                    events,
+                    "What the bow in the lid was set to keep is still here.",
+                );
                 // The bow in the lid has had its say already, or was
                 // made safe.
                 self.stock(id, finds);
             }
             Lying::FalseBottom => {
                 let finds = self.grave_goods(burial, at);
+                let bare = finds.is_empty();
                 self.stock(id, finds);
                 // The second layer is a rank richer, and waits for a
                 // search.
@@ -768,7 +784,11 @@ impl World {
                     rank: richer,
                     ..burial
                 });
-                say(events, "The dead lie quiet among their goods.");
+                if bare {
+                    say(events, "Bones, and nothing sent with them.");
+                } else {
+                    say(events, "The dead lie quiet among their goods.");
+                }
             }
             Lying::Odd => {
                 // No bones at all: one fine thing, laid in a coffin of
@@ -1091,6 +1111,27 @@ mod tests {
             let worth = Burial::new(rank, 1, TombState::Damp).reckoned();
             assert!(worth > last, "{} is reckoned at {worth}", rank.name());
             last = worth;
+        }
+    }
+
+    #[test]
+    fn a_coffin_with_a_bow_in_its_lid_is_never_bare() {
+        // A commoner's grave is bare half the time; a guarded one never.
+        let rows = ["#####", "#@S.#", "#####"];
+        for seed in 0..200 {
+            let mut w = World::from_rows(&rows, crate::background::Background::Thief, seed);
+            let id = *w.levels[1].cell(2, 1).unwrap().structures.first().unwrap();
+            let mut burial = Burial::new(Rank::Commoner, 1, TombState::SealedDry);
+            burial.lying = Some(Lying::TrappedLid);
+            w.structures[id.0 as usize].burial = Some(burial);
+            let mut events = Vec::new();
+            let before = w.items.len();
+            w.unseal(id, &mut events, true);
+            // In the coffin, or on the floor beside it if too long for it.
+            assert!(w.items.len() > before, "seed {seed}");
+            assert!(events
+                .iter()
+                .any(|e| matches!(e, Event::Message(m) if m.contains("still here"))));
         }
     }
 

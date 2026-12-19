@@ -315,6 +315,18 @@ Petr's barrow chambers and the looter's own look.
 ![The eight-sided tomb](docs/chambers-octagon.png)
 ![The long hall of the dead](docs/chambers-hall.png)
 
+Usability pass, from the playtest of 19 December.
+
+- A looter who is down is finished by the first blow that wounds them, instead of taking wound after wound for the length of the dying count.
+- The stair underfoot is taken with `<` or `>`, or with the Use key when nothing else is in reach (`Action::TakeStair`): a turn, and a free strike for anything left at the looter's side.
+- Escape leaves the Use key's list without opening the menu.
+- The two lines of key help are gone from the top of the screen. F1 or `?` shows the keys; the top line has a dark backing and the log has dark edges to its letters. The character sheet is no longer see-through, and the top line says DEAD once the looter is.
+- The pack screen shows what lies at the looter's feet, to drag from, drop to, or wear from where it lies. It can be worked from the keyboard: Tab, W, B, D, A. A thing put into a slot that is taken changes places with what was there. A slot's word no longer shows through the thing in it.
+- The fence lists what is worn or in hand last, says so on the row, and asks twice before buying it.
+
+![The list of keys](docs/ux-keys.png)
+![The pack screen with the strip of what lies at the looter's feet](docs/ux-pack.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -374,7 +386,9 @@ godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- scrip
 | T | Drink an antidote if poisoned and carrying one; otherwise treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | S | Sneak: moves become careful steps, slower and quieter |
-| X | Use what is in reach, talk to who is in reach, take the trail at a signpost; with several choices, pick one by number |
+| X | Use what is in reach, talk to who is in reach, take the trail at a signpost, take the stair underfoot when nothing else is in reach; with several choices, pick one by number, or leave the list with Esc |
+| < or > | Take the stair or way down that you stand on |
+| F1 or ? | The list of keys |
 | , | Pick up what lies at your feet |
 | Up / Down, Enter, Esc | In a trader's list: choose, deal, walk away |
 | E | Search around you (5 turns) |
@@ -386,7 +400,7 @@ godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- scrip
 | Left click | Open/close or examine what is under the cursor; strike a creature |
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
-| I | Inventory (drag items between slots, belt, bag, chest; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack) |
+| I | Inventory (drag items between slots, belt, bag, chest and the strip of what lies at your feet; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack). Tab goes to the next thing; W wears or wields it, B puts it in the bag, D drops it; A takes everything out of what stands open, or up off the ground. A thing put where another is worn changes places with it |
 | M | The map of the level: arrows move the cursor, + / - zoom, Enter walks there, N writes a note, Delete strikes it, Tab goes to the next mark |
 | K | Chalk a mark, with or without words, on the stone underfoot |
 | O | Orders for the hired hands in earshot; walking into a hand changes places with them |

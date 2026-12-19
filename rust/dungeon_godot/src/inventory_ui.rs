@@ -29,6 +29,9 @@ const CHEST_AREA_WIDTH: f32 = 8.0 * CELL;
 const BELT_ORIGIN: Vector2 = Vector2::new(PAD + 52.0, PAD + HEADER + 4.0 * 62.0);
 /// Where the lines about the load and the item under the pointer start.
 const NOTES_X: f32 = PAD + 2.0 * 92.0 + PAD;
+/// The strip under everything for what lies at the looter's feet.
+const GROUND_TOP: f32 = PAD + HEADER + 4.0 * SLOT_BLOCK.y + FOOTER;
+const GROUND_H: f32 = 62.0;
 
 pub fn panel_size(storage_open: bool) -> Vector2 {
     let width = if storage_open {
@@ -36,7 +39,30 @@ pub fn panel_size(storage_open: bool) -> Vector2 {
     } else {
         CHEST_ORIGIN.x
     };
-    Vector2::new(width, PAD + HEADER + 4.0 * SLOT_BLOCK.y + FOOTER + PAD)
+    Vector2::new(width, GROUND_TOP + GROUND_H + PAD)
+}
+
+/// The cell of the strip that shows what lies at the looter's feet.
+fn ground_rect(i: usize) -> Rect2 {
+    Rect2::new(
+        Vector2::new(PAD + i as f32 * CELL, GROUND_TOP + 20.0),
+        Vector2::splat(CELL),
+    )
+}
+
+/// How many things at the looter's feet the strip can show.
+fn ground_cells(width: f32) -> usize {
+    ((width - 2.0 * PAD) / CELL).floor().max(0.0) as usize
+}
+
+/// What lies on the looter's own tile.
+fn at_feet(world: &World) -> Vec<ItemId> {
+    let here = world.player().pos;
+    world
+        .current_level()
+        .cell(here.x, here.y)
+        .map(|c| c.items.clone())
+        .unwrap_or_default()
 }
 
 fn slot_rect(slot: EquipSlot) -> Rect2 {
@@ -54,6 +80,8 @@ fn slot_rect(slot: EquipSlot) -> Rect2 {
 enum Spot {
     Slot(EquipSlot),
     Cell(ContainerId, u32, u32),
+    /// A place in the strip of what lies at the looter's feet.
+    Ground(usize),
     Panel,
     Outside,
 }
@@ -71,6 +99,8 @@ pub struct InventoryUi {
     pub(crate) game: Option<Gd<Game>>,
     held: Option<Held>,
     mouse: Vector2,
+    /// The item the keys act on when the pointer is on none.
+    pub(crate) selected: Option<ItemId>,
 }
 
 #[godot_api]
@@ -81,6 +111,7 @@ impl IControl for InventoryUi {
             game: None,
             held: None,
             mouse: Vector2::ZERO,
+            selected: None,
         }
     }
 
@@ -144,6 +175,8 @@ impl IControl for InventoryUi {
                     rect.position + Vector2::splat(4.0),
                     rect.size - Vector2::splat(8.0),
                 );
+                // The slot's own word is covered while something is in it.
+                c.draw_rect(inner, slot_bg);
                 if !art.inventory_item(&mut c, it, inner) {
                     paint::item(&mut c, kind, inner.position, inner.size);
                 }
@@ -249,7 +282,7 @@ impl IControl for InventoryUi {
         }
 
         // The load, and what the pointer rests on.
-        let foot = size.y - PAD - FOOTER + 16.0;
+        let foot = GROUND_TOP - FOOTER + 16.0;
         let burden = world.burden();
         let load = format!(
             "Load: {} of {}{}",
@@ -262,11 +295,58 @@ impl IControl for InventoryUi {
             }
         );
         text(&mut c, Vector2::new(NOTES_X, foot), &load, 13);
-        let under = match self.spot_at(world, storage, self.mouse) {
-            Spot::Slot(slot) => world.player().equipment[slot.index()],
-            Spot::Cell(id, x, y) => world.container(id).get(x, y),
-            _ => None,
-        };
+        // What lies at the looter's feet, to take up or to wear from
+        // where it lies.
+        let feet = at_feet(world);
+        text(
+            &mut c,
+            Vector2::new(PAD, GROUND_TOP + 14.0),
+            "At your feet    Tab: next thing   W: wear or wield   B: into the bag   D: drop   A: take all",
+            12,
+        );
+        let shown = ground_cells(size.x);
+        for i in 0..shown {
+            let rect = ground_rect(i);
+            if !art.grid_cell(&mut c, CellLook::Plain, rect) {
+                c.draw_rect(rect, slot_bg);
+                c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
+            }
+            let Some(&item) = feet.get(i).filter(|i| Some(**i) != held) else {
+                continue;
+            };
+            let it = world.item(item);
+            let inner = Rect2::new(
+                rect.position + Vector2::splat(4.0),
+                rect.size - Vector2::splat(8.0),
+            );
+            if !art.inventory_item(&mut c, it, inner) {
+                paint::item(&mut c, it.kind, inner.position, inner.size);
+            }
+            if it.kind.stack_limit() > 1 {
+                text(
+                    &mut c,
+                    rect.position + Vector2::new(2.0, rect.size.y - 3.0),
+                    &it.count.to_string(),
+                    11,
+                );
+            }
+        }
+        if feet.len() > shown {
+            text(
+                &mut c,
+                Vector2::new(size.x - PAD - 30.0, GROUND_TOP + 14.0),
+                &format!("+{}", feet.len() - shown),
+                12,
+            );
+        }
+        // The thing the keys act on.
+        let under = self.pointed(world, storage);
+        if let Some(rect) = under.and_then(|i| self.rect_of(world, storage, i)) {
+            c.draw_rect_ex(rect, Color::from_rgba8(236, 200, 110, 255))
+                .filled(false)
+                .width(2.0)
+                .done();
+        }
         if let Some(item) = self.held.as_ref().map(|h| h.item).or(under) {
             let it = world.item(item);
             let worth = if it.gem.is_some() && !it.identified {
@@ -357,7 +437,80 @@ impl InventoryUi {
                 return Spot::Cell(id, rel.x as u32, rel.y as u32);
             }
         }
+        let feet = at_feet(world)
+            .len()
+            .min(ground_cells(self.base().get_size().x));
+        // One place past the last thing, so there is somewhere to drop.
+        for i in 0..=feet {
+            if ground_rect(i).contains_point(p) {
+                return Spot::Ground(i);
+            }
+        }
         Spot::Panel
+    }
+
+    /// Everything the pack screen shows, in the order Tab goes round it:
+    /// worn and held, bag, belt, what stands open, what lies underfoot.
+    pub(crate) fn items_in_order(world: &World, storage: Option<ContainerId>) -> Vec<ItemId> {
+        let mut out: Vec<ItemId> = EquipSlot::ALL
+            .into_iter()
+            .filter_map(|s| world.player().equipment[s.index()])
+            .collect();
+        for id in [world.player_bag(), Some(world.belt()), storage]
+            .into_iter()
+            .flatten()
+        {
+            out.extend(world.container(id).items().into_iter().map(|(i, _, _)| i));
+        }
+        out.extend(at_feet(world));
+        out
+    }
+
+    /// The item under the pointer, or else the one chosen with Tab.
+    pub(crate) fn pointed(&self, world: &World, storage: Option<ContainerId>) -> Option<ItemId> {
+        let under = match self.spot_at(world, storage, self.mouse) {
+            Spot::Slot(slot) => world.player().equipment[slot.index()],
+            Spot::Cell(id, x, y) => world.container(id).get(x, y),
+            Spot::Ground(i) => at_feet(world).get(i).copied(),
+            _ => None,
+        };
+        under.or(self
+            .selected
+            .filter(|i| Self::items_in_order(world, storage).contains(i)))
+    }
+
+    /// Where an item is drawn on the panel, if it is.
+    fn rect_of(&self, world: &World, storage: Option<ContainerId>, item: ItemId) -> Option<Rect2> {
+        for slot in EquipSlot::ALL {
+            if world.player().equipment[slot.index()] == Some(item) {
+                return Some(slot_rect(slot));
+            }
+        }
+        let grids = [
+            (world.player_bag(), BAG_ORIGIN),
+            (storage, CHEST_ORIGIN),
+            (Some(world.belt()), BELT_ORIGIN),
+        ];
+        for (id, origin) in grids {
+            let Some(id) = id else { continue };
+            if let Some((_, x, y)) = world
+                .container(id)
+                .items()
+                .into_iter()
+                .find(|(i, _, _)| *i == item)
+            {
+                let (w, h) = world.item_size(item);
+                return Some(Rect2::new(
+                    origin + Vector2::new(x as f32, y as f32) * CELL,
+                    Vector2::new(w as f32, h as f32) * CELL,
+                ));
+            }
+        }
+        at_feet(world)
+            .iter()
+            .position(|i| *i == item)
+            .filter(|i| *i < ground_cells(self.base().get_size().x))
+            .map(ground_rect)
     }
 
     /// Turns the held item on its side, so it can be laid across.
@@ -412,6 +565,9 @@ impl InventoryUi {
                     grab: (x - ox, y - oy),
                 }
             }),
+            Spot::Ground(i) => at_feet(world)
+                .get(i)
+                .map(|&item| Held { item, grab: (0, 0) }),
             Spot::Panel | Spot::Outside => None,
         };
         drop(game);
@@ -432,7 +588,7 @@ impl InventoryUi {
                 let at = (x.saturating_sub(held.grab.0), y.saturating_sub(held.grab.1));
                 Some(ItemDest::Container(c, Some(at)))
             }
-            Spot::Outside => Some(ItemDest::Ground),
+            Spot::Outside | Spot::Ground(_) => Some(ItemDest::Ground),
             Spot::Panel => None,
         };
         if let Some(dest) = dest {

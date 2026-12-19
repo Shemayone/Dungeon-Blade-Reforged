@@ -877,6 +877,10 @@ impl World {
         if self.over.is_some() || !self.actor(id).alive {
             return;
         }
+        // Looters do not hack at a body: they go through its pack.
+        if self.player().health.is_down() && self.rob_the_fallen(id, events) {
+            return;
+        }
         let kind = self.actor(id).kind;
         let stats = kind.stats().expect("creatures have stats");
         let name = kind.name();
@@ -982,6 +986,17 @@ impl World {
             wound::classify(through, threshold),
             Hurt::Light | Hurt::Serious | Hurt::Mortal
         );
+        // A looter who is already down cannot turn or ride a blow: the
+        // first one that wounds ends it.
+        if wounded && self.player().health.is_down() && self.over.is_none() {
+            let place = location.name();
+            events.push(Event::Message(format!(
+                "A blow to the {place} where you lie. It is the last."
+            )));
+            let cause = format!("Finished where they lay by {}", from.name());
+            self.die(cause, events);
+            return;
+        }
         let place = location.name();
         let stopped = if armour > 0 {
             format!(" ({damage} less {armour} armour)")

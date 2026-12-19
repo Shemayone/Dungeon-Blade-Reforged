@@ -34,6 +34,8 @@ pub struct Game {
     /// The looter is drawn striking until the clock of the animation
     /// passes this.
     strike_until: f64,
+    /// The worn thing the looter has been asked once about selling.
+    sale_asked: Option<dungeon_core::ItemId>,
     /// Storage (a chest) currently shown next to the inventory, and where
     /// it stands.
     pub(crate) open_storage: Option<(ContainerId, GridPos)>,
@@ -85,6 +87,7 @@ pub struct Game {
     /// The creature the attack keys go for.
     target: Option<ActorId>,
     death_panel: Option<Gd<godot::classes::PanelContainer>>,
+    help_panel: Option<Gd<godot::classes::PanelContainer>>,
     death_label: Option<Gd<Label>>,
     audio: Audio,
     /// Moves are careful steps while this is on.
@@ -113,6 +116,30 @@ struct Making {
     background: Option<Background>,
 }
 
+/// The keys, as the F1 panel lists them.
+const KEY_HELP: &str = "\
+MOVING
+Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
+5 or . : wait a turn.   S: sneak, or stop sneaking.   V: pace (careful, usual, hasty).
+< or > : take the stair you stand on.   M: the map. Click a place on it to walk there.
+
+FIGHTING
+Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
+P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
+
+THINGS
+X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
+L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
+O: orders to hired hands.   C: character sheet.
+
+THE PACK (I)
+Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
+Tab: the next thing. Then W: wear or wield it.   B: into the bag.   D: drop it.
+A: take everything out of what stands open, or up off the ground.
+Right click turns what you hold. Shift and a click halves a stack.
+
+Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu.   F1 or ? : this list.";
+
 #[godot_api]
 impl INode2D for Game {
     fn init(base: Base<Node2D>) -> Self {
@@ -122,6 +149,7 @@ impl INode2D for Game {
             art: Art::default(),
             anim_time: 0.0,
             strike_until: 0.0,
+            sale_asked: None,
             open_storage: None,
             pack_for_storage: false,
             camera: None,
@@ -153,6 +181,7 @@ impl INode2D for Game {
             zoom: 2.0,
             target: None,
             death_panel: None,
+            help_panel: None,
             death_label: None,
             audio: Audio::default(),
             sneaking: false,
@@ -208,9 +237,21 @@ impl INode2D for Game {
         let mut hud = CanvasLayer::new_alloc();
         self.base_mut().add_child(&hud);
 
-        let mut status = Label::new_alloc();
-        status.set_position(Vector2::new(12.0, 8.0));
-        hud.add_child(&status);
+        // A dark backing for what is written over the world.
+        let backing = |alpha: u8| {
+            let mut slab = godot::classes::StyleBoxFlat::new_gd();
+            slab.set_bg_color(Color::from_rgba8(14, 12, 12, alpha));
+            slab.set_border_color(Color::from_rgba8(120, 104, 80, 255));
+            slab.set_content_margin_all(8.0);
+            slab
+        };
+        let mut status_panel = godot::classes::PanelContainer::new_alloc();
+        status_panel.set_position(Vector2::new(6.0, 4.0));
+        status_panel.add_theme_stylebox_override("panel", &backing(200));
+        status_panel.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        let status = Label::new_alloc();
+        status_panel.add_child(&status);
+        hud.add_child(&status_panel);
         self.status_label = Some(status);
 
         // Rich text, so that what a ghost says can have a colour of its
@@ -224,6 +265,9 @@ impl INode2D for Game {
         log.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         log.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
+        // Dark edges to the letters, so they read over grass and stone.
+        log.add_theme_constant_override("outline_size", 6);
+        log.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 6, 6, 255));
         hud.add_child(&log);
         self.log_label = Some(log);
 
@@ -234,6 +278,9 @@ impl INode2D for Game {
         sheet_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
         sheet_panel.set_position(Vector2::new(-12.0, 64.0));
         sheet_panel.set_visible(false);
+        let mut sheet_slab = backing(245);
+        sheet_slab.set_border_width_all(1);
+        sheet_panel.add_theme_stylebox_override("panel", &sheet_slab);
         let mut sheet = Label::new_alloc();
         sheet.set_text(&self.character_sheet());
         sheet_panel.add_child(&sheet);
@@ -272,6 +319,22 @@ impl INode2D for Game {
         // On the HUD layer so the camera zoom does not scale it.
         hud.add_child(&menu);
         self.menu = Some(menu);
+
+        // The keys, on F1.
+        let mut help_panel = godot::classes::PanelContainer::new_alloc();
+        help_panel.set_anchors_preset(godot::classes::control::LayoutPreset::CENTER);
+        help_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
+        help_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
+        help_panel.set_visible(false);
+        let mut help_slab = backing(245);
+        help_slab.set_border_width_all(2);
+        help_slab.set_content_margin_all(18.0);
+        help_panel.add_theme_stylebox_override("panel", &help_slab);
+        let mut help = Label::new_alloc();
+        help.set_text(KEY_HELP);
+        help_panel.add_child(&help);
+        hud.add_child(&help_panel);
+        self.help_panel = Some(help_panel);
 
         // The end of an expedition: what killed the looter and what they
         // had on them.
@@ -1705,6 +1768,22 @@ impl Game {
         if matches!(chosen, Ok(Action::Order(_, dungeon_core::Order::Carry))) {
             self.close_camp();
         }
+        // Selling what is worn or in hand is asked for twice.
+        if let Ok(Action::Deal(dungeon_core::Deal::Sell(_, item))) = chosen {
+            let worn = matches!(
+                self.world.item(item).location,
+                dungeon_core::ItemLocation::Equipped(_)
+            );
+            if worn && self.sale_asked != Some(item) {
+                self.sale_asked = Some(item);
+                self.log(&format!(
+                    "You have the {} on you. Choose it again to sell it.",
+                    self.world.item(item).display_name()
+                ));
+                return;
+            }
+        }
+        self.sale_asked = None;
         match chosen {
             Ok(action) => self.act(action),
             Err(why) if why.is_empty() => self.log("Not now."),
@@ -2431,7 +2510,9 @@ impl Game {
             self.world.defence(false).0,
             player.health.summary()
         );
-        if let Some(turns) = player.health.dying {
+        if self.world.death().is_some() {
+            fight += "   DEAD";
+        } else if let Some(turns) = player.health.dying {
             fight += &format!(
                 "   DYING: {turns} turn{} left (T to stop the bleeding)",
                 if turns == 1 { "" } else { "s" }
@@ -2551,7 +2632,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Orders: O   Click: use   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}   Keys: F1\n{fight}",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -2604,6 +2685,101 @@ impl Game {
             inv.set_visible(visible);
         }
         self.refresh_ui();
+    }
+
+    /// The keys of the pack screen: Tab goes round the things on it, and
+    /// W, B, D and A act on the one under the pointer or chosen with
+    /// Tab. True when the key was one of them.
+    fn pack_key(&mut self, key: Key, shift: bool) -> bool {
+        use dungeon_core::ItemDest;
+        let storage = self.shown_storage();
+        let Some(inv) = self.inventory.clone() else {
+            return false;
+        };
+        let all = InventoryUi::items_in_order(&self.world, storage);
+        let pointed = inv.bind().pointed(&self.world, storage);
+        match key {
+            Key::TAB => {
+                let at = pointed.and_then(|p| all.iter().position(|i| *i == p));
+                let next = match (at, all.len()) {
+                    (_, 0) => None,
+                    (None, n) => Some(if shift { n - 1 } else { 0 }),
+                    (Some(i), n) => Some(if shift { (i + n - 1) % n } else { (i + 1) % n }),
+                };
+                let mut inv = inv;
+                inv.bind_mut().selected = next.map(|i| all[i]);
+                inv.queue_redraw();
+            }
+            Key::A => {
+                // Everything out of what stands open, or else off the
+                // ground, for as long as the bag takes it.
+                let Some(bag) = self.world.player_bag() else {
+                    self.log("You have no bag to take things into.");
+                    return true;
+                };
+                let from: Vec<dungeon_core::ItemId> = match storage {
+                    Some(c) => self
+                        .world
+                        .container(c)
+                        .items()
+                        .into_iter()
+                        .map(|(i, _, _)| i)
+                        .collect(),
+                    None => {
+                        let here = self.world.player().pos;
+                        self.world
+                            .current_level()
+                            .cell(here.x, here.y)
+                            .map(|c| c.items.clone())
+                            .unwrap_or_default()
+                    }
+                };
+                if from.is_empty() {
+                    self.log("There is nothing here to take.");
+                }
+                for item in from {
+                    if self.world.death().is_some() || self.world.player().health.is_down() {
+                        break;
+                    }
+                    self.act(Action::MoveItem(item, ItemDest::Container(bag, None)));
+                }
+            }
+            Key::W | Key::B | Key::D => {
+                let Some(item) = pointed else {
+                    self.log("Point at a thing, or choose one with Tab, first.");
+                    return true;
+                };
+                let dest = match key {
+                    Key::W => {
+                        let slots = self.world.item(item).kind.equip_slots();
+                        // An empty place before one that is taken.
+                        let slot = slots
+                            .iter()
+                            .find(|s| self.world.player().equipment[s.index()].is_none())
+                            .or(slots.first());
+                        match slot {
+                            Some(slot) => ItemDest::Equip(*slot),
+                            None => {
+                                self.log("That is not a thing to wear or wield.");
+                                return true;
+                            }
+                        }
+                    }
+                    Key::B => match self.world.player_bag() {
+                        Some(bag) => ItemDest::Container(bag, None),
+                        None => {
+                            self.log("You have no bag to put it in.");
+                            return true;
+                        }
+                    },
+                    _ => ItemDest::Ground,
+                };
+                self.act(Action::MoveItem(item, dest));
+            }
+            _ => return false,
+        }
+        self.refresh_ui();
+        true
     }
 
     pub(crate) fn inventory_visible(&self) -> bool {
@@ -2777,6 +2953,34 @@ impl Game {
                 self.offer(group, sides);
                 return;
             }
+            // Escape withdraws the question and does nothing more.
+            if key == Key::ESCAPE {
+                self.log("You leave it.");
+                return;
+            }
+        }
+        // The list of keys goes away at the next key, whatever it is.
+        if let Some(help) = &mut self.help_panel {
+            if help.is_visible() {
+                if !echo {
+                    help.set_visible(false);
+                }
+                return;
+            }
+        }
+        if !echo && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH)) {
+            if let Some(help) = &mut self.help_panel {
+                help.set_visible(true);
+            }
+            return;
+        }
+        // The stair underfoot: < or >.
+        if !echo
+            && (matches!(key, Key::LESS | Key::GREATER)
+                || (shift && matches!(key, Key::COMMA | Key::PERIOD)))
+        {
+            self.act(Action::TakeStair);
+            return;
         }
         let dir = match key {
             Key::KP_1 | Key::END => Some(Dir8::SW),
@@ -2804,6 +3008,9 @@ impl Game {
             return;
         }
         if echo {
+            return;
+        }
+        if self.inventory_visible() && self.pack_key(key, shift) {
             return;
         }
         match key {
@@ -2868,6 +3075,7 @@ impl Game {
             Key::G => self.act(Action::Guard),
             Key::T => self.act(Action::Treat),
             Key::P => self.act(Action::Push),
+            Key::Y => self.act(Action::Parley(dungeon_core::faction::Approach::Yield)),
             Key::ESCAPE if self.inventory_visible() => self.set_inventory_visible(false),
             Key::ESCAPE | Key::F10 => self.open_menu(String::new()),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
@@ -3237,9 +3445,27 @@ impl Game {
                 act: Action::Deal(o.deal),
             })
             .collect();
-        for (id, price, why) in self.world.bids(trader) {
+        // What is worn or in hand comes last and says so, so that it is
+        // not sold by a slip.
+        let mut bids = self.world.bids(trader);
+        let worn = |world: &World, id: dungeon_core::ItemId| {
+            matches!(
+                world.item(id).location,
+                dungeon_core::ItemLocation::Equipped(_)
+            )
+        };
+        bids.sort_by_key(|(id, _, _)| worn(&self.world, *id));
+        for (id, price, why) in bids {
             rows.push(camp_ui::Row {
-                label: format!("Sell the {}", self.world.item(id).display_name()),
+                label: format!(
+                    "Sell the {}{}",
+                    self.world.item(id).display_name(),
+                    if worn(&self.world, id) {
+                        " (worn or in hand)"
+                    } else {
+                        ""
+                    }
+                ),
                 price: format!("pays {}", silver(price)),
                 note: why,
                 live: true,
@@ -3729,10 +3955,8 @@ impl Game {
             0 => {
                 let tile = self.world.current_level().tile(here.x, here.y);
                 if tile.level_change().is_some() {
-                    // A stair is taken by walking onto it.
-                    self.log(
-                        "You stand on the way down or up. Step off it and on again to take it.",
-                    );
+                    // Nothing else to use here but the stair itself.
+                    self.act(Action::TakeStair);
                 } else {
                     self.log("There is nothing in reach to use.");
                 }

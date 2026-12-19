@@ -467,11 +467,12 @@ func _run_camp() -> void:
 	await _shot("89_fence_list")
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the fence's list is open")
-	# What he will buy comes after what he offers. Up from the top comes
-	# round to the last row, and the sword is four above that.
-	await _keys(KEY_UP, 5)
-	await _shot("90_sword_chosen")
-	await _key(KEY_ENTER)
+	# What he will buy comes after what he offers, with what is worn or
+	# in hand last of all. The sword is in the bag.
+	await _shot("90_fence_rows")
+	if not game.qa_pick("iron sword"):
+		return _fail("the fence bids for the sword")
+	await get_tree().process_frame
 	await _shot("91_sword_sold")
 	if _silver("purse") < after_smith + 300:
 		return _fail("the fence paid for the sword")
@@ -979,7 +980,7 @@ func _run_gang() -> void:
 	if not game.say_to_gang("Refuse"):
 		# The first gang is still the nearer: speak to whoever asks.
 		print("no refusal to make: ", game.gang_line(""))
-	await _keys(KEY_KP_5, 3)
+	await _key(KEY_KP_5)
 	await _shot("154_steel")
 	print("fought: ", game.gang_line(""), " | ", game.state_line())
 	var foes := false
@@ -987,7 +988,20 @@ func _run_gang() -> void:
 		foes = foes or game.gang_line("").contains(word)
 	if not foes and game.state_line().contains("playing true"):
 		return _fail("a toll refused is settled with steel")
-	get_tree().quit(0)
+	# Quarter asked and given: the purse and the finds for a whole skin.
+	if game.gang_line("").contains("standing Foes"):
+		await _key(KEY_Y)
+		print("yielded: ", game.gang_line(""), " | ", game.silver_line())
+		if not game.gang_line("").contains("standing Truce"):
+			return _fail("looters take a surrender")
+		if not game.silver_line().begins_with("purse 0 "):
+			return _fail("a looter who yields keeps no coin")
+		var wounds: String = game.state_line()
+		await _keys(KEY_KP_5, 4)
+		if game.gang_line("").contains("standing Foes"):
+			return _fail("a surrender taken is kept")
+		await _shot("155_yielded")
+	get_tree().quit(1 if failed else 0)
 
 func _gang_number(word: String) -> int:
 	var line: String = game.gang_line("")
