@@ -2,7 +2,8 @@
 
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
-    GridPos, Interaction, InteractionTarget, Sound, State, World,
+    GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Pace, Sound, State,
+    StructureKind, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -51,6 +52,9 @@ pub struct Game {
     audio: Audio,
     /// Moves are careful steps while this is on.
     sneaking: bool,
+    /// When the last sound of long work was played, so that work run
+    /// fast is not a wall of noise.
+    work_sound_at: f64,
 }
 
 #[godot_api]
@@ -81,6 +85,7 @@ impl INode2D for Game {
             death_label: None,
             audio: Audio::default(),
             sneaking: false,
+            work_sound_at: -1.0,
         }
     }
 
@@ -196,6 +201,16 @@ impl INode2D for Game {
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
         self.audio.tick(delta as f32);
+        // Long work runs on by itself, several turns a frame, until it
+        // is done, something stops it, or a key is pressed.
+        if self.playing {
+            for _ in 0..6 {
+                if self.world.task().is_none() || self.world.death().is_some() {
+                    break;
+                }
+                self.act(Action::Continue);
+            }
+        }
         let mouse = self.base().get_global_mouse_position();
         let cell = (
             (mouse.x / TILE).floor() as i32,
@@ -241,17 +256,47 @@ impl INode2D for Game {
                 let visible = self.world.is_visible(pos);
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
-                let door_closed = cell
-                    .structures
-                    .iter()
-                    .any(|s| self.world.structure(*s).blocks_movement());
-                if !self.art.tile(&mut canvas, cell.tile, door_closed, at) {
+                let door_closed = cell.structures.iter().any(|s| {
+                    let st = self.world.structure(*s);
+                    st.kind == StructureKind::Door && st.blocks_movement()
+                });
+                // The way into a mound is drawn as the mound is found.
+                let mound = self.world.mound_at(pos).map(|(state, opened)| match state {
+                    MoundState::Open => 0,
+                    MoundState::Sealed if opened => 0,
+                    MoundState::Sealed => 1,
+                    MoundState::Buried if opened => 5,
+                    MoundState::Buried => 2,
+                    MoundState::Plundered => 3,
+                    MoundState::Collapsed => 4,
+                });
+                let drawn = match mound {
+                    Some(look) => self.art.mound_entrance(&mut canvas, look, at),
+                    None => false,
+                };
+                if !drawn && !self.art.tile(&mut canvas, cell.tile, door_closed, at) {
                     paint::tile(&mut canvas, cell.tile, at);
                 }
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
-                    if !self.art.structure(&mut canvas, st, hovered, at) {
+                    // What shuts a mound is already in the picture of it.
+                    if !drawn && !self.art.structure(&mut canvas, st, hovered, at) {
                         paint::structure(&mut canvas, st, at);
+                    }
+                    if st.kind == StructureKind::ShaftFoot && self.world.rope_at(*s) {
+                        self.art.rope_from_above(&mut canvas, hovered, at);
+                    }
+                    // Work begun and not finished shows how far it has got.
+                    if let Some(done) = st.progress().filter(|_| visible) {
+                        let bar = Rect2::new(
+                            at + Vector2::new(3.0, TILE - 5.0),
+                            Vector2::new(TILE - 6.0, 3.0),
+                        );
+                        canvas.draw_rect(bar, Color::from_rgba8(20, 18, 16, 230));
+                        canvas.draw_rect(
+                            Rect2::new(bar.position, Vector2::new(bar.size.x * done, 3.0)),
+                            Color::from_rgba8(226, 190, 96, 255),
+                        );
                     }
                 }
                 // Like the original, show at most the three topmost items.
@@ -308,7 +353,8 @@ impl INode2D for Game {
             // weight the rest of the time.
             let pose = if lying {
                 Pose::Fallen
-            } else if state == State::Hunting && actor.pos.is_adjacent(p) && frame.is_multiple_of(4) {
+            } else if state == State::Hunting && actor.pos.is_adjacent(p) && frame.is_multiple_of(4)
+            {
                 Pose::Strike
             } else if frame.is_multiple_of(2) {
                 Pose::Idle
@@ -600,6 +646,24 @@ impl Game {
         if self.sneaking {
             fight += "   SNEAKING";
         }
+        match self.world.chosen_pace() {
+            Pace::Usual => {}
+            pace => fight += &format!("   Pace: {}", pace.name()),
+        }
+        if let Some(task) = self.world.task() {
+            fight += &match task.target {
+                Some(id) => {
+                    let st = self.world.structure(id);
+                    format!(
+                        "   WORKING: {}, {} of {} turns (any key stops)",
+                        task.job.doing(),
+                        st.work_done,
+                        st.work_total
+                    )
+                }
+                None => "   RESTING (any key stops)".to_string(),
+            };
+        }
         if player.dread > 0 {
             fight += &format!("   Dread {}", player.dread);
         }
@@ -615,7 +679,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nSneak: S   Search: E   Listen: Q   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nSneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -776,6 +840,13 @@ impl Game {
     }
 
     fn on_key(&mut self, key: Key, echo: bool, shift: bool) {
+        // Any key lays long work down, and does nothing else.
+        if self.world.task().is_some() {
+            if !echo {
+                self.act(Action::Stop);
+            }
+            return;
+        }
         let dir = match key {
             Key::KP_1 | Key::END => Some(Dir8::SW),
             Key::KP_2 | Key::DOWN => Some(Dir8::S),
@@ -828,6 +899,8 @@ impl Game {
                 self.refresh_ui();
             }
             Key::E => self.act(Action::Search),
+            Key::R => self.act(Action::Rest),
+            Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
             Key::TAB => self.cycle_target(),
             Key::F => self.attack(self.plain_blow()),
@@ -884,9 +957,9 @@ impl Game {
                         camera.reset_smoothing();
                     }
                     self.log(if down {
-                        "You descend into the barrow."
+                        "You are under the earth."
                     } else {
-                        "You climb back to the surface."
+                        "You are back under the sky."
                     });
                 }
                 Event::Blocked => {}
@@ -910,6 +983,17 @@ impl Game {
                     let own_step = at == self.world.player().pos
                         && matches!(sound, Sound::Step | Sound::SneakStep);
                     let gain = if sound == Sound::SneakStep { -9.0 } else { 0.0 };
+                    // Work run fast: one blow heard in four or so.
+                    let toil = matches!(
+                        sound,
+                        Sound::PickStrike | Sound::ShovelDig | Sound::CrowbarPry | Sound::GateLift
+                    );
+                    if toil && self.anim_time - self.work_sound_at < 0.3 {
+                        continue;
+                    }
+                    if toil {
+                        self.work_sound_at = self.anim_time;
+                    }
                     self.audio.play_at(sound_id(sound, underground), px, gain);
                     if own_step && self.world.mail_worn() > 0 {
                         self.audio.play_at("mail_jingle", px, gain);
@@ -1000,8 +1084,21 @@ impl Game {
                 self.world.structure(s).kind.name(),
                 self.world.force_chance()
             ),
+            InteractionTarget::Structure(s) if matches!(action, Interaction::Work(_)) => {
+                let Interaction::Work(job) = action else {
+                    return String::new();
+                };
+                self.work_label(s, job)
+            }
+            InteractionTarget::Structure(s)
+                if action == Interaction::Open
+                    && self.world.structure(s).kind == StructureKind::Sarcophagus
+                    && self.world.structure(s).state == OpenState::Closed =>
+            {
+                self.work_label(s, Job::PryLid)
+            }
             InteractionTarget::Structure(s) if action == Interaction::Break => format!(
-                "Break open {} (Might against Standard 10, {}%)",
+                "Break open {} (Might against Easy 8, {}%, 10 turns)",
                 self.world.structure(s).kind.name(),
                 self.world.break_chance()
             ),
@@ -1027,6 +1124,30 @@ impl Game {
             }
             InteractionTarget::ItemsAt(_) => action.label().to_string(),
         }
+    }
+
+    /// What a long job on a structure will ask, or how far along it is.
+    fn work_label(&self, s: dungeon_core::StructureId, job: Job) -> String {
+        let st = self.world.structure(s);
+        let name = st.kind.name();
+        if st.work_total > 0 {
+            return format!(
+                "{} the {name} (carry on: {} of {} turns done)",
+                job.label(),
+                st.work_done,
+                st.work_total
+            );
+        }
+        let spec = job.spec();
+        format!(
+            "{} the {name} ({} against {} {}, {}%, about {} turns)",
+            job.label(),
+            spec.skill.name(),
+            spec.difficulty.name(),
+            spec.difficulty.target(),
+            self.world.task_chance(job),
+            self.world.task_base_turns(job, s)
+        )
     }
 
     fn perform(&mut self, target: InteractionTarget, action: Interaction) {

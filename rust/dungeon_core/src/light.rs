@@ -161,7 +161,7 @@ impl World {
             || cell
                 .structures
                 .iter()
-                .any(|s| self.structure(*s).blocks_movement())
+                .any(|s| self.structure(*s).blocks_sight())
     }
 
     /// Brightness of the sky over a level: the sun on the surface, nothing

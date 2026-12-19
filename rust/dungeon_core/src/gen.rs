@@ -166,6 +166,162 @@ fn mound_piece(xx: i32, yy: i32, x0: i32, y0: i32, x1: i32, y1: i32, door: i32) 
 
 /// Builds a barrow with its mound at `(x, y)` of the given size. Returns
 /// false (and builds nothing) if it is smaller than 6x6.
+/// How a mound is found by whoever comes to rob it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MoundState {
+    /// The way in stands open.
+    Open,
+    /// A capstone seals it: a pickaxe, or a crowbar and patience.
+    Sealed,
+    /// The entrance has slumped shut under earth: a shovel and most of
+    /// a day.
+    Buried,
+    /// Someone got here first. Open, and mostly empty.
+    Plundered,
+    /// The stair has fallen in and left a hole: a rope.
+    Collapsed,
+}
+
+/// What shuts off the richer room of a mound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VaultSeal {
+    Bricked,
+    Rubble,
+    Portcullis,
+}
+
+/// A barrow in a given state, with a sealed vault off its hall if asked.
+pub fn make_barrow_as(
+    world: &mut World,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    state: MoundState,
+    vault: Option<VaultSeal>,
+) -> bool {
+    let first_structure = world.structures.len();
+    let first_item = world.items.len();
+    if !make_barrow(world, x, y, width, height) {
+        return false;
+    }
+    let door = x + width / 2 - 1;
+    let entrance = GridPos::new(SURFACE, door, y + height - 1);
+    let foot = GridPos::new(UNDERGROUND, door, y + height - 1);
+    if let Some(mound) = world.mounds.last_mut() {
+        mound.1 = state;
+    }
+    match state {
+        MoundState::Open => {}
+        MoundState::Sealed => {
+            world.spawn_structure(StructureKind::Capstone, entrance);
+        }
+        MoundState::Buried => {
+            let buried = world.spawn_structure(StructureKind::BuriedEntrance, entrance);
+            // Between 900 and 1,800 turns of digging, by how far the
+            // mound has slumped.
+            let depth = 900 + 100 * world.rng.below_incl(9);
+            world.structures[buried.0 as usize].base_turns = depth;
+        }
+        MoundState::Collapsed => {
+            world.spawn_structure(StructureKind::Shaft, entrance);
+            world.levels[UNDERGROUND].set_tile(foot.x, foot.y, Tile::StoneFloor { variant: 0 });
+            world.spawn_structure(StructureKind::ShaftFoot, foot);
+            // What came down with the stair lies about its foot.
+            for dx in [-1, 1] {
+                let pos = foot.offset(dx, -1);
+                if world.is_passable(pos) && world.rng.percent(60) {
+                    let rubble = world.spawn_structure(StructureKind::Rubble, pos);
+                    world.structures[rubble.0 as usize].base_turns = 120;
+                }
+            }
+        }
+        MoundState::Plundered => {
+            // Doors stand open, lids are off, and the best is gone. What
+            // is left is what the last looters could not carry or did
+            // not want.
+            for i in first_structure..world.structures.len() {
+                let st = &mut world.structures[i];
+                st.stuck = crate::entity::Stuck::No;
+                if st.kind.is_openable() {
+                    st.state = crate::entity::OpenState::Open;
+                    st.broken = st.kind == StructureKind::Chest;
+                }
+            }
+            for i in first_item..world.items.len() {
+                let id = crate::entity::ItemId(i as u32);
+                let keep =
+                    world.item(id).kind.category() != ItemCategory::Loot && world.rng.percent(40);
+                if !keep {
+                    world.destroy_item(id);
+                }
+            }
+            let left = foot.offset(0, -2);
+            world.spawn_item_with(
+                ItemKind::Pickaxe,
+                ItemLocation::Ground(left),
+                Quality {
+                    material: Material::Iron,
+                    condition: Condition::Damaged,
+                },
+            );
+        }
+    }
+    if let Some(seal) = vault {
+        add_vault_right(world, x, y, width, height, seal);
+    }
+    true
+}
+
+/// A richer room east of the hall, behind something that has to be
+/// broken, cleared or lifted.
+fn add_vault_right(world: &mut World, x: i32, y: i32, w: i32, h: i32, seal: VaultSeal) {
+    let room_w = world.rng.range(4, 6);
+    let room_h = world.rng.range(4, 5).min(h);
+    let entry_x = x + w - 1;
+    let entry_y = y + world.rng.range(1, h - 2);
+    let room_x = entry_x;
+    let room_y = (entry_y - room_h / 2).max(y);
+    carve_room(world, room_x, room_y, room_w, room_h, |_, _, _| {});
+    // The hall's own east wall stands again where the room cut into it.
+    for yy in room_y..room_y + room_h {
+        if yy != entry_y && yy > y && yy < y + h - 1 {
+            world.levels[UNDERGROUND].set_tile(entry_x, yy, Tile::Wall(WallPiece::Right));
+        }
+    }
+    let entry = GridPos::new(UNDERGROUND, entry_x, entry_y);
+    world.levels[UNDERGROUND].set_tile(entry_x, entry_y, Tile::Doorway);
+    world.spawn_structure(
+        match seal {
+            VaultSeal::Bricked => StructureKind::BrickedWall,
+            VaultSeal::Rubble => StructureKind::Rubble,
+            VaultSeal::Portcullis => StructureKind::Portcullis,
+        },
+        entry,
+    );
+    // What was worth shutting away: a coffin and a full chest.
+    let mid_y = room_y + room_h / 2;
+    let coffin = world.spawn_structure(
+        StructureKind::Sarcophagus,
+        GridPos::new(UNDERGROUND, room_x + room_w - 2, mid_y),
+    );
+    fill_storage(world, coffin, 2, 4);
+    let chest_y = if mid_y == entry_y {
+        room_y + 1
+    } else {
+        entry_y
+    };
+    let chest = world.spawn_structure(
+        StructureKind::Chest,
+        GridPos::new(
+            UNDERGROUND,
+            room_x + 1,
+            chest_y.clamp(room_y + 1, room_y + room_h - 2),
+        ),
+    );
+    fill_storage(world, chest, 3, 6);
+}
+
 pub fn make_barrow(world: &mut World, x: i32, y: i32, width: i32, height: i32) -> bool {
     if width < 6 || height < 6 {
         return false;
@@ -187,6 +343,9 @@ pub fn make_barrow(world: &mut World, x: i32, y: i32, width: i32, height: i32) -
     }
 
     make_entrance_hall(world, x, y, width, height, door, y1);
+    world
+        .mounds
+        .push((GridPos::new(SURFACE, door, y1), MoundState::Open));
     true
 }
 

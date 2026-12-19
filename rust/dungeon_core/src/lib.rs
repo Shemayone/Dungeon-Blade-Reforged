@@ -30,8 +30,9 @@ pub mod path;
 pub mod rng;
 pub mod rules;
 pub mod schedule;
+pub mod task;
 pub mod tile;
-pub mod wander;
+mod wander;
 pub mod world;
 pub mod wound;
 
@@ -47,11 +48,13 @@ pub use entity::{
     StructureKind, Stuck,
 };
 pub use fight::{Blow, DeathReport};
+pub use gen::MoundState;
 pub use geom::{Dir8, GridPos};
 pub use light::{DayPhase, Sight};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
 pub use noise::{Distance, Sound};
 pub use rules::{Attribute, Character, Skill};
+pub use task::{Job, JobSpec, Pace, Task};
 pub use tile::Tile;
 pub use world::{Event, Interaction, InteractionTarget, MoveOutcome, World};
 pub use wound::{Health, Location, Severity, Wound};

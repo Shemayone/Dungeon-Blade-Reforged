@@ -15,6 +15,20 @@ pub enum StructureKind {
     Chest,
     Sarcophagus,
     Door,
+    /// The slab that seals the way into a mound.
+    Capstone,
+    /// Earth and turf slumped over an entrance.
+    BuriedEntrance,
+    /// A doorway bricked shut on purpose.
+    BrickedWall,
+    /// Fallen stone choking a passage.
+    Rubble,
+    /// An iron grate dropped across a doorway.
+    Portcullis,
+    /// A hole straight down to the level below.
+    Shaft,
+    /// The floor under a shaft.
+    ShaftFoot,
 }
 
 impl StructureKind {
@@ -24,6 +38,13 @@ impl StructureKind {
             Self::Chest => "chest",
             Self::Sarcophagus => "sarcophagus",
             Self::Door => "door",
+            Self::Capstone => "capstone",
+            Self::BuriedEntrance => "buried entrance",
+            Self::BrickedWall => "bricked wall",
+            Self::Rubble => "rubble",
+            Self::Portcullis => "portcullis",
+            Self::Shaft => "shaft",
+            Self::ShaftFoot => "foot of the shaft",
         }
     }
 
@@ -33,6 +54,13 @@ impl StructureKind {
             Self::Chest => "A wooden treasure chest. Who knows what it holds?",
             Self::Sarcophagus => "An old stone coffin.",
             Self::Door => "A wooden door.",
+            Self::Capstone => "A slab the width of the passage, set in clay by those who meant it to stay.",
+            Self::BuriedEntrance => "The mound has slumped over its own door. There is a way in under the earth, for whoever digs.",
+            Self::BrickedWall => "A doorway bricked shut. The mortar is newer than the wall around it.",
+            Self::Rubble => "Fallen stone and earth, floor to roof.",
+            Self::Portcullis => "An iron grate, dropped long ago. You can see through it.",
+            Self::Shaft => "A hole, straight down into the dark.",
+            Self::ShaftFoot => "The shaft opens overhead.",
         }
     }
 
@@ -68,6 +96,16 @@ pub struct Structure {
     pub stuck: Stuck,
     /// Smashed open: it will not shut again.
     pub broken: bool,
+    /// Turns of work put into it so far. Work done stays done.
+    pub work_done: u32,
+    /// Turns of work it takes in all, set by the check that began the
+    /// work. Zero until someone begins.
+    pub work_total: u32,
+    /// For what varies from one to the next (how deep an entrance is
+    /// buried): the base turns of work. Zero means the usual.
+    pub base_turns: u32,
+    /// The rope tied off at a shaft.
+    pub rope: Option<ItemId>,
 }
 
 /// Whether a door is swollen or rusted shut and must be forced.
@@ -86,7 +124,41 @@ impl Structure {
     /// closed door does; chests and statues are drawn on walkable floor in
     /// the original and never blocked movement.
     pub fn blocks_movement(&self) -> bool {
-        self.kind == StructureKind::Door && self.state == OpenState::Closed
+        match self.kind {
+            StructureKind::Door
+            | StructureKind::Capstone
+            | StructureKind::BuriedEntrance
+            | StructureKind::BrickedWall
+            | StructureKind::Rubble
+            | StructureKind::Portcullis => self.state == OpenState::Closed,
+            // Nobody walks onto a hole.
+            StructureKind::Shaft => true,
+            _ => false,
+        }
+    }
+
+    /// Whether it hides what is behind it. A grate and a hole do not.
+    pub fn blocks_sight(&self) -> bool {
+        self.blocks_movement()
+            && !matches!(self.kind, StructureKind::Portcullis | StructureKind::Shaft)
+    }
+
+    /// An obstacle: something in the way that work or a tool gets past.
+    pub fn is_obstacle(&self) -> bool {
+        matches!(
+            self.kind,
+            StructureKind::Capstone
+                | StructureKind::BuriedEntrance
+                | StructureKind::BrickedWall
+                | StructureKind::Rubble
+                | StructureKind::Portcullis
+        )
+    }
+
+    /// How far along the work on it is, from 0 to 1, once begun.
+    pub fn progress(&self) -> Option<f32> {
+        (self.work_total > 0 && self.state == OpenState::Closed)
+            .then(|| self.work_done as f32 / self.work_total as f32)
     }
 }
 

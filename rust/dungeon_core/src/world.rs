@@ -14,12 +14,14 @@ use crate::entity::{
 };
 use crate::fight::{Blow, DeathReport, Pending};
 use crate::gen;
+use crate::gen::MoundState;
 use crate::geom::{Dir8, GridPos};
 use crate::light::Sight;
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
 use crate::noise::Sound;
 use crate::rng::Rng;
 use crate::rules::{Character, Skill};
+use crate::task::{Job, Pace, Task};
 use crate::wound::Location;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +62,14 @@ pub enum Interaction {
     Shove,
     /// Smash a chest open with something heavy.
     Break,
+    /// Set to a long job on something in the way.
+    Work(Job),
+    /// Tie a rope off at a shaft.
+    TieRope,
+    /// Take a tied rope up again.
+    Untie,
+    /// Go down a roped shaft, or up from its foot.
+    Climb,
 }
 
 impl Interaction {
@@ -82,6 +92,10 @@ impl Interaction {
             Self::Attack(Blow::Shot) => "Shoot",
             Self::Shove => "Shove",
             Self::Break => "Break open",
+            Self::Work(job) => job.label(),
+            Self::TieRope => "Tie a rope off at",
+            Self::Untie => "Take up the rope at",
+            Self::Climb => "Climb the rope at",
         }
     }
 }
@@ -165,6 +179,14 @@ pub struct World {
     pub(crate) under_turns: u32,
     /// Nothing wanders in: for tests that are about something else.
     pub(crate) no_wandering: bool,
+    /// The long job in hand.
+    pub(crate) task: Option<Task>,
+    pub(crate) pace: Pace,
+    /// This action was a turn of rest, or of toil.
+    pub(crate) resting: bool,
+    pub(crate) toiling: bool,
+    /// The mounds of the field: where each is entered, and its state.
+    pub(crate) mounds: Vec<(GridPos, MoundState)>,
 }
 
 impl World {
@@ -194,6 +216,11 @@ impl World {
             quiet_turns: 0,
             under_turns: 0,
             no_wandering: false,
+            task: None,
+            pace: Pace::Usual,
+            resting: false,
+            toiling: false,
+            mounds: Vec::new(),
         }
     }
 
@@ -308,6 +335,39 @@ impl World {
         gen::make_barrow(&mut w, 7, 20, 10, 10);
         gen::make_barrow(&mut w, 10, 40, 6, 12);
         gen::make_barrow(&mut w, 40, 40, 14, 8);
+
+        // Mounds as looters find them: one sealed, one buried, one whose
+        // stair has fallen in, and one that others reached first. Three
+        // of them keep a vault shut behind bricks, rubble or a grate.
+        use gen::{MoundState, VaultSeal};
+        gen::make_barrow_as(
+            &mut w,
+            22,
+            6,
+            8,
+            7,
+            MoundState::Sealed,
+            Some(VaultSeal::Bricked),
+        );
+        gen::make_barrow_as(
+            &mut w,
+            24,
+            22,
+            8,
+            8,
+            MoundState::Buried,
+            Some(VaultSeal::Rubble),
+        );
+        gen::make_barrow_as(
+            &mut w,
+            60,
+            8,
+            8,
+            8,
+            MoundState::Collapsed,
+            Some(VaultSeal::Portcullis),
+        );
+        gen::make_barrow_as(&mut w, 62, 26, 8, 7, MoundState::Plundered, None);
 
         // What lives here, and what does not but moves anyway. Rats in
         // the grass and in two of the halls; a bone-walker shut in the
@@ -509,6 +569,10 @@ impl World {
             container,
             stuck: Stuck::No,
             broken: false,
+            work_done: 0,
+            work_total: 0,
+            base_turns: 0,
+            rope: None,
         });
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.push(id);
@@ -658,6 +722,27 @@ impl World {
             if near && st.kind == StructureKind::Chest && st.state == OpenState::Closed {
                 out.push((target, Interaction::Break));
             }
+            if near && st.is_obstacle() {
+                out.extend(
+                    self.jobs_for(s)
+                        .into_iter()
+                        .map(|job| (target, Interaction::Work(job))),
+                );
+            }
+            if near && st.kind == StructureKind::Shaft {
+                if st.rope.is_some() {
+                    out.push((target, Interaction::Climb));
+                    out.push((target, Interaction::Untie));
+                } else if self.best_tool(ItemKind::Rope).is_some() {
+                    out.push((target, Interaction::TieRope));
+                }
+            }
+            if st.kind == StructureKind::ShaftFoot
+                && (near || self.player().pos == pos)
+                && self.rope_at(s)
+            {
+                out.push((target, Interaction::Climb));
+            }
             out.push((target, Interaction::Examine));
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
@@ -775,7 +860,7 @@ impl World {
 
     // ---- moving items around (drag and drop) ---------------------------
 
-    fn detach(&mut self, id: ItemId) {
+    pub(crate) fn detach(&mut self, id: ItemId) {
         match self.item(id).location {
             ItemLocation::Ground(pos) => {
                 if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
@@ -791,7 +876,7 @@ impl World {
     }
 
     /// Puts the item back where `location` says, after a `detach`.
-    fn reattach(&mut self, id: ItemId, location: ItemLocation, at: Option<(u32, u32)>) {
+    pub(crate) fn reattach(&mut self, id: ItemId, location: ItemLocation, at: Option<(u32, u32)>) {
         let (w, h) = self.item(id).kind.grid_size();
         match location {
             ItemLocation::Ground(pos) => {
@@ -911,6 +996,7 @@ impl World {
         } else {
             vec![Modifier::new("bare hands", -4)]
         };
+        modifiers.extend(self.pace_modifier());
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             modifiers.push(Modifier::new("wounds", -hurt));
@@ -942,6 +1028,14 @@ impl World {
     /// How the expedition ended, once the looter is dead.
     pub fn death(&self) -> Option<&DeathReport> {
         self.over.as_ref()
+    }
+
+    /// How a mound looks from outside, by the cell of its entrance: its
+    /// state, and whether the way in has since been opened.
+    pub fn mound_at(&self, pos: GridPos) -> Option<(MoundState, bool)> {
+        let (_, state) = self.mounds.iter().find(|(at, _)| *at == pos)?;
+        let opened = self.is_passable(pos);
+        Some((*state, opened))
     }
 
     /// Chance in percent of forcing a stuck door right now.

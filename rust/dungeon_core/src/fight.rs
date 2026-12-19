@@ -1055,7 +1055,10 @@ impl World {
         if hurt > 0 {
             modifiers.push(Modifier::new("wounds", -hurt));
         }
-        Some((job, difficulty, modifiers, turns, bandages))
+        // Bandaging by feel is poor bandaging.
+        modifiers.extend(self.sight_modifier());
+        modifiers.extend(self.pace_modifier());
+        Some((job, difficulty, modifiers, self.paced(turns), bandages))
     }
 
     /// Works on the worst wound with Healing.
@@ -1154,7 +1157,7 @@ mod tests {
     use crate::geom::Dir8;
     use crate::world::{Interaction, InteractionTarget};
 
-    const HERE: GridPos = GridPos::new(0, 30, 10);
+    const HERE: GridPos = GridPos::new(0, 36, 16);
 
     /// A new looter alone in open grass by day, with nothing else alive.
     fn arena(background: Background, seed: u64) -> World {

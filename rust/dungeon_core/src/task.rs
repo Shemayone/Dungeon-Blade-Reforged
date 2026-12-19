@@ -1,0 +1,1369 @@
+//! Long tasks: work that takes many turns, and the obstacles it answers.
+//!
+//! A task is begun with one check, which sets how long it will really
+//! take, and then runs a turn at a time until it is done or something
+//! stops it. The work done is kept on the thing worked on, so a capstone
+//! half broken today is half broken tomorrow. Skill shortens the work and
+//! spares stamina. It never makes the work quieter.
+
+use crate::action::cost;
+use crate::actor::ActorId;
+use crate::check::{self, Difficulty, Modifier};
+use crate::entity::{Condition, ItemId, ItemKind, ItemLocation, OpenState};
+use crate::entity::{StructureId, StructureKind};
+use crate::geom::{Dir8, GridPos};
+use crate::light::DIM_LIGHT;
+use crate::noise::Sound;
+use crate::rules::Skill;
+use crate::world::{Event, World};
+use crate::wound::{Location, Severity, Wound};
+
+/// A kind of long work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Job {
+    /// Lever the lid off a sarcophagus.
+    PryLid,
+    /// Heave a portcullis up and jam it.
+    LiftGate,
+    /// Break a capstone with a pickaxe.
+    BreakCapstone,
+    /// Work a capstone loose with a crowbar: quieter, and harder.
+    PryCapstone,
+    /// Knock a bricked wall through.
+    BreakWall,
+    ClearRubble,
+    /// Dig out a buried entrance.
+    DigOut,
+    /// Sit and get the breath back.
+    Rest,
+}
+
+/// What a job asks, before the looter's skill and tools come into it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JobSpec {
+    pub base_turns: u32,
+    pub skill: Skill,
+    pub difficulty: Difficulty,
+    /// Stamina over the whole job.
+    pub stamina: u32,
+}
+
+impl Job {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::PryLid => "Pry the lid off",
+            Self::LiftGate => "Lift",
+            Self::BreakCapstone | Self::BreakWall => "Break through",
+            Self::PryCapstone => "Pry loose",
+            Self::ClearRubble => "Clear",
+            Self::DigOut => "Dig out",
+            Self::Rest => "Rest",
+        }
+    }
+
+    /// The work as the log names it: "prying at the lid".
+    pub fn doing(self) -> &'static str {
+        match self {
+            Self::PryLid => "prying at the lid",
+            Self::LiftGate => "heaving at the portcullis",
+            Self::BreakCapstone => "breaking the capstone",
+            Self::PryCapstone => "working the capstone loose",
+            Self::BreakWall => "breaking through the wall",
+            Self::ClearRubble => "clearing rubble",
+            Self::DigOut => "digging",
+            Self::Rest => "resting",
+        }
+    }
+
+    /// The numbers from the long task table. A buried entrance has its
+    /// own depth, between 900 and 1,800 turns, and costs a point of
+    /// stamina for every 25.
+    pub fn spec(self) -> JobSpec {
+        let row = |base_turns, skill, difficulty, stamina| JobSpec {
+            base_turns,
+            skill,
+            difficulty,
+            stamina,
+        };
+        match self {
+            Self::PryLid => row(20, Skill::Might, Difficulty::Standard, 2),
+            Self::LiftGate => row(20, Skill::Might, Difficulty::Hard, 4),
+            Self::BreakCapstone => row(120, Skill::Toil, Difficulty::Standard, 8),
+            Self::PryCapstone => row(120, Skill::Might, Difficulty::Hard, 8),
+            Self::BreakWall => row(180, Skill::Toil, Difficulty::Standard, 12),
+            Self::ClearRubble => row(240, Skill::Toil, Difficulty::Hard, 16),
+            Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
+            Self::Rest => row(0, Skill::Stamina, Difficulty::Easy, 0),
+        }
+    }
+}
+
+/// Every way past each kind of obstacle, best known first.
+pub fn answers(kind: StructureKind) -> &'static [Job] {
+    match kind {
+        StructureKind::Sarcophagus => &[Job::PryLid],
+        StructureKind::Portcullis => &[Job::LiftGate],
+        StructureKind::Capstone => &[Job::BreakCapstone, Job::PryCapstone],
+        StructureKind::BrickedWall => &[Job::BreakWall],
+        StructureKind::Rubble => &[Job::ClearRubble],
+        StructureKind::BuriedEntrance => &[Job::DigOut],
+        _ => &[],
+    }
+}
+
+/// How the looter goes about things when nothing is trying to kill them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Pace {
+    /// +2, and twice the time.
+    Careful,
+    #[default]
+    Usual,
+    /// -2, and half the time.
+    Hasty,
+}
+
+impl Pace {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Careful => "careful",
+            Self::Usual => "usual",
+            Self::Hasty => "hasty",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Usual => Self::Careful,
+            Self::Careful => Self::Hasty,
+            Self::Hasty => Self::Usual,
+        }
+    }
+}
+
+/// The work in hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Task {
+    pub job: Job,
+    pub target: Option<StructureId>,
+    pub(crate) tool: Option<ItemId>,
+    pub(crate) loudness: i32,
+    pub(crate) sound: Sound,
+    /// Stamina the whole job costs this looter.
+    pub(crate) stamina: u32,
+}
+
+/// What the looter brings to a job: the tool, what it adds or takes, how
+/// loud the work is and what it sounds like.
+struct Kit {
+    tool: Option<ItemId>,
+    modifiers: Vec<Modifier>,
+    improvised: bool,
+    loudness: i32,
+    sound: Sound,
+}
+
+/// How loud each tool is at work.
+mod din {
+    pub const SHOVEL: i32 = 3;
+    pub const CROWBAR: i32 = 5;
+    pub const GATE: i32 = 8;
+    pub const PICKAXE: i32 = 10;
+    pub const ROPE: i32 = 1;
+    pub const CLIMB: i32 = 2;
+    pub const CAVE_IN: i32 = 9;
+}
+
+/// Turns to tie a rope off, to take it up again, and to climb it.
+const TIE_ROPE: u32 = 500;
+const UNTIE_ROPE: u32 = 300;
+const CLIMB: u32 = 1000;
+
+impl World {
+    // ---- pace ------------------------------------------------------------
+
+    /// The pace in force: the chosen one, unless there is a fight on.
+    pub fn pace(&self) -> Pace {
+        if self.fight_on {
+            Pace::Usual
+        } else {
+            self.pace
+        }
+    }
+
+    /// The pace the looter has chosen for when there is time to choose.
+    pub fn chosen_pace(&self) -> Pace {
+        self.pace
+    }
+
+    pub(crate) fn set_pace(&mut self, pace: Pace, events: &mut Vec<Event>) -> u32 {
+        self.pace = pace;
+        events.push(Event::Message(
+            match pace {
+                Pace::Careful => {
+                    "You will take your time: +2 to what you attempt, at twice as long."
+                }
+                Pace::Usual => "You will go about things at your usual pace.",
+                Pace::Hasty => "You will hurry: -2 to what you attempt, in half the time.",
+            }
+            .into(),
+        ));
+        cost::FREE
+    }
+
+    pub(crate) fn pace_modifier(&self) -> Option<Modifier> {
+        match self.pace() {
+            Pace::Careful => Some(Modifier::new("careful", 2)),
+            Pace::Usual => None,
+            Pace::Hasty => Some(Modifier::new("hasty", -2)),
+        }
+    }
+
+    /// A length of time at the pace in force.
+    pub(crate) fn paced(&self, time: u32) -> u32 {
+        match self.pace() {
+            Pace::Careful => time * 2,
+            Pace::Usual => time,
+            Pace::Hasty => time.div_ceil(2),
+        }
+    }
+
+    /// What poor light takes off work that needs eyes.
+    pub(crate) fn sight_modifier(&self) -> Option<Modifier> {
+        match self.sight().brightness(self.player().pos) {
+            0 => Some(Modifier::new("darkness", -3)),
+            b if b <= DIM_LIGHT => Some(Modifier::new("dim light", -1)),
+            _ => None,
+        }
+    }
+
+    // ---- what can be done ------------------------------------------------
+
+    fn kit(&self, job: Job) -> Result<Kit, String> {
+        let with = |kind: ItemKind, bonus: i32, loudness: i32, sound: Sound| {
+            self.best_tool(kind).map(|(tool, quality)| {
+                let mut modifiers = Vec::new();
+                if bonus + quality != 0 {
+                    modifiers.push(Modifier::new(kind.name(), bonus + quality));
+                }
+                Kit {
+                    tool: Some(tool),
+                    modifiers,
+                    improvised: false,
+                    loudness,
+                    sound,
+                }
+            })
+        };
+        let pickaxe = || with(ItemKind::Pickaxe, 0, din::PICKAXE, Sound::PickStrike);
+        let shovel = || with(ItemKind::Shovel, 0, din::SHOVEL, Sound::ShovelDig);
+        let bare = |loudness| Kit {
+            tool: None,
+            modifiers: Vec::new(),
+            improvised: false,
+            loudness,
+            sound: Sound::CrowbarPry,
+        };
+        // A mace will break stone, badly, and is the worse for it.
+        let improvised = || {
+            [ItemKind::TwoHandedMace, ItemKind::Mace]
+                .into_iter()
+                .find_map(|kind| self.best_tool(kind))
+                .map(|(tool, quality)| Kit {
+                    tool: Some(tool),
+                    modifiers: vec![Modifier::new("improvised tool", quality - 2)],
+                    improvised: true,
+                    loudness: din::PICKAXE,
+                    sound: Sound::PickStrike,
+                })
+        };
+        match job {
+            Job::PryLid => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
+                .unwrap_or(bare(din::CROWBAR))),
+            Job::LiftGate => Ok(
+                with(ItemKind::Crowbar, 2, din::GATE, Sound::GateLift).unwrap_or(Kit {
+                    sound: Sound::GateLift,
+                    ..bare(din::GATE)
+                }),
+            ),
+            Job::BreakCapstone | Job::BreakWall => pickaxe()
+                .or_else(improvised)
+                .ok_or_else(|| "That is work for a pickaxe.".to_string()),
+            Job::PryCapstone => with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
+                .ok_or_else(|| "You would need a crowbar to shift it.".to_string()),
+            Job::ClearRubble => shovel()
+                .or_else(pickaxe)
+                .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
+            Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
+            Job::Rest => Ok(bare(0)),
+        }
+    }
+
+    /// The ways past a structure that the looter has the tools for.
+    pub fn jobs_for(&self, id: StructureId) -> Vec<Job> {
+        let st = self.structure(id);
+        if st.state != OpenState::Closed {
+            return Vec::new();
+        }
+        answers(st.kind)
+            .iter()
+            .copied()
+            .filter(|job| self.kit(*job).is_ok())
+            .collect()
+    }
+
+    /// What stands in the way and what would shift it, for the looter who
+    /// walks into it.
+    pub(crate) fn obstacle_hint(&self, id: StructureId) -> String {
+        let st = self.structure(id);
+        let jobs = self.jobs_for(id);
+        let lead = match st.kind {
+            StructureKind::Capstone => "A capstone seals the way in.",
+            StructureKind::BuriedEntrance => "The entrance is buried under earth and turf.",
+            StructureKind::BrickedWall => "The doorway is bricked shut.",
+            StructureKind::Rubble => "Rubble chokes the way.",
+            StructureKind::Portcullis => "A portcullis bars the way.",
+            StructureKind::Shaft if st.rope.is_some() => {
+                return "A rope hangs down the shaft. Climb it to go down.".into()
+            }
+            StructureKind::Shaft => {
+                return if self.best_tool(ItemKind::Rope).is_some() {
+                    "A shaft drops into the dark. Tie your rope off to climb down.".into()
+                } else {
+                    "A shaft drops into the dark. Without a rope there is no way down that \
+                     you would walk away from."
+                        .into()
+                }
+            }
+            _ => "Something is in the way.",
+        };
+        let rest = match (jobs.first(), answers(st.kind).first()) {
+            (Some(job), _) => format!("You could set to {}.", job.doing()),
+            (None, Some(job)) => self.kit(*job).err().unwrap_or_default(),
+            (None, None) => String::new(),
+        };
+        format!("{lead} {rest}")
+    }
+
+    /// Everything that bears on the opening check of a job.
+    pub fn task_modifiers(&self, job: Job) -> Vec<Modifier> {
+        let mut out = self.kit(job).map(|k| k.modifiers).unwrap_or_default();
+        out.extend(self.pace_modifier());
+        out.extend(self.sight_modifier());
+        let hurt = self.player().health.penalty();
+        if hurt > 0 {
+            out.push(Modifier::new("wounds", -hurt));
+        }
+        out
+    }
+
+    /// Chance in percent that the opening check of a job succeeds.
+    pub fn task_chance(&self, job: Job) -> u32 {
+        let spec = job.spec();
+        check::chance(
+            &self.player().character,
+            spec.skill,
+            spec.difficulty,
+            &self.task_modifiers(job),
+        )
+    }
+
+    /// Base turns of a job on a given structure.
+    pub fn task_base_turns(&self, job: Job, id: StructureId) -> u32 {
+        match self.structure(id).base_turns {
+            0 => job.spec().base_turns,
+            own => own,
+        }
+    }
+
+    /// The work in hand, if any.
+    pub fn task(&self) -> Option<&Task> {
+        self.task.as_ref()
+    }
+
+    // ---- doing it --------------------------------------------------------
+
+    /// Stamina a job costs this looter: a tenth less for each rating of
+    /// the Stamina skill above 1.
+    fn job_stamina(&self, job: Job, total_turns: u32) -> u32 {
+        let base = match job {
+            Job::DigOut => total_turns / 25,
+            other => other.spec().stamina,
+        };
+        let rating = self.player().character.skill(Skill::Stamina) as u32;
+        let tenths = 10u32.saturating_sub(rating.saturating_sub(1));
+        (base * tenths).div_ceil(10)
+    }
+
+    /// Sets to a job on a structure: the opening check if the work is
+    /// new, then the first turn of it.
+    pub(crate) fn start_task(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let mut fail = |text: String| {
+            events.push(Event::Message(text));
+            cost::FREE
+        };
+        if st.state != OpenState::Closed || !answers(st.kind).contains(&job) {
+            return fail("There is nothing there to work at.".into());
+        }
+        if !self.player().pos.is_adjacent(st.pos) {
+            return fail("You can't reach that.".into());
+        }
+        let kit = match self.kit(job) {
+            Ok(kit) => kit,
+            Err(why) => return fail(why),
+        };
+        if self.player().health.is_down() {
+            return fail("You are in no state for it.".into());
+        }
+        if self.player().stamina <= 0 {
+            return fail("You are too spent to begin. Rest first.".into());
+        }
+        if let Some(near) = self.hunter_in_view() {
+            return fail(format!(
+                "Not with the {} coming for you.",
+                self.actor_name(near)
+            ));
+        }
+        let name = st.kind.name();
+        if st.work_total == 0 {
+            let spec = job.spec();
+            let base = self.task_base_turns(job, id);
+            let character = self.player().character.clone();
+            let modifiers = self.task_modifiers(job);
+            let result = check::check(
+                &mut self.play_rng,
+                &character,
+                spec.skill,
+                spec.difficulty,
+                modifiers,
+            );
+            let turns = if result.critical {
+                base / 2
+            } else if result.success {
+                base * (10 - result.degrees.min(5)) / 10
+            } else {
+                base * 3 / 2
+            };
+            let turns = self.paced(turns).max(1);
+            let outcome = if result.critical {
+                "You see just where to put your weight."
+            } else if result.success {
+                "You set to it."
+            } else {
+                "It is going to be slow work."
+            };
+            let (failed, fumbled) = (!result.success, result.fumble);
+            events.push(Event::Check(result));
+            events.push(Event::Message(format!(
+                "{outcome} The {name} will take about {turns} turns."
+            )));
+            self.structures[id.0 as usize].work_total = turns;
+            if fumbled || (failed && kit.improvised) {
+                self.task_setback(kit.tool, events);
+            }
+        } else {
+            let st = self.structure(id);
+            events.push(Event::Message(format!(
+                "You take up where the work was left: {} of {} turns done.",
+                st.work_done, st.work_total
+            )));
+        }
+        let total = self.structure(id).work_total;
+        self.task = Some(Task {
+            job,
+            target: Some(id),
+            tool: kit.tool,
+            loudness: kit.loudness,
+            sound: kit.sound,
+            stamina: self.job_stamina(job, total),
+        });
+        self.continue_task(events)
+    }
+
+    /// A fumble at the start of a job: the tool is the worse for it, or
+    /// the looter is.
+    fn task_setback(&mut self, tool: Option<ItemId>, events: &mut Vec<Event>) {
+        let worn = tool.and_then(|t| {
+            let item = &mut self.items[t.0 as usize];
+            let quality = item.quality.as_mut()?;
+            let step = Condition::ALL
+                .iter()
+                .position(|c| *c == quality.condition)?
+                .checked_sub(1)?;
+            quality.condition = Condition::ALL[step];
+            Some(self.item(t).display_name())
+        });
+        match worn {
+            Some(name) => events.push(Event::Message(format!(
+                "Something gives that should not have. It is a {name} now."
+            ))),
+            None => {
+                self.player_mut().health.wounds.push(Wound {
+                    location: Location::Body,
+                    severity: Severity::Light,
+                    treated: false,
+                });
+                self.last_harm = "Wrenched something at heavy work".into();
+                events.push(Event::Message(
+                    "You wrench something in your back: a light wound.".into(),
+                ));
+            }
+        }
+    }
+
+    /// A creature in view that is after the looter.
+    fn hunter_in_view(&self) -> Option<ActorId> {
+        self.actors()
+            .find(|(id, a)| {
+                *id != ActorId::PLAYER
+                    && a.alive
+                    && a.mind.state == crate::ai::State::Hunting
+                    && self.is_visible(a.pos)
+            })
+            .map(|(id, _)| id)
+    }
+
+    /// Sits down to rest until rested or disturbed.
+    pub(crate) fn start_rest(&mut self, events: &mut Vec<Event>) -> u32 {
+        let player = self.player();
+        if player.stamina >= player.stamina_max() {
+            events.push(Event::Message("You are as rested as you will get.".into()));
+            return cost::FREE;
+        }
+        if player.health.is_down() || player.health.is_bleeding() {
+            events.push(Event::Message(
+                "There is no rest to be had while you bleed.".into(),
+            ));
+            return cost::FREE;
+        }
+        if let Some(near) = self.hunter_in_view() {
+            events.push(Event::Message(format!(
+                "Not with the {} coming for you.",
+                self.actor_name(near)
+            )));
+            return cost::FREE;
+        }
+        events.push(Event::Message(
+            "You sit with your back to something solid and get your breath.".into(),
+        ));
+        self.task = Some(Task {
+            job: Job::Rest,
+            target: None,
+            tool: None,
+            loudness: 0,
+            sound: Sound::Step,
+            stamina: 0,
+        });
+        self.continue_task(events)
+    }
+
+    /// One more turn of the work in hand.
+    pub(crate) fn continue_task(&mut self, events: &mut Vec<Event>) -> u32 {
+        let Some(task) = self.task else {
+            events.push(Event::Message("You have no work in hand.".into()));
+            return cost::FREE;
+        };
+        if task.job == Job::Rest {
+            self.resting = true;
+            let player = self.player();
+            // The turn about to pass may bring the last point back.
+            if player.stamina >= player.stamina_max() {
+                self.task = None;
+                events.push(Event::Message("You are rested.".into()));
+                return cost::FREE;
+            }
+            return cost::WAIT;
+        }
+        let Some(id) = task.target else {
+            self.task = None;
+            return cost::FREE;
+        };
+        let mut stop = |world: &mut World, text: &str| {
+            world.task = None;
+            events.push(Event::Message(text.to_string()));
+            cost::FREE
+        };
+        let st = self.structure(id);
+        if st.state != OpenState::Closed || !self.player().pos.is_adjacent(st.pos) {
+            return stop(self, "You leave the work.");
+        }
+        if task
+            .tool
+            .is_some_and(|t| !self.carried_items().contains(&t))
+        {
+            return stop(self, "You have put down what you were working with.");
+        }
+        let (done, total) = (st.work_done, st.work_total.max(1));
+        // The noise is made where the looter swings, this side of it.
+        let at = self.player().pos;
+        // The cost of the job is spread evenly over its turns.
+        let due = (done + 1) * task.stamina / total - done * task.stamina / total;
+        if self.player().stamina < due as i32 {
+            return stop(
+                self,
+                "You are spent. The work will keep; rest before you go on.",
+            );
+        }
+        self.player_mut().stamina -= due as i32;
+        self.toiling = true;
+        self.structures[id.0 as usize].work_done = done + 1;
+        self.make_noise(at, task.loudness, task.sound, ActorId::PLAYER, true, events);
+        if done + 1 >= total {
+            self.task = None;
+            self.finish_job(id, task.job, events);
+        }
+        cost::WAIT
+    }
+
+    /// Lays the work down. Costs nothing.
+    pub(crate) fn stop_task(&mut self, events: &mut Vec<Event>) -> u32 {
+        if let Some(task) = self.task.take() {
+            events.push(Event::Message(match task.target {
+                Some(id) => {
+                    let st = self.structure(id);
+                    format!(
+                        "You stop {}: {} of {} turns done.",
+                        task.job.doing(),
+                        st.work_done,
+                        st.work_total
+                    )
+                }
+                None => "You get up.".to_string(),
+            }));
+        }
+        cost::FREE
+    }
+
+    /// Whether what just happened takes the looter's mind off the work.
+    pub(crate) fn interrupt_task(&mut self, events: &mut Vec<Event>) {
+        if self.task.is_none() {
+            return;
+        }
+        let why = events.iter().find_map(|e| match e {
+            Event::Spotted(_) => Some("You have been seen."),
+            Event::Attack(_) => Some("You are attacked."),
+            Event::Heard(_) => Some("You stop to listen."),
+            _ => None,
+        });
+        let why = why.or_else(|| {
+            self.hunter_in_view()
+                .map(|_| "Something is coming for you.")
+        });
+        let why = why.or_else(|| {
+            let health = &self.player().health;
+            (health.is_down() || health.is_bleeding()).then_some("You are bleeding.")
+        });
+        if let Some(why) = why {
+            let job = self.task.take().map(|t| t.job);
+            events.push(Event::Message(match job {
+                Some(Job::Rest) => format!("{why} You are on your feet."),
+                _ => format!("{why} You leave the work where it is."),
+            }));
+        }
+    }
+
+    fn finish_job(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) {
+        let at = self.structure(id).pos;
+        self.structures[id.0 as usize].state = OpenState::Open;
+        let (sound, loudness, text) = match job {
+            Job::PryLid => (
+                Sound::StoneLid,
+                din::CROWBAR,
+                "The lid grinds aside and tips to the floor.",
+            ),
+            Job::LiftGate => (
+                Sound::GateLift,
+                din::GATE,
+                "The portcullis comes up, shrieking in its grooves, and you jam it there.",
+            ),
+            Job::BreakCapstone => (
+                Sound::CapstoneCrack,
+                din::PICKAXE,
+                "The capstone splits and falls inward. Cold air comes up out of the dark.",
+            ),
+            Job::PryCapstone => (
+                Sound::StoneLid,
+                din::CROWBAR,
+                "The capstone tips out of its seat and slides aside.",
+            ),
+            Job::BreakWall => (
+                Sound::WallBreak,
+                din::PICKAXE,
+                "The bricks give all at once. There is a way through.",
+            ),
+            Job::ClearRubble => (
+                Sound::RubbleFall,
+                din::CAVE_IN - 3,
+                "The last of the rubble is out of the way.",
+            ),
+            Job::DigOut => (
+                Sound::ShovelDig,
+                din::SHOVEL,
+                "Your shovel rings on stone: the lintel. The way in is open.",
+            ),
+            Job::Rest => return,
+        };
+        self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
+        events.push(Event::Message(text.into()));
+        if job == Job::PryLid {
+            if let Some(storage) = self.structure(id).container {
+                events.push(Event::ContainerOpened(storage));
+            }
+            // Lifting the lid of a tomb is touching the goods of the dead.
+            self.disturb(at, events);
+        }
+    }
+
+    // ---- rope ------------------------------------------------------------
+
+    /// The shaft a foot belongs to: straight up.
+    fn shaft_over(&self, foot: GridPos) -> Option<StructureId> {
+        let top = GridPos::new(foot.level.checked_sub(1)?, foot.x, foot.y);
+        self.levels[top.level]
+            .cell(top.x, top.y)?
+            .structures
+            .iter()
+            .copied()
+            .find(|s| self.structure(*s).kind == StructureKind::Shaft)
+    }
+
+    /// Whether a rope hangs where the looter could climb it: at a shaft,
+    /// or at the foot of one.
+    pub fn rope_at(&self, id: StructureId) -> bool {
+        let st = self.structure(id);
+        match st.kind {
+            StructureKind::Shaft => st.rope.is_some(),
+            StructureKind::ShaftFoot => self
+                .shaft_over(st.pos)
+                .is_some_and(|top| self.structure(top).rope.is_some()),
+            _ => false,
+        }
+    }
+
+    /// Carrying enough that a climb is hard work: a pack more than half
+    /// full.
+    pub fn is_loaded(&self) -> bool {
+        let Some(bag) = self.player_bag() else {
+            return false;
+        };
+        let bag = self.container(bag);
+        let used: u32 = bag
+            .items()
+            .into_iter()
+            .map(|(i, _, _)| {
+                let (w, h) = self.item(i).kind.grid_size();
+                w * h
+            })
+            .sum();
+        used * 2 > bag.width * bag.height
+    }
+
+    pub(crate) fn tie_rope(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let mut fail = |text: &str| {
+            events.push(Event::Message(text.to_string()));
+            cost::FREE
+        };
+        if st.kind != StructureKind::Shaft || st.rope.is_some() {
+            return fail("There is nothing there to tie a rope to.");
+        }
+        if !self.player().pos.is_adjacent(st.pos) {
+            return fail("You can't reach that.");
+        }
+        let Some((rope, _)) = self.best_tool(ItemKind::Rope) else {
+            return fail("You have no rope.");
+        };
+        let at = st.pos;
+        self.detach(rope);
+        self.items[rope.0 as usize].location = ItemLocation::Gone;
+        self.structures[id.0 as usize].rope = Some(rope);
+        self.make_noise(
+            at,
+            din::ROPE,
+            Sound::RopeDrop,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
+        events.push(Event::Message(
+            "You tie the rope off and let it down. It does not go taut: there is a floor \
+             down there."
+                .into(),
+        ));
+        TIE_ROPE
+    }
+
+    pub(crate) fn untie_rope(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let (kind, at) = (st.kind, st.pos);
+        let Some(rope) = st.rope.filter(|_| kind == StructureKind::Shaft) else {
+            events.push(Event::Message("There is no rope there.".into()));
+            return cost::FREE;
+        };
+        if !self.player().pos.is_adjacent(at) {
+            events.push(Event::Message("You can't reach that.".into()));
+            return cost::FREE;
+        }
+        self.structures[id.0 as usize].rope = None;
+        let here = self.player().pos;
+        let stowed = self
+            .player_bag()
+            .is_some_and(|bag| self.move_to_container(rope, bag, None));
+        if !stowed {
+            self.reattach(rope, ItemLocation::Ground(here), None);
+        }
+        events.push(Event::Message(
+            if stowed {
+                "You haul the rope up and coil it into your pack."
+            } else {
+                "You haul the rope up. It will not fit in your pack, and lies at your feet."
+            }
+            .into(),
+        ));
+        UNTIE_ROPE
+    }
+
+    /// Down a roped shaft, or up from its foot.
+    pub(crate) fn climb(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let (kind, at) = (st.kind, st.pos);
+        let mut fail = |text: &str| {
+            events.push(Event::Message(text.to_string()));
+            cost::FREE
+        };
+        let here = self.player().pos;
+        if !(here == at || here.is_adjacent(at)) {
+            return fail("You can't reach that.");
+        }
+        if !self.rope_at(id) {
+            return fail(match kind {
+                StructureKind::ShaftFoot => "No rope hangs here. There is no climbing that.",
+                _ => "There is no rope to climb.",
+            });
+        }
+        if self.held_by().is_some() {
+            return fail("Not while something has hold of you.");
+        }
+        let loaded = self.is_loaded();
+        let effort = if loaded { 2 } else { 1 };
+        if self.player().stamina < effort {
+            return fail("You are too spent to trust your arms on a rope. Rest first.");
+        }
+        let down = kind == StructureKind::Shaft;
+        let arrival = if down {
+            let foot = GridPos::new(at.level + 1, at.x, at.y);
+            (self.levels.get(foot.level).is_some()
+                && self.is_passable(foot)
+                && self.actor_at(foot).is_none())
+            .then_some(foot)
+        } else {
+            // Out at the lip: the nearest free ground beside the hole.
+            let top = GridPos::new(at.level - 1, at.x, at.y);
+            [
+                Dir8::S,
+                Dir8::N,
+                Dir8::E,
+                Dir8::W,
+                Dir8::SE,
+                Dir8::SW,
+                Dir8::NE,
+                Dir8::NW,
+            ]
+            .into_iter()
+            .map(|d| {
+                let (dx, dy) = d.delta();
+                top.offset(dx, dy)
+            })
+            .find(|p| self.is_passable(*p) && self.actor_at(*p).is_none())
+        };
+        let Some(arrival) = arrival else {
+            return fail("Something is in the way at the other end.");
+        };
+        self.player_mut().stamina -= effort;
+        self.toiling = true;
+        self.make_noise(
+            here,
+            din::CLIMB,
+            Sound::RopeClimb,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
+        self.player_mut().pos = arrival;
+        events.push(Event::LevelChanged { down });
+        events.push(Event::Message(
+            match (down, loaded) {
+                (true, false) => "You go down the rope hand under hand.",
+                (true, true) => "You go down the rope slowly, the pack dragging at you.",
+                (false, false) => "You climb the rope and haul yourself over the lip.",
+                (false, true) => {
+                    "You climb with the pack dragging at you, and lie a moment at the top."
+                }
+            }
+            .into(),
+        ));
+        self.glance_about(events);
+        if loaded {
+            CLIMB * 2
+        } else {
+            CLIMB
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::action::Action;
+    use crate::background::Background;
+    use crate::entity::EquipSlot;
+    use crate::world::{Interaction, InteractionTarget};
+
+    fn at(x: i32, y: i32) -> GridPos {
+        GridPos::new(1, x, y)
+    }
+
+    /// A corridor with something in the way two tiles east of the looter.
+    fn blocked_by(kind: StructureKind, background: Background) -> (World, StructureId) {
+        let rows: &[&str] = &["########", "#@.....#", "########"];
+        let mut w = World::from_rows(rows, background, 3);
+        let id = w.spawn_structure(kind, at(2, 1));
+        w.refresh_sight();
+        (w, id)
+    }
+
+    fn give(w: &mut World, kind: ItemKind) -> ItemId {
+        let bag = w.player_bag().expect("a bag");
+        w.spawn_item(kind, ItemLocation::Container(bag))
+            .expect("room in the bag")
+    }
+
+    /// Takes away every tool the background came with.
+    fn strip_tools(w: &mut World) {
+        for id in w.carried_items() {
+            if matches!(
+                w.item(id).kind,
+                ItemKind::Pickaxe
+                    | ItemKind::Shovel
+                    | ItemKind::Crowbar
+                    | ItemKind::Rope
+                    | ItemKind::Mace
+                    | ItemKind::TwoHandedMace
+            ) {
+                w.destroy_item(id);
+            }
+        }
+    }
+
+    fn work(w: &mut World, id: StructureId, job: Job) -> Vec<Event> {
+        let mut events = w.perform(Action::Interact(
+            InteractionTarget::Structure(id),
+            Interaction::Work(job),
+        ));
+        let mut guard = 0;
+        while w.task().is_some() {
+            events.extend(w.perform(Action::Continue));
+            guard += 1;
+            assert!(guard < 10_000, "the work never ends");
+        }
+        events
+    }
+
+    /// Works, resting whenever spent, until the thing is open.
+    fn work_through(w: &mut World, id: StructureId, job: Job) {
+        for _ in 0..200 {
+            work(w, id, job);
+            if w.structure(id).state == OpenState::Open {
+                return;
+            }
+            w.perform(Action::Rest);
+            while w.task().is_some() {
+                w.perform(Action::Continue);
+            }
+        }
+        panic!("never got through");
+    }
+
+    #[test]
+    fn every_obstacle_has_its_tool_and_no_way_past_without_it() {
+        let table = [
+            (
+                StructureKind::Capstone,
+                Job::BreakCapstone,
+                ItemKind::Pickaxe,
+            ),
+            (StructureKind::Capstone, Job::PryCapstone, ItemKind::Crowbar),
+            (
+                StructureKind::BrickedWall,
+                Job::BreakWall,
+                ItemKind::Pickaxe,
+            ),
+            (StructureKind::Rubble, Job::ClearRubble, ItemKind::Shovel),
+            (StructureKind::Rubble, Job::ClearRubble, ItemKind::Pickaxe),
+            (StructureKind::BuriedEntrance, Job::DigOut, ItemKind::Shovel),
+        ];
+        for (kind, job, tool) in table {
+            let (mut w, id) = blocked_by(kind, Background::Warrior);
+            strip_tools(&mut w);
+            let target = InteractionTarget::Structure(id);
+            // Nothing to do it with: no verb, no way through, a reason.
+            assert!(w.jobs_for(id).is_empty(), "{kind:?} without a tool");
+            assert!(!w
+                .interactions_at(at(2, 1))
+                .iter()
+                .any(|(_, i)| matches!(i, Interaction::Work(_))));
+            let events = w.perform(Action::Move(Dir8::E));
+            assert_eq!(w.player().pos, at(1, 1));
+            assert!(events.iter().any(|e| matches!(e, Event::Message(_))));
+            let events = w.perform(Action::Interact(target, Interaction::Work(job)));
+            assert_eq!(w.turn(), 0, "refused work costs nothing");
+            assert!(w.task().is_none() && !events.is_empty());
+            // With it: the verb is offered and the work gets through.
+            give(&mut w, tool);
+            assert!(w.jobs_for(id).contains(&job), "{kind:?} with {tool:?}");
+            assert!(w
+                .interactions_at(at(2, 1))
+                .contains(&(target, Interaction::Work(job))));
+            work_through(&mut w, id, job);
+            assert!(w.is_passable(at(2, 1)));
+            w.perform(Action::Move(Dir8::E));
+            assert_eq!(w.player().pos, at(2, 1));
+        }
+    }
+
+    #[test]
+    fn lids_and_gates_yield_to_bare_hands_and_sooner_to_a_crowbar() {
+        for (kind, job) in [
+            (StructureKind::Sarcophagus, Job::PryLid),
+            (StructureKind::Portcullis, Job::LiftGate),
+        ] {
+            let (mut w, id) = blocked_by(kind, Background::Warrior);
+            strip_tools(&mut w);
+            assert_eq!(w.jobs_for(id), vec![job]);
+            let bare = w.task_chance(job);
+            give(&mut w, ItemKind::Crowbar);
+            assert!(w.task_chance(job) > bare);
+            assert!(w
+                .task_modifiers(job)
+                .iter()
+                .any(|m| m.label == "crowbar" && m.value == 2));
+            work_through(&mut w, id, job);
+            assert_eq!(w.structure(id).state, OpenState::Open);
+        }
+        // A grate is seen through, and heard through; bricks are neither.
+        let (w, _) = blocked_by(StructureKind::Portcullis, Background::Thief);
+        assert!(!w.is_passable(at(2, 1)) && !w.blocks_sight(at(2, 1)));
+        let (w, _) = blocked_by(StructureKind::BrickedWall, Background::Thief);
+        assert!(!w.is_passable(at(2, 1)) && w.blocks_sight(at(2, 1)));
+    }
+
+    #[test]
+    fn the_opening_check_sets_the_length_of_the_work() {
+        let mut seen = std::collections::HashSet::new();
+        for seed in 0..40 {
+            let rows: &[&str] = &["########", "#@.....#", "########"];
+            let mut w = World::from_rows(rows, Background::Gravedigger, seed);
+            let id = w.spawn_structure(StructureKind::Capstone, at(2, 1));
+            let events = w.perform(Action::Interact(
+                InteractionTarget::Structure(id),
+                Interaction::Work(Job::BreakCapstone),
+            ));
+            let roll = events
+                .iter()
+                .find_map(|e| match e {
+                    Event::Check(c) => Some(c.clone()),
+                    _ => None,
+                })
+                .expect("an opening check");
+            let total = w.structure(id).work_total;
+            let expect = if roll.critical {
+                60
+            } else if roll.success {
+                120 * (10 - roll.degrees.min(5)) / 10
+            } else {
+                180
+            };
+            assert_eq!(total, expect);
+            assert_eq!(w.structure(id).work_done, 1);
+            seen.insert(total);
+        }
+        assert!(seen.len() >= 3, "durations seen: {seen:?}");
+    }
+
+    #[test]
+    fn work_stops_when_something_comes_and_is_kept() {
+        let rows: &[&str] = &["############", "#..@......b#", "############"];
+        let mut w = World::from_rows(rows, Background::Gravedigger, 5);
+        let id = w.spawn_structure(StructureKind::Rubble, at(2, 1));
+        let walker = w.find(crate::actor::ActorKind::BoneWalker);
+        w.perform(Action::Interact(
+            InteractionTarget::Structure(id),
+            Interaction::Work(Job::ClearRubble),
+        ));
+        let total = w.structure(id).work_total;
+        assert!(w.task().is_some());
+        for _ in 0..10 {
+            w.perform(Action::Continue);
+        }
+        let done = w.structure(id).work_done;
+        assert_eq!(done, 11);
+        // The walker stands and makes itself heard. The looter stops.
+        let mut events = Vec::new();
+        w.start_hunting(walker, false, &mut events);
+        let mut events = Vec::new();
+        for _ in 0..30 {
+            events.extend(w.perform(Action::Continue));
+            if w.task().is_none() {
+                break;
+            }
+        }
+        assert!(w.task().is_none(), "{events:?}");
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Message(m) if m.contains("leave the work"))));
+        assert!(w.structure(id).work_done < total);
+        // Later, with the thing dealt with, the work is where it was left
+        // and no new check is made.
+        w.actors[walker.0 as usize].alive = false;
+        let kept = w.structure(id).work_done;
+        assert!(kept >= done);
+        let events = w.perform(Action::Interact(
+            InteractionTarget::Structure(id),
+            Interaction::Work(Job::ClearRubble),
+        ));
+        assert!(!events.iter().any(|e| matches!(e, Event::Check(_))));
+        assert_eq!(w.structure(id).work_total, total);
+        assert_eq!(w.structure(id).work_done, kept + 1);
+        // Any other act lays the work down.
+        w.perform(Action::Wait);
+        assert!(w.task().is_none());
+    }
+
+    #[test]
+    fn work_costs_stamina_spread_over_its_turns_and_stops_when_spent() {
+        let (mut w, id) = blocked_by(StructureKind::BrickedWall, Background::Gravedigger);
+        let before = w.player().stamina;
+        work(&mut w, id, Job::BreakWall);
+        let rating = w.player().character.skill(Skill::Stamina) as u32;
+        let cost = (12 * (10 - (rating - 1))).div_ceil(10) as i32;
+        if w.structure(id).state == OpenState::Open {
+            assert_eq!(w.player().stamina, before - cost);
+        } else {
+            assert_eq!(w.player().stamina, 0);
+        }
+        // Toil does not rest: nothing came back while working.
+        assert!(w.player().stamina <= before - cost.min(before));
+        // Rest brings it back, a point every five turns, and ends itself.
+        w.player_mut().stamina = 0;
+        w.perform(Action::Rest);
+        let mut turns = 1;
+        while w.task().is_some() {
+            w.perform(Action::Continue);
+            turns += 1;
+        }
+        let pool = w.player().stamina_max();
+        assert_eq!(w.player().stamina, pool);
+        assert!((pool * 5 - 5..=pool * 5 + 5).contains(&turns), "{turns}");
+    }
+
+    #[test]
+    fn the_pace_trades_time_for_odds() {
+        let (mut w, id) = blocked_by(StructureKind::Capstone, Background::Gravedigger);
+        let usual = w.task_chance(Job::BreakCapstone);
+        w.perform(Action::SetPace(Pace::Careful));
+        assert_eq!(w.turn(), 0);
+        assert!(w.task_chance(Job::BreakCapstone) > usual);
+        w.perform(Action::Interact(
+            InteractionTarget::Structure(id),
+            Interaction::Work(Job::BreakCapstone),
+        ));
+        let careful = w.structure(id).work_total;
+        assert!(
+            [120, 240, 216, 192, 168, 144, 360].contains(&careful),
+            "{careful}"
+        );
+        w.perform(Action::SetPace(Pace::Hasty));
+        assert!(w.task_chance(Job::BreakCapstone) < usual);
+        // In a fight there is no choosing.
+        w.fight_on = true;
+        assert_eq!(w.pace(), Pace::Usual);
+        assert_eq!(w.task_chance(Job::BreakCapstone), usual);
+    }
+
+    #[test]
+    fn working_blind_is_harder() {
+        let (mut w, _) = blocked_by(StructureKind::Capstone, Background::Gravedigger);
+        assert!(w
+            .task_modifiers(Job::BreakCapstone)
+            .iter()
+            .any(|m| m.label == "darkness" && m.value == -3));
+        let torch = w
+            .carried_items()
+            .into_iter()
+            .find(|i| w.item(*i).kind == ItemKind::Torch)
+            .expect("a torch");
+        w.perform(Action::MoveItem(
+            torch,
+            crate::action::ItemDest::Equip(EquipSlot::OffHand),
+        ));
+        w.perform(Action::Interact(
+            InteractionTarget::Item(torch),
+            Interaction::Light,
+        ));
+        assert!(!w
+            .task_modifiers(Job::BreakCapstone)
+            .iter()
+            .any(|m| m.label == "darkness"));
+    }
+
+    #[test]
+    fn a_pickaxe_is_heard_far_off_and_a_shovel_is_not() {
+        let rows: &[&str] = &["#############", "#..@...b....#", "#############"];
+        for (kind, job, hears) in [
+            (StructureKind::Capstone, Job::BreakCapstone, true),
+            (StructureKind::BuriedEntrance, Job::DigOut, false),
+        ] {
+            let mut w = World::from_rows(rows, Background::Gravedigger, 2);
+            let id = w.spawn_structure(kind, at(2, 1));
+            let sleeper = w.find(crate::actor::ActorKind::BoneWalker);
+            w.perform(Action::Interact(
+                InteractionTarget::Structure(id),
+                Interaction::Work(job),
+            ));
+            let roused = w.actor(sleeper).mind.state != crate::ai::State::Dormant;
+            assert_eq!(roused, hears, "{job:?}");
+        }
+    }
+
+    #[test]
+    fn the_field_has_a_mound_for_the_pickaxe_the_shovel_and_the_rope() {
+        use crate::gen::MoundState;
+        let cases = [
+            (
+                MoundState::Sealed,
+                ItemKind::Pickaxe,
+                Some(Job::BreakCapstone),
+            ),
+            (MoundState::Buried, ItemKind::Shovel, Some(Job::DigOut)),
+            (MoundState::Collapsed, ItemKind::Rope, None),
+        ];
+        for (state, tool, job) in cases {
+            let warrior = Background::Warrior;
+            let mut w = World::new_game(7, "Tester", warrior.character(), Some(warrior));
+            w.no_wandering = true;
+            for actor in w.actors.iter_mut().skip(1) {
+                actor.alive = false;
+            }
+            let entrance = w
+                .mounds
+                .iter()
+                .find(|(_, s)| *s == state)
+                .map(|(at, _)| *at)
+                .unwrap_or_else(|| panic!("no {state:?} mound in the field"));
+            assert_eq!(w.mound_at(entrance), Some((state, false)));
+            let outside = entrance.offset(0, 1);
+            w.player_mut().pos = outside;
+            w.refresh_sight();
+            strip_tools(&mut w);
+            // Without the tool there is no way in, and nothing to try.
+            w.perform(Action::Move(Dir8::N));
+            assert_eq!(w.player().pos, outside, "{state:?} without {tool:?}");
+            assert!(!w.interactions_at(entrance).iter().any(|(_, i)| matches!(
+                i,
+                Interaction::Work(_) | Interaction::TieRope | Interaction::Climb
+            )));
+            // With it there is.
+            give(&mut w, tool);
+            let blocker = w.levels[0].cell(entrance.x, entrance.y).unwrap().structures[0];
+            match job {
+                Some(job) => {
+                    work_through(&mut w, blocker, job);
+                    assert_eq!(w.mound_at(entrance), Some((state, true)));
+                    w.perform(Action::Move(Dir8::N));
+                }
+                None => {
+                    let target = InteractionTarget::Structure(blocker);
+                    w.perform(Action::Interact(target, Interaction::TieRope));
+                    w.perform(Action::Interact(target, Interaction::Climb));
+                }
+            }
+            assert_eq!(w.player().pos.level, 1, "{state:?} with {tool:?}");
+        }
+        // The plundered mound stands open, with little left in it.
+        let w = World::new_demo(7);
+        let (at, _) = w
+            .mounds
+            .iter()
+            .find(|(_, s)| *s == MoundState::Plundered)
+            .expect("a plundered mound");
+        assert!(w.is_passable(*at));
+    }
+
+    #[test]
+    fn a_rope_is_the_way_down_a_shaft_and_back() {
+        let mut w = World::new_demo(11);
+        let top = GridPos::new(0, 30, 30);
+        let shaft = w.spawn_structure(StructureKind::Shaft, top);
+        let foot_at = GridPos::new(1, 30, 30);
+        for y in 29..=31 {
+            for x in 29..=31 {
+                w.levels[1].set_tile(x, y, crate::tile::Tile::StoneFloor { variant: 0 });
+            }
+        }
+        let foot = w.spawn_structure(StructureKind::ShaftFoot, foot_at);
+        w.player_mut().pos = GridPos::new(0, 30, 31);
+        w.refresh_sight();
+        strip_tools(&mut w);
+        let target = InteractionTarget::Structure(shaft);
+        // No rope: no walking onto it, no climbing, nothing offered.
+        w.perform(Action::Move(Dir8::N));
+        assert_eq!(w.player().pos, GridPos::new(0, 30, 31));
+        let offered = w.interactions_at(top);
+        assert!(!offered.contains(&(target, Interaction::TieRope)));
+        w.perform(Action::Interact(target, Interaction::Climb));
+        assert_eq!(w.player().pos.level, 0);
+        // With one: tie it, and it is out of the pack and on the shaft.
+        let rope = give(&mut w, ItemKind::Rope);
+        assert!(w
+            .interactions_at(top)
+            .contains(&(target, Interaction::TieRope)));
+        w.perform(Action::Interact(target, Interaction::TieRope));
+        assert!(!w.carried_items().contains(&rope));
+        assert!(w.rope_at(shaft) && w.rope_at(foot));
+        let before = w.turn();
+        w.perform(Action::Interact(target, Interaction::Climb));
+        assert_eq!(w.player().pos, foot_at);
+        assert_eq!(w.turn() - before, 10);
+        // The rope stays where it is tied. Up again, and out beside the hole.
+        w.perform(Action::Move(Dir8::E));
+        w.perform(Action::Move(Dir8::W));
+        assert_eq!(w.player().pos, foot_at);
+        w.perform(Action::Interact(
+            InteractionTarget::Structure(foot),
+            Interaction::Climb,
+        ));
+        assert_eq!(w.player().pos, GridPos::new(0, 30, 31));
+        // A full pack makes the climb twice the work.
+        while !w.is_loaded() {
+            give(&mut w, ItemKind::Shovel);
+        }
+        let (before, stamina) = (w.turn(), w.player().stamina);
+        w.perform(Action::Interact(target, Interaction::Climb));
+        assert_eq!(w.turn() - before, 20);
+        assert_eq!(w.player().stamina, stamina - 2);
+        w.perform(Action::Interact(
+            InteractionTarget::Structure(foot),
+            Interaction::Climb,
+        ));
+        // Taken up again, the rope is the looter's, and the way is shut.
+        let bag = w.player_bag().expect("a bag");
+        for (i, _, _) in w.container(bag).items() {
+            if w.item(i).kind == ItemKind::Shovel {
+                w.destroy_item(i);
+            }
+        }
+        w.perform(Action::Interact(target, Interaction::Untie));
+        assert!(w.carried_items().contains(&rope));
+        assert!(!w.rope_at(foot));
+    }
+}
