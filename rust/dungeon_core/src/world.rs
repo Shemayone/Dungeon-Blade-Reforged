@@ -202,6 +202,11 @@ pub struct World {
     /// Random stream for play (creature decisions, later dice), kept apart
     /// so that a map looks the same whatever happened before it was made.
     pub(crate) play_rng: Rng,
+    /// What the traders took this visit and still have on the table:
+    /// who, what, and what was paid. Not saved: a trader's table is
+    /// cleared when the game is left, as when the camp is.
+    #[serde(skip)]
+    pub(crate) kept: crate::camp::Table,
     /// The clock, in ticks. See [`crate::schedule`].
     pub(crate) time: u64,
     pub(crate) actors: Vec<Actor>,
@@ -357,6 +362,7 @@ impl World {
             ],
             rng: Rng::new(seed),
             play_rng: Rng::new(seed ^ 0x0005_EED0_FA10_07E4),
+            kept: crate::camp::Table::default(),
             time: 0,
             actors: vec![Actor::new(ActorKind::Looter, GridPos::new(0, 5, 5), 0)],
             structures: Vec::new(),
