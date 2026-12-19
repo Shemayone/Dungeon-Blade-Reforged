@@ -949,6 +949,7 @@ impl World {
         self.asleep_until = 0;
         // What a wight took comes back with a night's sleep.
         self.player_mut().health.drained = 0;
+        self.player_mut().health.chilled = 0;
     }
 
     pub(crate) fn lit_carried(&self) -> Vec<ItemId> {
@@ -2050,7 +2051,7 @@ impl World {
 
     /// The old diggers say something about a mound. Whether it is so is
     /// settled now and never told.
-    fn rumour(&mut self, tier: RumourTier, events: &mut Vec<Event>) {
+    pub(crate) fn rumour(&mut self, tier: RumourTier, events: &mut Vec<Event>) {
         if self.mounds.is_empty() {
             return;
         }

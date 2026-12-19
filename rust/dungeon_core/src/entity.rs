@@ -74,6 +74,9 @@ pub enum StructureKind {
     Scenery(Scenery),
     /// A heap of stones that marks something and covers nothing.
     MarkerStones,
+    /// A timber post holding up a bad roof. Knock it out and the roof
+    /// comes down.
+    CeilingProp,
 }
 
 /// Small things that dress a chamber.
@@ -138,6 +141,7 @@ impl StructureKind {
             Self::Scenery(Scenery::DeadTree) => "dead tree",
             Self::Scenery(Scenery::Reeds) => "reeds",
             Self::MarkerStones => "marker stones",
+            Self::CeilingProp => "ceiling prop",
         }
     }
 
@@ -181,6 +185,7 @@ impl StructureKind {
             Self::Scenery(Scenery::Bush) => "Blackthorn, all spikes. Go round.",
             Self::Scenery(Scenery::DeadTree) => "A tree the marsh killed and left standing.",
             Self::Scenery(Scenery::Reeds) => "Reeds, head high. The ground under them is not ground.",
+            Self::CeilingProp => "A black timber post wedged under a cracked lintel by whoever dug here last. The roof above it is held up by this and by nothing else.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -346,6 +351,7 @@ impl Structure {
                 | StructureKind::BrickedWall
                 | StructureKind::Rubble
                 | StructureKind::Portcullis
+                | StructureKind::CeilingProp
         )
     }
 

@@ -47,7 +47,7 @@ impl World {
     }
 
     /// One tile straight toward a place, through whatever is there.
-    fn drift(&mut self, id: ActorId, goal: GridPos, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn drift(&mut self, id: ActorId, goal: GridPos, events: &mut Vec<Event>) -> u32 {
         let from = self.actor(id).pos;
         let Some(dir) = Dir8::toward(from, goal) else {
             return cost::WAIT;
@@ -114,6 +114,7 @@ impl World {
         match self.actor(id).kind {
             ActorKind::MourningShade => Some(self.shade_turn(id, events)),
             ActorKind::UrnSwarm => Some(self.swarm_turn(id, events)),
+            ActorKind::Wraith => Some(self.wraith_turn(id, events)),
             _ => None,
         }
     }

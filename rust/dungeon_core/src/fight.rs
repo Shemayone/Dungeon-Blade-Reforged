@@ -470,6 +470,10 @@ impl World {
             .expect("creatures have stats");
         let name = self.actor(target).kind.name();
         let (item, weapon) = self.wielded();
+        // An aimed edge at a thrall's wrist is aimed at the thread.
+        if matches!(blow, Blow::Aimed(_)) && self.cuts_thread(target, weapon.edge, events) {
+            return;
+        }
         let strength = self.player().character.attribute(Attribute::Strength) as i32;
         let degrees = roll.degrees as i32 + unaware as i32;
         let mut damage = weapon.damage + strength + 2 * degrees;
@@ -506,6 +510,11 @@ impl World {
                 .is_some_and(|q| q.material == crate::entity::Material::MagicalAlloy)
         });
         let burning = item.is_some_and(|i| self.item(i).lit);
+        // What is dry as tinder takes fire twice over.
+        let alight = burning && stats.traits.burns;
+        if alight {
+            through *= 2;
+        }
         let dealt = if stats.traits.spirit && alloy {
             through
         } else if stats.traits.spirit && burning {
@@ -527,6 +536,8 @@ impl World {
             line += " (halved: fire is half a weapon against a spirit)";
         } else if stats.traits.spirit {
             line += " (it passes through: plain steel does nothing to a spirit)";
+        } else if alight {
+            line += " (doubled: it burns like tinder)";
         } else if turned {
             line += " (3 turned by the stone)";
         } else if stats.bone && dealt < through {
@@ -575,7 +586,7 @@ impl World {
         }
         let actor = &mut self.actors[target.0 as usize];
         actor.hits_taken += hits;
-        if actor.hits_taken >= stats.hits {
+        if actor.hits_taken >= stats.hits + actor.extra_hits {
             actor.alive = false;
             actor.grabbing = false;
             let at = actor.pos;
@@ -599,6 +610,11 @@ impl World {
                 self.leave_remains(at, kind);
             }
             self.gang_morale(target, true, events);
+            return;
+        }
+        // A wraith that is hurt goes back into the stone.
+        if kind == ActorKind::Wraith {
+            self.wraith_withdraws(target, events);
             return;
         }
         // A serious wound tests the nerve of anything that has one.
@@ -895,8 +911,12 @@ impl World {
         }
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
         let damage = stats.damage + 2 * roll.degrees as i32;
+        let before = self.wound_tally();
         // A spirit's touch is not turned by mail.
         self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
+        if self.over.is_none() {
+            self.deep_touch(id, before, events);
+        }
         if kind == ActorKind::MourningShade && self.over.is_none() {
             events.push(Event::Message(
                 "Its grief goes into you with the cold.".into(),
@@ -940,8 +960,10 @@ impl World {
             0
         };
         let through = damage - armour;
-        let threshold =
-            (self.player().character.wound_threshold() - self.player().health.scars as i32).max(1);
+        let threshold = (self.player().character.wound_threshold()
+            - self.player().health.scars as i32
+            - self.player().health.chilled as i32)
+            .max(1);
         let wounded = matches!(
             wound::classify(through, threshold),
             Hurt::Light | Hurt::Serious | Hurt::Mortal

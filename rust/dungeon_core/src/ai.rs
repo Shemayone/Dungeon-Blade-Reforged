@@ -569,7 +569,7 @@ impl World {
         let kind = self.actor(id).kind;
         let Some(stats) = kind.stats() else { return };
         let was = self.actor(id).mind.state;
-        if was == State::Hunting {
+        if was == State::Hunting || self.actor(id).freed {
             return;
         }
         // A gang hunts when the gang is at war, and not before.
@@ -653,6 +653,9 @@ impl World {
             return spent;
         }
         if let Some(spent) = self.spirit_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.deep_turn(id, events) {
             return spent;
         }
         if let Some(spent) = self.hired_turn(id, events) {

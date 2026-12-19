@@ -20,6 +20,7 @@ pub mod check;
 pub mod combat;
 pub mod container;
 pub mod data;
+pub mod deep;
 pub mod dread;
 pub mod entity;
 pub mod explore;

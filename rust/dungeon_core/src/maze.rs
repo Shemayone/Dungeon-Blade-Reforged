@@ -792,6 +792,10 @@ pub(crate) fn kind_of(id: &str) -> Option<ActorKind> {
         "scavenger" => ActorKind::Scavenger,
         // A swarm is in its jar until the jar breaks: jars are goods.
         "bog_dead" | "crypt_spider" | "niche_lurker" | "grave_mold" | "urn_swarm" => return None,
+        "wraith" => ActorKind::Wraith,
+        "bone_heap" => ActorKind::BoneHeap,
+        "blood_bound" => ActorKind::BloodBound,
+        // Stand-ins until the lords and the hands have their parts.
         "barrow_lord" | "hand_of_the_lich" => ActorKind::BoneWalker,
         _ => ActorKind::Shambler,
     })
@@ -1889,6 +1893,11 @@ fn furnish(world: &mut World, theme: &DistrictTheme, tier: u8, room: &Room) {
             }
             ActorKind::Scavenger => {
                 world.form_band(&placed, Band::Scavenger);
+            }
+            ActorKind::BoneHeap => {
+                if let Some(first) = placed.first().map(|id| world.actor(*id).pos) {
+                    world.set_prop_near(first);
+                }
             }
             _ => {}
         }

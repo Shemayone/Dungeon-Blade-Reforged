@@ -194,6 +194,7 @@ impl World {
         }
         self.refresh_sight();
         self.hire_settle(&mut events);
+        self.deep_settle(&mut events);
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
         events
@@ -607,6 +608,7 @@ impl World {
             }
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
             (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
+            (InteractionTarget::Actor(a), Interaction::Question) => self.question(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {

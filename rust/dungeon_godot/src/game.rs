@@ -606,7 +606,11 @@ impl INode2D for Game {
             // The gang's leader is one of the gang to look at.
             let look = match actor.kind {
                 ActorKind::GangLeader => ActorKind::RivalLooter.name(),
-                kind if kind.trade().is_some() => "hireling",
+                ActorKind::Torchbearer => "torchbearer",
+                ActorKind::Porter => "porter",
+                ActorKind::Digger => "digger",
+                ActorKind::LoreReader => "lore_reader",
+                ActorKind::ManAtArms => "man_at_arms",
                 kind => kind.name(),
             };
             if !self.art.creature(&mut canvas, look, pose, at, right) {
@@ -897,6 +901,40 @@ impl Game {
             map.bind_mut().go_to((x, y));
         }
         self.map_cursor_moved();
+    }
+
+    /// How the nearest of one of the deep dead stands ("wraith",
+    /// "bone_heap", "blood_bound"); with `banish`, they are taken off
+    /// the field first. For the test scripts.
+    #[func]
+    fn deep_line(&mut self, what: GString, banish: bool) -> GString {
+        let Some(kind) = ActorKind::from_id(&what.to_string()) else {
+            return GString::new();
+        };
+        let line = self.world.deep_line(kind, banish);
+        self.world.refresh_sight();
+        self.refresh_ui();
+        GString::from(line.as_str())
+    }
+
+    /// Stands a ceiling prop beside the looter and puts a pickaxe in
+    /// their pack: for the test scripts. `(-1, -1)` with no room.
+    #[func]
+    fn stand_prop(&mut self) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let Some(bag) = self.world.player_bag() else {
+            return none;
+        };
+        self.world.spawn_item(
+            dungeon_core::ItemKind::Pickaxe,
+            dungeon_core::ItemLocation::Container(bag),
+        );
+        let Some(at) = self.world.stand_prop() else {
+            return none;
+        };
+        self.world.refresh_sight();
+        self.refresh_ui();
+        Vector2i::new(at.x, at.y)
     }
 
     /// Puts a stick of chalk in the looter's pack: for the test scripts.
@@ -3582,6 +3620,9 @@ impl Game {
                     "Spike the door shut (1 spike)".to_string()
                 }
             }
+            InteractionTarget::Actor(_) if action == Interaction::Question => {
+                "Ask what they saw while the thread held them".to_string()
+            }
             InteractionTarget::Actor(_) if action == Interaction::TakeMask => {
                 "Take the mask from its face (it will wake, and it will want it back)".to_string()
             }
@@ -3626,6 +3667,13 @@ impl Game {
                     Interaction::Attack(blow) => format!(
                         "{} ({}%)",
                         match blow {
+                            // Any aimed edge at a thrall goes for the thread.
+                            Blow::Aimed(_)
+                                if self.world.actor(a).kind == ActorKind::BloodBound
+                                    && !self.world.actor(a).freed =>
+                            {
+                                format!("{}: {name} (an edge cuts the thread)", action.label())
+                            }
                             Blow::Aimed(_) => format!("{}: {name}", action.label()),
                             _ => format!("{} {name}", action.label()),
                         },
