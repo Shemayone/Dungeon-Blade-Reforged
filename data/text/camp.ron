@@ -220,11 +220,12 @@
         ),
     ],
 
-    // Spoken by a hired torchbearer or porter underground.
+    // Spoken by a hired hand of any trade. The first list is said on
+    // hiring, so nothing in it may belong to one trade only.
     hireling: (
         hired: [
             "Right behind you. Well. A bit behind you.",
-            "I'll keep the light up. You keep the bad things down.",
+            "I'll do what I'm paid for. You keep the bad things down.",
         ],
         afraid: [
             "I don't like this. I didn't like it before, and I like it less now.",
