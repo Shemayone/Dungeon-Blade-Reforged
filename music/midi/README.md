@@ -18,6 +18,8 @@ The opening low strings and timpani in *The Crown Beneath the Hill* adapt a four
 | [Ashes of the First King](mus_ashes.mid) | Low and high choirs trade phrases over a procession in E minor. The final fanfare turns to E major. | 1:44 | 3/4 | 1–44 |
 | [Riders of the Hollowmoor](mus_riders.mid) | A horn call above the harp, then a riding rhythm and a full string melody. | 1:43 | 6/8 | 1–64 |
 
+The menu alternatives are independent pieces. To compare them, start each one at bar 1 with its own tempo map. For the strongest downbeat try *The Bronze Standard*. For a slower reveal try *Ashes of the First King*, where the brass enters after the voices.
+
 ## Playback and editing
 
 Open each Standard MIDI File (format 1, 480 ticks per quarter note) with a General MIDI instrument or import it into a sequencer with its tempo map. Each ensemble part has its own track, patch, pan and dynamics. Channel 10 carries percussion. CC11 shapes the sustained phrases.
