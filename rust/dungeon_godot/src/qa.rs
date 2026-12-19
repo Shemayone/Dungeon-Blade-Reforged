@@ -30,6 +30,23 @@ impl Game {
         GString::from(out.as_str())
     }
 
+    /// For the test scripts: the name of the thing whose contents the
+    /// pack screen shows beside the bag, or nothing.
+    #[func]
+    fn qa_shown(&self) -> GString {
+        let name = self
+            .open_storage
+            .filter(|_| self.inventory_visible())
+            .and_then(|(c, _)| {
+                self.world
+                    .structures()
+                    .find(|(_, s)| s.container == Some(c))
+                    .map(|(_, s)| s.kind.name())
+            })
+            .unwrap_or_default();
+        GString::from(name)
+    }
+
     /// For the playtest driver: the open list's rows.
     #[func]
     fn qa_rows(&self) -> GString {

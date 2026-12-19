@@ -207,10 +207,14 @@ func _type(text: String) -> void:
 		await get_tree().process_frame
 
 func _click(at: Vector2, right := false) -> void:
+	# The game reads the tile under the pointer from the viewport, so
+	# the pointer itself has to be there too.
+	get_viewport().warp_mouse(at)
 	var move := InputEventMouseMotion.new()
 	move.position = at
 	move.global_position = at
 	Input.parse_input_event(move)
+	await get_tree().process_frame
 	await get_tree().process_frame
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()

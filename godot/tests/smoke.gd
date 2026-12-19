@@ -309,7 +309,29 @@ func _run_loot() -> void:
 	await _keys(KEY_RIGHT, 2)
 	await _key(KEY_X)
 	await _shot("62_urn_choices")
+	# Opened, it shows what it holds beside the bag.
+	await _key(KEY_2)
+	if game.qa_shown() != "urn":
+		return _fail("an opened urn shows what it holds")
+	# With the pack put away it still stands open. It is looked into
+	# again, not shut and opened a second time.
+	await _key(KEY_I)
+	if game.qa_shown() != "":
+		return _fail("the pack is put away")
+	await _key(KEY_X)
+	if not game.log_markup().contains("2: Look in the urn"):
+		return _fail("an urn that stands open can be looked into")
+	await _key(KEY_2)
+	if game.qa_shown() != "urn":
+		return _fail("looking into an open urn shows what it holds")
+	await _shot("63_urn_looked_into")
+	# The one being looked into is not offered for a second look.
+	await _key(KEY_X)
+	if not game.log_markup().contains("4: Smash the urn"):
+		return _fail("the urn can be smashed")
 	await _key(KEY_4)
+	if game.qa_shown() != "":
+		return _fail("a smashed urn is not looked into")
 	await _shot("63_urn_smashed")
 	await _key(KEY_I)
 	await _shot("64_pack_and_load")

@@ -555,7 +555,14 @@ impl World {
     pub(crate) fn rummage(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
         let st = self.structure(id);
         let (kind, at, storage) = (st.kind, st.pos, st.container);
-        if !kind.is_surface() || st.hidden || st.gone || !self.player().pos.is_adjacent(at) {
+        // A lid already off, or a chest left open, is looked into the
+        // same way as what lies on an altar.
+        let lidless = kind.is_openable() && st.state == OpenState::Open && storage.is_some();
+        if !(kind.is_surface() || lidless)
+            || st.hidden
+            || st.gone
+            || !self.player().pos.is_adjacent(at)
+        {
             events.push(Event::Message("You can't reach that.".into()));
             return cost::FREE;
         }
@@ -580,7 +587,12 @@ impl World {
             spent = self.paced(NICHE_TURNS * 100);
         }
         let empty = storage.is_none_or(|c| self.container(c).is_empty());
-        if empty && kind != StructureKind::Niche {
+        if empty && lidless {
+            events.push(Event::Message(format!(
+                "There is nothing left in the {}.",
+                kind.name()
+            )));
+        } else if empty && kind != StructureKind::Niche {
             events.push(Event::Message(format!(
                 "There is nothing on the {}.",
                 kind.name()
@@ -1028,6 +1040,70 @@ mod tests {
         assert_eq!(floor.len(), 1);
         assert_eq!(w.item(floor[0]).display_name(), "gold ring");
         assert!(w.loudest >= SMASH);
+    }
+
+    #[test]
+    fn what_stands_open_can_be_looked_into_again() {
+        let mut w = World::from_rows(
+            &["########", "#U@U...#", "#.S....#", "########"],
+            Background::Thief,
+            4,
+        );
+        let (left, right) = (structure_at(&w, 1, 1), structure_at(&w, 3, 1));
+        for urn in [left, right] {
+            w.stock(urn, vec![made(ItemKind::Ring, Make::Gold)]);
+        }
+        let offered = |w: &World, id: StructureId| -> Vec<Interaction> {
+            w.interactions_at(w.structure(id).pos)
+                .into_iter()
+                .filter(|(t, _)| *t == InteractionTarget::Structure(id))
+                .map(|(_, a)| a)
+                .collect()
+        };
+        // A shut urn is opened, not looked over.
+        assert!(!offered(&w, left).contains(&Interaction::Rummage));
+        act(&mut w, left, Interaction::Open);
+        act(&mut w, right, Interaction::Open);
+
+        // The first urn still stands open, with the second one shown.
+        // Looking into it comes before shutting it, and a plain click
+        // looks.
+        let first = offered(&w, left);
+        let look = first.iter().position(|a| *a == Interaction::Rummage);
+        let shut = first.iter().position(|a| *a == Interaction::Close);
+        assert!(look.is_some() && look < shut, "{first:?}");
+        assert_eq!(
+            w.default_interaction(w.structure(left).pos),
+            Some((InteractionTarget::Structure(left), Interaction::Rummage))
+        );
+        let storage = w.structure(left).container.unwrap();
+        let t = w.turn();
+        let events = act(&mut w, left, Interaction::Rummage);
+        assert!(events.contains(&Event::ContainerOpened(storage)));
+        assert_eq!(w.turn(), t, "a look costs nothing");
+        assert_eq!(w.structure(left).state, OpenState::Open);
+
+        // An emptied one says so, and is still shown.
+        for (item, ..) in w.container(storage).items() {
+            w.destroy_item(item);
+        }
+        let events = act(&mut w, left, Interaction::Rummage);
+        assert!(events.contains(&Event::Message("There is nothing left in the urn.".into())));
+        assert!(events.contains(&Event::ContainerOpened(storage)));
+
+        // A sarcophagus with its lid off is looked into the same way.
+        let tomb = structure_at(&w, 2, 2);
+        w.stock(tomb, vec![made(ItemKind::Ring, Make::Gold)]);
+        assert!(!offered(&w, tomb).contains(&Interaction::Rummage));
+        w.structures[tomb.0 as usize].state = OpenState::Open;
+        assert_eq!(offered(&w, tomb)[0], Interaction::Rummage);
+        assert!(
+            !offered(&w, tomb).contains(&Interaction::Close),
+            "the lid is on the floor"
+        );
+        let storage = w.structure(tomb).container.unwrap();
+        let events = act(&mut w, tomb, Interaction::Rummage);
+        assert!(events.contains(&Event::ContainerOpened(storage)));
     }
 
     #[test]

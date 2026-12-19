@@ -1082,7 +1082,19 @@ impl World {
             if near && st.kind.is_surface() {
                 out.push((target, Interaction::Rummage));
             }
-            if near && st.kind.is_openable() {
+            // What already stands open is looked into before it is shut.
+            if near
+                && st.kind.is_openable()
+                && st.state == OpenState::Open
+                && st.container.is_some()
+            {
+                out.push((target, Interaction::Rummage));
+            }
+            // A stone lid worked off lies on the floor, and a coffin
+            // lid comes off in pieces: neither goes back on.
+            let lid_gone =
+                st.state == OpenState::Open && (st.broken || st.kind == StructureKind::Sarcophagus);
+            if near && st.kind.is_openable() && !lid_gone {
                 out.push((
                     target,
                     if st.stuck == Stuck::Known {
