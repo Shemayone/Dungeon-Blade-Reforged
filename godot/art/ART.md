@@ -179,6 +179,24 @@ scorch, cracks.
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
 
+## Player: `player/`
+
+One set per starting background in `data/backgrounds.ron`, slug = the
+background id in lower case: thief, ranger, warrior, knight, barbarian,
+mage, sorcerer, gravedigger. Each figure wears and holds its starting kit.
+
+| File | Frames |
+| --- | --- |
+| `player/<slug>_d.png` | 6 idle frames, 32x32, facing right: the layout of `spr_pc_sorcer_d` |
+| `player/<slug>_a.png` | the same 6 frames mirrored, facing left: the layout of `spr_pc_sorcer_a` |
+| `player/<slug>_act.png` | 2 frames, 32x32, facing right (mirror for left): 0 strike, 1 dead |
+| `player/<slug>_portrait.png` | 80x80 card for the character creation screen: stone frame, head and shoulders at 3x |
+
+Idle frames 2 and 3 breathe in; the mage's lamp flame and the sorcerer's
+glow flicker on frames 1, 3 and 5. The player lookup can take
+`player/<slug>_d` and `player/<slug>_a` in place of the `spr_pc_sorcer_*`
+names with the same `frame % 6`.
+
 ## Petr's barrow chambers: `chambers/`
 
 Cut from Petr's own barrow tilesets (`burrowset1.png`,
