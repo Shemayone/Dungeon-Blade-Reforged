@@ -108,7 +108,7 @@ impl World {
     }
 
     /// What the looter carries without penalty, in tenths of a stone:
-    /// 10 stones, and 4 more for each point of Strength and of Packing.
+    /// 16 stones, and 4 more for each point of Strength and of Packing.
     pub fn carry_limit(&self) -> u32 {
         self.player().character.carry_limit().max(0) as u32 * 10
     }
@@ -728,9 +728,9 @@ mod tests {
         // in it and a little more.
         ballast(&mut w, 10);
         assert_eq!(w.carried_weight(), before + 40);
-        // Ten stones, and four for each point of Strength and Packing.
+        // Sixteen stones, and four for each point of Strength and Packing.
         let ch = &w.player().character;
-        let want = 10
+        let want = crate::rules::CARRY_BASE as u32
             + 4 * ch.attribute(crate::rules::Attribute::Strength) as u32
             + 4 * ch.skill(Skill::Packing) as u32;
         assert_eq!(w.carry_limit(), want * 10);

@@ -162,6 +162,11 @@ pub const SKILL_START: u8 = 1;
 
 /// Points a new looter has to spend.
 pub const CREATION_POINTS: i32 = 40;
+/// Stones anyone carries without penalty, before Strength and Packing.
+/// A full first haul weighs about 18 stones and a fighter's kit with a
+/// pickaxe about 21: at 10 there was room for a stone or two of loot,
+/// and at 16 for most of what the pack holds.
+pub const CARRY_BASE: i32 = 16;
 /// No rating may start above this.
 pub const CREATION_MAX_RATING: u8 = 5;
 
@@ -263,9 +268,12 @@ impl Character {
         6 + 2 * self.attribute(Attribute::Endurance) as i32 + 2 * self.skill(Skill::Stamina) as i32
     }
 
-    /// Weight in stones carried without penalty.
+    /// Weight in stones carried without penalty: the base, and four
+    /// for each point of Strength and of Packing.
     pub fn carry_limit(&self) -> i32 {
-        10 + 4 * self.attribute(Attribute::Strength) as i32 + 4 * self.skill(Skill::Packing) as i32
+        CARRY_BASE
+            + 4 * self.attribute(Attribute::Strength) as i32
+            + 4 * self.skill(Skill::Packing) as i32
     }
 
     /// Damage in one blow above this is a serious wound.
@@ -382,7 +390,7 @@ mod tests {
     fn derived_values_follow_the_formulas() {
         let mut c = Character::default();
         assert_eq!(c.stamina_pool(), 6 + 4 + 2);
-        assert_eq!(c.carry_limit(), 10 + 8 + 4);
+        assert_eq!(c.carry_limit(), CARRY_BASE + 8 + 4);
         assert_eq!(c.wound_threshold(), 4 + 2 + 1);
         assert_eq!(c.initiative(), 4);
         assert_eq!(c.nerve(), 6 + 4 + 2);
