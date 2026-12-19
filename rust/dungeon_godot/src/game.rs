@@ -106,8 +106,7 @@ pub struct Game {
     work_sound_at: f64,
     /// The field of a new looter, while it is being made.
     making: Option<Making>,
-    making_panel: Option<Gd<godot::classes::PanelContainer>>,
-    making_label: Option<Gd<Label>>,
+    front: Option<Gd<godot::classes::Control>>,
 }
 
 /// A field being made on another thread, and who it is for.
@@ -195,8 +194,7 @@ impl INode2D for Game {
             choice_groups: Vec::new(),
             work_sound_at: -1.0,
             making: None,
-            making_panel: None,
-            making_label: None,
+            front: None,
         }
     }
 
@@ -367,25 +365,24 @@ impl INode2D for Game {
         top.set_layer(10);
         self.base_mut().add_child(&top);
 
-        // The walk out to the barrows, shown while their field is made.
-        let mut making_panel = godot::classes::PanelContainer::new_alloc();
-        making_panel.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        making_panel.set_visible(false);
-        let mut dark = godot::classes::StyleBoxFlat::new_gd();
-        dark.set_bg_color(Color::from_rgba8(10, 9, 9, 255));
-        making_panel.add_theme_stylebox_override("panel", &dark);
-        let mut making = Label::new_alloc();
-        making.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        making.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
-        making_panel.add_child(&making);
-        top.add_child(&making_panel);
-        self.making_label = Some(making);
-        self.making_panel = Some(making_panel);
+        // A single scaled page keeps the paintings, buttons and LineEdit
+        // together even in a window smaller than the design resolution.
+        let mut front = godot::classes::Control::new_alloc();
+        front.set_size(crate::front::SIZE);
+        front.set_texture_filter(godot::classes::canvas_item::TextureFilter::LINEAR);
+        front.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        top.add_child(&front);
+        self.front = Some(front.clone());
+        self.base().get_viewport().unwrap().connect(
+            "size_changed",
+            &Callable::from_object_method(&self.to_gd(), "fit_front"),
+        );
+        self.fit_front();
+
         let mut creation = CreationUi::new_alloc();
         creation.bind_mut().game = Some(self.to_gd());
         creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        top.add_child(&creation);
-        creation.bind_mut().start(seed);
+        front.add_child(&creation);
         creation.set_visible(false);
         self.creation = Some(creation);
 
@@ -393,9 +390,12 @@ impl INode2D for Game {
         let mut main_menu = MenuUi::new_alloc();
         main_menu.bind_mut().game = Some(self.to_gd());
         main_menu.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        top.add_child(&main_menu);
+        front.add_child(&main_menu);
         self.main_menu = Some(main_menu);
         self.open_menu(String::new());
+        if let Some(menu) = &mut self.main_menu {
+            menu.bind_mut().intro();
+        }
         self.refresh_ui();
     }
 
@@ -852,6 +852,25 @@ impl Game {
     #[func]
     fn is_making(&self) -> bool {
         self.making.is_some()
+    }
+
+    #[func]
+    fn fit_front(&mut self) {
+        let size = self.base().get_viewport_rect().size;
+        let ratios = size / crate::front::SIZE;
+        let scale = ratios.x.min(ratios.y);
+        if let Some(front) = &mut self.front {
+            front.set_scale(Vector2::splat(scale));
+            front.set_position(((size - crate::front::SIZE * scale) * 0.5).round());
+        }
+    }
+
+    /// The scripted drivers start at the title, even on a fresh save.
+    #[func]
+    fn skip_intro(&mut self) {
+        if let Some(menu) = &mut self.main_menu {
+            menu.bind_mut().key(Key::ESCAPE, false);
+        }
     }
 
     /// New looters wake in the field beside the first barrow instead of
@@ -2281,19 +2300,16 @@ impl Game {
         let Ok(key) = event.try_cast::<InputEventKey>() else {
             return;
         };
-        if !key.is_pressed() {
-            return;
-        }
-        let Some(mut menu) = self.main_menu.clone() else {
-            return;
-        };
-        match key.get_keycode() {
-            Key::UP | Key::KP_8 => menu.bind_mut().cycle(-1),
-            Key::DOWN | Key::KP_2 => menu.bind_mut().cycle(1),
-            Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
-                menu.call_deferred("choose_now", &[]);
+        if key.is_pressed() {
+            if let Some(menu) = &mut self.main_menu {
+                menu.bind_mut().key(key.get_keycode(), key.is_echo());
             }
-            _ => {}
+        }
+    }
+
+    pub(crate) fn cancel_creation(&mut self) {
+        if !self.in_menu && !self.playing && self.making.is_none() {
+            self.open_menu(String::new());
         }
     }
 
@@ -2320,7 +2336,9 @@ impl Game {
                 self.world = World::new_demo(self.seed);
                 self.clear_the_ground();
                 if let Some(mut creation) = self.creation.clone() {
-                    creation.bind_mut().start(self.seed);
+                    let replaces = dungeon_core::save::peek(self.save_dir())
+                        .is_ok_and(|h| h.dead_of.is_none());
+                    creation.bind_mut().start(self.seed, replaces);
                     creation.set_visible(true);
                 }
                 self.refresh_ui();
@@ -2328,7 +2346,7 @@ impl Game {
             Entry::Quit => {
                 self.base().get_tree().quit();
             }
-            Entry::Fallen => {}
+            Entry::Fallen | Entry::Prologue => {}
         }
         None
     }
@@ -2376,6 +2394,7 @@ impl Game {
             return;
         };
         match key.get_keycode() {
+            Key::ESCAPE if !key.is_echo() => self.cancel_creation(),
             Key::UP | Key::KP_8 => creation.bind_mut().cycle(-1),
             Key::DOWN | Key::KP_2 => creation.bind_mut().cycle(1),
             Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
@@ -2422,9 +2441,6 @@ impl Game {
             character,
             background,
         });
-        if let Some(panel) = &mut self.making_panel {
-            panel.set_visible(true);
-        }
         self.watch_the_making();
     }
 
@@ -2436,12 +2452,8 @@ impl Game {
         };
         if !making.handle.is_finished() {
             let stage = making.stage.lock().map_or("Setting out", |s| *s);
-            let text = format!(
-                "{} packs by lamplight. Somewhere out on the moor:\n\n{stage}",
-                making.name
-            );
-            if let Some(label) = &mut self.making_label {
-                label.set_text(&text);
+            if let Some(menu) = &mut self.main_menu {
+                menu.bind_mut().trail(&making.name, stage);
             }
             return;
         }
@@ -2459,9 +2471,6 @@ impl Game {
                 making.background,
             )
         });
-        if let Some(panel) = &mut self.making_panel {
-            panel.set_visible(false);
-        }
         self.arrive(world, &making.name, making.background);
     }
 
@@ -3104,7 +3113,7 @@ impl Game {
             panel.set_visible(false);
         }
         if let Some(mut creation) = self.creation.clone() {
-            creation.bind_mut().start(self.seed);
+            creation.bind_mut().start(self.seed, false);
             creation.set_visible(true);
         }
         self.refresh_ui();

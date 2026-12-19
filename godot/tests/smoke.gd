@@ -4,6 +4,8 @@ extends Node
 ## Run from the repository root, after `cargo build`:
 ##   godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- <output dir> --seed=7
 ## (under `xvfb-run -a` on a machine without a display).
+## Add `--scenario=opening` to play the prologue, build a looter with
+## the mouse and check both confirmations and the route back to a save.
 ## Add `--scenario=death` for the second script: a mage walks into the
 ## largest barrow and does not come out. `--scenario=quiet` sends a thief
 ## to the same barrow on soft feet and without a light. `--scenario=tools`
@@ -57,6 +59,10 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario == "opening":
+		await _run_opening()
+		return
+	game.skip_intro()
 	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand"]:
 		game.start_in_the_field()
 	if scenario == "camp":
@@ -369,6 +375,54 @@ func _run_traps() -> void:
 	await _shot("72_the_pit")
 	await _key(KEY_I)
 	await _shot("73_belt_and_pack")
+
+func _click(x: float, y: float) -> void:
+	# Coordinates on the 1280 by 720 title page, including its letterbox.
+	var size := get_viewport().get_visible_rect().size
+	var scale := minf(size.x / 1280, size.y / 720)
+	var at := (size - Vector2(1280, 720) * scale) / 2 + Vector2(x, y) * scale
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+func _run_opening() -> void:
+	game.use_practice_field()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("intro")
+	await _key(KEY_ESCAPE)
+	await _snap("title")
+	await _click(260, 380) # New looter
+	await _click(180, 277) # Barbarian
+	await _snap("creation")
+	await _click(286, 400) # Blank slate
+	await _click(613, 139) # Buy a point of Strength
+	await _click(1195, 135) # Reroll
+	await _click(1080, 663)
+	if game.state_line().contains("playing true"):
+		return _fail("began without warning about unspent points")
+	await _snap("unspent")
+	await _click(1080, 663)
+	var original: String = game.state_line()
+	if not original.contains("playing true"):
+		return _fail("confirming the looter did not begin play")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	if game.state_line().contains("playing true"):
+		return _fail("replaced a living looter without confirmation")
+	await _snap("replacement")
+	await _click(114, 664) # Back
+	await _key(KEY_ENTER)
+	if game.state_line() != original:
+		return _fail("cancelling creation changed the original looter")
+	get_tree().quit(0)
 
 func _run_save() -> void:
 	await _shot("s1_menu_empty")

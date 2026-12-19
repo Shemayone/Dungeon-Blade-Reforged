@@ -10,6 +10,7 @@ mod audio;
 mod camp_ui;
 mod chunk;
 mod creation_ui;
+mod front;
 mod game;
 mod inventory_ui;
 mod map_ui;

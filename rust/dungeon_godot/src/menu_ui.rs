@@ -1,56 +1,59 @@
-//! The main menu: continue the saved looter, begin a new one, read the
-//! names of the fallen, or leave.
-
+//! The title, the names of the fallen and the walk to the barrows.
 use dungeon_core::save::{Bones, Header};
 use godot::classes::{
-    CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
+    Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion, Texture2D,
 };
-use godot::global::MouseButton;
+use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
+use crate::front::*;
 use crate::game::Game;
-
-const INK: Color = Color::from_rgba(0.89, 0.86, 0.8, 1.0);
-const FAINT: Color = Color::from_rgba(0.62, 0.58, 0.52, 1.0);
-const GOLD: Color = Color::from_rgba(0.81, 0.67, 0.35, 1.0);
-const PANEL: Color = Color::from_rgba(0.16, 0.12, 0.12, 1.0);
-const RAISED: Color = Color::from_rgba(0.26, 0.19, 0.18, 1.0);
-const DULL: Color = Color::from_rgba(0.2, 0.17, 0.17, 1.0);
-const BLOOD: Color = Color::from_rgba(0.72, 0.3, 0.26, 1.0);
-
-const LEFT: f32 = 96.0;
-const TOP: f32 = 236.0;
-const ROW_W: f32 = 420.0;
-const ROW_H: f32 = 44.0;
-const ROW_GAP: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entry {
     Continue,
     NewLooter,
     Fallen,
+    Prologue,
     Quit,
 }
 
-const ENTRIES: [Entry; 4] = [
-    Entry::Continue,
-    Entry::NewLooter,
-    Entry::Fallen,
-    Entry::Quit,
+const ENTRIES: [(Entry, &str); 5] = [
+    (Entry::Continue, "Continue"),
+    (Entry::NewLooter, "New looter"),
+    (Entry::Fallen, "The fallen"),
+    (Entry::Prologue, "Prologue"),
+    (Entry::Quit, "Quit"),
 ];
+
+const STORY: [&str; 3] = [
+    "They buried their kings with gold beneath their tongues.",
+    "Last winter, the frost split a stone on the moor.",
+    "By spring, the dead were asking for their gold.",
+];
+const BEAT: f32 = 4.0;
+
+enum Screen {
+    Title,
+    Prologue(f32),
+    Fallen,
+    Trail(String, &'static str),
+}
 
 #[derive(GodotClass)]
 #[class(base=Control)]
 pub struct MenuUi {
     base: Base<Control>,
     pub(crate) game: Option<Gd<Game>>,
-    /// The saved game, if there is one.
     saved: Option<Header>,
     bones: Vec<Bones>,
-    /// Something went wrong reading the save.
     trouble: String,
     selected: Entry,
-    show_fallen: bool,
+    screen: Screen,
+    vault: Gd<Texture2D>,
+    font: Gd<godot::classes::Font>,
+    moor: Gd<Texture2D>,
+    logo: Gd<Texture2D>,
 }
 
 #[godot_api]
@@ -63,154 +66,70 @@ impl IControl for MenuUi {
             bones: Vec::new(),
             trouble: String::new(),
             selected: Entry::NewLooter,
-            show_fallen: false,
+            screen: Screen::Title,
+            vault: load("res://front/vault.webp"),
+            font: load::<godot::classes::FontFile>("res://front/Cinzel.ttf").upcast(),
+            moor: load("res://front/moor.webp"),
+            logo: load("res://front/title.webp"),
+        }
+    }
+
+    fn process(&mut self, delta: f64) {
+        if let Screen::Prologue(t) = &mut self.screen {
+            *t += delta as f32;
+            if *t >= BEAT * STORY.len() as f32 {
+                self.screen = Screen::Title;
+            }
+            self.base_mut().queue_redraw();
         }
     }
 
     fn draw(&mut self) {
-        let mut c = self.to_gd().upcast::<CanvasItem>();
-        let font = self.base().get_theme_default_font();
-        let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
-            if let Some(font) = &font {
-                c.draw_string_ex(font, at, s)
-                    .font_size(size)
-                    .modulate(col)
-                    .done();
-            }
+        let painting = match self.screen {
+            Screen::Title | Screen::Fallen => &self.vault,
+            _ => &self.moor,
         };
-        let size = self.base().get_size();
-        c.draw_rect(
-            Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba(0.07, 0.055, 0.06, 1.0),
-        );
-        // A low mound against the sky, as a mark.
-        let ground = size.y - 96.0;
-        c.draw_rect(
-            Rect2::new(Vector2::new(0.0, ground), Vector2::new(size.x, 96.0)),
-            Color::from_rgba(0.1, 0.085, 0.08, 1.0),
-        );
-        for i in 0..48 {
-            let t = i as f32 / 47.0;
-            let x = size.x - 520.0 + t * 400.0;
-            let h = (1.0 - (2.0 * t - 1.0).powi(2)).max(0.0).sqrt() * 120.0;
-            c.draw_rect(
-                Rect2::new(Vector2::new(x, ground - h), Vector2::new(9.0, h)),
-                Color::from_rgba(0.13, 0.11, 0.1, 1.0),
-            );
-        }
-        c.draw_rect(
-            Rect2::new(
-                Vector2::new(size.x - 338.0, ground - 44.0),
-                Vector2::new(36.0, 44.0),
-            ),
-            Color::from_rgba(0.03, 0.025, 0.03, 1.0),
-        );
-
-        text(&mut c, Vector2::new(LEFT, 128.0), "DUNGEON BLADE", 56, GOLD);
-        text(
-            &mut c,
-            Vector2::new(LEFT + 2.0, 164.0),
-            "The dead were buried with their riches. The living come for them.",
-            17,
-            FAINT,
-        );
-
-        for (i, entry) in ENTRIES.into_iter().enumerate() {
-            let rect = row(i);
-            let live = self.live(entry);
-            let hot = self.selected == entry && live;
-            c.draw_rect(
-                rect,
-                if hot {
-                    GOLD
-                } else if live {
-                    RAISED
-                } else {
-                    DULL
-                },
-            );
-            c.draw_rect_ex(rect, if live { GOLD } else { FAINT })
-                .filled(false)
-                .width(1.0)
-                .done();
-            let col = if hot {
-                PANEL
-            } else if live {
-                INK
-            } else {
-                FAINT
-            };
-            text(
-                &mut c,
-                rect.position + Vector2::new(16.0, 29.0),
-                self.label(entry),
-                20,
-                col,
-            );
-        }
-
-        let mut y = TOP + 4.0 * (ROW_H + ROW_GAP) + 24.0;
-        let saved_line = match &self.saved {
-            Some(h) if h.dead_of.is_some() => format!("{}.", h.line()),
-            Some(h) => format!("Saved: {}.", h.line()),
-            None => "No looter has set out yet.".to_string(),
-        };
-        let dead = self.saved.as_ref().is_some_and(|h| h.dead_of.is_some());
-        text(
-            &mut c,
-            Vector2::new(LEFT, y),
-            &saved_line,
-            16,
-            if dead { BLOOD } else { INK },
-        );
-        y += 24.0;
-        if self.can_continue() {
-            text(
-                &mut c,
-                Vector2::new(LEFT, y),
-                "A new looter takes the place of the saved one.",
-                14,
-                FAINT,
-            );
-            y += 22.0;
-        }
-        if !self.trouble.is_empty() {
-            text(&mut c, Vector2::new(LEFT, y), &self.trouble, 15, BLOOD);
-        }
-        text(
-            &mut c,
-            Vector2::new(LEFT, size.y - 36.0),
-            "Up and Down choose, Enter confirms. The game saves by itself: on the stairs, every 300 turns, and when you leave.",
-            14,
-            FAINT,
-        );
-
-        if self.show_fallen {
-            let x = LEFT + ROW_W + 64.0;
-            text(&mut c, Vector2::new(x, TOP + 22.0), "The fallen", 22, GOLD);
-            let mut y = TOP + 54.0;
-            for b in self.bones.iter().rev().take(12) {
-                text(
-                    &mut c,
-                    Vector2::new(x, y),
-                    &format!("{}, day {}, turn {}", b.name, b.day, b.turn),
-                    16,
-                    INK,
-                );
-                y += 20.0;
-                let carried = if b.carried.is_empty() {
-                    "carrying nothing".to_string()
-                } else {
-                    format!("carrying {} things", b.carried.len())
-                };
-                text(
-                    &mut c,
-                    Vector2::new(x + 14.0, y),
-                    &format!("{}, {carried}", b.cause),
-                    14,
+        let mut p = Page::new(self.to_gd().upcast(), painting, self.font.clone());
+        match &self.screen {
+            Screen::Title => self.title(&mut p),
+            Screen::Fallen => self.fallen(&mut p),
+            Screen::Prologue(t) => {
+                let beat = t / BEAT;
+                let opacity = (beat.fract().min(1.0 - beat.fract()) * 6.0).min(1.0);
+                let mut color = LIGHT;
+                color.a = opacity;
+                p.center(rect(40., 537., 1200., 52.), STORY[beat as usize], 30, color);
+                p.c.draw_rect(rect(435., 615., 410., 1.), LINE);
+                for i in 0..STORY.len() {
+                    let at = Vector2::new(614. + 26. * i as f32, 615.);
+                    p.jewel(at, 6., if i == beat as usize { LIGHT } else { LINE });
+                }
+                p.center(
+                    rect(0., 653., 1280., 32.),
+                    "Enter or click to skip",
+                    15,
                     FAINT,
                 );
-                y += 26.0;
+            }
+            Screen::Trail(name, stage) => {
+                p.center(
+                    rect(60., 521., 1160., 46.),
+                    "The road to the barrows",
+                    31,
+                    GOLD,
+                );
+                p.rule(435., 579., 410.);
+                p.c.draw_string_ex(
+                    &p.body,
+                    Vector2::new(100., 616.),
+                    &format!("{name} packs by lamplight."),
+                )
+                .alignment(godot::global::HorizontalAlignment::CENTER)
+                .width(1080.)
+                .font_size(18)
+                .modulate(INK)
+                .done();
+                p.center(rect(0., 636., 1280., 38.), &format!("{stage}…"), 18, GOLD);
             }
         }
     }
@@ -218,7 +137,7 @@ impl IControl for MenuUi {
     fn gui_input(&mut self, event: Gd<InputEvent>) {
         if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
             if let Some(entry) = self.entry_at(motion.get_position()) {
-                if entry != self.selected && self.live(entry) {
+                if entry != self.selected {
                     self.selected = entry;
                     self.base_mut().queue_redraw();
                 }
@@ -226,10 +145,10 @@ impl IControl for MenuUi {
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
             if button.is_pressed() && button.get_button_index() == MouseButton::LEFT {
                 if let Some(entry) = self.entry_at(button.get_position()) {
-                    if self.live(entry) {
-                        self.selected = entry;
-                        self.base_mut().call_deferred("choose_now", &[]);
-                    }
+                    self.selected = entry;
+                    self.base_mut().call_deferred("choose_now", &[]);
+                } else {
+                    self.dismiss();
                 }
             }
         }
@@ -238,90 +157,200 @@ impl IControl for MenuUi {
 
 #[godot_api]
 impl MenuUi {
-    /// Acts on the selected entry. Deferred, because it calls back into
-    /// the game.
+    /// Deferred because Continue and New looter call back into Game.
     #[func]
-    pub(crate) fn choose_now(&mut self) {
-        let entry = self.selected;
-        if entry == Entry::Fallen {
-            self.show_fallen = !self.show_fallen;
-            self.base_mut().queue_redraw();
+    fn choose_now(&mut self) {
+        if !self.base().is_visible() || !matches!(self.screen, Screen::Title) {
             return;
         }
-        if let Some(mut game) = self.game.clone() {
-            if let Some(trouble) = game.bind_mut().menu_chosen(entry) {
-                self.trouble = trouble;
-                self.base_mut().queue_redraw();
+        match self.selected {
+            Entry::Fallen => self.screen = Screen::Fallen,
+            Entry::Prologue => self.screen = Screen::Prologue(0.0),
+            entry => {
+                if let Some(mut game) = self.game.clone() {
+                    if let Some(trouble) = game.bind_mut().menu_chosen(entry) {
+                        self.trouble = trouble;
+                    }
+                }
             }
         }
+        self.base_mut().queue_redraw();
     }
 }
 
-fn row(i: usize) -> Rect2 {
-    Rect2::new(
-        Vector2::new(LEFT, TOP + i as f32 * (ROW_H + ROW_GAP)),
-        Vector2::new(ROW_W, ROW_H),
-    )
-}
-
 impl MenuUi {
-    /// Shows what is saved, with the best choice selected.
     pub(crate) fn open(&mut self, saved: Option<Header>, bones: Vec<Bones>, trouble: String) {
         self.saved = saved;
         self.bones = bones;
         self.trouble = trouble;
-        self.show_fallen = false;
-        self.selected = if self.can_continue() {
-            Entry::Continue
-        } else {
-            Entry::NewLooter
-        };
+        self.screen = Screen::Title;
+        self.selected = self.entries()[0].0;
         self.base_mut().queue_redraw();
     }
 
-    fn can_continue(&self) -> bool {
-        self.saved.as_ref().is_some_and(|h| h.dead_of.is_none())
-    }
-
-    fn live(&self, entry: Entry) -> bool {
-        match entry {
-            Entry::Continue => self.can_continue(),
-            Entry::Fallen => !self.bones.is_empty(),
-            Entry::NewLooter | Entry::Quit => true,
+    pub(crate) fn intro(&mut self) {
+        if self.saved.is_none() && self.bones.is_empty() && self.trouble.is_empty() {
+            self.screen = Screen::Prologue(0.0);
         }
     }
 
-    fn label(&self, entry: Entry) -> &'static str {
-        match entry {
-            Entry::Continue => "Continue",
-            Entry::NewLooter => "New looter",
-            Entry::Fallen => "The fallen",
-            Entry::Quit => "Quit",
+    pub(crate) fn trail(&mut self, name: &str, stage: &'static str) {
+        if matches!(&self.screen, Screen::Trail(_, old) if *old == stage) {
+            return;
         }
+        self.screen = Screen::Trail(name.into(), stage);
+        self.base_mut().set_visible(true);
+        self.base_mut().queue_redraw();
+    }
+
+    fn dismiss(&mut self) {
+        if matches!(self.screen, Screen::Fallen | Screen::Prologue(_)) {
+            self.screen = Screen::Title;
+            self.base_mut().queue_redraw();
+        }
+    }
+
+    fn entries(&self) -> &'static [(Entry, &'static str)] {
+        if self.saved.as_ref().is_some_and(|h| h.dead_of.is_none()) {
+            &ENTRIES
+        } else {
+            &ENTRIES[1..]
+        }
+    }
+
+    fn row(&self, i: usize) -> Rect2 {
+        let top = if self.entries().len() == ENTRIES.len() {
+            342.
+        } else {
+            360.
+        };
+        rect(83., top + i as f32 * 51., 354., 45.)
     }
 
     fn entry_at(&self, at: Vector2) -> Option<Entry> {
-        ENTRIES
-            .into_iter()
+        if !matches!(self.screen, Screen::Title) {
+            return None;
+        }
+        self.entries()
+            .iter()
             .enumerate()
-            .find(|(i, _)| row(*i).contains_point(at))
-            .map(|(_, e)| e)
+            .find(|(i, _)| self.row(*i).contains_point(at))
+            .map(|(_, (e, _))| *e)
     }
 
-    /// Moves the selection to the next live entry.
-    pub(crate) fn cycle(&mut self, step: i32) {
-        let n = ENTRIES.len() as i32;
-        let mut i = ENTRIES
-            .iter()
-            .position(|e| *e == self.selected)
-            .unwrap_or(0) as i32;
-        for _ in 0..n {
-            i = (i + step).rem_euclid(n);
-            if self.live(ENTRIES[i as usize]) {
-                self.selected = ENTRIES[i as usize];
-                break;
+    pub(crate) fn key(&mut self, key: Key, echo: bool) {
+        if !matches!(self.screen, Screen::Title) {
+            if !echo && matches!(key, Key::ESCAPE | Key::ENTER | Key::KP_ENTER | Key::SPACE) {
+                self.dismiss();
             }
+            return;
         }
+        let entries = self.entries();
+        let step = match key {
+            Key::UP | Key::KP_8 => entries.len() - 1,
+            Key::DOWN | Key::KP_2 => 1,
+            Key::ENTER | Key::KP_ENTER if !echo => {
+                self.base_mut().call_deferred("choose_now", &[]);
+                return;
+            }
+            _ => return,
+        };
+        let current = entries
+            .iter()
+            .position(|(e, _)| *e == self.selected)
+            .unwrap_or(0);
+        self.selected = entries[(current + step) % entries.len()].0;
         self.base_mut().queue_redraw();
+    }
+
+    fn title(&self, p: &mut Page) {
+        // Fade out the painting just behind the type.
+        let shade = Color::from_rgba(0.02, 0.01, 0.01, 0.62);
+        let clear = Color::from_rgba(0.02, 0.01, 0.01, 0.);
+        let fade = [
+            Vector2::new(240., 0.),
+            Vector2::new(600., 0.),
+            Vector2::new(600., SIZE.y),
+            Vector2::new(240., SIZE.y),
+        ];
+        p.c.draw_rect(rect(0., 0., 240., SIZE.y), shade);
+        p.c.draw_polygon(
+            &PackedVector2Array::from(&fade[..]),
+            &PackedColorArray::from(&[shade, clear, clear, shade][..]),
+        );
+        p.c.draw_texture_rect(&self.logo, rect(20., 80., 490., 188.), false);
+        for (i, &(entry, label)) in self.entries().iter().enumerate() {
+            let row = self.row(i);
+            let hot = entry == self.selected;
+            if hot {
+                p.c.draw_rect(row, RED);
+                p.outline(row, GOLD);
+                p.outline(row.grow(-4.), LINE);
+                for x in [row.position.x, row.end().x] {
+                    let tip = Vector2::new(x, row.center().y);
+                    p.jewel(tip, 10., GOLD);
+                    p.jewel(tip, 7., RED);
+                    p.jewel(tip, 3., LIGHT);
+                }
+            }
+            p.center(row, label, 25, if hot { LIGHT } else { INK });
+        }
+        if !self.trouble.is_empty() {
+            p.paragraph(rect(42., 619., 442., 70.), &self.trouble, 14, GOLD);
+        } else if let Some(h) = &self.saved {
+            p.c.draw_multiline_string_ex(&p.body, Vector2::new(32., 623.), &h.line())
+                .alignment(godot::global::HorizontalAlignment::CENTER)
+                .width(456.)
+                .font_size(16)
+                .modulate(GOLD)
+                .done();
+        } else {
+            p.rule(130., 600., 260.);
+        }
+        p.center(
+            rect(10., 661., 500., 32.),
+            "↑  ↓   Choose      ·      Enter   Select",
+            15,
+            INK,
+        );
+    }
+
+    fn fallen(&self, p: &mut Page) {
+        p.c.draw_rect(PAGE, Color::from_rgba(0.04, 0.02, 0.02, 0.87));
+        p.center(rect(0., 34., 1280., 60.), "The fallen", 42, GOLD);
+        p.rule(270., 110., 740.);
+        if self.bones.is_empty() {
+            p.center(
+                rect(0., 325., 1280., 50.),
+                "No names yet on the stone.",
+                24,
+                INK,
+            );
+        }
+        for (i, b) in self.bones.iter().rev().take(12).enumerate() {
+            let x = 89. + (i % 2) as f32 * 570.;
+            let y = 155. + (i / 2) as f32 * 80.;
+            p.jewel(Vector2::new(x - 15., y - 6.), 5., GOLD);
+            p.text(x, y, &b.name, 18, LIGHT);
+            p.text(
+                x,
+                y + 21.,
+                &format!(
+                    "Day {}   ·   Turn {}   ·   {} carried",
+                    b.day,
+                    b.turn,
+                    b.carried.len()
+                ),
+                14,
+                FAINT,
+            );
+            p.paragraph(rect(x, y + 41., 522., 36.), &b.cause, 14, INK);
+        }
+        p.center(
+            rect(0., 638., 1280., 42.),
+            "Esc or click to return",
+            18,
+            GOLD,
+        );
     }
 }
