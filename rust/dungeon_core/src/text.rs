@@ -35,6 +35,43 @@ pub struct Openings {
     pub desperate: Vec<String>,
 }
 
+/// What a room that changed says for itself.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomNews {
+    pub occupied: Vec<String>,
+    pub carried: Vec<String>,
+    pub rivals: Vec<String>,
+    pub body: Vec<String>,
+    pub fallen: Vec<String>,
+    pub flooded: Vec<String>,
+    pub broken: Vec<String>,
+    pub grave: Vec<String>,
+}
+
+/// What the camp says of the days the looter was away.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampNews {
+    pub robbed: Vec<String>,
+    pub lost_one: Vec<String>,
+    pub went_under: Vec<String>,
+    pub lost: Vec<String>,
+    pub broke_up: Vec<String>,
+    pub new_gang: Vec<String>,
+    pub dead_spread: Vec<String>,
+    pub district_rises: Vec<String>,
+}
+
+/// The text of restocking, from `data/text/restock.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Restock {
+    pub news: RoomNews,
+    pub marks: Vec<String>,
+    pub camp: CampNews,
+}
+
 /// Everything looter gangs say, from `data/text/parley.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -176,6 +213,7 @@ pub struct Text {
     pub living_given: Vec<String>,
     pub living_bynames: Vec<String>,
     pub gang_names: Vec<String>,
+    pub restock: Restock,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -275,6 +313,32 @@ fn load() -> Result<Text, String> {
         }
         lines.iter_mut().for_each(fix);
     }
+    let mut restock: Restock = ron::from_str(include_str!("../../../data/text/restock.ron"))
+        .map_err(|e| format!("data/text/restock.ron: {e}"))?;
+    for lines in [
+        &mut restock.news.occupied,
+        &mut restock.news.carried,
+        &mut restock.news.rivals,
+        &mut restock.news.body,
+        &mut restock.news.fallen,
+        &mut restock.news.flooded,
+        &mut restock.news.broken,
+        &mut restock.news.grave,
+        &mut restock.marks,
+        &mut restock.camp.robbed,
+        &mut restock.camp.lost_one,
+        &mut restock.camp.went_under,
+        &mut restock.camp.lost,
+        &mut restock.camp.broke_up,
+        &mut restock.camp.new_gang,
+        &mut restock.camp.dead_spread,
+        &mut restock.camp.district_rises,
+    ] {
+        if lines.is_empty() {
+            return Err("data/text/restock.ron: a list with nothing in it".into());
+        }
+        lines.iter_mut().for_each(fix);
+    }
     camp.arrival.iter_mut().for_each(fix);
     camp.epitaphs.iter_mut().for_each(fix);
     for lines in [
@@ -317,6 +381,7 @@ fn load() -> Result<Text, String> {
         living_given: names.living_given,
         living_bynames: names.living_bynames,
         gang_names: names.gang_names,
+        restock,
     })
 }
 

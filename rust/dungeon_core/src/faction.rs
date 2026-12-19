@@ -277,8 +277,16 @@ impl World {
         let leader = *members.first()?;
         let home = self.actor(leader).pos;
         self.actors[leader.0 as usize].kind = ActorKind::GangLeader;
-        let leader_name = self.living_name();
-        let name = pick(&mut self.rng, &text().gang_names).replace("{leader}", &leader_name);
+        // One of the camp's own gangs, where one is not out already.
+        let (name, leader_name) = match self.rival_afield() {
+            Some(known) => known,
+            None => {
+                let leader_name = self.living_name();
+                let name =
+                    pick(&mut self.rng, &text().gang_names).replace("{leader}", &leader_name);
+                (name, leader_name)
+            }
+        };
         let hurt_name = self.living_name();
         self.actors[leader.0 as usize].name = leader_name.clone();
         for m in members {

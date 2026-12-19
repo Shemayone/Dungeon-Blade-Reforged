@@ -1,0 +1,85 @@
+// What the field does while the looter is in camp, and what the camp
+// says of it. `news` lines are said once, on coming back into a room
+// that is not as it was left. `marks` are chalked by gangs and are at
+// most 40 letters. `camp` lines are said on the walk in.
+//
+// Slots: {gang} a gang's name, {leader} its leader, {n} a count in
+// words, {mound} a place such as "the mound 40 paces north of the
+// signpost".
+(
+    news: (
+        occupied: [
+            "This room was empty when you left it. It is not empty now.",
+            "The dust you tracked through here has been tracked through again, by something that drags a foot.",
+            "Something has moved in since you were last here.",
+        ],
+        carried: [
+            "Something has made this room its own, and has brought things with it that were never buried here.",
+            "There are goods on the floor that were not here before, and whatever carried them in has not gone far.",
+        ],
+        rivals: [
+            "Someone has been through here since you left. What you did not carry out, they did.",
+            "Boot prints, a dropped candle stub, and nothing left worth the stooping. You were not the last looter here.",
+            "The room has been picked clean behind you, and whoever did it has chalked the wall to say so.",
+        ],
+        body: [
+            "One of them did not leave. A looter lies against the wall with their gear still on them.",
+            "Whoever robbed this room paid for it: one of their number is still here, and will be for good.",
+        ],
+        fallen: [
+            "The roof has come down here since you left. Stone and earth lie heaped where the floor was.",
+            "Part of this room has fallen in. The air is thick with the dust of it still.",
+        ],
+        flooded: [
+            "Water has come up through the floor while you were gone. The room stands ankle deep.",
+            "The room is under a hand of black water that was not here before.",
+        ],
+        broken: [
+            "A wall of this room has been broken through from the other side. The stones lie inward.",
+            "There is a hole in the wall that was not there when you left, and the rubble of it is on your side.",
+        ],
+        grave: [
+            "Here is where {gang} came to the end of their luck. Their gear lies about, and they have not lain down with it.",
+            "Torch stubs, a split pack, and the mark of {gang} on the wall, unfinished. Something that was one of them turns to look at you.",
+        ],
+    ),
+    marks: [
+        "{gang} had this",
+        "Emptied. {leader}",
+        "Nothing left. {gang}",
+        "{leader} was here first",
+        "Ours",
+    ],
+    camp: (
+        robbed: [
+            "Word at the fire: {gang} opened {n} while you were away, beginning with {mound}. The fence has had the pick of it.",
+            "{gang} came in ahead of you with full packs. They were into {n}, {mound} first, and the fence's prices show it.",
+            "The talk is all of {gang}: {n} opened and stripped, starting with {mound}.",
+        ],
+        lost_one: [
+            "{gang} came back one fewer than they went out. Nobody asks.",
+            "There is an empty place by the fire where {gang} sit tonight.",
+        ],
+        went_under: [
+            "{gang} went down past the crypts and came back grey and rich. They will not say what they saw.",
+        ],
+        lost: [
+            "Nobody has seen {gang} since they went below the crypts. Their tent still stands. Nobody has taken it down.",
+            "{gang} went under and did not come up. The dog that followed {leader} waits by the trail.",
+        ],
+        broke_up: [
+            "{gang} are finished: too few left to dig. What is left of them drinks alone.",
+        ],
+        new_gang: [
+            "New faces at the fire: {gang}, fresh off the road and asking which mounds are still shut.",
+            "A new crew has pitched by the trail. They call themselves {gang}.",
+        ],
+        dead_spread: [
+            "The diggers say the dead are walking in places that were quiet a week ago.",
+            "More of the old ones are up, by what the diggers hear. It spreads from below.",
+        ],
+        district_rises: [
+            "Something has changed under the field. Those who listen at the stairs say the deep has come a step nearer.",
+        ],
+    ),
+)

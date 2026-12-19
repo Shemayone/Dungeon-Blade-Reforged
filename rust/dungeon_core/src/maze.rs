@@ -773,7 +773,7 @@ fn stamps_for(theme: &DistrictTheme, role: Role, tier: u8) -> Vec<(&'static Stam
 /// Kinds whose own rules are not written yet are stood in for by the
 /// nearest of those that are, so that a district is as full as its
 /// theme means it to be.
-fn kind_of(id: &str) -> Option<ActorKind> {
+pub(crate) fn kind_of(id: &str) -> Option<ActorKind> {
     Some(match id {
         "rat_pack" => ActorKind::RatPack,
         "grave_beetle" => ActorKind::GraveBeetle,
