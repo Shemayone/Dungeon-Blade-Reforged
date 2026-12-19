@@ -66,6 +66,9 @@ pub const PUSH_STAMINA: i32 = 3;
 pub const BANDAGE_TURNS: u32 = 20;
 pub const TREAT_TURNS: u32 = 60;
 pub const SAVE_TURNS: u32 = 5;
+/// A dressing that will not hold is known a third of the way in: the
+/// rest of the time is not spent bleeding over it.
+pub const FAILED_DRESSING: u32 = 3;
 
 impl World {
     // ---- what the looter fights with -----------------------------------
@@ -1335,7 +1338,11 @@ impl World {
                 "The dressing will not hold. It will have to be done again.".into(),
             ));
         }
-        turns * 100
+        if result.success {
+            turns * 100
+        } else {
+            turns * 100 / FAILED_DRESSING
+        }
     }
 }
 
@@ -1647,11 +1654,18 @@ mod tests {
             let time = w.time();
             let events = w.perform(Action::Treat);
             assert!(events.iter().any(|e| matches!(e, Event::Check(_))));
-            assert_eq!(w.time() - time, TREAT_TURNS as u64 * TURN);
             if !w.player().health.is_bleeding() {
+                assert_eq!(w.time() - time, TREAT_TURNS as u64 * TURN);
                 bound = true;
                 break;
             }
+            // What will not hold is known a third of the way in, and
+            // that is sooner than blood loss adds a wound.
+            assert!(TREAT_TURNS / FAILED_DRESSING < wound::BLEED_WOUND_TURNS);
+            assert_eq!(
+                w.time() - time,
+                (TREAT_TURNS / FAILED_DRESSING) as u64 * TURN
+            );
             w.player_mut().stamina = 10;
         }
         assert!(bound);
