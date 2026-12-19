@@ -67,4 +67,61 @@ def build() -> dict[str, Image.Image]:
     out = Image.new("RGBA", (32 * len(frames), 32), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         out.alpha_composite(f, (32 * i, 0))
-    return {"ui/slots.png": out}
+    return {"ui/slots.png": out, "ui/dialog.png": dialog_frame(), "ui/pointer.png": sword_pointer()}
+
+
+def dialog_frame():
+    """Nine-patch. A blue-steel rail passes under the four brass clasps."""
+    corner = """
+        .oOOGGGOo...
+        oGJJJJJGOWoo
+        OJoooooOGoWO
+        GJoO3GooOoWL
+        GJo3JRooOowK
+        GJoGRrooOoWK
+        OJooooooOoWO
+        oGGOOOOOooWO
+        .oOOOOoooowK
+        .oOoooooowWK
+        .WWWWWWWwWW1
+        .oOLKKO0KK1K
+    """
+    palette = dict(K="0a0a0a", w="292220", W="71422c", o="95522c", O="b9742c",
+                   G="e6ab51", J="ffe9ba", r="971733", R="ff453d", L="fff2bc",
+                   **{"0": "0a0a0a", "1": "283d3b", "2": "5b736e",
+                      "3": "a6b2a1", "4": "f0ddba"})
+    rail = ("K1", "34", "21", "K1", "21", "KK")
+    tile = Image.new("RGBA", (32, 32), "#0a0a0a")
+    px = tile.load()
+
+    def ink(x, y, mark):
+        if mark == ".":
+            return
+        color = bytes.fromhex(palette[mark])
+        for i in (x, 31 - x):
+            for j in (y, 31 - y):
+                px[i, j] = (*color, 255)
+
+    for i, pair in enumerate(rail):
+        for j in range(16):
+            ink(i, j, pair[j % 2])
+            ink(j, i, pair[j % 2])
+    for y, row in enumerate(corner.strip().splitlines()):
+        for x, mark in enumerate(row.strip()):
+            ink(x, y, mark)
+    return tile.resize((64, 64), Image.Resampling.NEAREST)
+
+
+def sword_pointer():
+    from pixel import Sprite
+    return Sprite.parse("""
+        ........oG
+        .........GO
+        .........OG
+        .G......oO44444444444444443
+        GJOwwWwOGJ4333333333333333344
+        OGwWWwWwGO42222222222222223
+        .o......oG2
+        ........OG
+        ........o
+    """, {"J": (255, 249, 191, 255)}).image

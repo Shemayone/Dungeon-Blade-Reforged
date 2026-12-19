@@ -529,6 +529,8 @@ impl World {
         st.state = OpenState::Open;
         st.broken = true;
         let storage = st.container;
+        let lid_at = st.pos;
+        self.wood_from(lid_at, events);
         events.push(Event::Message(if crowbar {
             "You set the crowbar under the lid and lean. The pegs let go one at a time (1 stamina)."
                 .into()

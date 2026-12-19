@@ -2,6 +2,20 @@
 
 A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-project), a top-down barrow-looting roguelike first prototyped in GameMaker Studio 2, now written in Rust on Godot 4.
 
+![A looter facing the crowned dead on the title screen](docs/title.webp)
+
+## Starting a looter
+
+The [prologue](docs/intro.webp) plays when there is no save or record of the fallen. Click or press Enter, Space or Esc to skip it. Choose **Prologue** on the main menu to see it again. **Continue** appears if you have a living looter.
+
+Choose **New looter** and click a portrait or use ↑ and ↓ to pick a background. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
+
+![Barbarian, starting kit, ratings and animated preview in character creation](docs/creation.webp)
+
+Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for the barrows](docs/loading.webp). If points remain or a living looter would be replaced, choose **Confirm** to proceed. **Back** returns to the menu with your save intact.
+
+![The eight backgrounds and the blank slate, shown at twice their pixel size](docs/looters.png)
+
 ![Barrow on the surface](docs/barrow.png)
 ![Underground tomb](docs/underground.png)
 
@@ -105,7 +119,7 @@ Milestone 8, first part:
 
 - Data files: every item, metal, gem, creature, background and loot table is a row in a RON file under `data/` (`data.rs`), checked on load. A wrong row stops the game with its file and line
 - Saving (`save.rs`): the whole world in one small compressed file, with a version, written on the stairs, every 300 turns, when leaving and at once on death. A save from a newer build is refused with a clear message. Dead looters are kept in a list of the fallen
-- A main menu: Continue, New looter, The fallen, Quit. Escape during play saves and returns to it
+- The main menu offers Continue, New looter, The fallen, Prologue and Quit. Escape during play saves and returns to it
 - A workflow runs the tests on every pull request
 
 ![The main menu with a saved looter](docs/m08-menu-continue.png)
@@ -330,11 +344,24 @@ Milestone 11, first part: rites, their prices and the marks they leave.
 ![The rites screen](docs/m11-rites.png)
 ![The dead answer by corpse-light](docs/m11-speak.png)
 
+Milestone 11, second part: gathering, brewing and crafting.
+
+- Recipes are rows of `data/recipes.ron` (`brew.rs`). Witchcraft brews, Poisons distils, Crafting builds. B opens the list: what can be gathered in reach, what can be drunk or poured from the pack, and every recipe with what it takes and what is carried of it.
+- Gathering: bog herbs at the edge of the bog (Lore at Easy, 20 turns, each stretch once), the gland of a dead crypt spider (Poisons at Standard, 10 turns; a slip spoils it), a sample of grave mold (Poisons at Hard, 10 turns; a slip bursts the patch), linen from an opened burial or old remains (5 turns and 1 dread, once each). A coffin pried open or a chest broken leaves a plank. Salt, wax and small pots are the outfitter's.
+- A batch is an evening at camp, or 200 turns away from it with a flame burning beside the work; work for the hands (torches, bandages, a probing pole, an alarm line) wants no flame and 20 to 40 turns. What goes in is used at the start. The check comes at the end: failure wastes it, a pair of sixes makes one more, and a pair of ones does what the recipe says (poison for the maker, a scald, a burn, spores, the thing in the jar let out, or sleep). A batch left can be taken up again on the spot.
+- Brews: healing draughts, antidotes, bright oil, fire pot, smoke pot, ghost salt. Poisons: weak venom, strong venom, sleep dust. Crafted: six torches, four bandages (from burial cloth or a linen tunic), an alarm line, a probing pole.
+- In use so far: a healing draught takes one wound point off (a bleeding wound first) or stops the dying; a flask of spirits takes 2 dread off once a day and dulls Wits checks by 1 for 200 turns; bright oil fills a lamp that then lights 2 tiles further until it burns dry; antidotes as before. Throwing the pots, salt and dust and putting venom on a blade come with the next part.
+- The witch sells ghost salt and pays full value for herbs, glands and mold. The outfitter sells smoke pots, bright oil, spirits, salt, wax, small pots and probing poles.
+- Saves are version 20.
+
+![The making list](docs/m11-making.png)
+![A batch by torchlight](docs/m11-batch.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.
 - The world keeps where each was cut (`picture.rs`). The front end lays the picture over the tiles a cell at a time, only on tiles the looter has seen, and only where the tile is still what the picture shows: an opened doorway or a stair is drawn as itself.
-- The looter is drawn by the background they were made with (`godot/art/player`): six idle frames each way, a striking frame when they attack, a fallen one when they die. The creation screen shows the background's portrait. A blank slate keeps the old sprite.
+- Each background has a 48×48 pixel portrait and a 64×64 looter in `godot/art/player`, with six idle frames each way, a strike and a fallen pose. A blank slate starts as a hooded wanderer.
 - Goods of copper, bronze, silver and gold are drawn in their metal where the art set has that picture (`items/<kind>_<metal>.png`).
 - Saves are version 17.
 
@@ -388,7 +415,13 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=rites` has a sorcerer study a scroll, raise a corpse-light and put a question to the dead. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. `--scenario=dread` lets the looter's nerve break, then looks up a stone warden, a wight, a mourning shade and the masked dead, and takes the mask. `--scenario=haunt` carries off a torc that is wanted back, is followed by its owner into another district, hears something true there and lays the torc back. `--scenario=gang` meets a gang that wants a toll, haggles, pays, asks where it is bound and watches it go, then refuses a second gang. `--scenario=restock` goes out, comes home to the talk of what the other gangs opened, walks to a mound with their mark on it, and then restocks every room of the field at once. `--scenario=bands` buys a torch from a friendly cell of the cult, makes an offering to a second, and walks up to a scavenger, who gives up and sells a rumour. `--scenario=hired` hires a torchbearer at the post, goes down a barrow by their light, gives orders, looks in their pack and comes home to pay them off. `--scenario=deep` knocks out a ceiling prop, cuts the thread of a blood-bound and questions them, and looks at a wraith and a bone heap. `--scenario=lord` reads a lord's testament stone and steps into its hall to be shut in. `--scenario=hand` makes a far field, stands before its hand of the lich, then finds the jar its name is kept in and breaks it. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+The opening test checks the prologue, mouse and keyboard controls, both confirmation prompts and returning to a saved looter. Give it a dedicated save directory since the test clears the save, bones and replay files on startup.
+
+```sh
+godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/opening-shots --scenario=opening --seed=7 --save=/tmp/opening-save
+```
+
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=rites` has a sorcerer study a scroll, raise a corpse-light and put a question to the dead. `--scenario=brew` takes linen from a burial, brews healing draughts by torchlight, drinks a flask of spirits and makes bandages. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. `--scenario=dread` lets the looter's nerve break, then looks up a stone warden, a wight, a mourning shade and the masked dead, and takes the mask. `--scenario=haunt` carries off a torc that is wanted back, is followed by its owner into another district, hears something true there and lays the torc back. `--scenario=gang` meets a gang that wants a toll, haggles, pays, asks where it is bound and watches it go, then refuses a second gang. `--scenario=restock` goes out, comes home to the talk of what the other gangs opened, walks to a mound with their mark on it, and then restocks every room of the field at once. `--scenario=bands` buys a torch from a friendly cell of the cult, makes an offering to a second, and walks up to a scavenger, who gives up and sells a rumour. `--scenario=hired` hires a torchbearer at the post, goes down a barrow by their light, gives orders, looks in their pack and comes home to pay them off. `--scenario=deep` knocks out a ceiling prop, cuts the thread of a blood-bound and questions them, and looks at a wraith and a bone heap. `--scenario=lord` reads a lord's testament stone and steps into its hall to be shut in. `--scenario=hand` makes a far field, stands before its hand of the lich, then finds the jar its name is kept in and breaks it. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -429,6 +462,7 @@ godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- scrip
 | I | Inventory (drag items between slots, belt, bag, chest and the strip of what lies at your feet; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack). Tab goes to the next thing; W wears or wields it, B puts it in the bag, D drops it; A takes everything out of what stands open, or up off the ground. A thing put where another is worn changes places with it |
 | M | The map of the level: arrows move the cursor, + / - zoom, Enter walks there, N writes a note, Delete strikes it, Tab goes to the next mark |
 | K | Chalk a mark, with or without words, on the stone underfoot |
+| B | Gather what is in reach, use a draught or flask, or make a batch of a recipe |
 | O | Orders for the hired hands in earshot; walking into a hand changes places with them |
 | + / - | Zoom |
 | Esc | Close the inventory; otherwise save and go to the main menu |

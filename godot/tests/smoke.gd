@@ -4,6 +4,8 @@ extends Node
 ## Run from the repository root, after `cargo build`:
 ##   godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- <output dir> --seed=7
 ## (under `xvfb-run -a` on a machine without a display).
+## Add `--scenario=opening` to play the prologue, build a looter with
+## the mouse and check both confirmations and the route back to a save.
 ## Add `--scenario=death` for the second script: a mage walks into the
 ## largest barrow and does not come out. `--scenario=quiet` sends a thief
 ## to the same barrow on soft feet and without a light. `--scenario=tools`
@@ -57,6 +59,10 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario == "opening":
+		await _run_opening()
+		return
+	game.skip_intro()
 	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand"]:
 		game.start_in_the_field()
 	if scenario == "camp":
@@ -127,6 +133,8 @@ func _ready() -> void:
 		await _run_traps()
 	elif scenario == "rites":
 		await _run_rites()
+	elif scenario == "brew":
+		await _run_brew()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -370,6 +378,54 @@ func _run_traps() -> void:
 	await _key(KEY_I)
 	await _shot("73_belt_and_pack")
 
+func _click(x: float, y: float) -> void:
+	# Coordinates on the 1280 by 720 title page, including its letterbox.
+	var size := get_viewport().get_visible_rect().size
+	var scale := minf(size.x / 1280, size.y / 720)
+	var at := (size - Vector2(1280, 720) * scale) / 2 + Vector2(x, y) * scale
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+func _run_opening() -> void:
+	game.use_practice_field()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("intro")
+	await _key(KEY_ESCAPE)
+	await _snap("title")
+	await _click(260, 380) # New looter
+	await _click(180, 277) # Barbarian
+	await _snap("creation")
+	await _click(286, 400) # Blank slate
+	await _click(613, 139) # Buy a point of Strength
+	await _click(1195, 135) # Reroll
+	await _click(1080, 663)
+	if game.state_line().contains("playing true"):
+		return _fail("began without warning about unspent points")
+	await _snap("unspent")
+	await _click(1080, 663)
+	var original: String = game.state_line()
+	if not original.contains("playing true"):
+		return _fail("confirming the looter did not begin play")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	if game.state_line().contains("playing true"):
+		return _fail("replaced a living looter without confirmation")
+	await _snap("replacement")
+	await _click(114, 664) # Back
+	await _key(KEY_ENTER)
+	if game.state_line() != original:
+		return _fail("cancelling creation changed the original looter")
+	get_tree().quit(0)
+
 func _run_save() -> void:
 	await _shot("s1_menu_empty")
 	await _key(KEY_ENTER)
@@ -478,6 +534,97 @@ func _run_rites() -> void:
 	if not line.begins_with("marks 3 "):
 		return _fail("marks are counted")
 	await _shot("224_three_marks")
+
+
+# Gathering, a batch by torchlight, and what comes of it.
+func _run_brew() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	await _keys(KEY_DOWN, 9)
+	await _keys(KEY_RIGHT, 5)
+	await _keys(KEY_UP, 2)
+	await _key(KEY_RIGHT)
+	game.dread_line(0)
+	print("at the start: ", game.making_line())
+	# The lid comes off the sarcophagus first: twenty turns with the bar.
+	if not game.do_in_reach("Open"):
+		return _fail("there is a sarcophagus in reach")
+	for n in 120:
+		await get_tree().process_frame
+	# Linen off the dead beside the looter.
+	if not game.do_make("Take linen"):
+		return _fail("there are wrappings in reach")
+	await get_tree().process_frame
+	var line: String = game.making_line()
+	print("after the linen: ", line)
+	if not line.contains("1 burial cloth"):
+		return _fail("the linen is in the pack")
+	# Herbs in the pack, a torch lit, and the list.
+	if not game.hand_item("bog herbs", 2):
+		return _fail("herbs can be handed over")
+	if not game.has_light():
+		await _key(KEY_L)
+	# The pack came up with the open sarcophagus: B there means the bag.
+	await _key(KEY_ESCAPE)
+	await _key(KEY_B)
+	await _shot("230_making_screen")
+	await _key(KEY_ESCAPE)
+	if not game.state_line().contains("playing true"):
+		return _fail("Escape leaves the making screen and not the game")
+	# A batch of draughts: two hundred turns over the pot. It may fail,
+	# and wastes the herbs when it does.
+	var made := false
+	for i in 24:
+		_alone()
+		game.dread_line(0)
+		if not game.has_light():
+			game.hand_item("torch", 1)
+			await _key(KEY_L)
+		if not game.do_make("Go on with the healing draughts"):
+			if not game.do_make("Make healing draughts"):
+				game.hand_item("bog herbs", 2)
+				continue
+		if i == 0:
+			print("mid batch: ", game.making_line())
+			if game.making_line().contains("batch: none"):
+				return _fail("a batch is in hand")
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out_dir.path_join("231_over_the_pot.png"))
+		for n in 400:
+			if not game.making_line().contains("working: true"):
+				break
+			await get_tree().process_frame
+		for n in 20:
+			await get_tree().process_frame
+		line = game.making_line()
+		print("after batch ", i, ": ", line)
+		if line.split(";")[0].contains("healing draught"):
+			made = true
+			break
+		if not game.is_alive():
+			return _fail("the looter lives through a batch")
+	if not made:
+		return _fail("draughts come of it within a dozen batches")
+	await _shot("232_draughts_made")
+	# A flask of spirits: less dread, duller wits.
+	game.hand_item("flask of spirits", 1)
+	if not game.do_make("Drink a flask of spirits"):
+		return _fail("a carried flask can be drunk")
+	await get_tree().process_frame
+	line = game.making_line()
+	print("after the flask: ", line)
+	if not line.contains("tipsy: true"):
+		return _fail("the drink is felt")
+	# Bandages from the linen and another length of it.
+	game.hand_item("burial cloth", 1)
+	if not game.do_make("Make four bandages from burial cloth"):
+		return _fail("two lengths of linen make bandages")
+	for n in 200:
+		if not game.making_line().contains("working: true"):
+			break
+		await get_tree().process_frame
+	print("at the end: ", game.making_line())
+	await _shot("233_the_pack")
 
 
 # Takes what walks the first barrow, and what wanders into it, off the
@@ -1452,7 +1599,7 @@ func _run_hand() -> void:
 	game.smash_vessel()
 	if not game.hand_line().contains("broken false"):
 		return _fail("a jar nobody has found cannot be smashed")
-	for i in 8:
+	for i in 24:
 		await _key(KEY_E)
 	await _shot("212_the_jar")
 	if not game.smash_vessel():

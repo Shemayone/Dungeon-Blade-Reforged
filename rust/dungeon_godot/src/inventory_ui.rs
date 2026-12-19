@@ -126,28 +126,21 @@ impl IControl for InventoryUi {
         let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32| {
             if let Some(font) = &font {
                 c.draw_string_ex(font, at, s)
-                    .font_size(size)
-                    .modulate(Color::from_rgba8(226, 220, 204, 255))
+                    .font_size(size + 4)
+                    .modulate(crate::front::INK)
                     .done();
             }
         };
 
         let size = self.base().get_size();
-        c.draw_rect(
+        c.draw_style_box(
+            &crate::front::dialog(&self.base()),
             Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba8(73, 44, 44, 245),
         );
-        c.draw_rect_ex(
-            Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba8(206, 170, 90, 255),
-        )
-        .filled(false)
-        .width(2.0)
-        .done();
-        text(&mut c, Vector2::new(PAD, PAD + 14.0), "Equipment", 16);
+        text(&mut c, Vector2::new(PAD + 10., PAD + 16.0), "Equipment", 16);
 
-        let slot_bg = Color::from_rgba8(58, 52, 48, 255);
-        let line = Color::from_rgba8(110, 100, 90, 255);
+        let slot_bg = crate::front::RAISED;
+        let line = crate::front::LINE;
         let held = self.held.as_ref().map(|h| h.item);
         let art = &game.art;
         let storage = game.shown_storage();
@@ -301,7 +294,7 @@ impl IControl for InventoryUi {
         text(
             &mut c,
             Vector2::new(PAD, GROUND_TOP + 14.0),
-            "At your feet    Tab: next thing   W: wear or wield   B: into the bag   D: drop   A: take all",
+            "At your feet   Tab next   W equip   B bag   D drop   A take all",
             12,
         );
         let shown = ground_cells(size.x);

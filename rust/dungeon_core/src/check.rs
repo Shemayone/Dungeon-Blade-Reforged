@@ -107,6 +107,9 @@ pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> 
     if character.sun_shy() {
         all.push(Modifier::new("the mark in daylight", -1));
     }
+    if character.tipsy() && skill.attribute() == Attribute::Wits {
+        all.push(Modifier::new("the drink", -1));
+    }
     all
 }
 

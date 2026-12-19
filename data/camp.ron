@@ -75,7 +75,7 @@
     ),
     smith: (pays: 60, repair: 25, pristine: 50),
     // The witch pays full value for these.
-    witch_buys: [OrganJar],
+    witch_buys: [OrganJar, BogHerbs, SpiderGland, GraveMold],
 
     // What is for sale. metal is left out for things without one. stage is
     // the first stage of the camp at which the row is offered.
@@ -117,6 +117,13 @@
         (trader: Outfitter, item: AlarmLine, stage: Camp),
         (trader: Outfitter, item: Lockpicks, stage: Camp),
         (trader: Outfitter, item: FirePot, stage: Camp),
+        (trader: Outfitter, item: SmokePot, stage: Camp),
+        (trader: Outfitter, item: BrightOil, stage: Camp),
+        (trader: Outfitter, item: FlaskOfSpirits, stage: Camp),
+        (trader: Outfitter, item: Salt, stage: Camp),
+        (trader: Outfitter, item: Wax, stage: Camp),
+        (trader: Outfitter, item: SmallPot, stage: Camp),
+        (trader: Outfitter, item: ProbingPole, stage: Camp),
         (trader: Outfitter, item: Sack, stage: Camp),
         (trader: Outfitter, item: Bag, stage: Camp),
         (trader: Outfitter, item: Pack, stage: Camp),
@@ -131,6 +138,7 @@
 
         (trader: Witch, item: HealingDraught, stage: Camp),
         (trader: Witch, item: Antidote, stage: Camp),
+        (trader: Witch, item: GhostSalt, stage: Camp),
         (trader: Witch, item: Scroll, stage: Palisade),
     ],
 

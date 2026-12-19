@@ -13,7 +13,7 @@ use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
 use crate::art::{Art, Pose};
-use crate::audio::{sound_id, Audio};
+use crate::audio::{sound_id, Audio, Place};
 use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
 use crate::creation_ui::CreationUi;
@@ -62,6 +62,8 @@ pub struct Game {
     ordering: bool,
     /// The list on screen is the rites the looter knows.
     riting: bool,
+    /// The list is what can be gathered, used and made.
+    crafting: bool,
     /// The ground as it was last drawn, by level and place in the grid
     /// of chunks, each with a hash of what its tiles looked like.
     chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
@@ -106,8 +108,7 @@ pub struct Game {
     work_sound_at: f64,
     /// The field of a new looter, while it is being made.
     making: Option<Making>,
-    making_panel: Option<Gd<godot::classes::PanelContainer>>,
-    making_label: Option<Gd<Label>>,
+    front: Option<Gd<godot::classes::Control>>,
 }
 
 /// A field being made on another thread, and who it is for.
@@ -134,7 +135,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
-O: orders to hired hands.   Z: rites and scrolls.   C: character sheet.
+O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make.   C: character sheet.
 
 THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
@@ -174,6 +175,7 @@ impl INode2D for Game {
             chalking: None,
             ordering: false,
             riting: false,
+            crafting: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
             in_menu: true,
@@ -195,8 +197,7 @@ impl INode2D for Game {
             choice_groups: Vec::new(),
             work_sound_at: -1.0,
             making: None,
-            making_panel: None,
-            making_label: None,
+            front: None,
         }
     }
 
@@ -243,17 +244,15 @@ impl INode2D for Game {
         let mut hud = CanvasLayer::new_alloc();
         self.base_mut().add_child(&hud);
 
-        // A dark backing for what is written over the world.
-        let backing = |alpha: u8| {
-            let mut slab = godot::classes::StyleBoxFlat::new_gd();
-            slab.set_bg_color(Color::from_rgba8(14, 12, 12, alpha));
-            slab.set_border_color(Color::from_rgba8(120, 104, 80, 255));
-            slab.set_content_margin_all(8.0);
-            slab
-        };
+        let theme = load::<godot::classes::Theme>("res://front/retro.tres");
+        // The small status strip leaves the map visible underneath.
+        let mut backing = godot::classes::StyleBoxFlat::new_gd();
+        backing.set_bg_color(Color::from_rgba8(10, 10, 10, 216));
+        backing.set_content_margin_all(8.0);
         let mut status_panel = godot::classes::PanelContainer::new_alloc();
+        status_panel.set_theme(&theme);
         status_panel.set_position(Vector2::new(6.0, 4.0));
-        status_panel.add_theme_stylebox_override("panel", &backing(200));
+        status_panel.add_theme_stylebox_override("panel", &backing);
         status_panel.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let status = Label::new_alloc();
         status_panel.add_child(&status);
@@ -263,6 +262,7 @@ impl INode2D for Game {
         // Rich text, so that what a ghost says can have a colour of its
         // own. It takes no clicks: the ground under it is still ground.
         let mut log = godot::classes::RichTextLabel::new_alloc();
+        log.set_theme(&theme);
         log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
         log.set_position(Vector2::new(12.0, -236.0));
         log.set_size(Vector2::new(1240.0, 226.0));
@@ -280,13 +280,11 @@ impl INode2D for Game {
         // The character sheet: a panel in the top right corner that grows
         // leftward and downward to fit its text.
         let mut sheet_panel = godot::classes::PanelContainer::new_alloc();
+        sheet_panel.set_theme(&theme);
         sheet_panel.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
         sheet_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
         sheet_panel.set_position(Vector2::new(-12.0, 64.0));
         sheet_panel.set_visible(false);
-        let mut sheet_slab = backing(245);
-        sheet_slab.set_border_width_all(1);
-        sheet_panel.add_theme_stylebox_override("panel", &sheet_slab);
         let mut sheet = Label::new_alloc();
         sheet.set_text(&self.character_sheet());
         sheet_panel.add_child(&sheet);
@@ -295,6 +293,7 @@ impl INode2D for Game {
         self.sheet_panel = Some(sheet_panel);
 
         let mut inventory = InventoryUi::new_alloc();
+        inventory.set_theme(&theme);
         inventory.bind_mut().game = Some(self.to_gd());
         inventory.set_position(Vector2::new(12.0, 64.0));
         inventory.set_visible(false);
@@ -302,6 +301,7 @@ impl INode2D for Game {
         self.inventory = Some(inventory);
 
         let mut camp = CampUi::new_alloc();
+        camp.set_theme(&theme);
         camp.bind_mut().game = Some(self.to_gd());
         camp.set_position(Vector2::new(12.0, 64.0));
         camp.set_size(camp_ui::SIZE);
@@ -310,6 +310,7 @@ impl INode2D for Game {
         self.camp = Some(camp);
 
         let mut map = MapUi::new_alloc();
+        map.set_theme(&theme);
         map.bind_mut().game = Some(self.to_gd());
         map.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
         map.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
@@ -318,6 +319,7 @@ impl INode2D for Game {
         self.map = Some(map);
 
         let mut menu = PopupMenu::new_alloc();
+        menu.set_theme(&theme);
         menu.connect(
             "index_pressed",
             &Callable::from_object_method(&self.to_gd(), "on_menu_index"),
@@ -328,14 +330,11 @@ impl INode2D for Game {
 
         // The keys, on F1.
         let mut help_panel = godot::classes::PanelContainer::new_alloc();
+        help_panel.set_theme(&theme);
         help_panel.set_anchors_preset(godot::classes::control::LayoutPreset::CENTER);
         help_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
         help_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
         help_panel.set_visible(false);
-        let mut help_slab = backing(245);
-        help_slab.set_border_width_all(2);
-        help_slab.set_content_margin_all(18.0);
-        help_panel.add_theme_stylebox_override("panel", &help_slab);
         let mut help = Label::new_alloc();
         help.set_text(KEY_HELP);
         help_panel.add_child(&help);
@@ -345,16 +344,11 @@ impl INode2D for Game {
         // The end of an expedition: what killed the looter and what they
         // had on them.
         let mut death_panel = godot::classes::PanelContainer::new_alloc();
+        death_panel.set_theme(&theme);
         death_panel.set_anchors_preset(godot::classes::control::LayoutPreset::CENTER);
         death_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
         death_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
         death_panel.set_visible(false);
-        let mut slab = godot::classes::StyleBoxFlat::new_gd();
-        slab.set_bg_color(Color::from_rgba8(14, 12, 12, 245));
-        slab.set_border_color(Color::from_rgba8(120, 104, 80, 255));
-        slab.set_border_width_all(2);
-        slab.set_content_margin_all(18.0);
-        death_panel.add_theme_stylebox_override("panel", &slab);
         let mut death = Label::new_alloc();
         death.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         death_panel.add_child(&death);
@@ -367,25 +361,25 @@ impl INode2D for Game {
         top.set_layer(10);
         self.base_mut().add_child(&top);
 
-        // The walk out to the barrows, shown while their field is made.
-        let mut making_panel = godot::classes::PanelContainer::new_alloc();
-        making_panel.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        making_panel.set_visible(false);
-        let mut dark = godot::classes::StyleBoxFlat::new_gd();
-        dark.set_bg_color(Color::from_rgba8(10, 9, 9, 255));
-        making_panel.add_theme_stylebox_override("panel", &dark);
-        let mut making = Label::new_alloc();
-        making.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        making.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
-        making_panel.add_child(&making);
-        top.add_child(&making_panel);
-        self.making_label = Some(making);
-        self.making_panel = Some(making_panel);
+        // A single scaled page keeps the paintings, buttons and LineEdit
+        // together even in a window smaller than the design resolution.
+        let mut front = godot::classes::Control::new_alloc();
+        front.set_theme(&theme);
+        front.set_size(crate::front::SIZE);
+        front.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        front.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        top.add_child(&front);
+        self.front = Some(front.clone());
+        self.base().get_viewport().unwrap().connect(
+            "size_changed",
+            &Callable::from_object_method(&self.to_gd(), "fit_front"),
+        );
+        self.fit_front();
+
         let mut creation = CreationUi::new_alloc();
         creation.bind_mut().game = Some(self.to_gd());
         creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        top.add_child(&creation);
-        creation.bind_mut().start(seed);
+        front.add_child(&creation);
         creation.set_visible(false);
         self.creation = Some(creation);
 
@@ -393,9 +387,12 @@ impl INode2D for Game {
         let mut main_menu = MenuUi::new_alloc();
         main_menu.bind_mut().game = Some(self.to_gd());
         main_menu.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        top.add_child(&main_menu);
+        front.add_child(&main_menu);
         self.main_menu = Some(main_menu);
         self.open_menu(String::new());
+        if let Some(menu) = &mut self.main_menu {
+            menu.bind_mut().intro();
+        }
         self.refresh_ui();
     }
 
@@ -854,6 +851,31 @@ impl Game {
         self.making.is_some()
     }
 
+    #[func]
+    fn fit_front(&mut self) {
+        let size = self.base().get_viewport_rect().size;
+        let ratios = size / crate::front::SIZE;
+        let scale = ratios.x.min(ratios.y).max(0.01);
+        if let Some(front) = &mut self.front {
+            front.set_scale(Vector2::splat(scale));
+            front.set_position(((size - crate::front::SIZE * scale) * 0.5).round());
+        }
+        if let Some(menu) = &mut self.main_menu {
+            menu.queue_redraw();
+        }
+        if let Some(creation) = &mut self.creation {
+            creation.queue_redraw();
+        }
+    }
+
+    /// The scripted drivers start at the title, even on a fresh save.
+    #[func]
+    fn skip_intro(&mut self) {
+        if let Some(menu) = &mut self.main_menu {
+            menu.bind_mut().key(Key::ESCAPE, false);
+        }
+    }
+
     /// New looters wake in the field beside the first barrow instead of
     /// in camp. The test scripts for the barrows ask for this.
     #[func]
@@ -949,6 +971,48 @@ impl Game {
         }
         self.close_camp();
         found
+    }
+
+    /// Chooses the row of the making screen that holds `label`, as B
+    /// and Enter on it would. For the test scripts.
+    #[func]
+    fn do_make(&mut self, label: GString) -> bool {
+        self.open_making();
+        if !self.crafting {
+            return false;
+        }
+        let label = label.to_string();
+        let found = self.camp.as_mut().is_some_and(|c| {
+            let mut ui = c.bind_mut();
+            ui.choose_containing(&label)
+        });
+        if found {
+            self.camp_deal_now();
+        }
+        self.close_camp();
+        found
+    }
+
+    /// What the looter carries of ingredients and brews, the batch in
+    /// hand and whether the drink is on them. For the test scripts.
+    #[func]
+    fn making_line(&self) -> GString {
+        GString::from(self.world.making_line().as_str())
+    }
+
+    /// Puts `count` of an item, by its name ("bog herbs"), in the
+    /// looter's pack or at their feet. For the test scripts.
+    #[func]
+    fn hand_item(&mut self, name: GString, count: i32) -> bool {
+        let name = name.to_string();
+        let Some(kind) = dungeon_core::ItemKind::ALL
+            .iter()
+            .copied()
+            .find(|k| k.name() == name)
+        else {
+            return false;
+        };
+        (0..count).all(|_| self.world.give(kind))
     }
 
     /// Whether the looter still lives. For the test scripts.
@@ -1909,7 +1973,10 @@ impl Game {
             Ok(Action::Order(_, dungeon_core::Order::Carry)
                 | Action::Rite(..)
                 | Action::Study(_)
-                | Action::AskScout)
+                | Action::AskScout
+                | Action::Gather(_)
+                | Action::Make(_)
+                | Action::UseItem(_))
         ) {
             self.close_camp();
         }
@@ -2258,6 +2325,7 @@ impl Game {
         self.close_camp();
         self.in_menu = true;
         self.playing = false;
+        self.audio.set_place(Place::Menu, false);
         self.set_inventory_visible(false);
         if let Some(creation) = &mut self.creation {
             creation.set_visible(false);
@@ -2281,19 +2349,16 @@ impl Game {
         let Ok(key) = event.try_cast::<InputEventKey>() else {
             return;
         };
-        if !key.is_pressed() {
-            return;
-        }
-        let Some(mut menu) = self.main_menu.clone() else {
-            return;
-        };
-        match key.get_keycode() {
-            Key::UP | Key::KP_8 => menu.bind_mut().cycle(-1),
-            Key::DOWN | Key::KP_2 => menu.bind_mut().cycle(1),
-            Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
-                menu.call_deferred("choose_now", &[]);
+        if key.is_pressed() {
+            if let Some(menu) = &mut self.main_menu {
+                menu.bind_mut().key(key.get_keycode(), key.is_echo());
             }
-            _ => {}
+        }
+    }
+
+    pub(crate) fn cancel_creation(&mut self) {
+        if !self.in_menu && !self.playing && self.making.is_none() {
+            self.open_menu(String::new());
         }
     }
 
@@ -2320,7 +2385,9 @@ impl Game {
                 self.world = World::new_demo(self.seed);
                 self.clear_the_ground();
                 if let Some(mut creation) = self.creation.clone() {
-                    creation.bind_mut().start(self.seed);
+                    let replaces = dungeon_core::save::peek(self.save_dir())
+                        .is_ok_and(|h| h.dead_of.is_none());
+                    creation.bind_mut().start(self.seed, replaces);
                     creation.set_visible(true);
                 }
                 self.refresh_ui();
@@ -2328,7 +2395,7 @@ impl Game {
             Entry::Quit => {
                 self.base().get_tree().quit();
             }
-            Entry::Fallen => {}
+            Entry::Fallen | Entry::Prologue => {}
         }
         None
     }
@@ -2376,6 +2443,7 @@ impl Game {
             return;
         };
         match key.get_keycode() {
+            Key::ESCAPE if !key.is_echo() => self.cancel_creation(),
             Key::UP | Key::KP_8 => creation.bind_mut().cycle(-1),
             Key::DOWN | Key::KP_2 => creation.bind_mut().cycle(1),
             Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
@@ -2422,9 +2490,6 @@ impl Game {
             character,
             background,
         });
-        if let Some(panel) = &mut self.making_panel {
-            panel.set_visible(true);
-        }
         self.watch_the_making();
     }
 
@@ -2436,12 +2501,8 @@ impl Game {
         };
         if !making.handle.is_finished() {
             let stage = making.stage.lock().map_or("Setting out", |s| *s);
-            let text = format!(
-                "{} packs by lamplight. Somewhere out on the moor:\n\n{stage}",
-                making.name
-            );
-            if let Some(label) = &mut self.making_label {
-                label.set_text(&text);
+            if let Some(menu) = &mut self.main_menu {
+                menu.bind_mut().trail(&making.name, stage);
             }
             return;
         }
@@ -2459,9 +2520,6 @@ impl Game {
                 making.background,
             )
         });
-        if let Some(panel) = &mut self.making_panel {
-            panel.set_visible(false);
-        }
         self.arrive(world, &making.name, making.background);
     }
 
@@ -2601,20 +2659,17 @@ impl Game {
     pub(crate) fn refresh_ui(&mut self) {
         self.ground_stale = true;
         let p = self.world.player().pos;
-        if self.playing {
-            let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
-            let camp = self.world.at_camp();
-            self.audio.set_bed(match p.level {
-                _ if camp => "amb_camp",
-                0 if night => "amb_surface_night",
-                0 => "amb_surface_day",
-                1 => "amb_crypt",
-                2 => "amb_maze",
-                _ => "amb_deep",
-            });
-        } else {
-            self.audio.set_bed("mus_title");
-        }
+        let place = match p.level {
+            _ if !self.playing => Place::Menu,
+            _ if self.world.death().is_some() => Place::Dead,
+            _ if self.world.at_camp() => Place::Camp,
+            0 => Place::Field,
+            1 => Place::Crypt,
+            2 => Place::Maze,
+            _ => Place::Deep,
+        };
+        let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
+        self.audio.set_place(place, night);
         let burning = self.playing && self.world.carried_light().is_some();
         let feet = self.player_pixel_center();
         self.audio.set_torch(burning, feet);
@@ -2747,7 +2802,12 @@ impl Game {
                         st.work_total
                     )
                 }
-                None => "   RESTING (any key stops)".to_string(),
+                None => match self.world.batch_progress() {
+                    Some((name, done, total)) if task.job == dungeon_core::Job::Make => {
+                        format!("   MAKING: {name}, {done} of {total} turns (any key stops)")
+                    }
+                    _ => "   RESTING (any key stops)".to_string(),
+                },
             };
         }
         if self.world.panicking() > 0 {
@@ -3104,7 +3164,7 @@ impl Game {
             panel.set_visible(false);
         }
         if let Some(mut creation) = self.creation.clone() {
-            creation.bind_mut().start(self.seed);
+            creation.bind_mut().start(self.seed, false);
             creation.set_visible(true);
         }
         self.refresh_ui();
@@ -3239,6 +3299,7 @@ impl Game {
             Key::M if !echo => self.open_map(),
             Key::O if !echo => self.open_orders(),
             Key::Z if !echo => self.open_rites(),
+            Key::B if !echo => self.open_making(),
             Key::K if !echo => {
                 if self
                     .world
@@ -3353,16 +3414,13 @@ impl Game {
                     self.audio.play("ui_open");
                     self.open_camp(trader);
                 }
-                Event::Travelled { to_camp } => {
+                Event::Travelled { .. } => {
                     save_due = true;
                     self.close_camp();
                     let target = self.player_pixel_center();
                     if let Some(camera) = &mut self.camera {
                         camera.set_position(target);
                         camera.reset_smoothing();
-                    }
-                    if to_camp {
-                        self.audio.play("sting_home");
                     }
                 }
                 Event::Paid => self.audio.play("trade_coins"),
@@ -3432,6 +3490,15 @@ impl Game {
                     }
                 }
                 Event::ActorDied(actor) => {
+                    let fallen = self.world.actor(actor);
+                    if matches!(
+                        fallen.kind,
+                        ActorKind::BarrowLord | ActorKind::HandOfTheLich | ActorKind::LichDragon
+                    ) && fallen.pos.level == self.world.player().pos.level
+                        && self.world.death().is_none()
+                    {
+                        self.audio.victory();
+                    }
                     if self.target == Some(actor) {
                         self.target = None;
                     }
@@ -3501,6 +3568,10 @@ impl Game {
         }
         if self.riting {
             self.refresh_rites();
+            return;
+        }
+        if self.crafting {
+            self.refresh_making();
             return;
         }
         let view = self
@@ -3585,6 +3656,57 @@ impl Game {
         }
     }
 
+    /// B: what can be gathered here, used from the pack, and made.
+    fn open_making(&mut self) {
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.crafting = true;
+        self.refresh_making();
+    }
+
+    fn refresh_making(&mut self) {
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .making_rows()
+            .into_iter()
+            .map(|r| camp_ui::Row {
+                label: r.label,
+                price: r.price,
+                note: r.note,
+                live: r.live,
+                pays: false,
+                act: r.act,
+            })
+            .collect();
+        if rows.is_empty() || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let means = if self.world.at_camp() {
+            "At camp a batch takes the evening. Failure wastes what went in.".to_string()
+        } else {
+            "Out here brews and poisons want a flame beside them. Failure wastes what went in."
+                .to_string()
+        };
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut().show(
+                None,
+                "Gathering and making".to_string(),
+                means,
+                String::new(),
+                rows,
+            );
+        }
+    }
+
     /// O: what can be told to the hired hands in earshot.
     fn open_orders(&mut self) {
         if self.world.order_rows().is_empty() {
@@ -3658,6 +3780,7 @@ impl Game {
     fn close_camp(&mut self) {
         self.ordering = false;
         self.riting = false;
+        self.crafting = false;
         if let Some(camp) = &mut self.camp {
             if camp.is_visible() {
                 camp.set_visible(false);

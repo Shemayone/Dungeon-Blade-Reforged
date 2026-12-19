@@ -81,6 +81,12 @@ pub enum Action {
     Study(ItemId),
     /// Send the bound whisperer to look into the next room.
     AskScout,
+    /// Gather an ingredient from what is in reach.
+    Gather(crate::brew::Gather),
+    /// Start a batch of a recipe, or go on with the one half made.
+    Make(crate::brew::RecipeId),
+    /// Drink, swallow or pour out a carried thing.
+    UseItem(ItemId),
 }
 
 /// Costs in hundredths of a turn.
@@ -256,6 +262,9 @@ impl World {
             Action::Rite(rite, choice) => self.perform_rite(rite, choice, events),
             Action::Study(item) => self.study_scroll(item, events),
             Action::AskScout => self.ask_scout(events),
+            Action::Gather(what) => self.gather(what, events),
+            Action::Make(recipe) => self.start_making(recipe, events),
+            Action::UseItem(item) => self.use_item(item, events),
             Action::Parley(approach) => self.player_parley(approach, events),
             Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
@@ -901,6 +910,7 @@ impl World {
             events,
         );
         self.items[id.0 as usize].fuel = kind.burn_turns();
+        self.items[id.0 as usize].bright = false;
         events.push(Event::Message(format!(
             "You empty a flask of oil into the {}.",
             kind.name()
@@ -1132,6 +1142,7 @@ impl World {
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
         self.sorcery_turn(events);
+        self.brew_turn(events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }

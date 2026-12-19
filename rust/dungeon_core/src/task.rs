@@ -40,6 +40,8 @@ pub enum Job {
     BreakProp,
     /// Heave a fallen slab up out of a doorway and wedge it.
     LiftSlab,
+    /// Sit over a batch of something until it is made.
+    Make,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -64,6 +66,7 @@ impl Job {
             Self::Rest => "Rest",
             Self::BreakProp => "Knock out",
             Self::LiftSlab => "Heave up",
+            Self::Make => "Make",
         }
     }
 
@@ -80,6 +83,7 @@ impl Job {
             Self::Rest => "resting",
             Self::BreakProp => "knocking out the prop",
             Self::LiftSlab => "heaving at the slab",
+            Self::Make => "making",
         }
     }
 
@@ -101,7 +105,7 @@ impl Job {
             Self::BreakWall => row(180, Skill::Toil, Difficulty::Standard, 12),
             Self::ClearRubble => row(240, Skill::Toil, Difficulty::Hard, 16),
             Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
-            Self::Rest => row(0, Skill::Stamina, Difficulty::Easy, 0),
+            Self::Rest | Self::Make => row(0, Skill::Stamina, Difficulty::Easy, 0),
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
         }
@@ -318,7 +322,7 @@ impl World {
                 .or_else(pickaxe)
                 .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
-            Job::Rest => Ok(bare(0)),
+            Job::Rest | Job::Make => Ok(bare(0)),
             Job::BreakProp => pickaxe()
                 .or_else(|| with(ItemKind::Crowbar, 0, din::CROWBAR, Sound::CrowbarPry))
                 .or_else(improvised)
@@ -543,7 +547,7 @@ impl World {
     }
 
     /// A creature in view that is after the looter.
-    fn hunter_in_view(&self) -> Option<ActorId> {
+    pub(crate) fn hunter_in_view(&self) -> Option<ActorId> {
         self.actors()
             .find(|(id, a)| {
                 *id != ActorId::PLAYER
@@ -604,6 +608,9 @@ impl World {
                 return cost::FREE;
             }
             return cost::WAIT;
+        }
+        if task.job == Job::Make {
+            return self.make_turn(events);
         }
         let Some(id) = task.target else {
             self.task = None;
@@ -747,7 +754,7 @@ impl World {
                 din::SHOVEL,
                 "Your shovel rings on stone: the lintel. The way in is open.",
             ),
-            Job::Rest | Job::BreakProp => return,
+            Job::Rest | Job::BreakProp | Job::Make => return,
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));

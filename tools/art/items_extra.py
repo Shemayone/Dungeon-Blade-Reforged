@@ -250,7 +250,7 @@ PROBING_POLE = """
 ......121
 ......o2o
 ......wLW
-""" + "......wLW\n" * 66 + """......lml
+""" + "......wLW\n" * 50 + """......lml
 ......lml
 ......wLW
 ......wLW
@@ -261,7 +261,7 @@ PLANK = """
 ................
 ....kkkkkkkk
 ....kWLLWWWk
-""" + ("....kWLWWWWk\n" * 3 + "....kWWLWWWk\n" * 3 + "....kWWWWwWk\n" + "....kWLWWWWk\n" * 2 + "....k2WWWW2k\n") * 7 + """....kWLWWWWk
+""" + ("....kWLWWWWk\n" * 3 + "....kWWLWWWk\n" * 3 + "....kWWWWwWk\n" + "....kWLWWWWk\n" * 2 + "....k2WWWW2k\n") * 4 + """....kWLWWWWk
 ....kkkkkkkk
 """
 
@@ -650,6 +650,155 @@ AMETHYST = _gem({"v": "V", "B": "U", "b": "u"})
 SAPPHIRE = _gem({"v": "v", "B": "B", "b": "b"})
 RUBY = _gem({"v": "p", "B": "R", "b": "r"})
 
+# What brews and poisons are made of, and what comes of them.
+
+BOG_HERBS = """
+................
+................
+....h...h..h
+...hQh.hQhhQh
+...hQhhQQhQQh
+....QhQQhQQh
+....qQQhQQq
+.....qQQQq
+......qQq
+......EFE
+......qQq
+.....q.q.q
+....q..q..q
+"""
+
+SPIDER_GLAND = """
+................
+................
+................
+.......kk
+......kUUk
+.....kUVVUk
+....kUVVhVUk
+....kUVhhVUk
+....kuUVVUUk
+....kuUUUUuk
+.....kuuuuk
+......kkkk
+.......g
+......g
+"""
+
+GRAVE_MOLD = """
+................
+................
+................
+....kkkkkkkk
+...kEFFFFFFEk
+...kEFFggFFEk
+...kEFgHgjFEk
+...kEFgjggFEk
+...kEFFgjFFEk
+...kEEEEEEEEk
+....kkkkkkkk
+"""
+
+SALT = """
+................
+................
+......kkkk
+.....kZJJZk
+......kEEk
+.....kEFFEk
+....kEFFFFEk
+....kEFJJFEk
+....kEFFFFek
+....kEEFFeek
+.....kkkkkk
+"""
+
+WAX = """
+................
+................
+................
+................
+.....kkkkkkk
+....kHHHHHAk
+...kHHHHHAAk
+...kPPPPPPMk
+...kPPPPPMMk
+...kMMMMMMMk
+....kkkkkkk
+"""
+
+SMALL_POT = """
+................
+................
+................
+.....kkkkkk
+.....kKKKKk
+......kTtk
+.....kTTTtk
+....kTsTTTtk
+....kTsTTTtk
+....kTTTTttk
+.....kTTttk
+......kkkk
+"""
+
+BRIGHT_OIL = """
+................
+................
+.......kk
+......kLWk
+......k33k
+.....k3443k
+....kHHHHHHk
+....kHZHHHAk
+....kHHHHAAk
+....kHHAAAAk
+....kAAAAAok
+.....kkkkkk
+"""
+
+WEAK_VENOM = """
+................
+................
+................
+.......kk
+......kmmk
+......k33k
+......k4hk
+......khQk
+......khQk
+......kQqk
+.......kk
+"""
+
+STRONG_VENOM = """
+................
+................
+................
+.......kk
+......kRRk
+......k33k
+......k4Vk
+......kVUk
+......kVUk
+......kUuk
+.......kk
+"""
+
+SLEEP_DUST = """
+................
+................
+................
+......v..v
+.....kkkkk
+......kLk
+.....kbBbk
+....kbBvBbk
+....kbBBBbk
+....kbbBbbk
+.....kkkkk
+"""
+
 EXTRA = {
     "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
     "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
@@ -658,8 +807,8 @@ EXTRA = {
     "medium_shield": (MEDIUM_SHIELD, ("own", MEDIUM_SHIELD_GROUND), (3, 3)),
     "large_shield": (LARGE_SHIELD, ("own", LARGE_SHIELD_GROUND), (4, 3)),
     "grapnel": (GRAPNEL, ("same",), (1, 2)),
-    "probing_pole": (PROBING_POLE, ("diag", 7, 28), (1, 5)),
-    "plank": (PLANK, ("diag", 8, 24), (1, 5)),
+    "probing_pole": (PROBING_POLE, ("diag", 7, 28), (1, 4)),
+    "plank": (PLANK, ("diag", 8, 24), (1, 3)),
     "block_and_tackle": (BLOCK_AND_TACKLE, ("same",), (2, 2)),
     "hand_mirror": (HAND_MIRROR, ("same",)),
     "flint_and_steel": (FLINT_AND_STEEL, ("same",)),
@@ -679,4 +828,14 @@ EXTRA = {
     "amethyst": (AMETHYST, ("same",)),
     "sapphire": (SAPPHIRE, ("same",)),
     "ruby": (RUBY, ("same",)),
+    "bog_herbs": (BOG_HERBS, ("same",)),
+    "spider_gland": (SPIDER_GLAND, ("same",)),
+    "grave_mold": (GRAVE_MOLD, ("same",)),
+    "salt": (SALT, ("same",)),
+    "wax": (WAX, ("same",)),
+    "small_pot": (SMALL_POT, ("same",)),
+    "bright_oil": (BRIGHT_OIL, ("same",)),
+    "weak_venom": (WEAK_VENOM, ("same",)),
+    "strong_venom": (STRONG_VENOM, ("same",)),
+    "sleep_dust": (SLEEP_DUST, ("same",)),
 }

@@ -1,8 +1,8 @@
 # Art manifest
 
 Every sprite here is original. The `spr_*` and `UI_*` files at the top level
-are Petr's sprites from the GameMaker project. Everything in the
-subfolders is generated from text and code in `tools/art/`; rebuild it with
+are Petr's sprites from the GameMaker project. The subfolders are built
+from the sources in `tools/art/`. Run
 
 ```sh
 python3 tools/art/build.py
@@ -11,6 +11,14 @@ python3 tools/art/build.py
 The build is deterministic, so a rebuild that changes nothing leaves git
 clean. All strips are laid out left to right, one frame after another,
 like the GameMaker exports. Use nearest filtering (the project default).
+
+The vault, moor and title lettering in `../front/` were made with OpenAI
+image generation and reduced to a limited colour palette for the opening screens.
+The 1280×720 layout shows the vault and lettering at 3× and the moor at
+2×. The interface uses [Jacquard 24](https://github.com/google/fonts/tree/main/ofl/jacquard24)
+for headings and [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jersey10)
+for smaller text. Both are distributed under the SIL Open Font License
+([Jacquard](../front/Jacquard24-OFL.txt), [Jersey](../front/Jersey10-OFL.txt)).
 
 ## Conventions
 
@@ -60,11 +68,14 @@ brackets):
 
 From the design document's Items and economy tab: long_spear (1x5),
 great_sword (2x4), long_bow (1x4), sling (1x2), medium_shield (3x3),
-large_shield (4x3), grapnel (1x2), probing_pole (1x5), plank (1x5),
+large_shield (4x3), grapnel (1x2), probing_pole (1x4), plank (1x3),
 block_and_tackle (2x2), hand_mirror, flint_and_steel, caged_finch (1x2),
 candle, bedroll (2x2), flask_of_spirits, smoke_pot, ghost_salt,
 vellum_and_ink, burial_cloth (2x2), incense_block, carved_panel (2x4), and
 the gems jet, garnet, pearl, amethyst, sapphire, ruby.
+
+For brewing (`data/recipes.ron`): bog_herbs, spider_gland, grave_mold,
+salt, wax, small_pot, bright_oil, weak_venom, strong_venom, sleep_dust.
 
 Items without a size in brackets are 1x1.
 
@@ -96,8 +107,8 @@ way as items ("bone-walker" -> `bone_walker`, "rat pack" -> `rat_pack`):
 
 Roster from the barrow generation doc: rat_pack, grave_beetle,
 bone_walker, shambler, whisperer, scavenger, ghoul, bog_dead, crypt_spider,
-grave_mold, niche_lurker, rival_looter (one member of a looter gang; the
-player's own `looter` kind keeps the `spr_pc_*` sprites), wight,
+grave_mold, niche_lurker, rival_looter (one member of a looter gang,
+distinct from the player's own sprites in `player/`), wight,
 mourning_shade, stone_warden, masked_dead, tomb_cultist, urn_swarm,
 barrow_lord, wraith, bone_heap, blood_bound, hand_of_the_lich,
 lich_dragon (64x64).
@@ -196,19 +207,24 @@ scorch, cracks.
 
 One set per starting background in `data/backgrounds.ron`, slug = the
 background id in lower case: thief, ranger, warrior, knight, barbarian,
-mage, sorcerer, gravedigger. Each figure wears and holds its starting kit.
+mage, sorcerer, gravedigger. The blank slate uses `wanderer`.
 
 | File | Frames |
 | --- | --- |
-| `player/<slug>_d.png` | 6 idle frames, 32x32, facing right: the layout of `spr_pc_sorcer_d` |
-| `player/<slug>_a.png` | the same 6 frames mirrored, facing left: the layout of `spr_pc_sorcer_a` |
-| `player/<slug>_act.png` | 2 frames, 32x32, facing right (mirror for left): 0 strike, 1 dead |
-| `player/<slug>_portrait.png` | 80x80 card for the character creation screen: stone frame, head and shoulders at 3x |
+| `player/<slug>_d.png` | 6 idle frames, 64×64 each, facing right |
+| `player/<slug>_a.png` | the same 6 frames mirrored individually, facing left |
+| `player/<slug>_act.png` | 2 frames, 64×64 each, strike then fallen, facing right |
+| `player/<slug>_portrait.png` | 48×48 pixel portrait for the character creation screen |
 
-Idle frames 2 and 3 breathe in; the mage's lamp flame and the sorcerer's
-glow flicker on frames 1, 3 and 5. The player lookup can take
-`player/<slug>_d` and `player/<slug>_a` in place of the `spr_pc_sorcer_*`
-names with the same `frame % 6`.
+The preview plays the same idle strip as the world. The figure breathes
+in on frames 2 and 3. The mage's and sorcerer's flames flicker on odd
+frames. Each portrait is assembled pixel by pixel from a face, hair,
+headgear and clothing. Rebuild the 27 strips and nine portraits with
+
+```sh
+ONLY=players python3 tools/art/build.py --extra
+ONLY=portraits python3 tools/art/build.py --extra
+```
 
 ## Petr's barrow chambers: `chambers/`
 
@@ -244,6 +260,11 @@ The sheets hold no coffin art; coffins and sarcophagi stay those in
 `structures/`.
 
 ## Interface: `ui/`
+
+`ui/dialog.png` is a nine-patch with fixed 24-pixel corners and tiled
+rails. The menus, map, inventory and dialogue windows all use the same
+frame from [retro.tres](../front/retro.tres). The main menu's sword
+cursor is `ui/pointer.png`. Both come from `tools/art/ui_art.py`.
 
 `ui/slots.png`: equipment slot frames in the `EquipSlot` order with every
 label, in the original frame and lettering: 0 blank, 1 main hand, 2 head,

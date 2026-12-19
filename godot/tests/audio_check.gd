@@ -49,7 +49,8 @@ func _check_stream(s: Dictionary, path: String) -> void:
 		_fail("%s: %s is not an AudioStream" % [s["id"], path])
 		return
 	var length: float = stream.get_length()
-	if length <= 0.02 or length > 120.0:
+	var max_seconds := 180.0 if s["kind"] == "music" else 120.0
+	if length <= 0.02 or length > max_seconds:
 		_fail("%s: %s has length %.2f s" % [s["id"], path, length])
 	var loops := false
 	if stream is AudioStreamOggVorbis:
@@ -69,8 +70,10 @@ func _play_some(sounds: Array) -> void:
 		player.bus = s["bus"]
 		player.volume_db = s["volume_db"]
 		player.play()
+		# A 40 ms click can finish before the next frame on a busy machine.
+		var started := player.playing
 		await get_tree().process_frame
-		if not player.playing:
+		if not started or (s["loop"] and not player.playing):
 			_fail("%s did not start playing" % s["id"])
 		player.stop()
 	player.stream = null

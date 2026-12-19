@@ -14,6 +14,7 @@ pub mod actor;
 pub mod ai;
 pub mod background;
 pub mod band;
+pub mod brew;
 pub mod camp;
 pub mod carry;
 pub mod check;
