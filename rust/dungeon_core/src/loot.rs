@@ -193,6 +193,46 @@ impl Good {
     pub fn roll(rng: &mut Rng) -> Good {
         crate::data::pick(rng, &crate::data::data().loot.goods)
     }
+
+    /// The name a district theme's `loot_bias` knows it by.
+    pub fn bias_name(self) -> &'static str {
+        match self {
+            Self::Coins => "coins",
+            Self::Pottery => "pottery",
+            Self::Vessel => "drinking_vessels",
+            Self::Jewellery => "jewellery",
+            Self::Gems => "gems",
+            Self::Weapon => "weapons",
+            Self::Armour => "armour",
+            Self::Supplies => "tools",
+            Self::Figurine => "figurines",
+            Self::Mask => "burial_mask",
+            Self::OrganJar => "organ_jars",
+            Self::Writing => "scrolls",
+            Self::Sorcerous => "sorcerous_item",
+        }
+    }
+
+    /// The d100 table as a district has it: each type's share times the
+    /// percent its theme gives it, a hundred where it gives none.
+    pub fn roll_in(rng: &mut Rng, bias: &[(String, u32)]) -> Good {
+        if bias.is_empty() {
+            return Self::roll(rng);
+        }
+        let table: Vec<(Good, u32)> = crate::data::data()
+            .loot
+            .goods
+            .iter()
+            .map(|(good, share)| {
+                let percent = bias
+                    .iter()
+                    .find(|(name, _)| name == good.bias_name())
+                    .map_or(100, |(_, p)| *p);
+                (*good, share * percent)
+            })
+            .collect();
+        crate::data::pick(rng, &table)
+    }
 }
 
 /// One thing to be put somewhere: an item before it exists.
@@ -520,6 +560,12 @@ pub fn notable(rng: &mut Rng, burial: Burial) -> Find {
 
 /// Everything a burial holds.
 pub fn goods(rng: &mut Rng, burial: Burial) -> Vec<Find> {
+    goods_in(rng, burial, &[])
+}
+
+/// As [`goods`], in a district whose theme leans the table of types:
+/// more figurines among the kin, more weapons among the soldiers.
+pub fn goods_in(rng: &mut Rng, burial: Burial, bias: &[(String, u32)]) -> Vec<Find> {
     let (lo, hi) = burial.rank.rolls();
     let rolls = rng.range(lo, hi);
     let (low, high) = burial.rank.value();
@@ -535,7 +581,7 @@ pub fn goods(rng: &mut Rng, burial: Burial) -> Vec<Find> {
                 }
             }
             (Rank::Priest, 0) => Good::Writing,
-            _ => Good::roll(rng),
+            _ => Good::roll_in(rng, bias),
         };
         out.extend(good(rng, kind, budget, burial));
     }
@@ -583,6 +629,15 @@ pub fn scraps(rng: &mut Rng) -> Vec<Find> {
 }
 
 impl World {
+    /// What a burial holds, rolled where it lies: a district of the maze
+    /// leans the table of types the way its theme does.
+    pub(crate) fn grave_goods(&mut self, burial: Burial, at: crate::GridPos) -> Vec<Find> {
+        let bias: &'static [(String, u32)] = self
+            .district_at(at)
+            .map_or(&[], |d| d.theme().loot_bias.as_slice());
+        goods_in(&mut self.play_rng, burial, bias)
+    }
+
     /// Makes a find real, at a place. `None` if it does not fit there.
     pub fn put(&mut self, find: Find, location: ItemLocation) -> Option<ItemId> {
         let id =
@@ -659,7 +714,7 @@ impl World {
         };
         match lying {
             Lying::Quiet => {
-                let finds = goods(&mut self.play_rng, burial);
+                let finds = self.grave_goods(burial, at);
                 if finds.is_empty() {
                     say(events, "Bones, and nothing sent with them.");
                 } else {
@@ -668,7 +723,7 @@ impl World {
                 self.stock(id, finds);
             }
             Lying::Restless => {
-                let finds = goods(&mut self.play_rng, burial);
+                let finds = self.grave_goods(burial, at);
                 self.stock(id, finds);
                 self.add_dread(crate::dread::RESTLESS_TOMB, events);
                 let free = crate::geom::Dir8::ALL
@@ -697,12 +752,12 @@ impl World {
             Lying::TrappedLid => {
                 // Nobody sets a bow to guard bare bones: such a coffin
                 // always holds something.
-                let mut finds = goods(&mut self.play_rng, burial);
+                let mut finds = self.grave_goods(burial, at);
                 for _ in 0..8 {
                     if !finds.is_empty() {
                         break;
                     }
-                    finds = goods(&mut self.play_rng, burial);
+                    finds = self.grave_goods(burial, at);
                 }
                 if finds.is_empty() {
                     finds.push(notable(&mut self.play_rng, burial));
@@ -716,7 +771,7 @@ impl World {
                 self.stock(id, finds);
             }
             Lying::FalseBottom => {
-                let finds = goods(&mut self.play_rng, burial);
+                let finds = self.grave_goods(burial, at);
                 let bare = finds.is_empty();
                 self.stock(id, finds);
                 // The second layer is a rank richer, and waits for a
@@ -794,7 +849,8 @@ impl World {
                     continue;
                 }
                 self.structures[i].cache = None;
-                let finds = goods(&mut self.play_rng, cache);
+                let at = self.structures[i].pos;
+                let finds = self.grave_goods(cache, at);
                 self.stock(id, finds);
                 events.push(Event::Message(
                     "The floor of the coffin is a slab laid on ledges. Under it is a second layer, and it is the richer one."
@@ -986,6 +1042,37 @@ mod tests {
         // A gold cup leaves fifty, which is a silver ring or a jar more
         // often than not.
         assert!(more > one, "{more} against {one}");
+    }
+
+    #[test]
+    fn a_district_leans_the_table_the_way_its_theme_does() {
+        let weapons = |bias: &[(String, u32)]| {
+            let mut rng = Rng::new(31);
+            (0..2_000)
+                .filter(|_| Good::roll_in(&mut rng, bias) == Good::Weapon)
+                .count()
+        };
+        let plain = weapons(&[]);
+        let soldiers = weapons(&[("weapons".to_string(), 300)]);
+        let kin = weapons(&[("weapons".to_string(), 50)]);
+        assert!(
+            soldiers > plain * 2 && kin * 3 < plain * 2,
+            "{kin} {plain} {soldiers}"
+        );
+        // Every type has a name the theme files use, and no two share one.
+        let names: std::collections::HashSet<&str> = crate::data::data()
+            .loot
+            .goods
+            .iter()
+            .map(|(good, _)| good.bias_name())
+            .collect();
+        assert_eq!(names.len(), crate::data::data().loot.goods.len());
+        // Every theme's bias names a type there is.
+        for theme in &crate::stamp::content().themes {
+            for (name, _) in &theme.loot_bias {
+                assert!(names.contains(name.as_str()), "{}: {name}", theme.id);
+            }
+        }
     }
 
     #[test]

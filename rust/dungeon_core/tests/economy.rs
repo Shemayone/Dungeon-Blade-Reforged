@@ -14,7 +14,9 @@ use dungeon_core::field::{generate, FieldParams};
 use dungeon_core::loot::{goods, Burial, Find, Rank, TombState};
 use dungeon_core::maze::MAZE;
 use dungeon_core::rng::Rng;
-use dungeon_core::{ActorKind, Condition, ItemKind, Make, Material, MoundState, Quality, World};
+use dungeon_core::{
+    ActorKind, Background, Condition, ItemKind, Make, Material, MoundState, Quality, World,
+};
 
 /// The level the crypts under the mounds are cut on.
 const CRYPTS: usize = 1;
@@ -244,17 +246,41 @@ fn worth(pieces: &[LootPiece]) -> u32 {
 
 /// What a looter with a starting pack brings out of what lies under a
 /// few mounds: the dearest cells first, until the pack is full.
-fn haul(mut pieces: Vec<LootPiece>) -> u32 {
-    pieces.sort_by(|a, b| (b.paid * a.cells).cmp(&(a.paid * b.cells)));
-    let mut cells = PACK_CELLS;
-    let mut tenths = 0;
-    for p in pieces {
-        if p.cells <= cells {
-            cells -= p.cells;
-            tenths += p.paid;
+fn haul(pieces: Vec<LootPiece>) -> u32 {
+    haul_under(pieces, u32::MAX)
+}
+
+/// The same, by a looter who can carry only `spare` tenths of a stone
+/// more without being burdened: the dearest cells first or the dearest
+/// stones first, whichever brings more home.
+fn haul_under(mut pieces: Vec<LootPiece>, spare: u32) -> u32 {
+    let mut best = 0;
+    for by_stone in [false, true] {
+        if by_stone {
+            pieces.sort_by(|a, b| (b.paid * (a.weight + 1)).cmp(&(a.paid * (b.weight + 1))));
+        } else {
+            pieces.sort_by(|a, b| (b.paid * a.cells).cmp(&(a.paid * b.cells)));
         }
+        let (mut cells, mut left, mut tenths) = (PACK_CELLS, spare, 0);
+        for p in &pieces {
+            if p.cells <= cells && p.weight <= left {
+                cells -= p.cells;
+                left -= p.weight;
+                tenths += p.paid;
+            }
+        }
+        best = best.max(tenths / 10);
     }
-    tenths / 10
+    best
+}
+
+/// What a new looter of a background can still carry unburdened, in
+/// tenths of a stone, once they have what a first dig needs: the kit
+/// they came with, a pickaxe and a third torch.
+fn spare_of(background: Background) -> u32 {
+    let w = World::new_practice(1, "Digger", background.character(), Some(background));
+    let tools = ItemKind::Pickaxe.weight() + ItemKind::Torch.weight();
+    w.carry_limit().saturating_sub(w.carried_weight() + tools)
 }
 
 #[test]
@@ -266,6 +292,10 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
     let mut barrows = Vec::new();
     let mut first = Vec::new();
     let mut hauls = Vec::new();
+    // Three who dig: the fighter, the sneak and the one in mail.
+    let diggers = [Background::Warrior, Background::Thief, Background::Knight];
+    let spare = diggers.map(spare_of);
+    let mut carried: [Vec<u32>; 3] = Default::default();
     for seed in 2000..2000 + seeds() {
         let w = field(seed, "near");
         let found = mounds(&w);
@@ -287,7 +317,11 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
             .map(|(_, _, under)| under)
             .collect();
         for pair in small.as_chunks::<2>().0 {
-            hauls.push(haul(pair.iter().flat_map(|p| p.iter().copied()).collect()));
+            let lying: Vec<LootPiece> = pair.iter().flat_map(|p| p.iter().copied()).collect();
+            for (n, spare) in spare.iter().enumerate() {
+                carried[n].push(haul_under(lying.clone(), *spare));
+            }
+            hauls.push(haul(lying));
         }
     }
     let (cairns, barrows, hauls) = (median(cairns), median(barrows), median(hauls));
@@ -304,6 +338,29 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
         (HAUL.0..=HAUL.1).contains(&hauls),
         "the median tier 1 haul is {hauls}, outside {HAUL:?}"
     );
+
+    // The pack caps the haul, not the looter's back: a fighter and a
+    // thief, with the tools of a first dig, walk home unburdened with
+    // three quarters and more of what the pack would hold. The one in
+    // mail brings less: that is the knight's trade.
+    let carried = carried.map(median);
+    for (n, digger) in diggers.iter().enumerate() {
+        eprintln!(
+            "a {} has {} to spare and walks home with {}",
+            digger.name(),
+            dungeon_core::stones(spare[n]),
+            carried[n]
+        );
+    }
+    for n in 0..2 {
+        assert!(
+            carried[n] * 4 >= hauls * 3,
+            "a {} carries home {} of the {hauls} the pack holds",
+            diggers[n].name(),
+            carried[n]
+        );
+    }
+    assert!(carried[2] < carried[0], "mail costs nothing in loot");
 
     // Half of what is left after the expedition's costs, at the
     // alehouse: half a point to two, so that the first tier is seven

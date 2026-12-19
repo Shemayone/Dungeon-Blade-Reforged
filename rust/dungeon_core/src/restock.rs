@@ -39,6 +39,11 @@ pub const GANGS: (u32, u32) = (2, 4);
 /// Chance in a hundred, each restock, that a gang of three or more
 /// tries the maze, and that it does not come back.
 const GOES_UNDER: u32 = 12;
+/// Chance in a hundred, each restock, that a gang opens a mound. With
+/// two to four gangs that is about one mound for each expedition of the
+/// looter's, who opens two: the field lasts a campaign, and the gangs
+/// have a third of it.
+pub const DIGS: u32 = 35;
 const DIES_UNDER: u32 = 50;
 
 /// A chamber as it was cut, kept so that it can change behind the
@@ -971,7 +976,12 @@ impl World {
 
     /// The other gangs' own expedition, while the looter was out on
     /// theirs. Returns how many mounds were opened.
-    pub(crate) fn rivals_turn(&mut self, events: &mut Vec<Event>) -> u32 {
+    ///
+    /// `worked` are the mounds the looter was under this time. No gang
+    /// goes into a dig whose digger is still about: what was left there
+    /// is safe for one walk to camp and back, and after that it is
+    /// anyone's.
+    pub(crate) fn rivals_turn(&mut self, worked: &[usize], events: &mut Vec<Event>) -> u32 {
         if self.mounds.is_empty() {
             return 0;
         }
@@ -1024,8 +1034,15 @@ impl World {
                 }
                 continue;
             }
-            let wanted = self.play_rng.range(1, 3) as usize;
-            let targets: Vec<usize> = self.rival_targets(r).into_iter().take(wanted).collect();
+            if !self.play_rng.percent(DIGS) {
+                continue;
+            }
+            let targets: Vec<usize> = self
+                .rival_targets(r)
+                .into_iter()
+                .filter(|m| !worked.contains(m))
+                .take(1)
+                .collect();
             let Some(&shown) = targets.first() else {
                 continue;
             };
@@ -1070,6 +1087,16 @@ impl World {
     pub(crate) fn restock(&mut self, events: &mut Vec<Event>) -> Tally {
         let mut tally = Tally::default();
         self.restocks += 1;
+        // Where the looter has been digging, before the rooms forget.
+        let worked: Vec<usize> = (0..self.mounds.len())
+            .filter(|m| {
+                let zone = self.zone_at(self.mounds[*m].0);
+                zone != 0
+                    && self.rooms.iter().any(|room| {
+                        room.entered && room.level as usize == CRYPTS && room.zone == zone
+                    })
+            })
+            .collect();
         for n in 0..self.rooms.len() {
             if !self.rooms[n].entered {
                 continue;
@@ -1092,7 +1119,7 @@ impl World {
         }
         tally.risen = self.dead_spread(events);
         tally.risen += self.hands_restock(events);
-        tally.mounds_robbed = self.rivals_turn(events);
+        tally.mounds_robbed = self.rivals_turn(&worked, events);
         tally
     }
 
@@ -1524,11 +1551,30 @@ mod tests {
         };
         let before = plundered(&w);
         let mut events = Vec::new();
-        let tally = w.restock(&mut events);
+        let mut robbed = w.restock(&mut events).mounds_robbed;
         let gangs = w.rivals().len() as u32;
         assert!((GANGS.0..=GANGS.1).contains(&gangs));
-        assert!(tally.mounds_robbed >= 1 && tally.mounds_robbed <= gangs * 3);
-        assert_eq!(plundered(&w), before + tally.mounds_robbed as usize);
+        // No gang opens more than one mound while the looter is away,
+        // and not every gang digs every time: about one mound for each
+        // of the looter's expeditions.
+        assert!(robbed <= gangs);
+        let mut trips = 1;
+        while trips < 20 {
+            let tally = w.restock(&mut events);
+            let live = w.rivals().iter().filter(|r| !r.lost).count() as u32;
+            assert!(
+                tally.mounds_robbed <= live.max(GANGS.1),
+                "{}",
+                tally.mounds_robbed
+            );
+            robbed += tally.mounds_robbed;
+            trips += 1;
+        }
+        assert!(
+            (8..=35).contains(&robbed),
+            "{robbed} mounds in {trips} trips"
+        );
+        assert_eq!(plundered(&w), before + robbed as usize);
         let said = messages(&events);
         assert!(w.rivals().iter().any(|r| said.contains(&r.name)), "{said}");
         // The journal has it, and it is so.
@@ -1548,6 +1594,30 @@ mod tests {
         }
         assert!(enough >= 8, "{enough}");
         assert!(w.rivals().iter().all(|r| r.lost || r.members >= 2));
+    }
+
+    #[test]
+    fn no_gang_goes_into_a_dig_whose_digger_is_still_about() {
+        let mut w = field();
+        let r = w.new_rival().unwrap();
+        // The mound the gang would go for first: the looter is under it.
+        let target = w.rival_targets(r)[0];
+        let zone = w.zone_at(w.mounds()[target].0);
+        let room = (0..w.rooms.len())
+            .find(|n| w.rooms[*n].level as usize == CRYPTS && w.rooms[*n].zone == zone)
+            .expect("a crypt under the mound");
+        for _ in 0..30 {
+            w.rooms[room].entered = true;
+            w.restock(&mut Vec::new());
+            assert_ne!(w.mounds()[target].1, MoundState::Plundered);
+        }
+        // Left alone, it goes the way of the rest.
+        let mut trips = 0;
+        while w.mounds()[target].1 != MoundState::Plundered && trips < 60 {
+            w.restock(&mut Vec::new());
+            trips += 1;
+        }
+        assert_eq!(w.mounds()[target].1, MoundState::Plundered, "{trips}");
     }
 
     #[test]

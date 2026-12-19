@@ -2398,7 +2398,7 @@ impl Game {
             self.log(&format!(
                 "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
             ));
-            self.log("Walk into someone to deal with them. The trail to the barrows begins at the signpost by the south gate.");
+            self.log("Walk into someone to deal with them. The trail to the barrows begins at the signpost on the south side of camp.");
         }
         self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
         self.refresh_ui();

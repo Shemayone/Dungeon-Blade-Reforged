@@ -52,9 +52,9 @@
     ],
     camp: (
         robbed: [
-            "Word at the fire: {gang} opened {n} while you were away, beginning with {mound}. The fence has had the pick of it.",
-            "{gang} came in ahead of you with full packs. They were into {n}, {mound} first, and the fence's prices show it.",
-            "The talk is all of {gang}: {n} opened and stripped, starting with {mound}.",
+            "Word at the fire: {gang} opened {mound} while you were away. The fence has had the pick of it.",
+            "{gang} came in ahead of you with full packs. They were into {mound}, and the fence's prices show it.",
+            "The talk is all of {gang}: {mound} opened and stripped.",
         ],
         lost_one: [
             "{gang} came back one fewer than they went out. Nobody asks.",

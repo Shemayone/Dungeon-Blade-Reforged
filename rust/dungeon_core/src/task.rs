@@ -1457,7 +1457,7 @@ mod tests {
         assert_eq!(w.player().pos, GridPos::new(0, 30, 31));
         // A full pack makes the climb twice the work.
         while !w.is_loaded() {
-            give(&mut w, ItemKind::Shovel);
+            give(&mut w, ItemKind::Amphora);
         }
         let (before, stamina) = (w.turn(), w.player().stamina);
         w.perform(Action::Interact(target, Interaction::Climb));

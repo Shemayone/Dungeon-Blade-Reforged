@@ -85,7 +85,14 @@ impl World {
         let leader = *members.first()?;
         let home = self.actor(leader).pos;
         let t = &text().bands;
-        let given = pick(&mut self.rng, &text().living_given);
+        // Two cells under one field do not both follow a Mags.
+        let mut given = pick(&mut self.rng, &text().living_given);
+        for _ in 0..6 {
+            if !self.gangs().iter().any(|g| g.leader_name.contains(&given)) {
+                break;
+            }
+            given = pick(&mut self.rng, &text().living_given);
+        }
         let (name, leader_name) = match band {
             Band::Cult => (
                 pick(&mut self.rng, &t.cult.cells),
