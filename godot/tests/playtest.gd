@@ -62,6 +62,10 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	# `--practice`: the trail leads to the small hand-made field, where a
+	# locked chest, an altar and a dead looter with a key are a short walk.
+	if OS.get_cmdline_user_args().has("--practice"):
+		game.use_practice_field()
 	await get_tree().process_frame
 	var text := FileAccess.get_file_as_string(script_path)
 	var number := 0
