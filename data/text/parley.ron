@@ -1,0 +1,123 @@
+// What looter gangs say when met under the earth.
+//
+// A gang has a mood, rolled when it first sees the looter. `open` is the
+// leader's first line by mood. The rest are answers to what the looter
+// tries: talk, pay, haggle, threaten, help, ask for news, walk away.
+//
+// {gang} is the gang's name, {leader} its leader, {demand} a sum in
+// silver, {dir} a direction such as "to the east", {what} a creature
+// with its article. See the README for the full slot list.
+(
+    open: (
+        wary: [
+            "Steel comes out all along the passage. \"That is close enough,\" says {leader}. \"Whose are you, and what have you taken?\"",
+            "\"Stand in your own light,\" says {leader}, \"where {gang} can see your hands.\"",
+            "A lantern is lifted. Behind it, {leader} looks you over the way a fence looks at a cracked cup. \"Well?\"",
+        ],
+        greedy: [
+            "\"This ground is worked,\" says {leader}, \"and {gang} work it. {demand} silver, and you may walk on with the rest.\"",
+            "{leader} counts you, counts their own, and smiles. \"Call it a toll. {demand} silver.\"",
+            "\"Everyone pays somebody,\" says {leader}. \"Down here it is us. {demand}.\"",
+        ],
+        friendly: [
+            "\"Living company!\" says {leader}, and the blades go down. \"Sit a moment. The dead will keep.\"",
+            "{leader} raises an open hand. \"Room enough under this hill for honest thieves. What have you seen?\"",
+        ],
+        hostile: [
+            "A whistle in the dark, short and flat, and then they are coming.",
+            "\"That one,\" says a voice beyond your light. \"Pack and all.\"",
+        ],
+        desperate: [
+            "\"Hold, hold, for pity,\" says {leader}, hands wide and empty. \"{hurt} is bleeding out on the stones and none of us can stop it.\"",
+            "{leader} does not even draw. \"Can you bind a wound? {hurt} will not see the top of the stair otherwise.\"",
+        ],
+    ),
+    calmed: [
+        "{leader} listens, and at the end of it nods. \"Go your way. Keep off what we have opened.\"",
+        "Something in the telling suits them. The blades go back into their loops, one at a time.",
+    ],
+    soured: [
+        "{leader} has heard smoother. \"Words are cheap down here. {demand} silver is not. Pay it.\"",
+        "It does not take. \"Talk like that costs,\" says {leader}. \"{demand} silver.\"",
+    ],
+    paid: [
+        "The coin is counted twice by two of them. \"Paid is paid,\" says {leader}. \"Nobody of mine will touch you.\"",
+        "{leader} weighs the purse in one hand and steps out of the way.",
+    ],
+    cannot_pay: [
+        "\"With what?\" says {leader}, not unkindly, looking at your purse.",
+    ],
+    haggled: [
+        "You talk it down, and {leader} lets you, as if it had been meant all along. \"{demand}, then.\"",
+        "\"You should have been a fence,\" says {leader}. \"{demand}. Not a bit less.\"",
+    ],
+    haggle_failed: [
+        "{leader} does not move by so much as a copper. \"{demand}. I can say it slower.\"",
+    ],
+    refused: [
+        "\"Then we will have it off your body,\" says {leader}, and nobody is smiling now.",
+        "{leader} sighs like somebody set to a long task. \"Take it all, then.\"",
+    ],
+    threatened_off: [
+        "They look at you, and at each other, and at the dark behind you, and they go. {leader} is last, walking backward.",
+        "\"Not worth the blood,\" says {leader} at last, and {gang} draw off the way they came.",
+    ],
+    threat_failed: [
+        "{leader} laughs, and that is all the answer there is before the steel.",
+        "\"Big words for one lamp,\" says {leader}. \"Take them.\"",
+    ],
+    betrayed: [
+        "\"Oath-breaker!\" The word goes down the passage ahead of you, and it will go up to the camp as well.",
+    ],
+    struck: [
+        "\"So that is how it is,\" says {leader}, and they come on together.",
+    ],
+    helped: [
+        "The bleeding stops under your hands. {leader} grips your arm and cannot find a word, and then finds one: \"{gang} do not forget.\"",
+        "{hurt} will walk. {leader} presses something into your palm and closes your fingers over it. \"Any of us. Anywhere. Ask.\"",
+    ],
+    help_failed: [
+        "You do what you know, and it is not enough to mend it, only to slow it. {leader} nods all the same. \"You tried. That is more than most.\"",
+    ],
+    no_help: [
+        "{leader} watches you decide, and says nothing, and that is worse than a curse.",
+    ],
+    news_goal: [
+        "\"We are for a tomb {dir},\" says {leader}. \"Still shut, by all we hear. Find your own.\"",
+        "\"There is a lid {dir} that nobody has lifted. It is ours. I tell you so that you need not be told twice.\"",
+    ],
+    news_done: [
+        "\"Nothing left to tell. We are going up with what we have.\"",
+    ],
+    news_danger: [
+        "\"Mind yourself {dir}. We heard {what} and came round the long way.\"",
+        "\"{what}, {dir}. One of mine saw it and has not said a word since.\"",
+    ],
+    news_quiet: [
+        "\"Quiet enough hereabouts. That is when I start counting heads.\"",
+    ],
+    farewell: [
+        "\"Walk soft,\" says {leader}.",
+        "{leader} touches two fingers to a temple and turns back to the work.",
+    ],
+    walked_off: [
+        "You turn your back on them. \"Nobody walks away from a toll,\" says {leader}, quite calmly.",
+    ],
+    routed: [
+        "{gang} have had enough. They go back the way they came in good order, the hurt between the whole, and one of them looks back long enough to know your face again.",
+        "\"Out! Out, and carry {hurt}!\" They break off and go, and they do not go in a rabble.",
+    ],
+    leader_falls: [
+        "{leader} is down. The others look at the body and then at you.",
+    ],
+    at_work: [
+        "Iron on stone {dir}: somebody living is working at a tomb.",
+        "Voices and the scrape of a lid {dir}. The dead do not talk over their work.",
+    ],
+    work_done: [
+        "A shout {dir}, cut short, and the ring of a lid going over. Somebody has got into something.",
+    ],
+    gone: [
+        "The lights of {gang} go up out of the place and are gone.",
+    ],
+)

@@ -22,6 +22,7 @@ pub mod data;
 pub mod dread;
 pub mod entity;
 pub mod explore;
+pub mod faction;
 pub mod field;
 pub mod fight;
 pub mod fov;
@@ -67,6 +68,7 @@ pub use entity::{
     Condition, Dressing, EquipSlot, GemKind, Item, ItemCategory, ItemId, ItemKind, ItemLocation,
     Make, Material, OpenState, Quality, Scenery, Structure, StructureId, StructureKind, Stuck,
 };
+pub use faction::{Approach, Gang, Mood, ParleyOffer, ParleyView, Standing};
 pub use field::{FieldParams, MoundInfo};
 pub use fight::{Blow, DeathReport};
 pub use gen::MoundState;

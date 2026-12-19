@@ -8,6 +8,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `lore.ron` | 28 lore fragments across the three acts, tomb inscriptions, clues for the "name of the dead" puzzle, sealed testament results by band, and the four endings |
 | `rumours.ron` | Fact rumours by fact kind (filled with true or false values from the field), idle talk, and story rumours by act |
 | `whispers.ron` | What whisperers say: attaching, hints by fact kind, their own name, the player's past deaths, stolen goods, murmurs, high-dread lines, leaving, and false sounds |
+| `parley.ron` | What looter gangs say: the leader's opening by mood, and the answers to talk, payment, haggling, refusal, threats, help and questions. Slots `{gang}`, `{leader}`, `{hurt}`, `{demand}`, `{dir}`, `{what}` |
 | `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
 | `creatures.ron` | The 24 creatures of the roster plus the barrow rat: examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |

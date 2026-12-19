@@ -699,7 +699,7 @@ impl INode2D for Game {
                     key.is_echo(),
                     key.is_shift_pressed(),
                 );
-            } else if key.is_pressed() && self.dealing().is_some() {
+            } else if key.is_pressed() && (self.dealing().is_some() || self.parleying()) {
                 self.camp_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() {
                 self.on_key(key.get_keycode(), key.is_echo(), key.is_shift_pressed());
@@ -1096,6 +1096,125 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// The gangs, for the test scripts. A mood ("wary", "greedy",
+    /// "friendly", "hostile", "desperate") sets a gang of four down
+    /// six tiles off in that mood; anything else only asks. Gives how
+    /// many gangs the field has, and of the one nearest on this level
+    /// its mood, standing, how many stand, how far its leader is from
+    /// the looter and from its tomb, its haul, and the looter's name
+    /// among the gangs and whether the talk is open.
+    #[func]
+    fn gang_line(&mut self, what: GString) -> GString {
+        use dungeon_core::Mood;
+        let what = what.to_string();
+        let mood = match what.as_str() {
+            "wary" => Some(Mood::Wary),
+            "greedy" => Some(Mood::Greedy),
+            "friendly" => Some(Mood::Friendly),
+            "hostile" => Some(Mood::Hostile),
+            "desperate" => Some(Mood::Desperate),
+            _ => None,
+        };
+        let here = self.world.player().pos;
+        if what == "aside" {
+            // Out of the doorway: the looter changes places with the
+            // one of the nearest gang who stands furthest from its tomb.
+            let nearest = self
+                .world
+                .gangs()
+                .iter()
+                .enumerate()
+                .filter(|(g, _)| !self.world.gang_alive(*g).is_empty())
+                .min_by_key(|(_, gang)| self.world.actor(gang.leader).pos.distance(here))
+                .map(|(g, gang)| (g, gang.goal));
+            if let Some((g, Some(tomb))) = nearest {
+                let at = self.world.structure(tomb).pos;
+                let last = self
+                    .world
+                    .gang_alive(g)
+                    .into_iter()
+                    .max_by_key(|m| self.world.actor(*m).pos.distance(at));
+                if let Some(last) = last {
+                    self.world.change_places(last);
+                    self.refresh_ui();
+                }
+            }
+        }
+        let here = self.world.player().pos;
+        if let Some(mood) = mood {
+            let spot = (3..=8)
+                .flat_map(|r: i32| {
+                    (-r..=r)
+                        .flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy)))
+                        .filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r)
+                })
+                .map(|(dx, dy)| here.offset(dx, dy))
+                .find(|p| {
+                    self.world.is_passable(*p)
+                        && self.world.actor_at(*p).is_none()
+                        && self.world.in_plain_view(here, *p)
+                });
+            if let Some(g) = spot.and_then(|at| self.world.spawn_gang(at, 4)) {
+                self.world.set_gang_mood(g, mood);
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        let nearest = self
+            .world
+            .gangs()
+            .iter()
+            .enumerate()
+            .filter(|(g, gang)| {
+                !self.world.gang_alive(*g).is_empty()
+                    && self.world.actor(gang.leader).pos.level == here.level
+            })
+            .min_by_key(|(_, gang)| self.world.actor(gang.leader).pos.distance(here));
+        let line = match nearest {
+            None => format!(
+                "gangs {} none here repute {}",
+                self.world.gangs().len(),
+                self.world.repute()
+            ),
+            Some((g, gang)) => {
+                let lead = self.world.actor(gang.leader).pos;
+                let to_tomb = gang
+                    .goal
+                    .map_or(-1, |t| self.world.structure(t).pos.distance(lead) as i32);
+                format!(
+                    "gangs {} mood {} standing {:?} alive {} away {} tomb {} haul {} repute {} talk {}",
+                    self.world.gangs().len(),
+                    gang.mood.map_or("unknown", |m| m.name()),
+                    gang.standing,
+                    self.world.gang_alive(g).len(),
+                    lead.distance(here),
+                    to_tomb,
+                    gang.haul,
+                    self.world.repute(),
+                    self.parleying()
+                )
+            }
+        };
+        GString::from(line.as_str())
+    }
+
+    /// Says the thing on the gang's list whose label begins with
+    /// `label`, as Enter on that row would. For the test scripts.
+    #[func]
+    fn say_to_gang(&mut self, label: GString) -> bool {
+        if !self.parleying() {
+            return false;
+        }
+        let found = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.bind_mut().choose(&label.to_string()));
+        if found {
+            self.camp_deal_now();
+        }
+        found
+    }
+
     /// The log as it is shown, markup and all, for the test scripts.
     #[func]
     fn log_markup(&self) -> GString {
@@ -1212,7 +1331,7 @@ impl Game {
             return;
         };
         match chosen {
-            Ok(deal) => self.act(Action::Deal(deal)),
+            Ok(action) => self.act(action),
             Err(why) if why.is_empty() => self.log("Not now."),
             Err(why) => self.log(&why),
         }
@@ -2424,6 +2543,11 @@ impl Game {
                         self.audio.play_at("mail_jingle", px, gain);
                     }
                 }
+                Event::Parley => {
+                    self.set_inventory_visible(false);
+                    self.audio.play("ui_open");
+                    self.open_parley();
+                }
                 Event::Whisper(text) => {
                     self.audio.play("whisper");
                     self.log_whisper(&text);
@@ -2477,10 +2601,62 @@ impl Game {
             .and_then(|c| c.bind().trader())
     }
 
+    /// Whether the list on the screen is what can be said to a gang.
+    fn parleying(&self) -> bool {
+        self.camp
+            .as_ref()
+            .is_some_and(|c| c.is_visible() && c.bind().talking())
+    }
+
+    /// A gang has hailed the looter: what can be said to it.
+    fn open_parley(&mut self) {
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.refresh_parley();
+    }
+
+    /// Brings the list in line with how things stand with the gang. It
+    /// closes when there is nobody left to talk to.
+    fn refresh_parley(&mut self) {
+        let view = self
+            .world
+            .parley()
+            .filter(|_| self.playing && self.world.death().is_none());
+        let Some(view) = view else {
+            self.close_camp();
+            return;
+        };
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .parley_offers()
+            .into_iter()
+            .map(|o| camp_ui::Row {
+                label: o.label,
+                price: String::new(),
+                note: o.note,
+                live: o.live,
+                pays: false,
+                act: Action::Parley(o.approach),
+            })
+            .collect();
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut()
+                .show(None, view.title, view.means, view.about, rows);
+        }
+    }
+
     fn open_camp(&mut self, trader: Trader) {
         if let Some(camp) = &mut self.camp {
             camp.bind_mut().show(
-                trader,
+                Some(trader),
                 String::new(),
                 String::new(),
                 String::new(),
@@ -2503,6 +2679,10 @@ impl Game {
     /// Brings the open list in line with the world: prices, what is
     /// carried, what the silver comes to. Walking off closes it.
     fn refresh_camp(&mut self) {
+        if self.parleying() {
+            self.refresh_parley();
+            return;
+        }
         let Some(trader) = self.dealing() else {
             return;
         };
@@ -2529,7 +2709,7 @@ impl Game {
                 note: o.note,
                 live: o.live,
                 pays: false,
-                deal: o.deal,
+                act: Action::Deal(o.deal),
             })
             .collect();
         for (id, price, why) in self.world.bids(trader) {
@@ -2539,7 +2719,7 @@ impl Game {
                 note: why,
                 live: true,
                 pays: true,
-                deal: dungeon_core::Deal::Sell(trader, id),
+                act: Action::Deal(dungeon_core::Deal::Sell(trader, id)),
             });
         }
         let person = trader.person();
@@ -2554,7 +2734,7 @@ impl Game {
         }
         let (title, place) = (person.name.clone(), person.place.clone());
         if let Some(ui) = &mut self.camp {
-            ui.bind_mut().show(trader, title, place, means, rows);
+            ui.bind_mut().show(Some(trader), title, place, means, rows);
         }
     }
 

@@ -1,7 +1,7 @@
 //! Dealing with one of the camp's people: what they offer, what they
 //! will pay for what you carry, and what your silver comes to.
 
-use dungeon_core::{Deal, Trader};
+use dungeon_core::{Action, Trader};
 use godot::classes::{
     CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
 };
@@ -34,7 +34,8 @@ pub(crate) struct Row {
     pub live: bool,
     /// Silver comes to the looter rather than leaving them.
     pub pays: bool,
-    pub deal: Deal,
+    /// What choosing the row does.
+    pub act: Action,
 }
 
 #[derive(GodotClass)]
@@ -43,6 +44,8 @@ pub struct CampUi {
     base: Base<Control>,
     pub(crate) game: Option<Gd<Game>>,
     trader: Option<Trader>,
+    /// The list is what can be said to a gang, not a trader's wares.
+    talk: bool,
     title: String,
     place: String,
     /// What the looter has to spend.
@@ -58,6 +61,7 @@ impl IControl for CampUi {
             base,
             game: None,
             trader: None,
+            talk: false,
             title: String::new(),
             place: String::new(),
             means: String::new(),
@@ -91,13 +95,18 @@ impl IControl for CampUi {
         c.draw_rect_ex(all, GOLD).filled(false).width(1.0).done();
 
         text(&mut c, Vector2::new(PAD, 30.0), &self.title, 22, GOLD);
-        right(
-            &mut c,
-            Vector2::new(SIZE.x - PAD, 30.0),
-            &self.place,
-            14,
-            FAINT,
-        );
+        if self.talk {
+            // What the looter makes of them, on a line of its own.
+            text(&mut c, Vector2::new(PAD, 85.0), &self.place, 13, FAINT);
+        } else {
+            right(
+                &mut c,
+                Vector2::new(SIZE.x - PAD, 30.0),
+                &self.place,
+                14,
+                FAINT,
+            );
+        }
         text(&mut c, Vector2::new(PAD, 56.0), &self.means, 15, INK);
         c.draw_line(
             Vector2::new(PAD, 68.0),
@@ -174,7 +183,11 @@ impl IControl for CampUi {
         text(
             &mut c,
             Vector2::new(PAD, SIZE.y - 14.0),
-            "Up and Down choose   Enter or click: deal   Esc: walk away",
+            if self.talk {
+                "Up and Down choose   Enter or click: say it   Esc: say nothing yet"
+            } else {
+                "Up and Down choose   Enter or click: deal   Esc: walk away"
+            },
             13,
             FAINT,
         );
@@ -224,16 +237,17 @@ impl CampUi {
     /// same trader's list is shown again after a deal.
     pub(crate) fn show(
         &mut self,
-        trader: Trader,
+        trader: Option<Trader>,
         title: String,
         place: String,
         means: String,
         rows: Vec<Row>,
     ) {
-        if self.trader != Some(trader) {
+        if self.trader != trader || self.talk != trader.is_none() {
             self.selected = 0;
         }
-        self.trader = Some(trader);
+        self.trader = trader;
+        self.talk = trader.is_none();
         self.title = title;
         self.place = place;
         self.means = means;
@@ -244,6 +258,7 @@ impl CampUi {
 
     pub(crate) fn close(&mut self) {
         self.trader = None;
+        self.talk = false;
         self.rows.clear();
     }
 
@@ -251,11 +266,27 @@ impl CampUi {
         self.trader
     }
 
-    /// The deal under the selection, if it can be made now.
-    pub(crate) fn chosen(&self) -> Option<Result<Deal, String>> {
+    /// Whether the list is what can be said to a gang.
+    pub(crate) fn talking(&self) -> bool {
+        self.talk
+    }
+
+    /// The row whose label begins with `label`, chosen: for the scripts.
+    pub(crate) fn choose(&mut self, label: &str) -> bool {
+        match self.rows.iter().position(|r| r.label.starts_with(label)) {
+            Some(n) => {
+                self.selected = n;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// What the row under the selection does, if it can be done now.
+    pub(crate) fn chosen(&self) -> Option<Result<Action, String>> {
         let row = self.rows.get(self.selected)?;
         Some(if row.live {
-            Ok(row.deal)
+            Ok(row.act)
         } else {
             Err(row.note.clone())
         })

@@ -167,6 +167,9 @@ pub enum Event {
     },
     /// A sound that reached the looter from out of sight.
     Heard(Heard),
+    /// A gang has hailed the looter, or been walked up to: there is
+    /// something to be said.
+    Parley,
     /// Something a ghost said, for the log's whisper colour.
     Whisper(String),
     /// A creature has seen the looter and is coming.
@@ -248,6 +251,12 @@ pub struct World {
     pub(crate) surprised: bool,
     /// What the guarding dead will come for.
     pub(crate) claims: Vec<crate::guardian::Claim>,
+    /// The gangs of the living under this field.
+    pub(crate) gangs: Vec<crate::faction::Gang>,
+    /// What the gangs make of the looter, -3 to 3.
+    pub(crate) repute: i32,
+    /// The gang being spoken with.
+    pub(crate) talking: Option<usize>,
     /// The ghost that follows the looter.
     pub(crate) haunt: Option<crate::haunt::Whisperer>,
     /// Notable pieces and the tombs they were laid in.
@@ -350,6 +359,9 @@ impl World {
             scorched: Vec::new(),
             surprised: false,
             claims: Vec::new(),
+            gangs: Vec::new(),
+            repute: 0,
+            talking: None,
             haunt: None,
             origins: Vec::new(),
             past_dead: Vec::new(),
