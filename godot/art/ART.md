@@ -1,0 +1,171 @@
+# Art manifest
+
+Every sprite here is original. The `spr_*` and `UI_*` files at the top level
+are Petr's sprites from the GameMaker project. Everything in the
+subfolders is generated from text and code in `tools/art/`; rebuild it with
+
+```sh
+python3 tools/art/build.py
+```
+
+The build is deterministic, so a rebuild that changes nothing leaves git
+clean. All strips are laid out left to right, one frame after another,
+like the GameMaker exports. Use nearest filtering (the project default).
+
+## Conventions
+
+- **Highlighted frames.** Like the original chest and door, things the
+  player can click come in pairs: plain frame, then highlighted frame. The
+  frame for state `s` is `2*s` and its highlight `2*s + 1`.
+- **Facing.** Creatures face right. Mirror horizontally for left.
+- **Pixel scale.** World art is 1:1 on 32px tiles. Inventory art is 16
+  pixels per grid cell, so it is crisp at an integer scale of 2 in the 40px
+  inventory cells (scale = floor(cell / 16)). The mound pieces and
+  `surface/mound_entrance.png` are 64px frames shown in 32px tiles, like
+  `spr_barrows_tileset_2`.
+
+## Items: `items/`
+
+For every item kind, two files named by the item's display name with spaces
+and dashes turned into underscores (`ItemKind::name()`, e.g. "two-handed
+sword" -> `two_handed_sword`, "ring with a gem" -> `ring_with_a_gem`):
+
+| File | Size | Frames |
+| --- | --- | --- |
+| `items/<slug>.png` | 64x32 | lying on the floor: 0 plain, 1 highlighted |
+| `items/<slug>_inv.png` | 16 px per cell | one frame, sized to the item's grid size |
+
+The sword, torch, chainmail coat and bag keep Petr's sprites
+(`spr_i_*`), so they have no file here.
+
+Item kinds in `entity.rs` today: dagger, knife, spear, axe,
+two_handed_sword, two_handed_axe, mace, two_handed_mace, bow, shield,
+handaxe, pickaxe, shovel, scroll, oil_lamp, oil_flask, crowbar, rope,
+bandage, arrows, chainmail_coif,
+chainmail_legs, leather_cap, leather_coat, leather_legs, leather_boots,
+linen_boots, sandals, linen_tunic, coins, chalice, amphora, gem, plate,
+necklace, ring, ring_with_a_gem, necklace_with_a_gem.
+
+Drawn ahead for items the design documents propose (name the new
+`ItemKind` so its slug matches, and it picks up its art; grid size in
+brackets):
+
+- Tools and supplies: chalk, alarm_line, spikes, key (2x1), rations,
+  waterskin, lockpicks, sack, pack (2x2, a bigger carried container)
+- Brews: healing_draught, antidote, fire_pot
+- Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
+  torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
+  organ_jar (1x2), sealed_testament (clay tablet)
+- Sorcerous: bone_wand, cursed_amulet
+
+Items without a size in brackets are 1x1.
+
+## Creatures: `creatures/`
+
+`creatures/<slug>.png`, the slug made from `ActorKind::name()` the same
+way as items ("bone-walker" -> `bone_walker`, "rat pack" -> `rat_pack`):
+4 frames of 32x32 (the lich-dragon 64x64), facing right:
+
+| Frame | Use |
+| --- | --- |
+| 0 | idle |
+| 1 | idle, second beat (alternate with 0 about twice a second) |
+| 2 | attack, shown for a quarter second when it strikes |
+| 3 | dead, what stays on the floor (a lootable body) |
+
+Roster from the barrow generation doc: rat_pack, grave_beetle,
+bone_walker, shambler, whisperer, scavenger, ghoul, bog_dead, crypt_spider,
+grave_mold, niche_lurker, rival_looter (one member of a looter gang; the
+player's own `looter` kind keeps the `spr_pc_*` sprites), wight,
+mourning_shade, stone_warden, masked_dead, tomb_cultist, urn_swarm,
+barrow_lord, wraith, bone_heap, blood_bound, hand_of_the_lich,
+lich_dragon (64x64).
+
+Story: blood_sorceress, princess.
+
+Camp folk (frame 2 is a gesture, not an attack): fence, smith, outfitter,
+alehouse_keeper, old_digger, bonesetter, hedge_witch, hireling.
+
+## Structures: `structures/`
+
+32x32 frames in (plain, highlighted) pairs per state, in this state order:
+
+| File | States |
+| --- | --- |
+| urn | intact, cracked, smashed |
+| organ_jars | intact, broken |
+| coffin | closed, open |
+| sarcophagus_open | open (pairs with `spr_sarcophagus` closed) |
+| sarcophagus_lid_trap | closed (identical to the plain sarcophagus), triggered |
+| niche_wall | intact, searched (full wall-face tile) |
+| remains | plain, looted |
+| dead_looter | body with pack |
+| altar | bare, with offerings |
+| offering_table | bare, with grave goods |
+| plinth | empty, with gold idol |
+| statue_necklace | wearing necklace, without |
+| statue_turned | facing down, right, up, left |
+| lever | up, down (overlay on a wall face) |
+| fresco | plain, lit (full wall-face tile) |
+| inscription | plain, read (full wall-face tile) |
+| brazier | unlit, lit_a, lit_b (alternate a/b) |
+| candles | unlit, lit_a, lit_b |
+| web | intact, burnt |
+| bones | variant 1, 2, 3 (decor) |
+| stash_chest | closed, open |
+
+## Obstacles and traps: `obstacles/`
+
+32x32, (plain, highlighted) pairs per state unless noted:
+
+| File | States |
+| --- | --- |
+| stuck_door | stuck, forced_open, broken (doorway tile) |
+| portcullis | down, half_raised, up (doorway tile) |
+| bricked_wall | intact, cracked, holed, broken_through (full wall-face tile) |
+| rubble | full, half_cleared, cleared |
+| shaft | open, roped |
+| pit | open, covered (hidden), spiked, lidded |
+| rope_anchor | tied off |
+| rope_up | rope hanging from above |
+| capstone | sealed, cracked, broken_open |
+| buried_entrance | buried, half_dug, dug_out (on grass) |
+| flooded | frame a, frame b (each pair is the same frame twice) |
+| traps | pressure_plate_hidden, pressure_plate_found, blade_slot, blade_sprung, floor_spears_down, floor_spears_up, dart_hole, dart_fired, gas_vent, gas_vent_puffing, slab_raised, slab_down, warded_seal, warded_seal_broken |
+| chalk_marks | plain frames, no pairs: arrow, cross, circle, skull, tally, x |
+
+Hidden states (pressure_plate_hidden, pit covered) should not be
+highlighted, since the highlight outlines them.
+
+## Tiles: `tiles/`
+
+One tileset per maze district, each with exactly the layout of
+`spr_wall_tileset.png` (15 frames: 0-3 floor, 4-6 wall faces, 7 left
+column, 8 right column, 9 bottom-left, 10 bottom-right, 11 stairs down,
+12 stairs up, 13 open doorway, 14 closed doorway), so a district swaps its
+tileset without other changes: ossuary, kin_vaults, keepers_quarters,
+drowned_halls, shrine, warriors_rest, kings_row, old_diggings, the_deep.
+
+`tiles/special.png`, opaque floor tiles: water_shallow_a, water_shallow_b,
+water_deep_a, water_deep_b, causeway, mud, dirt, rubble_floor,
+blood_stain, scorch_mark, collapsed_floor, hole.
+
+`tiles/special_overlay.png`, transparent decals for any floor: blood,
+scorch, cracks.
+
+## Surface and camp
+
+| File | Frames |
+| --- | --- |
+| `surface/mound_entrance.png` | 64x64: open, sealed, buried, plundered, collapsed, dug (replaces mound piece 32 per mound state) |
+| `surface/features.png` | 32x32: standing_stone, standing_stone_carved, cairn_small, cairn_opened, bog_a, bog_b, reeds, path_a, path_b, bush, dead_tree, signpost, campfire_a, campfire_b, campfire_out, tent_flap |
+| `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
+| `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
+
+## Interface: `ui/`
+
+`ui/slots.png`: equipment slot frames in the `EquipSlot` order with every
+label, in the original frame and lettering: 0 blank, 1 main hand, 2 head,
+3 body, 4 bag, 5 off hand, 6 trinket, 7 legs, 8 feet, 9 belt. Frame
+`slot.index() + 1` replaces the `UI_slots` lookup and removes the need for
+the text labels under the trinket and legs slots.
