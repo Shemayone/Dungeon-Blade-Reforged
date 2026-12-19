@@ -63,23 +63,33 @@ fn tallies(seed: u64) -> (Vec<Tally>, u32) {
         if !a.alive || a.pos.level != MAZE {
             continue;
         }
-        let threat = match a.kind {
-            ActorKind::RatPack => 1,
-            ActorKind::BoneWalker => 2,
-            ActorKind::Shambler => 4,
-            _ => 0,
-        };
         if let Some(t) = (w.zone_at(a.pos) as usize)
             .checked_sub(1)
             .and_then(|z| out.get_mut(z))
         {
-            t.threat += threat;
+            t.threat += threat_of(a.kind);
+        }
+    }
+    for l in w.lurks() {
+        if let Some(t) = (w.zone_at(l.pos) as usize)
+            .checked_sub(1)
+            .and_then(|z| out.get_mut(z))
+        {
+            t.threat += threat_of(l.kind);
         }
     }
     for t in &mut out {
         t.silver /= 10;
     }
     (out, field / 10)
+}
+
+/// How much one creature weighs: what it hits with and how long it
+/// stands, so that every kind of the roster counts.
+fn threat_of(kind: ActorKind) -> u32 {
+    kind.stats().map_or(0, |s| {
+        ((s.attack + s.damage).max(1) as u32 * s.hits).div_ceil(10)
+    })
 }
 
 #[test]

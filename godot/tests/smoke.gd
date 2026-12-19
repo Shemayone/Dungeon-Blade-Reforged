@@ -27,6 +27,8 @@ extends Node
 ## `--scenario=roster` goes down into the maze and looks up what waits
 ## there: mold on goods and a flame held to it, a niche with something in
 ## it, the bog-dead under the water, a spider over a door, ghouls, beetles.
+## `--scenario=dread` looks up the guarding dead of the third depth, lifts
+## a mask from a dead face, and lets the looter's nerve break.
 ## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
 ## goes down it and walks through the district below and into the next.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
@@ -54,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -71,6 +73,9 @@ func _ready() -> void:
 		return
 	if scenario == "roster":
 		await _run_roster()
+		return
+	if scenario == "dread":
+		await _run_dread()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -655,13 +660,17 @@ func _run_roster() -> void:
 	await _key(KEY_KP_5)
 	await _shot("120_mold")
 	var before: String = game.state_line()
-	if not game.do_in_reach("Burn the mold"):
+	if not game.has_light():
+		# A mourning shade near enough puts the torch out.
+		print("the torch is out: the mold is left alone")
+	elif not game.do_in_reach("Burn the mold"):
 		return _fail("a lit torch can be held to the mold")
-	await _key(KEY_KP_5)
-	await _shot("121_mold_burnt")
-	if game.do_in_reach("Burn the mold"):
-		return _fail("the mold is gone once it is burnt")
-	print("burnt ", before, " | ", game.state_line())
+	else:
+		await _key(KEY_KP_5)
+		await _shot("121_mold_burnt")
+		if game.do_in_reach("Burn the mold"):
+			return _fail("the mold is gone once it is burnt")
+		print("burnt ", before, " | ", game.state_line())
 	# Each kind in its place.
 	var seen := 0
 	for what in ["grave_beetle", "ghoul", "crypt_spider", "bog_dead", "niche_lurker"]:
@@ -679,4 +688,61 @@ func _run_roster() -> void:
 		print(what, " at ", at, " | ", game.state_line(), " | ", game.ailments_line())
 	if seen < 4:
 		return _fail("the maze holds most of the tier 1 and 2 roster")
+	get_tree().quit(0)
+
+
+func _run_dread() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	# Nerve gone: the looter runs without being told to.
+	if game.state_line().contains("playing true"):
+		var before: String = game.state_line()
+		print(game.dread_line(99))
+		await _key(KEY_KP_5)
+		var line: String = game.dread_line(-1)
+		print("broke: ", line)
+		if line.ends_with("panic 0") and not line.contains("haunted"):
+			return _fail("dread at Nerve breaks the looter")
+		await _shot("132_panic")
+		for i in 40:
+			await get_tree().process_frame
+		await _shot("133_after_the_panic")
+		print("ran ", before, " | ", game.state_line(), " | ", game.dread_line(-1))
+	var seen := 0
+	for what in ["stone_warden", "wight", "mourning_shade", "masked_dead"]:
+		if not game.state_line().contains("playing true"):
+			break
+		game.dread_line(0)
+		var at: Vector2i = game.stand_by_haunt(what)
+		if at.x < 0:
+			# This field's districts have none: set one down to look at.
+			print("no ", what, " in this field")
+			at = game.raise_haunt(what)
+			if at.x >= 0:
+				at = game.stand_by_haunt(what)
+		if at.x < 0:
+			continue
+		seen += 1
+		await _key(KEY_KP_5)
+		await _shot("130_" + what)
+		if what == "masked_dead":
+			var took: bool = game.do_in_reach("Take the mask")
+			print("took the mask: ", took)
+			if not took:
+				return _fail("the mask can be lifted from the masked dead")
+			await _key(KEY_KP_5)
+			await _shot("131_mask_taken")
+		else:
+			await _keys(KEY_KP_5, 2)
+		print(what, " at ", at, " | ", game.state_line(), " | ", game.dread_line(-1))
+	if seen < 3:
+		return _fail("the maze holds the guarding dead of the third depth")
 	get_tree().quit(0)

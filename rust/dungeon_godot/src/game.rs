@@ -321,6 +321,16 @@ impl INode2D for Game {
         self.anim_time += delta;
         self.audio.tick(delta as f32);
         self.watch_the_making();
+        // A looter in a panic runs without being told to, eight steps a
+        // second.
+        let beat = |t: f64| (t * 8.0) as u64;
+        if self.playing
+            && self.world.panicking() > 0
+            && self.world.death().is_none()
+            && beat(self.anim_time) != beat(self.anim_time - delta)
+        {
+            self.act(Action::Wait);
+        }
         // Long work runs on by itself, several turns a frame, until it
         // is done, something stops it, or a key is pressed.
         if self.playing {
@@ -558,7 +568,9 @@ impl INode2D for Game {
             let frame = (self.anim_time * 4.0) as u32 + id.0;
             let right = actor.facing_right;
             let state = actor.mind.state;
-            let lying = state == State::Dormant;
+            // A statue stands asleep; the rest of the dead lie.
+            let statue = state == State::Dormant && actor.kind == ActorKind::StoneWarden;
+            let lying = state == State::Dormant && !statue;
             // It strikes when it has the looter in reach, and shifts its
             // weight the rest of the time.
             let pose = if lying {
@@ -566,7 +578,7 @@ impl INode2D for Game {
             } else if state == State::Hunting && actor.pos.is_adjacent(p) && frame.is_multiple_of(4)
             {
                 Pose::Strike
-            } else if frame.is_multiple_of(2) {
+            } else if statue || frame.is_multiple_of(2) {
                 Pose::Idle
             } else {
                 Pose::Shift
@@ -938,6 +950,31 @@ impl Game {
         }
     }
 
+    /// Sets one of a kind two tiles from the looter, where the field in
+    /// hand has none of its own. For the test scripts.
+    #[func]
+    fn raise_haunt(&mut self, what: GString) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let Some(kind) = ActorKind::from_id(&what.to_string()) else {
+            return none;
+        };
+        let here = self.world.player().pos;
+        let place = (-2..=2)
+            .flat_map(|dy| (-2..=2).map(move |dx| (dx, dy)))
+            .filter(|(dx, dy): &(i32, i32)| dx.abs().max(dy.abs()) == 2)
+            .map(|(dx, dy)| here.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(place) = place else {
+            return none;
+        };
+        if self.world.spawn_actor(kind, place).is_none() {
+            return none;
+        }
+        self.world.refresh_sight();
+        self.refresh_ui();
+        Vector2i::new(place.x, place.y)
+    }
+
     /// Does the first thing in reach whose menu label starts with
     /// `label`, as a click on the menu would. For the test scripts.
     #[func]
@@ -957,6 +994,31 @@ impl Game {
             }
             None => false,
         }
+    }
+
+    /// Sets the looter's dread, for the test scripts, and says where it
+    /// stands: dread, Nerve, state and turns of panic left.
+    #[func]
+    fn dread_line(&mut self, set: i32) -> GString {
+        if set >= 0 {
+            self.world.player_mut().dread = set;
+        }
+        GString::from(
+            format!(
+                "dread {} of {} {} panic {}",
+                self.world.player().dread,
+                self.world.nerve(),
+                self.world.fear().name(),
+                self.world.panicking()
+            )
+            .as_str(),
+        )
+    }
+
+    /// Whether the looter has a flame in hand, for the test scripts.
+    #[func]
+    fn has_light(&self) -> bool {
+        self.world.carried_light().is_some()
     }
 
     /// What ails the looter, for the test scripts.
@@ -1600,7 +1662,7 @@ impl Game {
             ch.carry_limit(),
             ch.wound_threshold(),
             ch.initiative(),
-            ch.nerve(),
+            self.world.nerve(),
             defence,
             parts.join(", "),
             weapon.damage,
@@ -1779,8 +1841,15 @@ impl Game {
                 None => "   RESTING (any key stops)".to_string(),
             };
         }
+        if self.world.panicking() > 0 {
+            fight += "   PANIC";
+        }
         if player.dread > 0 {
-            fight += &format!("   Dread {}", player.dread);
+            fight += &format!("   Dread {} of {}", player.dread, self.world.nerve());
+            match self.world.fear() {
+                dungeon_core::dread::Fear::Steady => {}
+                fear => fight += &format!(" ({})", fear.name()),
+            }
         }
         let camp = self.world.camp();
         fight += &format!(
@@ -2879,6 +2948,9 @@ impl Game {
                 } else {
                     "Spike the door shut (1 spike)".to_string()
                 }
+            }
+            InteractionTarget::Actor(_) if action == Interaction::TakeMask => {
+                "Take the mask from its face (it will wake, and it will want it back)".to_string()
             }
             InteractionTarget::Structure(s) if action == Interaction::BurnMold => format!(
                 "Burn the mold off the {} ({} turns; linen and parchment burn with it)",

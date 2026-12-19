@@ -198,6 +198,21 @@ Milestone 10, first part: the roster as data, and the dead of the first two dept
 
 ![A ghoul and a shambler come to look](docs/m10-ghoul.png)
 
+Milestone 10, second part: dread, spirits and the dead that guard something.
+
+- Dread is now a meter with consequences (`dread.rs`). It rises at the first sight of each group of the dead or of spirits (Guts against the creature's tier, Easy to Heroic), by a point for every 30 turns with no light at all, from a restless tomb and from living through a mortal wound. It falls by a point for every 200 turns of daylight on the surface, and at camp as before. Nerve is 6 plus twice Willpower plus twice Guts.
+- At half of Nerve the looter is shaken (-1 to Willpower checks, and whispers in the log); at three quarters haunted (-1 to every check and attack, and sounds in the log that are not there). At Nerve they drop what is in their hands, scream at loudness 7 and run for the way in for 3 to 8 turns, and dread falls to three quarters. A second panic in one expedition takes a point of Nerve for good. Guts 4 shrugs off the sight of the lesser dead; Guts 6 turns panic into one frozen turn.
+- The mourning shade (`spirit.rs`) goes through walls, senses the living within 10 tiles (through stone if they are shaken), puts out torches within 3 tiles at once and lamps on the toss of a coin each turn, and strikes only in the dark, past armour, for 2 dread a hit. Plain weapons pass through spirits; a lit torch in the hand does half damage and the old alloy all of it.
+- Organ jars rattle when lifted. One that breaks in a hasty Take all may loose an urn swarm: a cloud that makes no attack, takes 2 stamina and gives 1 dread to whoever stands in it each turn, and fades after 60 turns.
+- A wight (`guardian.rs`) owns the goods laid within 3 tiles of its tomb. Whoever carries one is hunted without needing to be seen, and no soft step shakes it off; goods put down end the hunt, and the wight carries them home. Its wounds take 2 more stamina and a point of the stamina pool until a night's sleep at camp. Its tomb is colder than the passage.
+- The masked dead sleeps through noise and looting while the mask is on. Taking the mask (silver or gold, 2 by 2 in the pack) wakes it at once, and it wants the mask back the way a wight wants its goods.
+- A stone warden wakes when the looter comes within 4 tiles in plain view, never goes more than 7 tiles from its plinth, and leaves the two cut stones of its eyes when it is broken.
+- Saves are version 9.
+
+![A stone warden steps down from its plinth](docs/m10-stone-warden.png)
+
+![The mask is off, and the dead want it back](docs/m10-mask-taken.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -229,7 +244,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. `--scenario=dread` lets the looter's nerve break, then looks up a stone warden, a wight, a mourning shade and the masked dead, and takes the mask. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -267,7 +282,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. In hand: 10, the full roster of the dead and the living (first of five parts done).
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. In hand: 10, the full roster of the dead and the living (two of five parts done).
 
 ## License
 

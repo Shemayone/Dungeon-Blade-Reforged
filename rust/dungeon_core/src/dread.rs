@@ -285,7 +285,11 @@ impl World {
             self.fear_was = fear;
         }
         self.player_mut().character.set_fear(fear as u8);
-        if self.player().dread >= self.nerve() && self.panic_left == 0 && self.over.is_none() {
+        if self.player().dread >= self.nerve()
+            && self.panic_left == 0
+            && self.over.is_none()
+            && !self.player().health.is_down()
+        {
             self.break_and_run(events);
         }
     }
@@ -317,7 +321,7 @@ impl World {
             self.frozen = false;
         }
         self.player_mut().dread = nerve * 3 / 4;
-        if self.panics >= 2 {
+        if self.panics == 2 {
             self.nerve_lost += 1;
             events.push(Event::Message(
                 "Twice in one venture. Something in you will not mend: your Nerve is 1 lower for good."

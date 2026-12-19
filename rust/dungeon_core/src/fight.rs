@@ -493,7 +493,19 @@ impl World {
         if turned {
             through -= 3;
         }
-        let dealt = if stats.traits.spirit {
+        // Against a spirit only the alloy of the old smiths bites whole,
+        // and fire by half.
+        let alloy = item.is_some_and(|i| {
+            self.item(i)
+                .quality
+                .is_some_and(|q| q.material == crate::entity::Material::MagicalAlloy)
+        });
+        let burning = item.is_some_and(|i| self.item(i).lit);
+        let dealt = if stats.traits.spirit && alloy {
+            through
+        } else if stats.traits.spirit && burning {
+            through / 2
+        } else if stats.traits.spirit {
             0
         } else if stats.bone {
             combat::against_bone(through, weapon.edge)
@@ -504,7 +516,11 @@ impl World {
             format!("Your {}", self.item(i).kind.name())
         });
         let mut line = format!("{with} does {dealt}");
-        if stats.traits.spirit {
+        if stats.traits.spirit && alloy {
+            line += " (the old alloy bites what steel cannot)";
+        } else if stats.traits.spirit && burning {
+            line += " (halved: fire is half a weapon against a spirit)";
+        } else if stats.traits.spirit {
             line += " (it passes through: plain steel does nothing to a spirit)";
         } else if turned {
             line += " (3 turned by the stone)";
