@@ -6,6 +6,7 @@
 use crate::entity::ItemId;
 use crate::geom::GridPos;
 use crate::rules::Character;
+use crate::wound::Health;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ActorId(pub u32);
@@ -18,30 +19,50 @@ impl ActorId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ActorKind {
     Looter,
-    Rat,
+    RatPack,
+    BoneWalker,
+    Shambler,
+}
+
+/// What a creature is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Mood {
+    /// Lying still until something wakes it.
+    Dormant,
+    /// Moving about with nothing in mind.
+    #[default]
+    Wandering,
+    /// After the looter.
+    Hunting,
+    /// Running from the looter.
+    Fleeing,
 }
 
 impl ActorKind {
     pub fn name(self) -> &'static str {
         match self {
             Self::Looter => "looter",
-            Self::Rat => "rat",
+            Self::RatPack => "rat pack",
+            Self::BoneWalker => "bone-walker",
+            Self::Shambler => "shambler",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             Self::Looter => "A grave robber, like you.",
-            Self::Rat => "A lean barrow rat, nosing about for something to gnaw.",
+            Self::RatPack => "A pack of lean barrow rats, eight or so, nosing about for something to gnaw. They leave the hale alone and follow the smell of blood.",
+            Self::BoneWalker => "Bones that stand. Blades skitter off them; something heavy and blunt breaks them.",
+            Self::Shambler => "A bloated corpse, slow and strong. Once it has hold of you it does not let go.",
         }
     }
 
     /// Speed in percent of a looter's pace. An action that costs one turn
     /// takes `100 / speed` turns for this kind.
     pub fn speed(self) -> u32 {
-        match self {
-            Self::Looter => 100,
-            Self::Rat => 125,
+        match self.stats() {
+            Some(stats) => 10_000 / stats.pace_x100,
+            None => 100,
         }
     }
 }
@@ -62,6 +83,23 @@ pub struct Actor {
     /// Clock time, in ticks, at which this actor may act next.
     pub next_time: u64,
     pub alive: bool,
+    /// Wounds, for looters.
+    pub health: Health,
+    /// Wound points taken, for creatures, against the Hits of their kind.
+    pub hits_taken: u32,
+    pub mood: Mood,
+    /// Clock time at which a hunter last saw the looter.
+    pub seen_at: u64,
+    /// Clock time until which a broken creature keeps running.
+    pub flee_until: u64,
+    /// Has hold of the looter (shamblers).
+    pub grabbing: bool,
+    /// Guarding until their next action: +2 Defence.
+    pub guarding: bool,
+    /// Fumbled an attack: -2 Defence until their next action.
+    pub fumbled: bool,
+    /// A spear's free strike is still to come this turn.
+    pub reach_ready: bool,
 }
 
 impl Actor {
@@ -76,6 +114,18 @@ impl Actor {
             stamina: character.stamina_pool(),
             rest: 0,
             character,
+            health: Health::default(),
+            hits_taken: 0,
+            mood: match kind {
+                ActorKind::BoneWalker | ActorKind::Shambler => Mood::Dormant,
+                _ => Mood::Wandering,
+            },
+            seen_at: 0,
+            flee_until: 0,
+            grabbing: false,
+            guarding: false,
+            fumbled: false,
+            reach_ready: false,
             next_time: now,
             alive: true,
         }
@@ -86,6 +136,12 @@ impl Actor {
         self.stamina = character.stamina_pool();
         self.rest = 0;
         self.character = character;
+    }
+
+    /// The stamina pool as it stands: the character's, less what disease
+    /// has taken.
+    pub fn stamina_max(&self) -> i32 {
+        (self.character.stamina_pool() - self.health.pool_lost).max(2)
     }
 
     /// Counts rest toward stamina. Standing still is worth six times a
@@ -99,7 +155,7 @@ impl Actor {
             (false, _) => 1,
         };
         self.rest += turns * rate;
-        let pool = self.character.stamina_pool();
+        let pool = self.stamina_max();
         while self.rest >= 30 {
             self.rest -= 30;
             if self.stamina < pool {

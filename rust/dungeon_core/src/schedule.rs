@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn earliest_goes_first_and_player_wins_ties() {
-        let mut actors = vec![at(ActorKind::Looter, 100), at(ActorKind::Rat, 100)];
+        let mut actors = vec![at(ActorKind::Looter, 100), at(ActorKind::RatPack, 100)];
         assert_eq!(next_actor(&actors), Some(ActorId::PLAYER));
         actors[1].next_time = 99;
         assert_eq!(next_actor(&actors), Some(ActorId(1)));
@@ -65,7 +65,7 @@ mod tests {
     #[test]
     fn a_fast_actor_gets_extra_turns() {
         // Over 400 ticks a rat at speed 125 acts five times, a looter four.
-        let mut actors = vec![at(ActorKind::Looter, 0), at(ActorKind::Rat, 0)];
+        let mut actors = vec![at(ActorKind::Looter, 0), at(ActorKind::RatPack, 0)];
         let mut acted = [0u32; 2];
         while let Some(id) = next_actor(&actors) {
             let a = &mut actors[id.0 as usize];

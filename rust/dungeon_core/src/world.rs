@@ -6,6 +6,9 @@ use crate::background::{Background, KitPlace, COMMON_KIT};
 use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::container::{Container, ContainerId};
 use crate::entity::Quality;
+use crate::fight::{Blow, DeathReport, Pending};
+use crate::combat::AttackRoll;
+use crate::wound::Location;
 use crate::entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
     StructureKind, Stuck,
@@ -49,6 +52,10 @@ pub enum Interaction {
     Refill,
     /// Put a shoulder or a crowbar to a stuck door.
     Force,
+    /// Strike, swing hard, aim or shoot at a creature.
+    Attack(Blow),
+    /// Might against Might to push a creature back or tear free of it.
+    Shove,
 }
 
 impl Interaction {
@@ -63,6 +70,13 @@ impl Interaction {
             Self::Snuff => "Put out",
             Self::Refill => "Refill",
             Self::Force => "Force",
+            Self::Attack(Blow::Strike | Blow::Reach) => "Strike",
+            Self::Attack(Blow::Heavy) => "Heavy blow",
+            Self::Attack(Blow::Aimed(Location::Head)) => "Aim for the head",
+            Self::Attack(Blow::Aimed(Location::Body)) => "Aim for the body",
+            Self::Attack(Blow::Aimed(Location::Legs)) => "Aim for the legs",
+            Self::Attack(Blow::Shot) => "Shoot",
+            Self::Shove => "Shove",
         }
     }
 }
@@ -89,6 +103,12 @@ pub enum Event {
     Blocked,
     /// Dice were rolled. The log prints the check in full.
     Check(CheckResult),
+    /// A blow was rolled, by the looter or at them.
+    Attack(AttackRoll),
+    /// A creature was destroyed.
+    ActorDied(ActorId),
+    /// The looter is dead, and of what. The expedition is over.
+    Died(String),
 }
 
 #[derive(Debug, Clone)]
@@ -106,6 +126,12 @@ pub struct World {
     pub(crate) items: Vec<Item>,
     pub(crate) containers: Vec<Container>,
     pub(crate) sight: Sight,
+    /// The last failed roll, while it can still be pushed.
+    pub(crate) pending: Option<Pending>,
+    /// Set once the looter is dead.
+    pub(crate) over: Option<DeathReport>,
+    /// What last hurt the looter, for the death report.
+    pub(crate) last_harm: String,
 }
 
 impl World {
@@ -124,6 +150,9 @@ impl World {
             items: Vec::new(),
             containers: Vec::new(),
             sight: Sight::default(),
+            pending: None,
+            over: None,
+            last_harm: String::new(),
         }
     }
 
@@ -175,7 +204,16 @@ impl World {
                     None => ItemLocation::Ground(w.player().pos),
                 },
             };
-            w.spawn_item(*kind, location);
+            // A knight's mail has seen better days.
+            let quality = if *kind == ItemKind::ChainmailCoat {
+                Quality {
+                    condition: crate::entity::Condition::Damaged,
+                    ..Quality::PLAIN
+                }
+            } else {
+                Quality::PLAIN
+            };
+            w.spawn_item_with(*kind, location, quality);
         }
 
         // The side room of the first barrow has not been opened in an age.
@@ -224,11 +262,43 @@ impl World {
         gen::make_barrow(&mut w, 10, 40, 6, 12);
         gen::make_barrow(&mut w, 40, 40, 14, 8);
 
-        // Something else alive: one rat in the grass by the start and one
-        // in the hall of the first barrow.
-        w.spawn_actor(ActorKind::Rat, GridPos::new(0, 12, 6));
-        w.spawn_actor(ActorKind::Rat, GridPos::new(1, 10, 11));
+        // What lives here, and what does not but moves anyway. Rats in
+        // the grass and in two of the halls; a bone-walker shut in the
+        // side room of the first barrow; a shambler in the side room of
+        // the second; three bone-walkers standing watch in the largest.
+        w.spawn_actor(ActorKind::RatPack, GridPos::new(0, 12, 6));
+        w.spawn_actor(ActorKind::RatPack, GridPos::new(1, 10, 11));
+        w.spawn_actor(ActorKind::RatPack, GridPos::new(1, 13, 48));
+        let doors: Vec<GridPos> = w
+            .structures
+            .iter()
+            .filter(|s| s.kind == StructureKind::Door)
+            .map(|s| s.pos)
+            .collect();
+        for (door, kind) in doors
+            .iter()
+            .zip([ActorKind::BoneWalker, ActorKind::Shambler])
+        {
+            // Side rooms lie west of their door.
+            if let Some(pos) = (1..=4)
+                .map(|d| door.offset(-d, 0))
+                .find(|p| w.is_passable(*p) && w.cell_is_bare(*p))
+            {
+                w.spawn_actor(kind, pos);
+            }
+        }
+        for (x, y) in [(44, 42), (47, 41), (50, 43)] {
+            w.spawn_actor(ActorKind::BoneWalker, GridPos::new(1, x, y));
+        }
         w
+    }
+
+    /// True if nothing stands on a cell: no structure and no actor.
+    fn cell_is_bare(&self, pos: GridPos) -> bool {
+        self.actor_at(pos).is_none()
+            && self.levels[pos.level]
+                .cell(pos.x, pos.y)
+                .is_some_and(|c| c.structures.is_empty())
     }
 
     // ---- lookups -------------------------------------------------------
@@ -372,6 +442,7 @@ impl World {
             quality,
             lit: false,
             fuel: kind.burn_turns(),
+            count: kind.bundle(),
         });
         Some(id)
     }
@@ -469,7 +540,24 @@ impl World {
             out.push((target, Interaction::Examine));
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
-            out.push((InteractionTarget::Actor(a), Interaction::Examine));
+            let target = InteractionTarget::Actor(a);
+            if self.actor(a).kind.stats().is_some() {
+                let bow = self.wielded().1.ranged;
+                if !bow && self.in_melee_reach(a) {
+                    out.push((target, Interaction::Attack(Blow::Strike)));
+                    out.push((target, Interaction::Attack(Blow::Heavy)));
+                    for location in Location::ALL {
+                        out.push((target, Interaction::Attack(Blow::Aimed(location))));
+                    }
+                }
+                if self.can_shoot(a) {
+                    out.push((target, Interaction::Attack(Blow::Shot)));
+                }
+                if near {
+                    out.push((target, Interaction::Shove));
+                }
+            }
+            out.push((target, Interaction::Examine));
         }
         // Topmost item first.
         for &i in cell.items.iter().rev() {
@@ -687,13 +775,23 @@ impl World {
     /// What helps or hinders forcing a stuck door: a crowbar with its
     /// quality, or bare hands at -4 unless Might is 4 or more.
     pub fn force_modifiers(&self) -> Vec<Modifier> {
-        if let Some((_, quality)) = self.best_tool(ItemKind::Crowbar) {
+        let mut modifiers = if let Some((_, quality)) = self.best_tool(ItemKind::Crowbar) {
             vec![Modifier::new("crowbar", quality)]
         } else if self.player().character.skill(Skill::Might) >= check::SUPPORT_RATING {
             Vec::new()
         } else {
             vec![Modifier::new("bare hands", -4)]
+        };
+        let hurt = self.player().health.penalty();
+        if hurt > 0 {
+            modifiers.push(Modifier::new("wounds", -hurt));
         }
+        modifiers
+    }
+
+    /// How the expedition ended, once the looter is dead.
+    pub fn death(&self) -> Option<&DeathReport> {
+        self.over.as_ref()
     }
 
     /// Chance in percent of forcing a stuck door right now.
@@ -834,6 +932,10 @@ mod tests {
             .unwrap();
         let door_pos = GridPos::new(1, 8, door_y);
         let door = w.levels[1].cell(8, door_y).unwrap().structures[0];
+        // Nothing behind the door for this one.
+        for actor in w.actors.iter_mut().skip(1) {
+            actor.alive = false;
+        }
         w.player_mut().pos = GridPos::new(1, 9, door_y);
         w.refresh_sight();
         assert!(!w.is_passable(door_pos));

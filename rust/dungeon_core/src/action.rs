@@ -5,7 +5,8 @@
 //! until the player is due again, and returns what happened as a list of
 //! [`Event`]s. An action that cannot be done costs nothing.
 
-use crate::actor::{ActorId, ActorKind};
+use crate::actor::ActorId;
+use crate::fight::{Blow, Pending};
 use crate::check::{self, Difficulty};
 use crate::container::ContainerId;
 use crate::entity::{EquipSlot, ItemId, ItemLocation, OpenState};
@@ -32,6 +33,15 @@ pub enum Action {
     Wait,
     Interact(InteractionTarget, Interaction),
     MoveItem(ItemId, ItemDest),
+    /// Stand ready for a turn: +2 Defence until the next action.
+    Guard,
+    /// Back off a tile with the guard up: no free strikes from what is
+    /// left behind, for a point of stamina (none with Dodge 4).
+    StepBack(Dir8),
+    /// Work on the worst wound with Healing and bandages.
+    Treat,
+    /// Roll the lower die of the last failed roll again, for 3 stamina.
+    Push,
 }
 
 /// Costs in hundredths of a turn.
@@ -44,6 +54,8 @@ pub mod cost {
     pub const TAKE: u32 = 100;
     /// Moving an item between hands, pack, storage and ground.
     pub const MOVE_ITEM: u32 = 100;
+    /// Taking something from the pack with an enemy adjacent.
+    pub const MOVE_ITEM_IN_A_FIGHT: u32 = 200;
     /// Striking a light with flint and steel.
     pub const LIGHT_FLINT: u32 = 300;
     /// Lighting from something already burning.
@@ -57,11 +69,26 @@ impl World {
     /// Carries out a player action and everything that follows from it.
     pub fn perform(&mut self, action: Action) -> Vec<Event> {
         let mut events = Vec::new();
+        if self.over.is_some() {
+            return events;
+        }
+        if action != Action::Push {
+            self.pending = None;
+            let reach = self.wielded().1.reach;
+            let player = self.player_mut();
+            player.guarding = false;
+            player.fumbled = false;
+            player.reach_ready = reach;
+        }
         let spent = self.resolve(action, &mut events);
-        if spent > 0 {
-            // Standing still rests; anything else recovers at a walk.
+        if spent > 0 && self.over.is_none() {
+            // Standing still rests; anything else recovers at a walk. The
+            // dying and the bleeding get nothing back.
             let resting = action == Action::Wait;
-            self.player_mut().recover(spent.div_ceil(100), resting);
+            let health = &self.player().health;
+            if !health.is_down() && !health.is_bleeding() {
+                self.player_mut().recover(spent.div_ceil(100), resting);
+            }
             self.pass_time(spent, &mut events);
         }
         self.refresh_sight();
@@ -70,8 +97,32 @@ impl World {
 
     /// Applies the player's action and returns its cost.
     fn resolve(&mut self, action: Action, events: &mut Vec<Event>) -> u32 {
+        // The dying can crawl and use what they carry, no more.
+        let helpless = matches!(
+            action,
+            Action::Guard
+                | Action::Push
+                | Action::Interact(
+                    _,
+                    Interaction::Force | Interaction::Attack(_) | Interaction::Shove
+                )
+        );
+        if self.player().health.is_down() && helpless {
+            events.push(Event::Message(
+                "You are dying. Stop the bleeding, crawl, or wait for the end.".into(),
+            ));
+            return cost::FREE;
+        }
         match action {
-            Action::Move(dir) => self.player_step(dir, events),
+            Action::Move(dir) => self.player_step(dir, false, events),
+            Action::StepBack(dir) => self.player_step(dir, true, events),
+            Action::Guard => {
+                self.player_mut().guarding = true;
+                events.push(Event::Message("You set your feet and wait for it.".into()));
+                cost::WAIT
+            }
+            Action::Treat => self.player_treat(events),
+            Action::Push => self.push_roll(events),
             Action::Wait => cost::WAIT,
             Action::Interact(target, interaction) => {
                 self.player_interact(target, interaction, events)
@@ -80,7 +131,9 @@ impl World {
         }
     }
 
-    fn player_step(&mut self, dir: Dir8, events: &mut Vec<Event>) -> u32 {
+    /// A step, or what walking into something does. `careful` is a step
+    /// back with the guard up.
+    fn player_step(&mut self, dir: Dir8, careful: bool, events: &mut Vec<Event>) -> u32 {
         if let Some(right) = dir.faces_right() {
             self.player_mut().facing_right = right;
         }
@@ -88,11 +141,23 @@ impl World {
         let from = self.player().pos;
         let target = from.offset(dx, dy);
         if let Some(other) = self.actor_at(target) {
+            // Walking into a creature strikes at it.
+            if self.actor(other).kind.stats().is_some() && !self.player().health.is_down() {
+                return self.player_attack(other, Blow::Strike, events);
+            }
             events.push(Event::Message(format!(
                 "A {} is in the way.",
                 self.actor(other).kind.name()
             )));
             return cost::FREE;
+        }
+        // Held fast: the only way anywhere is through the thing holding on.
+        if let Some(holder) = self.held_by() {
+            events.push(Event::Message(format!(
+                "The {} has hold of you. You try to tear free.",
+                self.actor(holder).kind.name()
+            )));
+            return self.player_shove(holder, events);
         }
         if !self.is_passable(target) {
             // Walking into a shut door tries it: opens it, or finds it
@@ -116,12 +181,40 @@ impl World {
             events.push(Event::Blocked);
             return cost::FREE;
         }
+        let threats = self.adjacent_enemies();
+        if careful {
+            if threats.is_empty() {
+                // Nothing to back away from: an ordinary step.
+            } else if self.player().character.skill(Skill::Dodge) >= check::SUPPORT_RATING {
+                events.push(Event::Message("You slip back out of reach.".into()));
+            } else if self.player().stamina >= 1 {
+                self.player_mut().stamina -= 1;
+                events.push(Event::Message(
+                    "You back off with your guard up (1 stamina).".into(),
+                ));
+            } else {
+                events.push(Event::Message(
+                    "You are too spent to back off with any care.".into(),
+                ));
+                return cost::FREE;
+            }
+        }
         self.player_mut().pos = target;
         events.push(Event::ActorMoved {
             actor: ActorId::PLAYER,
             from,
             to: target,
         });
+        // Turning away from something that is after you gives it a free
+        // strike.
+        if !careful {
+            for enemy in threats {
+                if !self.actor(enemy).pos.is_adjacent(target) {
+                    self.creature_attack(enemy, true, events);
+                }
+            }
+        }
+        let step = cost::STEP * self.player().health.move_cost_percent() / 100;
 
         // Stairs: same x/y, neighbouring level.
         if let Some(change) = self.levels[target.level]
@@ -139,7 +232,7 @@ impl World {
                 }
             }
         }
-        cost::STEP
+        step
     }
 
     fn player_interact(
@@ -185,6 +278,10 @@ impl World {
                 }
             }
             (InteractionTarget::Structure(s), Interaction::Force) => self.force_door(s, events),
+            (InteractionTarget::Actor(a), Interaction::Attack(blow)) => {
+                self.player_attack(a, blow, events)
+            }
+            (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {
@@ -243,7 +340,6 @@ impl World {
     /// turns and a point of stamina whether it gives or not.
     fn force_door(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
         let st = self.structure(id);
-        let name = st.kind.name();
         let mut fail = |text: &str| {
             events.push(Event::Message(text.to_string()));
             cost::FREE
@@ -268,6 +364,18 @@ impl World {
         );
         self.player_mut().stamina -= 1;
         events.push(Event::Check(result.clone()));
+        self.force_outcome(id, &result, events)
+    }
+
+    /// What a roll to force a door comes to. Also used when the roll is
+    /// pushed.
+    pub(crate) fn force_outcome(
+        &mut self,
+        id: StructureId,
+        result: &check::CheckResult,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        let name = self.structure(id).kind.name();
         let st = &mut self.structures[id.0 as usize];
         if result.success {
             st.stuck = Stuck::No;
@@ -290,6 +398,11 @@ impl World {
                 events.push(Event::Message(
                     "You wrench your shoulder against it and lose your wind.".into(),
                 ));
+            } else {
+                self.pending = Some(Pending::Force {
+                    door: id,
+                    result: result.clone(),
+                });
             }
             cost::FORCE_DOOR
         }
@@ -358,6 +471,13 @@ impl World {
 
     fn player_move_item(&mut self, item: ItemId, dest: ItemDest, events: &mut Vec<Event>) -> u32 {
         let name = self.item(item).display_name();
+        // Digging in the pack with something at your throat takes twice
+        // as long.
+        let rummage = if self.adjacent_enemies().is_empty() {
+            cost::MOVE_ITEM
+        } else {
+            cost::MOVE_ITEM_IN_A_FIGHT
+        };
         if !self.item_in_reach(item) {
             events.push(Event::Message("You can't reach that.".into()));
             return cost::FREE;
@@ -377,7 +497,7 @@ impl World {
                 if from == ItemLocation::Container(c) {
                     cost::FREE
                 } else {
-                    cost::MOVE_ITEM
+                    rummage
                 }
             }
             ItemDest::Equip(slot) => {
@@ -388,7 +508,12 @@ impl World {
                     events.push(Event::Message(format!("The {name} can't go there.")));
                     return cost::FREE;
                 }
-                cost::MOVE_ITEM
+                // From hand to hand is quick; out of the pack is not.
+                if matches!(from, ItemLocation::Container(_)) {
+                    rummage
+                } else {
+                    cost::MOVE_ITEM
+                }
             }
             ItemDest::Ground => {
                 self.drop_item(item);
@@ -407,13 +532,16 @@ impl World {
         let speed = self.player().speed();
         self.player_mut().next_time += schedule::ticks(spent, speed);
         while let Some(id) = schedule::next_actor(&self.actors) {
-            if id == ActorId::PLAYER {
+            if id == ActorId::PLAYER || self.over.is_some() {
                 break;
             }
             self.time = self.actor(id).next_time;
             let spent = self.creature_turn(id, events);
             let actor = &mut self.actors[id.0 as usize];
             actor.next_time += schedule::ticks(spent, actor.speed());
+        }
+        if self.over.is_some() {
+            return;
         }
         self.time = self.player().next_time;
 
@@ -452,19 +580,14 @@ impl World {
         } else if was == 0 && left > 0 {
             events.push(Event::Message("The sun comes up.".into()));
         }
-    }
-
-    /// One creature decides and acts. Returns the cost of what it did.
-    fn creature_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
-        match self.actor(id).kind {
-            ActorKind::Looter => cost::WAIT,
-            ActorKind::Rat => self.wander(id, events),
-        }
+        let turns = (self.turn() - before / schedule::TURN) as u32;
+        let dawns = (was == 0 && left > 0) as u32;
+        self.suffer(turns, dawns, events);
     }
 
     /// Steps to a random free neighbouring cell, or sits still. Creatures
     /// keep to their own level.
-    fn wander(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn wander(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
         const DIRS: [Dir8; 8] = [
             Dir8::N,
             Dir8::NE,
@@ -506,6 +629,7 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actor::ActorKind;
     use crate::entity::ItemKind;
     use crate::schedule::TURN;
 
@@ -515,7 +639,7 @@ mod tests {
 
     fn rats(w: &World) -> Vec<(ActorId, GridPos)> {
         w.actors()
-            .filter(|(_, a)| a.kind == ActorKind::Rat)
+            .filter(|(_, a)| a.kind == ActorKind::RatPack)
             .map(|(id, a)| (id, a.pos))
             .collect()
     }
@@ -524,7 +648,7 @@ mod tests {
     fn the_demo_has_rats_on_both_levels() {
         let w = demo();
         let levels: Vec<usize> = rats(&w).iter().map(|(_, p)| p.level).collect();
-        assert_eq!(levels, vec![0, 1]);
+        assert_eq!(levels, vec![0, 1, 1]);
     }
 
     #[test]
@@ -569,7 +693,7 @@ mod tests {
         assert_ne!(rats(&w), before);
         // They never leave their level.
         let levels: Vec<usize> = rats(&w).iter().map(|(_, p)| p.level).collect();
-        assert_eq!(levels, vec![0, 1]);
+        assert_eq!(levels, vec![0, 1, 1]);
     }
 
     #[test]
@@ -589,13 +713,15 @@ mod tests {
     #[test]
     fn actors_do_not_share_a_cell() {
         let mut w = demo();
-        let (rat, pos) = rats(&w)[0];
+        let (_, pos) = rats(&w)[0];
         w.player_mut().pos = pos.offset(-1, 0);
+        // Walking into a creature strikes at it and takes a turn.
         let events = w.perform(Action::Move(Dir8::E));
-        assert_eq!(events, vec![Event::Message("A rat is in the way.".into())]);
-        assert_eq!(w.time(), 0);
-        assert_eq!(w.actor(rat).pos, pos);
-        assert!(w.spawn_actor(ActorKind::Rat, pos).is_none());
+        assert!(matches!(events[0], Event::Attack(_)));
+        assert_eq!(w.time(), TURN);
+        assert_eq!(w.player().pos, pos.offset(-1, 0));
+        let (_, pos) = rats(&w)[0];
+        assert!(w.spawn_actor(ActorKind::RatPack, pos).is_none());
 
         for _ in 0..200 {
             w.perform(Action::Wait);
@@ -743,6 +869,10 @@ mod tests {
             .find(|&y| w.levels[1].tile(8, y) == Tile::Doorway)
             .unwrap();
         let door = w.levels[1].cell(8, y).unwrap().structures[0];
+        // These are about the door, not about what waits behind it.
+        for actor in w.actors.iter_mut().skip(1) {
+            actor.alive = false;
+        }
         w.player_mut().pos = GridPos::new(1, 9, y);
         w.refresh_sight();
         (door, GridPos::new(1, 8, y))
