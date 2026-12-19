@@ -90,6 +90,8 @@ pub enum Interaction {
     Travel,
     /// Hold a flame to grave mold until it is gone.
     BurnMold,
+    /// Lift the mask from the face of the masked dead.
+    TakeMask,
 }
 
 impl Interaction {
@@ -125,6 +127,7 @@ impl Interaction {
             Self::Talk => "Talk to",
             Self::Travel => "Take the trail at",
             Self::BurnMold => "Burn the mold off",
+            Self::TakeMask => "Take the mask from",
         }
     }
 }
@@ -241,6 +244,8 @@ pub struct World {
     pub(crate) scorched: Vec<GridPos>,
     /// The looter is taken unawares: a flat Defence of 6.
     pub(crate) surprised: bool,
+    /// What the guarding dead will come for.
+    pub(crate) claims: Vec<crate::guardian::Claim>,
     /// Turns with no light at all, toward the next point of dread.
     pub(crate) dark_turns: u32,
     /// Turns of daylight, toward the next point of dread gone.
@@ -336,6 +341,7 @@ impl World {
             molds: Vec::new(),
             scorched: Vec::new(),
             surprised: false,
+            claims: Vec::new(),
             dark_turns: 0,
             day_turns: 0,
             panic_left: 0,
@@ -1092,6 +1098,9 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
+            if near && self.actor(a).masked && self.actor(a).alive {
+                out.push((target, Interaction::TakeMask));
+            }
             if self.actor(a).kind.stats().is_some() {
                 let bow = self.wielded().1.ranged;
                 if !bow && self.in_melee_reach(a) {

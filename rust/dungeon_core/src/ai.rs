@@ -391,6 +391,9 @@ impl World {
         if state.hearing().is_none_or(|threshold| left < threshold) {
             return;
         }
+        if state == State::Dormant && self.sleeps_through(id) {
+            return;
+        }
         let sees = state != State::Dormant && self.creature_sees_player(id);
         let seen = self.is_visible(self.actor(id).pos);
         let kind = self.actor(id).kind;
@@ -447,6 +450,7 @@ impl World {
                     })
             })
             .map(|(id, _)| id)
+            .filter(|id| !self.sleeps_through(*id))
             .collect();
         for id in sleepers {
             self.start_hunting(id, false, events);
@@ -608,7 +612,6 @@ impl World {
         let Some(stats) = kind.stats() else {
             return cost::WAIT;
         };
-        let state = self.actor(id).mind.state;
         let here = self.actor(id).pos;
         let player = self.player().pos;
         let same_level = here.level == player.level;
@@ -626,6 +629,15 @@ impl World {
                 "The air turns sweet and foul. Something rotten is very close.".into(),
             ));
         }
+        // What it guards may decide the turn for it, and spirits go by
+        // their own rules altogether.
+        if let Some(spent) = self.guardian_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.spirit_turn(id, events) {
+            return spent;
+        }
+        let state = self.actor(id).mind.state;
         if state == State::Dormant {
             return cost::WAIT;
         }
@@ -796,6 +808,9 @@ impl World {
     /// A hunted looter out of the hunter's sight and moving quietly may
     /// shake it off: Stealth at Hard, once every 20 turns.
     fn hides_from(&mut self, id: ActorId, events: &mut Vec<Event>) -> bool {
+        if self.knows_where(id) {
+            return false;
+        }
         if !self.quiet || self.time < self.actor(id).mind.unnoticed_until {
             return false;
         }
@@ -907,6 +922,16 @@ impl World {
         }
         self.move_creature(id, next, events);
         Some(cost::STEP)
+    }
+
+    /// A step toward a place, or a turn spent if there is no way.
+    pub(crate) fn walk_creature_toward(
+        &mut self,
+        id: ActorId,
+        goal: GridPos,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        self.step_toward(id, goal, events).unwrap_or(cost::WAIT)
     }
 
     fn step_away_from_player(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {

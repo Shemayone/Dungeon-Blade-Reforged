@@ -573,6 +573,7 @@ impl World {
                 _ => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
+            self.guardian_falls(target, events);
             self.leave_remains(at, kind);
             return;
         }
@@ -791,6 +792,9 @@ impl World {
         let Some(stats) = actor.kind.stats() else {
             return false;
         };
+        if stats.traits.spirit {
+            return self.spirit_senses(id);
+        }
         let (from, to) = (actor.pos, self.player().pos);
         if from.level != to.level {
             return false;
@@ -863,7 +867,14 @@ impl World {
         }
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
         let damage = stats.damage + 2 * roll.degrees as i32;
-        self.hurt_player(damage, location, kind, events);
+        // A spirit's touch is not turned by mail.
+        self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
+        if kind == ActorKind::MourningShade && self.over.is_none() {
+            events.push(Event::Message(
+                "Its grief goes into you with the cold.".into(),
+            ));
+            self.add_dread(crate::spirit::SHADE_DREAD, events);
+        }
     }
 
     /// Applies damage to the looter at a location: armour, then the

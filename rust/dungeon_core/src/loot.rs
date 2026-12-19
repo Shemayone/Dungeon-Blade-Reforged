@@ -528,15 +528,16 @@ impl World {
         let st = self.structure(id);
         let (storage, pos) = (st.container, st.pos);
         let scorched = self.scorched.contains(&pos);
+        let mut laid = Vec::new();
         for find in finds {
             if scorched && crate::roster::burns_away(find.kind) {
                 continue;
             }
             let inside = storage.and_then(|c| self.put(find, ItemLocation::Container(c)));
-            if inside.is_none() {
-                self.put(find, ItemLocation::Ground(pos));
-            }
+            laid.extend(inside.or_else(|| self.put(find, ItemLocation::Ground(pos))));
         }
+        // What is laid by a wight's tomb is the wight's.
+        self.claim_goods(pos, &laid);
     }
 
     /// Marks a structure as a burial still to be rolled.

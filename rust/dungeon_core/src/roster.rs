@@ -317,6 +317,16 @@ impl World {
         if stats.traits.numbing {
             self.numb(events);
         }
+        if stats.traits.drains {
+            let p = self.player_mut();
+            p.health.drained += 1;
+            p.stamina = (p.stamina - crate::guardian::DRAIN_STAMINA)
+                .min(p.stamina_max())
+                .max(0);
+            events.push(Event::Message(
+                "The cold of it goes into the wound and takes your strength with it: 2 stamina, and a point of your pool until you have slept at camp.".into(),
+            ));
+        }
         if stats.traits.venom {
             let here = self.player().pos;
             let deep = self.district_at(here).is_some_and(|d| d.tier >= 3);

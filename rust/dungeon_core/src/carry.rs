@@ -487,11 +487,15 @@ impl World {
         }
         let name = self.item(id).display_name();
         let here = self.player().pos;
+        let jar = self.item(id).kind == ItemKind::OrganJar;
         self.destroy_item(id);
         events.push(Event::Message(format!(
             "The {name} slips out of your hands and breaks."
         )));
         self.make_noise(here, 4, Sound::PotBreak, ActorId::PLAYER, true, events);
+        if jar {
+            self.break_jar(here, events);
+        }
         true
     }
 

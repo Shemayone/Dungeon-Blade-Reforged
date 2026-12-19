@@ -176,6 +176,10 @@ pub struct Actor {
     pub parked: bool,
     /// The looter has had their first sight of it, or of its group.
     pub met: bool,
+    /// The mask is on its face (the masked dead).
+    pub masked: bool,
+    /// Clock time at which it is gone of itself (a swarm).
+    pub expires: Option<u64>,
 }
 
 impl Actor {
@@ -204,6 +208,8 @@ impl Actor {
             reach_ready: false,
             parked: false,
             met: false,
+            masked: kind == ActorKind::MaskedDead,
+            expires: None,
             next_time: now,
             alive: true,
         }
@@ -224,7 +230,8 @@ impl Actor {
         } else {
             0
         };
-        (self.character.stamina_pool() - self.health.pool_lost - spores).max(2)
+        (self.character.stamina_pool() - self.health.pool_lost - self.health.drained - spores)
+            .max(2)
     }
 
     /// Counts rest toward stamina. Standing still is worth six times a

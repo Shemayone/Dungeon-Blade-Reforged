@@ -575,6 +575,12 @@ impl World {
                 if done {
                     self.handled(at, Sound::ItemTake, events);
                     self.study(i, events);
+                    if self.item(i).kind == crate::entity::ItemKind::OrganJar {
+                        events.push(Event::Message(
+                            "Something in the jar shifts and rattles as you lift it. Carried with care it will keep."
+                                .into(),
+                        ));
+                    }
                     cost::TAKE
                 } else {
                     cost::FREE
@@ -585,6 +591,7 @@ impl World {
                 self.player_attack(a, blow, events)
             }
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
+            (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {
