@@ -1,0 +1,496 @@
+//! The looter's map of the level they are on: what has been seen, the
+//! names of districts walked, chalk marks, notes and what the diggers
+//! said, from the whole field down to a district. A place on it can be
+//! walked to on one order.
+
+use godot::classes::image::Format;
+use godot::classes::{
+    CanvasItem, Control, IControl, Image, ImageTexture, InputEvent, InputEventMouseButton,
+    InputEventMouseMotion,
+};
+use godot::global::MouseButton;
+use godot::prelude::*;
+
+use crate::game::Game;
+
+const INK: Color = Color::from_rgba(0.89, 0.86, 0.8, 1.0);
+const FAINT: Color = Color::from_rgba(0.62, 0.58, 0.52, 1.0);
+const GOLD: Color = Color::from_rgba(0.81, 0.67, 0.35, 1.0);
+const GROUND: Color = Color::from_rgba(0.05, 0.045, 0.045, 1.0);
+const PANEL: Color = Color::from_rgba(0.1, 0.08, 0.08, 0.92);
+const CHALK: Color = Color::from_rgba(0.95, 0.95, 0.92, 1.0);
+const RUMOUR: Color = Color::from_rgba(0.72, 0.52, 0.86, 1.0);
+const WAY: Color = Color::from_rgba(0.95, 0.8, 0.4, 0.85);
+
+/// Screen pixels to a tile at each step of zoom: the whole field, then
+/// closer, down to one district filling the screen.
+pub(crate) const STEPS: [f32; 4] = [3.0, 6.0, 12.0, 24.0];
+const TOP: f32 = 40.0;
+const BOTTOM: f32 = 34.0;
+
+/// What a pin on the map stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PinKind {
+    Chalk,
+    Note,
+    Rumour,
+    /// A mound's mouth, by how it was found: open, shut, robbed, fallen.
+    Mound(u8),
+    Down,
+    Up,
+    Shaft,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Pin {
+    pub cell: (i32, i32),
+    pub kind: PinKind,
+    pub text: String,
+}
+
+/// Everything the map shows, as the game hands it over.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct MapData {
+    pub width: i32,
+    pub height: i32,
+    /// One RGBA pixel a tile, in row order; nothing where unseen.
+    pub pixels: Vec<u8>,
+    pub title: String,
+    pub looter: (i32, i32),
+    /// Names of districts walked, each over the middle of its ground.
+    pub names: Vec<((f32, f32), String)>,
+    pub pins: Vec<Pin>,
+}
+
+#[derive(GodotClass)]
+#[class(base=Control)]
+pub struct MapUi {
+    base: Base<Control>,
+    pub(crate) game: Option<Gd<Game>>,
+    data: MapData,
+    texture: Option<Gd<ImageTexture>>,
+    step: usize,
+    /// The tile at the middle of the screen.
+    centre: Vector2,
+    pub(crate) cursor: (i32, i32),
+    /// The way the looter would walk to the cursor, if one is known.
+    pub(crate) route: Vec<(i32, i32)>,
+    /// A note being written.
+    pub(crate) typing: Option<String>,
+    blink: f64,
+}
+
+#[godot_api]
+impl IControl for MapUi {
+    fn init(base: Base<Control>) -> Self {
+        Self {
+            base,
+            game: None,
+            data: MapData::default(),
+            texture: None,
+            step: 0,
+            centre: Vector2::ZERO,
+            cursor: (0, 0),
+            route: Vec::new(),
+            typing: None,
+            blink: 0.0,
+        }
+    }
+
+    fn process(&mut self, delta: f64) {
+        if self.base().is_visible() {
+            self.blink += delta;
+            self.base_mut().queue_redraw();
+        }
+    }
+
+    fn draw(&mut self) {
+        let mut c = self.to_gd().upcast::<CanvasItem>();
+        let size = self.base().get_size();
+        let font = self.base().get_theme_default_font();
+        let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, px: i32, col: Color| {
+            if let Some(font) = &font {
+                // A dark edge keeps words readable over the ground.
+                c.draw_string_ex(font, at + Vector2::new(1.0, 1.0), s)
+                    .font_size(px)
+                    .modulate(Color::from_rgba(0.0, 0.0, 0.0, 0.85))
+                    .done();
+                c.draw_string_ex(font, at, s)
+                    .font_size(px)
+                    .modulate(col)
+                    .done();
+            }
+        };
+        let width = |s: &str, px: i32| {
+            font.as_ref()
+                .map_or(0.0, |f| f.get_string_size_ex(s).font_size(px).done().x)
+        };
+        c.draw_rect(Rect2::new(Vector2::ZERO, size), GROUND);
+
+        let scale = STEPS[self.step];
+        let origin = self.origin(size);
+        if let Some(texture) = &self.texture {
+            let all = Rect2::new(
+                origin,
+                Vector2::new(self.data.width as f32, self.data.height as f32) * scale,
+            );
+            c.draw_texture_rect(texture, all, false);
+            c.draw_rect_ex(all, FAINT).filled(false).width(1.0).done();
+        }
+        let spot = |cell: (i32, i32)| {
+            origin + Vector2::new(cell.0 as f32 + 0.5, cell.1 as f32 + 0.5) * scale
+        };
+
+        // The way to the cursor, a dot a step.
+        let dot = (scale / 3.0).max(1.0);
+        for cell in &self.route {
+            let at = spot(*cell);
+            c.draw_rect(
+                Rect2::new(at - Vector2::splat(dot / 2.0), Vector2::splat(dot)),
+                WAY,
+            );
+        }
+
+        for (at, name) in &self.data.names {
+            let px = if self.step == 0 { 13 } else { 17 };
+            let middle = origin + Vector2::new(at.0, at.1) * scale;
+            let w = width(name, px);
+            // Above the middle, where the pins are thickest.
+            let at = middle - Vector2::new(w / 2.0, scale * 6.0);
+            text(&mut c, at, name, px, FAINT);
+        }
+
+        let r = (scale * 0.8).clamp(4.0, 9.0);
+        for pin in &self.data.pins {
+            let at = spot(pin.cell);
+            match pin.kind {
+                PinKind::Chalk => {
+                    let d = Vector2::new(r * 0.7, r * 0.7);
+                    let e = Vector2::new(r * 0.7, -r * 0.7);
+                    c.draw_line_ex(at - d, at + d, CHALK).width(2.0).done();
+                    c.draw_line_ex(at - e, at + e, CHALK).width(2.0).done();
+                }
+                PinKind::Note => {
+                    c.draw_line_ex(at, at - Vector2::new(0.0, r * 1.6), GOLD)
+                        .width(2.0)
+                        .done();
+                    c.draw_rect(
+                        Rect2::new(at - Vector2::new(0.0, r * 1.6), Vector2::new(r, r * 0.8)),
+                        GOLD,
+                    );
+                }
+                PinKind::Rumour => {
+                    let points = PackedVector2Array::from(&[
+                        at - Vector2::new(0.0, r * 1.5),
+                        at + Vector2::new(r, 0.0) - Vector2::new(0.0, r * 0.2),
+                        at + Vector2::new(0.0, r * 1.1),
+                        at - Vector2::new(r, 0.0) - Vector2::new(0.0, r * 0.2),
+                    ]);
+                    c.draw_colored_polygon(&points, RUMOUR);
+                }
+                PinKind::Mound(look) => {
+                    let col = match look {
+                        0 => Color::from_rgba(0.55, 0.8, 0.5, 1.0),
+                        1 => Color::from_rgba(0.85, 0.82, 0.74, 1.0),
+                        2 => Color::from_rgba(0.6, 0.52, 0.42, 1.0),
+                        _ => Color::from_rgba(0.75, 0.42, 0.34, 1.0),
+                    };
+                    c.draw_arc_ex(at, r * 0.8, 0.0, std::f32::consts::TAU, 16, col)
+                        .width(2.0)
+                        .done();
+                }
+                PinKind::Down | PinKind::Up | PinKind::Shaft => {
+                    let up = pin.kind == PinKind::Up;
+                    let tip = if up { -r } else { r };
+                    let points = PackedVector2Array::from(&[
+                        at + Vector2::new(-r * 0.8, -tip * 0.6),
+                        at + Vector2::new(r * 0.8, -tip * 0.6),
+                        at + Vector2::new(0.0, tip),
+                    ]);
+                    let col = if pin.kind == PinKind::Shaft {
+                        Color::from_rgba(0.5, 0.7, 0.9, 1.0)
+                    } else {
+                        GOLD
+                    };
+                    c.draw_colored_polygon(&points, col);
+                }
+            }
+            // Words show close in, or under the cursor.
+            let near = pin.cell == self.cursor;
+            if !pin.text.is_empty()
+                && pin.kind != PinKind::Rumour
+                && !matches!(pin.kind, PinKind::Mound(_))
+                && (self.step >= 2 || near)
+            {
+                text(
+                    &mut c,
+                    at + Vector2::new(r + 3.0, 4.0),
+                    &pin.text,
+                    13,
+                    if pin.kind == PinKind::Chalk {
+                        CHALK
+                    } else {
+                        GOLD
+                    },
+                );
+            }
+        }
+
+        // The looter, beating so it is found at a glance.
+        let beat = ((self.blink * 3.0).sin() * 0.5 + 0.5) as f32;
+        let here = spot(self.data.looter);
+        c.draw_circle(
+            here,
+            (scale * 0.5).max(3.0) + beat * 2.0,
+            Color::from_rgba(1.0, 0.35, 0.2, 0.35),
+        );
+        c.draw_circle(
+            here,
+            (scale * 0.35).max(2.0),
+            Color::from_rgba(1.0, 0.92, 0.75, 1.0),
+        );
+
+        // The cursor: a box round its tile and hairs out from it.
+        let at = spot(self.cursor);
+        let half = (scale / 2.0).max(3.0) + 1.0;
+        c.draw_rect_ex(
+            Rect2::new(at - Vector2::splat(half), Vector2::splat(half * 2.0)),
+            GOLD,
+        )
+        .filled(false)
+        .width(1.0)
+        .done();
+        for d in [
+            Vector2::new(1.0, 0.0),
+            Vector2::new(-1.0, 0.0),
+            Vector2::new(0.0, 1.0),
+            Vector2::new(0.0, -1.0),
+        ] {
+            c.draw_line(at + d * (half + 2.0), at + d * (half + 8.0), GOLD);
+        }
+
+        // Head and foot.
+        c.draw_rect(Rect2::new(Vector2::ZERO, Vector2::new(size.x, TOP)), PANEL);
+        c.draw_rect(
+            Rect2::new(
+                Vector2::new(0.0, size.y - BOTTOM),
+                Vector2::new(size.x, BOTTOM),
+            ),
+            PANEL,
+        );
+        text(&mut c, Vector2::new(14.0, 27.0), &self.data.title, 20, GOLD);
+        let what = self.under_cursor();
+        let w = width(&what, 15);
+        text(
+            &mut c,
+            Vector2::new(size.x - 14.0 - w, 26.0),
+            &what,
+            15,
+            INK,
+        );
+        let foot = match &self.typing {
+            Some(words) => {
+                let bar = if (self.blink * 2.0) as i64 % 2 == 0 {
+                    "_"
+                } else {
+                    " "
+                };
+                format!("Note: {words}{bar}    Enter: write it   Esc: leave it")
+            }
+            None => "Arrows: move (Shift: far)   + / -: zoom   Enter: walk there   N: note   \
+                     Delete: strike note   Tab: next mark   Home: yourself   M / Esc: close"
+                .to_string(),
+        };
+        text(
+            &mut c,
+            Vector2::new(14.0, size.y - 11.0),
+            &foot,
+            14,
+            if self.typing.is_some() { GOLD } else { FAINT },
+        );
+    }
+
+    fn gui_input(&mut self, event: Gd<InputEvent>) {
+        if self.typing.is_some() {
+            return;
+        }
+        if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+            if let Some(cell) = self.cell_at(motion.get_position()) {
+                if cell != self.cursor {
+                    self.cursor = cell;
+                    self.tell("map_cursor_moved");
+                }
+            }
+        } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
+            if !button.is_pressed() {
+                return;
+            }
+            match button.get_button_index() {
+                MouseButton::LEFT => {
+                    if let Some(cell) = self.cell_at(button.get_position()) {
+                        self.cursor = cell;
+                        self.tell(if button.is_double_click() {
+                            "map_walk"
+                        } else {
+                            "map_cursor_moved"
+                        });
+                    }
+                }
+                MouseButton::WHEEL_UP => self.zoom(1),
+                MouseButton::WHEEL_DOWN => self.zoom(-1),
+                _ => {}
+            }
+        }
+    }
+}
+
+impl MapUi {
+    /// Where on the screen the map's corner lies.
+    fn origin(&self, size: Vector2) -> Vector2 {
+        let scale = STEPS[self.step];
+        let middle = Vector2::new(size.x / 2.0, TOP + (size.y - TOP - BOTTOM) / 2.0);
+        (middle - self.centre * scale).round()
+    }
+
+    fn cell_at(&self, at: Vector2) -> Option<(i32, i32)> {
+        let size = self.base().get_size();
+        if at.y < TOP || at.y > size.y - BOTTOM {
+            return None;
+        }
+        let cell = (at - self.origin(size)) / STEPS[self.step];
+        let cell = (cell.x.floor() as i32, cell.y.floor() as i32);
+        ((0..self.data.width).contains(&cell.0) && (0..self.data.height).contains(&cell.1))
+            .then_some(cell)
+    }
+
+    /// The game comes back for the cursor once this call is over.
+    fn tell(&mut self, what: &str) {
+        self.base_mut().queue_redraw();
+        if let Some(mut game) = self.game.clone() {
+            game.call_deferred(what, &[]);
+        }
+    }
+
+    /// What the top line says of the tile under the cursor.
+    fn under_cursor(&self) -> String {
+        let mut parts: Vec<String> = self
+            .data
+            .pins
+            .iter()
+            .filter(|p| p.cell == self.cursor && !p.text.is_empty())
+            .map(|p| match p.kind {
+                PinKind::Chalk => format!("Chalked: {}", p.text),
+                PinKind::Note => format!("Note: {}", p.text),
+                PinKind::Rumour => format!("They say: {}", p.text),
+                _ => p.text.clone(),
+            })
+            .collect();
+        if !self.route.is_empty() {
+            parts.push(format!("{} steps", self.route.len()));
+        }
+        parts.push(format!("({}, {})", self.cursor.0, self.cursor.1));
+        parts.join("   ")
+    }
+
+    /// Opens the map on new ground, or brings it up to date.
+    pub(crate) fn show(&mut self, data: MapData, fresh: bool) {
+        let bytes = PackedByteArray::from(data.pixels.as_slice());
+        self.texture =
+            Image::create_from_data(data.width, data.height, false, Format::RGBA8, &bytes)
+                .and_then(|image| ImageTexture::create_from_image(&image));
+        if fresh {
+            self.cursor = data.looter;
+            self.route.clear();
+            self.typing = None;
+            self.step = 0;
+            self.centre = Vector2::new(data.width as f32 / 2.0, data.height as f32 / 2.0);
+            // A small level is looked at close.
+            let room = self.base().get_size() - Vector2::new(0.0, TOP + BOTTOM);
+            while self.step + 1 < STEPS.len()
+                && data.width as f32 * STEPS[self.step + 1] <= room.x
+                && data.height as f32 * STEPS[self.step + 1] <= room.y
+            {
+                self.step += 1;
+            }
+        }
+        self.data = data;
+        self.base_mut().queue_redraw();
+    }
+
+    pub(crate) fn step(&self) -> usize {
+        self.step
+    }
+
+    /// Closer or further, about the cursor.
+    pub(crate) fn zoom(&mut self, by: i32) {
+        let step = (self.step as i32 + by).clamp(0, STEPS.len() as i32 - 1) as usize;
+        if step != self.step {
+            self.step = step;
+            self.follow(true);
+        }
+    }
+
+    /// Moves the cursor, and the view with it when it nears an edge.
+    pub(crate) fn nudge(&mut self, dx: i32, dy: i32) {
+        self.cursor = (
+            (self.cursor.0 + dx).clamp(0, self.data.width - 1),
+            (self.cursor.1 + dy).clamp(0, self.data.height - 1),
+        );
+        self.follow(false);
+    }
+
+    pub(crate) fn go_to(&mut self, cell: (i32, i32)) {
+        self.cursor = cell;
+        self.follow(true);
+    }
+
+    /// The next mark, note or rumour after the cursor, in reading order.
+    pub(crate) fn next_mark(&mut self) {
+        let mut cells: Vec<(i32, i32)> = self
+            .data
+            .pins
+            .iter()
+            .filter(|p| matches!(p.kind, PinKind::Chalk | PinKind::Note | PinKind::Rumour))
+            .map(|p| p.cell)
+            .collect();
+        cells.sort_by_key(|c| (c.1, c.0));
+        cells.dedup();
+        let key = (self.cursor.1, self.cursor.0);
+        let next = cells
+            .iter()
+            .find(|c| (c.1, c.0) > key)
+            .or(cells.first())
+            .copied();
+        if let Some(cell) = next {
+            self.go_to(cell);
+        }
+    }
+
+    /// Keeps the cursor on screen; `middle` puts it in the middle.
+    fn follow(&mut self, middle: bool) {
+        let scale = STEPS[self.step];
+        let size = self.base().get_size();
+        let room = Vector2::new(size.x, size.y - TOP - BOTTOM) / scale;
+        let at = Vector2::new(self.cursor.0 as f32 + 0.5, self.cursor.1 as f32 + 0.5);
+        let whole = Vector2::new(self.data.width as f32, self.data.height as f32);
+        if middle {
+            self.centre = at;
+        } else {
+            let slack = room / 2.0 - Vector2::splat(3.0);
+            self.centre.x = self.centre.x.clamp(at.x - slack.x, at.x + slack.x);
+            self.centre.y = self.centre.y.clamp(at.y - slack.y, at.y + slack.y);
+        }
+        // No further over the edge than it takes to fill the screen.
+        for (c, room, whole) in [
+            (&mut self.centre.x, room.x, whole.x),
+            (&mut self.centre.y, room.y, whole.y),
+        ] {
+            *c = if whole <= room {
+                whole / 2.0
+            } else {
+                c.clamp(room / 2.0, whole - room / 2.0)
+            };
+        }
+        self.base_mut().queue_redraw();
+    }
+}

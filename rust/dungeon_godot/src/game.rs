@@ -15,8 +15,10 @@ use godot::prelude::*;
 use crate::art::{Art, Pose};
 use crate::audio::{sound_id, Audio};
 use crate::camp_ui::{self, CampUi};
+use crate::chunk::{self, Chunk};
 use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
+use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
 use crate::paint::{self, TILE};
 
@@ -44,6 +46,15 @@ pub struct Game {
     main_menu: Option<Gd<MenuUi>>,
     /// The list of the camp trader the looter is dealing with.
     camp: Option<Gd<CampUi>>,
+    /// The map of the level, over everything while it is open.
+    map: Option<Gd<MapUi>>,
+    /// Words being chosen for a chalk mark.
+    chalking: Option<String>,
+    /// The ground as it was last drawn, by level and place in the grid
+    /// of chunks, each with a hash of what its tiles looked like.
+    chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
+    /// Something may have changed the look of the ground.
+    ground_stale: bool,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
     field_start: bool,
@@ -113,6 +124,10 @@ impl INode2D for Game {
             camp: None,
             field_start: false,
             practice: false,
+            map: None,
+            chalking: None,
+            chunks: std::collections::HashMap::new(),
+            ground_stale: true,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
             saved_turn: 0,
@@ -223,6 +238,14 @@ impl INode2D for Game {
         hud.add_child(&camp);
         self.camp = Some(camp);
 
+        let mut map = MapUi::new_alloc();
+        map.bind_mut().game = Some(self.to_gd());
+        map.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        map.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        map.set_visible(false);
+        hud.add_child(&map);
+        self.map = Some(map);
+
         let mut menu = PopupMenu::new_alloc();
         menu.connect(
             "index_pressed",
@@ -301,11 +324,16 @@ impl INode2D for Game {
         // Long work runs on by itself, several turns a frame, until it
         // is done, something stops it, or a key is pressed.
         if self.playing {
-            for _ in 0..6 {
-                if self.world.task().is_none() || self.world.death().is_some() {
+            for n in 0..6 {
+                let walking = self.world.task().is_none() && self.world.walk().is_some();
+                if (self.world.task().is_none() && !walking) || self.world.death().is_some() {
                     break;
                 }
                 self.act(Action::Continue);
+                // A walk is watched, two steps a frame.
+                if walking && n >= 1 {
+                    break;
+                }
             }
         }
         let mouse = self.base().get_global_mouse_position();
@@ -324,6 +352,9 @@ impl INode2D for Game {
             .filter(|c| self.world.is_visible(pos) && (c.has_entities() || creature))
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
+        if self.playing {
+            self.tend_the_ground();
+        }
         self.base_mut().queue_redraw();
     }
 
@@ -356,49 +387,10 @@ impl INode2D for Game {
                 let visible = self.world.is_visible(pos);
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
-                let door_closed = cell.structures.iter().any(|s| {
-                    let st = self.world.structure(*s);
-                    st.kind == StructureKind::Door && st.blocks_movement()
-                });
-                // The way into a mound is drawn as the mound is found.
-                let mouth = matches!(cell.tile, dungeon_core::Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE);
-                let mound =
-                    mouth
-                        .then(|| self.world.mound_at(pos))
-                        .flatten()
-                        .map(|(state, opened)| match state {
-                            MoundState::Open => 0,
-                            MoundState::Sealed if opened => 0,
-                            MoundState::Sealed => 1,
-                            MoundState::Buried if opened => 5,
-                            MoundState::Buried => 2,
-                            MoundState::Plundered => 3,
-                            MoundState::Collapsed => 4,
-                        });
-                let drawn = match mound {
-                    Some(look) => self.art.mound_entrance(&mut canvas, look, at),
-                    None => false,
-                };
-                // A door under plaster is wall until it is found.
-                let walled = cell.structures.iter().any(|s| {
-                    let st = self.world.structure(*s);
-                    st.kind == StructureKind::SecretDoor && st.hidden
-                });
-                let tile = if walled {
-                    dungeon_core::Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))
-                } else {
-                    cell.tile
-                };
-                let set = self
-                    .world
-                    .district_at(pos)
-                    .map(|d| match d.theme().id.as_str() {
-                        "ossuary_galleries" => "ossuary",
-                        other => other,
-                    });
-                if !drawn && !self.art.tile(&mut canvas, tile, door_closed, set, at) {
-                    paint::tile(&mut canvas, tile, at);
-                }
+                // The ground itself is already there, drawn by its chunk.
+                // What shuts a mound is in the picture of its mouth.
+                let drawn =
+                    self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
                     // A niche under plaster is wall until it is found.
@@ -517,6 +509,38 @@ impl INode2D for Game {
                 .done();
         }
 
+        // Chalk on the stone shows wherever it has been seen.
+        let level_now = self.world.player().pos.level;
+        for mark in self.world.marks() {
+            let (x, y) = (mark.pos.x, mark.pos.y);
+            if !mark.chalk
+                || mark.pos.level != level_now
+                || x < x0
+                || x >= x1
+                || y < y0
+                || y >= y1
+                || !self.world.is_remembered(mark.pos)
+            {
+                continue;
+            }
+            let at = Vector2::new(x as f32, y as f32) * TILE;
+            let white = Color::from_rgba(0.95, 0.95, 0.9, 0.9);
+            // An arrow scrawled low on the stone.
+            let (a, b) = (
+                at + Vector2::new(7.0, TILE - 7.0),
+                at + Vector2::new(17.0, TILE - 15.0),
+            );
+            canvas.draw_line_ex(a, b, white).width(1.5).done();
+            canvas
+                .draw_line_ex(b, b + Vector2::new(-5.0, 0.5), white)
+                .width(1.5)
+                .done();
+            canvas
+                .draw_line_ex(b, b + Vector2::new(-0.5, 5.0), white)
+                .width(1.5)
+                .done();
+        }
+
         let p = self.world.player().pos;
         for (id, actor) in self.world.actors() {
             if id == ActorId::PLAYER || !actor.alive || !self.world.is_visible(actor.pos) {
@@ -631,7 +655,14 @@ impl INode2D for Game {
             return;
         }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
-            if key.is_pressed() && self.dealing().is_some() {
+            if key.is_pressed() && (self.map_open() || self.chalking.is_some()) {
+                self.map_key(
+                    key.get_keycode(),
+                    key.get_unicode(),
+                    key.is_echo(),
+                    key.is_shift_pressed(),
+                );
+            } else if key.is_pressed() && self.dealing().is_some() {
                 self.camp_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() {
                 self.on_key(key.get_keycode(), key.is_echo(), key.is_shift_pressed());
@@ -767,6 +798,78 @@ impl Game {
         self.world.refresh_sight();
         self.refresh_ui();
         Vector2i::new(x, y)
+    }
+
+    /// The cursor is somewhere new: is there a known way to it?
+    #[func]
+    fn map_cursor_moved(&mut self) {
+        let Some(mut map) = self.map.clone() else {
+            return;
+        };
+        let (x, y) = map.bind().cursor;
+        let route = self.world.route_to(x, y).unwrap_or_default();
+        map.bind_mut().route = route;
+        map.queue_redraw();
+    }
+
+    /// Rolls the map up and sets out for the cursor.
+    #[func]
+    fn map_walk(&mut self) {
+        let Some(map) = self.map.clone() else {
+            return;
+        };
+        let (x, y) = map.bind().cursor;
+        self.close_map();
+        self.act(Action::Travel(x, y));
+    }
+
+    /// The map's cursor, zoom and whether it is open: for the test
+    /// scripts.
+    #[func]
+    fn map_line(&self) -> GString {
+        let line = match &self.map {
+            Some(map) if map.is_visible() => {
+                let m = map.bind();
+                format!(
+                    "open step {} cursor {},{} route {} marks {}",
+                    m.step(),
+                    m.cursor.0,
+                    m.cursor.1,
+                    m.route.len(),
+                    self.world.marks().len()
+                )
+            }
+            _ => format!(
+                "shut marks {} walking {} chunks {}",
+                self.world.marks().len(),
+                self.world.walk().map_or(0, |t| t.left()),
+                self.chunks_kept()
+            ),
+        };
+        GString::from(line.as_str())
+    }
+
+    /// Puts the map's cursor on a tile: for the test scripts.
+    #[func]
+    fn map_point(&mut self, x: i32, y: i32) {
+        if let Some(map) = &mut self.map {
+            map.bind_mut().go_to((x, y));
+        }
+        self.map_cursor_moved();
+    }
+
+    /// Puts a stick of chalk in the looter's pack: for the test scripts.
+    #[func]
+    fn hand_chalk(&mut self) -> bool {
+        let Some(bag) = self.world.player_bag() else {
+            return false;
+        };
+        self.world
+            .spawn_item(
+                dungeon_core::ItemKind::Chalk,
+                dungeon_core::ItemLocation::Container(bag),
+            )
+            .is_some()
     }
 
     /// Sets the looter down beside the nearest gate of a kind ("door",
@@ -929,7 +1032,208 @@ impl Game {
     }
 }
 
+/// How a tile of ground is to be drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct GroundLook {
+    tile: dungeon_core::Tile,
+    door_closed: bool,
+    /// The look of a mound's mouth, where this is one.
+    mound: Option<u32>,
+}
+
 impl Game {
+    /// What the ground of a cell looks like to the looter.
+    fn ground_look(&self, pos: GridPos, cell: &dungeon_core::Cell) -> GroundLook {
+        let door_closed = cell.structures.iter().any(|s| {
+            let st = self.world.structure(*s);
+            st.kind == StructureKind::Door && st.blocks_movement()
+        });
+        // The way into a mound is drawn as the mound is found.
+        let mouth = matches!(cell.tile, dungeon_core::Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE);
+        let mound = mouth
+            .then(|| self.world.mound_at(pos))
+            .flatten()
+            .map(|(state, opened)| match state {
+                MoundState::Open => 0,
+                MoundState::Sealed if opened => 0,
+                MoundState::Sealed => 1,
+                MoundState::Buried if opened => 5,
+                MoundState::Buried => 2,
+                MoundState::Plundered => 3,
+                MoundState::Collapsed => 4,
+            });
+        // A door under plaster is wall until it is found.
+        let walled = cell.structures.iter().any(|s| {
+            let st = self.world.structure(*s);
+            st.kind == StructureKind::SecretDoor && st.hidden
+        });
+        let tile = if walled {
+            dungeon_core::Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))
+        } else {
+            cell.tile
+        };
+        GroundLook {
+            tile,
+            door_closed,
+            mound,
+        }
+    }
+
+    /// The tiles of a chunk, clipped to the level.
+    fn chunk_cells(&self, level: usize, cx: i32, cy: i32) -> (i32, i32, i32, i32) {
+        let (w, h) = self
+            .world
+            .levels
+            .get(level)
+            .map_or((0, 0), |l| (l.width, l.height));
+        (
+            cx * chunk::SIDE,
+            cy * chunk::SIDE,
+            ((cx + 1) * chunk::SIDE).min(w),
+            ((cy + 1) * chunk::SIDE).min(h),
+        )
+    }
+
+    /// Draws the remembered ground of one chunk. Called by the chunk
+    /// when the engine wants it drawn again.
+    pub(crate) fn draw_ground(&self, canvas: &mut Gd<CanvasItem>, level: usize, cx: i32, cy: i32) {
+        let Some(map) = self.world.levels.get(level) else {
+            return;
+        };
+        let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let Some(cell) = map.cell(x, y) else {
+                    continue;
+                };
+                let pos = GridPos::new(level, x, y);
+                // Unknown cells and solid rock stay black.
+                if !self.world.is_remembered(pos) || cell.tile == dungeon_core::Tile::Void {
+                    continue;
+                }
+                let at = Vector2::new(x as f32, y as f32) * TILE;
+                let look = self.ground_look(pos, cell);
+                let drawn = match look.mound {
+                    Some(mouth) => self.art.mound_entrance(canvas, mouth, at),
+                    None => false,
+                };
+                let set = self
+                    .world
+                    .district_at(pos)
+                    .map(|d| match d.theme().id.as_str() {
+                        "ossuary_galleries" => "ossuary",
+                        other => other,
+                    });
+                if !drawn && !self.art.tile(canvas, look.tile, look.door_closed, set, at) {
+                    paint::tile(canvas, look.tile, at);
+                }
+            }
+        }
+    }
+
+    /// A number that changes when the look of a chunk's ground does.
+    fn ground_hash(&self, level: usize, cx: i32, cy: i32) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        let Some(map) = self.world.levels.get(level) else {
+            return 0;
+        };
+        let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let pos = GridPos::new(level, x, y);
+                match map.cell(x, y).filter(|_| self.world.is_remembered(pos)) {
+                    Some(cell) => self.ground_look(pos, cell).hash(&mut hasher),
+                    None => 0u8.hash(&mut hasher),
+                }
+            }
+        }
+        hasher.finish()
+    }
+
+    /// The tiles the camera sees, with a margin: x0, y0, x1, y1.
+    fn cells_in_view(&self) -> Option<(i32, i32, i32, i32)> {
+        let camera = self.camera.as_ref()?;
+        let half = self.base().get_viewport_rect().size / camera.get_zoom() / 2.0;
+        let center = camera.get_screen_center_position();
+        let level = self.world.current_level();
+        Some((
+            (((center.x - half.x) / TILE).floor() as i32 - 1).max(0),
+            (((center.y - half.y) / TILE).floor() as i32 - 1).max(0),
+            (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width),
+            (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height),
+        ))
+    }
+
+    /// Keeps a chunk of ground under everything the camera sees: makes
+    /// those that are missing, has those drawn again whose tiles have
+    /// changed, and lets go of those left far behind.
+    fn tend_the_ground(&mut self) {
+        let Some((x0, y0, x1, y1)) = self.cells_in_view() else {
+            return;
+        };
+        let level = self.world.player().pos.level;
+        let (c0, r0) = (x0.div_euclid(chunk::SIDE), y0.div_euclid(chunk::SIDE));
+        let (c1, r1) = (
+            (x1 - 1).max(x0).div_euclid(chunk::SIDE),
+            (y1 - 1).max(y0).div_euclid(chunk::SIDE),
+        );
+        let stale = std::mem::take(&mut self.ground_stale);
+        for cy in r0..=r1 {
+            for cx in c0..=c1 {
+                let key = (level, cx, cy);
+                if !stale && self.chunks.contains_key(&key) {
+                    continue;
+                }
+                let hash = self.ground_hash(level, cx, cy);
+                match self.chunks.get_mut(&key) {
+                    Some((node, was)) => {
+                        if *was != hash {
+                            *was = hash;
+                            node.queue_redraw();
+                        }
+                    }
+                    None => {
+                        let mut node = Chunk::new_alloc();
+                        {
+                            let mut chunk = node.bind_mut();
+                            chunk.game = Some(self.to_gd());
+                            chunk.level = level;
+                            chunk.at = (cx, cy);
+                        }
+                        // Under what the game draws itself.
+                        node.set_draw_behind_parent(true);
+                        self.base_mut().add_child(&node);
+                        self.chunks.insert(key, (node, hash));
+                    }
+                }
+            }
+        }
+        // Those of other levels, or well out of view, are let go.
+        let far = |k: &(usize, i32, i32)| {
+            k.0 != level || k.1 < c0 - 3 || k.1 > c1 + 3 || k.2 < r0 - 3 || k.2 > r1 + 3
+        };
+        let gone: Vec<(usize, i32, i32)> = self.chunks.keys().filter(|k| far(k)).copied().collect();
+        for key in gone {
+            if let Some((mut node, _)) = self.chunks.remove(&key) {
+                node.queue_free();
+            }
+        }
+    }
+
+    /// Forgets every drawn chunk: the world is another one.
+    fn clear_the_ground(&mut self) {
+        for (_, (mut node, _)) in self.chunks.drain() {
+            node.queue_free();
+        }
+        self.ground_stale = true;
+    }
+
+    /// How many chunks of ground are kept drawn: for the test scripts.
+    pub(crate) fn chunks_kept(&self) -> usize {
+        self.chunks.len()
+    }
+
     fn player_pixel_center(&self) -> Vector2 {
         let p = self.world.player().pos;
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
@@ -1007,6 +1311,7 @@ impl Game {
             Entry::Continue => match dungeon_core::save::load(self.save_dir()) {
                 Ok(world) => {
                     self.world = world;
+                    self.clear_the_ground();
                     self.enter_play();
                     let name = self.world.player().name.clone();
                     self.log(&format!("{name} takes up where they left off."));
@@ -1020,6 +1325,7 @@ impl Game {
                     menu.set_visible(false);
                 }
                 self.world = World::new_demo(self.seed);
+                self.clear_the_ground();
                 if let Some(mut creation) = self.creation.clone() {
                     creation.bind_mut().start(self.seed);
                     creation.set_visible(true);
@@ -1158,6 +1464,7 @@ impl Game {
     /// Puts a new looter into their world and hands over the keys.
     fn arrive(&mut self, world: World, name: &str, background: Option<Background>) {
         self.world = world;
+        self.clear_the_ground();
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
         if self.field_start {
             self.enter_play();
@@ -1245,6 +1552,7 @@ impl Game {
 
     /// Brings labels and the inventory panel in line with the world.
     pub(crate) fn refresh_ui(&mut self) {
+        self.ground_stale = true;
         let p = self.world.player().pos;
         if self.playing {
             let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
@@ -1399,7 +1707,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse / talk: X   Pick up: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Click: use / strike   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -1558,6 +1866,7 @@ impl Game {
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
         self.world = World::new_demo(self.seed);
+        self.clear_the_ground();
         self.playing = false;
         self.sneaking = false;
         self.target = None;
@@ -1577,7 +1886,7 @@ impl Game {
 
     fn on_key(&mut self, key: Key, echo: bool, shift: bool) {
         // Any key lays long work down, and does nothing else.
-        if self.world.task().is_some() {
+        if self.world.task().is_some() || self.world.walk().is_some() {
             if !echo {
                 self.act(Action::Stop);
             }
@@ -1659,6 +1968,19 @@ impl Game {
             Key::R => self.act(Action::Rest),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
+            Key::M if !echo => self.open_map(),
+            Key::K if !echo => {
+                if self
+                    .world
+                    .best_tool(dungeon_core::ItemKind::Chalk)
+                    .is_none()
+                {
+                    self.log("You have no chalk.");
+                } else {
+                    self.chalking = Some(String::new());
+                    self.show_chalking();
+                }
+            }
             Key::X => self.use_in_reach(),
             // Pick up what lies underfoot.
             Key::COMMA => {
@@ -1720,11 +2042,22 @@ impl Game {
                         self.open_storage = None;
                     }
                 }
-                Event::ActorMoved { actor, .. } => {
+                Event::ActorMoved { actor, to, .. } => {
                     if actor == ActorId::PLAYER {
                         let target = self.player_pixel_center();
                         if let Some(camera) = &mut self.camera {
                             camera.set_position(target);
+                        }
+                        // Chalk underfoot is read in passing, unless the
+                        // looter is walking a way they know.
+                        let words = self
+                            .world
+                            .marks()
+                            .iter()
+                            .find(|m| m.chalk && m.pos == to && !m.text.is_empty())
+                            .map(|m| m.text.clone());
+                        if let Some(words) = words.filter(|_| self.world.walk().is_none()) {
+                            self.log(&format!("Chalked here: {words}"));
                         }
                     }
                 }
@@ -1948,6 +2281,357 @@ impl Game {
                     sheet.set_visible(show);
                 }
             }
+            _ => {}
+        }
+    }
+
+    fn map_open(&self) -> bool {
+        self.map.as_ref().is_some_and(|m| m.is_visible())
+    }
+
+    /// The colour of a tile on the map.
+    fn map_colour(&self, pos: GridPos) -> [u8; 4] {
+        use dungeon_core::Tile;
+        let Some(cell) = self.world.levels[pos.level].cell(pos.x, pos.y) else {
+            return [0, 0, 0, 0];
+        };
+        if !self.world.is_remembered(pos) || cell.tile == Tile::Void {
+            return [0, 0, 0, 0];
+        }
+        // What stands there says more than the floor under it.
+        let mut thing: Option<[u8; 3]> = None;
+        for s in &cell.structures {
+            let st = self.world.structure(*s);
+            if st.hidden {
+                if st.kind == StructureKind::SecretDoor {
+                    thing = Some([86, 80, 74]);
+                }
+                continue;
+            }
+            thing = match st.kind {
+                StructureKind::Door | StructureKind::SecretDoor => Some([176, 124, 64]),
+                StructureKind::Rubble | StructureKind::BrickedWall => Some([128, 104, 84]),
+                StructureKind::Portcullis => Some([150, 150, 160]),
+                StructureKind::Building(_) | StructureKind::BuildingPart => Some([126, 96, 62]),
+                _ => thing,
+            };
+        }
+        // Each district has its own stone.
+        let stone: [u8; 3] =
+            self.world
+                .district_at(pos)
+                .map_or([92, 88, 84], |d| match d.theme().id.as_str() {
+                    "ossuary_galleries" => [112, 106, 92],
+                    "kin_vaults" => [104, 92, 84],
+                    "keepers_quarters" => [96, 100, 88],
+                    "drowned_halls" => [72, 96, 104],
+                    "warriors_rest" => [108, 88, 80],
+                    "old_diggings" => [104, 90, 66],
+                    "shrine" => [112, 100, 116],
+                    "kings_row" => [120, 108, 76],
+                    _ => [92, 88, 84],
+                });
+        let rgb: [u8; 3] = thing.unwrap_or(match cell.tile {
+            Tile::Grass { .. } => [58, 82, 44],
+            Tile::Path => [132, 112, 78],
+            Tile::Bog { .. } => [52, 66, 52],
+            Tile::Water { deep: false } => [58, 96, 122],
+            Tile::Water { deep: true } => [34, 60, 96],
+            Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE => [30, 24, 20],
+            Tile::Mound(_) => [88, 104, 60],
+            Tile::Wall(_) => [stone[0] / 3, stone[1] / 3, stone[2] / 3],
+            Tile::Pillar => [stone[0] / 2, stone[1] / 2, stone[2] / 2],
+            Tile::EarthFloor => [96, 78, 58],
+            Tile::StairsDown | Tile::StairsUp => [226, 190, 96],
+            Tile::StoneFloor { .. } | Tile::Doorway => stone,
+            Tile::Void => [0, 0, 0],
+        });
+        // What is in view now is brighter than what is remembered.
+        let lift: u8 = if self.world.is_visible(pos) { 40 } else { 0 };
+        [
+            rgb[0].saturating_add(lift),
+            rgb[1].saturating_add(lift),
+            rgb[2].saturating_add(lift),
+            255,
+        ]
+    }
+
+    /// Everything the map shows of the level the looter is on.
+    fn map_data(&self) -> MapData {
+        use dungeon_core::Tile;
+        let here = self.world.player().pos;
+        let level = self.world.current_level();
+        let (w, h) = (level.width, level.height);
+        let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+        let mut pins = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let pos = GridPos::new(here.level, x, y);
+                pixels.extend_from_slice(&self.map_colour(pos));
+                if !self.world.is_remembered(pos) {
+                    continue;
+                }
+                let Some(cell) = level.cell(x, y) else {
+                    continue;
+                };
+                let kind = match cell.tile {
+                    Tile::StairsDown => Some(PinKind::Down),
+                    Tile::StairsUp => Some(PinKind::Up),
+                    Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE => {
+                        self.world.mound_at(pos).map(|(state, opened)| {
+                            PinKind::Mound(match state {
+                                MoundState::Open => 0,
+                                MoundState::Sealed | MoundState::Buried if opened => 0,
+                                MoundState::Sealed | MoundState::Buried => 1,
+                                MoundState::Plundered => 2,
+                                MoundState::Collapsed => 3,
+                            })
+                        })
+                    }
+                    _ => cell
+                        .structures
+                        .iter()
+                        .map(|s| self.world.structure(*s))
+                        .find(|st| {
+                            !st.hidden
+                                && matches!(
+                                    st.kind,
+                                    StructureKind::Shaft | StructureKind::ShaftFoot
+                                )
+                        })
+                        .map(|_| PinKind::Shaft),
+                };
+                if let Some(kind) = kind {
+                    let text = match kind {
+                        PinKind::Down => "A stair down",
+                        PinKind::Up => "A stair up",
+                        PinKind::Shaft => "A shaft",
+                        PinKind::Mound(0) => "A mound, open",
+                        PinKind::Mound(1) => "A mound, shut",
+                        PinKind::Mound(2) => "A mound, robbed",
+                        _ => "A mound, fallen in",
+                    };
+                    pins.push(Pin {
+                        cell: (x, y),
+                        kind,
+                        text: text.to_string(),
+                    });
+                }
+            }
+        }
+        for mark in self
+            .world
+            .marks()
+            .iter()
+            .filter(|m| m.pos.level == here.level)
+        {
+            pins.push(Pin {
+                cell: (mark.pos.x, mark.pos.y),
+                kind: if mark.chalk {
+                    PinKind::Chalk
+                } else {
+                    PinKind::Note
+                },
+                text: if mark.text.is_empty() {
+                    "your mark".to_string()
+                } else {
+                    mark.text.clone()
+                },
+            });
+        }
+        // What the diggers said, pinned where they said it was.
+        if here.level == 0 && !self.world.at_camp() {
+            for rumour in &self.world.camp().rumours {
+                if let Some((at, _)) = self.world.mounds().get(rumour.mound) {
+                    pins.push(Pin {
+                        cell: (at.x, at.y),
+                        kind: PinKind::Rumour,
+                        text: rumour.text.clone(),
+                    });
+                }
+            }
+        }
+        let mut names = Vec::new();
+        if self.world.district_at(here).is_some() {
+            for d in self.world.districts().iter().filter(|d| d.visited) {
+                let mut name = d.name.clone();
+                if let Some(first) = name.get_mut(0..1) {
+                    first.make_ascii_uppercase();
+                }
+                names.push((
+                    (
+                        d.rect.0 as f32 + d.rect.2 as f32 / 2.0,
+                        d.rect.1 as f32 + d.rect.3 as f32 / 2.0,
+                    ),
+                    name,
+                ));
+            }
+        }
+        let title = if self.world.at_camp() {
+            "The looters' camp".to_string()
+        } else {
+            match here.level {
+                0 => "The moor".to_string(),
+                1 => "Under the mounds".to_string(),
+                _ => "The maze".to_string(),
+            }
+        };
+        MapData {
+            width: w,
+            height: h,
+            pixels,
+            title,
+            looter: (here.x, here.y),
+            names,
+            pins,
+        }
+    }
+
+    /// Unrolls the map of the level the looter is on.
+    fn open_map(&mut self) {
+        self.set_inventory_visible(false);
+        self.close_camp();
+        let data = self.map_data();
+        if let Some(map) = &mut self.map {
+            map.set_visible(true);
+            map.bind_mut().show(data, true);
+        }
+        self.audio.play("ui_open");
+    }
+
+    fn close_map(&mut self) {
+        if let Some(map) = &mut self.map {
+            if map.is_visible() {
+                map.set_visible(false);
+                self.audio.play("ui_close");
+            }
+        }
+    }
+
+    fn show_chalking(&mut self) {
+        if let Some(words) = &self.chalking {
+            let line = format!("Chalk what? {words}_   (Enter: mark it, Esc: leave it)");
+            // The question takes the place of its own last asking.
+            if self
+                .messages
+                .last()
+                .is_some_and(|m| m.starts_with("Chalk what?"))
+            {
+                self.messages.pop();
+            }
+            self.log(&line);
+        }
+    }
+
+    /// A letter typed into a note or a chalk mark.
+    fn typed(words: &mut String, key: Key, unicode: u32) {
+        if key == Key::BACKSPACE {
+            words.pop();
+        } else if let Some(ch) = char::from_u32(unicode).filter(|c| !c.is_control()) {
+            if words.chars().count() < dungeon_core::travel::NOTE_LENGTH {
+                words.push(ch);
+            }
+        }
+    }
+
+    /// Keys while the map is open, or while words are being chalked.
+    fn map_key(&mut self, key: Key, unicode: u32, echo: bool, shift: bool) {
+        if let Some(mut words) = self.chalking.take() {
+            match key {
+                Key::ENTER | Key::KP_ENTER => {
+                    self.messages.pop();
+                    self.world.chalk_words(&words);
+                    self.act(Action::Chalk);
+                }
+                Key::ESCAPE => {
+                    self.messages.pop();
+                    self.log("You put the chalk away.");
+                }
+                _ => {
+                    Self::typed(&mut words, key, unicode);
+                    self.chalking = Some(words);
+                    self.show_chalking();
+                }
+            }
+            return;
+        }
+        let Some(mut map) = self.map.clone() else {
+            return;
+        };
+        let typing = map.bind().typing.clone();
+        if let Some(mut words) = typing {
+            match key {
+                Key::ENTER | Key::KP_ENTER => {
+                    let (x, y) = map.bind().cursor;
+                    for e in self.world.write_note(x, y, &words) {
+                        if let dungeon_core::Event::Message(text) = e {
+                            self.log(&text);
+                        }
+                    }
+                    map.bind_mut().typing = None;
+                    let data = self.map_data();
+                    map.bind_mut().show(data, false);
+                }
+                Key::ESCAPE => map.bind_mut().typing = None,
+                _ => {
+                    Self::typed(&mut words, key, unicode);
+                    map.bind_mut().typing = Some(words);
+                }
+            }
+            map.queue_redraw();
+            return;
+        }
+        let far = if shift { 8 } else { 1 };
+        let moved = match key {
+            Key::KP_1 | Key::END => Some((-1, 1)),
+            Key::KP_2 | Key::DOWN => Some((0, 1)),
+            Key::KP_3 | Key::PAGEDOWN => Some((1, 1)),
+            Key::KP_4 | Key::LEFT => Some((-1, 0)),
+            Key::KP_6 | Key::RIGHT => Some((1, 0)),
+            Key::KP_7 => Some((-1, -1)),
+            Key::KP_8 | Key::UP => Some((0, -1)),
+            Key::KP_9 | Key::PAGEUP => Some((1, -1)),
+            _ => None,
+        };
+        if let Some((dx, dy)) = moved {
+            map.bind_mut().nudge(dx * far, dy * far);
+            self.map_cursor_moved();
+            return;
+        }
+        if echo {
+            return;
+        }
+        match key {
+            Key::KP_ADD | Key::EQUAL | Key::PLUS => map.bind_mut().zoom(1),
+            Key::KP_SUBTRACT | Key::MINUS => map.bind_mut().zoom(-1),
+            Key::ENTER | Key::KP_ENTER => self.map_walk(),
+            Key::N => {
+                let (x, y) = map.bind().cursor;
+                let pos = GridPos::new(self.world.player().pos.level, x, y);
+                if self.world.is_remembered(pos) {
+                    map.bind_mut().typing = Some(String::new());
+                }
+            }
+            Key::DELETE => {
+                let (x, y) = map.bind().cursor;
+                for e in self.world.write_note(x, y, "") {
+                    if let dungeon_core::Event::Message(text) = e {
+                        self.log(&text);
+                    }
+                }
+                let data = self.map_data();
+                map.bind_mut().show(data, false);
+            }
+            Key::TAB => {
+                map.bind_mut().next_mark();
+                self.map_cursor_moved();
+            }
+            Key::HOME | Key::KP_5 => {
+                let here = self.world.player().pos;
+                map.bind_mut().go_to((here.x, here.y));
+                self.map_cursor_moved();
+            }
+            Key::M | Key::ESCAPE => self.close_map(),
             _ => {}
         }
     }

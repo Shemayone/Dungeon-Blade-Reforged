@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -41,6 +41,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_maze,
     before_the_sleepers,
     before_the_gates,
+    before_the_marks,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -80,6 +81,12 @@ fn before_the_gates(_: &[u8]) -> Result<Vec<u8>, String> {
         "it was made before the ways between districts had their gates, and cannot be continued"
             .to_string(),
     )
+}
+
+/// Version 6 kept no chalk marks, notes or walk in hand. Its worlds are
+/// not brought forward.
+fn before_the_marks(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before looters kept marks on their maps, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

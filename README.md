@@ -172,6 +172,18 @@ Milestone 9, fourth part, first half: gates, the pit and the rules of a district
 
 ![The pit in the moor](docs/m09-pit.png)
 
+Milestone 9, fourth part, second half: the map, the way back and the ground in chunks.
+
+- M unrolls the map of the level the looter is on: everything seen, from the whole field down to a district in four steps of zoom, with the names of districts walked, mounds as they were found, stairs and shafts, chalk marks, notes and a pin for every mound the diggers have talked about.
+- Enter on the map walks the looter to the cursor by the way they know, a step a turn over remembered tiles only (`travel.rs`). A creature coming into view, a noise, a blow, a wound, a failing light, dusk or anything else worth a line in the log stops the walk, and so does any key. The walk never steps into something standing unseen in the dark.
+- K chalks a mark on the stone underfoot, with or without words; it is drawn in the world and on the map, and read in passing. A stick makes twenty marks. N on the map writes a note that costs no time, and Delete strikes it.
+- The ground is drawn in chunks of 24 by 24 tiles that are kept until a tile in them changes or is seen for the first time (`chunk.rs`); only what moves, what stands on the ground and the dark are drawn every frame.
+- Saves are version 7.
+
+![The map, with a note and the way back](docs/m09-map.png)
+
+![A chalk mark on the stone](docs/m09-chalk.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -234,12 +246,14 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
 | I | Inventory (drag items between slots, belt, bag, chest; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack) |
+| M | The map of the level: arrows move the cursor, + / - zoom, Enter walks there, N writes a note, Delete strikes it, Tab goes to the next mark |
+| K | Chalk a mark, with or without words, on the stone underfoot |
 | + / - | Zoom |
 | Esc | Close the inventory; otherwise save and go to the main menu |
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp. Next: 9, the generated field and maze.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. Next: 10, the full roster of the dead and the living.
 
 ## License
 

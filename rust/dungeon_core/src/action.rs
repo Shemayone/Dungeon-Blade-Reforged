@@ -65,6 +65,10 @@ pub enum Action {
     Split(ItemId),
     /// Do business with one of the camp's people.
     Deal(crate::camp::Deal),
+    /// Walk to a remembered cell of this level by the way that is known.
+    Travel(i32, i32),
+    /// Chalk a mark on the stone underfoot.
+    Chalk,
 }
 
 /// Costs in hundredths of a turn.
@@ -124,6 +128,7 @@ impl World {
                 | Action::Split(_)
         ) {
             self.task = None;
+            self.travel = None;
         }
         if action != Action::Push {
             self.pending = None;
@@ -158,6 +163,7 @@ impl World {
             }
             self.pass_time(spent, &mut events);
             self.interrupt_task(&mut events);
+            self.interrupt_travel(&mut events);
         }
         let lessons = self.learn_from(&events);
         events.extend(lessons);
@@ -201,8 +207,16 @@ impl World {
             Action::Treat => self.player_treat(events),
             Action::Push => self.push_roll(events),
             Action::Wait => cost::WAIT,
+            Action::Continue if self.task.is_none() && self.travel.is_some() => {
+                self.travel_step(events)
+            }
             Action::Continue => self.continue_task(events),
-            Action::Stop => self.stop_task(events),
+            Action::Stop => {
+                self.stop_travel(events);
+                self.stop_task(events)
+            }
+            Action::Travel(x, y) => self.start_travel(x, y, events),
+            Action::Chalk => self.chalk_mark(events),
             Action::Rest => self.start_rest(events),
             Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
@@ -216,6 +230,11 @@ impl World {
     }
 
     /// A step, or what walking into something does.
+    /// A walking step, for a travel order.
+    pub(crate) fn player_step_walking(&mut self, dir: Dir8, events: &mut Vec<Event>) -> u32 {
+        self.player_step(dir, Gait::Walk, events)
+    }
+
     fn player_step(&mut self, dir: Dir8, gait: Gait, events: &mut Vec<Event>) -> u32 {
         // From the bottom of a pit every way is up.
         if self.in_pit() {

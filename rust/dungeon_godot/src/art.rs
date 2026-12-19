@@ -510,6 +510,11 @@ impl Art {
 
     /// The way into a mound as it is found: 0 open, 1 sealed, 2 buried,
     /// 3 plundered, 4 collapsed, 5 dug out.
+    /// Whether there is a picture of a mound's mouth to draw.
+    pub fn has_mound_mouth(&self) -> bool {
+        self.sheet("surface/mound_entrance").is_some()
+    }
+
     pub fn mound_entrance(&self, c: &mut Gd<CanvasItem>, look: u32, at: Vector2) -> bool {
         self.blit(c, "spr_grass_new", 0, Self::cell_rect(at));
         self.blit_sheet(c, "surface/mound_entrance", look, at, false)

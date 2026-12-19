@@ -230,6 +230,14 @@ pub struct World {
     pub(crate) no_wandering: bool,
     /// The long job in hand.
     pub(crate) task: Option<Task>,
+    /// The walk in hand.
+    pub(crate) travel: Option<crate::travel::Travel>,
+    /// Chalk on the stone and notes on the map.
+    pub(crate) marks: Vec<crate::travel::Mark>,
+    /// Marks made with the stick of chalk in use.
+    pub(crate) chalk_used: u8,
+    /// What the next chalk mark is to say.
+    pub(crate) chalk_text: String,
     pub(crate) pace: Pace,
     /// This action was a turn of rest, or of toil.
     pub(crate) resting: bool,
@@ -296,6 +304,10 @@ impl World {
             under_turns: 0,
             gutter_turns: 0,
             burn_carry: 0,
+            travel: None,
+            marks: Vec::new(),
+            chalk_used: 0,
+            chalk_text: String::new(),
             no_wandering: false,
             task: None,
             pace: Pace::Usual,
