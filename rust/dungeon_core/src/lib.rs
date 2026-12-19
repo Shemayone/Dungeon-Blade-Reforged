@@ -13,6 +13,7 @@ pub mod action;
 pub mod actor;
 pub mod ai;
 pub mod background;
+pub mod carry;
 pub mod check;
 pub mod combat;
 pub mod container;
@@ -23,6 +24,7 @@ pub mod fov;
 pub mod gen;
 pub mod geom;
 pub mod light;
+pub mod loot;
 pub mod map;
 pub mod names;
 pub mod noise;
@@ -40,17 +42,19 @@ pub use action::{Action, ItemDest};
 pub use actor::{Actor, ActorId, ActorKind};
 pub use ai::{Heard, Mind, State};
 pub use background::{Background, KitPlace};
+pub use carry::{stones, Burden};
 pub use check::{CheckResult, Difficulty, Modifier};
 pub use combat::{AttackRoll, CreatureStats, WeaponStats};
 pub use container::{Container, ContainerId};
 pub use entity::{
-    EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
-    StructureKind, Stuck,
+    Condition, EquipSlot, GemKind, Item, ItemCategory, ItemId, ItemKind, ItemLocation, Make,
+    Material, OpenState, Quality, Structure, StructureId, StructureKind, Stuck,
 };
 pub use fight::{Blow, DeathReport};
 pub use gen::MoundState;
 pub use geom::{Dir8, GridPos};
 pub use light::{DayPhase, Sight};
+pub use loot::{Burial, Find, Rank, TombState};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
 pub use noise::{Distance, Sound};
 pub use rules::{Attribute, Character, Skill};

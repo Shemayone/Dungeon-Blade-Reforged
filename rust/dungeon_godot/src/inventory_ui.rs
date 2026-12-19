@@ -16,10 +16,12 @@ use crate::paint;
 const CELL: f32 = 40.0;
 const PAD: f32 = 16.0;
 const HEADER: f32 = 28.0;
+/// Room under the grids for the load and what the pointer is on.
+const FOOTER: f32 = 40.0;
 const SLOT_BLOCK: Vector2 = Vector2::new(92.0, 62.0);
 const EQUIP_ORIGIN: Vector2 = Vector2::new(PAD, PAD + HEADER);
 const BAG_ORIGIN: Vector2 = Vector2::new(PAD + 2.0 * 92.0 + PAD, PAD + HEADER);
-const BAG_AREA_WIDTH: f32 = 6.0 * CELL;
+const BAG_AREA_WIDTH: f32 = 7.0 * CELL;
 const CHEST_ORIGIN: Vector2 =
     Vector2::new(PAD + 2.0 * 92.0 + PAD + BAG_AREA_WIDTH + PAD, PAD + HEADER);
 const CHEST_AREA_WIDTH: f32 = 8.0 * CELL;
@@ -30,7 +32,7 @@ pub fn panel_size(storage_open: bool) -> Vector2 {
     } else {
         CHEST_ORIGIN.x
     };
-    Vector2::new(width, PAD + HEADER + 4.0 * SLOT_BLOCK.y + PAD)
+    Vector2::new(width, PAD + HEADER + 4.0 * SLOT_BLOCK.y + FOOTER + PAD)
 }
 
 fn slot_rect(slot: EquipSlot) -> Rect2 {
@@ -113,7 +115,7 @@ impl IControl for InventoryUi {
         let line = Color::from_rgba8(110, 100, 90, 255);
         let held = self.held.as_ref().map(|h| h.item);
         let art = &game.art;
-        let storage = game.open_storage.map(|(c, _)| c);
+        let storage = game.shown_storage();
 
         for slot in EquipSlot::ALL {
             let rect = slot_rect(slot);
@@ -132,12 +134,13 @@ impl IControl for InventoryUi {
             }
             if let Some(item) = world.player().equipment[slot.index()].filter(|i| Some(*i) != held)
             {
-                let kind = world.item(item).kind;
+                let it = world.item(item);
+                let kind = it.kind;
                 let inner = Rect2::new(
                     rect.position + Vector2::splat(4.0),
                     rect.size - Vector2::splat(8.0),
                 );
-                if !art.inventory_item(&mut c, kind, inner) {
+                if !art.inventory_item(&mut c, it, inner) {
                     paint::item(&mut c, kind, inner.position, inner.size);
                 }
             }
@@ -150,7 +153,12 @@ impl IControl for InventoryUi {
         {
             let (w, hh) = world.item(h.item).kind.grid_size();
             let (x, y) = (x.saturating_sub(h.grab.0), y.saturating_sub(h.grab.1));
-            let fits = world.container(id).fits_at_ignoring(x, y, w, hh, h.item);
+            // Onto its like it pours in; elsewhere it needs the room.
+            let pours = world
+                .container(id)
+                .get(x, y)
+                .is_some_and(|o| world.stacks_with(h.item, o));
+            let fits = pours || world.container(id).fits_at_ignoring(x, y, w, hh, h.item);
             let cells = Rect2i::new(
                 Vector2i::new(x as i32, y as i32),
                 Vector2i::new(w as i32, hh as i32),
@@ -208,26 +216,79 @@ impl IControl for InventoryUi {
                 if Some(item) == held {
                     continue;
                 }
-                let kind = world.item(item).kind;
+                let it = world.item(item);
+                let kind = it.kind;
                 let (w, h) = kind.grid_size();
                 let rect = Rect2::new(
                     origin + Vector2::new(x as f32, y as f32) * CELL + Vector2::splat(2.0),
                     Vector2::new(w as f32, h as f32) * CELL - Vector2::splat(4.0),
                 );
-                if !art.inventory_item(&mut c, kind, rect) {
+                if !art.inventory_item(&mut c, it, rect) {
                     c.draw_rect(rect, Color::from_rgba8(84, 74, 66, 255));
                     paint::item(&mut c, kind, rect.position, rect.size);
+                }
+                // How many, for what comes by the handful.
+                if kind.stack_limit() > 1 {
+                    text(
+                        &mut c,
+                        rect.position + Vector2::new(2.0, rect.size.y - 3.0),
+                        &it.count.to_string(),
+                        11,
+                    );
                 }
             }
         }
 
+        // The load, and what the pointer rests on.
+        let foot = size.y - PAD - FOOTER + 16.0;
+        let burden = world.burden();
+        let load = format!(
+            "Load: {} of {}{}",
+            dungeon_core::stones(world.carried_weight()),
+            dungeon_core::stones(world.carry_limit()),
+            if burden == dungeon_core::Burden::Unburdened {
+                String::new()
+            } else {
+                format!(" ({})", burden.name())
+            }
+        );
+        text(&mut c, Vector2::new(PAD, foot), &load, 13);
+        let under = match self.spot_at(world, storage, self.mouse) {
+            Spot::Slot(slot) => world.player().equipment[slot.index()],
+            Spot::Cell(id, x, y) => world.container(id).get(x, y),
+            _ => None,
+        };
+        if let Some(item) = self.held.as_ref().map(|h| h.item).or(under) {
+            let it = world.item(item);
+            let worth = if it.gem.is_some() && !it.identified {
+                "worth unknown until it is named".to_string()
+            } else {
+                let tenths = it.value();
+                if tenths % 10 == 0 {
+                    format!("worth about {} silver", tenths / 10)
+                } else {
+                    format!("worth about {}.{} silver", tenths / 10, tenths % 10)
+                }
+            };
+            let mut name = it.display_name();
+            if let Some(first) = name.get_mut(0..1) {
+                first.make_ascii_uppercase();
+            }
+            let line = format!(
+                "{name}: {}, {worth}",
+                dungeon_core::stones(world.loaded_weight(item))
+            );
+            text(&mut c, Vector2::new(PAD, foot + 18.0), &line, 13);
+        }
+
         if let Some(h) = &self.held {
-            let kind = world.item(h.item).kind;
+            let it = world.item(h.item);
+            let kind = it.kind;
             let (w, hh) = kind.grid_size();
             let size = Vector2::new(w as f32, hh as f32) * CELL;
             let corner = self.mouse
                 - (Vector2::new(h.grab.0 as f32, h.grab.1 as f32) + Vector2::splat(0.5)) * CELL;
-            if !art.inventory_item(&mut c, kind, Rect2::new(corner, size)) {
+            if !art.inventory_item(&mut c, it, Rect2::new(corner, size)) {
                 c.draw_rect(
                     Rect2::new(corner, size),
                     Color::from_rgba8(120, 104, 80, 150),
@@ -240,9 +301,8 @@ impl IControl for InventoryUi {
     fn gui_input(&mut self, event: Gd<InputEvent>) {
         if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
             self.mouse = motion.get_position();
-            if self.held.is_some() {
-                self.base_mut().queue_redraw();
-            }
+            // The line at the foot follows the pointer.
+            self.base_mut().queue_redraw();
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
             if button.get_button_index() != MouseButton::LEFT {
                 return;
@@ -290,7 +350,7 @@ impl InventoryUi {
         };
         let game = game.bind();
         let world = &game.world;
-        let storage = game.open_storage.map(|(c, _)| c);
+        let storage = game.shown_storage();
         self.held = match self.spot_at(world, storage, self.mouse) {
             Spot::Slot(slot) => {
                 world.player().equipment[slot.index()].map(|item| Held { item, grab: (0, 0) })
@@ -319,7 +379,7 @@ impl InventoryUi {
             return;
         };
         let mut game = game.bind_mut();
-        let storage = game.open_storage.map(|(c, _)| c);
+        let storage = game.shown_storage();
         let spot = self.spot_at(&game.world, storage, self.mouse);
         let dest = match spot {
             Spot::Slot(slot) => Some(ItemDest::Equip(slot)),

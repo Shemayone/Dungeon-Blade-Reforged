@@ -8,7 +8,9 @@ extends Node
 ## largest barrow and does not come out. `--scenario=quiet` sends a thief
 ## to the same barrow on soft feet and without a light. `--scenario=tools`
 ## has a gravedigger break into a sealed mound, and `--scenario=rope` lowers
-## a thief into one whose stair has fallen in.
+## a thief into one whose stair has fallen in. `--scenario=loot` takes a
+## thief through the first barrow's grave goods: a necklace off a statue,
+## an urn lifted and let fall.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -32,6 +34,8 @@ func _ready() -> void:
 		await _run_tools()
 	elif scenario == "rope":
 		await _run_rope()
+	elif scenario == "loot":
+		await _run_loot()
 	else:
 		await _run()
 	get_tree().quit(0)
@@ -187,3 +191,25 @@ func _run_rope() -> void:
 	await _key(KEY_UP)
 	await _key(KEY_L)
 	await _shot("52_down_the_shaft")
+
+func _run_loot() -> void:
+	# A thief into the first barrow, by torchlight.
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 9)
+	await _keys(KEY_RIGHT, 5)
+	await _keys(KEY_UP, 2)
+	await _key(KEY_L)
+	await _shot("60_grave_furniture")
+	# The statue in the corner wears a necklace: look it over.
+	await _key(KEY_LEFT)
+	await _key(KEY_X)
+	await _shot("61_statue_wears_a_necklace")
+	await _key(KEY_I)
+	# The urn in the other corner: the Use key lists what can be done.
+	await _keys(KEY_RIGHT, 2)
+	await _key(KEY_X)
+	await _shot("62_urn_choices")
+	await _key(KEY_4)
+	await _shot("63_urn_smashed")
+	await _key(KEY_I)
+	await _shot("64_pack_and_load")

@@ -7,6 +7,7 @@ use crate::entity::{
     Condition, ItemCategory, ItemKind, ItemLocation, Material, Quality, StructureKind,
 };
 use crate::geom::GridPos;
+use crate::loot::{self, Burial, Find, Good, Rank, TombState};
 use crate::rng::Rng;
 use crate::tile::{Tile, WallPiece};
 use crate::world::World;
@@ -211,6 +212,12 @@ pub fn make_barrow_as(
     if let Some(mound) = world.mounds.last_mut() {
         mound.1 = state;
     }
+    // The dead keep as their mound has.
+    for st in &mut world.structures[first_structure..] {
+        if let Some(burial) = &mut st.burial {
+            burial.state = state.into();
+        }
+    }
     match state {
         MoundState::Open => {}
         MoundState::Sealed => {
@@ -246,6 +253,13 @@ pub fn make_barrow_as(
                 if st.kind.is_openable() {
                     st.state = crate::entity::OpenState::Open;
                     st.broken = st.kind == StructureKind::Chest;
+                }
+            }
+            // The burials were gone through long ago.
+            for i in first_structure..world.structures.len() {
+                if world.structures[i].burial.take().is_some() {
+                    let scraps = loot::scraps(&mut world.rng);
+                    world.stock(crate::entity::StructureId(i as u32), scraps);
                 }
             }
             for i in first_item..world.items.len() {
@@ -305,7 +319,11 @@ fn add_vault_right(world: &mut World, x: i32, y: i32, w: i32, h: i32, seal: Vaul
         StructureKind::Sarcophagus,
         GridPos::new(UNDERGROUND, room_x + room_w - 2, mid_y),
     );
-    fill_storage(world, coffin, 2, 4);
+    // Whoever was worth walling in was somebody.
+    let rank = world
+        .rng
+        .choose(&[Rank::Warrior, Rank::Priest, Rank::Noble]);
+    world.bury(coffin, Burial::new(rank, 1, TombState::SealedDry));
     let chest_y = if mid_y == entry_y {
         room_y + 1
     } else {
@@ -415,66 +433,54 @@ fn make_entrance_hall(
 ) {
     carve_room(world, x, y, w, h, |_, _, _| {});
     world.levels[UNDERGROUND].set_tile(stairs_x, stairs_y, Tile::StairsUp);
-    world.spawn_structure(
+    let tomb = world.spawn_structure(
         StructureKind::Sarcophagus,
         GridPos::new(UNDERGROUND, x + w / 2, y + h / 2),
     );
+    lay_to_rest(world, tomb);
+    // Lesser dead along the back wall, in urns.
+    for ux in [x + 1, x + w - 2] {
+        let pos = GridPos::new(UNDERGROUND, ux, y + 1);
+        if world.rng.percent(50) && world.is_passable(pos) {
+            let urn = world.spawn_structure(StructureKind::Urn, pos);
+            lay_to_rest(world, urn);
+        }
+    }
 
     let room_w = world.rng.below_incl(4) as i32 + 3;
     let room_h = world.rng.below_incl(4) as i32 + 3;
     add_side_room_left(world, x, y, h, room_w, room_h);
 }
 
-/// Something a looter might find in a tomb: mostly grave goods, sometimes
-/// old weapons, armour or tools. Metal things down here have seen better
-/// days, and good metal is rare.
-fn random_find(world: &mut World) -> (ItemKind, Quality) {
-    let rng = &mut world.rng;
-    let category = match rng.below_incl(9) {
-        0..=4 => ItemCategory::Loot,
-        5..=6 => ItemCategory::Weapon,
-        7 => ItemCategory::Wearable,
-        _ => ItemCategory::Tool,
-    };
-    let pool: Vec<ItemKind> = ItemKind::ALL
-        .iter()
-        .copied()
-        .filter(|k| k.category() == category)
-        .collect();
-    let kind = rng.choose(&pool);
-    let material = match rng.below_incl(99) {
-        0..=29 => Material::Copper,
-        30..=64 => Material::Bronze,
-        65..=89 => Material::Iron,
-        90..=96 => Material::Steel,
-        97..=98 => Material::NordicSteel,
-        _ => Material::MagicalAlloy,
-    };
-    let condition = match rng.below_incl(99) {
-        0..=34 => Condition::Rusted,
-        35..=64 => Condition::Damaged,
-        65..=89 => Condition::Average,
-        90..=97 => Condition::Good,
-        _ => Condition::Pristine,
-    };
-    (
-        kind,
-        Quality {
-            material,
-            condition,
-        },
-    )
+/// Something a looter might find loose in a tomb: one roll on the goods
+/// table at a commoner's worth.
+fn random_find(world: &mut World) -> Option<Find> {
+    let burial = Burial::new(Rank::Commoner, 1, TombState::Damp);
+    let budget = world.rng.range(5, 60);
+    let kind = Good::roll(&mut world.rng);
+    loot::good(&mut world.rng, kind, budget, burial)
+        .into_iter()
+        .next()
 }
 
-/// Puts between `min` and `max` random finds into a structure's storage.
+/// Puts between `min` and `max` rolls of a freeholder's goods into a
+/// structure's storage: what the living shut away, not what the dead
+/// were sent off with.
 fn fill_storage(world: &mut World, structure: crate::entity::StructureId, min: i32, max: i32) {
-    let Some(storage) = world.structure(structure).container else {
-        return;
-    };
+    let burial = Burial::new(Rank::Freeholder, 1, TombState::Damp);
     for _ in 0..world.rng.range(min, max) {
-        let (kind, quality) = random_find(world);
-        world.spawn_item_with(kind, ItemLocation::Container(storage), quality);
+        let budget = world.rng.range(20, 120);
+        let kind = Good::roll(&mut world.rng);
+        let finds = loot::good(&mut world.rng, kind, budget, burial);
+        world.stock(structure, finds);
     }
+}
+
+/// Lays someone of a rolled rank in a coffin, urn or niche, to be found
+/// when it is opened.
+fn lay_to_rest(world: &mut World, structure: crate::entity::StructureId) {
+    let rank = Rank::roll(&mut world.rng);
+    world.bury(structure, Burial::new(rank, 1, TombState::Damp));
 }
 
 /// The original had three directions but only ever used "left".
@@ -490,9 +496,8 @@ fn add_side_room_left(world: &mut World, x: i32, y: i32, h: i32, room_w: i32, ro
             if world.rng.percent(25) {
                 let chest = world.spawn_structure(StructureKind::Chest, pos);
                 fill_storage(world, chest, 1, 4);
-            } else {
-                let (kind, quality) = random_find(world);
-                world.spawn_item_with(kind, ItemLocation::Ground(pos), quality);
+            } else if let Some(find) = random_find(world) {
+                world.put(find, ItemLocation::Ground(pos));
             }
         }
     });

@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use dungeon_core::{EquipSlot, ItemKind, OpenState, Structure, StructureKind, Tile};
+use dungeon_core::{EquipSlot, Item, ItemKind, OpenState, Structure, StructureKind, Tile};
 use godot::classes::{CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
 
@@ -64,6 +64,15 @@ pub struct Art {
 
 /// The file name the art set uses for a thing: its name with spaces and
 /// dashes turned into underscores.
+/// The file an item's picture is in: by its kind, or by the stone for a
+/// gem someone has named.
+fn item_slug(item: &Item) -> String {
+    match (item.kind, item.gem) {
+        (ItemKind::Gem, Some(gem)) if item.identified => slug(gem.name()),
+        (kind, _) => slug(kind.name()),
+    }
+}
+
 fn slug(name: &str) -> String {
     name.chars()
         .map(|c| if c == ' ' || c == '-' { '_' } else { c })
@@ -206,11 +215,13 @@ impl Art {
         }
     }
 
-    /// Frames come in pairs: plain, then highlighted.
+    /// Frames come in pairs: plain, then highlighted. `laden` says
+    /// whether anything lies on or in it.
     pub fn structure(
         &self,
         c: &mut Gd<CanvasItem>,
         st: &Structure,
+        laden: bool,
         highlight: bool,
         at: Vector2,
     ) -> bool {
@@ -220,7 +231,7 @@ impl Art {
         let opened = st.state == OpenState::Open;
         let staged = |path: &str, state: u32| -> (String, u32) { (path.to_string(), state) };
         let (name, has_open_frames) = match st.kind {
-            StructureKind::Statue => ("spr_statue", false),
+            StructureKind::Statue if st.container.is_none() => ("spr_statue", false),
             StructureKind::Chest => ("spr_chest", true),
             StructureKind::Sarcophagus if opened => {
                 return self.blit_sheet(
@@ -235,6 +246,17 @@ impl Art {
             StructureKind::Door => ("spr_door", true),
             other => {
                 let (path, state) = match other {
+                    StructureKind::Statue => staged("structures/statue_necklace", !laden as u32),
+                    StructureKind::Urn => staged("structures/urn", 0),
+                    StructureKind::Coffin => staged("structures/coffin", opened as u32),
+                    StructureKind::Niche => staged("structures/niche_wall", opened as u32),
+                    StructureKind::Altar => staged("structures/altar", laden as u32),
+                    StructureKind::OfferingTable => {
+                        staged("structures/offering_table", laden as u32)
+                    }
+                    StructureKind::Plinth => staged("structures/plinth", laden as u32),
+                    StructureKind::Remains => staged("structures/remains", !laden as u32),
+                    StructureKind::DeadLooter => staged("structures/dead_looter", 0),
                     StructureKind::Capstone => {
                         staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
                     }
@@ -291,31 +313,31 @@ impl Art {
     pub fn ground_item(
         &self,
         c: &mut Gd<CanvasItem>,
-        kind: ItemKind,
+        item: &Item,
         highlight: bool,
         at: Vector2,
     ) -> bool {
-        let name = match kind {
+        let name = match item.kind {
             ItemKind::Sword => "spr_i_sword",
             ItemKind::Torch => "spr_i_torch",
             ItemKind::ChainmailCoat => "spr_i_arm_chainmail_2",
             ItemKind::Bag => "spr_i_bag",
-            other => {
-                let path = format!("items/{}", slug(other.name()));
+            _ => {
+                let path = format!("items/{}", item_slug(item));
                 return self.blit_sheet(c, &path, highlight as u32, at, false);
             }
         };
         self.blit(c, name, highlight as u32, Self::cell_rect(at))
     }
 
-    pub fn inventory_item(&self, c: &mut Gd<CanvasItem>, kind: ItemKind, area: Rect2) -> bool {
-        let name = match kind {
+    pub fn inventory_item(&self, c: &mut Gd<CanvasItem>, item: &Item, area: Rect2) -> bool {
+        let name = match item.kind {
             ItemKind::Sword => "spr_i_sword_inv",
             ItemKind::Torch => "spr_i_torch_inv",
             ItemKind::ChainmailCoat => "spr_i_arm_chainmail_inv",
             ItemKind::Bag => "spr_i_bag",
-            other => {
-                let path = format!("items/{}_inv", slug(other.name()));
+            _ => {
+                let path = format!("items/{}_inv", item_slug(item));
                 let Some(texture) = self.sheet(&path) else {
                     return false;
                 };
