@@ -124,7 +124,7 @@ Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step b
 < or > : take the stair you stand on.   M: the map. Click a place on it to walk there.
 
 FIGHTING
-Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.
+Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
 P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 
 THINGS
@@ -3075,6 +3075,7 @@ impl Game {
             Key::G => self.act(Action::Guard),
             Key::T => self.act(Action::Treat),
             Key::P => self.act(Action::Push),
+            Key::Y => self.act(Action::Parley(dungeon_core::faction::Approach::Yield)),
             Key::ESCAPE if self.inventory_visible() => self.set_inventory_visible(false),
             Key::ESCAPE | Key::F10 => self.open_menu(String::new()),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),

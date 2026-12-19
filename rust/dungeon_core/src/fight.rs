@@ -877,6 +877,10 @@ impl World {
         if self.over.is_some() || !self.actor(id).alive {
             return;
         }
+        // Looters do not hack at a body: they go through its pack.
+        if self.player().health.is_down() && self.rob_the_fallen(id, events) {
+            return;
+        }
         let kind = self.actor(id).kind;
         let stats = kind.stats().expect("creatures have stats");
         let name = kind.name();
