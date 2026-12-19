@@ -22,6 +22,14 @@ It also has the first parts of the tabletop ruleset from the design sheet:
 - The full item list with inventory sizes, plus metal (copper to magical alloy) and condition (rusted to pristine) for metal gear
 - Tombs hold random finds, and sarcophagi open and hold loot
 
+Milestone 1 of the [implementation plan](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc), clock and actors, is in:
+
+- The player and creatures are one `Actor` type in an arena, with a scheduler that decides who acts next by speed and action cost (100 ticks to a turn)
+- Everything the player does goes through `World::perform(Action)`, which charges the action's time, lets everything else act, and returns `Event`s for the front end to play back
+- Walking, waiting, opening, taking and moving items each cost a turn. Looking, dropping and rearranging one container are free, and a failed action costs nothing
+- Rats wander the surface and the first barrow, and only move when the player does
+- A recorded list of actions on the same seed replays to the same world state
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art` and drawn by `rust/dungeon_godot/src/art.rs`. Things that have no sprite yet (most of the new items) fall back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -45,6 +53,14 @@ godot --path godot             # or open godot/project.godot in the editor and p
 cargo test -p dungeon_core
 ```
 
+A scripted smoke test plays a short session and saves screenshots:
+
+```sh
+godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots
+```
+
+On a machine without a display, put `xvfb-run -a` in front.
+
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
 ## Controls
@@ -52,6 +68,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | Input | Action |
 | --- | --- |
 | Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move |
+| Numpad 5, period | Wait one turn |
 | Left click | Open/close or examine what is under the cursor |
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
@@ -60,18 +77,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-From the original design notes, roughly in the order they build on each other:
-
-1. Turns and actors: a turn scheduler, enemies (skeletons, ghosts) with simple AI, field of view and light (torches)
-2. Character creation screen on top of the attribute and skill rules, and skills that affect play
-3. Turn-based combat
-4. Tools and obstacles: pickaxe, shovel, rope; sealed tombs, rubble, pits
-5. More containers and item placement: urns, items lying on structures
-6. Larger procedural barrow field with unique hand-made tombs mixed in, deeper levels with rising danger
-7. Looters' camp: trade, rumours, rest
-8. Sorcery with a price
-9. Puzzles, whispering ghosts, the main story
-10. Saving and a persistent world
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors. Next: 2, sight and light.
 
 ## License
 

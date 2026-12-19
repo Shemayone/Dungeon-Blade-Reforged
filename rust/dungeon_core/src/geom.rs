@@ -42,7 +42,7 @@ impl GridPos {
 /// 4 . 6
 /// 1 2 3
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Dir8 {
     SW = 1,
     S = 2,

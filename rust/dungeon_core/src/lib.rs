@@ -9,6 +9,8 @@
 //! is a typed [`map::Cell`], and structures, items and containers live in
 //! arenas addressed by small id types.
 
+pub mod action;
+pub mod actor;
 pub mod container;
 pub mod entity;
 pub mod gen;
@@ -16,9 +18,12 @@ pub mod geom;
 pub mod map;
 pub mod rng;
 pub mod rules;
+pub mod schedule;
 pub mod tile;
 pub mod world;
 
+pub use action::{Action, ItemDest};
+pub use actor::{Actor, ActorId, ActorKind};
 pub use container::{Container, ContainerId};
 pub use entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,

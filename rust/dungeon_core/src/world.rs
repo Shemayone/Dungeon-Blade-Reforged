@@ -1,5 +1,7 @@
 //! The whole game state and the rules that change it.
 
+use crate::action::Action;
+use crate::actor::{Actor, ActorId, ActorKind};
 use crate::container::{Container, ContainerId};
 use crate::entity::Quality;
 use crate::entity::{
@@ -10,15 +12,6 @@ use crate::gen;
 use crate::geom::{Dir8, GridPos};
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
 use crate::rng::Rng;
-use crate::rules::Character;
-
-#[derive(Debug, Clone)]
-pub struct Player {
-    pub pos: GridPos,
-    pub facing_right: bool,
-    pub equipment: [Option<ItemId>; 8],
-    pub character: Character,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveOutcome {
@@ -32,6 +25,7 @@ pub enum MoveOutcome {
 pub enum InteractionTarget {
     Structure(StructureId),
     Item(ItemId),
+    Actor(ActorId),
     /// Every item on a cell ("Take all").
     ItemsAt(GridPos),
 }
@@ -65,16 +59,34 @@ pub enum Event {
     ContainerOpened(ContainerId),
     /// A storage was closed and should be hidden.
     ContainerClosed(ContainerId),
+    /// An actor walked from one cell to another on the same level.
+    ActorMoved {
+        actor: ActorId,
+        from: GridPos,
+        to: GridPos,
+    },
+    /// The player took stairs and is now on another level.
+    LevelChanged {
+        down: bool,
+    },
+    /// The player walked into something solid. No time passed.
+    Blocked,
 }
 
 #[derive(Debug, Clone)]
 pub struct World {
     pub levels: Vec<Level>,
-    pub player: Player,
+    /// Random stream for map generation.
     pub rng: Rng,
-    structures: Vec<Structure>,
-    items: Vec<Item>,
-    containers: Vec<Container>,
+    /// Random stream for play (creature decisions, later dice), kept apart
+    /// so that a map looks the same whatever happened before it was made.
+    pub(crate) play_rng: Rng,
+    /// The clock, in ticks. See [`crate::schedule`].
+    pub(crate) time: u64,
+    pub(crate) actors: Vec<Actor>,
+    pub(crate) structures: Vec<Structure>,
+    pub(crate) items: Vec<Item>,
+    pub(crate) containers: Vec<Container>,
 }
 
 impl World {
@@ -85,13 +97,10 @@ impl World {
                 Level::new(MAP_WIDTH, MAP_HEIGHT),
                 Level::new(MAP_WIDTH, MAP_HEIGHT),
             ],
-            player: Player {
-                pos: GridPos::new(0, 5, 5),
-                facing_right: true,
-                equipment: [None; 8],
-                character: Character::default(),
-            },
             rng: Rng::new(seed),
+            play_rng: Rng::new(seed ^ 0x5EED_0F_A_100_7E4),
+            time: 0,
+            actors: vec![Actor::new(ActorKind::Looter, GridPos::new(0, 5, 5), 0)],
             structures: Vec::new(),
             items: Vec::new(),
             containers: Vec::new(),
@@ -135,6 +144,11 @@ impl World {
         gen::make_barrow(&mut w, 7, 20, 10, 10);
         gen::make_barrow(&mut w, 10, 40, 6, 12);
         gen::make_barrow(&mut w, 40, 40, 14, 8);
+
+        // Something else alive: one rat in the grass by the start and one
+        // in the hall of the first barrow.
+        w.spawn_actor(ActorKind::Rat, GridPos::new(0, 12, 6));
+        w.spawn_actor(ActorKind::Rat, GridPos::new(1, 10, 11));
         w
     }
 
@@ -152,13 +166,51 @@ impl World {
         &self.containers[id.0 as usize]
     }
 
+    /// The looter the player controls.
+    pub fn player(&self) -> &Actor {
+        &self.actors[ActorId::PLAYER.0 as usize]
+    }
+
+    pub fn player_mut(&mut self) -> &mut Actor {
+        &mut self.actors[ActorId::PLAYER.0 as usize]
+    }
+
+    pub fn actor(&self, id: ActorId) -> &Actor {
+        &self.actors[id.0 as usize]
+    }
+
+    /// Every actor with its id, the player first.
+    pub fn actors(&self) -> impl Iterator<Item = (ActorId, &Actor)> {
+        self.actors
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (ActorId(i as u32), a))
+    }
+
+    /// The living actor standing on a cell, if any.
+    pub fn actor_at(&self, pos: GridPos) -> Option<ActorId> {
+        self.actors()
+            .find(|(_, a)| a.alive && a.pos == pos)
+            .map(|(id, _)| id)
+    }
+
+    /// Clock time in ticks.
+    pub fn time(&self) -> u64 {
+        self.time
+    }
+
+    /// Whole turns passed since the start.
+    pub fn turn(&self) -> u64 {
+        crate::schedule::turn_number(self.time)
+    }
+
     pub fn current_level(&self) -> &Level {
-        &self.levels[self.player.pos.level]
+        &self.levels[self.player().pos.level]
     }
 
     /// Storage of the bag the player has equipped, if any.
     pub fn player_bag(&self) -> Option<ContainerId> {
-        let bag = self.player.equipment[EquipSlot::Bag.index()]?;
+        let bag = self.player().equipment[EquipSlot::Bag.index()]?;
         self.item(bag).container
     }
 
@@ -168,6 +220,16 @@ impl World {
         let (w, h) = size?;
         self.containers.push(Container::new(w, h));
         Some(ContainerId(self.containers.len() as u32 - 1))
+    }
+
+    /// Puts a creature on the map, ready to act from now on. Returns
+    /// `None` if the cell is solid or taken.
+    pub fn spawn_actor(&mut self, kind: ActorKind, pos: GridPos) -> Option<ActorId> {
+        if !self.is_passable(pos) || self.actor_at(pos).is_some() {
+            return None;
+        }
+        self.actors.push(Actor::new(kind, pos, self.time));
+        Some(ActorId(self.actors.len() as u32 - 1))
     }
 
     pub fn spawn_structure(&mut self, kind: StructureKind, pos: GridPos) -> StructureId {
@@ -213,11 +275,11 @@ impl World {
             }
             ItemLocation::Equipped(slot) => {
                 if !kind.equip_slots().contains(&slot)
-                    || self.player.equipment[slot.index()].is_some()
+                    || self.player().equipment[slot.index()].is_some()
                 {
                     return None;
                 }
-                self.player.equipment[slot.index()] = Some(id);
+                self.player_mut().equipment[slot.index()] = Some(id);
             }
         }
         let container = self.new_container(kind.container_size());
@@ -229,6 +291,14 @@ impl World {
             quality,
         });
         Some(id)
+    }
+
+    /// Where the structure that owns a storage stands.
+    pub fn storage_pos(&self, id: ContainerId) -> Option<GridPos> {
+        self.structures
+            .iter()
+            .find(|s| s.container == Some(id))
+            .map(|s| s.pos)
     }
 
     /// Name of the structure a storage belongs to, for window titles.
@@ -257,29 +327,23 @@ impl World {
                 .any(|s| self.structure(*s).blocks_movement())
     }
 
+    /// Walks the player one step and lets the world react. A convenience
+    /// over [`World::perform`] for callers that only care where they ended up.
     pub fn try_move(&mut self, dir: Dir8) -> MoveOutcome {
-        if let Some(right) = dir.faces_right() {
-            self.player.facing_right = right;
-        }
-        let (dx, dy) = dir.delta();
-        let target = self.player.pos.offset(dx, dy);
-        if !self.is_passable(target) {
-            return MoveOutcome::Blocked;
-        }
-        self.player.pos = target;
-
-        // Stairs: same x/y, neighbouring level.
-        if let Some(change) = self.levels[target.level]
-            .tile(target.x, target.y)
-            .level_change()
+        let events = self.perform(Action::Move(dir));
+        if events
+            .iter()
+            .any(|e| matches!(e, Event::LevelChanged { .. }))
         {
-            let new_level = target.level as i32 + change;
-            if new_level >= 0 && (new_level as usize) < self.levels.len() {
-                self.player.pos.level = new_level as usize;
-                return MoveOutcome::ChangedLevel;
-            }
+            MoveOutcome::ChangedLevel
+        } else if events
+            .iter()
+            .any(|e| matches!(e, Event::ActorMoved { actor, .. } if *actor == ActorId::PLAYER))
+        {
+            MoveOutcome::Moved
+        } else {
+            MoveOutcome::Blocked
         }
-        MoveOutcome::Moved
     }
 
     // ---- interactions --------------------------------------------------
@@ -295,7 +359,7 @@ impl World {
         else {
             return out;
         };
-        let near = self.player.pos.is_adjacent(pos);
+        let near = self.player().pos.is_adjacent(pos);
 
         if near && cell.items.len() > 1 {
             out.push((InteractionTarget::ItemsAt(pos), Interaction::TakeAll));
@@ -314,6 +378,9 @@ impl World {
                 ));
             }
             out.push((target, Interaction::Examine));
+        }
+        if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
+            out.push((InteractionTarget::Actor(a), Interaction::Examine));
         }
         // Topmost item first.
         for &i in cell.items.iter().rev() {
@@ -336,72 +403,56 @@ impl World {
             .find(|(t, _)| *t == InteractionTarget::Structure(top))
     }
 
+    /// Shorthand for `perform(Action::Interact(..))`.
     pub fn interact(&mut self, target: InteractionTarget, action: Interaction) -> Vec<Event> {
-        match (target, action) {
-            (InteractionTarget::Structure(s), Interaction::Examine) => {
-                vec![Event::Message(
-                    self.structure(s).kind.description().to_string(),
-                )]
-            }
-            (InteractionTarget::Item(i), Interaction::Examine) => {
-                vec![Event::Message(format!(
-                    "You see: {}.",
-                    self.item(i).display_name()
-                ))]
-            }
-            (InteractionTarget::Structure(s), Interaction::Open | Interaction::Close) => {
-                self.set_open(s, action)
-            }
-            (InteractionTarget::Item(i), Interaction::Take) => vec![self.take(i)],
-            (InteractionTarget::ItemsAt(pos), Interaction::TakeAll) => {
-                let items: Vec<ItemId> = self.levels[pos.level]
-                    .cell(pos.x, pos.y)
-                    .map(|c| c.items.iter().rev().copied().collect())
-                    .unwrap_or_default();
-                items.into_iter().map(|i| self.take(i)).collect()
-            }
-            _ => Vec::new(),
-        }
+        self.perform(Action::Interact(target, action))
     }
 
-    fn set_open(&mut self, id: StructureId, action: Interaction) -> Vec<Event> {
-        let player = self.player.pos;
+    /// Opens or closes a structure. The flag says whether it happened.
+    pub(crate) fn set_open(&mut self, id: StructureId, action: Interaction) -> (Vec<Event>, bool) {
+        let player = self.player().pos;
         let st = &mut self.structures[id.0 as usize];
         if !st.kind.is_openable() || !player.is_adjacent(st.pos) {
-            return vec![Event::Message("You can't reach that.".into())];
+            return (vec![Event::Message("You can't reach that.".into())], false);
         }
         if action == Interaction::Close && st.pos == player {
-            return vec![Event::Message("You are standing in the way.".into())];
+            return (
+                vec![Event::Message("You are standing in the way.".into())],
+                false,
+            );
         }
         let name = st.kind.name();
         if action == Interaction::Open {
             st.state = OpenState::Open;
             let mut events = vec![Event::Message(format!("You open the {name}."))];
             events.extend(st.container.map(Event::ContainerOpened));
-            events
+            (events, true)
         } else {
             st.state = OpenState::Closed;
             let mut events = vec![Event::Message(format!("You close the {name}."))];
             events.extend(st.container.map(Event::ContainerClosed));
-            events
+            (events, true)
         }
     }
 
-    fn take(&mut self, id: ItemId) -> Event {
+    /// Picks an item off the ground into the bag. The flag says whether
+    /// it happened.
+    pub(crate) fn take(&mut self, id: ItemId) -> (Event, bool) {
         let name = self.item(id).display_name();
+        let fail = |text: String| (Event::Message(text), false);
         let ItemLocation::Ground(pos) = self.item(id).location else {
-            return Event::Message("That is not lying on the ground.".into());
+            return fail("That is not lying on the ground.".into());
         };
-        if !self.player.pos.is_adjacent(pos) {
-            return Event::Message("You can't reach that.".into());
+        if !self.player().pos.is_adjacent(pos) {
+            return fail("You can't reach that.".into());
         }
         let Some(bag) = self.player_bag() else {
-            return Event::Message("You have no bag to put it in.".into());
+            return fail("You have no bag to put it in.".into());
         };
         if self.move_to_container(id, bag, None) {
-            Event::Message(format!("You take the {name}."))
+            (Event::Message(format!("You take the {name}.")), true)
         } else {
-            Event::Message(format!("The {name} does not fit in your bag."))
+            fail(format!("The {name} does not fit in your bag."))
         }
     }
 
@@ -417,7 +468,7 @@ impl World {
             ItemLocation::Container(c) => {
                 self.containers[c.0 as usize].remove(id);
             }
-            ItemLocation::Equipped(slot) => self.player.equipment[slot.index()] = None,
+            ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = None,
         }
     }
 
@@ -437,7 +488,7 @@ impl World {
                     cont.place_first_fit(id, w, h);
                 }
             }
-            ItemLocation::Equipped(slot) => self.player.equipment[slot.index()] = Some(id),
+            ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = Some(id),
         }
         self.items[id.0 as usize].location = location;
     }
@@ -495,7 +546,7 @@ impl World {
     /// Puts an item into an equipment slot. Fails if the slot is taken or
     /// the item does not belong there.
     pub fn equip(&mut self, id: ItemId, slot: EquipSlot) -> bool {
-        if self.player.equipment[slot.index()].is_some()
+        if self.player().equipment[slot.index()].is_some()
             || !self.item(id).kind.equip_slots().contains(&slot)
         {
             return false;
@@ -508,7 +559,7 @@ impl World {
     /// Drops an item on the ground under the player.
     pub fn drop_item(&mut self, id: ItemId) {
         self.detach(id);
-        self.reattach(id, ItemLocation::Ground(self.player.pos), None);
+        self.reattach(id, ItemLocation::Ground(self.player().pos), None);
     }
 }
 
@@ -524,8 +575,8 @@ mod tests {
     #[test]
     fn demo_world_starts_as_the_original_did() {
         let w = demo();
-        assert_eq!(w.player.pos, GridPos::new(0, 5, 5));
-        assert!(w.player.equipment[EquipSlot::MainHand.index()].is_some());
+        assert_eq!(w.player().pos, GridPos::new(0, 5, 5));
+        assert!(w.player().equipment[EquipSlot::MainHand.index()].is_some());
         assert!(w.player_bag().is_some());
         assert_eq!(w.levels[0].cell(6, 6).unwrap().items.len(), 4);
         assert_eq!(w.levels[0].cell(4, 4).unwrap().structures.len(), 1);
@@ -535,15 +586,15 @@ mod tests {
     fn movement_and_walls() {
         let mut w = demo();
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Moved);
-        assert_eq!(w.player.pos, GridPos::new(0, 4, 5));
-        assert!(!w.player.facing_right);
+        assert_eq!(w.player().pos, GridPos::new(0, 4, 5));
+        assert!(!w.player().facing_right);
         // Walk to the map edge and bump into it.
         for _ in 0..4 {
             assert_eq!(w.try_move(Dir8::W), MoveOutcome::Moved);
         }
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
         // Mound walls block.
-        w.player.pos = GridPos::new(0, 7, 10);
+        w.player_mut().pos = GridPos::new(0, 7, 10);
         assert_eq!(w.try_move(Dir8::E), MoveOutcome::Blocked);
     }
 
@@ -551,14 +602,14 @@ mod tests {
     fn barrow_entrance_goes_down_and_stairs_come_back_up() {
         let mut w = demo();
         // First barrow: (8,8) 6x6, entrance at x = 8 + 3 - 1 = 10, y = 13.
-        w.player.pos = GridPos::new(0, 10, 14);
+        w.player_mut().pos = GridPos::new(0, 10, 14);
         assert_eq!(w.try_move(Dir8::N), MoveOutcome::ChangedLevel);
-        assert_eq!(w.player.pos, GridPos::new(1, 10, 13));
+        assert_eq!(w.player().pos, GridPos::new(1, 10, 13));
         assert_eq!(w.current_level().tile(10, 13), Tile::StairsUp);
         // Step into the hall and back onto the stairs.
         assert_eq!(w.try_move(Dir8::N), MoveOutcome::Moved);
         assert_eq!(w.try_move(Dir8::S), MoveOutcome::ChangedLevel);
-        assert_eq!(w.player.pos, GridPos::new(0, 10, 13));
+        assert_eq!(w.player().pos, GridPos::new(0, 10, 13));
     }
 
     #[test]
@@ -569,7 +620,7 @@ mod tests {
             .unwrap();
         let door_pos = GridPos::new(1, 8, door_y);
         let door = w.levels[1].cell(8, door_y).unwrap().structures[0];
-        w.player.pos = GridPos::new(1, 9, door_y);
+        w.player_mut().pos = GridPos::new(1, 9, door_y);
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
 
         assert_eq!(
@@ -589,7 +640,7 @@ mod tests {
         let far = GridPos::new(0, 6, 6).offset(3, 3);
         assert!(w.interactions_at(far).is_empty());
         let mut w = w;
-        w.player.pos = GridPos::new(0, 20, 5);
+        w.player_mut().pos = GridPos::new(0, 20, 5);
         let actions = w.interactions_at(GridPos::new(0, 4, 4));
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].1, Interaction::Examine);
@@ -611,7 +662,11 @@ mod tests {
         let pos = GridPos::new(0, 6, 6);
         assert_eq!(w.interactions_at(pos)[0].1, Interaction::TakeAll);
         let events = w.interact(InteractionTarget::ItemsAt(pos), Interaction::TakeAll);
-        assert_eq!(events.len(), 4);
+        let messages = events
+            .iter()
+            .filter(|e| matches!(e, Event::Message(_)))
+            .count();
+        assert_eq!(messages, 4);
         assert!(w.levels[0].cell(6, 6).unwrap().items.is_empty());
         let bag = w.player_bag().unwrap();
         assert_eq!(w.container(bag).items().len(), 4);
@@ -648,7 +703,7 @@ mod tests {
         assert!(w.equip(sword, EquipSlot::OffHand));
         assert!(w.levels[0].cell(5, 5).unwrap().items.is_empty());
         w.drop_item(sword);
-        assert_eq!(w.player.equipment[EquipSlot::OffHand.index()], None);
+        assert_eq!(w.player().equipment[EquipSlot::OffHand.index()], None);
         assert_eq!(w.levels[0].cell(5, 5).unwrap().items, vec![sword]);
     }
 
@@ -673,7 +728,7 @@ mod tests {
     #[test]
     fn bag_cannot_go_into_itself() {
         let mut w = demo();
-        let bag_item = w.player.equipment[EquipSlot::Bag.index()].unwrap();
+        let bag_item = w.player().equipment[EquipSlot::Bag.index()].unwrap();
         let storage = w.player_bag().unwrap();
         assert!(!w.move_to_container(bag_item, storage, None));
         assert_eq!(
