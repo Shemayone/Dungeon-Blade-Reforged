@@ -25,6 +25,9 @@ pub struct Level {
     pub width: i32,
     pub height: i32,
     cells: Vec<Cell>,
+    /// Cells the looter has seen at some time, drawn from memory when out
+    /// of sight.
+    seen: Vec<bool>,
 }
 
 impl Level {
@@ -33,6 +36,7 @@ impl Level {
             width,
             height,
             cells: vec![Cell::default(); (width * height) as usize],
+            seen: vec![false; (width * height) as usize],
         }
     }
 
@@ -50,6 +54,15 @@ impl Level {
 
     pub fn cell_mut(&mut self, x: i32, y: i32) -> Option<&mut Cell> {
         self.index(x, y).map(|i| &mut self.cells[i])
+    }
+
+    /// Marks a cell, by its index in row order, as seen.
+    pub(crate) fn remember(&mut self, index: usize) {
+        self.seen[index] = true;
+    }
+
+    pub fn is_remembered(&self, x: i32, y: i32) -> bool {
+        self.index(x, y).is_some_and(|i| self.seen[i])
     }
 
     pub fn tile(&self, x: i32, y: i32) -> Tile {

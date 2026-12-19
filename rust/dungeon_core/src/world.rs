@@ -1,24 +1,24 @@
 //! The whole game state and the rules that change it.
 
+use crate::action::Action;
+use crate::actor::{Actor, ActorId, ActorKind};
+use crate::background::{Background, KitPlace, COMMON_KIT};
+use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::container::{Container, ContainerId};
 use crate::entity::Quality;
+use crate::fight::{Blow, DeathReport, Pending};
+use crate::combat::AttackRoll;
+use crate::wound::Location;
 use crate::entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
-    StructureKind,
+    StructureKind, Stuck,
 };
 use crate::gen;
 use crate::geom::{Dir8, GridPos};
+use crate::light::Sight;
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
 use crate::rng::Rng;
-use crate::rules::Character;
-
-#[derive(Debug, Clone)]
-pub struct Player {
-    pub pos: GridPos,
-    pub facing_right: bool,
-    pub equipment: [Option<ItemId>; 8],
-    pub character: Character,
-}
+use crate::rules::{Character, Skill};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveOutcome {
@@ -32,6 +32,7 @@ pub enum MoveOutcome {
 pub enum InteractionTarget {
     Structure(StructureId),
     Item(ItemId),
+    Actor(ActorId),
     /// Every item on a cell ("Take all").
     ItemsAt(GridPos),
 }
@@ -43,6 +44,18 @@ pub enum Interaction {
     Close,
     Take,
     TakeAll,
+    /// Set a torch or lamp burning.
+    Light,
+    /// Put a flame out.
+    Snuff,
+    /// Fill a lamp from an oil flask.
+    Refill,
+    /// Put a shoulder or a crowbar to a stuck door.
+    Force,
+    /// Strike, swing hard, aim or shoot at a creature.
+    Attack(Blow),
+    /// Might against Might to push a creature back or tear free of it.
+    Shove,
 }
 
 impl Interaction {
@@ -53,6 +66,17 @@ impl Interaction {
             Self::Close => "Close",
             Self::Take => "Take",
             Self::TakeAll => "Take all",
+            Self::Light => "Light",
+            Self::Snuff => "Put out",
+            Self::Refill => "Refill",
+            Self::Force => "Force",
+            Self::Attack(Blow::Strike | Blow::Reach) => "Strike",
+            Self::Attack(Blow::Heavy) => "Heavy blow",
+            Self::Attack(Blow::Aimed(Location::Head)) => "Aim for the head",
+            Self::Attack(Blow::Aimed(Location::Body)) => "Aim for the body",
+            Self::Attack(Blow::Aimed(Location::Legs)) => "Aim for the legs",
+            Self::Attack(Blow::Shot) => "Shoot",
+            Self::Shove => "Shove",
         }
     }
 }
@@ -65,16 +89,49 @@ pub enum Event {
     ContainerOpened(ContainerId),
     /// A storage was closed and should be hidden.
     ContainerClosed(ContainerId),
+    /// An actor walked from one cell to another on the same level.
+    ActorMoved {
+        actor: ActorId,
+        from: GridPos,
+        to: GridPos,
+    },
+    /// The player took stairs and is now on another level.
+    LevelChanged {
+        down: bool,
+    },
+    /// The player walked into something solid. No time passed.
+    Blocked,
+    /// Dice were rolled. The log prints the check in full.
+    Check(CheckResult),
+    /// A blow was rolled, by the looter or at them.
+    Attack(AttackRoll),
+    /// A creature was destroyed.
+    ActorDied(ActorId),
+    /// The looter is dead, and of what. The expedition is over.
+    Died(String),
 }
 
 #[derive(Debug, Clone)]
 pub struct World {
     pub levels: Vec<Level>,
-    pub player: Player,
+    /// Random stream for map generation.
     pub rng: Rng,
-    structures: Vec<Structure>,
-    items: Vec<Item>,
-    containers: Vec<Container>,
+    /// Random stream for play (creature decisions, later dice), kept apart
+    /// so that a map looks the same whatever happened before it was made.
+    pub(crate) play_rng: Rng,
+    /// The clock, in ticks. See [`crate::schedule`].
+    pub(crate) time: u64,
+    pub(crate) actors: Vec<Actor>,
+    pub(crate) structures: Vec<Structure>,
+    pub(crate) items: Vec<Item>,
+    pub(crate) containers: Vec<Container>,
+    pub(crate) sight: Sight,
+    /// The last failed roll, while it can still be pushed.
+    pub(crate) pending: Option<Pending>,
+    /// Set once the looter is dead.
+    pub(crate) over: Option<DeathReport>,
+    /// What last hurt the looter, for the death report.
+    pub(crate) last_harm: String,
 }
 
 impl World {
@@ -85,16 +142,17 @@ impl World {
                 Level::new(MAP_WIDTH, MAP_HEIGHT),
                 Level::new(MAP_WIDTH, MAP_HEIGHT),
             ],
-            player: Player {
-                pos: GridPos::new(0, 5, 5),
-                facing_right: true,
-                equipment: [None; 8],
-                character: Character::default(),
-            },
             rng: Rng::new(seed),
+            play_rng: Rng::new(seed ^ 0x0005_EED0_FA10_07E4),
+            time: 0,
+            actors: vec![Actor::new(ActorKind::Looter, GridPos::new(0, 5, 5), 0)],
             structures: Vec::new(),
             items: Vec::new(),
             containers: Vec::new(),
+            sight: Sight::default(),
+            pending: None,
+            over: None,
+            last_harm: String::new(),
         }
     }
 
@@ -102,11 +160,79 @@ impl World {
     /// barrows, a chest with a sword and chainmail, some loot on the ground,
     /// and a player carrying a sword and a bag.
     pub fn new_demo(seed: u64) -> Self {
-        let mut w = Self::empty(seed);
-        gen::fill_grass(&mut w);
-
+        let mut w = Self::demo_map(seed);
         w.spawn_item(ItemKind::Sword, ItemLocation::Equipped(EquipSlot::MainHand));
         w.spawn_item(ItemKind::Bag, ItemLocation::Equipped(EquipSlot::Bag));
+        // Light for the dark below: two torches and a filled lamp with a
+        // spare flask of oil.
+        let pack = w.player_bag().expect("the bag was just equipped");
+        for kind in [
+            ItemKind::Torch,
+            ItemKind::Torch,
+            ItemKind::OilLamp,
+            ItemKind::OilFlask,
+        ] {
+            w.spawn_item(kind, ItemLocation::Container(pack));
+        }
+        w.refresh_sight();
+        w
+    }
+
+    /// A new expedition: the looter as created, with the kit of their
+    /// background (or only the common kit), standing among the barrows.
+    pub fn new_game(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) -> Self {
+        let mut w = Self::demo_map(seed);
+        w.player_mut().name = name.to_string();
+        w.player_mut().set_character(character);
+
+        // The pack first, so there is somewhere to put things; then the
+        // background's gear, which takes a slot before common gear does.
+        let own = background.map(|b| b.kit()).unwrap_or_default();
+        let (bags, rest): (Vec<_>, Vec<_>) = COMMON_KIT
+            .iter()
+            .partition(|(kind, _)| *kind == ItemKind::Bag);
+        for (kind, place) in bags.into_iter().chain(own).chain(rest) {
+            let location = match place {
+                KitPlace::Worn(slot) => ItemLocation::Equipped(*slot),
+                KitPlace::Pack => match w.player_bag() {
+                    Some(bag) => ItemLocation::Container(bag),
+                    None => ItemLocation::Ground(w.player().pos),
+                },
+            };
+            // A knight's mail has seen better days.
+            let quality = if *kind == ItemKind::ChainmailCoat {
+                Quality {
+                    condition: crate::entity::Condition::Damaged,
+                    ..Quality::PLAIN
+                }
+            } else {
+                Quality::PLAIN
+            };
+            w.spawn_item_with(*kind, location, quality);
+        }
+
+        // The side room of the first barrow has not been opened in an age.
+        if let Some(door) = w
+            .structures
+            .iter_mut()
+            .find(|s| s.kind == StructureKind::Door)
+        {
+            door.stuck = Stuck::Unknown;
+        }
+        w.refresh_sight();
+        w
+    }
+
+    /// The test field the original set up: grass, four barrows, a chest
+    /// with a sword and chainmail, loose loot, and two rats.
+    fn demo_map(seed: u64) -> Self {
+        let mut w = Self::empty(seed);
+        gen::fill_grass(&mut w);
 
         w.spawn_item(ItemKind::Sword, ItemLocation::Ground(GridPos::new(0, 5, 5)));
         for _ in 0..3 {
@@ -135,7 +261,44 @@ impl World {
         gen::make_barrow(&mut w, 7, 20, 10, 10);
         gen::make_barrow(&mut w, 10, 40, 6, 12);
         gen::make_barrow(&mut w, 40, 40, 14, 8);
+
+        // What lives here, and what does not but moves anyway. Rats in
+        // the grass and in two of the halls; a bone-walker shut in the
+        // side room of the first barrow; a shambler in the side room of
+        // the second; three bone-walkers standing watch in the largest.
+        w.spawn_actor(ActorKind::RatPack, GridPos::new(0, 12, 6));
+        w.spawn_actor(ActorKind::RatPack, GridPos::new(1, 10, 11));
+        w.spawn_actor(ActorKind::RatPack, GridPos::new(1, 13, 48));
+        let doors: Vec<GridPos> = w
+            .structures
+            .iter()
+            .filter(|s| s.kind == StructureKind::Door)
+            .map(|s| s.pos)
+            .collect();
+        for (door, kind) in doors
+            .iter()
+            .zip([ActorKind::BoneWalker, ActorKind::Shambler])
+        {
+            // Side rooms lie west of their door.
+            if let Some(pos) = (1..=4)
+                .map(|d| door.offset(-d, 0))
+                .find(|p| w.is_passable(*p) && w.cell_is_bare(*p))
+            {
+                w.spawn_actor(kind, pos);
+            }
+        }
+        for (x, y) in [(44, 42), (47, 41), (50, 43)] {
+            w.spawn_actor(ActorKind::BoneWalker, GridPos::new(1, x, y));
+        }
         w
+    }
+
+    /// True if nothing stands on a cell: no structure and no actor.
+    fn cell_is_bare(&self, pos: GridPos) -> bool {
+        self.actor_at(pos).is_none()
+            && self.levels[pos.level]
+                .cell(pos.x, pos.y)
+                .is_some_and(|c| c.structures.is_empty())
     }
 
     // ---- lookups -------------------------------------------------------
@@ -152,13 +315,51 @@ impl World {
         &self.containers[id.0 as usize]
     }
 
+    /// The looter the player controls.
+    pub fn player(&self) -> &Actor {
+        &self.actors[ActorId::PLAYER.0 as usize]
+    }
+
+    pub fn player_mut(&mut self) -> &mut Actor {
+        &mut self.actors[ActorId::PLAYER.0 as usize]
+    }
+
+    pub fn actor(&self, id: ActorId) -> &Actor {
+        &self.actors[id.0 as usize]
+    }
+
+    /// Every actor with its id, the player first.
+    pub fn actors(&self) -> impl Iterator<Item = (ActorId, &Actor)> {
+        self.actors
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (ActorId(i as u32), a))
+    }
+
+    /// The living actor standing on a cell, if any.
+    pub fn actor_at(&self, pos: GridPos) -> Option<ActorId> {
+        self.actors()
+            .find(|(_, a)| a.alive && a.pos == pos)
+            .map(|(id, _)| id)
+    }
+
+    /// Clock time in ticks.
+    pub fn time(&self) -> u64 {
+        self.time
+    }
+
+    /// Whole turns passed since the start.
+    pub fn turn(&self) -> u64 {
+        crate::schedule::turn_number(self.time)
+    }
+
     pub fn current_level(&self) -> &Level {
-        &self.levels[self.player.pos.level]
+        &self.levels[self.player().pos.level]
     }
 
     /// Storage of the bag the player has equipped, if any.
     pub fn player_bag(&self) -> Option<ContainerId> {
-        let bag = self.player.equipment[EquipSlot::Bag.index()]?;
+        let bag = self.player().equipment[EquipSlot::Bag.index()]?;
         self.item(bag).container
     }
 
@@ -170,6 +371,16 @@ impl World {
         Some(ContainerId(self.containers.len() as u32 - 1))
     }
 
+    /// Puts a creature on the map, ready to act from now on. Returns
+    /// `None` if the cell is solid or taken.
+    pub fn spawn_actor(&mut self, kind: ActorKind, pos: GridPos) -> Option<ActorId> {
+        if !self.is_passable(pos) || self.actor_at(pos).is_some() {
+            return None;
+        }
+        self.actors.push(Actor::new(kind, pos, self.time));
+        Some(ActorId(self.actors.len() as u32 - 1))
+    }
+
     pub fn spawn_structure(&mut self, kind: StructureKind, pos: GridPos) -> StructureId {
         let container = self.new_container(kind.container_size());
         let id = StructureId(self.structures.len() as u32);
@@ -179,6 +390,7 @@ impl World {
             damage: 0,
             pos,
             container,
+            stuck: Stuck::No,
         });
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.push(id);
@@ -213,12 +425,13 @@ impl World {
             }
             ItemLocation::Equipped(slot) => {
                 if !kind.equip_slots().contains(&slot)
-                    || self.player.equipment[slot.index()].is_some()
+                    || self.player().equipment[slot.index()].is_some()
                 {
                     return None;
                 }
-                self.player.equipment[slot.index()] = Some(id);
+                self.player_mut().equipment[slot.index()] = Some(id);
             }
+            ItemLocation::Gone => return None,
         }
         let container = self.new_container(kind.container_size());
         let quality = kind.has_quality().then_some(quality);
@@ -227,8 +440,19 @@ impl World {
             location,
             container,
             quality,
+            lit: false,
+            fuel: kind.burn_turns(),
+            count: kind.bundle(),
         });
         Some(id)
+    }
+
+    /// Where the structure that owns a storage stands.
+    pub fn storage_pos(&self, id: ContainerId) -> Option<GridPos> {
+        self.structures
+            .iter()
+            .find(|s| s.container == Some(id))
+            .map(|s| s.pos)
     }
 
     /// Name of the structure a storage belongs to, for window titles.
@@ -257,29 +481,23 @@ impl World {
                 .any(|s| self.structure(*s).blocks_movement())
     }
 
+    /// Walks the player one step and lets the world react. A convenience
+    /// over [`World::perform`] for callers that only care where they ended up.
     pub fn try_move(&mut self, dir: Dir8) -> MoveOutcome {
-        if let Some(right) = dir.faces_right() {
-            self.player.facing_right = right;
-        }
-        let (dx, dy) = dir.delta();
-        let target = self.player.pos.offset(dx, dy);
-        if !self.is_passable(target) {
-            return MoveOutcome::Blocked;
-        }
-        self.player.pos = target;
-
-        // Stairs: same x/y, neighbouring level.
-        if let Some(change) = self.levels[target.level]
-            .tile(target.x, target.y)
-            .level_change()
+        let events = self.perform(Action::Move(dir));
+        if events
+            .iter()
+            .any(|e| matches!(e, Event::LevelChanged { .. }))
         {
-            let new_level = target.level as i32 + change;
-            if new_level >= 0 && (new_level as usize) < self.levels.len() {
-                self.player.pos.level = new_level as usize;
-                return MoveOutcome::ChangedLevel;
-            }
+            MoveOutcome::ChangedLevel
+        } else if events
+            .iter()
+            .any(|e| matches!(e, Event::ActorMoved { actor, .. } if *actor == ActorId::PLAYER))
+        {
+            MoveOutcome::Moved
+        } else {
+            MoveOutcome::Blocked
         }
-        MoveOutcome::Moved
     }
 
     // ---- interactions --------------------------------------------------
@@ -295,7 +513,11 @@ impl World {
         else {
             return out;
         };
-        let near = self.player.pos.is_adjacent(pos);
+        // Nothing can be done with what cannot be seen.
+        if !self.is_visible(pos) {
+            return out;
+        }
+        let near = self.player().pos.is_adjacent(pos);
 
         if near && cell.items.len() > 1 {
             out.push((InteractionTarget::ItemsAt(pos), Interaction::TakeAll));
@@ -306,7 +528,9 @@ impl World {
             if near && st.kind.is_openable() {
                 out.push((
                     target,
-                    if st.state == OpenState::Closed {
+                    if st.stuck == Stuck::Known {
+                        Interaction::Force
+                    } else if st.state == OpenState::Closed {
                         Interaction::Open
                     } else {
                         Interaction::Close
@@ -315,11 +539,32 @@ impl World {
             }
             out.push((target, Interaction::Examine));
         }
+        if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
+            let target = InteractionTarget::Actor(a);
+            if self.actor(a).kind.stats().is_some() {
+                let bow = self.wielded().1.ranged;
+                if !bow && self.in_melee_reach(a) {
+                    out.push((target, Interaction::Attack(Blow::Strike)));
+                    out.push((target, Interaction::Attack(Blow::Heavy)));
+                    for location in Location::ALL {
+                        out.push((target, Interaction::Attack(Blow::Aimed(location))));
+                    }
+                }
+                if self.can_shoot(a) {
+                    out.push((target, Interaction::Attack(Blow::Shot)));
+                }
+                if near {
+                    out.push((target, Interaction::Shove));
+                }
+            }
+            out.push((target, Interaction::Examine));
+        }
         // Topmost item first.
         for &i in cell.items.iter().rev() {
             let target = InteractionTarget::Item(i);
             if near {
                 out.push((target, Interaction::Take));
+                out.extend(self.light_interaction(i).map(|a| (target, a)));
             }
             out.push((target, Interaction::Examine));
         }
@@ -336,72 +581,66 @@ impl World {
             .find(|(t, _)| *t == InteractionTarget::Structure(top))
     }
 
+    /// Shorthand for `perform(Action::Interact(..))`.
     pub fn interact(&mut self, target: InteractionTarget, action: Interaction) -> Vec<Event> {
-        match (target, action) {
-            (InteractionTarget::Structure(s), Interaction::Examine) => {
-                vec![Event::Message(
-                    self.structure(s).kind.description().to_string(),
-                )]
-            }
-            (InteractionTarget::Item(i), Interaction::Examine) => {
-                vec![Event::Message(format!(
-                    "You see: {}.",
-                    self.item(i).display_name()
-                ))]
-            }
-            (InteractionTarget::Structure(s), Interaction::Open | Interaction::Close) => {
-                self.set_open(s, action)
-            }
-            (InteractionTarget::Item(i), Interaction::Take) => vec![self.take(i)],
-            (InteractionTarget::ItemsAt(pos), Interaction::TakeAll) => {
-                let items: Vec<ItemId> = self.levels[pos.level]
-                    .cell(pos.x, pos.y)
-                    .map(|c| c.items.iter().rev().copied().collect())
-                    .unwrap_or_default();
-                items.into_iter().map(|i| self.take(i)).collect()
-            }
-            _ => Vec::new(),
-        }
+        self.perform(Action::Interact(target, action))
     }
 
-    fn set_open(&mut self, id: StructureId, action: Interaction) -> Vec<Event> {
-        let player = self.player.pos;
+    /// Opens or closes a structure. The flag says whether it happened.
+    pub(crate) fn set_open(&mut self, id: StructureId, action: Interaction) -> (Vec<Event>, bool) {
+        let player = self.player().pos;
         let st = &mut self.structures[id.0 as usize];
         if !st.kind.is_openable() || !player.is_adjacent(st.pos) {
-            return vec![Event::Message("You can't reach that.".into())];
+            return (vec![Event::Message("You can't reach that.".into())], false);
         }
         if action == Interaction::Close && st.pos == player {
-            return vec![Event::Message("You are standing in the way.".into())];
+            return (
+                vec![Event::Message("You are standing in the way.".into())],
+                false,
+            );
         }
         let name = st.kind.name();
+        if action == Interaction::Open && st.stuck != Stuck::No {
+            // Trying it is how the looter finds out.
+            st.stuck = Stuck::Known;
+            return (
+                vec![Event::Message(format!(
+                    "The {name} is stuck fast. It will have to be forced."
+                ))],
+                true,
+            );
+        }
         if action == Interaction::Open {
             st.state = OpenState::Open;
             let mut events = vec![Event::Message(format!("You open the {name}."))];
             events.extend(st.container.map(Event::ContainerOpened));
-            events
+            (events, true)
         } else {
             st.state = OpenState::Closed;
             let mut events = vec![Event::Message(format!("You close the {name}."))];
             events.extend(st.container.map(Event::ContainerClosed));
-            events
+            (events, true)
         }
     }
 
-    fn take(&mut self, id: ItemId) -> Event {
+    /// Picks an item off the ground into the bag. The flag says whether
+    /// it happened.
+    pub(crate) fn take(&mut self, id: ItemId) -> (Event, bool) {
         let name = self.item(id).display_name();
+        let fail = |text: String| (Event::Message(text), false);
         let ItemLocation::Ground(pos) = self.item(id).location else {
-            return Event::Message("That is not lying on the ground.".into());
+            return fail("That is not lying on the ground.".into());
         };
-        if !self.player.pos.is_adjacent(pos) {
-            return Event::Message("You can't reach that.".into());
+        if !self.player().pos.is_adjacent(pos) {
+            return fail("You can't reach that.".into());
         }
         let Some(bag) = self.player_bag() else {
-            return Event::Message("You have no bag to put it in.".into());
+            return fail("You have no bag to put it in.".into());
         };
         if self.move_to_container(id, bag, None) {
-            Event::Message(format!("You take the {name}."))
+            (Event::Message(format!("You take the {name}.")), true)
         } else {
-            Event::Message(format!("The {name} does not fit in your bag."))
+            fail(format!("The {name} does not fit in your bag."))
         }
     }
 
@@ -417,7 +656,8 @@ impl World {
             ItemLocation::Container(c) => {
                 self.containers[c.0 as usize].remove(id);
             }
-            ItemLocation::Equipped(slot) => self.player.equipment[slot.index()] = None,
+            ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = None,
+            ItemLocation::Gone => {}
         }
     }
 
@@ -437,7 +677,8 @@ impl World {
                     cont.place_first_fit(id, w, h);
                 }
             }
-            ItemLocation::Equipped(slot) => self.player.equipment[slot.index()] = Some(id),
+            ItemLocation::Equipped(slot) => self.player_mut().equipment[slot.index()] = Some(id),
+            ItemLocation::Gone => {}
         }
         self.items[id.0 as usize].location = location;
     }
@@ -485,6 +726,8 @@ impl World {
             None => cont.place_first_fit(id, w, h).is_some(),
         };
         if ok {
+            // A flame does not go into a pack or a chest alive.
+            self.items[id.0 as usize].lit = false;
             self.items[id.0 as usize].location = ItemLocation::Container(dest);
         } else {
             self.reattach(id, old, old_at);
@@ -495,7 +738,7 @@ impl World {
     /// Puts an item into an equipment slot. Fails if the slot is taken or
     /// the item does not belong there.
     pub fn equip(&mut self, id: ItemId, slot: EquipSlot) -> bool {
-        if self.player.equipment[slot.index()].is_some()
+        if self.player().equipment[slot.index()].is_some()
             || !self.item(id).kind.equip_slots().contains(&slot)
         {
             return false;
@@ -505,10 +748,130 @@ impl World {
         true
     }
 
+    /// Makes a door stuck, as yet untried.
+    pub fn set_stuck(&mut self, id: StructureId) {
+        self.structures[id.0 as usize].stuck = Stuck::Unknown;
+    }
+
+    /// Everything the looter has on them: worn or held, and loose in the
+    /// pack.
+    pub fn carried_items(&self) -> Vec<ItemId> {
+        let mut out: Vec<ItemId> = self.player().equipment.iter().flatten().copied().collect();
+        if let Some(bag) = self.player_bag() {
+            out.extend(self.container(bag).items().into_iter().map(|(i, _, _)| i));
+        }
+        out
+    }
+
+    /// The best carried tool of a kind with its quality modifier.
+    pub fn best_tool(&self, kind: ItemKind) -> Option<(ItemId, i32)> {
+        self.carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).kind == kind)
+            .map(|i| (i, self.item(i).quality.map_or(0, |q| q.modifier())))
+            .max_by_key(|(_, m)| *m)
+    }
+
+    /// What helps or hinders forcing a stuck door: a crowbar with its
+    /// quality, or bare hands at -4 unless Might is 4 or more.
+    pub fn force_modifiers(&self) -> Vec<Modifier> {
+        let mut modifiers = if let Some((_, quality)) = self.best_tool(ItemKind::Crowbar) {
+            vec![Modifier::new("crowbar", quality)]
+        } else if self.player().character.skill(Skill::Might) >= check::SUPPORT_RATING {
+            Vec::new()
+        } else {
+            vec![Modifier::new("bare hands", -4)]
+        };
+        let hurt = self.player().health.penalty();
+        if hurt > 0 {
+            modifiers.push(Modifier::new("wounds", -hurt));
+        }
+        modifiers
+    }
+
+    /// How the expedition ended, once the looter is dead.
+    pub fn death(&self) -> Option<&DeathReport> {
+        self.over.as_ref()
+    }
+
+    /// Chance in percent of forcing a stuck door right now.
+    pub fn force_chance(&self) -> u32 {
+        check::chance(
+            &self.player().character,
+            Skill::Might,
+            Difficulty::Standard,
+            &self.force_modifiers(),
+        )
+    }
+
+    /// Takes an item out of the world for good.
+    pub(crate) fn destroy_item(&mut self, id: ItemId) {
+        self.detach(id);
+        let item = &mut self.items[id.0 as usize];
+        item.location = ItemLocation::Gone;
+        item.lit = false;
+    }
+
+    /// What can be done with an item as a light source right now: light
+    /// it, put it out, or refill it if it is empty and oil is at hand.
+    pub fn light_interaction(&self, id: ItemId) -> Option<Interaction> {
+        let item = self.item(id);
+        item.kind.light_radius()?;
+        if item.lit {
+            Some(Interaction::Snuff)
+        } else if item.fuel > 0 {
+            Some(Interaction::Light)
+        } else if self.oil_at_hand().is_some() {
+            Some(Interaction::Refill)
+        } else {
+            None
+        }
+    }
+
+    /// A flask of oil in the looter's pack.
+    pub(crate) fn oil_at_hand(&self) -> Option<ItemId> {
+        let bag = self.player_bag()?;
+        self.container(bag)
+            .items()
+            .iter()
+            .map(|(i, _, _)| *i)
+            .find(|i| self.item(*i).kind == ItemKind::OilFlask)
+    }
+
+    /// What the light key does: put out the flame in hand, or else light
+    /// what is in hand, or else the first light source in the pack.
+    pub fn light_command(&self) -> Option<(ItemId, Interaction)> {
+        let hands = [EquipSlot::OffHand, EquipSlot::MainHand];
+        let held: Vec<ItemId> = hands
+            .iter()
+            .filter_map(|s| self.player().equipment[s.index()])
+            .collect();
+        let packed: Vec<ItemId> = self
+            .player_bag()
+            .map(|bag| {
+                let mut items = self.container(bag).items();
+                items.sort_by_key(|(_, x, y)| (*y, *x));
+                items.into_iter().map(|(i, _, _)| i).collect()
+            })
+            .unwrap_or_default();
+        let find = |items: &[ItemId], wanted: Interaction| {
+            items
+                .iter()
+                .copied()
+                .find(|i| self.light_interaction(*i) == Some(wanted))
+                .map(|i| (i, wanted))
+        };
+        find(&held, Interaction::Snuff)
+            .or_else(|| find(&held, Interaction::Light))
+            .or_else(|| find(&packed, Interaction::Light))
+            .or_else(|| find(&held, Interaction::Refill))
+            .or_else(|| find(&packed, Interaction::Refill))
+    }
+
     /// Drops an item on the ground under the player.
     pub fn drop_item(&mut self, id: ItemId) {
         self.detach(id);
-        self.reattach(id, ItemLocation::Ground(self.player.pos), None);
+        self.reattach(id, ItemLocation::Ground(self.player().pos), None);
     }
 }
 
@@ -524,8 +887,8 @@ mod tests {
     #[test]
     fn demo_world_starts_as_the_original_did() {
         let w = demo();
-        assert_eq!(w.player.pos, GridPos::new(0, 5, 5));
-        assert!(w.player.equipment[EquipSlot::MainHand.index()].is_some());
+        assert_eq!(w.player().pos, GridPos::new(0, 5, 5));
+        assert!(w.player().equipment[EquipSlot::MainHand.index()].is_some());
         assert!(w.player_bag().is_some());
         assert_eq!(w.levels[0].cell(6, 6).unwrap().items.len(), 4);
         assert_eq!(w.levels[0].cell(4, 4).unwrap().structures.len(), 1);
@@ -535,15 +898,15 @@ mod tests {
     fn movement_and_walls() {
         let mut w = demo();
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Moved);
-        assert_eq!(w.player.pos, GridPos::new(0, 4, 5));
-        assert!(!w.player.facing_right);
+        assert_eq!(w.player().pos, GridPos::new(0, 4, 5));
+        assert!(!w.player().facing_right);
         // Walk to the map edge and bump into it.
         for _ in 0..4 {
             assert_eq!(w.try_move(Dir8::W), MoveOutcome::Moved);
         }
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
         // Mound walls block.
-        w.player.pos = GridPos::new(0, 7, 10);
+        w.player_mut().pos = GridPos::new(0, 7, 10);
         assert_eq!(w.try_move(Dir8::E), MoveOutcome::Blocked);
     }
 
@@ -551,14 +914,14 @@ mod tests {
     fn barrow_entrance_goes_down_and_stairs_come_back_up() {
         let mut w = demo();
         // First barrow: (8,8) 6x6, entrance at x = 8 + 3 - 1 = 10, y = 13.
-        w.player.pos = GridPos::new(0, 10, 14);
+        w.player_mut().pos = GridPos::new(0, 10, 14);
         assert_eq!(w.try_move(Dir8::N), MoveOutcome::ChangedLevel);
-        assert_eq!(w.player.pos, GridPos::new(1, 10, 13));
+        assert_eq!(w.player().pos, GridPos::new(1, 10, 13));
         assert_eq!(w.current_level().tile(10, 13), Tile::StairsUp);
         // Step into the hall and back onto the stairs.
         assert_eq!(w.try_move(Dir8::N), MoveOutcome::Moved);
         assert_eq!(w.try_move(Dir8::S), MoveOutcome::ChangedLevel);
-        assert_eq!(w.player.pos, GridPos::new(0, 10, 13));
+        assert_eq!(w.player().pos, GridPos::new(0, 10, 13));
     }
 
     #[test]
@@ -569,14 +932,21 @@ mod tests {
             .unwrap();
         let door_pos = GridPos::new(1, 8, door_y);
         let door = w.levels[1].cell(8, door_y).unwrap().structures[0];
-        w.player.pos = GridPos::new(1, 9, door_y);
-        assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
-
+        // Nothing behind the door for this one.
+        for actor in w.actors.iter_mut().skip(1) {
+            actor.alive = false;
+        }
+        w.player_mut().pos = GridPos::new(1, 9, door_y);
+        w.refresh_sight();
+        assert!(!w.is_passable(door_pos));
         assert_eq!(
             w.default_interaction(door_pos),
             Some((InteractionTarget::Structure(door), Interaction::Open))
         );
-        w.interact(InteractionTarget::Structure(door), Interaction::Open);
+        // Walking into it opens it, at the cost of a turn, without moving.
+        assert_eq!(w.try_move(Dir8::W), MoveOutcome::Blocked);
+        assert_eq!(w.structure(door).state, OpenState::Open);
+        assert_eq!(w.turn(), 1);
         assert_eq!(w.try_move(Dir8::W), MoveOutcome::Moved);
         // Can't close it on yourself.
         w.interact(InteractionTarget::Structure(door), Interaction::Close);
@@ -589,7 +959,7 @@ mod tests {
         let far = GridPos::new(0, 6, 6).offset(3, 3);
         assert!(w.interactions_at(far).is_empty());
         let mut w = w;
-        w.player.pos = GridPos::new(0, 20, 5);
+        w.player_mut().pos = GridPos::new(0, 20, 5);
         let actions = w.interactions_at(GridPos::new(0, 4, 4));
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].1, Interaction::Examine);
@@ -611,10 +981,15 @@ mod tests {
         let pos = GridPos::new(0, 6, 6);
         assert_eq!(w.interactions_at(pos)[0].1, Interaction::TakeAll);
         let events = w.interact(InteractionTarget::ItemsAt(pos), Interaction::TakeAll);
-        assert_eq!(events.len(), 4);
+        let messages = events
+            .iter()
+            .filter(|e| matches!(e, Event::Message(_)))
+            .count();
+        assert_eq!(messages, 4);
         assert!(w.levels[0].cell(6, 6).unwrap().items.is_empty());
         let bag = w.player_bag().unwrap();
-        assert_eq!(w.container(bag).items().len(), 4);
+        // Four from the pile on top of the four light items packed at the start.
+        assert_eq!(w.container(bag).items().len(), 8);
     }
 
     #[test]
@@ -648,7 +1023,7 @@ mod tests {
         assert!(w.equip(sword, EquipSlot::OffHand));
         assert!(w.levels[0].cell(5, 5).unwrap().items.is_empty());
         w.drop_item(sword);
-        assert_eq!(w.player.equipment[EquipSlot::OffHand.index()], None);
+        assert_eq!(w.player().equipment[EquipSlot::OffHand.index()], None);
         assert_eq!(w.levels[0].cell(5, 5).unwrap().items, vec![sword]);
     }
 
@@ -662,18 +1037,29 @@ mod tests {
         let b = w
             .spawn_item(ItemKind::Sword, ItemLocation::Container(bag))
             .unwrap();
-        // b sits at (0,3)? No: 1x3 swords in a 5-high bag go (0,0) then (1,0).
-        assert_eq!(w.container(bag).items(), vec![(a, 0, 0), (b, 1, 0)]);
-        assert!(!w.move_to_container(b, bag, Some((0, 1))), "overlaps a");
-        assert_eq!(w.container(bag).items(), vec![(a, 0, 0), (b, 1, 0)]);
-        assert!(w.move_to_container(b, bag, Some((3, 2))));
-        assert_eq!(w.container(bag).get(3, 4), Some(b));
+        let spot = |w: &World, id: ItemId| {
+            w.container(bag)
+                .items()
+                .into_iter()
+                .find(|(i, _, _)| *i == id)
+                .map(|(_, x, y)| (x, y))
+                .unwrap()
+        };
+        let (ax, ay) = spot(&w, a);
+        let before = spot(&w, b);
+        assert!(
+            !w.move_to_container(b, bag, Some((ax, ay + 1))),
+            "overlaps a"
+        );
+        assert_eq!(spot(&w, b), before);
+        assert!(w.move_to_container(b, bag, Some((5, 2))));
+        assert_eq!(w.container(bag).get(5, 4), Some(b));
     }
 
     #[test]
     fn bag_cannot_go_into_itself() {
         let mut w = demo();
-        let bag_item = w.player.equipment[EquipSlot::Bag.index()].unwrap();
+        let bag_item = w.player().equipment[EquipSlot::Bag.index()].unwrap();
         let storage = w.player_bag().unwrap();
         assert!(!w.move_to_container(bag_item, storage, None));
         assert_eq!(

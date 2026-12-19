@@ -22,6 +22,41 @@ It also has the first parts of the tabletop ruleset from the design sheet:
 - The full item list with inventory sizes, plus metal (copper to magical alloy) and condition (rusted to pristine) for metal gear
 - Tombs hold random finds, and sarcophagi open and hold loot
 
+Milestone 1 of the [implementation plan](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc), clock and actors, is in:
+
+- The player and creatures are one `Actor` type in an arena, with a scheduler that decides who acts next by speed and action cost (100 ticks to a turn)
+- Everything the player does goes through `World::perform(Action)`, which charges the action's time, lets everything else act, and returns `Event`s for the front end to play back
+- Walking, waiting, opening, taking and moving items each cost a turn. Looking, dropping and rearranging one container are free, and a failed action costs nothing
+- Rats wander the surface and the first barrow, and only move when the player does
+- A recorded list of actions on the same seed replays to the same world state
+
+Milestone 2, sight and light:
+
+- Field of view by symmetric shadowcasting (`fov.rs`): walls, mounds and shut doors block sight
+- Torches (360 turns, 5 cells bright and 2 dim) and oil lamps (1,440 turns a flask, 4 cells bright and 2 dim) burn down turn by turn, in the hand or lying on the ground. A burnt-out torch is gone, and a flame put in the pack goes out
+- Underground is black without a light, apart from the cells next to the looter. What has been seen is remembered and drawn dimmed
+- A day is 3,600 turns of light, with dusk over the last 120, then 5,040 turns of night on the surface
+
+Milestone 3, checks and character creation:
+
+- Checks (`check.rs`): 2d6 plus attribute plus skill plus modifiers against Easy 8, Standard 10, Hard 12, Severe 14 or Heroic 17, with criticals on double sixes, fumbles on double ones, degrees of success and supporting skills. The log prints every roll in full
+- Derived values: stamina pool, carry limit, wound threshold, initiative and Nerve
+- Eight backgrounds (`background.rs`), each a spend of the 40 creation points and a starting kit: thief, ranger, warrior, knight, barbarian, mage, sorcerer, gravedigger. Or spend every point by hand
+- A character creation screen with the cost of each step, derived values that follow, and a generated name
+- Stamina that is spent and comes back with rest
+- The first real check: a stuck door is forced with Might against Standard, five turns and a point of stamina a try, with a crowbar or at -4 bare-handed. Walking into a door tries it
+
+Milestone 4, combat and first enemies:
+
+- Attacks (`combat.rs`, `fight.rs`): 2d6 plus attribute plus skill against Defence, which is 6 plus the better of dodge and parry, a shield, guarding, and less for each extra enemy, for wounds and for darkness. Every roll is printed in full
+- Weapons with damage, speed, edge (edged, pointed, blunt), reach and two hands; armour that stops damage by location; metal and condition count
+- Wounds (`wound.rs`): damage against the wound threshold gives a graze, a light, a serious or a mortal wound to head, body or legs, each with its own effect. Bleeding, dying over five turns per point of Brawn, bandages and treatment with Healing, and a rat bite that can carry sickness
+- Strike, heavy blow, aimed blow, shot, shove, guard, step back, and pushing a failed roll for 3 stamina. Turning your back on an enemy gives it a free strike; a spear meets whatever steps up to it
+- Three creatures with their own ways: rat packs that leave the hale alone and follow blood, bone-walkers that lie dormant and shrug off blades, shamblers that take hold and crush. They find their way to you (`path.rs`), give up, or break and run
+- Death ends the expedition: the screen says what killed the looter and what they carried, and a new one begins
+
+![A fight](docs/m04-fight.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art` and drawn by `rust/dungeon_godot/src/art.rs`. Things that have no sprite yet (most of the new items) fall back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -45,14 +80,31 @@ godot --path godot             # or open godot/project.godot in the editor and p
 cargo test -p dungeon_core
 ```
 
+A scripted smoke test plays a short session and saves screenshots:
+
+```sh
+godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
+```
+
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out. On a machine without a display, put `xvfb-run -a` in front.
+
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move |
-| Left click | Open/close or examine what is under the cursor |
+| Numpad 1-9, arrow keys, Home/End/PgUp/PgDn | Move; into a creature, strike it |
+| Shift + move | Step back from an enemy without giving it a free strike |
+| Tab | Mark the next creature in view |
+| F | Strike the marked creature, or shoot it with a bow in hand |
+| H | Heavy blow |
+| G | Guard for a turn |
+| P | Push the last failed roll |
+| T | Treat the worst wound |
+| Numpad 5, period | Wait one turn |
+| L | Light a torch or lamp, or put it out |
+| Left click | Open/close or examine what is under the cursor; strike a creature |
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
 | I | Inventory (drag items between slots, bag, chest; drop outside the window to put on the ground) |
@@ -60,18 +112,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-From the original design notes, roughly in the order they build on each other:
-
-1. Turns and actors: a turn scheduler, enemies (skeletons, ghosts) with simple AI, field of view and light (torches)
-2. Character creation screen on top of the attribute and skill rules, and skills that affect play
-3. Turn-based combat
-4. Tools and obstacles: pickaxe, shovel, rope; sealed tombs, rubble, pits
-5. More containers and item placement: urns, items lying on structures
-6. Larger procedural barrow field with unique hand-made tombs mixed in, deeper levels with rising danger
-7. Looters' camp: trade, rumours, rest
-8. Sorcery with a price
-9. Puzzles, whispering ghosts, the main story
-10. Saving and a persistent world
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies. Next: 5, noise and behaviour.
 
 ## License
 

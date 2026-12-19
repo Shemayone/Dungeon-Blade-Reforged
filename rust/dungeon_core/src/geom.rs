@@ -42,7 +42,7 @@ impl GridPos {
 /// 4 . 6
 /// 1 2 3
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Dir8 {
     SW = 1,
     S = 2,
@@ -55,6 +55,17 @@ pub enum Dir8 {
 }
 
 impl Dir8 {
+    pub const ALL: [Dir8; 8] = [
+        Self::N,
+        Self::E,
+        Self::S,
+        Self::W,
+        Self::NE,
+        Self::SE,
+        Self::SW,
+        Self::NW,
+    ];
+
     pub fn from_numpad(n: u8) -> Option<Self> {
         Some(match n {
             1 => Self::SW,

@@ -1,8 +1,8 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
 use dungeon_core::{
-    Attribute, ContainerId, Dir8, Event, GridPos, Interaction, InteractionTarget, MoveOutcome,
-    World,
+    Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
+    GridPos, Interaction, InteractionTarget, Mood, World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -12,10 +12,11 @@ use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
 use crate::art::Art;
+use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::paint::{self, TILE};
 
-const LOG_LINES: usize = 6;
+const LOG_LINES: usize = 9;
 
 #[derive(GodotClass)]
 #[class(base=Node2D)]
@@ -33,10 +34,19 @@ pub struct Game {
     log_label: Option<Gd<Label>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
+    sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
+    creation: Option<Gd<CreationUi>>,
+    /// False while the looter is still being created.
+    playing: bool,
+    seed: u64,
     messages: Vec<String>,
     hover: Option<(i32, i32)>,
     zoom: f32,
+    /// The creature the attack keys go for.
+    target: Option<ActorId>,
+    death_panel: Option<Gd<godot::classes::PanelContainer>>,
+    death_label: Option<Gd<Label>>,
 }
 
 #[godot_api]
@@ -54,16 +64,32 @@ impl INode2D for Game {
             log_label: None,
             status_label: None,
             sheet_label: None,
+            sheet_panel: None,
             inventory: None,
+            creation: None,
+            playing: false,
+            seed: 0,
             messages: Vec::new(),
             hover: None,
             zoom: 2.0,
+            target: None,
+            death_panel: None,
+            death_label: None,
         }
     }
 
     fn ready(&mut self) {
         let seed = Time::singleton().get_unix_time_from_system().to_bits()
             ^ Time::singleton().get_ticks_usec();
+        // `-- --seed=N` after the Godot arguments fixes the world, for
+        // tests and for reporting bugs.
+        let seed = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
+            .unwrap_or(seed);
+        self.seed = seed;
         self.world = World::new_demo(seed);
         self.art = Art::load();
 
@@ -87,19 +113,26 @@ impl INode2D for Game {
 
         let mut log = Label::new_alloc();
         log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
-        log.set_position(Vector2::new(12.0, -150.0));
-        log.set_size(Vector2::new(700.0, 140.0));
+        log.set_position(Vector2::new(12.0, -236.0));
+        log.set_size(Vector2::new(1240.0, 226.0));
+        log.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
         hud.add_child(&log);
         self.log_label = Some(log);
 
+        // The character sheet: a panel in the top right corner that grows
+        // leftward and downward to fit its text.
+        let mut sheet_panel = godot::classes::PanelContainer::new_alloc();
+        sheet_panel.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
+        sheet_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
+        sheet_panel.set_position(Vector2::new(-12.0, 64.0));
+        sheet_panel.set_visible(false);
         let mut sheet = Label::new_alloc();
-        sheet.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
-        sheet.set_position(Vector2::new(-250.0, 8.0));
         sheet.set_text(&self.character_sheet());
-        sheet.set_visible(false);
-        hud.add_child(&sheet);
+        sheet_panel.add_child(&sheet);
+        hud.add_child(&sheet_panel);
         self.sheet_label = Some(sheet);
+        self.sheet_panel = Some(sheet_panel);
 
         let mut inventory = InventoryUi::new_alloc();
         inventory.bind_mut().game = Some(self.to_gd());
@@ -117,7 +150,36 @@ impl INode2D for Game {
         hud.add_child(&menu);
         self.menu = Some(menu);
 
-        self.log("You stand among the barrows. Move with the numpad or arrow keys.");
+        // The end of an expedition: what killed the looter and what they
+        // had on them.
+        let mut death_panel = godot::classes::PanelContainer::new_alloc();
+        death_panel.set_anchors_preset(godot::classes::control::LayoutPreset::CENTER);
+        death_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
+        death_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
+        death_panel.set_visible(false);
+        let mut slab = godot::classes::StyleBoxFlat::new_gd();
+        slab.set_bg_color(Color::from_rgba8(14, 12, 12, 245));
+        slab.set_border_color(Color::from_rgba8(120, 104, 80, 255));
+        slab.set_border_width_all(2);
+        slab.set_content_margin_all(18.0);
+        death_panel.add_theme_stylebox_override("panel", &slab);
+        let mut death = Label::new_alloc();
+        death.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        death_panel.add_child(&death);
+        hud.add_child(&death_panel);
+        self.death_label = Some(death);
+        self.death_panel = Some(death_panel);
+
+        // Character creation sits over everything until the looter is made.
+        let mut top = CanvasLayer::new_alloc();
+        top.set_layer(10);
+        self.base_mut().add_child(&top);
+        let mut creation = CreationUi::new_alloc();
+        creation.bind_mut().game = Some(self.to_gd());
+        creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        top.add_child(&creation);
+        creation.bind_mut().start(seed);
+        self.creation = Some(creation);
         self.refresh_ui();
     }
 
@@ -129,9 +191,14 @@ impl INode2D for Game {
             (mouse.y / TILE).floor() as i32,
         );
         let level = self.world.current_level();
+        let pos = GridPos::new(self.world.player().pos.level, cell.0, cell.1);
+        let creature = self
+            .world
+            .actor_at(pos)
+            .is_some_and(|a| a != ActorId::PLAYER);
         self.hover = level
             .cell(cell.0, cell.1)
-            .filter(|c| c.has_entities())
+            .filter(|c| self.world.is_visible(pos) && (c.has_entities() || creature))
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
         self.base_mut().queue_redraw();
@@ -155,6 +222,12 @@ impl INode2D for Game {
                 let Some(cell) = level.cell(x, y) else {
                     continue;
                 };
+                let pos = GridPos::new(self.world.player().pos.level, x, y);
+                // Unknown cells and solid rock stay black.
+                if !self.world.is_remembered(pos) || cell.tile == dungeon_core::Tile::Void {
+                    continue;
+                }
+                let visible = self.world.is_visible(pos);
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
                 let door_closed = cell
@@ -171,13 +244,25 @@ impl INode2D for Game {
                     }
                 }
                 // Like the original, show at most the three topmost items.
-                let shown = cell.items.len().min(3);
+                // Loose things are only shown while in view.
+                let shown = if visible { cell.items.len().min(3) } else { 0 };
                 for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
                     let at = at + Vector2::new((n + 3 - shown) as f32 * 5.0 - 10.0, 0.0);
                     let kind = self.world.item(*i).kind;
                     if !self.art.ground_item(&mut canvas, kind, hovered, at) {
                         paint::item(&mut canvas, kind, at, Vector2::splat(TILE));
                     }
+                }
+                // Darkness: remembered cells are a dim blue-grey, cells in
+                // view fade with the light that reaches them.
+                let shade = if visible {
+                    let b = self.world.sight().brightness(pos).min(6) as f32;
+                    Color::from_rgba(0.02, 0.01, 0.0, (6.0 - b) * 0.09)
+                } else {
+                    Color::from_rgba(0.03, 0.03, 0.07, 0.7)
+                };
+                if shade.a > 0.0 {
+                    canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
                 }
             }
         }
@@ -194,9 +279,49 @@ impl INode2D for Game {
                 .done();
         }
 
-        let p = self.world.player.pos;
+        let p = self.world.player().pos;
+        for (id, actor) in self.world.actors() {
+            if id == ActorId::PLAYER || !actor.alive || !self.world.is_visible(actor.pos) {
+                continue;
+            }
+            let (x, y) = (actor.pos.x, actor.pos.y);
+            if x < x0 || x >= x1 || y < y0 || y >= y1 {
+                continue;
+            }
+            let at = Vector2::new(x as f32, y as f32) * TILE;
+            let frame = (self.anim_time * 4.0) as u32 + id.0;
+            let right = actor.facing_right;
+            match actor.kind {
+                ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
+                ActorKind::BoneWalker => {
+                    paint::bone_walker(&mut canvas, at, right, frame, actor.mood == Mood::Dormant)
+                }
+                ActorKind::Shambler => paint::shambler(&mut canvas, at, right, frame),
+                ActorKind::Looter => paint::player(&mut canvas, at, right),
+            }
+            // What it has taken, as notches out of a bar.
+            if let Some(stats) = actor.kind.stats().filter(|_| actor.hits_taken > 0) {
+                let left = stats.hits.saturating_sub(actor.hits_taken) as f32 / stats.hits as f32;
+                let bar = Rect2::new(at + Vector2::new(4.0, 1.0), Vector2::new(TILE - 8.0, 2.0));
+                canvas.draw_rect(bar, Color::from_rgba8(40, 10, 10, 220));
+                canvas.draw_rect(
+                    Rect2::new(bar.position, Vector2::new(bar.size.x * left, 2.0)),
+                    Color::from_rgba8(200, 60, 50, 255),
+                );
+            }
+            if self.target == Some(id) {
+                canvas
+                    .draw_rect_ex(
+                        Rect2::new(at, Vector2::splat(TILE)),
+                        Color::from_rgba8(220, 70, 60, 200),
+                    )
+                    .filled(false)
+                    .width(1.0)
+                    .done();
+            }
+        }
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
-        let facing_right = self.world.player.facing_right;
+        let facing_right = self.world.player().facing_right;
         if !self
             .art
             .player(&mut canvas, at, facing_right, (self.anim_time * 6.0) as u32)
@@ -206,9 +331,25 @@ impl INode2D for Game {
     }
 
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        if !self.playing {
+            self.creation_input(event);
+            return;
+        }
+        if self.world.death().is_some() {
+            // The dead only begin again.
+            if let Ok(key) = event.try_cast::<InputEventKey>() {
+                if key.is_pressed()
+                    && !key.is_echo()
+                    && matches!(key.get_keycode(), Key::ENTER | Key::KP_ENTER)
+                {
+                    self.begin_again();
+                }
+            }
+            return;
+        }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
             if key.is_pressed() {
-                self.on_key(key.get_keycode(), key.is_echo());
+                self.on_key(key.get_keycode(), key.is_echo(), key.is_shift_pressed());
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
             if button.is_pressed() {
@@ -231,19 +372,93 @@ impl Game {
 
 impl Game {
     fn player_pixel_center(&self) -> Vector2 {
-        let p = self.world.player.pos;
+        let p = self.world.player().pos;
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
     }
 
-    fn character_sheet(&self) -> String {
-        let ch = &self.world.player.character;
-        let mut out = String::from("CHARACTER\n");
-        for a in Attribute::ALL {
-            out += &format!("\n{} {}\n", a.name(), ch.attribute(a));
-            for s in a.skills() {
-                out += &format!("    {} {}\n", s.name(), ch.skill(s));
-            }
+    /// Keys on the creation screen: up and down pick a background, Enter
+    /// begins. The mouse is handled by the screen itself.
+    fn creation_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() {
+            return;
         }
+        let Some(mut creation) = self.creation.clone() else {
+            return;
+        };
+        match key.get_keycode() {
+            Key::UP | Key::KP_8 => creation.bind_mut().cycle(-1),
+            Key::DOWN | Key::KP_2 => creation.bind_mut().cycle(1),
+            Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
+                // Begin calls back into this node, so let go of it first.
+                creation.call_deferred("begin_now", &[]);
+            }
+            _ => {}
+        }
+    }
+
+    /// Starts the expedition with the looter that was just created.
+    pub(crate) fn begin(
+        &mut self,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) {
+        self.world = World::new_game(self.seed, name, character, background);
+        self.playing = true;
+        self.target = None;
+        self.messages.clear();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
+        self.log(&format!(
+            "{name}, {what}, stands among the barrows at dawn."
+        ));
+        self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
+        self.refresh_ui();
+    }
+
+    fn character_sheet(&self) -> String {
+        let player = self.world.player();
+        let ch = &player.character;
+        let mut out = format!("  {}\n\n", player.name.to_uppercase());
+        for a in Attribute::ALL {
+            let skills: Vec<String> = a
+                .skills()
+                .iter()
+                .map(|s| format!("{} {}", s.name(), ch.skill(*s)))
+                .collect();
+            out += &format!(
+                "  {} {}\n      {}  \n",
+                a.name(),
+                ch.attribute(a),
+                skills.join("   ")
+            );
+        }
+        let (defence, parts) = self.world.defence(false);
+        let parts: Vec<String> = parts
+            .iter()
+            .map(|m| format!("{} {:+}", m.label, m.value))
+            .collect();
+        let (_, weapon) = self.world.wielded();
+        out += &format!(
+            "\n  Stamina {} of {}     Carry limit {} stones\n  Wound threshold {}     Initiative {}     Nerve {}\n  Defence {} (6, {})     Weapon damage {} + Strength\n  Wounds: {}  \n",
+            player.stamina,
+            player.stamina_max(),
+            ch.carry_limit(),
+            ch.wound_threshold(),
+            ch.initiative(),
+            ch.nerve(),
+            defence,
+            parts.join(", "),
+            weapon.damage,
+            player.health.summary()
+        );
         out
     }
 
@@ -258,16 +473,78 @@ impl Game {
 
     /// Brings labels and the inventory panel in line with the world.
     pub(crate) fn refresh_ui(&mut self) {
-        let p = self.world.player.pos;
+        let p = self.world.player().pos;
         let place = if p.level == 0 {
             "Surface".to_string()
         } else {
             format!("Underground, depth {}", p.level)
         };
-        let text = format!(
-            "{place}  ({}, {})\nMove: numpad / arrows   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
-            p.x, p.y
+        let turn = self.world.turn();
+        let left = dungeon_core::light::daylight_left(turn);
+        let day = if left > 0 {
+            format!(
+                "{}, {left} turns of daylight left",
+                dungeon_core::light::day_phase(turn).name()
+            )
+        } else {
+            "Night".to_string()
+        };
+        let light = match self.world.carried_light() {
+            Some(item) => {
+                let item = self.world.item(item);
+                format!("Light: {}, {} turns", item.kind.name(), item.fuel)
+            }
+            None => "Light: none".to_string(),
+        };
+        let player = self.world.player();
+        let mut fight = format!(
+            "Stamina {} of {}   Defence {}   Wounds: {}",
+            player.stamina,
+            player.stamina_max(),
+            self.world.defence(false).0,
+            player.health.summary()
         );
+        if let Some(turns) = player.health.dying {
+            fight += &format!(
+                "   DYING: {turns} turn{} left (T to stop the bleeding)",
+                if turns == 1 { "" } else { "s" }
+            );
+        } else if player.health.is_bleeding() {
+            fight += "   BLEEDING";
+        }
+        if let Some(holder) = self.world.held_by() {
+            fight += &format!("   HELD by the {}", self.world.actor(holder).kind.name());
+        }
+        if let Some(target) = self.live_target().filter(|_| !player.health.is_down()) {
+            let actor = self.world.actor(target);
+            let state = match actor.hits_taken {
+                0 => "unhurt",
+                1 => "hurt",
+                _ => "badly hurt",
+            };
+            let blow = self.plain_blow();
+            let chance = if blow == Blow::Shot || self.world.in_melee_reach(target) {
+                format!("{}%", self.world.attack_chance(target, blow))
+            } else {
+                "out of reach".to_string()
+            };
+            fight += &format!(
+                "   Target: {} ({state}), {} {chance}",
+                actor.kind.name(),
+                if blow == Blow::Shot { "shot" } else { "strike" }
+            );
+        }
+        if self.world.can_push() {
+            fight += "   P: push the roll (3 stamina)";
+        }
+        let text = format!(
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nLight: L   Inventory: I   Character: C   Left click: use or strike   Right click: menu   Zoom: + / -",
+            p.x, p.y,
+        );
+        let sheet = self.character_sheet();
+        if let Some(label) = &mut self.sheet_label {
+            label.set_text(&sheet);
+        }
         if let Some(label) = &mut self.status_label {
             label.set_text(&text);
         }
@@ -291,7 +568,128 @@ impl Game {
         self.inventory.as_ref().is_some_and(|i| i.is_visible())
     }
 
-    fn on_key(&mut self, key: Key, echo: bool) {
+    /// The chosen target if it is still alive and in view.
+    fn live_target(&self) -> Option<ActorId> {
+        self.target.filter(|t| {
+            let actor = self.world.actor(*t);
+            actor.alive && self.world.is_visible(actor.pos)
+        })
+    }
+
+    /// Creatures in view, nearest first.
+    fn creatures_in_view(&self) -> Vec<ActorId> {
+        let here = self.world.player().pos;
+        let mut seen: Vec<(i32, ActorId)> = self
+            .world
+            .actors()
+            .filter(|(id, a)| {
+                *id != ActorId::PLAYER
+                    && a.alive
+                    && a.kind.stats().is_some()
+                    && self.world.is_visible(a.pos)
+            })
+            .map(|(id, a)| ((a.pos.x - here.x).pow(2) + (a.pos.y - here.y).pow(2), id))
+            .collect();
+        seen.sort();
+        seen.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// Tab: the next creature in view, nearest first.
+    fn cycle_target(&mut self) {
+        let seen = self.creatures_in_view();
+        let next = match self.live_target().and_then(|t| seen.iter().position(|s| *s == t)) {
+            Some(i) => seen.get((i + 1) % seen.len().max(1)),
+            None => seen.first(),
+        };
+        self.target = next.copied();
+        match self.target {
+            Some(t) => {
+                let line = format!("You mark the {}.", self.world.actor(t).kind.name());
+                self.log(&line);
+            }
+            None => self.log("There is nothing in sight to fight."),
+        }
+        self.refresh_ui();
+    }
+
+    /// A shot with a bow in hand, a strike with anything else.
+    fn plain_blow(&self) -> Blow {
+        if self.world.wielded().1.ranged {
+            Blow::Shot
+        } else {
+            Blow::Strike
+        }
+    }
+
+    /// The attack keys: goes for the marked creature, or the nearest.
+    fn attack(&mut self, blow: Blow) {
+        if self.live_target().is_none() {
+            self.target = self.creatures_in_view().first().copied();
+        }
+        match self.live_target() {
+            Some(target) => self.act(Action::Interact(
+                InteractionTarget::Actor(target),
+                Interaction::Attack(blow),
+            )),
+            None => self.log("There is nothing in sight to fight."),
+        }
+    }
+
+    /// Shows how the expedition ended.
+    fn show_death(&mut self, cause: &str) {
+        let player = self.world.player();
+        let mut carried: Vec<String> = self
+            .world
+            .carried_items()
+            .into_iter()
+            .map(|i| self.world.item(i).display_name())
+            .collect();
+        carried.sort();
+        carried.dedup();
+        let text = format!(
+            "\n   {} IS DEAD   \n\n   {cause}, on turn {} of the expedition.   \n\n   Left for whoever comes next:   \n   {}   \n\n   Press Enter to begin again.   \n",
+            player.name.to_uppercase(),
+            self.world.turn(),
+            if carried.is_empty() {
+                "nothing".to_string()
+            } else {
+                carried
+                    .chunks(4)
+                    .map(|c| c.join(", "))
+                    .collect::<Vec<_>>()
+                    .join("   \n   ")
+            }
+        );
+        if let Some(label) = &mut self.death_label {
+            label.set_text(&text);
+        }
+        if let Some(panel) = &mut self.death_panel {
+            panel.set_visible(true);
+        }
+        self.set_inventory_visible(false);
+    }
+
+    /// Back to character creation with a fresh field.
+    fn begin_again(&mut self) {
+        self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.world = World::new_demo(self.seed);
+        self.playing = false;
+        self.target = None;
+        self.messages.clear();
+        if let Some(label) = &mut self.log_label {
+            label.set_text("");
+        }
+        if let Some(panel) = &mut self.death_panel {
+            panel.set_visible(false);
+        }
+        if let Some(mut creation) = self.creation.clone() {
+            creation.bind_mut().start(self.seed);
+            creation.set_visible(true);
+        }
+        self.refresh_ui();
+    }
+
+    fn on_key(&mut self, key: Key, echo: bool, shift: bool) {
         let dir = match key {
             Key::KP_1 | Key::END => Some(Dir8::SW),
             Key::KP_2 | Key::DOWN => Some(Dir8::S),
@@ -304,7 +702,15 @@ impl Game {
             _ => None,
         };
         if let Some(dir) = dir {
-            self.step(dir);
+            self.act(if shift {
+                Action::StepBack(dir)
+            } else {
+                Action::Move(dir)
+            });
+            return;
+        }
+        if matches!(key, Key::KP_5 | Key::PERIOD | Key::KP_PERIOD) {
+            self.act(Action::Wait);
             return;
         }
         if echo {
@@ -313,11 +719,23 @@ impl Game {
         match key {
             Key::I => self.set_inventory_visible(!self.inventory_visible()),
             Key::C => {
-                if let Some(sheet) = &mut self.sheet_label {
+                if let Some(sheet) = &mut self.sheet_panel {
                     let show = !sheet.is_visible();
                     sheet.set_visible(show);
                 }
             }
+            Key::L => match self.world.light_command() {
+                Some((item, what)) => {
+                    self.act(Action::Interact(InteractionTarget::Item(item), what))
+                }
+                None => self.log("You have nothing to light."),
+            },
+            Key::TAB => self.cycle_target(),
+            Key::F => self.attack(self.plain_blow()),
+            Key::H => self.attack(Blow::Heavy),
+            Key::G => self.act(Action::Guard),
+            Key::T => self.act(Action::Treat),
+            Key::P => self.act(Action::Push),
             Key::ESCAPE => self.set_inventory_visible(false),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
             Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),
@@ -332,30 +750,60 @@ impl Game {
         }
     }
 
-    fn step(&mut self, dir: Dir8) {
-        let outcome = self.world.try_move(dir);
-        if outcome == MoveOutcome::Blocked {
-            return;
-        }
-        let target = self.player_pixel_center();
-        if let Some(camera) = &mut self.camera {
-            camera.set_position(target);
-            if outcome == MoveOutcome::ChangedLevel {
-                camera.reset_smoothing();
+    /// Sends one player action to the world and plays back what happened.
+    pub(crate) fn act(&mut self, action: Action) {
+        let events = self.world.perform(action);
+        for event in events {
+            match event {
+                Event::Message(text) => self.log(&text),
+                Event::ContainerOpened(c) => {
+                    if let Some(pos) = self.world.storage_pos(c) {
+                        self.open_storage = Some((c, pos));
+                        if let Some(inv) = &mut self.inventory {
+                            inv.set_visible(true);
+                        }
+                    }
+                }
+                Event::ContainerClosed(c) => {
+                    if self.open_storage.is_some_and(|(open, _)| open == c) {
+                        self.open_storage = None;
+                    }
+                }
+                Event::ActorMoved { actor, .. } => {
+                    if actor == ActorId::PLAYER {
+                        let target = self.player_pixel_center();
+                        if let Some(camera) = &mut self.camera {
+                            camera.set_position(target);
+                        }
+                    }
+                }
+                Event::LevelChanged { down } => {
+                    let target = self.player_pixel_center();
+                    if let Some(camera) = &mut self.camera {
+                        camera.set_position(target);
+                        camera.reset_smoothing();
+                    }
+                    self.log(if down {
+                        "You descend into the barrow."
+                    } else {
+                        "You climb back to the surface."
+                    });
+                }
+                Event::Blocked => {}
+                Event::Check(roll) => self.log(&roll.describe()),
+                Event::Attack(roll) => self.log(&roll.describe()),
+                Event::ActorDied(actor) => {
+                    if self.target == Some(actor) {
+                        self.target = None;
+                    }
+                }
+                Event::Died(cause) => self.show_death(&cause),
             }
-        }
-        if outcome == MoveOutcome::ChangedLevel {
-            let down = self.world.player.pos.level > 0;
-            self.log(if down {
-                "You descend into the barrow."
-            } else {
-                "You climb back to the surface."
-            });
         }
         // Walking away from an open chest puts it out of reach.
         if self
             .open_storage
-            .is_some_and(|(_, pos)| !self.world.player.pos.is_adjacent(pos))
+            .is_some_and(|(c, _)| !self.world.storage_in_reach(c))
         {
             self.open_storage = None;
         }
@@ -364,7 +812,7 @@ impl Game {
 
     fn hovered_pos(&self) -> Option<GridPos> {
         self.hover
-            .map(|(x, y)| GridPos::new(self.world.player.pos.level, x, y))
+            .map(|(x, y)| GridPos::new(self.world.player().pos.level, x, y))
     }
 
     fn on_click(&mut self, button: MouseButton) {
@@ -372,7 +820,15 @@ impl Game {
             return;
         };
         if button == MouseButton::LEFT {
-            if let Some((target, action)) = self.world.default_interaction(pos) {
+            // A click on a creature marks it and goes for it.
+            let creature = self
+                .world
+                .actor_at(pos)
+                .filter(|a| *a != ActorId::PLAYER && self.world.actor(*a).kind.stats().is_some());
+            if let Some(creature) = creature {
+                self.target = Some(creature);
+                self.attack(self.plain_blow());
+            } else if let Some((target, action)) = self.world.default_interaction(pos) {
                 self.perform(target, action);
             }
         } else if button == MouseButton::RIGHT {
@@ -401,36 +857,36 @@ impl Game {
 
     fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
         match target {
+            InteractionTarget::Structure(s) if action == Interaction::Force => format!(
+                "Force {} (Might against Standard 10, {}%)",
+                self.world.structure(s).kind.name(),
+                self.world.force_chance()
+            ),
             InteractionTarget::Structure(s) => {
                 format!("{} {}", action.label(), self.world.structure(s).kind.name())
             }
             InteractionTarget::Item(i) => {
                 format!("{} {}", action.label(), self.world.item(i).kind.name())
             }
+            InteractionTarget::Actor(a) => {
+                let name = self.world.actor(a).kind.name();
+                match action {
+                    Interaction::Attack(blow) => format!(
+                        "{} ({}%)",
+                        match blow {
+                            Blow::Aimed(_) => format!("{}: {name}", action.label()),
+                            _ => format!("{} {name}", action.label()),
+                        },
+                        self.world.attack_chance(a, blow)
+                    ),
+                    _ => format!("{} {name}", action.label()),
+                }
+            }
             InteractionTarget::ItemsAt(_) => action.label().to_string(),
         }
     }
 
     fn perform(&mut self, target: InteractionTarget, action: Interaction) {
-        let events = self.world.interact(target, action);
-        for event in events {
-            match event {
-                Event::Message(text) => self.log(&text),
-                Event::ContainerOpened(c) => {
-                    if let InteractionTarget::Structure(s) = target {
-                        self.open_storage = Some((c, self.world.structure(s).pos));
-                        if let Some(inv) = &mut self.inventory {
-                            inv.set_visible(true);
-                        }
-                    }
-                }
-                Event::ContainerClosed(c) => {
-                    if self.open_storage.is_some_and(|(open, _)| open == c) {
-                        self.open_storage = None;
-                    }
-                }
-            }
-        }
-        self.refresh_ui();
+        self.act(Action::Interact(target, action));
     }
 }

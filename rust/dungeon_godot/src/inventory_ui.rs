@@ -2,7 +2,7 @@
 //! open, its grid. Items are moved between them, or onto the ground, by
 //! drag and drop.
 
-use dungeon_core::{ContainerId, EquipSlot, ItemId, World};
+use dungeon_core::{Action, ContainerId, EquipSlot, ItemDest, ItemId, World};
 use godot::classes::{
     CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
 };
@@ -130,7 +130,8 @@ impl IControl for InventoryUi {
                     12,
                 );
             }
-            if let Some(item) = world.player.equipment[slot.index()].filter(|i| Some(*i) != held) {
+            if let Some(item) = world.player().equipment[slot.index()].filter(|i| Some(*i) != held)
+            {
                 let kind = world.item(item).kind;
                 let inner = Rect2::new(
                     rect.position + Vector2::splat(4.0),
@@ -292,7 +293,7 @@ impl InventoryUi {
         let storage = game.open_storage.map(|(c, _)| c);
         self.held = match self.spot_at(world, storage, self.mouse) {
             Spot::Slot(slot) => {
-                world.player.equipment[slot.index()].map(|item| Held { item, grab: (0, 0) })
+                world.player().equipment[slot.index()].map(|item| Held { item, grab: (0, 0) })
             }
             Spot::Cell(c, x, y) => world.container(c).get(x, y).map(|item| {
                 let origin = world
@@ -320,25 +321,17 @@ impl InventoryUi {
         let mut game = game.bind_mut();
         let storage = game.open_storage.map(|(c, _)| c);
         let spot = self.spot_at(&game.world, storage, self.mouse);
-        let name = game.world.item(held.item).display_name();
-        match spot {
-            Spot::Slot(slot) => {
-                let already_there = game.world.player.equipment[slot.index()] == Some(held.item);
-                if !already_there && !game.world.equip(held.item, slot) {
-                    game.log(&format!("The {name} can't go there."));
-                }
-            }
+        let dest = match spot {
+            Spot::Slot(slot) => Some(ItemDest::Equip(slot)),
             Spot::Cell(c, x, y) => {
                 let at = (x.saturating_sub(held.grab.0), y.saturating_sub(held.grab.1));
-                if !game.world.move_to_container(held.item, c, Some(at)) {
-                    game.log(&format!("The {name} does not fit there."));
-                }
+                Some(ItemDest::Container(c, Some(at)))
             }
-            Spot::Outside => {
-                game.world.drop_item(held.item);
-                game.log(&format!("You drop the {name}."));
-            }
-            Spot::Panel => {}
+            Spot::Outside => Some(ItemDest::Ground),
+            Spot::Panel => None,
+        };
+        if let Some(dest) = dest {
+            game.act(Action::MoveItem(held.item, dest));
         }
         game.refresh_ui();
     }

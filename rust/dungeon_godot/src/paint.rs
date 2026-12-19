@@ -198,6 +198,48 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 _ => c.draw_rect(boxed(0.5, 0.06, 0.38, 0.22), steel),
             }
         }
+        K::Crowbar => {
+            // A bar with a hooked claw at the top.
+            let iron = rgb(92, 96, 104);
+            c.draw_line_ex(p(0.5, 0.16), p(0.5, 0.94), iron)
+                .width(thick)
+                .done();
+            c.draw_line_ex(p(0.5, 0.16), p(0.72, 0.06), iron)
+                .width(thick)
+                .done();
+            c.draw_line_ex(p(0.44, 0.94), p(0.56, 0.94), iron)
+                .width(thick * 1.4)
+                .done();
+        }
+        K::Rope => {
+            // A coil: rings of hemp with a loose end.
+            let hemp = rgb(196, 170, 112);
+            for (r, w) in [(0.34, 1.0), (0.24, 1.0), (0.14, 0.8)] {
+                c.draw_arc_ex(p(0.5, 0.5), unit * r, 0.0, std::f32::consts::TAU, 20, hemp)
+                    .width(thick * w)
+                    .done();
+            }
+            c.draw_line_ex(p(0.74, 0.7), p(0.9, 0.92), hemp)
+                .width(thick * 0.8)
+                .done();
+        }
+        K::Bandage => {
+            // A roll of linen with a loose tail.
+            c.draw_rect(boxed(0.24, 0.3, 0.44, 0.4), linen);
+            c.draw_rect(boxed(0.24, 0.3, 0.1, 0.4), rgb(180, 170, 144));
+            c.draw_rect(boxed(0.42, 0.3, 0.04, 0.4), rgb(180, 170, 144));
+            c.draw_rect(boxed(0.6, 0.6, 0.24, 0.1), linen);
+        }
+        K::Arrows => {
+            // Three shafts with fletching at the top and heads below.
+            for x in [0.34, 0.5, 0.66] {
+                c.draw_line_ex(p(x, 0.14), p(x, 0.84), wood)
+                    .width((thick * 0.5).max(1.0))
+                    .done();
+                c.draw_rect(boxed(x - 0.05, 0.1, 0.1, 0.14), rgb(196, 60, 52));
+                c.draw_rect(boxed(x - 0.04, 0.8, 0.08, 0.1), steel);
+            }
+        }
         K::Bow => {
             c.draw_arc_ex(p(0.3, 0.5), size.y * 0.42, -1.2, 1.2, 12, wood)
                 .width(thick)
@@ -320,4 +362,148 @@ pub fn player(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool) {
     c.draw_rect(part(at, s, 0.3, 0.06, 0.4, 0.14), rgb(70, 38, 120));
     let staff_x = if facing_right { 0.8 } else { 0.14 };
     c.draw_rect(part(at, s, staff_x, 0.15, 0.06, 0.8), rgb(130, 96, 56));
+}
+
+/// A barrow rat: grey-brown body, pale belly, pink tail and ears. `frame`
+/// alternates the tail and feet so it looks alive while standing.
+pub fn rat(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: u32) {
+    let s = TILE;
+    // Mirrors a horizontal span when the rat faces left.
+    let px = |x: f32, w: f32| if facing_right { x } else { 1.0 - x - w };
+    let mut block = |x: f32, y: f32, w: f32, h: f32, col: Color| {
+        c.draw_rect(part(at, s, px(x, w), y, w, h), col);
+    };
+    let fur = rgb(104, 92, 84);
+    let dark = rgb(70, 60, 56);
+    let belly = rgb(150, 138, 124);
+    let pink = rgb(214, 150, 150);
+    let step = frame.is_multiple_of(2);
+
+    // Shadow on the ground.
+    block(0.2, 0.82, 0.6, 0.06, Color::from_rgba8(0, 0, 0, 70));
+    // Tail, flicking between two heights.
+    let tail_y = if step { 0.66 } else { 0.72 };
+    block(0.06, tail_y, 0.2, 0.04, pink);
+    block(0.02, tail_y - 0.05, 0.06, 0.05, pink);
+    // Body and haunch.
+    block(0.24, 0.56, 0.4, 0.24, fur);
+    block(0.2, 0.6, 0.12, 0.2, dark);
+    block(0.3, 0.74, 0.3, 0.06, belly);
+    // Head and snout.
+    block(0.58, 0.58, 0.2, 0.18, fur);
+    block(0.76, 0.66, 0.1, 0.08, belly);
+    block(0.85, 0.66, 0.04, 0.04, pink);
+    // Ear and eye.
+    block(0.58, 0.5, 0.08, 0.1, pink);
+    block(0.7, 0.62, 0.04, 0.04, rgb(20, 14, 14));
+    // Feet, shuffling.
+    let (front, back) = if step { (0.6, 0.28) } else { (0.56, 0.32) };
+    block(front, 0.8, 0.08, 0.05, pink);
+    block(back, 0.8, 0.08, 0.05, pink);
+}
+
+/// A pack of barrow rats: three of them, each on its own step.
+pub fn rat_pack(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: u32) {
+    let s = TILE;
+    // Two smaller rats behind, drawn as low shapes, and one in front.
+    for (dx, dy, n) in [(-0.18, -0.34, 1u32), (0.2, -0.22, 2)] {
+        let o = at + Vector2::new(dx, dy) * s;
+        let up = if (frame + n).is_multiple_of(2) { 0.0 } else { 0.03 };
+        c.draw_rect(part(o, s, 0.3, 0.62 - up, 0.34, 0.18), rgb(86, 76, 70));
+        let head = if facing_right { 0.6 } else { 0.22 };
+        c.draw_rect(part(o, s, head, 0.64 - up, 0.14, 0.13), rgb(96, 84, 78));
+        let tail = if facing_right { 0.16 } else { 0.64 };
+        c.draw_rect(part(o, s, tail, 0.7 - up, 0.16, 0.03), rgb(200, 140, 140));
+    }
+    rat(c, at, facing_right, frame);
+}
+
+/// Bones that stand: a skull, a spine and ribs, long arms and a notched
+/// blade. Lying dormant it is a heap with the skull on top.
+pub fn bone_walker(
+    c: &mut Gd<CanvasItem>,
+    at: Vector2,
+    facing_right: bool,
+    frame: u32,
+    dormant: bool,
+) {
+    let s = TILE;
+    let px = |x: f32, w: f32| if facing_right { x } else { 1.0 - x - w };
+    let mut block = |x: f32, y: f32, w: f32, h: f32, col: Color| {
+        c.draw_rect(part(at, s, px(x, w), y, w, h), col);
+    };
+    let bone = rgb(214, 204, 178);
+    let shade = rgb(150, 140, 118);
+    let dark = rgb(24, 18, 16);
+    block(0.18, 0.88, 0.64, 0.06, Color::from_rgba8(0, 0, 0, 80));
+    if dormant {
+        // A heap of long bones with the skull resting on it.
+        block(0.2, 0.74, 0.6, 0.08, shade);
+        block(0.26, 0.68, 0.5, 0.06, bone);
+        block(0.16, 0.8, 0.5, 0.05, bone);
+        block(0.42, 0.52, 0.22, 0.18, bone);
+        block(0.46, 0.58, 0.05, 0.05, dark);
+        block(0.55, 0.58, 0.05, 0.05, dark);
+        return;
+    }
+    let sway = if frame.is_multiple_of(2) { 0.0 } else { 0.02 };
+    // Legs.
+    block(0.36, 0.64, 0.06, 0.26, bone);
+    block(0.56, 0.64, 0.06, 0.26, bone);
+    block(0.32, 0.88, 0.12, 0.04, shade);
+    block(0.54, 0.88, 0.12, 0.04, shade);
+    // Hips, spine and ribs.
+    block(0.34, 0.6, 0.3, 0.06, shade);
+    block(0.47, 0.32, 0.05, 0.3, bone);
+    for i in 0..3 {
+        block(0.34, 0.36 + i as f32 * 0.08, 0.3, 0.04, bone);
+    }
+    // Arms; the forward one holds a notched blade.
+    block(0.26, 0.34 + sway, 0.06, 0.26, bone);
+    block(0.66, 0.34 - sway, 0.06, 0.2, bone);
+    block(0.7, 0.5 - sway, 0.14, 0.05, bone);
+    block(0.82, 0.2 - sway, 0.05, 0.34, rgb(120, 124, 128));
+    block(0.8, 0.5 - sway, 0.09, 0.04, rgb(90, 70, 40));
+    // Skull, with a cold light in the sockets.
+    block(0.38, 0.1 + sway, 0.24, 0.2, bone);
+    block(0.42, 0.28 + sway, 0.16, 0.05, shade);
+    block(0.43, 0.17 + sway, 0.06, 0.06, dark);
+    block(0.54, 0.17 + sway, 0.06, 0.06, dark);
+    block(0.45, 0.19 + sway, 0.02, 0.02, rgb(120, 220, 210));
+    block(0.56, 0.19 + sway, 0.02, 0.02, rgb(120, 220, 210));
+}
+
+/// A bloated corpse: wide, grey-green, arms held out to take hold.
+pub fn shambler(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: u32) {
+    let s = TILE;
+    let px = |x: f32, w: f32| if facing_right { x } else { 1.0 - x - w };
+    let mut block = |x: f32, y: f32, w: f32, h: f32, col: Color| {
+        c.draw_rect(part(at, s, px(x, w), y, w, h), col);
+    };
+    let flesh = rgb(112, 128, 104);
+    let dark = rgb(74, 88, 72);
+    let rot = rgb(92, 70, 76);
+    let rag = rgb(70, 60, 48);
+    let lurch = if frame.is_multiple_of(2) { 0.0 } else { 0.03 };
+    block(0.14, 0.88, 0.72, 0.07, Color::from_rgba8(0, 0, 0, 90));
+    // Legs, one dragging.
+    block(0.3, 0.68, 0.14, 0.22, dark);
+    block(0.54, 0.7 + lurch, 0.14, 0.2 - lurch, dark);
+    // Swollen body in rags.
+    block(0.22, 0.3, 0.56, 0.42, flesh);
+    block(0.18, 0.4, 0.64, 0.24, flesh);
+    block(0.22, 0.56, 0.56, 0.16, rag);
+    block(0.4, 0.42, 0.12, 0.1, rot);
+    block(0.6, 0.34, 0.08, 0.06, rot);
+    // Arms out in front.
+    block(0.7, 0.36 - lurch, 0.24, 0.1, flesh);
+    block(0.66, 0.5 + lurch, 0.24, 0.1, dark);
+    block(0.9, 0.34 - lurch, 0.06, 0.14, rot);
+    block(0.88, 0.5 + lurch, 0.06, 0.12, rot);
+    // Head sunk between the shoulders.
+    block(0.4, 0.14, 0.26, 0.2, flesh);
+    block(0.4, 0.14, 0.26, 0.05, rag);
+    block(0.52, 0.22, 0.05, 0.04, rgb(210, 200, 150));
+    block(0.6, 0.22, 0.04, 0.04, rgb(20, 16, 14));
+    block(0.5, 0.29, 0.14, 0.03, rgb(30, 20, 20));
 }

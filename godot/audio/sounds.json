@@ -1,0 +1,1226 @@
+{
+ "about": "Every sound in Dungeon Blade, synthesized by tools/audio/build_audio.py. Pick one of `files` at random for each play. Positional sounds are mono for AudioStreamPlayer2D; others play unpositioned.",
+ "buses": [
+  "Music",
+  "Ambience",
+  "SFX",
+  "Voices",
+  "Magic",
+  "UI"
+ ],
+ "sounds": [
+  {
+   "id": "step_stone",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/step_stone_1.wav",
+    "res://audio/sfx/step_stone_2.wav",
+    "res://audio/sfx/step_stone_3.wav",
+    "res://audio/sfx/step_stone_4.wav"
+   ],
+   "use": "Looter step on flagstones and crypt floors"
+  },
+  {
+   "id": "step_earth",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -10,
+   "files": [
+    "res://audio/sfx/step_earth_1.wav",
+    "res://audio/sfx/step_earth_2.wav",
+    "res://audio/sfx/step_earth_3.wav",
+    "res://audio/sfx/step_earth_4.wav"
+   ],
+   "use": "Looter step on turf, soil and the trail"
+  },
+  {
+   "id": "step_water",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/step_water_1.wav",
+    "res://audio/sfx/step_water_2.wav",
+    "res://audio/sfx/step_water_3.wav"
+   ],
+   "use": "Step through a flooded stretch"
+  },
+  {
+   "id": "mail_jingle",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -14,
+   "files": [
+    "res://audio/sfx/mail_jingle_1.wav",
+    "res://audio/sfx/mail_jingle_2.wav",
+    "res://audio/sfx/mail_jingle_3.wav"
+   ],
+   "use": "Layered on each step while wearing chainmail"
+  },
+  {
+   "id": "stairs",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/stairs.wav"
+   ],
+   "use": "Taking a stair or shaft between levels"
+  },
+  {
+   "id": "door_open",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/door_open_1.wav",
+    "res://audio/sfx/door_open_2.wav"
+   ],
+   "use": "Wooden door swings open"
+  },
+  {
+   "id": "door_close",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/door_close_1.wav",
+    "res://audio/sfx/door_close_2.wav"
+   ],
+   "use": "Wooden door shut"
+  },
+  {
+   "id": "door_stuck",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/door_stuck.wav"
+   ],
+   "use": "Failed attempt to force a stuck door: it judders and holds"
+  },
+  {
+   "id": "door_burst",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/door_burst.wav"
+   ],
+   "use": "A stuck door forced open with Might"
+  },
+  {
+   "id": "chest_open",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/chest_open_1.wav",
+    "res://audio/sfx/chest_open_2.wav"
+   ],
+   "use": "Chest lid lifted"
+  },
+  {
+   "id": "chest_close",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/chest_close.wav"
+   ],
+   "use": "Chest lid dropped shut"
+  },
+  {
+   "id": "stone_lid",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/stone_lid.wav"
+   ],
+   "use": "Sarcophagus lid pried and slid aside: long stone grind and a heavy settle"
+  },
+  {
+   "id": "urn_break",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/urn_break_1.wav",
+    "res://audio/sfx/urn_break_2.wav"
+   ],
+   "use": "Clay urn or jar smashed open"
+  },
+  {
+   "id": "coins",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/coins_1.wav",
+    "res://audio/sfx/coins_2.wav",
+    "res://audio/sfx/coins_3.wav"
+   ],
+   "use": "Coins or small metal goods gathered from a container"
+  },
+  {
+   "id": "item_take",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -10,
+   "files": [
+    "res://audio/sfx/item_take_1.wav",
+    "res://audio/sfx/item_take_2.wav",
+    "res://audio/sfx/item_take_3.wav"
+   ],
+   "use": "Item lifted into the pack: cloth and leather rustle"
+  },
+  {
+   "id": "item_drop",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/item_drop_1.wav",
+    "res://audio/sfx/item_drop_2.wav"
+   ],
+   "use": "Item set down on the floor"
+  },
+  {
+   "id": "item_drop_metal",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/item_drop_metal_1.wav",
+    "res://audio/sfx/item_drop_metal_2.wav"
+   ],
+   "use": "Weapon, armour or tool dropped on stone"
+  },
+  {
+   "id": "item_equip",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -10,
+   "files": [
+    "res://audio/sfx/item_equip.wav"
+   ],
+   "use": "Gear strapped on or taken in hand"
+  },
+  {
+   "id": "pick_strike",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/pick_strike_1.wav",
+    "res://audio/sfx/pick_strike_2.wav",
+    "res://audio/sfx/pick_strike_3.wav"
+   ],
+   "use": "Pickaxe on stone: capstone, bricked wall, lid"
+  },
+  {
+   "id": "shovel_dig",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/shovel_dig_1.wav",
+    "res://audio/sfx/shovel_dig_2.wav",
+    "res://audio/sfx/shovel_dig_3.wav"
+   ],
+   "use": "Shovel bites into soil: digging out a buried entrance"
+  },
+  {
+   "id": "rubble_fall",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/rubble_fall.wav"
+   ],
+   "use": "Rubble cleared or a ceiling stretch coming down"
+  },
+  {
+   "id": "wall_break",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": 0,
+   "files": [
+    "res://audio/sfx/wall_break.wav"
+   ],
+   "use": "A bricked wall or capstone gives way"
+  },
+  {
+   "id": "capstone_crack",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/capstone_crack.wav"
+   ],
+   "use": "A sealing stone cracks under the pick but holds"
+  },
+  {
+   "id": "rope_climb",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/rope_climb_1.wav",
+    "res://audio/sfx/rope_climb_2.wav"
+   ],
+   "use": "Climbing a rope up or down a shaft"
+  },
+  {
+   "id": "rope_drop",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/rope_drop.wav"
+   ],
+   "use": "Rope tied off and thrown down a shaft"
+  },
+  {
+   "id": "crowbar_pry",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/crowbar_pry.wav"
+   ],
+   "use": "Crowbar forcing a lid, door or portcullis"
+  },
+  {
+   "id": "chalk_mark",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -12,
+   "files": [
+    "res://audio/sfx/chalk_mark.wav"
+   ],
+   "use": "Chalk scratched on a wall"
+  },
+  {
+   "id": "torch_light",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/torch_light.wav"
+   ],
+   "use": "Torch or lamp lit"
+  },
+  {
+   "id": "torch_out",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/torch_out.wav"
+   ],
+   "use": "Torch burns out or is snuffed"
+  },
+  {
+   "id": "lamp_fill",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/lamp_fill.wav"
+   ],
+   "use": "Oil poured into a lamp"
+  },
+  {
+   "id": "loop_torch",
+   "kind": "loop",
+   "bus": "SFX",
+   "loop": true,
+   "positional": true,
+   "volume_db": -16,
+   "files": [
+    "res://audio/loop/loop_torch.ogg"
+   ],
+   "use": "Held torch burning: loop under the player while lit"
+  },
+  {
+   "id": "swing",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/swing_1.wav",
+    "res://audio/sfx/swing_2.wav",
+    "res://audio/sfx/swing_3.wav"
+   ],
+   "use": "Weapon swung: strike, aimed blow"
+  },
+  {
+   "id": "swing_heavy",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/swing_heavy_1.wav",
+    "res://audio/sfx/swing_heavy_2.wav"
+   ],
+   "use": "Heavy blow or two-handed weapon swung"
+  },
+  {
+   "id": "hit_flesh",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/hit_flesh_1.wav",
+    "res://audio/sfx/hit_flesh_2.wav",
+    "res://audio/sfx/hit_flesh_3.wav"
+   ],
+   "use": "A blow lands on a living or fleshy body"
+  },
+  {
+   "id": "hit_bone",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/hit_bone_1.wav",
+    "res://audio/sfx/hit_bone_2.wav",
+    "res://audio/sfx/hit_bone_3.wav"
+   ],
+   "use": "A blow lands on bone: skeletons and the risen dead"
+  },
+  {
+   "id": "hit_metal",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/hit_metal_1.wav",
+    "res://audio/sfx/hit_metal_2.wav",
+    "res://audio/sfx/hit_metal_3.wav"
+   ],
+   "use": "A blow on armour, or blade on blade in a parry"
+  },
+  {
+   "id": "block_shield",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/block_shield_1.wav",
+    "res://audio/sfx/block_shield_2.wav"
+   ],
+   "use": "A blow caught on a shield"
+  },
+  {
+   "id": "miss",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/miss_1.wav",
+    "res://audio/sfx/miss_2.wav"
+   ],
+   "use": "An attack misses"
+  },
+  {
+   "id": "bow_shot",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/bow_shot_1.wav",
+    "res://audio/sfx/bow_shot_2.wav"
+   ],
+   "use": "Bow loosed"
+  },
+  {
+   "id": "arrow_hit",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/arrow_hit_1.wav",
+    "res://audio/sfx/arrow_hit_2.wav"
+   ],
+   "use": "Arrow or dart strikes wood, earth or bone"
+  },
+  {
+   "id": "hurt",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": false,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/hurt_1.wav",
+    "res://audio/sfx/hurt_2.wav",
+    "res://audio/sfx/hurt_3.wav"
+   ],
+   "use": "The looter takes a wound: impact and a sharp breath"
+  },
+  {
+   "id": "fall_body",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/fall_body_1.wav",
+    "res://audio/sfx/fall_body_2.wav"
+   ],
+   "use": "A body or heavy sack hits the floor"
+  },
+  {
+   "id": "death",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": false,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/death.wav"
+   ],
+   "use": "The looter dies: last breath and a falling body"
+  },
+  {
+   "id": "rat_squeak",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/rat_squeak_1.wav",
+    "res://audio/sfx/rat_squeak_2.wav",
+    "res://audio/sfx/rat_squeak_3.wav"
+   ],
+   "use": "Rat pack: squeaks"
+  },
+  {
+   "id": "rat_scurry",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -12,
+   "files": [
+    "res://audio/sfx/rat_scurry_1.wav",
+    "res://audio/sfx/rat_scurry_2.wav"
+   ],
+   "use": "Rat pack: claws skittering over stone"
+  },
+  {
+   "id": "bone_rattle",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/bone_rattle_1.wav",
+    "res://audio/sfx/bone_rattle_2.wav",
+    "res://audio/sfx/bone_rattle_3.wav"
+   ],
+   "use": "Bone-walker moving: dry rattle of loose bones"
+  },
+  {
+   "id": "bone_collapse",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/bone_collapse.wav"
+   ],
+   "use": "Bone-walker destroyed: the skeleton falls apart"
+  },
+  {
+   "id": "ghoul_growl",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/ghoul_growl_1.wav",
+    "res://audio/sfx/ghoul_growl_2.wav"
+   ],
+   "use": "Ghoul or barrow lord senses the looter: wet, rasping growl"
+  },
+  {
+   "id": "ghoul_attack",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/ghoul_attack_1.wav",
+    "res://audio/sfx/ghoul_attack_2.wav"
+   ],
+   "use": "Ghoul lunges: short snarl"
+  },
+  {
+   "id": "shambler_drag",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/shambler_drag_1.wav",
+    "res://audio/sfx/shambler_drag_2.wav",
+    "res://audio/sfx/shambler_drag_3.wav"
+   ],
+   "use": "Shambler step: a foot dragged across stone"
+  },
+  {
+   "id": "whisper",
+   "kind": "sfx",
+   "bus": "Voices",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/whisper_1.wav",
+    "res://audio/sfx/whisper_2.wav",
+    "res://audio/sfx/whisper_3.wav",
+    "res://audio/sfx/whisper_4.wav",
+    "res://audio/sfx/whisper_5.wav",
+    "res://audio/sfx/whisper_6.wav"
+   ],
+   "use": "Whisperer: unintelligible whisper, played at the ghost's position"
+  },
+  {
+   "id": "shade_moan",
+   "kind": "sfx",
+   "bus": "Voices",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/shade_moan_1.wav",
+    "res://audio/sfx/shade_moan_2.wav"
+   ],
+   "use": "Mourning shade: a long, falling moan"
+  },
+  {
+   "id": "wraith_shriek",
+   "kind": "sfx",
+   "bus": "Voices",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/wraith_shriek.wav"
+   ],
+   "use": "Wraith: piercing shriek that strikes at Nerve"
+  },
+  {
+   "id": "beetle_click",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -10,
+   "files": [
+    "res://audio/sfx/beetle_click_1.wav",
+    "res://audio/sfx/beetle_click_2.wav"
+   ],
+   "use": "Grave beetles: chitin clicks"
+  },
+  {
+   "id": "spider_skitter",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -12,
+   "files": [
+    "res://audio/sfx/spider_skitter_1.wav",
+    "res://audio/sfx/spider_skitter_2.wav"
+   ],
+   "use": "Crypt spider: many legs, very quick"
+  },
+  {
+   "id": "warden_step",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/warden_step_1.wav",
+    "res://audio/sfx/warden_step_2.wav"
+   ],
+   "use": "Stone warden: heavy stone footfall"
+  },
+  {
+   "id": "warden_wake",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/warden_wake.wav"
+   ],
+   "use": "Stone warden wakes as a threshold is crossed"
+  },
+  {
+   "id": "mold_puff",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/mold_puff.wav"
+   ],
+   "use": "Grave mold bursts a cloud of spores"
+  },
+  {
+   "id": "cultist_chant",
+   "kind": "loop",
+   "bus": "Voices",
+   "loop": true,
+   "positional": true,
+   "volume_db": -10,
+   "files": [
+    "res://audio/loop/cultist_chant.ogg"
+   ],
+   "use": "Tomb cultists at a rite: low chanting, loop at their position"
+  },
+  {
+   "id": "rite_cast",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/rite_cast.wav"
+   ],
+   "use": "A rite performed: drone swells and something answers"
+  },
+  {
+   "id": "rite_fail",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/rite_fail.wav"
+   ],
+   "use": "A rite fails, yet its price is taken"
+  },
+  {
+   "id": "blood_price",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/blood_price.wav"
+   ],
+   "use": "Blood paid for a rite: a wound opens"
+  },
+  {
+   "id": "black_fire",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/black_fire.wav"
+   ],
+   "use": "Black fire: a dull roar that burns bone and spirit"
+  },
+  {
+   "id": "ward",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/ward.wav"
+   ],
+   "use": "Ward the threshold: a doorway is sealed against the dead"
+  },
+  {
+   "id": "corpse_light",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/corpse_light.wav"
+   ],
+   "use": "Corpse-light kindled: cold, glassy and fuel-less"
+  },
+  {
+   "id": "unseal",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/unseal.wav"
+   ],
+   "use": "Unseal: a seal or brick wall opens without a sound of tools"
+  },
+  {
+   "id": "dread_sting",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": false,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/dread_sting.wav"
+   ],
+   "use": "Dread rises past a threshold, or a horror attack lands"
+  },
+  {
+   "id": "loop_heartbeat",
+   "kind": "loop",
+   "bus": "Magic",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/loop/loop_heartbeat.ogg"
+   ],
+   "use": "Heartbeat under high dread; raise its volume with dread"
+  },
+  {
+   "id": "trap_click",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/trap_click.wav"
+   ],
+   "use": "Pressure plate or tripwire springs"
+  },
+  {
+   "id": "pit_open",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -2,
+   "files": [
+    "res://audio/sfx/pit_open.wav"
+   ],
+   "use": "The floor gives way into a pit"
+  },
+  {
+   "id": "blade_trap",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -3,
+   "files": [
+    "res://audio/sfx/blade_trap.wav"
+   ],
+   "use": "Blade trap swings out of the wall"
+  },
+  {
+   "id": "dart_trap",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/dart_trap.wav"
+   ],
+   "use": "Missile trap: darts spat from the wall"
+  },
+  {
+   "id": "gas_hiss",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/gas_hiss.wav"
+   ],
+   "use": "Gas trap vents into the room"
+  },
+  {
+   "id": "curse_toll",
+   "kind": "sfx",
+   "bus": "Magic",
+   "loop": false,
+   "positional": true,
+   "volume_db": -4,
+   "files": [
+    "res://audio/sfx/curse_toll.wav"
+   ],
+   "use": "Curse trap: a toll that seems to come from under the floor"
+  },
+  {
+   "id": "ui_click",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -12,
+   "files": [
+    "res://audio/ui/ui_click.wav"
+   ],
+   "use": "Button, menu entry or slot clicked"
+  },
+  {
+   "id": "ui_open",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -12,
+   "files": [
+    "res://audio/ui/ui_open.wav"
+   ],
+   "use": "Inventory, character sheet or journal opened: leather flap"
+  },
+  {
+   "id": "ui_close",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -12,
+   "files": [
+    "res://audio/ui/ui_close.wav"
+   ],
+   "use": "Window closed"
+  },
+  {
+   "id": "page_turn",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -12,
+   "files": [
+    "res://audio/ui/page_turn.wav"
+   ],
+   "use": "Journal page, scroll or testament read"
+  },
+  {
+   "id": "dice_roll",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ui/dice_roll_1.wav",
+    "res://audio/ui/dice_roll_2.wav",
+    "res://audio/ui/dice_roll_3.wav"
+   ],
+   "use": "Dice for a check: two bone dice tumble on a board"
+  },
+  {
+   "id": "check_success",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -12,
+   "files": [
+    "res://audio/ui/check_success.wav"
+   ],
+   "use": "A check succeeds"
+  },
+  {
+   "id": "check_fail",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -12,
+   "files": [
+    "res://audio/ui/check_fail.wav"
+   ],
+   "use": "A check fails"
+  },
+  {
+   "id": "check_critical",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -10,
+   "files": [
+    "res://audio/ui/check_critical.wav"
+   ],
+   "use": "Double sixes: critical success"
+  },
+  {
+   "id": "check_fumble",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -10,
+   "files": [
+    "res://audio/ui/check_fumble.wav"
+   ],
+   "use": "Double ones: fumble"
+  },
+  {
+   "id": "trade_coins",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ui/trade_coins.wav"
+   ],
+   "use": "Silver changes hands at camp"
+  },
+  {
+   "id": "notable_find",
+   "kind": "ui",
+   "bus": "UI",
+   "loop": false,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/ui/notable_find.wav"
+   ],
+   "use": "A notable piece of loot is found"
+  },
+  {
+   "id": "amb_surface_day",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_surface_day.ogg"
+   ],
+   "use": "Barrow field by day: heath wind, distant crows"
+  },
+  {
+   "id": "amb_surface_night",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_surface_night.ogg"
+   ],
+   "use": "Barrow field after dark: colder wind, crickets, an owl, something howling far off"
+  },
+  {
+   "id": "amb_crypt",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_crypt.ogg"
+   ],
+   "use": "Crypts under a mound: still air, water drips, settling stone"
+  },
+  {
+   "id": "amb_maze",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze.ogg"
+   ],
+   "use": "The maze: larger halls, far rumbles and something dragging in the distance"
+  },
+  {
+   "id": "amb_deep",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_deep.ogg"
+   ],
+   "use": "The deep: a slow pulse, a low choir of nothing, the breath of something enormous"
+  },
+  {
+   "id": "amb_camp",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_camp.ogg"
+   ],
+   "use": "Looters' camp: campfire, canvas in the wind, a smith somewhere"
+  },
+  {
+   "id": "amb_dread",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -10,
+   "files": [
+    "res://audio/ambient/amb_dread.ogg"
+   ],
+   "use": "Dread layer: fade in over the level ambience as dread rises"
+  },
+  {
+   "id": "mus_title",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -4,
+   "files": [
+    "res://audio/music/mus_title.ogg"
+   ],
+   "use": "Title and character creation theme"
+  },
+  {
+   "id": "mus_camp",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -8,
+   "files": [
+    "res://audio/music/mus_camp.ogg"
+   ],
+   "use": "Camp tune: a looters' lute by the fire"
+  },
+  {
+   "id": "sting_death",
+   "kind": "music",
+   "bus": "Music",
+   "loop": false,
+   "positional": false,
+   "volume_db": -4,
+   "files": [
+    "res://audio/music/sting_death.ogg"
+   ],
+   "use": "Death screen sting"
+  },
+  {
+   "id": "sting_home",
+   "kind": "music",
+   "bus": "Music",
+   "loop": false,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/music/sting_home.ogg"
+   ],
+   "use": "Back at camp with the haul: arrival sting"
+  }
+ ]
+}
