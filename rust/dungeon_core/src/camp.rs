@@ -236,6 +236,8 @@ pub enum Deal {
     /// Buy a row of the trader's stock, by its place in `data/camp.ron`.
     Buy(u16),
     Sell(Trader, ItemId),
+    /// Take back something sold this visit, for what was paid.
+    BuyBack(Trader, ItemId),
     /// Have the fence name a stone.
     Identify(ItemId),
     /// Have the smith take a step of wear off.
@@ -269,7 +271,7 @@ impl Deal {
                 .stock
                 .get(row as usize)
                 .map_or(Trader::Outfitter, |r| r.trader),
-            Self::Sell(trader, _) => trader,
+            Self::Sell(trader, _) | Self::BuyBack(trader, _) => trader,
             Self::Identify(_) | Self::Deposit | Self::Withdraw(_) => Trader::Fence,
             Self::Repair(_) => Trader::Smith,
             Self::Heal => Trader::Bonesetter,
@@ -664,6 +666,20 @@ pub struct CampState {
     pub sore_until: u64,
 }
 
+/// What the traders took this visit and still have out: who, what, and
+/// what was paid. It is not part of the saved world, and two worlds are
+/// the same world whatever lies on it.
+#[derive(Debug, Clone, Default)]
+pub struct Table(pub(crate) Vec<(Trader, ItemId, u32)>);
+
+impl PartialEq for Table {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Table {}
+
 /// A line of a trader's list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offer {
@@ -1056,6 +1072,7 @@ impl World {
             self.camp.visit += 1;
             self.camp.haggled.clear();
             self.camp.sold.clear();
+            self.kept.0.clear();
             self.camp.raised_skill = false;
             self.camp.raised_attribute = false;
             if self.camp.debt > 0 {
@@ -1402,6 +1419,24 @@ impl World {
                 note: afford(price),
             });
         }
+        // What was sold here this visit is still on the table, at the
+        // price that was paid for it.
+        for (who, id, price) in &self.kept.0 {
+            if *who != trader {
+                continue;
+            }
+            out.push(Offer {
+                label: format!("Buy back the {}", self.item(*id).display_name()),
+                price: Some(*price),
+                deal: Deal::BuyBack(trader, *id),
+                live: *price <= funds,
+                note: if *price <= funds {
+                    "It has not left the table yet.".to_string()
+                } else {
+                    afford(*price)
+                },
+            });
+        }
         match trader {
             Trader::Fence => {
                 for id in self.carried_items() {
@@ -1737,6 +1772,7 @@ impl World {
                 };
                 let (kind, what) = (self.item(id).kind, self.item(id).display_name());
                 self.destroy_item(id);
+                self.kept.0.push((trader, id, price));
                 self.earn(price, events);
                 if trader == Trader::Fence {
                     self.hired_cut(price, events);
@@ -1758,6 +1794,46 @@ impl World {
                     events,
                     format!("You sell the {what} for {} silver.", silver(price)),
                 );
+                events.push(Event::Paid);
+            }
+            Deal::BuyBack(_, id) => {
+                let Some(i) = self
+                    .kept
+                    .0
+                    .iter()
+                    .position(|(t, k, _)| *t == trader && *k == id)
+                else {
+                    say(events, "That is not on offer.".into());
+                    return 0;
+                };
+                let (_, _, price) = self.kept.0.remove(i);
+                self.pay(price, events);
+                let here = self.player().pos;
+                self.reattach(id, ItemLocation::Ground(here), None);
+                let what = self.item(id).display_name();
+                let fits = self
+                    .carried_storages()
+                    .into_iter()
+                    .any(|c| self.move_to_container(id, c, None));
+                if trader == Trader::Fence {
+                    // The camp is no richer for a sale undone, and the
+                    // fence no fuller of the kind.
+                    self.camp.fenced = self.camp.fenced.saturating_sub(price / 10);
+                    let kind = self.item(id).kind;
+                    if let Some((_, n)) = self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
+                        *n = n.saturating_sub(1);
+                    }
+                }
+                say(
+                    events,
+                    format!("You take the {what} back for {} silver.", silver(price)),
+                );
+                if !fits {
+                    say(
+                        events,
+                        format!("The {what} does not fit in what you carry. It lies at your feet."),
+                    );
+                }
                 events.push(Event::Paid);
             }
             Deal::Identify(id) => {
@@ -2536,6 +2612,55 @@ mod tests {
             .map(|i| i.count)
             .sum();
         assert_eq!(gold, 25);
+    }
+
+    #[test]
+    fn what_was_sold_this_visit_can_be_bought_back_for_what_was_paid() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Fence);
+        haggled(&mut w, Trader::Fence, 50);
+        let cup = give(
+            &mut w,
+            Find {
+                make: Some(Make::Silver),
+                ..Find::plain(ItemKind::Chalice)
+            },
+        );
+        let before = w.purse();
+        w.perform(Action::Deal(Deal::Sell(Trader::Fence, cup)));
+        assert_eq!(w.purse(), before + 200);
+        let back = Deal::BuyBack(Trader::Fence, cup);
+        let row = w
+            .offers(Trader::Fence)
+            .into_iter()
+            .find(|o| o.deal == back)
+            .expect("the cup is still on the table");
+        assert!(row.live && row.price == Some(200), "{row:?}");
+        // The smith did not buy it, and does not have it.
+        assert!(!w.offers(Trader::Smith).iter().any(|o| o.deal == back));
+
+        let events = w.perform(Action::Deal(back));
+        assert!(messages(&events).contains("back for 20 silver"));
+        assert_eq!(w.purse(), before);
+        assert_eq!(carries(&w, ItemKind::Chalice), 1);
+        assert_eq!(w.camp.fenced, 0);
+        // The next cup is not paid less for one he no longer has.
+        assert_eq!(w.bid(Trader::Fence, cup).unwrap().0, 200);
+        // Once is once.
+        assert!(!w.offers(Trader::Fence).iter().any(|o| o.deal == back));
+        let events = w.perform(Action::Deal(back));
+        assert!(messages(&events).contains("not on offer"));
+        assert_eq!(w.purse(), before);
+
+        // The table is cleared when the looter leaves camp.
+        w.perform(Action::Deal(Deal::Sell(Trader::Fence, cup)));
+        assert_eq!(w.kept.0.len(), 1);
+        let mut events = Vec::new();
+        w.travel(&mut events);
+        assert!(w.over.is_none(), "{}", messages(&events));
+        w.travel(&mut events);
+        assert_eq!(w.camp.visit, 2);
+        assert!(w.kept.0.is_empty());
     }
 
     #[test]
