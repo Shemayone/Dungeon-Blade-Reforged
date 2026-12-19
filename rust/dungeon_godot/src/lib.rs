@@ -6,6 +6,7 @@
 use godot::prelude::*;
 
 mod art;
+mod creation_ui;
 mod game;
 mod inventory_ui;
 mod paint;
