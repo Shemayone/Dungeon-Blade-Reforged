@@ -758,6 +758,9 @@ impl World {
                             self.structures[i].kind = crate::entity::StructureKind::Door;
                             "A draught moves along the wall. There is a door here, faced with stone to pass for wall."
                         }
+                        crate::entity::StructureKind::Phylactery => {
+                            "One flagstone is colder than the rest, and it lifts. In the hollow under it sits a jar of black stone, sealed with lead."
+                        }
                         crate::entity::StructureKind::Flagstone => {
                             "One flagstone rocks under your hand. There is a hollow beneath it."
                         }

@@ -70,6 +70,8 @@ pub struct Game {
     field_start: bool,
     /// The trail leads to the practice field.
     practice: bool,
+    /// The ring of the region the next field is made in.
+    ring: String,
     /// The main menu is up.
     in_menu: bool,
     /// Where the game is saved.
@@ -165,6 +167,7 @@ impl INode2D for Game {
             camp: None,
             field_start: false,
             practice: false,
+            ring: "near".to_string(),
             map: None,
             chalking: None,
             ordering: false,
@@ -828,6 +831,55 @@ impl Game {
     #[func]
     fn use_practice_field(&mut self) {
         self.practice = true;
+    }
+
+    /// The next field is made in the far ring of the region, where the
+    /// deepest dead are. For the test scripts, until the road there is
+    /// built.
+    #[func]
+    fn use_far_field(&mut self) {
+        self.ring = "far".to_string();
+    }
+
+    /// How the hand of the lich in this field stands. For the test
+    /// scripts.
+    #[func]
+    fn hand_line(&self) -> GString {
+        GString::from(self.world.hand_line().as_str())
+    }
+
+    /// Sets the looter down in sight of the hand ("hall") or beside the
+    /// hidden jar its life is kept in ("vessel"): for the
+    /// test scripts. False when there is no such place.
+    #[func]
+    fn go_to_hand(&mut self, place: GString) -> bool {
+        let to = match place.to_string().as_str() {
+            "vessel" => self.world.hand_vessel().map(|(_, at)| at),
+            _ => self.world.hand_threshold(),
+        };
+        let Some(at) = to else {
+            return false;
+        };
+        self.world.player_mut().pos = at;
+        self.world.refresh_sight();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// The looter tries to smash the hand's jar, found or not: for the
+    /// test scripts. False when the field has none left.
+    #[func]
+    fn smash_vessel(&mut self) -> bool {
+        let Some((jar, _)) = self.world.hand_vessel() else {
+            return false;
+        };
+        self.perform(InteractionTarget::Structure(jar), Interaction::Smash);
+        true
     }
 
     /// The mouth of the nearest mound in the given state ("sealed",
@@ -2259,8 +2311,12 @@ impl Game {
         let stage = std::sync::Arc::new(std::sync::Mutex::new("Setting out"));
         let told = stage.clone();
         let (seed, who, sheet) = (self.seed, name.to_string(), character.clone());
+        let params = dungeon_core::FieldParams {
+            ring: self.ring.clone(),
+            ..dungeon_core::FieldParams::default()
+        };
         let handle = std::thread::spawn(move || {
-            World::new_game_watched(seed, &who, sheet, background, &mut |now| {
+            World::new_game_in(seed, &who, sheet, background, &params, &mut |now| {
                 if let Ok(mut stage) = told.lock() {
                     *stage = now;
                 }

@@ -276,6 +276,8 @@ pub struct World {
     /// What the looter was before they came to the barrows, if they
     /// chose a background.
     pub(crate) background: Option<Background>,
+    /// The hand of the lich that commands the dead of this field.
+    pub(crate) hands: Vec<crate::hand::Hand>,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -393,6 +395,7 @@ impl World {
             lords: Vec::new(),
             pictures: Vec::new(),
             background: None,
+            hands: Vec::new(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -474,7 +477,20 @@ impl World {
         watch: &mut dyn FnMut(&'static str),
     ) -> Self {
         let params = crate::field::FieldParams::default();
-        let mut w = crate::field::generate_watched(seed, &params, watch);
+        Self::new_game_in(seed, name, character, background, &params, watch)
+    }
+
+    /// As [`World::new_game_watched`], on a field of the caller's
+    /// choosing: the far rings hold what the near one does not.
+    pub fn new_game_in(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+        params: &crate::field::FieldParams,
+        watch: &mut dyn FnMut(&'static str),
+    ) -> Self {
+        let mut w = crate::field::generate_watched(seed, params, watch);
         w.outfit(name, character, background);
         w.refresh_sight();
         w
@@ -1138,6 +1154,9 @@ impl World {
             }
             if near && st.kind == StructureKind::Urn {
                 out.push((target, Interaction::Lift));
+                out.push((target, Interaction::Smash));
+            }
+            if near && st.kind == StructureKind::Phylactery {
                 out.push((target, Interaction::Smash));
             }
             if near && st.is_obstacle() {

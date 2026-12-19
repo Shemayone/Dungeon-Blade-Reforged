@@ -57,7 +57,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -97,6 +97,10 @@ func _ready() -> void:
 		return
 	if scenario == "lord":
 		await _run_lord()
+	if scenario == "hand":
+		game.use_far_field()
+		await _run_hand()
+		return
 	if scenario == "hired":
 		await _run_hired()
 		return
@@ -1314,6 +1318,56 @@ func _run_lord() -> void:
 	if not line.ends_with("slabs 1"):
 		return _fail("a slab stands in the doorway")
 	await _shot("202_shut_in")
+	get_tree().quit(0)
+
+
+# A hand of the lich in a far field: the jar its name is kept in, and
+# the hand itself among its dead.
+func _run_hand() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var line: String = game.hand_line()
+	print("at the start: ", line)
+	if line == "no hand":
+		return _fail("a far field has a hand of the lich")
+	if not line.contains("stands true") or not line.contains("vessel true"):
+		return _fail("the hand stands and its vessel is hidden somewhere")
+	# In sight of it, among its dead: it takes notice.
+	if not game.go_to_hand("hall"):
+		return _fail("the hand can be stood before")
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	await _shot("210_before_the_hand")
+	for i in 12:
+		line = game.hand_line()
+		if line.contains("roused true") or not game.state_line().contains("playing true"):
+			break
+		await _key(KEY_KP_5)
+	print("before the hand: ", line, " | ", game.state_line())
+	if not line.contains("roused true"):
+		return _fail("the hand takes notice of a looter in its sight")
+	await _shot("211_roused")
+	# The jar is under a flagstone until a search finds it; then it breaks.
+	if not game.go_to_hand("vessel"):
+		return _fail("the vessel can be stood by")
+	game.dread_line(0)
+	game.smash_vessel()
+	if not game.hand_line().contains("broken false"):
+		return _fail("a jar nobody has found cannot be smashed")
+	for i in 8:
+		await _key(KEY_E)
+	await _shot("212_the_jar")
+	if not game.smash_vessel():
+		return _fail("the vessel is there to smash")
+	await _key(KEY_KP_5)
+	line = game.hand_line()
+	print("after the jar: ", line, " | ", game.state_line())
+	if not line.contains("broken true") or not line.contains("vessel false"):
+		return _fail("the vessel breaks")
+	await _shot("213_broken")
 	get_tree().quit(0)
 
 

@@ -620,6 +620,7 @@ impl World {
             events.push(Event::ActorDied(target));
             self.guardian_falls(target, events);
             self.lord_falls(target, events);
+            self.hand_falls(target, events);
             if !self.gang_drops(target, at) {
                 self.leave_remains(at, kind);
             }
@@ -906,12 +907,15 @@ impl World {
         } else {
             format!("{who} strikes at you")
         };
-        let roll = combat::roll_attack(
-            &mut self.play_rng,
-            label,
-            vec![Modifier::new("Attack", stats.attack)],
-            defence,
-        );
+        let mut parts = vec![Modifier::new("Attack", stats.attack)];
+        // The dead of a hand's districts strike as they are told to.
+        if self.under_command(id) {
+            parts.push(Modifier::new(
+                "the hand's command",
+                crate::hand::COMMAND_ATTACK,
+            ));
+        }
+        let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
         events.push(Event::Attack(roll.clone()));
         if !roll.hit {
             return;

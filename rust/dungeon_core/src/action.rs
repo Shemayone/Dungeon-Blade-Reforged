@@ -198,6 +198,7 @@ impl World {
         self.hire_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
+        self.hand_settle(&mut events);
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
         events
@@ -563,6 +564,7 @@ impl World {
             (InteractionTarget::Actor(a), Interaction::Examine) => {
                 events.push(Event::Message(self.actor(a).kind.description().to_string()));
                 events.extend(self.lord_known(a).map(Event::Message));
+                events.extend(self.hand_known(a).map(Event::Message));
                 cost::FREE
             }
             (InteractionTarget::Structure(s), Interaction::Open)
@@ -594,6 +596,11 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Unlock) => self.unlock(s, events),
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
+            (InteractionTarget::Structure(s), Interaction::Smash)
+                if self.structure(s).kind == StructureKind::Phylactery =>
+            {
+                self.break_vessel(s, events)
+            }
             (InteractionTarget::Structure(s), Interaction::Smash) => self.smash_urn(s, events),
             (InteractionTarget::Structure(s), Interaction::BurnMold) => {
                 let at = self.structure(s).pos;

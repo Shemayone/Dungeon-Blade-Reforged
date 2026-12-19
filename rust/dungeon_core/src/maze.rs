@@ -804,8 +804,8 @@ pub(crate) fn kind_of(id: &str) -> Option<ActorKind> {
         "blood_bound" => ActorKind::BloodBound,
         // A lord sits in the lair of its district and nowhere else.
         "barrow_lord" => return None,
-        // A stand-in until the hands have their part.
-        "hand_of_the_lich" => ActorKind::BoneWalker,
+        // One to a field, set down when the whole maze is made.
+        "hand_of_the_lich" => return None,
         _ => ActorKind::Shambler,
     })
 }
