@@ -353,7 +353,7 @@ impl World {
 
     // ---- urns ----------------------------------------------------------
 
-    fn remove_structure(&mut self, id: StructureId) {
+    pub(crate) fn remove_structure(&mut self, id: StructureId) {
         let pos = self.structure(id).pos;
         if let Some(cell) = self.levels[pos.level].cell_mut(pos.x, pos.y) {
             cell.structures.retain(|s| *s != id);

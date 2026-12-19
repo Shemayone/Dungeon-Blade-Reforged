@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -82,6 +82,9 @@ func _ready() -> void:
 		return
 	if scenario == "gang":
 		await _run_gang()
+		return
+	if scenario == "restock":
+		await _run_restock()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -696,6 +699,82 @@ func _run_roster() -> void:
 		return _fail("the maze holds most of the tier 1 and 2 roster")
 	get_tree().quit(0)
 
+
+func _restock_number(line: String, word: String) -> int:
+	return int(line.get_slice(word + " ", 1).get_slice(" ", 0))
+
+func _run_restock() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	var line: String = game.restock_line("")
+	print("in camp: ", line)
+	if not line.begins_with("restocks 0 gangs 0 of 0"):
+		return _fail("nothing has restocked before the first expedition")
+	# Out to the barrows, and down into one that stands open.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("the trail leads to the barrows")
+	var open_mound: Vector2i = game.mound_near("plundered")
+	await _walk_to(open_mound + Vector2i(0, 2), 400)
+	await _walk_to(open_mound, 6)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mouth leads down")
+	await _key(KEY_L)
+	await _keys(KEY_KP_5, 2)
+	var before := _restock_number(game.restock_line(""), "plundered")
+	# Home: the field has its own days while the looter has theirs.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+		return _fail("the trail leads home")
+	line = game.restock_line("")
+	print("home: ", line)
+	print("log: ", game.log_markup())
+	await _shot("160_word_at_the_fire")
+	if not line.begins_with("restocks 1 "):
+		return _fail("coming into camp restocks the field")
+	var gangs := _restock_number(line, "gangs")
+	if gangs < 2 or gangs > 4:
+		return _fail("two to four gangs work the field")
+	var opened := _restock_number(line, "opened")
+	if opened < 1 or _restock_number(line, "plundered") != before + opened:
+		return _fail("each gang opens mounds while the looter is away")
+	if _restock_number(line, "haul") <= 0 or _restock_number(line, "marks") < opened:
+		return _fail("a gang takes what it finds and leaves its mark")
+	# Out again, to a mound one of them opened.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail"):
+		return _fail("the trail leads out again")
+	var robbed: Vector2i = game.robbed_mound()
+	if robbed.x < 0:
+		return _fail("a mound has a gang's mark on it")
+	var steps := await _walk_to(robbed + Vector2i(0, 2), 900)
+	print("walked ", steps, " to ", robbed, " ", game.state_line())
+	await _shot("161_opened_by_others")
+	await _walk_to(robbed, 8)
+	print("at the mouth: ", game.state_line(), " | ", game.log_markup().get_slice("\n", 0))
+	await _shot("162_their_mark")
+	if not game.state_line().contains(" at 1,"):
+		return _fail("a mound a gang opened stands open")
+	await _key(KEY_L)
+	await _key(KEY_E)
+	await _shot("163_stripped_crypt")
+	# Every room walked and left: the table at its full width.
+	var standing := _restock_number(game.restock_line(""), "standing")
+	line = game.restock_line("fill")
+	print("filled: ", line)
+	var tally := line.get_slice(" | ", 1)
+	if _restock_number(tally, "rolled") < 100:
+		return _fail("every cleared room rolls")
+	for word in ["stayed", "occupied", "carried", "rivals", "changed"]:
+		if _restock_number(tally, word) < 1:
+			return _fail("the restock table has a row for " + word)
+	for word in ["occupied", "carried", "rivals", "changed"]:
+		if _restock_number(tally, word) >= _restock_number(tally, "stayed"):
+			return _fail("more rooms stay as they were left than go any one other way")
+	if _restock_number(line, "standing") <= standing:
+		return _fail("new occupants move in")
+	await _shot("164_restocked")
+	get_tree().quit(0)
 
 func _run_gang() -> void:
 	await _key(KEY_ENTER)

@@ -605,6 +605,19 @@ pub struct Rumour {
     pub(crate) truth: bool,
 }
 
+impl Rumour {
+    /// Something the whole camp saw, and so is true.
+    pub(crate) fn known(text: String, mound: usize, tier: RumourTier, day: u32) -> Self {
+        Self {
+            text,
+            mound,
+            tier,
+            day,
+            truth: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CampState {
     /// The level the camp is on, once it is built.
@@ -979,6 +992,7 @@ impl World {
             let lines = &text().camp.arrival;
             let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
             say(events, format!("{turns} turns on {trail}. {line}"));
+            self.restock(events);
         } else {
             self.camp.feast = false;
             let left = light::daylight_left(self.turn());
@@ -1084,7 +1098,7 @@ impl World {
     }
 
     /// The item's worth with its stone named, in tenths.
-    fn true_value(&self, id: ItemId) -> u32 {
+    pub(crate) fn true_value(&self, id: ItemId) -> u32 {
         let mut item = self.item(id).clone();
         item.identified = true;
         item.value()
@@ -2115,7 +2129,7 @@ fn rumoured(state: MoundState) -> &'static str {
     }
 }
 
-fn compass(dx: i32, dy: i32) -> &'static str {
+pub(crate) fn compass(dx: i32, dy: i32) -> &'static str {
     let (ax, ay) = (dx.abs(), dy.abs());
     if ax > 2 * ay {
         if dx > 0 {
@@ -2148,7 +2162,7 @@ fn capital(s: &str) -> String {
 }
 
 /// Capitals after a full stop, for a line with a slot at its start.
-fn sentence(s: &str) -> String {
+pub(crate) fn sentence(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut start = true;
     for ch in s.chars() {

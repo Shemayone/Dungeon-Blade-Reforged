@@ -657,6 +657,14 @@ pub(crate) fn carve(
     oy: i32,
     shaft: bool,
 ) -> (Chamber, Vec<Opening>) {
+    if stamp.role != Role::Passage {
+        world.record_room(
+            site.level,
+            (ox, oy, grid.w, grid.h),
+            site.zone,
+            stamp.role == Role::Lair,
+        );
+    }
     let exits: Vec<Exit> = grid.exits();
     let is_exit = |x: i32, y: i32| exits.iter().any(|e| e.tiles.contains(&(x, y)));
     let mut marks = Vec::new();

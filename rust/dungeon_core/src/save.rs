@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 11;
+pub const VERSION: u32 = 12;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -46,6 +46,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_dread,
     before_the_whisperers,
     before_the_gangs,
+    before_the_restock,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -118,6 +119,12 @@ fn before_the_whisperers(_: &[u8]) -> Result<Vec<u8>, String> {
 /// are not brought forward.
 fn before_the_gangs(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the living dug beside the dead, and cannot be continued".to_string())
+}
+
+/// Version 11 kept no record of its rooms, so nothing could change
+/// behind the looter's back. Its worlds are not brought forward.
+fn before_the_restock(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the field went on without you, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

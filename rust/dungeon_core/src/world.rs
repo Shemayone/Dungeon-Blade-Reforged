@@ -257,6 +257,12 @@ pub struct World {
     pub(crate) repute: i32,
     /// The gang being spoken with.
     pub(crate) talking: Option<usize>,
+    /// The chambers of the field as they were cut, for restocking.
+    pub(crate) rooms: Vec<crate::restock::Room>,
+    /// The other gangs that work this field out of the camp.
+    pub(crate) rivals: Vec<crate::restock::Rival>,
+    /// Times the field has been restocked.
+    pub(crate) restocks: u32,
     /// The ghost that follows the looter.
     pub(crate) haunt: Option<crate::haunt::Whisperer>,
     /// Notable pieces and the tombs they were laid in.
@@ -362,6 +368,9 @@ impl World {
             gangs: Vec::new(),
             repute: 0,
             talking: None,
+            rooms: Vec::new(),
+            rivals: Vec::new(),
+            restocks: 0,
             haunt: None,
             origins: Vec::new(),
             past_dead: Vec::new(),

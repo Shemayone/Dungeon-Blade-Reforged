@@ -95,6 +95,7 @@ impl World {
         }
         self.follow_alarm();
         self.note_district(events);
+        self.note_room(events);
         let level = self.player().pos.level;
         let rise = match self.loudest {
             5..=7 => 3,

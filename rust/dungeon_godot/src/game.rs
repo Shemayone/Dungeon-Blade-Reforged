@@ -1215,6 +1215,88 @@ impl Game {
         found
     }
 
+    /// Restocking, for the test scripts. With "post" the looter is set
+    /// beside the signpost of the camp or of the field, whichever they
+    /// are at. With "fill" every room counts as walked and the field is
+    /// restocked on the spot. Says how restocking stands: times done,
+    /// gangs still digging of all there have been, what they have taken
+    /// and opened, mounds plundered, chalk marks, creatures standing.
+    #[func]
+    fn restock_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if what == "post" {
+            let level = if self.world.at_camp() {
+                self.world.player().pos.level
+            } else {
+                0
+            };
+            let post = self
+                .world
+                .structures()
+                .find(|(_, s)| s.kind == StructureKind::Signpost && s.pos.level == level)
+                .map(|(_, s)| s.pos);
+            let beside = post.and_then(|post| {
+                Dir8::ALL
+                    .into_iter()
+                    .map(|d| post.offset(d.delta().0, d.delta().1))
+                    .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none())
+            });
+            let Some(beside) = beside else {
+                return GString::from("no post");
+            };
+            self.world.player_mut().pos = beside;
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        let mut tally = String::new();
+        if what == "fill" {
+            self.world.walk_every_room();
+            let (events, line) = self.world.restock_now();
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+            tally = format!(" | {line}");
+        }
+        let rivals = self.world.rivals();
+        let plundered = self
+            .world
+            .mounds()
+            .iter()
+            .filter(|(_, s)| *s == MoundState::Plundered)
+            .count();
+        GString::from(
+            format!(
+                "restocks {} gangs {} of {} haul {} opened {} plundered {} marks {} standing {}{tally}",
+                self.world.restocks(),
+                rivals.iter().filter(|r| !r.lost).count(),
+                rivals.len(),
+                rivals.iter().map(|r| r.haul).sum::<u32>(),
+                rivals.iter().map(|r| r.opened).sum::<u32>(),
+                plundered,
+                self.world.marks().iter().filter(|m| m.chalk).count(),
+                self.world.actors().filter(|(_, a)| a.alive).count() - 1,
+            )
+            .as_str(),
+        )
+    }
+
+    /// The mouth of the nearest mound a gang of the camp has opened and
+    /// chalked, for the test scripts. `(-1, -1)` when there is none.
+    #[func]
+    fn robbed_mound(&self) -> Vector2i {
+        let here = self.world.player().pos;
+        self.world
+            .mounds()
+            .iter()
+            .filter(|(at, _)| self.world.marks().iter().any(|m| m.chalk && m.pos == *at))
+            .min_by_key(|(at, _)| at.distance(here))
+            .map_or(Vector2i::new(-1, -1), |(at, _)| Vector2i::new(at.x, at.y))
+    }
+
     /// The log as it is shown, markup and all, for the test scripts.
     #[func]
     fn log_markup(&self) -> GString {
