@@ -1,0 +1,72 @@
+// Brewing, distilling and crafting: what the barrows hold, made into
+// supplies. Witchcraft brews, Poisons distils, Crafting builds.
+//
+// A recipe:
+//   needs     what goes in, by item and how many
+//   trinket   also takes one small piece of metal (a ring, brooch or arm ring)
+//   makes     what comes out, and how many of it
+//   fire      wants a flame burning beside the work when away from camp
+//   turns     how long a batch takes away from camp
+//   fumble    what a pair of ones brings on top of the waste:
+//             Nothing, Sick (weak poison), Poisoned (strong poison),
+//             Scalded (stamina), Burnt (a light wound), Spores (grave
+//             mold in the air), Loosed (what was kept in the jar),
+//             Asleep (the maker sleeps)
+//
+// A failed check wastes what went in. A pair of sixes makes one more.
+(
+    // An evening at camp, whatever is made.
+    camp_turns: 300,
+
+    // Gathering: turns, and for linen the dread it costs.
+    herb_turns: 20,
+    gland_turns: 10,
+    mold_turns: 10,
+    cloth_turns: 5,
+    cloth_dread: 1,
+
+    // Drink: a flask of spirits once a day.
+    spirits_dread: 2,
+    spirits_turns: 200,
+    // Bright oil in a lamp.
+    bright_radius: 2,
+    // A scald from a fumbled pot of oil.
+    scald: 3,
+    // How long a fumbled sleep dust lays its maker out.
+    asleep_turns: 30,
+
+    recipes: [
+        (id: HealingDraught, name: "healing draughts", skill: Witchcraft, difficulty: Standard,
+         needs: [(BogHerbs, 2)], makes: (HealingDraught, 2), fire: true, turns: 200, fumble: Sick),
+        (id: Antidote, name: "antidotes", skill: Poisons, difficulty: Standard,
+         needs: [(SpiderGland, 1), (BogHerbs, 1)], makes: (Antidote, 2), fire: true, turns: 200, fumble: Sick),
+        (id: BrightOil, name: "bright oil", skill: Crafting, difficulty: Easy,
+         needs: [(OilFlask, 1), (Wax, 1)], makes: (BrightOil, 1), fire: true, turns: 200, fumble: Scalded),
+        (id: FirePot, name: "a fire pot", skill: Witchcraft, difficulty: Standard,
+         needs: [(OilFlask, 1), (SmallPot, 1), (BurialCloth, 1)], makes: (FirePot, 1), fire: true, turns: 200, fumble: Burnt),
+        (id: SmokePot, name: "a smoke pot", skill: Poisons, difficulty: Standard,
+         needs: [(GraveMold, 1), (SmallPot, 1)], makes: (SmokePot, 1), fire: true, turns: 200, fumble: Spores),
+        (id: GhostSalt, name: "ghost salt", skill: Witchcraft, difficulty: Hard,
+         needs: [(OrganJar, 1), (Salt, 1)], makes: (GhostSalt, 1), fire: true, turns: 200, fumble: Loosed),
+
+        (id: WeakVenom, name: "weak venom", skill: Poisons, difficulty: Easy,
+         needs: [(SpiderGland, 1)], makes: (WeakVenom, 1), fire: true, turns: 200, fumble: Sick),
+        (id: StrongVenom, name: "strong venom", skill: Poisons, difficulty: Hard,
+         needs: [(SpiderGland, 2), (GraveMold, 1)], makes: (StrongVenom, 1), fire: true, turns: 200, fumble: Poisoned),
+        (id: SleepDust, name: "sleep dust", skill: Poisons, difficulty: Hard,
+         needs: [(GraveMold, 1), (BogHerbs, 2)], makes: (SleepDust, 1), fire: true, turns: 200, fumble: Asleep),
+
+        // Work for the hands: no fire, and quick enough to do in a
+        // dead end with the last torch guttering.
+        (id: Torches, name: "six torches", skill: Crafting, difficulty: Easy,
+         needs: [(Plank, 2), (BurialCloth, 2), (OilFlask, 1)], makes: (Torch, 6), fire: false, turns: 40, fumble: Nothing),
+        (id: Bandages, name: "four bandages from burial cloth", skill: Crafting, difficulty: Easy,
+         needs: [(BurialCloth, 2)], makes: (Bandage, 4), fire: false, turns: 20, fumble: Nothing),
+        (id: TunicBandages, name: "four bandages from a tunic", skill: Crafting, difficulty: Easy,
+         needs: [(LinenTunic, 1)], makes: (Bandage, 4), fire: false, turns: 20, fumble: Nothing),
+        (id: AlarmLine, name: "an alarm line", skill: Crafting, difficulty: Easy,
+         needs: [(BurialCloth, 1)], trinket: true, makes: (AlarmLine, 1), fire: false, turns: 40, fumble: Nothing),
+        (id: ProbingPole, name: "a probing pole", skill: Crafting, difficulty: Easy,
+         needs: [(Plank, 1)], makes: (ProbingPole, 1), fire: false, turns: 40, fumble: Nothing),
+    ],
+)

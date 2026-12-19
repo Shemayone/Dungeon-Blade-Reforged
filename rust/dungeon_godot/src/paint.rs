@@ -641,6 +641,22 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Waterskin
         | K::HealingDraught
         | K::Antidote
+        | K::BogHerbs
+        | K::SpiderGland
+        | K::GraveMold
+        | K::Plank
+        | K::BurialCloth
+        | K::Salt
+        | K::Wax
+        | K::SmallPot
+        | K::BrightOil
+        | K::SmokePot
+        | K::GhostSalt
+        | K::FlaskOfSpirits
+        | K::WeakVenom
+        | K::StrongVenom
+        | K::SleepDust
+        | K::ProbingPole
         | K::FirePot => {
             c.draw_rect(boxed(0.26, 0.3, 0.48, 0.4), leather);
             c.draw_rect(boxed(0.26, 0.46, 0.48, 0.06), linen);

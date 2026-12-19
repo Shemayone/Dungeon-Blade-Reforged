@@ -301,6 +301,7 @@ impl World {
                     .into(),
             ));
             events.extend(storage.map(Event::ContainerOpened));
+            self.wood_from(at, events);
             self.disturb(at, events);
         } else {
             events.push(Event::Message("The chest booms and holds.".into()));

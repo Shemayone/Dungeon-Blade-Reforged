@@ -462,6 +462,22 @@ pub enum ItemKind {
     HealingDraught,
     Antidote,
     FirePot,
+    BogHerbs,
+    SpiderGland,
+    GraveMold,
+    Plank,
+    BurialCloth,
+    Salt,
+    Wax,
+    SmallPot,
+    BrightOil,
+    SmokePot,
+    GhostSalt,
+    FlaskOfSpirits,
+    WeakVenom,
+    StrongVenom,
+    SleepDust,
+    ProbingPole,
     ChainmailCoat,
     ChainmailCoif,
     ChainmailLegs,
@@ -531,6 +547,22 @@ impl ItemKind {
         ItemKind::HealingDraught,
         ItemKind::Antidote,
         ItemKind::FirePot,
+        ItemKind::BogHerbs,
+        ItemKind::SpiderGland,
+        ItemKind::GraveMold,
+        ItemKind::Plank,
+        ItemKind::BurialCloth,
+        ItemKind::Salt,
+        ItemKind::Wax,
+        ItemKind::SmallPot,
+        ItemKind::BrightOil,
+        ItemKind::SmokePot,
+        ItemKind::GhostSalt,
+        ItemKind::FlaskOfSpirits,
+        ItemKind::WeakVenom,
+        ItemKind::StrongVenom,
+        ItemKind::SleepDust,
+        ItemKind::ProbingPole,
         ItemKind::ChainmailCoat,
         ItemKind::ChainmailCoif,
         ItemKind::ChainmailLegs,
@@ -834,6 +866,8 @@ pub struct Item {
     pub rotated: bool,
     /// The rite written on it (scrolls).
     pub rite: Option<crate::rite::RiteId>,
+    /// Filled with bright oil (lamps): it lights further.
+    pub bright: bool,
 }
 
 impl Item {
@@ -856,6 +890,7 @@ impl Item {
             opens: None,
             rotated: false,
             rite: None,
+            bright: false,
         }
     }
 

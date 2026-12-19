@@ -227,11 +227,19 @@ impl World {
     }
 
     /// Spores, two tiles every way. Brawn at Hard or spore lung.
-    fn burst_mold(&mut self, at: GridPos, events: &mut Vec<Event>) {
+    pub(crate) fn burst_mold(&mut self, at: GridPos, events: &mut Vec<Event>) {
         events.push(Event::Message(
             "The bright patch on the goods bursts under your hand into a cloud of spores.".into(),
         ));
-        if self.player().pos.distance(at) > SPORE_RADIUS || self.player().health.spore_lung {
+        if self.player().pos.distance(at) > SPORE_RADIUS {
+            return;
+        }
+        self.breathe_spores(events);
+    }
+
+    /// A cloud of spores round the looter: Brawn at Hard or spore lung.
+    pub(crate) fn breathe_spores(&mut self, events: &mut Vec<Event>) {
+        if self.player().health.spore_lung {
             return;
         }
         let character = self.player().character.clone();
@@ -375,9 +383,9 @@ impl World {
         });
         events.push(Event::Message(
             if strong {
-                "The bite burns and the burning spreads. Strong poison: it will wound you until you throw it off."
+                "It burns, and the burning spreads. Strong poison: it will wound you until you throw it off."
             } else {
-                "The bite burns. Weak poison: it will sap your strength for a while."
+                "It burns going in. Weak poison: it will sap your strength for a while."
             }
             .into(),
         ));
