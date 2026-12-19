@@ -219,6 +219,10 @@ pub fn attribute_total_cost(rating: u8) -> i32 {
 pub struct Character {
     attributes: [u8; 6],
     skills: [u8; 18],
+    /// What dread has done: 0 steady, 1 shaken, 2 haunted. Kept here so
+    /// that every check sees it.
+    #[serde(default)]
+    fear: u8,
 }
 
 impl Default for Character {
@@ -226,6 +230,7 @@ impl Default for Character {
         Self {
             attributes: [ATTRIBUTE_START; 6],
             skills: [SKILL_START; 18],
+            fear: 0,
         }
     }
 }
@@ -238,6 +243,15 @@ impl Character {
     /// Sets an attribute outright: for what numbs or drains for a time.
     pub(crate) fn force_attribute(&mut self, a: Attribute, value: u8) {
         self.attributes[a as usize] = value;
+    }
+
+    /// 0 steady, 1 shaken, 2 haunted.
+    pub fn fear(&self) -> u8 {
+        self.fear
+    }
+
+    pub(crate) fn set_fear(&mut self, fear: u8) {
+        self.fear = fear;
     }
 
     pub fn skill(&self, s: Skill) -> u8 {

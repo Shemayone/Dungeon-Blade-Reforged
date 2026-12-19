@@ -588,6 +588,7 @@ impl World {
             Lying::Restless => {
                 let finds = goods(&mut self.play_rng, burial);
                 self.stock(id, finds);
+                self.add_dread(crate::dread::RESTLESS_TOMB, events);
                 let free = crate::geom::Dir8::ALL
                     .into_iter()
                     .map(|d| {

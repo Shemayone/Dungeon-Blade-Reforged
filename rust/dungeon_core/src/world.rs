@@ -241,6 +241,23 @@ pub struct World {
     pub(crate) scorched: Vec<GridPos>,
     /// The looter is taken unawares: a flat Defence of 6.
     pub(crate) surprised: bool,
+    /// Turns with no light at all, toward the next point of dread.
+    pub(crate) dark_turns: u32,
+    /// Turns of daylight, toward the next point of dread gone.
+    pub(crate) day_turns: u32,
+    /// Turns of running in panic still to come.
+    pub(crate) panic_left: u32,
+    /// The panic is one frozen turn (Guts 6).
+    pub(crate) frozen: bool,
+    /// Panics this expedition; the second scars.
+    pub(crate) panics: u8,
+    /// Nerve scarred off for good.
+    pub(crate) nerve_lost: u8,
+    /// Where the looter came onto this level.
+    pub(crate) last_entrance: Option<GridPos>,
+    pub(crate) was_level: usize,
+    /// The state of fear last told to the player.
+    pub(crate) fear_was: crate::dread::Fear,
     /// The walk in hand.
     pub(crate) travel: Option<crate::travel::Travel>,
     /// Chalk on the stone and notes on the map.
@@ -319,6 +336,15 @@ impl World {
             molds: Vec::new(),
             scorched: Vec::new(),
             surprised: false,
+            dark_turns: 0,
+            day_turns: 0,
+            panic_left: 0,
+            frozen: false,
+            panics: 0,
+            nerve_lost: 0,
+            last_entrance: None,
+            was_level: usize::MAX,
+            fear_was: crate::dread::Fear::Steady,
             travel: None,
             marks: Vec::new(),
             chalk_used: 0,

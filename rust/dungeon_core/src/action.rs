@@ -149,7 +149,13 @@ impl World {
         } else {
             action
         };
-        let spent = self.resolve(action, &mut events);
+        // In a panic the looter's legs are not the player's to command.
+        let spent = if self.panic_left > 0 && !self.player().health.is_down() {
+            self.panic_step(&mut events)
+        } else {
+            self.panic_left = 0;
+            self.resolve(action, &mut events)
+        };
         if spent > 0 {
             // Keeping still or creeping is quiet; anything else is not.
             self.quiet =
@@ -183,6 +189,7 @@ impl World {
             events.push(Event::Message("Your head has cleared.".into()));
         }
         self.refresh_sight();
+        self.settle_dread(&mut events);
         events
     }
 
@@ -806,7 +813,12 @@ impl World {
         cost::REFILL
     }
 
-    fn player_move_item(&mut self, item: ItemId, dest: ItemDest, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn player_move_item(
+        &mut self,
+        item: ItemId,
+        dest: ItemDest,
+        events: &mut Vec<Event>,
+    ) -> u32 {
         let name = self.item(item).display_name();
         // Digging in the pack with something at your throat takes twice
         // as long.
@@ -1386,6 +1398,8 @@ mod tests {
             let mut wins = 0;
             for _ in 0..tries {
                 w.player_mut().stamina = 10;
+                // Hours at a door in the dark would break anyone.
+                w.player_mut().dread = 0;
                 w.set_stuck(door);
                 let events = w.interact(InteractionTarget::Structure(door), Interaction::Force);
                 if w.structure(door).state == OpenState::Open {

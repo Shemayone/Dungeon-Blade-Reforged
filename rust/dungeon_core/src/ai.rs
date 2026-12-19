@@ -1126,6 +1126,8 @@ mod tests {
         let walk = |quiet: bool| {
             let mut w = World::from_rows(TWO_ROOMS, Background::Thief, 4);
             let shambler = w.find(ActorKind::Shambler);
+            // This is about soft feet, not about nerve.
+            w.actors[shambler.0 as usize].met = true;
             w.player_mut().pos = at(1, 4);
             w.refresh_sight();
             let mut checks = 0;

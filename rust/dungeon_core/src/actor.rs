@@ -174,6 +174,8 @@ pub struct Actor {
     /// Outside the simulation zone: it takes no turns until the looter
     /// comes near or its place is stirred up.
     pub parked: bool,
+    /// The looter has had their first sight of it, or of its group.
+    pub met: bool,
 }
 
 impl Actor {
@@ -201,6 +203,7 @@ impl Actor {
             fumbled: false,
             reach_ready: false,
             parked: false,
+            met: false,
             next_time: now,
             alive: true,
         }

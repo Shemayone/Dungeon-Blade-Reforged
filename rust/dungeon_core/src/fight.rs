@@ -204,6 +204,9 @@ impl World {
         if weapon.two_handed && off_hand_full {
             parts.push(Modifier::new("one-handed grip", -2));
         }
+        if ch.fear() >= 2 {
+            parts.push(Modifier::new("haunted by dread", -1));
+        }
         if matches!(blow, Blow::Aimed(_)) {
             parts.push(Modifier::new("aimed", -2));
         }
@@ -1019,6 +1022,7 @@ impl World {
                 return;
             }
             self.ail(events);
+            self.dread_turn(events);
             if let Some(left) = self.player().health.dying {
                 if left <= 1 {
                     events.push(Event::Message("The dark closes in. You die.".into()));
@@ -1191,6 +1195,8 @@ impl World {
                 events.push(Event::Message(
                     "You get the bleeding stopped. You will live, but you are in no state to fight.".into(),
                 ));
+                // To have been that close to it leaves a mark.
+                self.add_dread(crate::dread::MORTAL_WOUND, events);
             } else {
                 events.push(Event::Message("Your hands slip. It is not enough.".into()));
             }
