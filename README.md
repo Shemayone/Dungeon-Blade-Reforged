@@ -91,6 +91,16 @@ Milestone 7, items and containers (first part):
 
 ![An urn smashed](docs/m07-urn-smashed.png)
 
+Milestone 7, second part:
+
+- Traps (`trap.rs`): thirteen kinds from the rules table, in the floor (pits plain, spiked and lidded, a scything blade, floor spears, a falling block, a dart wall, three gases, a falling slab) or built into a lid, a door or a seal (a crossbow, a ward). Found by a search or, at -2, by a glance in passing with light to see by; a spear or shovel held out at a sneaking pace adds 2. Disarmed with Crafting in ten turns, and a slip by three or more sets it off. Once known, a trap is not walked onto, only sneaked onto, forewarned
+- Falls and falling stone ignore armour; blades and missiles do not. Out of a pit is a rope or a climb at Hard. Gas hangs three tiles wide for twenty turns
+- Locks: a key that fits, picks with Crafting, or breaking. A spike under a shut door holds it against what follows, for a while
+- The belt: two small things that come to hand without digging in the pack, the first each turn for nothing
+- In the pack window a right click turns the held item on its side, and Shift with a click halves a stack
+
+![A pit found and made safe](docs/m07-pit-found.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -148,12 +158,12 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | Left click | Open/close or examine what is under the cursor; strike a creature |
 | Right click | Menu of everything you can do there |
 | C | Character sheet |
-| I | Inventory (drag items between slots, bag, chest; drop outside the window to put on the ground) |
+| I | Inventory (drag items between slots, belt, bag, chest; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack) |
 | + / - | Zoom |
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers, first part. Next: the rest of 7 (traps, locks, the belt).
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers. Next: 8, save, data files and first camp.
 
 ## License
 

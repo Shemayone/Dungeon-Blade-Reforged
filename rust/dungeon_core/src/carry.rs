@@ -89,12 +89,20 @@ impl World {
 
     /// Everything worn, held and packed, in tenths of a stone.
     pub fn carried_weight(&self) -> u32 {
-        self.player()
+        let worn: u32 = self
+            .player()
             .equipment
             .iter()
             .flatten()
             .map(|i| self.loaded_weight(*i))
-            .sum()
+            .sum();
+        let belt: u32 = self
+            .container(self.belt)
+            .items()
+            .into_iter()
+            .map(|(i, _, _)| self.loaded_weight(i))
+            .sum();
+        worn + belt
     }
 
     /// What the looter carries without penalty, in tenths of a stone:
@@ -163,7 +171,78 @@ impl World {
             .filter_map(|s| self.player().equipment[s.index()])
             .filter(|i| self.item(*i).kind != ItemKind::Urn)
             .filter_map(|i| self.item(i).container)
+            .chain([self.belt])
             .collect()
+    }
+
+    // ---- turning and splitting -----------------------------------------
+
+    /// Turns an item on its side where it lies, if there is room for it
+    /// that way round. Costs nothing.
+    pub(crate) fn rotate_item(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let (w, h) = self.item(id).kind.grid_size();
+        if w == h || !self.item_in_reach(id) {
+            return cost::FREE;
+        }
+        let location = self.item(id).location;
+        let ItemLocation::Container(c) = location else {
+            let item = &mut self.items[id.0 as usize];
+            item.rotated = !item.rotated;
+            return cost::FREE;
+        };
+        let at = self
+            .container(c)
+            .items()
+            .into_iter()
+            .find(|(i, _, _)| *i == id)
+            .map(|(_, x, y)| (x, y));
+        self.detach(id);
+        self.items[id.0 as usize].rotated ^= true;
+        let (w, h) = self.item_size(id);
+        let cont = &mut self.containers[c.0 as usize];
+        let placed = at.is_some_and(|(x, y)| cont.place_at(id, x, y, w, h))
+            || cont.place_first_fit(id, w, h).is_some();
+        if !placed {
+            self.items[id.0 as usize].rotated ^= true;
+            self.reattach(id, location, at);
+            events.push(Event::Message("There is no room to turn it there.".into()));
+        }
+        cost::FREE
+    }
+
+    /// Halves a stack: the smaller half goes beside it, or at the
+    /// looter's feet if there is no room. Costs nothing.
+    pub(crate) fn split_stack(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let item = self.item(id).clone();
+        if item.count < 2 || item.kind.stack_limit() <= 1 || !self.item_in_reach(id) {
+            return cost::FREE;
+        }
+        let part = item.count / 2;
+        let here = self.player().pos;
+        let new = ItemId(self.items.len() as u32);
+        let placed = match item.location {
+            ItemLocation::Container(c) => self.containers[c.0 as usize]
+                .place_first_fit(new, 1, 1)
+                .map(|_| ItemLocation::Container(c)),
+            _ => None,
+        };
+        let location = placed.unwrap_or(ItemLocation::Ground(here));
+        if location == ItemLocation::Ground(here) {
+            if let Some(cell) = self.levels[here.level].cell_mut(here.x, here.y) {
+                cell.items.push(new);
+            }
+        }
+        self.items.push(crate::entity::Item {
+            count: part,
+            location,
+            container: None,
+            ..item
+        });
+        self.items[id.0 as usize].count -= part;
+        events.push(Event::Message(format!(
+            "You count off {part} and set them apart."
+        )));
+        cost::FREE
     }
 
     // ---- stacks --------------------------------------------------------
@@ -325,6 +404,7 @@ impl World {
             events.push(Event::Message("You can't reach that.".into()));
             return cost::FREE;
         }
+        self.spring_attached(id, events);
         self.unseal(id, events, false);
         self.remove_structure(id);
         events.extend(storage.map(Event::ContainerClosed));
@@ -455,6 +535,7 @@ impl World {
             (loud::DRAG, Sound::LidOpen)
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
+        self.spring_attached(id, events);
         self.unseal(id, events, true);
         events.extend(storage.map(Event::ContainerOpened));
         self.disturb(at, events);

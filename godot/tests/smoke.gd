@@ -10,7 +10,8 @@ extends Node
 ## has a gravedigger break into a sealed mound, and `--scenario=rope` lowers
 ## a thief into one whose stair has fallen in. `--scenario=loot` takes a
 ## thief through the first barrow's grave goods: a necklace off a statue,
-## an urn lifted and let fall.
+## an urn smashed. `--scenario=traps` walks a thief into the third barrow,
+## where there is a pit in the floor.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -36,6 +37,8 @@ func _ready() -> void:
 		await _run_rope()
 	elif scenario == "loot":
 		await _run_loot()
+	elif scenario == "traps":
+		await _run_traps()
 	else:
 		await _run()
 	get_tree().quit(0)
@@ -213,3 +216,26 @@ func _run_loot() -> void:
 	await _shot("63_urn_smashed")
 	await _key(KEY_I)
 	await _shot("64_pack_and_load")
+
+func _run_traps() -> void:
+	# A thief to the third barrow, whose builders dug a pit inside the door.
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 47)
+	await _keys(KEY_RIGHT, 7)
+	await _key(KEY_UP)
+	await _key(KEY_L)
+	await _key(KEY_UP)
+	# Search until the seam in the floor shows.
+	for i in 6:
+		await _key(KEY_E)
+	await _shot("70_pit_found")
+	# Walking onto it is refused; the Use key offers to make it safe.
+	await _key(KEY_UP)
+	await _key(KEY_X)
+	await _shot("71_disarm_or_go_round")
+	# Sneak onto it anyway and trust to luck.
+	await _key(KEY_S)
+	await _keys(KEY_UP, 2)
+	await _shot("72_the_pit")
+	await _key(KEY_I)
+	await _shot("73_belt_and_pack")

@@ -108,6 +108,7 @@ impl World {
             modifiers,
         );
         let success = result.success;
+        let (total, critical) = (result.total, result.critical);
         events.push(Event::Check(result));
         self.make_noise(
             here,
@@ -142,6 +143,7 @@ impl World {
         if success {
             found += self.find_caches(events);
         }
+        found += self.search_for_traps(total, critical, events);
         if found == 0 {
             events.push(Event::Message(
                 "You go over the floor and the walls around you and find nothing.".into(),

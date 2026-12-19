@@ -8,7 +8,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use dungeon_core::{EquipSlot, Item, ItemKind, OpenState, Structure, StructureKind, Tile};
+use dungeon_core::{
+    EquipSlot, Item, ItemKind, OpenState, Structure, StructureKind, Tile, Trap, TrapKind,
+};
 use godot::classes::{CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
 
@@ -298,6 +300,29 @@ impl Art {
         )
     }
 
+    /// A trap the looter has found, as it stands: set, sprung or open.
+    pub fn trap(&self, c: &mut Gd<CanvasItem>, trap: &Trap, highlight: bool, at: Vector2) -> bool {
+        let gone_off = trap.sprung as u32;
+        let (path, state) = match trap.kind {
+            TrapKind::Pit | TrapKind::LiddedPit if trap.sprung => {
+                ("obstacles/pit", if trap.lid_shut { 3 } else { 0 })
+            }
+            TrapKind::SpikedPit if trap.sprung => ("obstacles/pit", 2),
+            TrapKind::Pit | TrapKind::SpikedPit | TrapKind::LiddedPit | TrapKind::Block => {
+                ("obstacles/traps", 1)
+            }
+            TrapKind::Blade => ("obstacles/traps", 2),
+            TrapKind::Spears => ("obstacles/traps", 4 + gone_off),
+            TrapKind::Darts | TrapKind::Crossbow => ("obstacles/traps", 6 + gone_off),
+            TrapKind::ChokingGas | TrapKind::SleepingGas | TrapKind::PanicGas => {
+                ("obstacles/traps", 8 + gone_off)
+            }
+            TrapKind::Slab => ("obstacles/traps", 10 + gone_off),
+            TrapKind::Ward => ("obstacles/traps", 12 + gone_off),
+        };
+        self.blit_sheet(c, path, state * 2 + highlight as u32, at, false)
+    }
+
     /// The rope hanging down to the foot of a shaft.
     pub fn rope_from_above(&self, c: &mut Gd<CanvasItem>, highlight: bool, at: Vector2) -> bool {
         self.blit_sheet(c, "obstacles/rope_up", highlight as u32, at, false)
@@ -375,6 +400,19 @@ impl Art {
     /// Equipment slot frame. The strip has the labels painted in; slots it
     /// has no label for get the blank frame and return `false` from
     /// `slot_has_label`.
+    /// The frame of a belt cell.
+    pub fn belt_cell(&self, c: &mut Gd<CanvasItem>, dest: Rect2) -> bool {
+        let Some(texture) = self.sheet("ui/slots") else {
+            return false;
+        };
+        c.draw_texture_rect_region(
+            &texture,
+            dest,
+            Rect2::new(Vector2::new(9.0 * 32.0, 0.0), Vector2::splat(32.0)),
+        );
+        true
+    }
+
     pub fn slot(&self, c: &mut Gd<CanvasItem>, slot: EquipSlot, dest: Rect2) -> bool {
         let frame = if Self::slot_has_label(slot) {
             slot.index() as u32 + 1

@@ -180,6 +180,10 @@ pub struct Structure {
     pub burial: Option<crate::loot::Burial>,
     /// A false bottom nobody has found yet.
     pub cache: Option<crate::loot::Burial>,
+    /// Locked: it wants its key, picks, or breaking.
+    pub locked: bool,
+    /// A door with a spike driven under it.
+    pub spiked: bool,
 }
 
 /// Whether a door is swollen or rusted shut and must be forced.
@@ -747,6 +751,10 @@ pub struct Item {
     pub studied: bool,
     /// A piece with a history: worth three times its like.
     pub notable: bool,
+    /// The lock a key turns.
+    pub opens: Option<StructureId>,
+    /// Turned on its side in the grid.
+    pub rotated: bool,
 }
 
 impl Item {
@@ -766,6 +774,8 @@ impl Item {
             identified: true,
             studied: false,
             notable: false,
+            opens: None,
+            rotated: false,
         }
     }
 

@@ -496,6 +496,10 @@ fn add_side_room_left(world: &mut World, x: i32, y: i32, h: i32, room_w: i32, ro
             if world.rng.percent(25) {
                 let chest = world.spawn_structure(StructureKind::Chest, pos);
                 fill_storage(world, chest, 1, 4);
+                // Some were shut with more than a lid.
+                if world.rng.percent(30) {
+                    world.structures[chest.0 as usize].locked = true;
+                }
             } else if let Some(find) = random_find(world) {
                 world.put(find, ItemLocation::Ground(pos));
             }

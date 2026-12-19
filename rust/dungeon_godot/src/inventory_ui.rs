@@ -25,6 +25,10 @@ const BAG_AREA_WIDTH: f32 = 7.0 * CELL;
 const CHEST_ORIGIN: Vector2 =
     Vector2::new(PAD + 2.0 * 92.0 + PAD + BAG_AREA_WIDTH + PAD, PAD + HEADER);
 const CHEST_AREA_WIDTH: f32 = 8.0 * CELL;
+/// The two belt cells sit under the equipment.
+const BELT_ORIGIN: Vector2 = Vector2::new(PAD + 52.0, PAD + HEADER + 4.0 * 62.0);
+/// Where the lines about the load and the item under the pointer start.
+const NOTES_X: f32 = PAD + 2.0 * 92.0 + PAD;
 
 pub fn panel_size(storage_open: bool) -> Vector2 {
     let width = if storage_open {
@@ -151,7 +155,7 @@ impl IControl for InventoryUi {
         if let (Some(h), Spot::Cell(id, x, y)) =
             (&self.held, self.spot_at(world, storage, self.mouse))
         {
-            let (w, hh) = world.item(h.item).kind.grid_size();
+            let (w, hh) = world.item_size(h.item);
             let (x, y) = (x.saturating_sub(h.grab.0), y.saturating_sub(h.grab.1));
             // Onto its like it pours in; elsewhere it needs the room.
             let pours = world
@@ -180,12 +184,17 @@ impl IControl for InventoryUi {
         if let Some(storage) = storage {
             grids.push((storage, CHEST_ORIGIN, world.storage_name(storage)));
         }
+        grids.push((world.belt(), BELT_ORIGIN, ""));
+        text(&mut c, Vector2::new(PAD, BELT_ORIGIN.y + 25.0), "Belt", 13);
         for (id, origin, title) in grids {
             let mut title = title.to_string();
             if let Some(first) = title.get_mut(0..1) {
                 first.make_ascii_uppercase();
             }
-            text(&mut c, Vector2::new(origin.x, PAD + 14.0), &title, 16);
+            let belt = id == world.belt();
+            if !belt {
+                text(&mut c, Vector2::new(origin.x, PAD + 14.0), &title, 16);
+            }
             let cont = world.container(id);
             for y in 0..cont.height {
                 for x in 0..cont.width {
@@ -206,6 +215,9 @@ impl IControl for InventoryUi {
                         }
                         _ => CellLook::Plain,
                     };
+                    if belt && look == CellLook::Plain && art.belt_cell(&mut c, rect) {
+                        continue;
+                    }
                     if !art.grid_cell(&mut c, look, rect) {
                         c.draw_rect(rect, slot_bg);
                         c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
@@ -218,15 +230,12 @@ impl IControl for InventoryUi {
                 }
                 let it = world.item(item);
                 let kind = it.kind;
-                let (w, h) = kind.grid_size();
+                let (w, h) = world.item_size(item);
                 let rect = Rect2::new(
                     origin + Vector2::new(x as f32, y as f32) * CELL + Vector2::splat(2.0),
                     Vector2::new(w as f32, h as f32) * CELL - Vector2::splat(4.0),
                 );
-                if !art.inventory_item(&mut c, it, rect) {
-                    c.draw_rect(rect, Color::from_rgba8(84, 74, 66, 255));
-                    paint::item(&mut c, kind, rect.position, rect.size);
-                }
+                draw_item(&mut c, art, it, rect);
                 // How many, for what comes by the handful.
                 if kind.stack_limit() > 1 {
                     text(
@@ -252,7 +261,7 @@ impl IControl for InventoryUi {
                 format!(" ({})", burden.name())
             }
         );
-        text(&mut c, Vector2::new(PAD, foot), &load, 13);
+        text(&mut c, Vector2::new(NOTES_X, foot), &load, 13);
         let under = match self.spot_at(world, storage, self.mouse) {
             Spot::Slot(slot) => world.player().equipment[slot.index()],
             Spot::Cell(id, x, y) => world.container(id).get(x, y),
@@ -278,23 +287,16 @@ impl IControl for InventoryUi {
                 "{name}: {}, {worth}",
                 dungeon_core::stones(world.loaded_weight(item))
             );
-            text(&mut c, Vector2::new(PAD, foot + 18.0), &line, 13);
+            text(&mut c, Vector2::new(NOTES_X, foot + 18.0), &line, 13);
         }
 
         if let Some(h) = &self.held {
             let it = world.item(h.item);
-            let kind = it.kind;
-            let (w, hh) = kind.grid_size();
+            let (w, hh) = world.item_size(h.item);
             let size = Vector2::new(w as f32, hh as f32) * CELL;
             let corner = self.mouse
                 - (Vector2::new(h.grab.0 as f32, h.grab.1 as f32) + Vector2::splat(0.5)) * CELL;
-            if !art.inventory_item(&mut c, it, Rect2::new(corner, size)) {
-                c.draw_rect(
-                    Rect2::new(corner, size),
-                    Color::from_rgba8(120, 104, 80, 150),
-                );
-                paint::item(&mut c, kind, corner, size);
-            }
+            draw_item(&mut c, art, it, Rect2::new(corner, size));
         }
     }
 
@@ -304,11 +306,21 @@ impl IControl for InventoryUi {
             // The line at the foot follows the pointer.
             self.base_mut().queue_redraw();
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
+            self.mouse = button.get_position();
+            // A right click turns what is held on its side.
+            if button.get_button_index() == MouseButton::RIGHT {
+                if button.is_pressed() {
+                    self.turn_held();
+                    self.base_mut().accept_event();
+                }
+                return;
+            }
             if button.get_button_index() != MouseButton::LEFT {
                 return;
             }
-            self.mouse = button.get_position();
-            if button.is_pressed() {
+            if button.is_pressed() && button.is_shift_pressed() {
+                self.split_under();
+            } else if button.is_pressed() {
                 self.pick_up();
             } else {
                 self.put_down();
@@ -328,7 +340,11 @@ impl InventoryUi {
                 return Spot::Slot(slot);
             }
         }
-        let grids = [(world.player_bag(), BAG_ORIGIN), (storage, CHEST_ORIGIN)];
+        let grids = [
+            (world.player_bag(), BAG_ORIGIN),
+            (storage, CHEST_ORIGIN),
+            (Some(world.belt()), BELT_ORIGIN),
+        ];
         for (id, origin) in grids {
             let Some(id) = id else { continue };
             let cont = world.container(id);
@@ -342,6 +358,35 @@ impl InventoryUi {
             }
         }
         Spot::Panel
+    }
+
+    /// Turns the held item on its side, so it can be laid across.
+    fn turn_held(&mut self) {
+        let Some(item) = self.held.as_ref().map(|h| h.item) else {
+            return;
+        };
+        if let Some(mut game) = self.game.clone() {
+            game.bind_mut().act(Action::Rotate(item));
+        }
+        if let Some(held) = &mut self.held {
+            held.grab = (0, 0);
+        }
+        self.base_mut().queue_redraw();
+    }
+
+    /// Shift and a click halves the stack under the pointer.
+    fn split_under(&mut self) {
+        let Some(mut game) = self.game.clone() else {
+            return;
+        };
+        let mut game = game.bind_mut();
+        let storage = game.shown_storage();
+        if let Spot::Cell(c, x, y) = self.spot_at(&game.world, storage, self.mouse) {
+            if let Some(item) = game.world.container(c).get(x, y) {
+                game.act(Action::Split(item));
+            }
+        }
+        game.refresh_ui();
     }
 
     fn pick_up(&mut self) {
@@ -395,4 +440,26 @@ impl InventoryUi {
         }
         game.refresh_ui();
     }
+}
+
+/// Draws an item into its cells, turned on its side if it lies that way.
+fn draw_item(c: &mut Gd<CanvasItem>, art: &Art, it: &dungeon_core::Item, rect: Rect2) {
+    if !it.rotated {
+        if !art.inventory_item(c, it, rect) {
+            c.draw_rect(rect, Color::from_rgba8(84, 74, 66, 255));
+            paint::item(c, it.kind, rect.position, rect.size);
+        }
+        return;
+    }
+    // A quarter turn about the top right corner maps the upright
+    // picture onto the cells it takes lying down.
+    let upright = Rect2::new(Vector2::ZERO, Vector2::new(rect.size.y, rect.size.x));
+    c.draw_set_transform_ex(rect.position + Vector2::new(rect.size.x, 0.0))
+        .rotation(std::f32::consts::FRAC_PI_2)
+        .done();
+    if !art.inventory_item(c, it, upright) {
+        c.draw_rect(upright, Color::from_rgba8(84, 74, 66, 255));
+        paint::item(c, it.kind, upright.position, upright.size);
+    }
+    c.draw_set_transform(Vector2::ZERO);
 }

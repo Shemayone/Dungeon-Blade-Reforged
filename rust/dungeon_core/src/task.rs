@@ -705,6 +705,7 @@ impl World {
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
+        self.spring_attached(id, events);
         if job == Job::PryLid {
             self.unseal(id, events, true);
             if let Some(storage) = self.structure(id).container {
