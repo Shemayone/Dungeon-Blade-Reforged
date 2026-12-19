@@ -204,6 +204,9 @@ impl World {
         if weapon.two_handed && off_hand_full {
             parts.push(Modifier::new("one-handed grip", -2));
         }
+        if ch.fear() >= 2 {
+            parts.push(Modifier::new("haunted by dread", -1));
+        }
         if matches!(blow, Blow::Aimed(_)) {
             parts.push(Modifier::new("aimed", -2));
         }
@@ -490,7 +493,19 @@ impl World {
         if turned {
             through -= 3;
         }
-        let dealt = if stats.traits.spirit {
+        // Against a spirit only the alloy of the old smiths bites whole,
+        // and fire by half.
+        let alloy = item.is_some_and(|i| {
+            self.item(i)
+                .quality
+                .is_some_and(|q| q.material == crate::entity::Material::MagicalAlloy)
+        });
+        let burning = item.is_some_and(|i| self.item(i).lit);
+        let dealt = if stats.traits.spirit && alloy {
+            through
+        } else if stats.traits.spirit && burning {
+            through / 2
+        } else if stats.traits.spirit {
             0
         } else if stats.bone {
             combat::against_bone(through, weapon.edge)
@@ -501,7 +516,11 @@ impl World {
             format!("Your {}", self.item(i).kind.name())
         });
         let mut line = format!("{with} does {dealt}");
-        if stats.traits.spirit {
+        if stats.traits.spirit && alloy {
+            line += " (the old alloy bites what steel cannot)";
+        } else if stats.traits.spirit && burning {
+            line += " (halved: fire is half a weapon against a spirit)";
+        } else if stats.traits.spirit {
             line += " (it passes through: plain steel does nothing to a spirit)";
         } else if turned {
             line += " (3 turned by the stone)";
@@ -570,6 +589,7 @@ impl World {
                 _ => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
+            self.guardian_falls(target, events);
             self.leave_remains(at, kind);
             return;
         }
@@ -788,6 +808,9 @@ impl World {
         let Some(stats) = actor.kind.stats() else {
             return false;
         };
+        if stats.traits.spirit {
+            return self.spirit_senses(id);
+        }
         let (from, to) = (actor.pos, self.player().pos);
         if from.level != to.level {
             return false;
@@ -860,7 +883,14 @@ impl World {
         }
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
         let damage = stats.damage + 2 * roll.degrees as i32;
-        self.hurt_player(damage, location, kind, events);
+        // A spirit's touch is not turned by mail.
+        self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
+        if kind == ActorKind::MourningShade && self.over.is_none() {
+            events.push(Event::Message(
+                "Its grief goes into you with the cold.".into(),
+            ));
+            self.add_dread(crate::spirit::SHADE_DREAD, events);
+        }
     }
 
     /// Applies damage to the looter at a location: armour, then the
@@ -1019,6 +1049,7 @@ impl World {
                 return;
             }
             self.ail(events);
+            self.dread_turn(events);
             if let Some(left) = self.player().health.dying {
                 if left <= 1 {
                     events.push(Event::Message("The dark closes in. You die.".into()));
@@ -1191,6 +1222,8 @@ impl World {
                 events.push(Event::Message(
                     "You get the bleeding stopped. You will live, but you are in no state to fight.".into(),
                 ));
+                // To have been that close to it leaves a mark.
+                self.add_dread(crate::dread::MORTAL_WOUND, events);
             } else {
                 events.push(Event::Message("Your hands slip. It is not enough.".into()));
             }

@@ -927,6 +927,8 @@ impl World {
         let turns = self.until_dawn() + whole * (nights.max(1) as u64 - 1);
         self.skip(turns, events);
         self.asleep_until = 0;
+        // What a wight took comes back with a night's sleep.
+        self.player_mut().health.drained = 0;
     }
 
     fn lit_carried(&self) -> Vec<ItemId> {

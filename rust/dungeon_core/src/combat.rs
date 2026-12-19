@@ -93,6 +93,8 @@ pub enum Family {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Traits {
+    /// Its wounds take stamina and a point of the pool besides.
+    pub drains: bool,
     /// Walks to any light it can see and ignores a looter in the dark.
     pub drawn_to_light: bool,
     /// A shell: blunt weapons ignore one point of its armour.

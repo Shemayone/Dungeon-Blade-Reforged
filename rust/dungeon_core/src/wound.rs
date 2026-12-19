@@ -143,6 +143,8 @@ pub struct Health {
     pub paralysed: u32,
     /// Grave mold in the lungs: a smaller stamina pool and a cough.
     pub spore_lung: bool,
+    /// Stamina pool a wight has drained, until a night at camp.
+    pub drained: i32,
 }
 
 impl Health {

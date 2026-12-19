@@ -780,10 +780,13 @@ fn kind_of(id: &str) -> Option<ActorKind> {
         "bone_walker" => ActorKind::BoneWalker,
         "shambler" => ActorKind::Shambler,
         "ghoul" => ActorKind::Ghoul,
-        "bog_dead" | "crypt_spider" | "niche_lurker" | "grave_mold" => return None,
-        "wight" | "masked_dead" | "barrow_lord" | "hand_of_the_lich" | "stone_warden" => {
-            ActorKind::BoneWalker
-        }
+        "wight" => ActorKind::Wight,
+        "masked_dead" => ActorKind::MaskedDead,
+        "stone_warden" => ActorKind::StoneWarden,
+        "mourning_shade" => ActorKind::MourningShade,
+        // A swarm is in its jar until the jar breaks: jars are goods.
+        "bog_dead" | "crypt_spider" | "niche_lurker" | "grave_mold" | "urn_swarm" => return None,
+        "barrow_lord" | "hand_of_the_lich" => ActorKind::BoneWalker,
         _ => ActorKind::Shambler,
     })
 }

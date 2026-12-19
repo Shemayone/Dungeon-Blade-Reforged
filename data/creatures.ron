@@ -85,7 +85,7 @@
         id: Wight,
         name: "wight",
         description: "A lord of the old people, guarding what was buried with it. Its tomb is colder than the corridor, and it knows who has its goods.",
-        stats: (tier: 3, attack: 8, defence: 13, damage: 7, armour: 2, threshold: 10, hits: 6, pace_x100: 100, initiative: 7, might: 8, sight: 10, sight_of_light: 24, dread: 3),
+        stats: (tier: 3, attack: 8, defence: 13, damage: 7, armour: 2, threshold: 10, hits: 6, pace_x100: 100, initiative: 7, might: 8, sight: 10, sight_of_light: 24, dread: 3, traits: (drains: true)),
     ),
     (
         id: MourningShade,
