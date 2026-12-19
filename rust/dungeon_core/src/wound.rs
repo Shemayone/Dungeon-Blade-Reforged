@@ -112,7 +112,7 @@ pub const DYING_TURNS_PER_BRAWN: u32 = 5;
 /// A bleeding body wound costs one stamina every this many turns.
 pub const BLEED_STAMINA_TURNS: u32 = 5;
 /// With no stamina left, bleeding costs a wound point every this many turns.
-pub const BLEED_WOUND_TURNS: u32 = 20;
+pub const BLEED_WOUND_TURNS: u32 = 30;
 
 /// The injuries of a looter.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
