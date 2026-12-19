@@ -215,6 +215,8 @@ pub struct World {
     pub(crate) alarm_zone: (usize, u16),
     /// Level, zone, alarm in hundredths and the turn it was left at.
     pub(crate) alarm_parked: Vec<(usize, u16, u32, u64)>,
+    /// The turn the parked last took their coarse step.
+    pub(crate) coarse_turn: u64,
     /// Turns in a row with nothing louder than 3.
     pub(crate) quiet_turns: u32,
     /// Turns spent underground since the last wandering check.
@@ -279,6 +281,7 @@ impl World {
             alarm_x100: vec![0; 2],
             alarm_zone: (0, 0),
             alarm_parked: Vec::new(),
+            coarse_turn: 0,
             mound_info: Vec::new(),
             districts: Vec::new(),
             quiet_turns: 0,
@@ -331,7 +334,21 @@ impl World {
         character: Character,
         background: Option<Background>,
     ) -> Self {
-        let mut w = crate::field::generate(seed, &crate::field::FieldParams::default());
+        Self::new_game_watched(seed, name, character, background, &mut |_| {})
+    }
+
+    /// As [`World::new_game`], telling `watch` what stage the field is
+    /// at, for a front end that makes it on another thread and has the
+    /// looter wait on the trail meanwhile.
+    pub fn new_game_watched(
+        seed: u64,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+        watch: &mut dyn FnMut(&'static str),
+    ) -> Self {
+        let params = crate::field::FieldParams::default();
+        let mut w = crate::field::generate_watched(seed, &params, watch);
         w.outfit(name, character, background);
         w.refresh_sight();
         w

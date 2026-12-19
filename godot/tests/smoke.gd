@@ -30,6 +30,7 @@ extends Node
 var out_dir := "user://smoke"
 var scenario := "expedition"
 var game: Node
+var seen_making := false
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -95,6 +96,15 @@ func _key(code: Key, shift := false) -> void:
 		Input.parse_input_event(ev)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# A new looter's field is made on another thread: wait on the trail
+	# with them, and take a picture of the wait the first time.
+	if game.is_making():
+		if not seen_making:
+			seen_making = true
+			await _snap("000_on_the_trail")
+		while game.is_making():
+			await get_tree().process_frame
+		await get_tree().process_frame
 
 func _keys(code: Key, times: int) -> void:
 	for i in times:

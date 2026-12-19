@@ -19,6 +19,7 @@ use crate::maze;
 use crate::stamp::{self, content, Class, Exit, Grid, Role, Stamp};
 use crate::tile::{Tile, WallPiece, MOUND_ENTRANCE};
 use crate::trap::TrapKind;
+use crate::validate::validate;
 use crate::world::World;
 
 pub(crate) const SURFACE: usize = 0;
@@ -65,12 +66,20 @@ const ROLLS: u64 = 8;
 
 /// A field for a seed. The same seed and data give the same field.
 pub fn generate(seed: u64, params: &FieldParams) -> World {
+    generate_watched(seed, params, &mut |_| {})
+}
+
+/// As [`generate`], telling `watch` what it is doing as it goes, for
+/// whoever is waiting on it.
+pub fn generate_watched(
+    seed: u64,
+    params: &FieldParams,
+    watch: &mut dyn FnMut(&'static str),
+) -> World {
     let mut last = None;
-    for roll in 0..ROLLS {
-        let world = roll_field(
-            seed.wrapping_add(roll.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
-            params,
-        );
+    for n in 0..ROLLS {
+        let world = roll_watched(reroll_seed(seed, n), params, watch);
+        watch("Walking it over");
         if validate(&world, params).is_empty() {
             return world;
         }
@@ -79,67 +88,28 @@ pub fn generate(seed: u64, params: &FieldParams) -> World {
     last.expect("at least one roll was made")
 }
 
-/// What is wrong with a field, if anything. Each line is one failure.
-pub fn validate(world: &World, params: &FieldParams) -> Vec<String> {
-    let mut wrong = Vec::new();
-    let c = content();
-    let Some(profile) = c.profile(&params.profile) else {
-        return vec![format!("no field profile \"{}\"", params.profile)];
-    };
-    let markers = world
-        .structures()
-        .filter(|(_, s)| s.kind == StructureKind::MarkerStones)
-        .count();
-    let count = world.mounds.len() + markers;
-    if count < profile.mounds.0 as usize || count > profile.mounds.1 as usize {
-        wrong.push(format!(
-            "{count} mounds, wanted {} to {}",
-            profile.mounds.0, profile.mounds.1
-        ));
+/// The seed of the `n`th roll of a field.
+fn reroll_seed(seed: u64, n: u64) -> u64 {
+    seed.wrapping_add(n.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+}
+
+/// One roll of a field, sound or not: what [`generate`] makes before
+/// it checks and rolls again.
+pub fn roll(seed: u64, params: &FieldParams) -> World {
+    roll_watched(seed, params, &mut |_| {})
+}
+
+/// The stream of one stage of the generator: its own, so that a change
+/// to what one stage draws leaves the others as they were.
+pub(crate) fn stage_rng(seed: u64, stage: &str) -> crate::rng::Rng {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for b in stage.bytes() {
+        hash = (hash ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3);
     }
-    // Every mound can be walked to from the trail.
-    let Some(trailhead) = world.camp().trailhead else {
-        wrong.push("no trail".to_string());
-        return wrong;
-    };
-    let surface = &world.levels[SURFACE];
-    let reached = flood(surface, &[(trailhead.x, trailhead.y)], |x, y| {
-        world.is_passable(GridPos::new(SURFACE, x, y))
-    });
-    for (n, (mouth, _)) in world.mounds.iter().enumerate() {
-        let before = (mouth.y + 1) * surface.width + mouth.x;
-        if !reached.get(before as usize).copied().unwrap_or(false) {
-            wrong.push(format!("mound {n} cannot be walked to"));
-        }
-    }
-    // Every floor of a crypt can be reached from the foot of its way in,
-    // once what is in the way is dealt with.
-    let crypts = &world.levels[CRYPTS];
-    let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(m, _)| (m.x, m.y)).collect();
-    let under = flood(crypts, &mouths, |x, y| crypts.tile(x, y).is_walkable());
-    for y in 0..crypts.height {
-        for x in 0..crypts.width {
-            if crypts.tile(x, y).is_walkable() && !under[(y * crypts.width + x) as usize] {
-                wrong.push(format!(
-                    "floor at {x},{y} under mound {} is cut off",
-                    crypts.zone(x, y)
-                ));
-            }
-        }
-    }
-    if profile.maze.is_some() {
-        wrong.extend(maze::validate(world));
-    }
-    for (n, info) in world.mound_info.iter().enumerate() {
-        let size = &c.mounds.sizes[info.size as usize];
-        if info.chambers < size.chambers.0 {
-            wrong.push(format!(
-                "mound {n}, a {}, has {} chambers",
-                size.name, info.chambers
-            ));
-        }
-    }
-    wrong
+    let mut rng = crate::rng::Rng::new(seed ^ hash);
+    // One draw, so that near seeds do not give near streams.
+    rng.next_u64();
+    rng
 }
 
 /// Cells reached from `start` in four directions over cells `open` allows.
@@ -190,17 +160,19 @@ fn gap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> i32 {
 
 #[cfg(test)]
 pub(crate) fn roll_field_for_test(seed: u64) -> World {
-    roll_field(seed, &FieldParams::default())
+    roll(seed, &FieldParams::default())
 }
 
-fn roll_field(seed: u64, params: &FieldParams) -> World {
+fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static str)) -> World {
     let c = content();
     let profile = c.profile(&params.profile).unwrap_or(&c.fields.profiles[0]);
     let ring_bonus = c.ring(&params.ring).map_or(0, |r| r.crypt_tier_bonus);
     let (w, h) = (profile.size.0 as i32, profile.size.1 as i32);
     let margin = profile.margin as i32;
 
+    watch("Laying out the moor");
     let mut world = World::empty(seed);
+    world.rng = stage_rng(seed, "surface");
     world.levels = vec![Level::new(w, h), Level::new(w, h)];
     if profile.maze.is_some() {
         world.levels.push(Level::new(w, h));
@@ -237,6 +209,7 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
 
     // The maze is planned before the mounds, so that those over it can
     // be given their stairs.
+    world.rng = stage_rng(seed, "districts");
     let ring_tiers = c.ring(&params.ring).map_or((1, 3), |r| r.tiers);
     let maze_plan = profile
         .maze
@@ -244,6 +217,8 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
         .map(|m| maze::plan(&mut world.rng, m, (w, h), ring_tiers, w / 2));
 
     // What mounds there are to be, largest first.
+    watch("Raising the mounds");
+    world.rng = stage_rng(seed, "mounds");
     let count = world
         .rng
         .range(profile.mounds.0 as i32, profile.mounds.1 as i32);
@@ -391,7 +366,10 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
     // Which mounds lead down: the nearest fit one over the first
     // district, then others by their size's chance, two to a district at
     // most.
-    let mut leads: Vec<Option<usize>> = vec![None; plans.len()];
+    // In the order they are tried, with more than are wanted: not every
+    // crypt has room for a stair, nor every stair a landing below.
+    let mut leads: Vec<usize> = Vec::new();
+    let mut ways_wanted = 0;
     if let (Some(plan), Some(maze)) = (&maze_plan, &profile.maze) {
         let mouth = |p: &Plan| (p.rect.0 + p.rect.2 / 2 - 1, p.rect.1 + p.rect.3 - 1);
         let fit: Vec<(usize, usize, u32)> = plans
@@ -400,39 +378,34 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
             .filter(|(i, p)| zones[*i] != 0 && c.mounds.sizes[p.size].may_lead_down > 0)
             .filter_map(|(i, p)| {
                 let (x, y) = mouth(p);
-                plan.cell_at(x, y, 20)
+                plan.cell_at(x, y, 16)
                     .map(|cell| (i, cell, c.mounds.sizes[p.size].may_lead_down))
             })
             .collect();
-        let wanted = world
+        ways_wanted = world
             .rng
             .range(maze.entrances.0 as i32, maze.entrances.1 as i32) as usize;
-        let mut over = vec![0u8; plan.cells.len()];
         // `plans` is sorted by distance from the trail.
         let first = fit
             .iter()
             .find(|(_, cell, _)| *cell == plan.start)
             .or(fit.first())
             .copied();
-        if let Some((i, cell, _)) = first {
-            leads[i] = Some(cell);
-            over[cell] += 1;
+        if let Some((i, _, _)) = first {
+            leads.push(i);
         }
         let mut pool: Vec<(usize, usize, u32)> = fit
             .into_iter()
-            .filter(|(i, _, _)| leads[*i].is_none())
+            .filter(|(i, _, _)| !leads.contains(i))
             .collect();
-        let mut chosen = leads.iter().flatten().count();
-        while chosen < wanted && !pool.is_empty() {
+        while !pool.is_empty() {
             let table: Vec<(usize, u32)> = pool.iter().enumerate().map(|(n, f)| (n, f.2)).collect();
-            let (i, cell, _) = pool.swap_remove(pick(&mut world.rng, &table));
-            if over[cell] < 2 {
-                leads[i] = Some(cell);
-                over[cell] += 1;
-                chosen += 1;
-            }
+            let (i, _, _) = pool.swap_remove(pick(&mut world.rng, &table));
+            leads.push(i);
         }
     }
+    watch("Cutting the crypts");
+    world.rng = stage_rng(seed, "crypts");
     let mut order: Vec<usize> = (0..plans.len()).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(plans[i].rect.2 * plans[i].rect.3));
     let mut raised = Vec::new();
@@ -454,22 +427,29 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
     }
     // The stairs to the maze, where the landing below has room.
     let mut stairs: Vec<(usize, GridPos)> = Vec::new();
-    for (i, mound) in raised.iter_mut() {
-        let (Some(_), Some(plan)) = (leads[*i], &maze_plan) else {
-            continue;
-        };
-        add_descent(&mut world, &mut taken, &mut mound.crypt);
-        let Some(at) = mound.crypt.descent else {
-            continue;
-        };
-        match plan.cell_at(at.x, at.y, 12) {
-            Some(cell) if stairs.iter().all(|(_, s)| s.distance(at) > 12) => {
-                stairs.push((cell, GridPos::new(maze::MAZE, at.x, at.y)));
+    if let Some(plan) = &maze_plan {
+        let mut over = vec![0u8; plan.cells.len()];
+        for lead in &leads {
+            if stairs.len() >= ways_wanted {
+                break;
             }
-            _ => {
-                // No room under it: the stair was never cut.
-                world.levels[CRYPTS].set_tile(at.x, at.y, Tile::StoneFloor { variant: 0 });
-                mound.crypt.descent = None;
+            let Some((_, mound)) = raised.iter_mut().find(|(i, _)| i == lead) else {
+                continue;
+            };
+            add_descent(&mut world, &mut taken, &mut mound.crypt);
+            let Some(at) = mound.crypt.descent else {
+                continue;
+            };
+            match plan.cell_at(at.x, at.y, 12) {
+                Some(cell) if over[cell] < 2 && stairs.iter().all(|(_, s)| s.distance(at) > 12) => {
+                    over[cell] += 1;
+                    stairs.push((cell, GridPos::new(maze::MAZE, at.x, at.y)));
+                }
+                _ => {
+                    // No room under it: the stair was never cut.
+                    world.levels[CRYPTS].set_tile(at.x, at.y, Tile::StoneFloor { variant: 0 });
+                    mound.crypt.descent = None;
+                }
             }
         }
     }
@@ -487,8 +467,9 @@ fn roll_field(seed: u64, params: &FieldParams) -> World {
     }
     dress_walls(&mut world, CRYPTS);
     if let Some(plan) = &maze_plan {
-        maze::build(&mut world, plan, &stairs);
+        maze::build(&mut world, plan, &stairs, seed, watch);
     }
+    world.rng = stage_rng(seed, "scenery");
     scatter_scenery(&mut world, &plans, margin, on_trail);
 
     world.build_camp(trailhead);
@@ -1656,7 +1637,7 @@ mod tests {
         for seed in 0..40 {
             // The first roll is the one that counts: a field that only
             // comes right on a later roll is a generator that guesses.
-            let first = roll_field(seed, &params);
+            let first = roll(seed, &params);
             let wrong = validate(&first, &params);
             if !wrong.is_empty() {
                 rerolled += 1;

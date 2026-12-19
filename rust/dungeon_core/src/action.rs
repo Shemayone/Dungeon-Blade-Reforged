@@ -892,6 +892,7 @@ impl World {
         let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
         let speed = self.player().speed();
         self.player_mut().next_time += schedule::ticks(spent, speed);
+        self.refresh_zone();
         while let Some(id) = schedule::next_actor(&self.actors) {
             if id == ActorId::PLAYER || self.over.is_some() {
                 break;
@@ -1009,10 +1010,9 @@ mod tests {
                 }
             }
         }
-        assert!(
-            moves > 40,
-            "two rats over 40 turns moved only {moves} times"
-        );
+        // The pack on the looter's level wanders. Those below are
+        // outside the simulation zone and wait for someone to come down.
+        assert!(moves >= 30, "the rats moved only {moves} times in 40 turns");
         assert_ne!(rats(&w), before);
         // They never leave their level.
         let levels: Vec<usize> = rats(&w).iter().map(|(_, p)| p.level).collect();
