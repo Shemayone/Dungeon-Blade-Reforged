@@ -331,6 +331,12 @@ Add `--scenario=death` for a second script, in which a mage walks into the large
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
+For playtesting there is a second script, `godot/tests/playtest.gd`, which takes no shortcuts: it plays whatever a file of plain commands tells it (`key ENTER`, `walk 174 213`, `bump 30 3`, `pick iron pickaxe`, `shot name`), prints what the log says after each, and can print the ground round the looter as text (`map`, `dump`) or press random keys (`fuzz 5000`). The commands are listed at the top of the file.
+
+```sh
+godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- script.txt /tmp/shots --seed=11 --save=/tmp/save
+```
+
 ## Controls
 
 | Input | Action |

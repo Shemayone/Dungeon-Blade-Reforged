@@ -38,6 +38,7 @@ var out_dir := "user://smoke"
 var scenario := "expedition"
 var game: Node
 var seen_making := false
+var failed := false
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -117,7 +118,7 @@ func _ready() -> void:
 		await _run_traps()
 	else:
 		await _run()
-	get_tree().quit(0)
+	get_tree().quit(1 if failed else 0)
 
 func _key(code: Key, shift := false) -> void:
 	for pressed in [true, false]:
@@ -211,18 +212,27 @@ func _run_death() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_RIGHT, 30)
 	await _keys(KEY_DOWN, 43)
-	# One step of the way east goes on a rat pack that is in the way.
-	await _keys(KEY_RIGHT, 12)
+	# East to the barrow's mouth, round whatever rats are in the way.
+	await _walk_to(game.mound_near("any") + Vector2i(0, 1), 30)
 	await _key(KEY_UP)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the mage goes down into the largest barrow")
 	await _key(KEY_L)
 	await _keys(KEY_UP, 3)
 	await _shot("20_three_bone_walkers")
-	for i in 40:
+	# The dead here keep their places until they are come at: go at them,
+	# and strike at whatever is nearest when there is no stepping forward.
+	for i in 80:
 		await _key(KEY_F)
-		await _key(KEY_G)
+		await _key(KEY_UP)
 		if i == 5:
 			await _shot("21_outnumbered")
 	await _keys(KEY_KP_5, 12)
+	# The dead do not wait: a turn that no longer passes is the end.
+	var last: String = game.state_line()
+	await _key(KEY_KP_5)
+	if game.state_line() != last:
+		return _fail("three bone-walkers are the end of a mage")
 	await _shot("22_death")
 	await _key(KEY_ENTER)
 	await _shot("23_begin_again")
@@ -233,9 +243,11 @@ func _run_quiet() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_RIGHT, 30)
 	await _keys(KEY_DOWN, 43)
-	await _keys(KEY_RIGHT, 12)
+	await _walk_to(game.mound_near("any") + Vector2i(0, 1), 30)
 	await _key(KEY_S)
 	await _key(KEY_UP)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the thief goes down into the largest barrow")
 	await _shot("30_sneaking_in_the_dark")
 	for i in 3:
 		await _key(KEY_Q)
@@ -367,6 +379,7 @@ func _silver(what: String) -> int:
 	return int(words[words.find(what) + 1])
 
 func _fail(why: String) -> void:
+	failed = true
 	push_error(why + ": " + game.silver_line() + " / " + game.state_line())
 	get_tree().quit(1)
 

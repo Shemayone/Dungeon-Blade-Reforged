@@ -56,6 +56,35 @@ pub struct CampUi {
     selected: usize,
 }
 
+impl CampUi {
+    /// The rows as text, for the playtest driver.
+    pub(crate) fn qa_rows(&self) -> String {
+        self.rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                format!(
+                    "{i:>2} {}{} | {} | {}\n",
+                    if r.live { "" } else { "(x) " },
+                    r.label,
+                    r.price,
+                    r.note
+                )
+            })
+            .collect()
+    }
+    /// Chooses the first row whose label holds `label`, for the playtest driver.
+    pub(crate) fn qa_select(&mut self, label: &str) -> bool {
+        match self.rows.iter().position(|r| r.label.contains(label)) {
+            Some(i) => {
+                self.selected = i;
+                true
+            }
+            None => false,
+        }
+    }
+}
+
 #[godot_api]
 impl IControl for CampUi {
     fn init(base: Base<Control>) -> Self {

@@ -45,7 +45,7 @@ pub struct Game {
     creation: Option<Gd<CreationUi>>,
     main_menu: Option<Gd<MenuUi>>,
     /// The list of the camp trader the looter is dealing with.
-    camp: Option<Gd<CampUi>>,
+    pub(crate) camp: Option<Gd<CampUi>>,
     /// The map of the level, over everything while it is open.
     map: Option<Gd<MapUi>>,
     /// Words being chosen for a chalk mark.
@@ -1622,7 +1622,7 @@ impl Game {
 
     /// Makes the deal selected in the camp list. Deferred from a click.
     #[func]
-    fn camp_deal_now(&mut self) {
+    pub(crate) fn camp_deal_now(&mut self) {
         let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
             return;
         };
