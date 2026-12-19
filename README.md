@@ -110,6 +110,20 @@ Milestone 8, first part:
 
 ![The main menu with a saved looter](docs/m08-menu-continue.png)
 
+Milestone 8, second part: the looters' camp.
+
+- A new looter wakes in camp with the silver of their background. The camp is its own map (`data/camp.ron`): alehouse, smithy, outfitter, fence, bonesetter, hedge witch, the old diggers' table and your own tent with a chest for what you leave behind
+- Walk into someone to deal with them (`camp.rs`, `camp_ui.rs`). The smith and the outfitter sell, the fence buys anything, names stones and keeps your coin for a fee, the smith buys sound arms and mends worn ones, the witch sells draughts and takes dread off
+- One Bargain roll with each trader on each visit moves their prices within bounds
+- The bonesetter heals for silver and nights; nights in camp are nights the barrows have to themselves
+- A place by the fire, a bed or a room; a meal; drink and dice, songs, the bath-house, a feast. Silver spent on entertainment becomes development points, and points raise skills and attributes at the alehouse. A critical success in the field is a lesson that takes two points off the next step in that skill. Doubles on a night of drink and dice are remembered: robbed, a brawl, a debt, a friend, a wager won, a legend
+- The old diggers sell rumours about mounds, true about as often as they cost. They are kept on the character sheet
+- The signpost by the south gate is the trail to the barrows: 300 turns each way, during which nothing in the field moves
+
+![The smith's list](docs/m08-smith.png)
+
+![An evening at the alehouse](docs/m08-alehouse.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -140,7 +154,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -158,7 +172,9 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | T | Treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | S | Sneak: moves become careful steps, slower and quieter |
-| X | Use what is in reach; with several choices, pick one by number |
+| X | Use what is in reach, talk to who is in reach, take the trail at a signpost; with several choices, pick one by number |
+| , | Pick up what lies at your feet |
+| Up / Down, Enter, Esc | In a trader's list: choose, deal, walk away |
 | E | Search around you (5 turns) |
 | Q | Stand and listen (3 turns) |
 | R | Rest until rested or disturbed |
@@ -174,7 +190,7 @@ Build before opening the project for the first time, otherwise Godot cannot find
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, first part: data files and saving. Next: the rest of 8, the first camp.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp. Next: 9, the generated field and maze.
 
 ## License
 

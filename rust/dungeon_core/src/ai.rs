@@ -274,7 +274,11 @@ impl World {
                 continue;
             };
             let other = at.level as i32 + change;
-            if left <= noise::STAIR_LOSS || other < 0 || other as usize >= self.levels.len() {
+            if left <= noise::STAIR_LOSS
+                || other < 0
+                || other as usize >= self.levels.len()
+                || self.camp.level == Some(other as usize)
+            {
                 continue;
             }
             let other = other as usize;
@@ -463,7 +467,7 @@ impl World {
         }
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            out.push(Modifier::new("wounds", -hurt));
+            out.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         out
     }

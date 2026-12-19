@@ -8,6 +8,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
 | `creatures.ron` | Stat blocks |
 | `backgrounds.ron` | Starting ratings, kits and silver |
+| `camp.ron` | The camp's map, who sells what, and what every service costs |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

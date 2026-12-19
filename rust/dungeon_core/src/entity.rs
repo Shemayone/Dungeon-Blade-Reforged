@@ -46,6 +46,16 @@ pub enum StructureKind {
     Remains,
     /// One who came for the same reason you did.
     DeadLooter,
+    /// One of the camp's people, standing at their place.
+    CampFolk(crate::camp::Trader),
+    /// A tent, stall or wagon of the camp: its top left corner.
+    Building(crate::camp::Building),
+    /// The rest of a building's footprint.
+    BuildingPart,
+    /// Something that stands about the camp.
+    Prop(crate::camp::Prop),
+    /// Where the trail between camp and barrows begins.
+    Signpost,
 }
 
 impl StructureKind {
@@ -70,6 +80,11 @@ impl StructureKind {
             Self::Plinth => "plinth",
             Self::Remains => "remains",
             Self::DeadLooter => "dead looter",
+            Self::CampFolk(trader) => trader.name(),
+            Self::Building(building) => building.name(),
+            Self::BuildingPart => "wall",
+            Self::Prop(prop) => prop.name(),
+            Self::Signpost => "signpost",
         }
     }
 
@@ -94,6 +109,10 @@ impl StructureKind {
             Self::Plinth => "A waist-high block made to hold one thing up to be seen.",
             Self::Remains => "Bones and rags, lying where they fell.",
             Self::DeadLooter => "A looter, some seasons dead, still wearing a pack.",
+            Self::CampFolk(trader) => &trader.person().examine,
+            Self::Building(_) | Self::BuildingPart => "Canvas, rope and green timber. Nothing in this camp was built to last longer than the barrows do.",
+            Self::Prop(_) => "It belongs to the camp.",
+            Self::Signpost => "A post with a board nailed to it, where the trail begins. One way lie the barrows, the other way a fire and a bed.",
         }
     }
 
@@ -219,6 +238,11 @@ impl Structure {
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             // Nobody walks onto a hole.
             StructureKind::Shaft => true,
+            StructureKind::CampFolk(_)
+            | StructureKind::Building(_)
+            | StructureKind::BuildingPart
+            | StructureKind::Prop(_)
+            | StructureKind::Signpost => true,
             _ => false,
         }
     }
@@ -226,7 +250,14 @@ impl Structure {
     /// Whether it hides what is behind it. A grate and a hole do not.
     pub fn blocks_sight(&self) -> bool {
         self.blocks_movement()
-            && !matches!(self.kind, StructureKind::Portcullis | StructureKind::Shaft)
+            && !matches!(
+                self.kind,
+                StructureKind::Portcullis
+                    | StructureKind::Shaft
+                    | StructureKind::CampFolk(_)
+                    | StructureKind::Prop(_)
+                    | StructureKind::Signpost
+            )
     }
 
     /// An obstacle: something in the way that work or a tool gets past.

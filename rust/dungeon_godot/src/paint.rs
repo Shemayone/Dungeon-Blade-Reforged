@@ -27,6 +27,11 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
     };
     match t {
         Tile::Void => c.draw_rect(full, rgb(12, 11, 14)),
+        Tile::Path => {
+            c.draw_rect(full, rgb(122, 98, 66));
+            c.draw_rect(part(at, s, 0.2, 0.3, 0.12, 0.08), rgb(98, 78, 52));
+            c.draw_rect(part(at, s, 0.6, 0.62, 0.14, 0.08), rgb(98, 78, 52));
+        }
         Tile::Grass { variant } => {
             let v = (variant % 7) as i32;
             c.draw_rect(
@@ -107,6 +112,18 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     let s = TILE;
     let open = st.state == OpenState::Open;
     match st.kind {
+        StructureKind::CampFolk(_) => player(c, at, true),
+        StructureKind::Building(_) | StructureKind::BuildingPart => {
+            c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(110, 82, 52));
+            c.draw_rect(part(at, s, 0.08, 0.08, 0.84, 0.84), rgb(142, 108, 70));
+        }
+        StructureKind::Prop(_) => {
+            c.draw_rect(part(at, s, 0.2, 0.3, 0.6, 0.6), rgb(120, 90, 56));
+        }
+        StructureKind::Signpost => {
+            c.draw_rect(part(at, s, 0.45, 0.2, 0.1, 0.75), rgb(110, 82, 52));
+            c.draw_rect(part(at, s, 0.2, 0.25, 0.6, 0.18), rgb(150, 116, 74));
+        }
         StructureKind::Statue => {
             c.draw_rect(part(at, s, 0.25, 0.8, 0.5, 0.15), rgb(150, 150, 156));
             c.draw_rect(part(at, s, 0.36, 0.3, 0.28, 0.5), rgb(214, 214, 220));

@@ -183,6 +183,16 @@ pub enum MoundState {
     Collapsed,
 }
 
+impl MoundState {
+    pub const ALL: [MoundState; 5] = [
+        Self::Open,
+        Self::Sealed,
+        Self::Buried,
+        Self::Plundered,
+        Self::Collapsed,
+    ];
+}
+
 /// What shuts off the richer room of a mound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum VaultSeal {

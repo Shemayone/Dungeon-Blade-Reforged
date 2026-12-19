@@ -9,7 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{
-    EquipSlot, Item, ItemKind, OpenState, Structure, StructureKind, Tile, Trap, TrapKind,
+    Building, EquipSlot, Item, ItemKind, OpenState, Prop, Structure, StructureKind, Tile, Trader,
+    Trap, TrapKind,
 };
 use godot::classes::{CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
@@ -200,6 +201,13 @@ impl Art {
         let dest = Self::cell_rect(at);
         match tile {
             Tile::Void => false,
+            Tile::Path => {
+                // Trodden earth over the grass, two looks in a checker.
+                let cell = at / TILE;
+                let look = (cell.x as i32 + cell.y as i32).rem_euclid(2) as u32;
+                self.blit(c, "spr_grass_new", look, dest);
+                self.blit_sheet(c, "surface/features", 7 + look, at, false)
+            }
             Tile::Grass { variant } => self.blit(c, "spr_grass_new", variant as u32, dest),
             Tile::Mound(piece) => {
                 // The corner pieces of the mound are see-through.
@@ -298,6 +306,99 @@ impl Art {
             open as u32 * 2 + highlight as u32,
             Self::cell_rect(at),
         )
+    }
+
+    /// The camp's people, its small furniture and the signpost. `frame`
+    /// runs with the clock. `None` for anything that is not of the camp.
+    pub fn camp_thing(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        kind: StructureKind,
+        frame: u32,
+        at: Vector2,
+    ) -> Option<bool> {
+        Some(match kind {
+            StructureKind::CampFolk(trader) => {
+                let sheet = match trader {
+                    Trader::Fence => "creatures/fence",
+                    Trader::Smith => "creatures/smith",
+                    Trader::Outfitter => "creatures/outfitter",
+                    Trader::Keeper => "creatures/alehouse_keeper",
+                    Trader::Diggers => "creatures/old_digger",
+                    Trader::Bonesetter => "creatures/bonesetter",
+                    Trader::Witch => "creatures/hedge_witch",
+                    Trader::Hiring => "creatures/hireling",
+                    Trader::Patron => "creatures/tomb_cultist",
+                };
+                // Each keeps their own time, and now and then makes
+                // the gesture of their trade.
+                let beat = frame / 2 + trader as u32 * 3;
+                let pose = if beat.is_multiple_of(11) { 2 } else { beat % 2 };
+                self.blit_sheet(c, sheet, pose, at, false)
+            }
+            StructureKind::Prop(prop) => match prop {
+                Prop::Campfire => self.blit_sheet(c, "surface/features", 12 + frame % 2, at, false),
+                Prop::Lantern => self.blit_sheet(c, "camp/props", 7 + (frame / 2) % 2, at, false),
+                other => {
+                    let n = match other {
+                        Prop::PalisadeH => 0,
+                        Prop::PalisadeV => 1,
+                        Prop::PalisadeCorner => 2,
+                        Prop::Anvil => 3,
+                        Prop::Barrel => 4,
+                        Prop::Crates => 5,
+                        Prop::Sacks => 6,
+                        Prop::Bench => 9,
+                        Prop::Well => 10,
+                        _ => 11,
+                    };
+                    self.blit_sheet(c, "camp/props", n, at, false)
+                }
+            },
+            StructureKind::Signpost => self.blit_sheet(c, "surface/features", 11, at, false),
+            // A building is drawn whole, over its four cells, after the
+            // ground is down.
+            StructureKind::Building(_) | StructureKind::BuildingPart => true,
+            _ => return None,
+        })
+    }
+
+    /// A building of the camp over the two-by-two cells from `at`,
+    /// darkened by `shade` (0 full day, 1 black).
+    pub fn building(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        building: Building,
+        shade: f32,
+        at: Vector2,
+    ) -> bool {
+        let Some(texture) = self.sheet("camp/buildings") else {
+            return false;
+        };
+        let n = match building {
+            Building::FenceWagon => 0,
+            Building::Smithy => 1,
+            Building::OutfitterStall => 2,
+            Building::Alehouse => 3,
+            Building::RumourTable => 4,
+            Building::HealerTent => 5,
+            Building::WitchHut => 6,
+            Building::HiringPost => 7,
+            Building::PlayerTent | Building::RedTent => 8,
+        };
+        let side = texture.get_height() as f32;
+        let src = Rect2::new(Vector2::new(n as f32 * side, 0.0), Vector2::splat(side));
+        let lit = 1.0 - shade.clamp(0.0, 0.85);
+        // The veiled buyer's tent is the looter's own, dyed.
+        let tint = if building == Building::RedTent {
+            Color::from_rgba(lit, lit * 0.45, lit * 0.42, 1.0)
+        } else {
+            Color::from_rgba(lit, lit, lit, 1.0)
+        };
+        c.draw_texture_rect_region_ex(&texture, Rect2::new(at, Vector2::splat(TILE * 2.0)), src)
+            .modulate(tint)
+            .done();
+        true
     }
 
     /// A trap the looter has found, as it stands: set, sprung or open.

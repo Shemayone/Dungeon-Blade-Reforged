@@ -109,7 +109,7 @@ impl World {
             self.fight_on = false;
             self.alarm_x100[level] += 200;
         }
-        if level == 0 {
+        if self.is_open_sky(level) {
             return;
         }
         self.under_turns += turns;

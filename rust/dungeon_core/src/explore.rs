@@ -85,7 +85,7 @@ impl World {
         let mut out = Vec::new();
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            out.push(Modifier::new("wounds", -hurt));
+            out.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         if self.sight().brightness(self.player().pos) <= crate::light::DIM_LIGHT {
             out.push(Modifier::new("poor light", -1));
@@ -220,7 +220,7 @@ impl World {
         modifiers.extend(self.pace_modifier());
         let hurt = self.player().health.penalty();
         if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
         modifiers
     }
