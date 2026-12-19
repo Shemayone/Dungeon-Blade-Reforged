@@ -167,6 +167,8 @@ pub enum Event {
     },
     /// A sound that reached the looter from out of sight.
     Heard(Heard),
+    /// Something a ghost said, for the log's whisper colour.
+    Whisper(String),
     /// A creature has seen the looter and is coming.
     Spotted(ActorId),
     /// A hunter has given up.
@@ -246,6 +248,12 @@ pub struct World {
     pub(crate) surprised: bool,
     /// What the guarding dead will come for.
     pub(crate) claims: Vec<crate::guardian::Claim>,
+    /// The ghost that follows the looter.
+    pub(crate) haunt: Option<crate::haunt::Whisperer>,
+    /// Notable pieces and the tombs they were laid in.
+    pub(crate) origins: Vec<crate::haunt::Origin>,
+    /// Looters who died here before: name and cause.
+    pub(crate) past_dead: Vec<(String, String)>,
     /// Turns with no light at all, toward the next point of dread.
     pub(crate) dark_turns: u32,
     /// Turns of daylight, toward the next point of dread gone.
@@ -342,6 +350,9 @@ impl World {
             scorched: Vec::new(),
             surprised: false,
             claims: Vec::new(),
+            haunt: None,
+            origins: Vec::new(),
+            past_dead: Vec::new(),
             dark_turns: 0,
             day_turns: 0,
             panic_left: 0,

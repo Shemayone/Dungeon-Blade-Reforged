@@ -1544,15 +1544,18 @@ impl World {
             Trader::Witch => {
                 let price = d.cleansing * 10;
                 let dread = self.player().dread;
+                let followed = self.whisperer().is_some();
                 out.push(Offer {
                     label: "Cleansing".into(),
                     price: Some(price),
                     deal: Deal::Cleanse,
-                    live: dread > 0 && price <= funds,
-                    note: if dread == 0 {
+                    live: (dread > 0 || followed) && price <= funds,
+                    note: if dread == 0 && !followed {
                         "You carry no dread.".into()
                     } else if price > funds {
                         afford(price)
+                    } else if followed {
+                        format!("All {dread} of your dread gone, and what followed you sent away.")
                     } else {
                         format!("All {dread} of your dread gone.")
                     },
@@ -1738,11 +1741,23 @@ impl World {
                 let p = self.player_mut();
                 let pool = p.stamina_max();
                 p.stamina = (p.stamina + pool * row.stamina as i32 / 100).min(pool);
-                p.dread = (p.dread - row.dread).max(0);
+                // What followed to camp stands by the bed all night.
+                let watched = self.whisperer().is_some();
+                let p = self.player_mut();
+                if !watched {
+                    p.dread = (p.dread - row.dread).max(0);
+                }
                 say(
                     events,
                     format!("You sleep: {}. The sun comes up.", row.id.name()),
                 );
+                if watched {
+                    say(
+                        events,
+                        "It stood at the edge of the firelight all night. You wake no lighter."
+                            .into(),
+                    );
+                }
                 if row.theft > 0 && self.play_rng.range(1, 6) as u32 <= row.theft {
                     self.pilfer(events);
                 }
@@ -1873,6 +1888,7 @@ impl World {
                     events,
                     "Smoke, salt and a word you do not catch. The weight goes off you.".into(),
                 );
+                self.lay_whisperer(events);
                 events.push(Event::Paid);
             }
         }

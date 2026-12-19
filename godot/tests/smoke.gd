@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -76,6 +76,9 @@ func _ready() -> void:
 		return
 	if scenario == "dread":
 		await _run_dread()
+		return
+	if scenario == "haunt":
+		await _run_haunt()
 		return
 	if scenario == "save":
 		await _run_save()
@@ -690,6 +693,73 @@ func _run_roster() -> void:
 		return _fail("the maze holds most of the tier 1 and 2 roster")
 	get_tree().quit(0)
 
+
+func _run_haunt() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	if game.whisperer_line("") != "none zone %s " % _zone():
+		return _fail("nothing follows a looter who has taken nothing")
+	# A piece that is wanted back: carried off, it brings its owner.
+	game.whisperer_line("piece")
+	await _key(KEY_COMMA)
+	var line: String = game.whisperer_line("")
+	print("followed: ", line)
+	if line.begins_with("none"):
+		return _fail("a wanted piece carried off brings a whisperer")
+	if not line.contains("seen true"):
+		return _fail("the whisperer can be seen")
+	if game.has_light() and line.contains(" away 1 "):
+		return _fail("with a light burning it keeps to the edge of it")
+	await _shot("140_whisperer")
+	# It follows out of the district, and tells of the next one.
+	var first := _zone()
+	for what in ["mold", "bone_walker", "rat_pack", "shambler", "ghoul", "grave_beetle"]:
+		game.dread_line(0)
+		if game.stand_by_haunt(what).x < 0:
+			continue
+		if _zone() != first and _zone() != "0":
+			break
+	print("district ", first, " to ", _zone(), " | ", game.state_line())
+	if _zone() == first:
+		return _fail("the maze has more than one district to walk into")
+	await _key(KEY_KP_5)
+	line = game.whisperer_line("")
+	if line.begins_with("none"):
+		return _fail("it follows the piece out of the district")
+	var told := false
+	for i in 80:
+		game.dread_line(0)
+		if game.whisperer_line("speak").ends_with(" true"):
+			told = true
+			break
+	if not told:
+		return _fail("sooner or later it says something true of the place")
+	if not game.log_markup().contains("[color=#8fd6c4]"):
+		return _fail("what it says is in the whisper colour")
+	print("log: ", game.log_markup())
+	await _shot("141_whisper_in_the_log")
+	# Laid back where it was given, the piece takes its owner with it.
+	if game.state_line().contains("playing true"):
+		line = game.whisperer_line("back")
+		print("laid back: ", line)
+		if not line.begins_with("none"):
+			return _fail("it goes when the piece is laid back in its tomb")
+		await _shot("142_laid_back")
+	get_tree().quit(0)
+
+func _zone() -> String:
+	# The district the looter stands in, from the whisperer's line.
+	var line: String = game.whisperer_line("")
+	var words := line.split(" ")
+	return words[words.find("zone") + 1]
 
 func _run_dread() -> void:
 	await _key(KEY_ENTER)

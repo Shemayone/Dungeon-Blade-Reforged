@@ -12,6 +12,44 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize)]
 struct Names {
     terms: BTreeMap<String, String>,
+    #[serde(default)]
+    dead_given: Vec<String>,
+    #[serde(default)]
+    dead_epithets: Vec<String>,
+}
+
+/// What a whisperer's hint is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum WhisperFact {
+    Trap,
+    Cache,
+    SecretDoor,
+    NextRoom,
+    WayOut,
+    Restless,
+}
+
+/// One thing a whisperer may say about the place, with slots to fill.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Hint {
+    pub fact: WhisperFact,
+    pub text: String,
+}
+
+/// Everything whisperers say, from `data/text/whispers.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Whispers {
+    pub attach: Vec<String>,
+    pub hints: Vec<Hint>,
+    pub owner: Vec<String>,
+    pub past_death: Vec<String>,
+    pub stolen: Vec<String>,
+    pub murmur: Vec<String>,
+    pub high_dread: Vec<String>,
+    pub leave: Vec<String>,
+    pub follows_to_camp: Vec<String>,
+    pub false_sounds: Vec<String>,
 }
 
 /// One of the camp's people: where they are found and what they say.
@@ -80,6 +118,10 @@ pub struct Text {
     /// What the diggers say about the state of a mound, with `{mound}`
     /// and `{state}` to fill.
     pub mound_rumours: Vec<String>,
+    pub whispers: Whispers,
+    /// Given names and epithets of the buried.
+    pub dead_given: Vec<String>,
+    pub dead_epithets: Vec<String>,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -119,8 +161,27 @@ fn load() -> Result<Text, String> {
     let rumours: Rumours = ron::from_str(include_str!("../../../data/text/rumours.ron"))
         .map_err(|e| spot("rumours.ron", e))?;
 
+    let mut whispers: Whispers = ron::from_str(include_str!("../../../data/text/whispers.ron"))
+        .map_err(|e| spot("whispers.ron", e))?;
+
     let terms = names.terms;
     let fix = |s: &mut String| *s = fill_with(&terms, s);
+    for lines in [
+        &mut whispers.attach,
+        &mut whispers.owner,
+        &mut whispers.past_death,
+        &mut whispers.stolen,
+        &mut whispers.murmur,
+        &mut whispers.high_dread,
+        &mut whispers.leave,
+        &mut whispers.follows_to_camp,
+        &mut whispers.false_sounds,
+    ] {
+        lines.iter_mut().for_each(fix);
+    }
+    for hint in &mut whispers.hints {
+        fix(&mut hint.text);
+    }
     camp.arrival.iter_mut().for_each(fix);
     camp.epitaphs.iter_mut().for_each(fix);
     for lines in [
@@ -156,6 +217,9 @@ fn load() -> Result<Text, String> {
         terms,
         camp,
         mound_rumours,
+        whispers,
+        dead_given: names.dead_given,
+        dead_epithets: names.dead_epithets,
     })
 }
 

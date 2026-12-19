@@ -213,6 +213,19 @@ Milestone 10, second part: dread, spirits and the dead that guard something.
 
 ![The mask is off, and the dead want it back](docs/m10-mask-taken.png)
 
+Milestone 10, third part: whisperers.
+
+- A whisperer (`haunt.rs`) is a ghost that cannot be fought. It is not a creature on the map but a thing the world keeps: it has a name of its own, stands on the nearest tile in view that the light does not reach, and comes to the looter's shoulder when there is no light at all. One follows at a time.
+- It comes on a wandering result (86 to 95 on the table), or with a piece of note that is wanted back. Every storied piece remembers the tomb it was laid in; the first time one is carried off, one in three turns out to be wanted, and its owner comes with it.
+- About every 100 turns it speaks (70 when the looter is shaken, 40 when haunted), by a d6: a true thing about what lies within 24 tiles (an armed trap not yet found, something waiting out of sight, grave goods, a hidden door, the way up, whether a tomb is restless), a second true thing or a lie when the looter is haunted, a lie that points the wrong way, its own name or its piece, a looter of this save who died here before, or nothing. What it says is written in a colour of its own in the log, from `data/text/whispers.ron`.
+- After a hint, the better of Lore and Empathy is rolled at Standard. A success says whether it spoke true; a failure leaves the looter to guess.
+- Being followed costs a point of dread every 150 turns, and the dark costs two points where it cost one.
+- One that came wandering stops at the door of the next district. One that came with a piece follows anywhere until the piece is laid back within a step of its tomb, which also takes 2 dread off, or is left behind. At camp the fires send it away and the piece is the looter's to sell; one in six follows there instead, stands by the bed so that a night's sleep takes no dread off, and goes out again with the looter unless the witch's cleansing lays it.
+- The whispers of the shaken and the false sounds of the haunted now come from the same text file.
+- Saves are version 10.
+
+![A pale shape at the end of the passage, and what it said](docs/m10-whisperer.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -244,7 +257,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. `--scenario=dread` lets the looter's nerve break, then looks up a stone warden, a wight, a mourning shade and the masked dead, and takes the mask. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. `--scenario=camp` is the whole loop: buy a pickaxe, take the trail, bring a sword home, sell it, spend an evening at the alehouse; `--scenario=continue` after it wakes the same thief there the next morning. `--scenario=field` plays on the generated field: out by the trail, down a plundered barrow, up again to a sealed and a buried one. `--scenario=maze` sets a barbarian down by a crypt's stair, goes down into the maze and walks through one district into the next. `--scenario=roster` goes down the same way and looks up mold, a niche lurker, the bog-dead, a spider, ghouls and beetles. `--scenario=dread` lets the looter's nerve break, then looks up a stone warden, a wight, a mourning shade and the masked dead, and takes the mask. `--scenario=haunt` carries off a torc that is wanted back, is followed by its owner into another district, hears something true there and lays the torc back. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 

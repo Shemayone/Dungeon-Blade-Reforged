@@ -538,6 +538,10 @@ impl World {
         }
         // What is laid by a wight's tomb is the wight's.
         self.claim_goods(pos, &laid);
+        // And a piece of note may be wanted back where it was laid.
+        for item in laid {
+            self.note_origin(item, pos);
+        }
     }
 
     /// Marks a structure as a burial still to be rolled.

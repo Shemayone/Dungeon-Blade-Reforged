@@ -189,6 +189,7 @@ impl World {
             events.push(Event::Message("Your head has cleared.".into()));
         }
         self.refresh_sight();
+        self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
         events
     }

@@ -852,7 +852,7 @@ impl Item {
 
     /// Name as shown to the player, e.g. "rusted bronze sword", "gold
     /// chalice", "silver pieces (40)".
-    fn plain_name(&self) -> String {
+    pub(crate) fn plain_name(&self) -> String {
         let kind = self.kind;
         let counted = |name: String| {
             if self.count > 1 || kind.bundle() > 1 {
