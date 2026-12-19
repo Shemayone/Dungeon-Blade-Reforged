@@ -179,6 +179,39 @@ scorch, cracks.
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
 
+## Petr's barrow chambers: `chambers/`
+
+Cut from Petr's own barrow tilesets (`burrowset1.png`,
+`burrowsetZAVERYPILIRE.png` and its floorless version), whose originals
+are kept untouched in `tools/art/petr_source/`; `tools/art/petr_barrows.py`
+cuts them. The black backdrop is made transparent; the black outlines stay.
+
+These are drawn at **64 px per grid cell**: cell `(c, r)` of a chamber is
+the 64x64 square at `(c*64, r*64)`. Draw them at half size so one cell
+covers one 32px tile, like the mound pieces. Each chamber image comes with
+a `.txt` floor plan, one character per cell, top row first:
+
+- `.` floor: the player can stand here
+- `#` wall: solid stone
+- space: outside the chamber (leave the tile as it is)
+
+Place the chamber with its top-left at the plan's top-left tile; the
+open ends of the plan (the `.` on the border) are the doorways.
+
+| File | Size in cells | What it is |
+| --- | --- | --- |
+| `chambers/octagon.png` | 9x9 | octagonal burial chamber with an earth floor, lintel door at the bottom, passage cut to the top |
+| `chambers/octagon_open.png` | 9x9 | the same walls with no floor, to lay over a district's floor tiles |
+| `chambers/octagon_passage.png` | 9x9 | octagonal chamber with floored passages leaving top and bottom |
+| `chambers/hall.png` | 9x5 | long rectangular hall with carved back wall and a dark front ledge |
+| `chambers/hall_open.png` | 9x5 | the same hall with no floor |
+| `chambers/wall_ends.png` | 12 frames, 64x64 | single wall-end squares for capping passage walls, in the source sheet's reading order (its 4x3 block, row by row) |
+| `chambers/upright_stones.png` | 3 frames, 64x192 | free-standing upright stones (3 cells tall), to stand as pillars in a chamber or field |
+| `chambers/facing_stones.png` | 128x64 (2 cells) | a run of facing stones for a wall top |
+
+The sheets hold no coffin art; coffins and sarcophagi stay those in
+`structures/`.
+
 ## Interface: `ui/`
 
 `ui/slots.png`: equipment slot frames in the `EquipSlot` order with every
