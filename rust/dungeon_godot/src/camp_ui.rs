@@ -216,7 +216,7 @@ impl IControl for CampUi {
         text(
             &mut c,
             Vector2::new(PAD, SIZE.y - 18.0),
-            if self.talk && self.title == "Rites" {
+            if self.talk && (self.title == "Rites" || self.title == "Gathering and making") {
                 "Up and Down choose   Enter or click: begin it   Esc: leave it"
             } else if self.talk {
                 "Up and Down choose   Enter or click: say it   Esc: say nothing yet"

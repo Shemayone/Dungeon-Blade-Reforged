@@ -224,7 +224,7 @@ impl World {
             if pos.level != here.level {
                 continue;
             }
-            let Some(radius) = self.item(item).kind.light_radius() else {
+            let Some(radius) = self.flame_radius(item) else {
                 continue;
             };
             let reach = radius + DIM_RING;

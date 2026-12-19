@@ -232,6 +232,8 @@ pub struct Character {
     /// sees it.
     #[serde(default)]
     sun_shy: bool,
+    /// A flask of spirits is still at work.
+    tipsy: bool,
 }
 
 impl Default for Character {
@@ -241,6 +243,7 @@ impl Default for Character {
             skills: [SKILL_START; 18],
             fear: 0,
             sun_shy: false,
+            tipsy: false,
         }
     }
 }
@@ -266,6 +269,14 @@ impl Character {
 
     pub(crate) fn set_sun_shy(&mut self, shy: bool) {
         self.sun_shy = shy;
+    }
+
+    pub fn tipsy(&self) -> bool {
+        self.tipsy
+    }
+
+    pub(crate) fn set_tipsy(&mut self, tipsy: bool) {
+        self.tipsy = tipsy;
     }
 
     pub(crate) fn set_fear(&mut self, fear: u8) {

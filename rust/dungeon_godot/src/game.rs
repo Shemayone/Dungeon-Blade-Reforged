@@ -62,6 +62,8 @@ pub struct Game {
     ordering: bool,
     /// The list on screen is the rites the looter knows.
     riting: bool,
+    /// The list is what can be gathered, used and made.
+    crafting: bool,
     /// The ground as it was last drawn, by level and place in the grid
     /// of chunks, each with a hash of what its tiles looked like.
     chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
@@ -133,7 +135,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
-O: orders to hired hands.   Z: rites and scrolls.   C: character sheet.
+O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make.   C: character sheet.
 
 THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
@@ -173,6 +175,7 @@ impl INode2D for Game {
             chalking: None,
             ordering: false,
             riting: false,
+            crafting: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
             in_menu: true,
@@ -968,6 +971,48 @@ impl Game {
         }
         self.close_camp();
         found
+    }
+
+    /// Chooses the row of the making screen that holds `label`, as B
+    /// and Enter on it would. For the test scripts.
+    #[func]
+    fn do_make(&mut self, label: GString) -> bool {
+        self.open_making();
+        if !self.crafting {
+            return false;
+        }
+        let label = label.to_string();
+        let found = self.camp.as_mut().is_some_and(|c| {
+            let mut ui = c.bind_mut();
+            ui.choose_containing(&label)
+        });
+        if found {
+            self.camp_deal_now();
+        }
+        self.close_camp();
+        found
+    }
+
+    /// What the looter carries of ingredients and brews, the batch in
+    /// hand and whether the drink is on them. For the test scripts.
+    #[func]
+    fn making_line(&self) -> GString {
+        GString::from(self.world.making_line().as_str())
+    }
+
+    /// Puts `count` of an item, by its name ("bog herbs"), in the
+    /// looter's pack or at their feet. For the test scripts.
+    #[func]
+    fn hand_item(&mut self, name: GString, count: i32) -> bool {
+        let name = name.to_string();
+        let Some(kind) = dungeon_core::ItemKind::ALL
+            .iter()
+            .copied()
+            .find(|k| k.name() == name)
+        else {
+            return false;
+        };
+        (0..count).all(|_| self.world.give(kind))
     }
 
     /// Whether the looter still lives. For the test scripts.
@@ -1928,7 +1973,10 @@ impl Game {
             Ok(Action::Order(_, dungeon_core::Order::Carry)
                 | Action::Rite(..)
                 | Action::Study(_)
-                | Action::AskScout)
+                | Action::AskScout
+                | Action::Gather(_)
+                | Action::Make(_)
+                | Action::UseItem(_))
         ) {
             self.close_camp();
         }
@@ -2756,7 +2804,12 @@ impl Game {
                         st.work_total
                     )
                 }
-                None => "   RESTING (any key stops)".to_string(),
+                None => match self.world.batch_progress() {
+                    Some((name, done, total)) if task.job == dungeon_core::Job::Make => {
+                        format!("   MAKING: {name}, {done} of {total} turns (any key stops)")
+                    }
+                    _ => "   RESTING (any key stops)".to_string(),
+                },
             };
         }
         if self.world.panicking() > 0 {
@@ -3248,6 +3301,7 @@ impl Game {
             Key::M if !echo => self.open_map(),
             Key::O if !echo => self.open_orders(),
             Key::Z if !echo => self.open_rites(),
+            Key::B if !echo => self.open_making(),
             Key::K if !echo => {
                 if self
                     .world
@@ -3512,6 +3566,10 @@ impl Game {
             self.refresh_rites();
             return;
         }
+        if self.crafting {
+            self.refresh_making();
+            return;
+        }
         let view = self
             .world
             .parley()
@@ -3594,6 +3652,57 @@ impl Game {
         }
     }
 
+    /// B: what can be gathered here, used from the pack, and made.
+    fn open_making(&mut self) {
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.crafting = true;
+        self.refresh_making();
+    }
+
+    fn refresh_making(&mut self) {
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .making_rows()
+            .into_iter()
+            .map(|r| camp_ui::Row {
+                label: r.label,
+                price: r.price,
+                note: r.note,
+                live: r.live,
+                pays: false,
+                act: r.act,
+            })
+            .collect();
+        if rows.is_empty() || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let means = if self.world.at_camp() {
+            "At camp a batch takes the evening. Failure wastes what went in.".to_string()
+        } else {
+            "Out here brews and poisons want a flame beside them. Failure wastes what went in."
+                .to_string()
+        };
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut().show(
+                None,
+                "Gathering and making".to_string(),
+                means,
+                String::new(),
+                rows,
+            );
+        }
+    }
+
     /// O: what can be told to the hired hands in earshot.
     fn open_orders(&mut self) {
         if self.world.order_rows().is_empty() {
@@ -3667,6 +3776,7 @@ impl Game {
     fn close_camp(&mut self) {
         self.ordering = false;
         self.riting = false;
+        self.crafting = false;
         if let Some(camp) = &mut self.camp {
             if camp.is_visible() {
                 camp.set_visible(false);
