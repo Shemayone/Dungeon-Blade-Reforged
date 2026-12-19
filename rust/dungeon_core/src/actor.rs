@@ -188,6 +188,10 @@ pub struct Actor {
     pub masked: bool,
     /// Clock time at which it is gone of itself (a swarm).
     pub expires: Option<u64>,
+    /// Hits over those of its kind (a bone heap that has fed).
+    pub extra_hits: u32,
+    /// The thread is cut (the blood-bound): alive, and its own again.
+    pub freed: bool,
 }
 
 impl Actor {
@@ -218,6 +222,8 @@ impl Actor {
             met: false,
             masked: kind == ActorKind::MaskedDead,
             expires: None,
+            extra_hits: 0,
+            freed: false,
             next_time: now,
             alive: true,
         }
@@ -238,7 +244,11 @@ impl Actor {
         } else {
             0
         };
-        (self.character.stamina_pool() - self.health.pool_lost - self.health.drained - spores)
+        (self.character.stamina_pool()
+            - self.health.pool_lost
+            - self.health.drained
+            - 2 * self.health.chilled as i32
+            - spores)
             .max(2)
     }
 

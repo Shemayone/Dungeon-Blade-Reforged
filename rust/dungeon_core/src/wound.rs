@@ -145,6 +145,9 @@ pub struct Health {
     pub spore_lung: bool,
     /// Stamina pool a wight has drained, until a night at camp.
     pub drained: i32,
+    /// Endurance a wraith's chill has taken, until a night at camp. Each
+    /// point is two off the stamina pool and one off the wound threshold.
+    pub chilled: u8,
 }
 
 impl Health {

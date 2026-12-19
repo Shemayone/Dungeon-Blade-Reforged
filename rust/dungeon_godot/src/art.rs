@@ -241,7 +241,9 @@ impl Art {
             };
             if let Some(frame) = frame {
                 if self.blit_sheet(c, &format!("tiles/{set}"), frame, at, false) {
-                    if tile == Tile::Pillar {
+                    if tile == Tile::Pillar
+                        && !self.blit_sheet(c, "structures/pillar", 0, at, false)
+                    {
                         crate::paint::pillar(c, at);
                     }
                     return true;
@@ -278,7 +280,7 @@ impl Art {
             Tile::EarthFloor => self.blit_sheet(c, "tiles/special", 6, at, false),
             Tile::Pillar => {
                 let done = self.blit(c, "spr_wall_tileset", 0, dest);
-                if done {
+                if done && !self.blit_sheet(c, "structures/pillar", 0, at, false) {
                     crate::paint::pillar(c, at);
                 }
                 done
@@ -392,7 +394,10 @@ impl Art {
                     StructureKind::SecretDoor => {
                         return self.blit(c, "spr_door", highlight as u32, Self::cell_rect(at));
                     }
-                    StructureKind::Throne | StructureKind::Flagstone => return false,
+                    StructureKind::Throne => staged("structures/throne", 0),
+                    StructureKind::Flagstone => staged("structures/flagstone", opened as u32),
+                    // Drawn by hand: a post under a cracked lintel.
+                    StructureKind::CeilingProp => return false,
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.

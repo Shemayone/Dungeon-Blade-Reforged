@@ -90,6 +90,8 @@ pub enum Interaction {
     Travel,
     /// Hold a flame to grave mold until it is gone.
     BurnMold,
+    /// Ask one cut loose from the thread what they remember.
+    Question,
     /// Lift the mask from the face of the masked dead.
     TakeMask,
 }
@@ -128,6 +130,7 @@ impl Interaction {
             Self::Travel => "Take the trail at",
             Self::BurnMold => "Burn the mold off",
             Self::TakeMask => "Take the mask from",
+            Self::Question => "Question",
         }
     }
 }
@@ -261,6 +264,8 @@ pub struct World {
     pub(crate) cult_standing: i32,
     /// Hired help: who is out, who is on the roll, what is owed.
     pub(crate) hire: crate::hire::Hire,
+    /// Wraiths gone into the stone, and the clock time each comes back.
+    pub(crate) withdrawn: Vec<(ActorId, u64)>,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -374,6 +379,7 @@ impl World {
             talking: None,
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
+            withdrawn: Vec::new(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1140,6 +1146,9 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
+            if near && self.actor(a).freed && self.actor(a).alive {
+                out.push((target, Interaction::Question));
+            }
             if near && self.actor(a).masked && self.actor(a).alive {
                 out.push((target, Interaction::TakeMask));
             }

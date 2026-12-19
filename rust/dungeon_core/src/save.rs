@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 14;
+pub const VERSION: u32 = 15;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -49,6 +49,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_restock,
     before_the_bands,
     before_the_hired,
+    before_the_deep,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -139,6 +140,15 @@ fn before_the_bands(_: &[u8]) -> Result<Vec<u8>, String> {
 /// brought forward.
 fn before_the_hired(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before anyone would hire on, and cannot be continued".to_string())
+}
+
+/// Version 14 had shamblers standing in for the wraith, the bone heap
+/// and the blood-bound. Its worlds are not brought forward.
+fn before_the_deep(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before the deep dead had their own shapes, and cannot be continued"
+            .to_string(),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

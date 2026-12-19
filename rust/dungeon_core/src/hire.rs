@@ -311,7 +311,7 @@ impl World {
             .collect()
     }
 
-    fn hand_pos(&self, h: usize) -> Option<GridPos> {
+    pub(crate) fn hand_pos(&self, h: usize) -> Option<GridPos> {
         self.hire.hands[h].actor.map(|a| self.actor(a).pos)
     }
 
@@ -1352,7 +1352,7 @@ impl World {
         Some(cost::STEP)
     }
 
-    fn creature_strikes_hand(&mut self, id: ActorId, h: usize, events: &mut Vec<Event>) {
+    pub(crate) fn creature_strikes_hand(&mut self, id: ActorId, h: usize, events: &mut Vec<Event>) {
         let Some(target) = self.hire.hands[h].actor else {
             return;
         };

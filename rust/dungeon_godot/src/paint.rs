@@ -147,6 +147,30 @@ pub fn pillar(c: &mut Gd<CanvasItem>, at: Vector2) {
     }
 }
 
+/// A timber post wedged under a cracked lintel. It leans as the work
+/// on it goes on.
+pub fn ceiling_prop(c: &mut Gd<CanvasItem>, at: Vector2, worked: f32) {
+    let s = TILE;
+    let lean = worked * 0.12;
+    // The lintel it holds, and the crack in it.
+    c.draw_rect(part(at, s, 0.06, 0.02, 0.88, 0.14), rgb(120, 116, 128));
+    c.draw_rect(part(at, s, 0.06, 0.14, 0.88, 0.03), rgb(70, 66, 78));
+    c.draw_rect(part(at, s, 0.46, 0.02, 0.04, 0.14), rgb(28, 26, 32));
+    // The post, in three lengths so that it can lean.
+    for (n, y) in [0.17, 0.4, 0.63].into_iter().enumerate() {
+        let x = 0.4 + lean * n as f32;
+        c.draw_rect(part(at, s, x, y, 0.2, 0.24), rgb(74, 52, 34));
+        c.draw_rect(part(at, s, x, y, 0.06, 0.24), rgb(104, 76, 50));
+        c.draw_rect(part(at, s, x + 0.15, y, 0.05, 0.24), rgb(48, 34, 24));
+    }
+    // Wedges at the foot.
+    c.draw_rect(
+        part(at, s, 0.3 + lean * 2.0, 0.84, 0.4, 0.08),
+        rgb(58, 42, 28),
+    );
+    c.draw_rect(part(at, s, 0.26, 0.9, 0.5, 0.05), rgb(40, 38, 46));
+}
+
 /// A high seat of stone with a worn step.
 pub fn throne(c: &mut Gd<CanvasItem>, at: Vector2) {
     let s = TILE;
@@ -184,6 +208,7 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     let open = st.state == OpenState::Open;
     match st.kind {
         StructureKind::Throne => throne(c, at),
+        StructureKind::CeilingProp => ceiling_prop(c, at, st.progress().unwrap_or(0.0)),
         StructureKind::Flagstone => flagstone(c, at, open),
         StructureKind::SecretDoor => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(52, 50, 58));

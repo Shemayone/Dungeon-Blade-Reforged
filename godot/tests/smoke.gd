@@ -56,7 +56,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -89,6 +89,8 @@ func _ready() -> void:
 	if scenario == "bands":
 		await _run_bands()
 		return
+	if scenario == "deep":
+		await _run_deep()
 	if scenario == "hired":
 		await _run_hired()
 		return
@@ -1151,4 +1153,70 @@ func _run_hired() -> void:
 	if not line.begins_with("hands 1 out 0") or not _hand(line, 1).contains("Roll") or _band_number(_hand(line, 1), "trips") != 1:
 		return _fail("the torchbearer comes home, is paid off and has one expedition behind them")
 	await _shot("184_home_with_the_hand")
+	get_tree().quit(0)
+
+
+func _run_deep() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("the field has a way down to the maze")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	if not game.state_line().contains(" at 2,"):
+		return _fail("the stair leads down to the maze")
+	game.dread_line(0)
+	# A ceiling prop: knocked out, the roof comes down on the far side.
+	var prop: Vector2i = game.stand_prop()
+	if prop.x < 0:
+		return _fail("there is room for a ceiling prop by the looter")
+	await _key(KEY_KP_5)
+	await _shot("190_ceiling_prop")
+	if not game.do_in_reach("Knock out"):
+		return _fail("a ceiling prop can be knocked out with a pickaxe")
+	# The work runs by itself.
+	for i in 4:
+		await get_tree().process_frame
+	await _snap("191_prop_half_out")
+	await _shot("192_roof_down")
+	if game.do_in_reach("Knock out"):
+		return _fail("the prop is gone once the roof is down")
+	# The blood-bound: an aimed edge cuts the thread, and the thrall talks.
+	game.dread_line(0)
+	if game.raise_haunt("blood_bound").x < 0:
+		return _fail("there is room for a thrall by the looter")
+	await _key(KEY_KP_5)
+	await _shot("193_blood_bound")
+	var line: String = game.deep_line("blood_bound", false)
+	for i in 40:
+		if line.contains("freed") or not game.state_line().contains("playing true"):
+			break
+		if not game.do_in_reach("Aim"):
+			await _key(KEY_KP_5)
+		await get_tree().process_frame
+		line = game.deep_line("blood_bound", false)
+	print("thrall: ", line, " | ", game.state_line())
+	if game.state_line().contains("playing true"):
+		if not line.contains("freed"):
+			return _fail("an aimed edge cuts the thread of the blood-bound")
+		await _shot("194_thread_cut")
+		if not game.do_in_reach("Question"):
+			return _fail("a thrall cut loose can be questioned")
+		await _shot("195_questioned")
+		if not game.deep_line("blood_bound", false).ends_with("none"):
+			return _fail("the questioned thrall goes for the daylight")
+	# The wraith and the bone heap, to look at.
+	for what in ["wraith", "bone_heap"]:
+		if not game.state_line().contains("playing true"):
+			break
+		game.dread_line(0)
+		if game.raise_haunt(what).x < 0:
+			return _fail("there is room for a " + what)
+		await _keys(KEY_KP_5, 2)
+		await _shot("196_" + what)
+		print(what, ": ", game.deep_line(what, false), " | ", game.state_line())
+		if not game.deep_line(what, true).ends_with("none"):
+			return _fail("the " + what + " can be taken off the field")
 	get_tree().quit(0)

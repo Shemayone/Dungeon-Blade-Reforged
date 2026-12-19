@@ -36,6 +36,8 @@ pub enum Job {
     DigOut,
     /// Sit and get the breath back.
     Rest,
+    /// Knock out the post that holds a bad roof up.
+    BreakProp,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -58,6 +60,7 @@ impl Job {
             Self::ClearRubble => "Clear",
             Self::DigOut => "Dig out",
             Self::Rest => "Rest",
+            Self::BreakProp => "Knock out",
         }
     }
 
@@ -72,6 +75,7 @@ impl Job {
             Self::ClearRubble => "clearing rubble",
             Self::DigOut => "digging",
             Self::Rest => "resting",
+            Self::BreakProp => "knocking out the prop",
         }
     }
 
@@ -94,6 +98,7 @@ impl Job {
             Self::ClearRubble => row(240, Skill::Toil, Difficulty::Hard, 16),
             Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
             Self::Rest => row(0, Skill::Stamina, Difficulty::Easy, 0),
+            Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
         }
     }
 }
@@ -107,6 +112,7 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::BrickedWall => &[Job::BreakWall],
         StructureKind::Rubble => &[Job::ClearRubble],
         StructureKind::BuriedEntrance => &[Job::DigOut],
+        StructureKind::CeilingProp => &[Job::BreakProp],
         _ => &[],
     }
 }
@@ -173,7 +179,7 @@ struct Kit {
 }
 
 /// How loud each tool is at work.
-mod din {
+pub(crate) mod din {
     pub const SHOVEL: i32 = 3;
     pub const CROWBAR: i32 = 5;
     pub const GATE: i32 = 8;
@@ -305,6 +311,12 @@ impl World {
                 .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
             Job::Rest => Ok(bare(0)),
+            Job::BreakProp => pickaxe()
+                .or_else(|| with(ItemKind::Crowbar, 0, din::CROWBAR, Sound::CrowbarPry))
+                .or_else(improvised)
+                .ok_or_else(|| {
+                    "You would need a pickaxe, a crowbar or a mace to shift that post.".to_string()
+                }),
         }
     }
 
@@ -429,7 +441,7 @@ impl World {
         if self.player().stamina <= 0 {
             return fail("You are too spent to begin. Rest first.".into());
         }
-        if let Some(near) = self.hunter_in_view() {
+        if let Some(near) = self.hunter_in_view().filter(|_| job != Job::BreakProp) {
             return fail(format!(
                 "Not with the {} coming for you.",
                 self.actor_name(near)
@@ -658,8 +670,13 @@ impl World {
             Event::Heard(_) => Some("You stop to listen."),
             _ => None,
         });
+        // Nobody knocks a prop out for the quiet of it: that work goes
+        // on until the blows land.
+        let desperate = self.task.is_some_and(|t| t.job == Job::BreakProp);
+        let why = why.filter(|w| !desperate || *w == "You are attacked.");
         let why = why.or_else(|| {
             self.hunter_in_view()
+                .filter(|_| !desperate)
                 .map(|_| "Something is coming for you.")
         });
         let why = why.or_else(|| {
@@ -676,6 +693,9 @@ impl World {
     }
 
     pub(crate) fn finish_job(&mut self, id: StructureId, job: Job, events: &mut Vec<Event>) {
+        if job == Job::BreakProp {
+            return self.bring_down(id, events);
+        }
         let at = self.structure(id).pos;
         self.structures[id.0 as usize].state = OpenState::Open;
         let (sound, loudness, text) = match job {
@@ -714,7 +734,7 @@ impl World {
                 din::SHOVEL,
                 "Your shovel rings on stone: the lintel. The way in is open.",
             ),
-            Job::Rest => return,
+            Job::Rest | Job::BreakProp => return,
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
