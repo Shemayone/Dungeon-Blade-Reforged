@@ -75,7 +75,12 @@ impl World {
     /// The chance in percent of a wandering result on a level right now.
     pub fn wandering_chance(&self, level: usize) -> u32 {
         let tier = level.max(1) as u32;
-        (BASE_CHANCE + (tier - 1) + self.alarm_x100[level] / 200).min(CHANCE_CEILING)
+        // A district sets its own base; elsewhere it is the common one.
+        let base = self
+            .theme_rules_at(self.player().pos)
+            .filter(|_| self.player().pos.level == level)
+            .map_or(BASE_CHANCE, |r| r.wander_base);
+        (base + (tier - 1) + self.alarm_x100[level] / 200).min(CHANCE_CEILING)
     }
 
     /// The turn hooks for noise: alarm rises with loud turns and falls
@@ -115,6 +120,11 @@ impl World {
             return;
         }
         self.under_turns += turns;
+        self.gutter_turns += turns;
+        while self.gutter_turns >= 10 {
+            self.gutter_turns -= 10;
+            self.gutter(events);
+        }
         while self.under_turns >= CHECK_EVERY {
             self.under_turns -= CHECK_EVERY;
             self.wandering_check(events);
@@ -257,7 +267,7 @@ impl World {
         if success {
             events.push(Event::Message("You hold your nerve.".into()));
         } else {
-            let rise = if fumble { 2 } else { 1 };
+            let rise = self.dread_rise(if fumble { 2 } else { 1 });
             let player = self.player_mut();
             player.dread += rise;
             events.push(Event::Message(format!(

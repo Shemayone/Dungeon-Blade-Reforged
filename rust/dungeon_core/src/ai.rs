@@ -329,7 +329,11 @@ impl World {
         if loudness <= 0 {
             return;
         }
-        let maps = self.noise_maps(at, loudness);
+        // Some places carry sound further than others.
+        let carried = self
+            .theme_rules_at(at)
+            .map_or(loudness, |r| (loudness * r.noise_carry as i32 + 50) / 100);
+        let maps = self.noise_maps(at, carried);
         if !own && !(at.level == player.level && self.is_visible(at)) {
             let left = Self::loudness_at(&maps, player);
             // One line for a run of the same sound, not one a step.

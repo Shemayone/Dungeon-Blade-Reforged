@@ -738,7 +738,8 @@ impl World {
                     events,
                     "The word on the seal goes out like a coal, and something a long way down takes notice.",
                 );
-                self.player_mut().dread += 2;
+                let rise = self.dread_rise(2);
+                self.player_mut().dread += rise;
                 // The answer: whatever sleeps on this level does not
                 // sleep now.
                 let sleepers: Vec<ActorId> = self
@@ -825,11 +826,11 @@ impl World {
                                 .into(),
                         ));
                     } else {
-                        self.player_mut().dread += 4;
-                        events.push(Event::Message(
-                            "Every shadow has something in it. It is the air, and knowing that does not help. Your dread rises by 4."
-                                .into(),
-                        ));
+                        let rise = self.dread_rise(4);
+                        self.player_mut().dread += rise;
+                        events.push(Event::Message(format!(
+                            "Every shadow has something in it. It is the air, and knowing that does not help. Your dread rises by {rise}."
+                        )));
                     }
                 }
             }

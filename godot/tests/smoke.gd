@@ -520,5 +520,21 @@ func _run_maze() -> void:
 		steps = await _walk_to(there, 220)
 		print("walked ", steps, " ", game.state_line(), " | ", game.district_line(0))
 		await _shot("114_next_district")
+	# What stands between the districts, and the hole in the moor.
+	var seen := 0
+	for kind in ["door", "bricked_wall", "rubble", "portcullis", "flooded_stretch", "archway"]:
+		var gate: Vector2i = game.stand_by_gate(kind)
+		if gate.x < 0:
+			continue
+		seen += 1
+		await _key(KEY_KP_5)
+		await _shot("115_gate_" + kind)
+	if seen < 2:
+		return _fail("districts are joined by gates of more than one kind")
+	var pit: Vector2i = game.stand_by_gate("pit")
+	if pit.x < 0:
+		return _fail("the moor has fallen in somewhere over the maze")
+	await _key(KEY_KP_5)
+	await _shot("116_pit")
 	print("state ", game.state_line())
 	get_tree().quit(0)

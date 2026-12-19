@@ -62,6 +62,10 @@ pub const CHECKS: &[Check] = &[
         name: "danger rises",
         run: danger_rises,
     },
+    Check {
+        name: "gates are fair",
+        run: gates_are_fair,
+    },
 ];
 
 /// The fewest rooms a maze may have, as a share of what its profile
@@ -177,8 +181,30 @@ pub fn ways_down(world: &World) -> Vec<(i32, i32)> {
     stairs
 }
 
-/// As many ways down as the profile asks, each coming out on a stair,
-/// and three of them in the shallowest districts.
+/// The holes in the moor that come out in the maze: where each lies.
+pub fn pits(world: &World) -> Vec<(i32, i32)> {
+    let Some(maze) = world.levels.get(MAZE) else {
+        return Vec::new();
+    };
+    let foot_at = |x: i32, y: i32| {
+        maze.cell(x, y).is_some_and(|c| {
+            c.structures
+                .iter()
+                .any(|s| world.structure(*s).kind == StructureKind::ShaftFoot)
+        })
+    };
+    world
+        .structures()
+        .filter(|(_, s)| {
+            s.kind == StructureKind::Shaft && s.pos.level == SURFACE && foot_at(s.pos.x, s.pos.y)
+        })
+        .map(|(_, s)| (s.pos.x, s.pos.y))
+        .collect()
+}
+
+/// As many ways down as the profile asks, each stair coming out on a
+/// stair, three of them in the shallowest districts, and one of them a
+/// pit open to the sky.
 pub fn ways_down_in_range(world: &World, profile: &FieldProfile) -> Vec<String> {
     let Some(maze) = maze_of(world, profile) else {
         return Vec::new();
@@ -191,11 +217,20 @@ pub fn ways_down_in_range(world: &World, profile: &FieldProfile) -> Vec<String> 
             wrong.push(format!("the stair at {x},{y} comes down on nothing"));
         }
     }
+    let pits = pits(world);
+    if pits.is_empty() {
+        wrong.push("no pit open to the sky".to_string());
+    }
+    for &(x, y) in &pits {
+        if !level.tile(x, y).is_walkable() {
+            wrong.push(format!("the pit at {x},{y} comes down on nothing"));
+        }
+    }
+    let ways = stairs.len() + pits.len();
     let (least, most) = (maze.entrances.0 as usize, maze.entrances.1 as usize);
-    if stairs.len() < least || stairs.len() > most {
+    if ways < least || ways > most {
         wrong.push(format!(
-            "{} ways down to the maze, wanted {least} to {most}",
-            stairs.len()
+            "{ways} ways down to the maze, wanted {least} to {most}"
         ));
     }
     let shallowest = world.districts().iter().map(|d| d.tier).min().unwrap_or(1);
@@ -509,6 +544,67 @@ pub fn danger_rises(world: &World, profile: &FieldProfile) -> Vec<String> {
     wrong
 }
 
+/// Every way between two districts has its gate, the ways that must be
+/// open take no more than common tools, they reach every district, and
+/// a few of the others are hidden.
+pub fn gates_are_fair(world: &World, profile: &FieldProfile) -> Vec<String> {
+    let Some(maze) = maze_of(world, profile) else {
+        return Vec::new();
+    };
+    let ds = world.districts();
+    let gates = world.gates();
+    let mut wrong = Vec::new();
+    let links: usize = ds.iter().map(|d| d.links.len()).sum::<usize>() / 2;
+    if gates.len() != links {
+        wrong.push(format!("{} gates on {links} ways", gates.len()));
+    }
+    // The districts the fair gates of the tree join, from the first.
+    let mut reached = vec![false; ds.len()];
+    if let Some(first) = ds.iter().position(|d| d.steps == 0) {
+        reached[first] = true;
+    }
+    loop {
+        let mut grew = false;
+        for g in gates.iter().filter(|g| g.tree && g.kind.is_fair()) {
+            let (a, b) = (g.between.0 as usize, g.between.1 as usize);
+            if a < ds.len() && b < ds.len() && reached[a] != reached[b] {
+                reached[a] = true;
+                reached[b] = true;
+                grew = true;
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    for (i, r) in reached.iter().enumerate() {
+        if !r {
+            wrong.push(format!(
+                "district {i} cannot be reached with a pickaxe, a shovel, a crowbar and a rope"
+            ));
+        }
+    }
+    for g in gates.iter().filter(|g| g.tree && !g.kind.is_fair()) {
+        wrong.push(format!(
+            "a way that must be open, between districts {} and {}, has a {}",
+            g.between.0,
+            g.between.1,
+            g.kind.id()
+        ));
+    }
+    let hidden = gates
+        .iter()
+        .filter(|g| g.kind == crate::maze::GateKind::SecretDoor)
+        .count();
+    let most = (links * maze.secret_links.1 as usize).div_ceil(100).max(1);
+    if hidden == 0 || hidden > most {
+        wrong.push(format!(
+            "{hidden} hidden ways among {links}, wanted 1 to {most}"
+        ));
+    }
+    wrong
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -618,7 +714,51 @@ mod tests {
         }
         let wrong = ways_down_in_range(&w, profile());
         assert!(
-            wrong.iter().any(|l| l.starts_with("2 ways down")),
+            wrong.iter().any(|l| l.starts_with("3 ways down")),
+            "{wrong:?}"
+        );
+        // No hole in the moor.
+        let mut w = field();
+        let (x, y) = pits(&w)[0];
+        let foot = w.levels[MAZE].cell(x, y).unwrap().structures[0];
+        w.structures[foot.0 as usize].kind = StructureKind::Statue;
+        let wrong = ways_down_in_range(&w, profile());
+        assert!(
+            wrong.contains(&"no pit open to the sky".to_string()),
+            "{wrong:?}"
+        );
+    }
+
+    #[test]
+    fn an_unfair_gate_on_a_way_that_must_be_open_is_told() {
+        use crate::maze::GateKind;
+        let mut w = field();
+        let n = w.gates.iter().position(|g| g.tree).unwrap();
+        w.gates[n].kind = GateKind::Portcullis;
+        let wrong = gates_are_fair(&w, profile());
+        assert!(
+            wrong.iter().any(|l| l.ends_with("has a portcullis")),
+            "{wrong:?}"
+        );
+        assert!(
+            wrong.iter().any(|l| l.contains("cannot be reached with")),
+            "{wrong:?}"
+        );
+
+        let mut w = field();
+        w.gates.pop();
+        let wrong = gates_are_fair(&w, profile());
+        assert!(wrong.iter().any(|l| l.contains(" gates on ")), "{wrong:?}");
+
+        let mut w = field();
+        for g in w.gates.iter_mut() {
+            if g.kind == GateKind::SecretDoor {
+                g.kind = GateKind::Archway;
+            }
+        }
+        let wrong = gates_are_fair(&w, profile());
+        assert!(
+            wrong.iter().any(|l| l.starts_with("0 hidden ways")),
             "{wrong:?}"
         );
     }

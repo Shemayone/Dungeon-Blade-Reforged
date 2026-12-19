@@ -339,7 +339,10 @@ impl Art {
                     ),
                     StructureKind::Fresco => staged("structures/fresco", 0),
                     StructureKind::Tablet => staged("structures/inscription", 0),
-                    StructureKind::Brazier => staged("structures/brazier", 0),
+                    StructureKind::Brazier => {
+                        let flame = 1 + ((st.pos.x + st.pos.y) & 1) as u32;
+                        staged("structures/brazier", if opened { flame } else { 0 })
+                    }
                     StructureKind::Dressing(Dressing::Bones) => staged(
                         "structures/bones",
                         (st.pos.x + st.pos.y).rem_euclid(3) as u32,
