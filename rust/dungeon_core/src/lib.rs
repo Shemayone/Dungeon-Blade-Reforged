@@ -68,7 +68,7 @@ pub use geom::{Dir8, GridPos};
 pub use light::{DayPhase, Sight};
 pub use loot::{Burial, Find, Rank, TombState};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
-pub use maze::District;
+pub use maze::{District, Gate, GateKind};
 pub use noise::{Distance, Sound};
 pub use rules::{Attribute, Character, Skill};
 pub use task::{Job, JobSpec, Pace, Task};

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::actor::ActorKind;
 use crate::data::pick;
-use crate::entity::StructureKind;
+use crate::entity::{StructureKind, Stuck};
 use crate::field::{
     self, free_beside, hang, open_up, populate, stamp_fits, Chamber, Fill, Opening, Site, CARVED,
 };
@@ -36,6 +36,73 @@ const EDGE: i32 = 3;
 
 /// Ground no district may cut: the rock between them.
 const ROCK: u16 = u16::MAX - 1;
+
+/// What stands in a way between two districts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GateKind {
+    Archway,
+    Door,
+    BrickedWall,
+    Rubble,
+    SecretDoor,
+    FloodedStretch,
+    Portcullis,
+    LockedSeal,
+}
+
+impl GateKind {
+    /// The gates and their shares of a hundred, before a theme's bias.
+    pub const SHARES: [(GateKind, u32); 8] = [
+        (GateKind::Archway, 20),
+        (GateKind::Door, 25),
+        (GateKind::BrickedWall, 15),
+        (GateKind::Rubble, 10),
+        (GateKind::SecretDoor, 10),
+        (GateKind::FloodedStretch, 8),
+        (GateKind::Portcullis, 7),
+        (GateKind::LockedSeal, 5),
+    ];
+
+    /// Its name in the district files.
+    pub fn id(self) -> &'static str {
+        match self {
+            GateKind::Archway => "archway",
+            GateKind::Door => "door",
+            GateKind::BrickedWall => "bricked_wall",
+            GateKind::Rubble => "rubble",
+            GateKind::SecretDoor => "secret_door",
+            GateKind::FloodedStretch => "flooded_stretch",
+            GateKind::Portcullis => "portcullis",
+            GateKind::LockedSeal => "locked_seal",
+        }
+    }
+
+    /// Whether a looter with a pickaxe, a shovel, a crowbar and a rope
+    /// gets through without luck: the gates a way that must be open
+    /// may have.
+    pub fn is_fair(self) -> bool {
+        matches!(
+            self,
+            GateKind::Archway
+                | GateKind::Door
+                | GateKind::BrickedWall
+                | GateKind::Rubble
+                | GateKind::FloodedStretch
+        )
+    }
+}
+
+/// A way between two districts and what stands in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gate {
+    /// The two districts, as places in the list of districts.
+    pub between: (u8, u8),
+    /// The threshold.
+    pub at: GridPos,
+    pub kind: GateKind,
+    /// On the spanning tree: one of the ways that must be passable.
+    pub tree: bool,
+}
 
 /// One district of a maze, as the game keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +145,11 @@ pub(crate) struct CellPlan {
 pub(crate) struct MazePlan {
     pub cells: Vec<CellPlan>,
     pub links: Vec<(usize, usize)>,
+    /// How many of `links`, from the first, are the spanning tree: the
+    /// ways that must be passable with common tools.
+    pub tree: usize,
+    /// Which links are behind a secret door.
+    pub secret: Vec<bool>,
     /// The district nearest the trail, where the tiers begin.
     pub start: usize,
 }
@@ -177,6 +249,7 @@ pub(crate) fn plan(
         inside[b] = true;
         links.push((a, b));
     }
+    let tree = links.len();
     let extra =
         links.len() as i32 * rng.range(maze.extra_links.0 as i32, maze.extra_links.1 as i32) / 100;
     let mut spare: Vec<(usize, usize)> = pairs
@@ -293,9 +366,25 @@ pub(crate) fn plan(
             }
         })
         .collect();
+    // Which of the other links are hidden: a share of all of them, and
+    // one at the least.
+    let others = links.len() - tree;
+    let hidden = ((links.len() as i32
+        * rng.range(maze.secret_links.0 as i32, maze.secret_links.1 as i32)
+        + 50)
+        / 100)
+        .max(1) as usize;
+    let mut secret = vec![false; links.len()];
+    let mut pool: Vec<usize> = (tree..links.len()).collect();
+    for _ in 0..hidden.min(others) {
+        let i = rng.below_incl(pool.len() as u32 - 1) as usize;
+        secret[pool.swap_remove(i)] = true;
+    }
     MazePlan {
         cells,
         links,
+        tree,
+        secret,
         start,
     }
 }
@@ -800,7 +889,8 @@ pub(crate) fn build(
 
     // The ways between districts: straight through the rock between two
     // cells, then on by the shortest way to each side's corridors.
-    for &(a, b) in &plan.links {
+    let mut gates: Vec<Gate> = Vec::new();
+    for (link, &(a, b)) in plan.links.iter().enumerate() {
         let (ra, rb) = (plan.cells[a].rect, plan.cells[b].rect);
         let across = ra.1 == rb.1;
         let (first, second) = if (across && ra.0 < rb.0) || (!across && ra.1 < rb.1) {
@@ -846,22 +936,86 @@ pub(crate) fn build(
             }
             cutter.dig(world, zf, &[start], earth_f, reach);
             cutter.dig(world, zs, &[end], earth_s, reach);
+            // What stands in the way: by the gate table and the bias of
+            // the two districts it joins. A way of the spanning tree
+            // gets only what common tools open.
+            let on_tree = link < plan.tree;
+            let kind = if plan.secret[link] {
+                GateKind::SecretDoor
+            } else {
+                let bias = |kind: GateKind| {
+                    [first, second]
+                        .iter()
+                        .map(|d| {
+                            c.themes[plan.cells[*d].theme]
+                                .gate_bias
+                                .iter()
+                                .find(|(id, _)| id == kind.id())
+                                .map_or(100, |(_, percent)| *percent)
+                        })
+                        .sum::<u32>()
+                        / 2
+                };
+                let table: Vec<(GateKind, u32)> = GateKind::SHARES
+                    .iter()
+                    .filter(|(kind, _)| {
+                        *kind != GateKind::SecretDoor && (!on_tree || kind.is_fair())
+                    })
+                    .map(|(kind, share)| (*kind, share * bias(*kind)))
+                    .filter(|(_, weight)| *weight > 0)
+                    .collect();
+                pick(&mut world.rng, &table)
+            };
+            let wet = kind == GateKind::FloodedStretch;
             let mut at = (start.0 + step.0, start.1 + step.1);
             let mut n = 0;
+            let mut threshold = GridPos::new(MAZE, at.0, at.1);
             while at != end {
                 let zone = if n < EDGE { zf } else { zs };
-                let tile = ground(world, false, false);
+                let tile = ground(world, false, wet);
                 cutter.floor(world, zone, at.0, at.1, tile);
                 if n == EDGE {
-                    // The threshold: a door as often as an open arch.
-                    world.levels[MAZE].set_tile(at.0, at.1, Tile::Doorway);
-                    if world.rng.percent(50) {
-                        world.spawn_structure(StructureKind::Door, GridPos::new(MAZE, at.0, at.1));
+                    threshold = GridPos::new(MAZE, at.0, at.1);
+                    if !wet {
+                        world.levels[MAZE].set_tile(at.0, at.1, Tile::Doorway);
                     }
                 }
                 at = (at.0 + step.0, at.1 + step.1);
                 n += 1;
             }
+            match kind {
+                GateKind::Archway | GateKind::FloodedStretch => {}
+                GateKind::Door => {
+                    let door = world.spawn_structure(StructureKind::Door, threshold);
+                    if world.rng.percent(35) {
+                        world.structures[door.0 as usize].stuck = Stuck::Unknown;
+                    }
+                }
+                GateKind::LockedSeal => {
+                    let door = world.spawn_structure(StructureKind::Door, threshold);
+                    world.structures[door.0 as usize].locked = true;
+                }
+                GateKind::BrickedWall => {
+                    world.spawn_structure(StructureKind::BrickedWall, threshold);
+                }
+                GateKind::Rubble => {
+                    let rubble = world.spawn_structure(StructureKind::Rubble, threshold);
+                    world.structures[rubble.0 as usize].base_turns = 120;
+                }
+                GateKind::SecretDoor => {
+                    let door = world.spawn_structure(StructureKind::SecretDoor, threshold);
+                    world.structures[door.0 as usize].hidden = true;
+                }
+                GateKind::Portcullis => {
+                    world.spawn_structure(StructureKind::Portcullis, threshold);
+                }
+            }
+            gates.push(Gate {
+                between: (first as u8, second as u8),
+                at: threshold,
+                kind,
+                tree: on_tree,
+            });
             joined = true;
         }
     }
@@ -1063,6 +1217,8 @@ pub(crate) fn build(
     wall_up(world);
     field::dress_walls(world, MAZE);
 
+    sink_pit(world, plan);
+
     watch("Filling the rooms");
     world.rng = field::stage_rng(seed, "population");
     for (n, cell) in plan.cells.iter().enumerate() {
@@ -1071,7 +1227,27 @@ pub(crate) fn build(
             furnish(world, theme, cell.tier, room);
         }
     }
+    // The braziers somebody still tends, by the share of each district.
+    let lit: Vec<usize> = world
+        .structures
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.kind == StructureKind::Brazier && s.pos.level == MAZE)
+        .map(|(i, _)| i)
+        .collect();
+    for i in lit {
+        let pos = world.structures[i].pos;
+        let zone = world.levels[MAZE].zone(pos.x, pos.y) as usize;
+        let share = zone
+            .checked_sub(1)
+            .and_then(|z| plan.cells.get(z))
+            .map_or(0, |cell| c.themes[cell.theme].rules.lit_braziers);
+        if world.rng.percent(share) {
+            world.structures[i].state = crate::entity::OpenState::Open;
+        }
+    }
     world.districts = districts;
+    world.gates = gates;
 }
 
 /// How often side passages are cut for rooms that found no place, and
@@ -1308,6 +1484,53 @@ fn join_up(
     }
 }
 
+/// Where the roof of the maze has fallen in under open moor: a hole in
+/// the grass with a corridor at the bottom of it, for whoever has a
+/// rope. Not in the first district, and under no mound or crypt.
+fn sink_pit(world: &mut World, plan: &MazePlan) {
+    let clear_above = |world: &World, x: i32, y: i32| {
+        (-2..=2).all(|dy| {
+            (-2..=2).all(|dx| {
+                let (ax, ay) = (x + dx, y + dy);
+                world.levels[field::SURFACE].in_bounds(ax, ay)
+                    && matches!(
+                        world.levels[field::SURFACE].tile(ax, ay),
+                        Tile::Grass { .. }
+                    )
+                    && world.levels[field::SURFACE].zone(ax, ay) == 0
+                    && world.levels[field::CRYPTS].tile(ax, ay) == Tile::Void
+            })
+        })
+    };
+    let bare = |world: &World, pos: GridPos| {
+        world.levels[pos.level]
+            .cell(pos.x, pos.y)
+            .is_some_and(|c| !c.has_entities())
+            && world.actor_at(pos).is_none()
+    };
+    for _ in 0..4000 {
+        let n = world.rng.below_incl(plan.cells.len() as u32 - 1) as usize;
+        if n == plan.start && plan.cells.len() > 1 {
+            continue;
+        }
+        let (rx, ry, rw, rh) = plan.cells[n].rect;
+        let x = world.rng.range(rx + EDGE + 2, rx + rw - EDGE - 3);
+        let y = world.rng.range(ry + EDGE + 2, ry + rh - EDGE - 3);
+        let below = GridPos::new(MAZE, x, y);
+        let floor = matches!(
+            world.levels[MAZE].tile(x, y),
+            Tile::StoneFloor { .. } | Tile::EarthFloor
+        );
+        let top = GridPos::new(field::SURFACE, x, y);
+        if !floor || !bare(world, below) || !clear_above(world, x, y) || !bare(world, top) {
+            continue;
+        }
+        world.spawn_structure(StructureKind::Shaft, top);
+        world.spawn_structure(StructureKind::ShaftFoot, below);
+        return;
+    }
+}
+
 /// Fills in corridor that stops at rock, back to the last door or
 /// turning it serves.
 fn fill_blind(world: &mut World, cutter: &mut Cutter, rect: (i32, i32, i32, i32)) {
@@ -1500,6 +1723,55 @@ impl World {
         &self.districts
     }
 
+    /// The ways between the districts of the maze and what stands in
+    /// each.
+    pub fn gates(&self) -> &[Gate] {
+        &self.gates
+    }
+
+    /// The rules of the district a tile lies in: how noise carries
+    /// there, how flames burn, how dread grows.
+    pub fn theme_rules_at(&self, pos: GridPos) -> Option<&'static stamp::ThemeRules> {
+        self.district_at(pos).map(|d| &d.theme().rules)
+    }
+
+    /// Dread from one cause, as the district the looter is in deals it:
+    /// a place that weighs on the nerve gives more, by chance where the
+    /// share is not whole.
+    pub(crate) fn dread_rise(&mut self, base: i32) -> i32 {
+        let gain = self
+            .theme_rules_at(self.player().pos)
+            .map_or(100, |r| r.dread_gain) as i32;
+        let (whole, part) = (base * gain / 100, (base * gain % 100) as u32);
+        whole + self.play_rng.percent(part) as i32
+    }
+
+    /// A draught tries the open flame the looter carries, where the
+    /// district has draughts. Called every ten turns underground.
+    pub(crate) fn gutter(&mut self, events: &mut Vec<Event>) {
+        let chance = self
+            .theme_rules_at(self.player().pos)
+            .map_or(0, |r| r.gutter_chance);
+        if chance == 0 {
+            return;
+        }
+        let Some(flame) = self
+            .carried_light()
+            .filter(|i| self.item(*i).kind == crate::entity::ItemKind::Torch)
+        else {
+            return;
+        };
+        if !self.play_rng.percent(chance) {
+            return;
+        }
+        self.items[flame.0 as usize].lit = false;
+        events.push(Event::Message(
+            "A cold draught comes down the passage and takes your torch. It can be lit again."
+                .into(),
+        ));
+        self.refresh_sight();
+    }
+
     /// The district a tile of the maze lies in.
     pub fn district_at(&self, pos: GridPos) -> Option<&District> {
         if pos.level != MAZE || self.districts.is_empty() {
@@ -1638,6 +1910,179 @@ mod tests {
         let took = t.elapsed();
         eprintln!("100 turns among {} actors in {took:?}", w.actors().count());
         assert!(took.as_millis() < 3000, "{took:?}");
+    }
+
+    /// A game with the looter set down on open floor in a district of
+    /// the theme, with nothing wandering in.
+    fn standing_in(theme: &str) -> World {
+        let thief = Background::Thief;
+        for seed in 0..40 {
+            let mut w = World::new_game(seed, "Ansa", thief.character(), Some(thief));
+            let Some(n) = w.districts().iter().position(|d| d.theme().id == theme) else {
+                continue;
+            };
+            let level = &w.levels[MAZE];
+            let spot = (0..level.height)
+                .flat_map(|y| (0..level.width).map(move |x| (x, y)))
+                .find(|(x, y)| {
+                    level.zone(*x, *y) as usize == n + 1
+                        && matches!(
+                            level.tile(*x, *y),
+                            Tile::StoneFloor { .. } | Tile::EarthFloor
+                        )
+                        && level.cell(*x, *y).is_some_and(|c| !c.has_entities())
+                })
+                .expect("open floor in the district");
+            w.player_mut().pos = GridPos::new(MAZE, spot.0, spot.1);
+            w.no_wandering = true;
+            w.refresh_sight();
+            return w;
+        }
+        panic!("no field with a district of {theme}");
+    }
+
+    #[test]
+    fn a_district_sets_its_own_rules() {
+        let w = World::new_game(
+            3,
+            "Ansa",
+            Background::Thief.character(),
+            Some(Background::Thief),
+        );
+        assert!(w.theme_rules_at(w.player().pos).is_none());
+
+        // The drowned halls: wandering base 6 against the kin vaults' 5,
+        // and dread at six fifths.
+        let mut wet = standing_in("drowned_halls");
+        let dry = standing_in("kin_vaults");
+        assert_eq!(wet.wandering_chance(MAZE), dry.wandering_chance(MAZE) + 1);
+        assert_eq!(wet.dread_rise(5), 6);
+        // The keepers' quarters weigh less: four fifths, by chance.
+        let mut calm = standing_in("keepers_quarters");
+        let sum: i32 = (0..1000).map(|_| calm.dread_rise(1)).sum();
+        assert!((720..=880).contains(&sum), "{sum}");
+    }
+
+    #[test]
+    fn flames_burn_faster_in_the_old_diggings_and_draughts_take_them() {
+        use crate::entity::{EquipSlot, ItemKind, ItemLocation};
+        let lit_torch = |w: &mut World| {
+            let bag = w.player_bag().expect("a pack");
+            let torch = w
+                .spawn_item(ItemKind::Torch, ItemLocation::Container(bag))
+                .expect("room in the pack");
+            let hand = [EquipSlot::OffHand, EquipSlot::MainHand]
+                .into_iter()
+                .find(|slot| w.player().equipment[slot.index()].is_none())
+                .expect("a free hand");
+            assert!(w.equip(torch, hand));
+            w.items[torch.0 as usize].lit = true;
+            w.items[torch.0 as usize].fuel = 1000;
+            torch
+        };
+        let mut dug = standing_in("old_diggings");
+        let torch = lit_torch(&mut dug);
+        dug.burn(0, 100 * crate::schedule::TURN);
+        assert_eq!(dug.item(torch).fuel, 1000 - 115);
+        let mut plain = standing_in("kin_vaults");
+        let torch = lit_torch(&mut plain);
+        plain.burn(0, 100 * crate::schedule::TURN);
+        assert_eq!(plain.item(torch).fuel, 900);
+
+        // No draughts in the kin vaults; in the drowned halls a torch
+        // goes out sooner or later, and says so.
+        let mut events = Vec::new();
+        for _ in 0..500 {
+            plain.gutter(&mut events);
+        }
+        assert!(plain.item(torch).lit && events.is_empty());
+        let mut wet = standing_in("drowned_halls");
+        let torch = lit_torch(&mut wet);
+        let mut tries = 0;
+        while wet.item(torch).lit && tries < 500 {
+            wet.gutter(&mut events);
+            tries += 1;
+        }
+        assert!(!wet.item(torch).lit, "still burning after {tries} draughts");
+        assert!(tries > 1 || !events.is_empty());
+        assert!(matches!(&events[0], Event::Message(m) if m.contains("draught")));
+    }
+
+    #[test]
+    fn every_way_between_districts_has_what_its_gate_says() {
+        use crate::entity::StructureKind as K;
+        let mut seen = std::collections::HashSet::new();
+        for seed in 0..6 {
+            let w = generate(seed, &FieldParams::default());
+            assert!(!w.gates().is_empty());
+            for g in w.gates() {
+                seen.insert(g.kind);
+                let here: Vec<&crate::entity::Structure> = w.levels[MAZE]
+                    .cell(g.at.x, g.at.y)
+                    .unwrap()
+                    .structures
+                    .iter()
+                    .map(|s| w.structure(*s))
+                    .collect();
+                let has = |k: K| here.iter().any(|s| s.kind == k);
+                let tile = w.levels[MAZE].tile(g.at.x, g.at.y);
+                match g.kind {
+                    GateKind::Archway => assert!(here.is_empty() && tile == Tile::Doorway),
+                    GateKind::Door => assert!(has(K::Door) && !here[0].locked),
+                    GateKind::LockedSeal => assert!(has(K::Door) && here[0].locked),
+                    GateKind::BrickedWall => assert!(has(K::BrickedWall)),
+                    GateKind::Rubble => assert!(has(K::Rubble)),
+                    GateKind::SecretDoor => assert!(has(K::SecretDoor) && here[0].hidden),
+                    GateKind::Portcullis => assert!(has(K::Portcullis)),
+                    GateKind::FloodedStretch => {
+                        assert_eq!(tile, Tile::Water { deep: false })
+                    }
+                }
+                assert!(!g.tree || g.kind.is_fair(), "seed {seed}: {g:?}");
+            }
+        }
+        // Six fields show most of the table.
+        assert!(seen.len() >= 6, "{seen:?}");
+    }
+
+    #[test]
+    fn a_rope_goes_down_the_pit_in_the_moor_and_up_again() {
+        use crate::entity::{ItemKind, ItemLocation, StructureKind as K};
+        use crate::world::{Interaction, InteractionTarget};
+        let thief = Background::Thief;
+        let mut w = World::new_game(4, "Ansa", thief.character(), Some(thief));
+        w.no_wandering = true;
+        let (x, y) = crate::validate::pits(&w)[0];
+        let top = GridPos::new(field::SURFACE, x, y);
+        let pit = w.levels[field::SURFACE]
+            .cell(x, y)
+            .unwrap()
+            .structures
+            .iter()
+            .copied()
+            .find(|s| w.structure(*s).kind == K::Shaft)
+            .expect("the pit's mouth");
+        // Nothing of any crypt lies between.
+        assert_eq!(w.levels[field::CRYPTS].tile(top.x, top.y), Tile::Void);
+        w.player_mut().pos = top.offset(0, 1);
+        w.refresh_sight();
+        if w.best_tool(ItemKind::Rope).is_none() {
+            let bag = w.player_bag().unwrap();
+            w.spawn_item(ItemKind::Rope, ItemLocation::Container(bag));
+        }
+        let target = InteractionTarget::Structure(pit);
+        w.perform(Action::Interact(target, Interaction::TieRope));
+        w.perform(Action::Interact(target, Interaction::Climb));
+        let here = w.player().pos;
+        assert_eq!((here.level, here.x, here.y), (MAZE, top.x, top.y));
+        assert!(w.district_at(here).is_some());
+        let foot = w.levels[MAZE].cell(here.x, here.y).unwrap().structures[0];
+        w.perform(Action::Interact(
+            InteractionTarget::Structure(foot),
+            Interaction::Climb,
+        ));
+        assert_eq!(w.player().pos.level, field::SURFACE);
+        assert!(w.player().pos.is_adjacent(top));
     }
 
     #[test]

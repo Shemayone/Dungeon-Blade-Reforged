@@ -385,6 +385,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
         ways_wanted = world
             .rng
             .range(maze.entrances.0 as i32, maze.entrances.1 as i32) as usize;
+        // One of the ways in is the pit where the roof fell in.
+        ways_wanted = ways_wanted.saturating_sub(1);
         // `plans` is sorted by distance from the trail.
         let first = fit
             .iter()

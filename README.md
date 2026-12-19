@@ -161,6 +161,17 @@ Milestone 9, third part: a field that is checked before anyone walks on it.
 
 ![Waiting while the field is made](docs/m09-on-the-trail.png)
 
+Milestone 9, fourth part, first half: gates, the pit and the rules of a district.
+
+- What stands between two districts is dealt from a table weighted by both themes: an open arch, a door (a third of them stuck), a bricked wall, a fall of rubble, a hidden door, a flooded stretch, a portcullis or a locked seal. The ways that hold the maze together only get what a pickaxe, a shovel or wet boots get through; a share of the other ways is hidden. An eleventh check holds a field to that.
+- Somewhere the moor has fallen in over the maze: a pit that a rope goes down, and one of the ways in that the field counts.
+- A district sets its own rules from its theme file: how far noise carries, how fast a flame burns, how often wanderers are rolled, draughts that put a light out, how much dread it adds, how many braziers still burn, and whether the roof comes down when a wall is broken or rubble cleared.
+- Saves are version 6.
+
+![A fall of rubble between two districts](docs/m09-gate-rubble.png)
+
+![The pit in the moor](docs/m09-pit.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout

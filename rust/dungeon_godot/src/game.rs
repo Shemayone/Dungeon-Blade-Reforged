@@ -769,6 +769,48 @@ impl Game {
         Vector2i::new(x, y)
     }
 
+    /// Sets the looter down beside the nearest gate of a kind ("door",
+    /// "bricked_wall", "rubble", "portcullis", ...), or beside the pit
+    /// in the moor for "pit", and gives that cell: for the test scripts.
+    /// `(-1, -1)` when the field has none.
+    #[func]
+    fn stand_by_gate(&mut self, kind: GString) -> Vector2i {
+        let none = Vector2i::new(-1, -1);
+        let kind = kind.to_string();
+        let here = self.world.player().pos;
+        let at = if kind == "pit" {
+            dungeon_core::validate::pits(&self.world)
+                .first()
+                .map(|(x, y)| GridPos::new(0, *x, *y))
+        } else {
+            self.world
+                .gates()
+                .iter()
+                .filter(|g| g.kind.id() == kind)
+                .min_by_key(|g| (g.at.x - here.x).abs().max((g.at.y - here.y).abs()))
+                .map(|g| g.at)
+        };
+        let Some(at) = at else {
+            return none;
+        };
+        let Some(beside) = Dir8::ALL
+            .into_iter()
+            .map(|d| at.offset(d.delta().0, d.delta().1))
+            .find(|p| self.world.is_passable(*p))
+        else {
+            return none;
+        };
+        self.world.player_mut().pos = beside;
+        self.world.refresh_sight();
+        self.refresh_ui();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        Vector2i::new(at.x, at.y)
+    }
+
     /// The district the looter stands in and the middle of the `n`th
     /// district it is joined to (0 for its own): for the test scripts.
     #[func]

@@ -221,6 +221,11 @@ pub struct World {
     pub(crate) quiet_turns: u32,
     /// Turns spent underground since the last wandering check.
     pub(crate) under_turns: u32,
+    /// Turns underground since a draught last tried the looter's flame.
+    pub(crate) gutter_turns: u32,
+    /// Hundredths of a turn of fuel owed by a place that burns it
+    /// faster or slower than the open air.
+    pub(crate) burn_carry: u32,
     /// Nothing wanders in: for tests that are about something else.
     pub(crate) no_wandering: bool,
     /// The long job in hand.
@@ -237,6 +242,8 @@ pub struct World {
     /// The districts of the maze under the field. Empty where there is
     /// no maze.
     pub(crate) districts: Vec<crate::maze::District>,
+    /// The ways between the districts and what stands in each.
+    pub(crate) gates: Vec<crate::maze::Gate>,
     /// Steps taken overloaded since the last point of stamina they cost.
     pub(crate) haul_steps: u32,
     pub(crate) traps: Vec<crate::trap::Trap>,
@@ -284,8 +291,11 @@ impl World {
             coarse_turn: 0,
             mound_info: Vec::new(),
             districts: Vec::new(),
+            gates: Vec::new(),
             quiet_turns: 0,
             under_turns: 0,
+            gutter_turns: 0,
+            burn_carry: 0,
             no_wandering: false,
             task: None,
             pace: Pace::Usual,

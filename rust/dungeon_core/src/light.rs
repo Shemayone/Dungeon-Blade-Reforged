@@ -7,7 +7,7 @@
 //! The looter sees a cell when it is in their line of sight and lit, and
 //! always sees the cells right next to them.
 
-use crate::entity::{ItemId, ItemKind, ItemLocation};
+use crate::entity::{ItemId, ItemKind, ItemLocation, OpenState, StructureKind};
 use crate::fov;
 use crate::geom::GridPos;
 use crate::schedule::TURN;
@@ -24,6 +24,9 @@ pub const DUSK_TURNS: u64 = 120;
 pub const FULL_LIGHT: u8 = 10;
 /// Cells of dim light beyond a flame's bright radius.
 pub const DIM_RING: i32 = 2;
+
+/// Cells a burning brazier lights brightly.
+pub const BRAZIER_LIGHT: i32 = 4;
 /// Brightness at or below this is dim: enough to see by, not to see well.
 pub const DIM_LIGHT: u8 = DIM_RING as u8;
 /// How far the looter makes things out on the surface on a dark night.
@@ -233,6 +236,27 @@ impl World {
                 }
             });
         }
+        // Braziers somebody keeps burning, near enough to matter.
+        for st in &self.structures {
+            if st.kind != StructureKind::Brazier
+                || st.state != OpenState::Open
+                || st.gone
+                || st.pos.level != here.level
+                || (st.pos.x - here.x).abs() > SIGHT_RADIUS + BRAZIER_LIGHT + DIM_RING
+                || (st.pos.y - here.y).abs() > SIGHT_RADIUS + BRAZIER_LIGHT + DIM_RING
+            {
+                continue;
+            }
+            let pos = st.pos;
+            let reach = BRAZIER_LIGHT + DIM_RING;
+            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
+                if let Some(i) = index(x, y) {
+                    let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
+                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                    light[i] = light[i].max(level);
+                }
+            });
+        }
 
         let open_sky = self.is_open_sky(here.level);
         let mut visible = vec![false; cells];
@@ -306,6 +330,16 @@ impl World {
     pub(crate) fn burn(&mut self, from: u64, to: u64) -> Vec<ItemId> {
         let turns = (to / TURN - from / TURN) as u32;
         let mut out = Vec::new();
+        if turns == 0 {
+            return out;
+        }
+        // Damp or foul air burns a flame faster or slower.
+        let rate = self
+            .theme_rules_at(self.player().pos)
+            .map_or(100, |r| r.light_burn);
+        self.burn_carry += turns * rate;
+        let turns = self.burn_carry / 100;
+        self.burn_carry %= 100;
         if turns == 0 {
             return out;
         }
