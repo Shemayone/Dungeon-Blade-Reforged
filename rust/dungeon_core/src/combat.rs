@@ -8,28 +8,38 @@ use crate::rng::Rng;
 use crate::wound::Location;
 
 /// How a weapon bites. Bone shrugs off edges and points.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Edge {
     Edged,
     Pointed,
     Blunt,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WeaponStats {
     pub damage: i32,
     pub edge: Edge,
     /// Time of one strike, in hundredths of a turn.
+    #[serde(default = "a_turn")]
     pub turns_x100: u32,
+    #[serde(default)]
     pub two_handed: bool,
     /// Added to Defence when parrying with it.
+    #[serde(default)]
     pub parry: i32,
     /// Added to the attack: -1 for tools pressed into service.
+    #[serde(default)]
     pub to_hit: i32,
     /// Strikes two tiles away, and at whatever steps up to its wielder.
+    #[serde(default)]
     pub reach: bool,
     /// Shoots: uses Marksmanship and needs arrows.
+    #[serde(default)]
     pub ranged: bool,
+}
+
+fn a_turn() -> u32 {
+    100
 }
 
 const fn weapon(damage: i32, edge: Edge) -> WeaponStats {
@@ -51,73 +61,22 @@ pub const UNARMED: WeaponStats = weapon(1, Edge::Blunt);
 impl ItemKind {
     /// What the item does when swung, if it can be.
     pub fn weapon(self) -> Option<WeaponStats> {
-        use Edge::*;
-        let two = |w: WeaponStats| WeaponStats {
-            two_handed: true,
-            turns_x100: 150,
-            ..w
-        };
-        let tool = |w: WeaponStats| WeaponStats { to_hit: -1, ..w };
-        Some(match self {
-            Self::Knife => WeaponStats {
-                turns_x100: 50,
-                ..weapon(1, Edged)
-            },
-            Self::Dagger => WeaponStats {
-                turns_x100: 50,
-                ..weapon(2, Pointed)
-            },
-            Self::Handaxe | Self::Axe => weapon(3, Edged),
-            Self::Sword => WeaponStats {
-                parry: 1,
-                ..weapon(3, Edged)
-            },
-            Self::Mace => weapon(3, Blunt),
-            Self::Spear => WeaponStats {
-                reach: true,
-                ..weapon(3, Pointed)
-            },
-            Self::TwoHandedSword => two(weapon(5, Edged)),
-            Self::TwoHandedAxe => two(weapon(6, Edged)),
-            Self::TwoHandedMace => two(weapon(5, Blunt)),
-            Self::Bow => WeaponStats {
-                ranged: true,
-                two_handed: true,
-                ..weapon(3, Pointed)
-            },
-            Self::Pickaxe => tool(weapon(3, Blunt)),
-            Self::Shovel => tool(weapon(2, Blunt)),
-            Self::Crowbar => tool(weapon(2, Blunt)),
-            Self::Torch => tool(weapon(1, Blunt)),
-            _ => return None,
-        })
+        self.def().weapon
     }
 
     /// The body part the item protects and how much damage it stops.
     pub fn armour(self) -> Option<(Location, i32)> {
-        Some(match self {
-            Self::LeatherCap => (Location::Head, 1),
-            Self::LeatherCoat => (Location::Body, 1),
-            Self::LeatherLegs => (Location::Legs, 1),
-            Self::ChainmailCoif => (Location::Head, 3),
-            Self::ChainmailCoat => (Location::Body, 3),
-            Self::ChainmailLegs => (Location::Legs, 3),
-            _ => return None,
-        })
+        self.def().armour
     }
 
     /// Added to Defence when held.
     pub fn shield_bonus(self) -> i32 {
-        if self == Self::Shield {
-            2
-        } else {
-            0
-        }
+        self.def().shield
     }
 }
 
 /// A creature's stat block, as the bestiary gives it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CreatureStats {
     pub tier: u32,
     pub attack: i32,
@@ -130,15 +89,19 @@ pub struct CreatureStats {
     pub pace_x100: u32,
     /// Rolled on 2d6 when things go badly; a roll above it breaks the
     /// creature. `None` never checks.
+    #[serde(default)]
     pub morale: Option<i32>,
     pub initiative: i32,
     /// Strength plus Might, for grabbing and being shoved.
     pub might: i32,
     /// Bone: edges and points do half damage.
+    #[serde(default)]
     pub bone: bool,
     /// Many small bodies: shields and parries do not count against it.
+    #[serde(default)]
     pub swarm: bool,
     /// Its first hit takes hold instead of wounding.
+    #[serde(default)]
     pub grabs: bool,
     /// How far it sees in the dark, and how far it sees a carried light.
     pub sight: i32,
@@ -146,69 +109,14 @@ pub struct CreatureStats {
 }
 
 impl ActorKind {
+    /// The creature's row in `data/creatures.ron`. A looter has none.
     pub fn stats(self) -> Option<CreatureStats> {
-        Some(match self {
-            Self::Looter => return None,
-            Self::RatPack => CreatureStats {
-                tier: 1,
-                attack: 3,
-                defence: 10,
-                damage: 2,
-                armour: 0,
-                threshold: 3,
-                hits: 3,
-                pace_x100: 80,
-                morale: Some(6),
-                initiative: 8,
-                might: 2,
-                bone: false,
-                swarm: true,
-                grabs: false,
-                sight: 3,
-                sight_of_light: 12,
-            },
-            Self::BoneWalker => CreatureStats {
-                tier: 1,
-                attack: 4,
-                defence: 9,
-                damage: 4,
-                armour: 0,
-                threshold: 5,
-                hits: 3,
-                pace_x100: 100,
-                morale: None,
-                initiative: 5,
-                might: 4,
-                bone: true,
-                swarm: false,
-                grabs: false,
-                sight: 8,
-                sight_of_light: 20,
-            },
-            Self::Shambler => CreatureStats {
-                tier: 1,
-                attack: 3,
-                defence: 7,
-                damage: 5,
-                armour: 0,
-                threshold: 6,
-                hits: 5,
-                pace_x100: 150,
-                morale: None,
-                initiative: 3,
-                might: 7,
-                bone: false,
-                swarm: false,
-                grabs: true,
-                sight: 8,
-                sight_of_light: 20,
-            },
-        })
+        crate::data::data().creature(self).map(|c| c.stats)
     }
 }
 
 /// An attack as rolled, with everything that went into it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AttackRoll {
     /// Who does what to whom, e.g. "You strike at the bone-walker".
     pub label: String,

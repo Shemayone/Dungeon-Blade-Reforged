@@ -17,7 +17,7 @@ use crate::world::{Event, World};
 use crate::wound::{self, Hurt, Location, Severity, Wound};
 
 /// The way a blow is struck.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Blow {
     Strike,
     /// +3 damage for 3 stamina (2 with a two-handed weapon) and -2 to the
@@ -33,7 +33,7 @@ pub enum Blow {
 
 /// A failed roll the looter may still push: 3 stamina to roll the lower
 /// die again.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Pending {
     Attack {
         target: ActorId,
@@ -54,7 +54,7 @@ pub enum Pending {
 }
 
 /// How an expedition ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DeathReport {
     pub cause: String,
     pub turn: u64,
@@ -971,7 +971,7 @@ impl World {
         )));
     }
 
-    fn die(&mut self, cause: String, events: &mut Vec<Event>) {
+    pub(crate) fn die(&mut self, cause: String, events: &mut Vec<Event>) {
         if self.over.is_some() {
             return;
         }

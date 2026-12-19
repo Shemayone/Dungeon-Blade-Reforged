@@ -4,7 +4,7 @@
 use crate::rng::Rng;
 use crate::rules::{Attribute, Character, Skill};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Difficulty {
     Easy,
     Standard,
@@ -44,7 +44,7 @@ impl Difficulty {
 }
 
 /// Something that helps or hinders a check, with the name the log gives it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Modifier {
     pub label: String,
     pub value: i32,
@@ -65,7 +65,7 @@ pub const SUPPORT_RATING: u8 = 4;
 pub const DEGREE_STEP: i32 = 3;
 
 /// A rolled check with everything that went into it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CheckResult {
     pub skill: Skill,
     pub attribute: Attribute,

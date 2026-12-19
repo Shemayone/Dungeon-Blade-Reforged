@@ -3,7 +3,7 @@
 use crate::action::Action;
 use crate::actor::{Actor, ActorId, ActorKind};
 use crate::ai::{Heard, Mind, State};
-use crate::background::{Background, KitPlace, COMMON_KIT};
+use crate::background::{common_kit, Background, KitPlace};
 use crate::check::{self, CheckResult, Difficulty, Modifier};
 use crate::combat::AttackRoll;
 use crate::container::{Container, ContainerId};
@@ -24,7 +24,7 @@ use crate::rules::{Character, Skill};
 use crate::task::{Job, Pace, Task};
 use crate::wound::Location;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MoveOutcome {
     Blocked,
     Moved,
@@ -32,7 +32,7 @@ pub enum MoveOutcome {
     ChangedLevel,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum InteractionTarget {
     Structure(StructureId),
     Item(ItemId),
@@ -43,7 +43,7 @@ pub enum InteractionTarget {
     Trap(u32),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Interaction {
     Examine,
     Open,
@@ -121,7 +121,7 @@ impl Interaction {
 }
 
 /// Something that happened as a result of an action, for the front end.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     Message(String),
     /// A storage was opened and should be shown.
@@ -161,7 +161,7 @@ pub enum Event {
     Lost(ActorId),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct World {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -317,7 +317,7 @@ impl World {
         // The pack first, so there is somewhere to put things; then the
         // background's gear, which takes a slot before common gear does.
         let own = background.map(|b| b.kit()).unwrap_or_default();
-        let (bags, rest): (Vec<_>, Vec<_>) = COMMON_KIT
+        let (bags, rest): (Vec<_>, Vec<_>) = common_kit()
             .iter()
             .partition(|(kind, _)| *kind == ItemKind::Bag);
         for (kind, place) in bags.into_iter().chain(own).chain(rest) {

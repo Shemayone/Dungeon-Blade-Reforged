@@ -1,0 +1,89 @@
+#![enable(implicit_some)]
+// Every kind of item: the rows of the Items and economy tab.
+//
+// size:    cells in a pack, (width, height).
+// slots:   where it can be worn or held.
+// weight:  of one, in tenths of a stone.
+// price:   in silver. For gear it is the price in iron, in average
+//          condition. Grave goods with `makes` are priced by what they are
+//          made of instead: copper (or clay), bronze, silver, gold.
+// storage: cells inside it, for things that hold other things.
+// bundle:  how many come together when bought or found.
+// stack:   how many share one cell.
+// wears:   made of a metal that has a quality and a condition.
+// weapon:  damage, edge, and where they differ from a plain one-handed
+//          weapon: turns_x100 (100), two_handed, parry, to_hit, reach, ranged.
+// armour:  the body part it covers and the damage it stops.
+// shield:  added to Defence when held.
+[
+    // Weapons
+    (id: Sword, name: "sword", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 30, price: 80, wears: true, weapon: (damage: 3, edge: Edged, parry: 1)),
+    (id: Dagger, name: "dagger", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 10, price: 15, wears: true, weapon: (damage: 2, edge: Pointed, turns_x100: 50)),
+    (id: Knife, name: "knife", category: Weapon, size: (1, 1), slots: [MainHand, OffHand], weight: 5, price: 5, wears: true, weapon: (damage: 1, edge: Edged, turns_x100: 50)),
+    (id: Spear, name: "spear", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 20, wears: true, weapon: (damage: 3, edge: Pointed, reach: true)),
+    (id: Axe, name: "axe", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 30, price: 30, wears: true, weapon: (damage: 3, edge: Edged)),
+    (id: TwoHandedSword, name: "two-handed sword", category: Weapon, size: (1, 4), slots: [MainHand], weight: 60, price: 160, wears: true, weapon: (damage: 5, edge: Edged, turns_x100: 150, two_handed: true)),
+    (id: TwoHandedAxe, name: "two-handed axe", category: Weapon, size: (2, 4), slots: [MainHand], weight: 70, price: 100, wears: true, weapon: (damage: 6, edge: Edged, turns_x100: 150, two_handed: true)),
+    (id: Mace, name: "mace", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 40, price: 40, wears: true, weapon: (damage: 3, edge: Blunt)),
+    (id: TwoHandedMace, name: "two-handed mace", category: Weapon, size: (2, 4), slots: [MainHand], weight: 80, price: 90, wears: true, weapon: (damage: 5, edge: Blunt, turns_x100: 150, two_handed: true)),
+    (id: Bow, name: "bow", category: Weapon, size: (1, 3), slots: [MainHand], weight: 20, price: 50, weapon: (damage: 3, edge: Pointed, two_handed: true, ranged: true)),
+    (id: Shield, name: "shield", category: Weapon, size: (2, 3), slots: [OffHand], weight: 40, price: 20, wears: true, shield: 2),
+    // Tools
+    (id: Torch, name: "torch", category: Tool, size: (1, 2), slots: [MainHand, OffHand], weight: 10, price: 1, weapon: (damage: 1, edge: Blunt, to_hit: -1)),
+    (id: Handaxe, name: "handaxe", category: Tool, size: (1, 2), slots: [MainHand, OffHand], weight: 20, price: 15, wears: true, weapon: (damage: 3, edge: Edged)),
+    (id: Pickaxe, name: "pickaxe", category: Tool, size: (1, 3), slots: [MainHand, OffHand], weight: 50, price: 25, wears: true, weapon: (damage: 3, edge: Blunt, to_hit: -1)),
+    (id: Shovel, name: "shovel", category: Tool, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 15, wears: true, weapon: (damage: 2, edge: Blunt, to_hit: -1)),
+    (id: Scroll, name: "scroll", category: Tool, size: (1, 1), weight: 0, price: 100),
+    (id: OilLamp, name: "oil lamp", category: Tool, size: (1, 1), slots: [MainHand, OffHand], weight: 10, price: 15),
+    (id: OilFlask, name: "oil flask", category: Tool, size: (1, 1), weight: 10, price: 3),
+    (id: Crowbar, name: "crowbar", category: Tool, size: (1, 3), slots: [MainHand, OffHand], weight: 30, price: 15, wears: true, weapon: (damage: 2, edge: Blunt, to_hit: -1)),
+    (id: Rope, name: "rope", category: Tool, size: (1, 2), weight: 30, price: 10),
+    (id: Bandage, name: "bandage", category: Tool, size: (1, 1), weight: 0, price: 1),
+    (id: Arrows, name: "arrows", category: Tool, size: (1, 2), weight: 10, price: 10, bundle: 20, stack: 20),
+    (id: Chalk, name: "chalk", category: Tool, size: (1, 1), weight: 0, price: 1),
+    (id: Spikes, name: "spikes", category: Tool, size: (1, 1), weight: 10, price: 3, bundle: 6, stack: 6),
+    (id: Lockpicks, name: "lockpicks", category: Tool, size: (1, 1), weight: 0, price: 15),
+    (id: Key, name: "key", category: Tool, size: (2, 1), weight: 0, price: 1),
+    (id: AlarmLine, name: "alarm line", category: Tool, size: (1, 1), weight: 5, price: 8),
+    (id: Rations, name: "rations", category: Tool, size: (1, 1), weight: 5, price: 1),
+    (id: Waterskin, name: "waterskin", category: Tool, size: (1, 1), weight: 10, price: 2),
+    (id: HealingDraught, name: "healing draught", category: Tool, size: (1, 1), weight: 5, price: 40),
+    (id: Antidote, name: "antidote", category: Tool, size: (1, 1), weight: 5, price: 25),
+    (id: FirePot, name: "fire pot", category: Tool, size: (1, 1), weight: 10, price: 20),
+    // Wearables
+    (id: ChainmailCoat, name: "chainmail coat", category: Wearable, size: (2, 3), slots: [Body], weight: 120, price: 400, wears: true, armour: (Body, 3)),
+    (id: ChainmailCoif, name: "chainmail coif", category: Wearable, size: (2, 2), slots: [Head], weight: 30, price: 120, wears: true, armour: (Head, 3)),
+    (id: ChainmailLegs, name: "chainmail legs", category: Wearable, size: (2, 2), slots: [Legs], weight: 60, price: 200, wears: true, armour: (Legs, 3)),
+    (id: LeatherCap, name: "leather cap", category: Wearable, size: (1, 1), slots: [Head], weight: 10, price: 10, armour: (Head, 1)),
+    (id: LeatherCoat, name: "leather coat", category: Wearable, size: (2, 2), slots: [Body], weight: 40, price: 40, armour: (Body, 1)),
+    (id: LeatherLegs, name: "leather legs", category: Wearable, size: (1, 2), slots: [Legs], weight: 20, price: 20, armour: (Legs, 1)),
+    (id: LeatherBoots, name: "leather boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 10, price: 10),
+    (id: LinenBoots, name: "linen boots", category: Wearable, size: (1, 1), slots: [Feet], weight: 5, price: 3),
+    (id: Sandals, name: "sandals", category: Wearable, size: (1, 1), slots: [Feet], weight: 5, price: 2),
+    (id: LinenTunic, name: "linen tunic", category: Wearable, size: (2, 2), slots: [Body], weight: 10, price: 5),
+    // Loot
+    (id: Coins, name: "coins", category: Loot, size: (1, 1), weight: 0, price: 1, stack: 100),
+    (id: Chalice, name: "chalice", category: Loot, size: (1, 1), weight: 5, price: 5, makes: (5, 10, 40, 150)),
+    (id: Amphora, name: "amphora", category: Loot, size: (1, 3), weight: 60, price: 15, fragile: true),
+    (id: Gem, name: "gem", category: Loot, size: (1, 1), weight: 0, price: 20, stack: 10),
+    (id: Plate, name: "plate", category: Loot, size: (1, 1), weight: 5, price: 4, makes: (4, 8, 30, 120)),
+    (id: Necklace, name: "necklace", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 4, makes: (4, 10, 40, 120)),
+    (id: Ring, name: "ring", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 2, makes: (2, 5, 20, 60)),
+    (id: GemRing, name: "ring with a gem", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 2, makes: (2, 5, 20, 60)),
+    (id: GemNecklace, name: "necklace with a gem", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 4, makes: (4, 10, 40, 120)),
+    (id: Torc, name: "torc", category: Loot, size: (1, 1), slots: [Trinket], weight: 5, price: 8, makes: (8, 20, 80, 250)),
+    (id: Brooch, name: "brooch", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 2, makes: (2, 5, 20, 60)),
+    (id: ArmRing, name: "arm ring", category: Loot, size: (1, 1), slots: [Trinket], weight: 0, price: 4, makes: (4, 10, 40, 120)),
+    (id: Goblet, name: "goblet", category: Loot, size: (1, 2), weight: 5, price: 5, makes: (5, 10, 40, 150)),
+    (id: DrinkingHorn, name: "drinking horn", category: Loot, size: (1, 2), weight: 5, price: 4, makes: (4, 8, 30, 120)),
+    (id: Bowl, name: "bowl", category: Loot, size: (2, 2), weight: 10, price: 4, fragile: true),
+    (id: Figurine, name: "grave figurine", category: Loot, size: (1, 1), weight: 5, price: 3, makes: (3, 15, 50, 150)),
+    (id: BurialMask, name: "burial mask", category: Loot, size: (2, 2), weight: 20, price: 150, makes: (60, 150, 400, 1200)),
+    (id: OrganJar, name: "organ jar", category: Loot, size: (1, 2), weight: 20, price: 25, fragile: true),
+    (id: Testament, name: "sealed testament", category: Loot, size: (1, 1), weight: 20, price: 30),
+    // Containers
+    (id: Bag, name: "bag", category: Container, size: (1, 1), slots: [Bag], weight: 10, price: 10, storage: (6, 5)),
+    (id: Sack, name: "sack", category: Container, size: (1, 2), slots: [OffHand], weight: 5, price: 3, storage: (4, 4)),
+    (id: Pack, name: "pack", category: Container, size: (2, 2), slots: [Bag], weight: 20, price: 40, storage: (7, 6)),
+    (id: Urn, name: "urn", category: Container, size: (2, 2), slots: [MainHand, OffHand], weight: 50, price: 3, storage: (2, 2), fragile: true),
+]

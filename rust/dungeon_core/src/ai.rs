@@ -15,7 +15,9 @@ use crate::rules::Skill;
 use crate::schedule::TURN;
 use crate::world::{Event, World};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum State {
     /// Lying still. Sees nothing; a sound of 5 wakes it.
     Dormant,
@@ -96,7 +98,7 @@ impl State {
 }
 
 /// A creature's state and what it knows.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Mind {
     pub state: State,
     /// What it does when nothing is going on.
@@ -204,7 +206,7 @@ impl Dir8 {
 }
 
 /// A sound the looter heard without seeing what made it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Heard {
     pub sound: Sound,
     /// `None` when it comes from where the looter stands, or from

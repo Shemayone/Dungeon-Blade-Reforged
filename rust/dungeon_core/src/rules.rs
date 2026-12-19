@@ -4,7 +4,7 @@
 //! Taken from the "RPG SYSTEM - DUNGEON BLADE" design sheet. The system is
 //! classless: any character may buy any skill.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Attribute {
     Strength,
     Agility,
@@ -41,7 +41,7 @@ impl Attribute {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Skill {
     // Strength
     Might,
@@ -215,7 +215,7 @@ pub fn attribute_total_cost(rating: u8) -> i32 {
 }
 
 /// A character's ratings.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Character {
     attributes: [u8; 6],
     skills: [u8; 18],

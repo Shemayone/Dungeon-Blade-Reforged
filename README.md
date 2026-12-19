@@ -101,6 +101,15 @@ Milestone 7, second part:
 
 ![A pit found and made safe](docs/m07-pit-found.png)
 
+Milestone 8, first part:
+
+- Data files: every item, metal, gem, creature, background and loot table is a row in a RON file under `data/` (`data.rs`), checked on load. A wrong row stops the game with its file and line
+- Saving (`save.rs`): the whole world in one small compressed file, with a version, written on the stairs, every 300 turns, when leaving and at once on death. A save from a newer build is refused with a clear message. Dead looters are kept in a list of the fallen
+- A main menu: Continue, New looter, The fallen, Quit. Escape during play saves and returns to it
+- A workflow runs the tests on every pull request
+
+![The main menu with a saved looter](docs/m08-menu-continue.png)
+
 Graphics are the original sprites, exported from the GameMaker project as frame strips into `godot/art`, plus a generated set in its subfolders (see `godot/art/ART.md`), drawn by `rust/dungeon_godot/src/art.rs`. Anything without a sprite falls back to simple shapes from `paint.rs`.
 
 ## Layout
@@ -110,6 +119,7 @@ Graphics are the original sprites, exported from the GameMaker project as frame 
 | `rust/dungeon_core` | All game rules. Plain Rust, no engine dependency, unit tested. |
 | `rust/dungeon_godot` | GDExtension (godot-rust) that draws the world and handles input. |
 | `godot/` | The Godot project: one scene with a `Game` node. |
+| `data/` | The game's numbers and text as RON files. See `data/README.md`. |
 
 Rules go in `dungeon_core` and get a test; the Godot crate only shows state and forwards input.
 
@@ -130,7 +140,7 @@ A scripted smoke test plays a short session and saves screenshots:
 godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- /tmp/shots --seed=7
 ```
 
-Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, or `--scenario=rope` for a thief lowered into a collapsed one. On a machine without a display, put `xvfb-run -a` in front.
+Add `--scenario=death` for a second script, in which a mage walks into the largest barrow and does not come out, `--scenario=quiet` for a thief who goes there on soft feet and listens in the dark, `--scenario=tools` for a gravedigger breaking into a sealed mound, `--scenario=rope` for a thief lowered into a collapsed one, `--scenario=loot` and `--scenario=traps` for grave goods and a pit. `--scenario=save` followed by `--scenario=continue` saves a thief on quitting and takes them up again from the menu. Add `--save=<folder>` to keep the save out of your own. On a machine without a display, put `xvfb-run -a` in front.
 
 Build before opening the project for the first time, otherwise Godot cannot find the `Game` class.
 
@@ -160,10 +170,11 @@ Build before opening the project for the first time, otherwise Godot cannot find
 | C | Character sheet |
 | I | Inventory (drag items between slots, belt, bag, chest; drop outside the window to put on the ground; right click turns the held item; Shift + click halves a stack) |
 | + / - | Zoom |
+| Esc | Close the inventory; otherwise save and go to the main menu |
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers. Next: 8, save, data files and first camp.
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, first part: data files and saving. Next: the rest of 8, the first camp.
 
 ## License
 

@@ -19,7 +19,9 @@ use crate::rng::Rng;
 use crate::world::{Event, World};
 
 /// Who was laid here.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Rank {
     Commoner,
     Freeholder,
@@ -52,54 +54,33 @@ impl Rank {
 
     /// Fewest and most rolls for goods.
     pub fn rolls(self) -> (i32, i32) {
-        match self {
-            Self::Commoner => (0, 1),
-            Self::Freeholder => (1, 2),
-            Self::Warrior | Self::Priest => (2, 3),
-            Self::Noble => (3, 5),
-            Self::Royal => (6, 8),
-        }
+        crate::data::data().rank(self).rolls
     }
 
     /// What one roll is worth, in silver, before the tier.
     pub fn value(self) -> (i32, i32) {
-        match self {
-            Self::Commoner => (5, 30),
-            Self::Freeholder => (20, 120),
-            Self::Warrior => (80, 400),
-            Self::Priest => (100, 500),
-            Self::Noble => (400, 2000),
-            Self::Royal => (3000, 5000),
-        }
+        crate::data::data().rank(self).value
     }
 
     /// Chance in a hundred of a notable piece.
     pub fn notable(self) -> u32 {
-        match self {
-            Self::Commoner => 1,
-            Self::Freeholder => 3,
-            Self::Warrior => 8,
-            Self::Priest => 12,
-            Self::Noble => 20,
-            Self::Royal => 100,
-        }
+        crate::data::data().rank(self).notable
     }
 
     /// Half the tombs are commoners' and one in a hundred a king's.
     pub fn roll(rng: &mut Rng) -> Rank {
-        match rng.range(1, 100) {
-            1..=50 => Self::Commoner,
-            51..=75 => Self::Freeholder,
-            76..=87 => Self::Warrior,
-            88..=94 => Self::Priest,
-            95..=99 => Self::Noble,
-            _ => Self::Royal,
-        }
+        let table: Vec<(Rank, u32)> = crate::data::data()
+            .loot
+            .ranks
+            .iter()
+            .map(|r| (r.id, r.share))
+            .collect();
+        crate::data::pick(rng, &table)
     }
 }
 
 /// How the tomb has kept, which is how its metal has.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TombState {
     SealedDry,
     Damp,
@@ -109,15 +90,17 @@ pub enum TombState {
 }
 
 impl TombState {
+    pub const ALL: [TombState; 5] = [
+        Self::SealedDry,
+        Self::Damp,
+        Self::Flooded,
+        Self::Plundered,
+        Self::Collapsed,
+    ];
+
     /// The best and worst wear found in such a tomb.
     pub fn conditions(self) -> &'static [Condition] {
-        match self {
-            Self::SealedDry => &[Condition::Good, Condition::Pristine],
-            Self::Damp => &[Condition::Average, Condition::Good],
-            Self::Flooded => &[Condition::Rusted, Condition::Damaged],
-            Self::Plundered => &[Condition::Rusted, Condition::Damaged, Condition::Average],
-            Self::Collapsed => &[Condition::Damaged],
-        }
+        &crate::data::data().loot.wear[self as usize].1
     }
 }
 
@@ -133,7 +116,7 @@ impl From<MoundState> for TombState {
 }
 
 /// A burial not yet opened: enough to roll its goods when it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Burial {
     pub rank: Rank,
     /// 1 at the surface mounds to 5 in the deep.
@@ -155,12 +138,12 @@ impl Burial {
 
     /// The tier's multiplier on value, in tenths.
     pub fn multiplier(self) -> i32 {
-        [10, 15, 25, 40, 60][self.tier as usize - 1]
+        crate::data::data().loot.tiers[self.tier as usize - 1].value_x10
     }
 }
 
 /// What lifting a stone lid finds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Lying {
     Quiet,
     Restless,
@@ -172,19 +155,12 @@ pub enum Lying {
 
 impl Lying {
     pub fn roll(rng: &mut Rng) -> Lying {
-        match rng.range(1, 100) {
-            1..=55 => Self::Quiet,
-            56..=75 => Self::Restless,
-            76..=85 => Self::Robbed,
-            86..=92 => Self::TrappedLid,
-            93..=97 => Self::FalseBottom,
-            _ => Self::Odd,
-        }
+        crate::data::pick(rng, &crate::data::data().loot.lying)
     }
 }
 
 /// The types of grave good, in the order of the d100 table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Good {
     Coins,
     Pottery,
@@ -203,26 +179,12 @@ pub enum Good {
 
 impl Good {
     pub fn roll(rng: &mut Rng) -> Good {
-        match rng.range(1, 100) {
-            1..=18 => Self::Coins,
-            19..=32 => Self::Pottery,
-            33..=40 => Self::Vessel,
-            41..=54 => Self::Jewellery,
-            55..=62 => Self::Gems,
-            63..=72 => Self::Weapon,
-            73..=77 => Self::Armour,
-            78..=83 => Self::Supplies,
-            84..=88 => Self::Figurine,
-            89..=91 => Self::Mask,
-            92..=94 => Self::OrganJar,
-            95..=98 => Self::Writing,
-            _ => Self::Sorcerous,
-        }
+        crate::data::pick(rng, &crate::data::data().loot.goods)
     }
 }
 
 /// One thing to be put somewhere: an item before it exists.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Find {
     pub kind: ItemKind,
     pub quality: Option<Quality>,
@@ -290,14 +252,7 @@ pub fn coins(value: i32) -> Vec<Find> {
 }
 
 fn metal(rng: &mut Rng, tier: u8) -> Material {
-    // Copper, bronze, iron, steel, nordic steel, magical alloy.
-    let shares: [u32; 6] = match tier {
-        1 => [35, 40, 25, 0, 0, 0],
-        2 => [15, 35, 40, 10, 0, 0],
-        3 => [5, 20, 40, 30, 5, 0],
-        4 => [0, 10, 30, 40, 17, 3],
-        _ => [0, 0, 20, 40, 30, 10],
-    };
+    let shares = crate::data::data().loot.tiers[tier.clamp(1, 5) as usize - 1].metal_shares();
     let mut roll = rng.range(1, 100) as u32;
     for (material, share) in Material::ALL.into_iter().zip(shares) {
         if roll <= share {

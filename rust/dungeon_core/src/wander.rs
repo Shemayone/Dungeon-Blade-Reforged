@@ -23,7 +23,7 @@ pub const ARRIVE_MIN: u32 = 8;
 pub const ARRIVE_MAX: u32 = 24;
 
 /// What a wandering result brings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Wandering {
     Creature,
     /// One tier higher than the place: until deeper tiers have their
@@ -48,7 +48,7 @@ impl Wandering {
 }
 
 /// A sign: a line of text, and whether it tries the nerve.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sign {
     pub text: String,
     pub dread: bool,

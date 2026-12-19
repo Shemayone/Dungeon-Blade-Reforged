@@ -12,6 +12,9 @@ extends Node
 ## thief through the first barrow's grave goods: a necklace off a statue,
 ## an urn smashed. `--scenario=traps` walks a thief into the third barrow,
 ## where there is a pit in the floor.
+## `--scenario=save` starts a thief, walks a little and quits; run
+## `--scenario=continue` after it, with the same `--save=<folder>`, to take
+## the same thief up again from the main menu.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -25,8 +28,25 @@ func _ready() -> void:
 		elif not arg.begins_with("--"):
 			out_dir = arg
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	# Every script but "continue" starts from nothing saved.
+	if scenario != "continue":
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--save="):
+				var dir := arg.trim_prefix("--save=")
+				for file in ["world.sav", "bones.sav", "session.replay"]:
+					if FileAccess.file_exists(dir.path_join(file)):
+						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario == "save":
+		await _run_save()
+		get_tree().quit(0)
+		return
+	if scenario == "continue":
+		await _run_continue()
+		return
+	# The main menu: with nothing saved, Enter begins a new looter.
+	await _key(KEY_ENTER)
 	if scenario == "death":
 		await _run_death()
 	elif scenario == "quiet":
@@ -239,3 +259,39 @@ func _run_traps() -> void:
 	await _shot("72_the_pit")
 	await _key(KEY_I)
 	await _shot("73_belt_and_pack")
+
+func _run_save() -> void:
+	await _shot("s1_menu_empty")
+	await _key(KEY_ENTER)
+	# The thief is first on the list.
+	await _key(KEY_ENTER)
+	await _keys(KEY_RIGHT, 6)
+	await _keys(KEY_DOWN, 3)
+	await _shot("s2_walked")
+	var f := FileAccess.open(out_dir.path_join("save_state.txt"), FileAccess.WRITE)
+	f.store_string(game.state_line())
+	f.close()
+	print("state ", game.state_line())
+
+func _run_continue() -> void:
+	await _shot("c1_menu_continue")
+	await _key(KEY_ENTER)
+	await _shot("c2_continued")
+	var want := FileAccess.get_file_as_string(out_dir.path_join("save_state.txt"))
+	var got: String = game.state_line()
+	print("state ", got)
+	if want == "" or got != want:
+		push_error("continued as '%s', wanted '%s'" % [got, want])
+		get_tree().quit(1)
+		return
+	# Out to the menu and back: Escape saves, Continue loads.
+	await _keys(KEY_RIGHT, 2)
+	var moved: String = game.state_line()
+	await _key(KEY_ESCAPE)
+	await _shot("c3_menu_again")
+	await _key(KEY_ENTER)
+	if game.state_line() != moved:
+		push_error("after the menu: '%s', wanted '%s'" % [game.state_line(), moved])
+		get_tree().quit(1)
+		return
+	get_tree().quit(0)

@@ -2,7 +2,7 @@
 //! effort, and six wound points fill with real injuries.
 
 /// Where a blow lands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Location {
     Head,
     Body,
@@ -30,7 +30,9 @@ impl Location {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Severity {
     Light,
     Serious,
@@ -52,7 +54,7 @@ impl Severity {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Wound {
     pub location: Location,
     pub severity: Severity,
@@ -75,7 +77,7 @@ impl Wound {
 
 /// What a blow does, by its damage after armour against the target's
 /// wound threshold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Hurt {
     /// Stopped by armour.
     None,
@@ -113,7 +115,7 @@ pub const BLEED_STAMINA_TURNS: u32 = 5;
 pub const BLEED_WOUND_TURNS: u32 = 20;
 
 /// The injuries of a looter.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Health {
     pub wounds: Vec<Wound>,
     /// Turns left to live, when dying.

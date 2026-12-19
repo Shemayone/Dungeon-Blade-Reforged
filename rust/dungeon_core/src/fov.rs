@@ -6,13 +6,13 @@
 //! as exact integer fractions, so the result does not depend on rounding.
 
 /// A slope as a fraction `num / den`, `den > 0`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Slope {
     num: i64,
     den: i64,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Row {
     depth: i64,
     start: Slope,

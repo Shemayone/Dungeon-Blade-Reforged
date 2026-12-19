@@ -10,6 +10,7 @@ mod audio;
 mod creation_ui;
 mod game;
 mod inventory_ui;
+mod menu_ui;
 mod paint;
 
 struct DungeonBlade;

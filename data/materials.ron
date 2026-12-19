@@ -1,0 +1,37 @@
+// What things are made of and how worn they are, with what each does to
+// a check and to a price. From the metal and condition tables of the Items
+// and economy tab.
+//
+// metals:     modifier is added to checks made with the item; price_x10 is
+//             what the metal does to the iron price, in tenths.
+// conditions: modifier as above; price_x4 is what wear does to the price,
+//             in quarters.
+// gems:       worth in silver, cheapest first.
+// coins:      worth of one coin in tenths of a silver piece, by make.
+(
+    metals: [
+        (id: Copper, name: "copper", modifier: -1, price_x10: 5),
+        (id: Bronze, name: "bronze", modifier: 0, price_x10: 8),
+        (id: Iron, name: "iron", modifier: 0, price_x10: 10),
+        (id: Steel, name: "steel", modifier: 1, price_x10: 30),
+        (id: NordicSteel, name: "nordic steel", modifier: 2, price_x10: 100),
+        (id: MagicalAlloy, name: "magical alloy", modifier: 3, price_x10: 400),
+    ],
+    conditions: [
+        (id: Rusted, name: "rusted", modifier: -2, price_x4: 1),
+        (id: Damaged, name: "damaged", modifier: -1, price_x4: 2),
+        (id: Average, name: "average", modifier: 0, price_x4: 4),
+        (id: Good, name: "good", modifier: 1, price_x4: 6),
+        (id: Pristine, name: "pristine", modifier: 2, price_x4: 8),
+    ],
+    gems: [
+        (id: Amber, name: "amber", price: 20),
+        (id: Jet, name: "jet", price: 30),
+        (id: Garnet, name: "garnet", price: 50),
+        (id: Pearl, name: "pearl", price: 80),
+        (id: Amethyst, name: "amethyst", price: 120),
+        (id: Sapphire, name: "sapphire", price: 200),
+        (id: Ruby, name: "ruby", price: 300),
+    ],
+    coins: [(Copper, 1), (Bronze, 1), (Silver, 10), (Gold, 100)],
+)

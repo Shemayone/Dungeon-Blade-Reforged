@@ -7,7 +7,7 @@ use crate::tile::Tile;
 pub const MAP_WIDTH: i32 = 100;
 pub const MAP_HEIGHT: i32 = 100;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cell {
     pub tile: Tile,
     pub structures: Vec<StructureId>,
@@ -20,7 +20,7 @@ impl Cell {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(PartialEq, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Level {
     pub width: i32,
     pub height: i32,
