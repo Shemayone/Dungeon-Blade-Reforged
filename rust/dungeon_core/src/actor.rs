@@ -3,6 +3,7 @@
 //! The player and creatures are the same type, held in one arena in
 //! [`crate::World`]. The player is always the first actor.
 
+use crate::ai::{Mind, State};
 use crate::entity::ItemId;
 use crate::geom::GridPos;
 use crate::rules::Character;
@@ -22,20 +23,6 @@ pub enum ActorKind {
     RatPack,
     BoneWalker,
     Shambler,
-}
-
-/// What a creature is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum Mood {
-    /// Lying still until something wakes it.
-    Dormant,
-    /// Moving about with nothing in mind.
-    #[default]
-    Wandering,
-    /// After the looter.
-    Hunting,
-    /// Running from the looter.
-    Fleeing,
 }
 
 impl ActorKind {
@@ -87,11 +74,20 @@ pub struct Actor {
     pub health: Health,
     /// Wound points taken, for creatures, against the Hits of their kind.
     pub hits_taken: u32,
-    pub mood: Mood,
-    /// Clock time at which a hunter last saw the looter.
-    pub seen_at: u64,
-    /// Clock time until which a broken creature keeps running.
-    pub flee_until: u64,
+    /// A creature's state and what it knows.
+    pub mind: Mind,
+    /// Known for what it is. A dormant bone-walker is a heap of bones
+    /// until it moves or a search finds it out.
+    pub revealed: bool,
+    /// The passive Detection roll against it has been made.
+    pub glanced: bool,
+    /// Its smell has been remarked on.
+    pub smelled: bool,
+    /// Clock time at which the looter last heard it, so that a run of
+    /// steps is one line in the log.
+    pub heard_at: u64,
+    /// Dread built up underground, for looters.
+    pub dread: i32,
     /// Has hold of the looter (shamblers).
     pub grabbing: bool,
     /// Guarding until their next action: +2 Defence.
@@ -116,12 +112,12 @@ impl Actor {
             character,
             health: Health::default(),
             hits_taken: 0,
-            mood: match kind {
-                ActorKind::BoneWalker | ActorKind::Shambler => Mood::Dormant,
-                _ => Mood::Wandering,
-            },
-            seen_at: 0,
-            flee_until: 0,
+            mind: Mind::new(kind.rest_state(), pos),
+            revealed: kind.rest_state() != State::Dormant,
+            glanced: false,
+            smelled: false,
+            heard_at: 0,
+            dread: 0,
             grabbing: false,
             guarding: false,
             fumbled: false,

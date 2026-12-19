@@ -11,41 +11,47 @@
 
 pub mod action;
 pub mod actor;
+pub mod ai;
 pub mod background;
 pub mod check;
 pub mod combat;
-pub mod fight;
 pub mod container;
 pub mod entity;
+pub mod explore;
+pub mod fight;
 pub mod fov;
 pub mod gen;
 pub mod geom;
 pub mod light;
 pub mod map;
-pub mod path;
 pub mod names;
+pub mod noise;
+pub mod path;
 pub mod rng;
 pub mod rules;
 pub mod schedule;
 pub mod tile;
-pub mod wound;
+pub mod wander;
 pub mod world;
+pub mod wound;
 
 pub use action::{Action, ItemDest};
-pub use actor::{Actor, ActorId, ActorKind, Mood};
-pub use combat::{AttackRoll, CreatureStats, WeaponStats};
-pub use fight::{Blow, DeathReport};
-pub use wound::{Health, Location, Severity, Wound};
+pub use actor::{Actor, ActorId, ActorKind};
+pub use ai::{Heard, Mind, State};
 pub use background::{Background, KitPlace};
 pub use check::{CheckResult, Difficulty, Modifier};
+pub use combat::{AttackRoll, CreatureStats, WeaponStats};
 pub use container::{Container, ContainerId};
 pub use entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
     StructureKind, Stuck,
 };
+pub use fight::{Blow, DeathReport};
 pub use geom::{Dir8, GridPos};
 pub use light::{DayPhase, Sight};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
+pub use noise::{Distance, Sound};
 pub use rules::{Attribute, Character, Skill};
 pub use tile::Tile;
 pub use world::{Event, Interaction, InteractionTarget, MoveOutcome, World};
+pub use wound::{Health, Location, Severity, Wound};
