@@ -969,14 +969,14 @@ impl World {
     /// left open and robbed for whoever comes after.
     fn plunder(&mut self, g: usize, tomb: StructureId, events: &mut Vec<Event>) {
         let at = self.structure(tomb).pos;
-        let tier = self.structure(tomb).burial.map_or(1, |b| b.tier) as u32;
+        let reckoned = self.structure(tomb).burial.map_or(10, |b| b.reckoned());
         if let Some(burial) = &mut self.structures[tomb.0 as usize].burial {
             burial.lying = Some(Lying::Robbed);
             burial.state = TombState::Plundered;
         }
         self.unseal(tomb, &mut Vec::new(), false);
         self.structures[tomb.0 as usize].state = OpenState::Open;
-        let took = self.play_rng.range(20, 60) as u32 * tier;
+        let took = self.play_rng.range(50, 150) as u32 * reckoned / 100;
         let gang = &mut self.gangs[g];
         gang.haul += took;
         gang.goal = None;

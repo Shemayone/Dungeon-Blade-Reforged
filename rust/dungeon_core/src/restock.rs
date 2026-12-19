@@ -412,7 +412,7 @@ impl World {
             if let Some(burial) = st.burial {
                 // Nobody has had the lid off: what lay there is reckoned,
                 // not rolled.
-                silver += self.play_rng.range(20, 60) as u32 * burial.tier as u32;
+                silver += self.play_rng.range(50, 150) as u32 * burial.reckoned() / 100;
                 let st = &mut self.structures[s.0 as usize];
                 st.burial = None;
                 st.cache = None;

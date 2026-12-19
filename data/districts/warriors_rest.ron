@@ -28,8 +28,8 @@ DistrictTheme(
         collapse_chance: 0,
         lit_braziers: 10,
     ),
-    ranks: [(Warrior, 82), (Noble, 16), (Royal, 2)],
-    tomb_states: (quiet: 40, restless: 52, plundered: 8, restless_per_tier: 10),
+    ranks: [(Freeholder, 42), (Commoner, 30), (Warrior, 24), (Noble, 4)],
+    tomb_states: (quiet: 40, restless: 48, plundered: 12, restless_per_tier: 10),
     contents: (
         empty: 14,
         goods: 8,

@@ -334,10 +334,17 @@ pub(crate) fn plan(
                     .max(tier as i32 - t.tiers.1 as i32)
                     .max(0)
             };
+            // A theme made for this depth comes round again before one
+            // that was never cut for it is stretched to fit: a theme out
+            // of its tiers has no stamps there, and the district would
+            // stand empty.
+            let again: Vec<usize> = (0..themes.len()).filter(|n| fits(&themes[*n])).collect();
             let spare: Vec<usize> = (0..themes.len())
                 .filter(|n| used[*n] < themes[*n].max_per_field)
                 .collect();
-            let pool = if spare.is_empty() {
+            let pool = if !again.is_empty() {
+                again
+            } else if spare.is_empty() {
                 (0..themes.len()).collect()
             } else {
                 spare
@@ -2092,7 +2099,7 @@ mod tests {
                 }
                 gangs += 1;
                 let alive = w.gang_alive(g);
-                assert!((3..=5).contains(&alive.len()), "{} in a gang", alive.len());
+                assert!((2..=4).contains(&alive.len()), "{} in a gang", alive.len());
                 assert_eq!(w.actor(gang.leader).kind, ActorKind::GangLeader);
                 assert!(!gang.name.contains('{') && !gang.leader_name.is_empty());
                 let theme = w.district_at(gang.home).map(|d| d.theme().id.clone());

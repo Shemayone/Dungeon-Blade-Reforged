@@ -1439,10 +1439,10 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                         st.state = OpenState::Open;
                         st.broken = true;
                         if world.rng.percent(40) {
-                            gen::fill_storage(world, chest, 1, 2);
+                            gen::fill_storage(world, chest, tier, 1, 2);
                         }
                     } else {
-                        gen::fill_storage(world, chest, 2, 4 + tier as i32);
+                        gen::fill_storage(world, chest, tier, 2, 4 + tier as i32);
                         if world.rng.percent(30) {
                             world.structures[chest.0 as usize].locked = true;
                         }
@@ -1457,7 +1457,7 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                     let stand = world.spawn_structure(kind, pos);
                     let chance = if robbed { chance / 5 } else { chance };
                     if world.rng.percent(chance) {
-                        if let Some(find) = gen::random_find(world) {
+                        if let Some(find) = gen::random_find(world, tier) {
                             world.stock(stand, vec![find]);
                         }
                     }
@@ -1507,9 +1507,9 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                     if roll <= 5 {
                         // Someone got this far and no farther.
                         let body = world.spawn_structure(StructureKind::DeadLooter, pos);
-                        gen::fill_storage(world, body, 1, 3);
+                        gen::fill_storage(world, body, tier, 1, 3);
                     } else if roll <= fill.goods as i32 {
-                        if let Some(find) = gen::random_find(world) {
+                        if let Some(find) = gen::random_find(world, tier) {
                             world.put(find, ItemLocation::Ground(pos));
                         }
                     }
@@ -1518,7 +1518,7 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                     if world.rng.percent(if robbed { 20 } else { 35 }) {
                         let stone = world.spawn_structure(StructureKind::Flagstone, pos);
                         world.structures[stone.0 as usize].hidden = true;
-                        gen::fill_storage(world, stone, 1, 2);
+                        gen::fill_storage(world, stone, tier, 1, 2);
                     }
                 }
                 '^' => {

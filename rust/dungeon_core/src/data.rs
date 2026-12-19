@@ -173,11 +173,27 @@ impl TierDef {
     }
 }
 
+/// How much of a roll's worth is found as coin.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoinDef {
+    /// Percent of its worth that a roll pays when it comes up coin, or
+    /// cannot afford its good.
+    pub pays: u32,
+    /// How many lesser things a roll may buy with what its good leaves
+    /// of its worth.
+    pub more: u32,
+    /// The least and most, in percent, of what is left after those
+    /// that lies about as coin.
+    pub change: (u32, u32),
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LootData {
     pub ranks: Vec<RankDef>,
     pub tiers: Vec<TierDef>,
+    pub coin: CoinDef,
     pub goods: Vec<(Good, u32)>,
     pub lying: Vec<(Lying, u32)>,
     pub wear: Vec<(TombState, Vec<Condition>)>,
@@ -391,6 +407,15 @@ impl GameData {
                     i + 1
                 ));
             }
+        }
+        if loot.coin.pays > 100
+            || loot.coin.change.0 > loot.coin.change.1
+            || loot.coin.change.1 > 100
+        {
+            return Err(format!(
+                "data/{}: coin: shares are percents, the least before the most",
+                FILES[4]
+            ));
         }
         check_table(FILES[4], "goods", &loot.goods)?;
         check_table(FILES[4], "lying", &loot.lying)?;
