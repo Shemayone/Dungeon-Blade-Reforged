@@ -1,0 +1,120 @@
+// The kinds of field in the region around the looters' camp, and the rings
+// that decide how deadly a field is. All levels of a field share one grid,
+// so a shaft at a tile lands on the same tile below.
+//
+// One tile is about five feet: the space one looter stands in. Sizes and
+// counts follow "Map scale" and "Many fields" in the game design document.
+// Field meanings: data/fields/README.md.
+FieldProfiles(
+    rings: [
+        Ring(
+            id: "near",
+            name: "near ring",
+            summary: "A morning's walk from camp. Picked over for generations, and the place to learn the trade.",
+            tiers: (1, 2),
+            crypt_tier_bonus: 0,
+        ),
+        Ring(
+            id: "middle",
+            name: "middle ring",
+            summary: "A day out. The mazes here run from easy pickings by the shaft to things no crew has come back from.",
+            tiers: (1, 4),
+            crypt_tier_bonus: 0,
+        ),
+        Ring(
+            id: "far",
+            name: "far ring",
+            summary: "Two days out, across the worst of the marsh. Nothing here is safe, on the surface or under it.",
+            tiers: (2, 5),
+            crypt_tier_bonus: 1,
+        ),
+    ],
+    profiles: [
+        // Four fields in ten. A short trip: open a few cairns and go home.
+        FieldProfile(
+            id: "cairn_scatter",
+            name: "Cairn scatter",
+            summary: "Forty to sixty small cairns on open moor. Crypts of one to three chambers and nothing beneath them.",
+            weight: 4,
+            rings: ["near", "middle", "far"],
+            size: (240, 160),
+            margin: 12,
+            mounds: (40, 60),
+            mound_spacing: 12,
+            mound_sizes: [("cairn", 70), ("barrow", 30)],
+            authored_sockets: (0, 0),
+            maze: None,
+        ),
+        // Three fields in ten. Bigger mounds and richer dead, still with
+        // the sky a short climb away.
+        FieldProfile(
+            id: "barrow_field",
+            name: "Barrow field",
+            summary: "Eighty to a hundred mounds of every size, great barrows among them. No maze below.",
+            weight: 3,
+            rings: ["near", "middle", "far"],
+            size: (360, 240),
+            margin: 12,
+            mounds: (80, 100),
+            mound_spacing: 12,
+            mound_sizes: [("cairn", 20), ("barrow", 62), ("great_barrow", 18)],
+            authored_sockets: (1, 3),
+            maze: None,
+        ),
+        // Two fields in ten, the heart of the game: a hundred mounds over a
+        // maze of ten to twelve districts.
+        FieldProfile(
+            id: "maze_field",
+            name: "Maze field",
+            summary: "About a hundred mounds, a dozen of which lead down into a maze of ten to twelve districts.",
+            weight: 2,
+            rings: ["near", "middle", "far"],
+            size: (360, 240),
+            margin: 12,
+            mounds: (90, 110),
+            mound_spacing: 12,
+            mound_sizes: [("cairn", 20), ("barrow", 60), ("great_barrow", 20)],
+            authored_sockets: (4, 6),
+            maze: Some(Maze(
+                entrances: (11, 13),
+                district_cell: 80,
+                districts: (10, 12),
+                extra_links: (30, 40),
+                secret_links: (8, 14),
+                rooms: (350, 450),
+                side_crypts: (250, 400),
+                min_loops: 30,
+                safe_radius: 100,
+                deep: false,
+            )),
+        ),
+        // One in the whole region, in the far ring, where the story's last
+        // act is set: a maze field with the deep beneath its far districts.
+        FieldProfile(
+            id: "deep_field",
+            name: "Deep field",
+            summary: "The one field whose maze goes on down. Twelve districts, and the deep under the farthest of them.",
+            weight: 0,
+            one_per_region: true,
+            rings: ["far"],
+            size: (360, 240),
+            margin: 12,
+            mounds: (95, 110),
+            mound_spacing: 12,
+            mound_sizes: [("cairn", 20), ("barrow", 56), ("great_barrow", 24)],
+            authored_sockets: (6, 8),
+            maze: Some(Maze(
+                entrances: (11, 13),
+                district_cell: 80,
+                districts: (12, 12),
+                extra_links: (30, 40),
+                secret_links: (10, 16),
+                rooms: (380, 450),
+                side_crypts: (280, 400),
+                min_loops: 36,
+                safe_radius: 120,
+                deep: true,
+            )),
+        ),
+    ],
+)
