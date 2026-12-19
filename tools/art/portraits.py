@@ -19,11 +19,20 @@ PALETTE = {
 }
 DYES = {
     "thief": dict(w="4d2a22", W="985536", v="251b38", V="49365a", a="785672", A="ac8e89"),
-    "ranger": dict(w="422622", W="7a4521", v="203d31", V="42692f", a="81a337", A="c3d253"),
+    "ranger": {
+        "b": "493022", "w": "835226", "W": "bd7c2d", "O": "e9b23a", "G": "ffdc60",
+        "s": "925537", "d": "c1825d", "D": "eba773", "f": "ffd093", "F": "ffdfb1",
+        "v": "254330", "V": "57803e", "i": "585498", "a": "9197df",
+        "r": "973735", "R": "db6550", "1": "354565", "2": "63799e", "3": "a4c4d6",
+    },
     "warrior": dict(b="2b171b", s="53242a", d="853e2b", D="b26035", f="e29750", F="ffca73"),
     "knight": dict(w="764221", W="e9a43c", v="701630", V="af192b", a="e94c27", A="ff9653"),
     "barbarian": dict(w="252143", W="54468a", i="71bfdb", v="703525", V="985133", a="cb8b4c", A="fed47f"),
-    "mage": dict(s="84505b", d="af7975", D="e0ad93", f="ffd8b4", F="fff5dc", i="94a72e", W="3e3576"),
+    "mage": {
+        "b": "44375e", "s": "605981", "d": "8581a8", "D": "b9b9d1", "f": "dfdfed", "F": "f4f2ee",
+        "w": "24213b", "W": "4c476f", "v": "251f48", "V": "4b437c", "i": "72d6cf",
+        "r": "412145", "R": "9b4978", "1": "37304c", "2": "645e86", "3": "9d9cc0", "4": "d6dbed",
+    },
     "sorcerer": dict(w="45252a", W="7e4642", v="2a1445", V="52237d", a="a545af", A="df7ce0", i="00c5bf"),
     "gravedigger": dict(w="605041", W="b4a680", v="482e2c", V="77432c", a="b9702e", A="e29e48"),
     "wanderer": dict(v="6d2d20", V="b35520", a="e48c1f", A="ffcf49"),
@@ -61,40 +70,6 @@ BRAWN = """
 ........sddDfffffDss
 .........ssddddddss
 ...........bbbbbbb
-"""
-
-# The bow-woman and the witch have high cheeks and a tapered chin.
-KEEN = """
-........ssssssssss
-.....sssDDfffffffDDs
-....sdDfffFFFFFFFFfDs
-...sdDffFFFFFFFFFFFfDs
-..sdDffFFFFFFFFFFFFFfds
-..sdDfffffffffffffffFDs
-.sdDfffffffffffffffffDs
-.sdDfffffffFFffFfffffDs
-.sddssssDffffffDDsssDfs
-.ssbbbbbbbsfffDsbbbbbss
-.sdDffDDdbbsDfdbdDfffDs
-.sdbkkkbbddDdfDdssbbkbs
-.sdbbkkkkksddfDdbkkkkbs
-.sdskIIikIbsDffdkiIIbss
-.sdDdssbbddDDffdssbddDs
-.sdDfDDDDffddfFDdDDfffs
-.sdDfffffffdDffFffFffDs
-.sdDfffDfDddDffDdDfDDds
-..sddDDDDDsbdDDbsDDdds
-..sdDdDDffffDsDDfDffds
-...sdDDffffDDfDDffffds
-...sdDDffDsrDsrsDDfds
-....sdDDdrbbbbbbrDDds
-.....sdDDdRrRRRrdDDs
-......sdDDdddddDffs
-.......sdDDDDffffds
-........sdDDfffFds
-.........sdDfffds
-..........sdddds
-...........ssss
 """
 
 # Chin folds and sunken eyes.
@@ -334,40 +309,119 @@ kkwwwwkkkkkk
 kkkkkkk
 """
 
-# The cropped mage's hair and red witch-mark.
-BOB = """
-............kkkkkkkkk
-........kkkkwwwwwkkwwkkkk
-......kkwWWwwwwwwwwwWwwwwkk
-.....kwwwkkkwwkkkkwkwkwWWwwk
-....kwWwkkwkwWwkkwkwwkwkwkwwk
-...kwwwwkkwkwWwkkwkwwkwkwkkwwk
-..kwwwkkwkwkwkwkkwkwwkwwkkkwwk
-.kkwWwkkwkwkwkwkkwkwwkwwkkkkwwk
-.kkwwkkkwkwkwkwkkwkkwkkwkkkkwwk
-.kkwkkkkkkkkkkk..kkkkkkkkkkkkwk
-.kwwkkkkkk.k.kk.r.kk.k.kkkkkkwkk
-.kwwkk..........R..........kkwwk
-.kwkkk.........rRr..........kkwk
-.kwkk..........rRr..........kkwk
-.kkwk...........r...........kkwk
-.kkWk...........r...........kkwk
-.kkwk.......................kkwk
-.kkwk.......................kkwk
-.kkwk.......................kkwk
-.kkwk.......................kkwk
-.kkWk.......................kwwk
-.kkww.......................kwwk
-..kwwk......................kkwk
-..kkwk......................kwkk
-..kkwk......................kwkk
-...kkk......................kkk
+# The ranger turns to look across her shoulder. Her hood rests on her
+# mail. The mage looks straight out through the two curves of her horns.
+# Keep both on separate grids so the face angles and silhouettes can differ.
+RANGER = """
+................................................
+..................bbbbbbbbb.....................
+...............bbwWWOOOOWwwbbb..................
+............bwWOGGGGOOOGGOOWWwbb................
+...........bwOOGJJGGOOWOOOOOOOWwb...............
+..........bwOOGGJJJGOWwwbwwOOOOWWb..............
+.........bwOOGGGGGOWwWOOGGOWwWOOOWWb............
+.......bbwWOGJGGOWWGGJGGOWWbbwWOOOOWbb..........
+......bwwWOGGGOOWwOGJGGOwbsDDDDdswWOOWWbb.......
+.....bwOWOGGGOWwWOGJGGOwbbsdDffFDdswOOGOWb......
+.....bWOGOGOWwWOGGJGGOWbbsdDffFFFfdswOGGOWb.....
+.....bWOOGGOWwGGGJGGOWbbsdDffFFFFFfdsWOGGOWb....
+....bwOOGGOWwOOGGGGOWbbsdDffFFFFFFfdswOGGOWb....
+....bWOOGOWwGOGGGGOWwbsdDffFFFFFFFFdbwOGGOWb....
+....bWOGGOwWOGGGOOWwbddDffFFFFFFFFFdbwWOGGOWb...
+...bwOGOWWGOGGOOWwsbsdDffFFFFFffFFFdbwWOGGOWb...
+...bWOGOWOWWGOWwsdbsdDffFffFFFFFFfDdbwWOGGOWb...
+...bOGGOWOGOOsDffssdDfdsdddddFFfddsbbwWOGGOWb...
+..bwOGGWGWOOsDfffDsDDsbbbbbbsFFdskksbwWOGGOWb...
+..bWOGOwOGWOsfdssDddfffDDDdsbfFfdsDdbwWOGGOWb...
+..bWGGOWOGOWdDsddsfffdbbbbsdfFFfdbbbbwWOGGOWb...
+.bwOGGOGGOOwsDsdFsDfbkkkkkkbDFFDbkkkbwWOGGOWb...
+.bWOGOGOWOwbbdDsdssDdbIIkkiIdFFfDIkibwwOGGOWb...
+.bWGGOWOGOwbbsdDsDddfddDaiaDDFFFfdaDsWOOOGOWb...
+.bOGOWWOGOwbbbsDDffdFffDdddffDFFfffdswWOOGGOwb..
+bwOGOWWOGGOwbbssOGdsFFFFFFFFFFfFFFFDswWOGGGOWwb.
+bWOGOWWOGGOwbbwbGObbfFFFFFFFFFffDfFfdsWOOGGGOWbb
+bOGGOWWOGGOWwbwOWGwbffFFFFFFfdsDDdsbwWWOOOGGGOWb
+kkkkkkkkkGOWwbwObJbdDfffFFFFFFFfDddswWwWOOOGGGOw
+3444444332kkbbbOGGbddDfffFfFffDDfffsbwWwWwOGGGOw
+2222222344332kkbObbdsdDDfffffdrsRsDsbwWWwWwOGGGO
+111111222334432kksddssdDDfffdsbbbbdwWWwWOGwWOGGO
+11111111122234432kssdDdsDffffffRRDsbwWWwWOOwWOGG
+1123322211112234432ksdDDdDffffddDsbbwWwwWOGGwOGO
+223433222211112234432kksdDDffffDsbbwwWwWOOOGGOOb
+11234332222111112234432kkddDffDsbbWOObwWwOOOOGOw
+111123422221vVVVVvvv344332kkkkkkkwOOOGbOwWOGGOOW
+k1111234221vVVVvvVVVv234444333333bGJGbkwOwWOGGOW
+2kk1112421vV2kvVvVVVVVVv222222111bOGGbVkwOwWOGGO
+342kk11321V2kVVVVVVvvvVVVVvvvvvvVwbOobVVVkOwWOGG
+23442k121v2kVVVvvVvvvvvvvVVVVVVvVVwwVVVvvVkOwWOG
+1123442kvVVkVVVvvVVVVVVVVVVVVVVVVvwwVvvvvvVkOwWO
+111223432VvvvvVVVVvvvvvvvvvvvvvvvVvwwvvvvvVVkOwW
+21111223432vvVVVvvvvvvvvvvvvvvvvvvvwwvvvVVVVVkOw
+332111222342kVvvvvvvvvvvvvvvvvvvvVbOObvVVVVVVVkO
+2432111112234kvvvvvvvvvvvvvvvvvvvbOGGObvVVVVVVVk
+12433211112224kvvvvvvvvvvvvvvvvvbOGJJGObvVVVVVvv
+112343321111234kvvvvvvvvvvvvvvvvvbOGGObvVVVVvvvv
+"""
+
+MAGE = """
+................................................
+...............kkkkk........kkkkk...............
+.............k2223211kkkkkk1123222k.............
+...........k1223334321k11k1223333221k...........
+.........kk12334443321kkkk12334443321kk.........
+........k12233333332211kk11223333333221k........
+.......k233213213322111kk111223312312332k.......
+......k233221221223211kkkk112322122122332k......
+.....k23332222121kkkk11kk11kkkk12112223332k.....
+....k233332221kkwkkk1k1kk1k1Wkkwkk112333332k....
+...k123333221kkwk2kkk112211kkk2kwkk122333321k...
+...k13434221k1kwk23k11233211k32kwk1k12243431k...
+..k12334221kk1wkk132k234432k231kkw1kk12243321k..
+..k1233321kk1kkWk12k123ii321k21kWkk1kk1233321k..
+.k12212211k1w1k321k1k12ii21k1k123k1w1k11221221k.
+.k122233321W1wk344331k1221k123432kw1W123332221k.
+.k1234432k1W1kkk122331k121133221kkk1W1k2344321k.
+.k1233211kk1Wk1kkfDffFkkkk3ffDfkk1kW1kk1123321k.
+.k1222211kw1Wk1kDffFFFf11fffFffDk1kW1wk1122221k.
+.k1232211kk1WwkdffFFFffDDffFFFdsdkwW1kk1122321k.
+.k13422111k1WkksdffFFFFFfDFFFfdsskkW1k11122431k.
+..k1332211kk1wkkbbbsDffffffDsbbbkkw1kk1122331k..
+..k1221221k1wkkskkkbbsdffdsbbkkkskkw1k1221221k..
+...k1212211k1wkDkkkkkkDffDkkkkkkDkw1k1122121k...
+...k122332111wkDdIikIDdFFdDIkiIdDkw111233221k...
+....k11332111wkfDDssddfFFfddssDDfkw11123311k....
+.....k112221k1kDDkbDfffFFfffDbkDDk1k122211k.....
+.......k1231k1kdffkDfDdFFdDfDkffdk1k1321k.......
+.......k12211wkdDfkDffDfFdDfDkfDdkw11221k.......
+........kk1211ksDfbDffbdsbffDbfDsk1121kk........
+........kkk11kksDfdsfFffffFfsdfDskk11kkk........
+.......kwkk11k1kdDfffdrbrRdfffDdk1k11kkwk.......
+......kk1kk1WwkksdDfbkkkkkkbfDdskkwW1kk1kk......
+.....kk1Wkk1W1kkksDffdrRrddffDskkk1W1kkW1kk.....
+....kk1Wkkk1W1kkkksDffdDDdffDskkkk1W1kkkW1kk....
+.kkk11W1kk1W1k1kkkksDffffffDskkkk1k1W1kk1W11kkk.
+k22111k1kk1W1k1ww11ssDffffDss11ww1k1W1kk1k11122k
+k43221k1kk1W1k1wwwddssdDddssddwww1k1W1kk1k12234k
+.k43221kkk1W1k1w11ddDddssddDdd11w1k1W1kkk12234k.
+..k43221kk1W1k1www1dDDddddDDd1www1k1W1kk12234k..
+...k43221kk11k1ww111ddDDDDdd111ww1k11kk12234k...
+..kk432221kk1kkk1k111223322111k1kkk1kk122234kk..
+.kvvk432221k1kk111W1123333211W111kk1k122234kvvk.
+kvvVvk432221kkk11Wv1122112211vW11kkk122234kvVvvk
+vVVVVvk432221kk1VVv11k2222k11vVV1kk122234kvVVVVv
+VVVVvvvk432221k1VVVVk23ii32kVVVV1k122234kvvvVVVV
+VVVvvvVvk432221k1VvVkk2222kkVvV1k122234kvVvvvVVV
+vvVVVVvvvk432221k1VvVv1111vVvV1k122234kvvvVVVVvv
 """
 
 
 def portrait(name):
     palette = {**PALETTE, **DYES.get(name, {})}
     colors = {key: (*bytes.fromhex(value), 255) for key, value in palette.items()}
+    pattern = {"ranger": RANGER, "mage": MAGE}.get(name)
+    if pattern:
+        return Sprite.parse(pattern.replace(".", "p"), colors)
+
     rows = [["p"] * 48 for _ in range(48)]
 
     def put(x, y, pattern, flip=False):
@@ -383,7 +437,7 @@ def portrait(name):
         for flip in (False, True):
             put(edge, 36+i, "kvVaAaaVVv" if i < 9 else "aaVVvVv", flip)
             put(10+i, 36+i, "kvvaavv", flip)
-    if name not in ("mage", "knight", "warrior"):
+    if name not in ("knight", "warrior"):
         put(3, 2, MANE)
     put(15, 30, """
         bsssssssssdddddddb
@@ -405,14 +459,10 @@ def portrait(name):
         ......bdDDdb
         .......bssb
     """)
-    face = BRAWN
-    if name in ("ranger", "mage"):
-        face = KEEN
-    elif name in ("gravedigger", "sorcerer"):
-        face = WEATHERED
+    face = WEATHERED if name in ("gravedigger", "sorcerer") else BRAWN
     put(10 if name in ("knight", "warrior") else 12, 9, face)
 
-    if name in ("thief", "ranger", "wanderer"):
+    if name in ("thief", "wanderer"):
         if name == "thief":
             put(6, 3, FRINGE)
             # A scar and a torn silk mask covering the lower face.
@@ -431,10 +481,6 @@ def portrait(name):
                 ......kkkkvVVVvvk
                 ..........kkkkkk
             """)
-        elif name == "ranger":
-            put(7, 5, FRINGE, True)
-            put(10, 18, "kwWwk\nkwwk\nkwk\nkww\nkw\nkW\nkwk\nkkk")
-            put(12, 25, "GG\nGJ\n.G\nOG\nGJ\n.G")
         else:
             for i in range(32):
                 put(11, 6+i, "k" * 28)
@@ -496,14 +542,6 @@ def portrait(name):
                 put(8, 29+j, "kwwkwkk", flip)
             for i in range(4):
                 put(8+4*i, 37+2*i, "oOG\nbJI\n.fI\n.fF\n..f", flip)
-    elif name == "mage":
-        put(7, 4, BOB)
-        for flip in (False, True):
-            put(9, 28, "kkwk\nkwwk\nkwWk\n.kkk\n..kk\n...k", flip)
-            for j in range(15):
-                put(2+j, 33+j, "kvVaVAvk", flip)
-            put(12, 26, "OG\nGJ\nOG\n.G\n.O\n.G")
-        put(22, 42, "oGGGo\nGrRrG\nGRIrG\nGrRrG\noGGGo")
     elif name == "sorcerer":
         put(5, 0, CROWN)
         put(12, 30, GOATEE)
@@ -518,7 +556,7 @@ def portrait(name):
             put(33+i//3, 10+i, "wwwWk")
         for x, y in ((10, 12), (8, 17), (9, 23), (10, 29), (37, 14), (36, 24)):
             put(x, y, "wwWw\nwWwk\nWwwk\nwkwWw\n.kww\n..kw")
-    if name in ("thief", "warrior", "mage", "gravedigger"):
+    if name in ("thief", "warrior", "gravedigger"):
         for row in rows:
             row.reverse()
     return Sprite.parse("\n".join("".join(row) for row in rows), colors)
