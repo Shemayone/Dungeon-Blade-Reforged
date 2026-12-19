@@ -78,25 +78,6 @@ impl Fear {
     }
 }
 
-/// What the dark says to the shaken.
-const WHISPERS: [&str; 6] = [
-    "Someone says your name, quite close, and there is no one.",
-    "A whisper runs along the wall beside you and is gone.",
-    "You hear breathing that keeps time with your own, a little late.",
-    "Something behind you says a word in a voice you almost know.",
-    "A murmur, as of many people praying in another room. It stops when you stop.",
-    "You are sure, for a moment, that something laughed.",
-];
-
-/// Sounds that are not there, for the haunted.
-const FALSE_SOUNDS: [&str; 5] = [
-    "You hear bone scrape on stone {dir}.",
-    "Slow steps {dir}, coming this way.",
-    "A door grates open {dir}.",
-    "Something heavy is dragged over stone {dir}.",
-    "A shape stands at the edge of your light {dir}. When you look, it is a shadow.",
-];
-
 /// The difficulty of holding one's nerve at the sight of a creature.
 pub fn sight_difficulty(tier: u32) -> Difficulty {
     match tier {
@@ -172,24 +153,21 @@ impl World {
                 events.push(Event::Message(
                     "The dark presses on you. It has been dark for too long.".into(),
                 ));
-                self.add_dread(1, events);
+                // A whisperer at the shoulder makes the dark twice as bad.
+                let followed = self.whisperer().is_some_and(|h| !h.at_camp);
+                self.add_dread(1 + followed as i32, events);
             }
         }
         match self.fear() {
             Fear::Steady => {}
             Fear::Shaken => {
                 if self.play_rng.below_incl(WHISPER_EVERY - 1) == 0 {
-                    let line = self.play_rng.choose(&WHISPERS);
-                    events.push(Event::Message(line.into()));
+                    self.faint_whisper(events);
                 }
             }
             Fear::Haunted => {
                 if self.play_rng.below_incl(WHISPER_EVERY - 1) == 0 {
-                    let dir = Dir8::ALL[self.play_rng.below_incl(7) as usize];
-                    let line = self.play_rng.choose(&FALSE_SOUNDS);
-                    events.push(Event::Message(
-                        line.replace("{dir}", &format!("to the {}", dir.name())),
-                    ));
+                    self.false_sound(events);
                 }
             }
         }

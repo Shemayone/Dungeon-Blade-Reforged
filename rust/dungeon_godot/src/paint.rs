@@ -744,3 +744,19 @@ pub fn shambler(c: &mut Gd<CanvasItem>, at: Vector2, facing_right: bool, frame: 
     block(0.6, 0.22, 0.04, 0.04, rgb(20, 16, 14));
     block(0.5, 0.29, 0.14, 0.03, rgb(30, 20, 20));
 }
+
+/// The ghost that follows, where its sprite is missing: a pale hooded
+/// shape with nothing where the face would be.
+pub fn ghost(c: &mut Gd<CanvasItem>, at: Vector2, alpha: f32) {
+    let pale = Color::from_rgba(0.75, 0.9, 0.86, alpha);
+    c.draw_rect(
+        Rect2::new(at + Vector2::new(11.0, 12.0), Vector2::new(10.0, 16.0)),
+        pale,
+    );
+    c.draw_circle(at + Vector2::new(16.0, 10.0), 5.0, pale);
+    c.draw_circle(
+        at + Vector2::new(16.0, 10.0),
+        2.5,
+        Color::from_rgba(0.02, 0.03, 0.05, alpha),
+    );
+}

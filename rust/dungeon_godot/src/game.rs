@@ -37,7 +37,7 @@ pub struct Game {
     camera: Option<Gd<Camera2D>>,
     menu: Option<Gd<PopupMenu>>,
     menu_actions: Vec<(InteractionTarget, Interaction)>,
-    log_label: Option<Gd<Label>>,
+    log_label: Option<Gd<godot::classes::RichTextLabel>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
     sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
@@ -198,12 +198,15 @@ impl INode2D for Game {
         hud.add_child(&status);
         self.status_label = Some(status);
 
-        let mut log = Label::new_alloc();
+        // Rich text, so that what a ghost says can have a colour of its
+        // own. It takes no clicks: the ground under it is still ground.
+        let mut log = godot::classes::RichTextLabel::new_alloc();
         log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
         log.set_position(Vector2::new(12.0, -236.0));
         log.set_size(Vector2::new(1240.0, 226.0));
-        // A long line wraps: the log then grows upward, not off the screen.
-        log.set_v_grow_direction(godot::classes::control::GrowDirection::BEGIN);
+        log.set_use_bbcode(true);
+        log.set_scroll_active(false);
+        log.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         log.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
         hud.add_child(&log);
@@ -553,6 +556,20 @@ impl INode2D for Game {
                 .draw_line_ex(b, b + Vector2::new(-0.5, 5.0), white)
                 .width(1.5)
                 .done();
+        }
+
+        // What follows: a pale shape at the edge of the light that is
+        // never quite still and never quite there.
+        if let Some(pos) = self.world.whisperer_in_view() {
+            if pos.x >= x0 && pos.x < x1 && pos.y >= y0 && pos.y < y1 {
+                let sway = (self.anim_time * 1.3).sin() as f32;
+                let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE + Vector2::new(0.0, sway);
+                let alpha = 0.5 + 0.12 * (self.anim_time * 0.9).cos() as f32;
+                let frame = (self.anim_time * 1.5) as u32;
+                if !self.art.ghost(&mut canvas, frame, at, alpha) {
+                    paint::ghost(&mut canvas, at, alpha);
+                }
+            }
         }
 
         let p = self.world.player().pos;
@@ -926,7 +943,13 @@ impl Game {
     fn stand_by_haunt(&mut self, what: GString) -> Vector2i {
         let what = what.to_string();
         let here = self.world.player().pos;
-        let near = |p: &GridPos| (p.x - here.x).abs().max((p.y - here.y).abs());
+        // The nearest on the level the looter is on, before any other.
+        let near = |p: &GridPos| {
+            (
+                p.level != here.level,
+                (p.x - here.x).abs().max((p.y - here.y).abs()),
+            )
+        };
         let kind = ActorKind::from_id(&what);
         let at = if what == "mold" {
             self.world.molds().iter().copied().min_by_key(near)
@@ -1013,6 +1036,73 @@ impl Game {
             )
             .as_str(),
         )
+    }
+
+    /// The ghost that follows, for the test scripts. "piece" lays a
+    /// torc that is wanted back at the looter's feet; "speak" has the
+    /// ghost speak now and says what kind of thing it said; "back" sets
+    /// the looter down at the tomb and lays the piece there. Anything
+    /// else only asks. Gives "none", or its name, where it stands, how
+    /// far from the looter, the looter's district and what was said.
+    #[func]
+    fn whisperer_line(&mut self, what: GString) -> GString {
+        let mut said = "";
+        match what.to_string().as_str() {
+            "piece" => {
+                let mut torc = dungeon_core::loot::Find::plain(dungeon_core::ItemKind::Torc);
+                torc.notable = true;
+                let here = self.world.player().pos;
+                self.world.lay_wanted_piece(torc, here);
+                self.refresh_ui();
+            }
+            "speak" => {
+                let mut events = Vec::new();
+                said = match self.world.whisper(&mut events) {
+                    dungeon_core::Said::True => "true",
+                    dungeon_core::Said::False => "false",
+                    dungeon_core::Said::Other => "other",
+                    dungeon_core::Said::Nothing => "nothing",
+                };
+                for event in events {
+                    match event {
+                        dungeon_core::Event::Whisper(text) => self.log_whisper(&text),
+                        dungeon_core::Event::Message(text) => self.log(&text),
+                        _ => {}
+                    }
+                }
+            }
+            "back" => {
+                if let Some((item, tomb)) = self.world.whisperer().and_then(|h| h.piece) {
+                    self.world.player_mut().pos = tomb;
+                    self.world.refresh_sight();
+                    self.act(Action::MoveItem(item, dungeon_core::ItemDest::Ground));
+                }
+            }
+            _ => {}
+        }
+        let here = self.world.player().pos;
+        let line = match self.world.whisperer() {
+            None => format!("none zone {} {said}", self.world.zone_at(here)),
+            Some(h) => format!(
+                "{} at {},{} away {} zone {} seen {} {said}",
+                h.name,
+                h.pos.x,
+                h.pos.y,
+                h.pos.distance(here),
+                self.world.zone_at(here),
+                self.world.whisperer_in_view().is_some()
+            ),
+        };
+        GString::from(line.as_str())
+    }
+
+    /// The log as it is shown, markup and all, for the test scripts.
+    #[func]
+    fn log_markup(&self) -> GString {
+        self.log_label
+            .as_ref()
+            .map(|l| l.get_text())
+            .unwrap_or_default()
     }
 
     /// Whether the looter has a flame in hand, for the test scripts.
@@ -1154,6 +1244,10 @@ impl Game {
         }
     }
 }
+
+/// Marks a log line as a ghost's, and the colour such a line is shown in.
+const WHISPER_MARK: char = '\u{1}';
+const WHISPER_COLOUR: &str = "8fd6c4";
 
 impl Game {
     /// Sets the looter on a free tile beside `at` and brings the view.
@@ -1487,6 +1581,13 @@ impl Game {
 
     /// Hides the menus and hands the keys to the looter.
     fn enter_play(&mut self) {
+        // The ghosts of the place know who died here before.
+        let dead = dungeon_core::save::bones(self.save_dir())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|b| (b.name, b.cause))
+            .collect();
+        self.world.remember_the_dead(dead);
         self.in_menu = false;
         self.playing = true;
         self.target = None;
@@ -1690,8 +1791,31 @@ impl Game {
         self.messages.push(text.to_string());
         let start = self.messages.len().saturating_sub(LOG_LINES);
         self.messages.drain(..start);
+        self.show_log();
+    }
+
+    /// What a ghost says: in the log like anything else, but marked, and
+    /// shown in the whisper colour.
+    fn log_whisper(&mut self, text: &str) {
+        self.log(&format!("{WHISPER_MARK}{text}"));
+    }
+
+    fn show_log(&mut self) {
+        let lines: Vec<String> = self
+            .messages
+            .iter()
+            .map(|line| {
+                // Square brackets are the label's own markup.
+                let plain = line.trim_start_matches(WHISPER_MARK).replace('[', "[lb]");
+                if line.starts_with(WHISPER_MARK) {
+                    format!("[color=#{WHISPER_COLOUR}]\u{201c}{plain}\u{201d}[/color]")
+                } else {
+                    plain
+                }
+            })
+            .collect();
         if let Some(label) = &mut self.log_label {
-            label.set_text(&self.messages.join("\n"));
+            label.set_text(&lines.join("\n"));
         }
     }
 
@@ -2299,6 +2423,10 @@ impl Game {
                     if own_step && self.world.mail_worn() > 0 {
                         self.audio.play_at("mail_jingle", px, gain);
                     }
+                }
+                Event::Whisper(text) => {
+                    self.audio.play("whisper");
+                    self.log_whisper(&text);
                 }
                 Event::Heard(heard) => {
                     let listener = self.player_pixel_center();

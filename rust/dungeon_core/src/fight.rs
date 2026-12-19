@@ -1050,6 +1050,7 @@ impl World {
             }
             self.ail(events);
             self.dread_turn(events);
+            self.haunt_turn(events);
             if let Some(left) = self.player().health.dying {
                 if left <= 1 {
                     events.push(Event::Message("The dark closes in. You die.".into()));

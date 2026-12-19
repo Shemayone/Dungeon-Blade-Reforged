@@ -160,6 +160,24 @@ impl Art {
         self.blit_sheet(c, &path, pose as u32, at, !facing_right)
     }
 
+    /// The ghost that follows: its sprite, thin enough to see the stone
+    /// through, thinner as `alpha` falls.
+    pub fn ghost(&self, c: &mut Gd<CanvasItem>, frame: u32, at: Vector2, alpha: f32) -> bool {
+        let Some(texture) = self.sheet("creatures/whisperer") else {
+            return false;
+        };
+        let side = texture.get_height() as f32;
+        let count = (texture.get_width() as f32 / side).floor().max(1.0) as u32;
+        let src = Rect2::new(
+            Vector2::new((frame % count.min(2)) as f32 * side, 0.0),
+            Vector2::splat(side),
+        );
+        c.draw_texture_rect_region_ex(&texture, Self::cell_rect(at), src)
+            .modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha))
+            .done();
+        true
+    }
+
     /// The bright patch of grave mold over whatever it grows on.
     pub fn mold(&self, c: &mut Gd<CanvasItem>, at: Vector2) -> bool {
         self.blit_sheet(c, "creatures/grave_mold", 0, at, false)
