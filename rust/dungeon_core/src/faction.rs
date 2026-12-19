@@ -140,6 +140,8 @@ pub enum Approach {
     TakeBack,
     /// Five silver to a scavenger for what they have seen.
     Rumour,
+    /// Ask a scavenger to carry, for half a porter's pay.
+    Hire,
 }
 
 /// Who a band of the living under the earth are.
@@ -1369,6 +1371,13 @@ impl World {
             Approach::Sell(item) => return self.cult_buys(g, item, events),
             Approach::TakeBack => return self.scavenger_gives_back(g, events),
             Approach::Rumour => return self.scavenger_tells(g, events),
+            Approach::Hire => {
+                let (id, name) = (self.gangs[g].leader, self.gangs[g].leader_name.clone());
+                if self.hire_scavenger(id, name, events) {
+                    self.talking = None;
+                }
+                return self.talked(self.player().pos, 2, events);
+            }
             Approach::Leave if self.gangs[g].band == Band::Scavenger => {
                 let line = pick(&mut self.play_rng, &text().bands.scavenger.let_go);
                 events.push(Event::Message(self.slots(g, &line)));

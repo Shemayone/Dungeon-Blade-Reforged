@@ -254,6 +254,10 @@ pub enum Deal {
     Rumour(RumourTier),
     /// Have the witch take the dread off.
     Cleanse,
+    /// Take on a hand at the hiring post, for the day.
+    Hire(crate::hire::Trade),
+    /// Pay what is owed at the hiring post.
+    Settle,
 }
 
 impl Deal {
@@ -272,6 +276,7 @@ impl Deal {
             Self::Lodge(_) | Self::Meal | Self::Revel(..) | Self::Raise(_) => Trader::Keeper,
             Self::Rumour(_) => Trader::Diggers,
             Self::Cleanse => Trader::Witch,
+            Self::Hire(_) | Self::Settle => Trader::Hiring,
         }
     }
 }
@@ -400,6 +405,7 @@ pub struct CampData {
     pub lesson: i32,
     pub rumours: Vec<RumourRow>,
     pub cleansing: u32,
+    pub hired: crate::hire::HireData,
 }
 
 const PEOPLE: &str = "arsohfwpv";
@@ -458,6 +464,7 @@ impl CampData {
         // The item rows are passed in: the game's data is still loading.
         let wears = |kind: ItemKind| items[kind as usize].wears;
         let bad = |what: String| Err(format!("data/{file}: {what}"));
+        self.hired.check(file)?;
         let width = self.map.first().map_or(0, |r| r.chars().count());
         if width < 8 || self.map.len() < 8 {
             return bad("the map is too small".into());
@@ -992,6 +999,7 @@ impl World {
             let lines = &text().camp.arrival;
             let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
             say(events, format!("{turns} turns on {trail}. {line}"));
+            self.hired_travel(true, events);
             self.restock(events);
         } else {
             self.camp.feast = false;
@@ -1004,6 +1012,7 @@ impl World {
                     format!("{turns} turns on {trail}. You come among the barrows in the dark.")
                 },
             );
+            self.hired_travel(false, events);
         }
         events.push(Event::Travelled { to_camp });
         self.refresh_sight();
@@ -1575,7 +1584,8 @@ impl World {
                     },
                 });
             }
-            Trader::Outfitter | Trader::Hiring | Trader::Patron => {}
+            Trader::Hiring => out.extend(self.hire_offers()),
+            Trader::Outfitter | Trader::Patron => {}
         }
         out
     }
@@ -1648,6 +1658,7 @@ impl World {
                 self.destroy_item(id);
                 self.earn(price, events);
                 if trader == Trader::Fence {
+                    self.hired_cut(price, events);
                     self.camp.fenced += price / 10;
                     match self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
                         Some((_, n)) => *n += 1,
@@ -1905,6 +1916,12 @@ impl World {
                 self.lay_whisperer(events);
                 events.push(Event::Paid);
             }
+            Deal::Hire(trade) => {
+                if !self.hire_hand(trade, events) {
+                    return 0;
+                }
+            }
+            Deal::Settle => self.settle_hire(events),
         }
         turns
     }

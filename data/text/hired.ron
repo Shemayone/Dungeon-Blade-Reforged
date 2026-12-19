@@ -1,0 +1,128 @@
+// What hired hands say and what is said of them. The lines a hand
+// speaks when hired, afraid, hurt, fleeing and content are in camp.ron.
+//
+// Slots: {name} the hand, {trade} what they are hired as, {price} a sum
+// in silver, {thing} what is being worked at or carried, {n} a number.
+(
+    follow: [
+        "{name} falls in behind you.",
+        "\"Behind you,\" says {name}.",
+    ],
+    wait: [
+        "{name} stays where they are. \"Don't be long.\"",
+        "\"I'll be here,\" says {name}. \"Probably.\"",
+    ],
+    hold: [
+        "{name} steps up and takes the spot. \"Nothing gets by.\"",
+        "{name} sets their feet where you stood.",
+    ],
+    dig: [
+        "{name} spits on both hands and goes at the {thing}.",
+        "\"Leave it with me,\" says {name}, and sets to the {thing}.",
+    ],
+    dig_nothing: [
+        "\"Dig what?\" says {name}. There is nothing near that a pick or a shovel would shift.",
+    ],
+    dug: [
+        "{name} straightens up. The {thing} is done.",
+    ],
+    carry: [
+        "{name} turns round so you can get at the pack.",
+        "{name} holds the pack open.",
+    ],
+    full: [
+        "\"No more,\" says {name}. \"My back is not a cart.\"",
+    ],
+    go_home: [
+        "{name} nods, and goes back the way you came.",
+        "\"Gladly,\" says {name}, and is gone toward the daylight.",
+    ],
+    wont_go: [
+        "\"Not alone. Not with that about,\" says {name}.",
+    ],
+    below: [
+        "{name} stops at the stair. \"The crypts, we said. Not that.\"",
+        "\"I read about what is down there,\" says {name}. \"I will wait here.\"",
+    ],
+    steady: [
+        "{name} looks at the way down a long moment, and follows.",
+    ],
+    falls: [
+        "{name} goes down and does not get up.",
+        "{name} is dead before they finish falling.",
+    ],
+    light_falls: [
+        "The torch drops with them and goes out on the stone.",
+    ],
+    kin: [
+        "{name} had kin at the camp. They are owed {price} silver.",
+    ],
+    comes_home: [
+        "{name} sets down what they carried and goes to find a fire.",
+        "{name} drops the pack at your feet and counts their fingers.",
+    ],
+    came_back: [
+        "{name} is at the hiring post, not meeting your eye. What they ran with is at your feet.",
+    ],
+    never_seen: [
+        "Nobody at the camp has seen {name} since.",
+    ],
+    overnight: [
+        "A night out is double pay. You owe the hiring post {price} silver.",
+    ],
+    share: [
+        "{name} takes a tenth: {price} silver.",
+    ],
+    proven: [
+        "{name} has been out with you and come back {n} times. That is worth something to both of you.",
+    ],
+    saves: [
+        "{name} gets a knee on the wound and a strap round it. You will live.",
+    ],
+    fails_to_save: [
+        "{name} tries to stop the bleeding and cannot.",
+    ],
+    helps: [
+        "{name} lends a hand",
+    ],
+    warns: [
+        "{name} catches your sleeve. \"Not there. Something was laid on that.\"",
+        "\"Stop,\" says {name}, very quietly. \"Look at the letters cut round it.\"",
+    ],
+    reads: [
+        "{name} reads it for you",
+    ],
+    hired: [
+        "{name} hires on as your {trade} for {price} silver a day.",
+    ],
+    refuse_count: [
+        "You could not keep more than {n} in hand. It takes a way with people.",
+    ],
+    refuse_debt: [
+        "Nobody hires on with a looter who owes the post.",
+    ],
+    refuse_shunned: [
+        "Nobody will hire on with you. Word has gone round about the kin you did not pay.",
+    ],
+    refuse_stage: [
+        "Men-at-arms do not come to a camp without a palisade.",
+    ],
+    settled: [
+        "You pay what you owe: {price} silver. The post will deal with you again.",
+    ],
+    unpaid: [
+        "You leave with {price} silver owed at the hiring post. They will remember.",
+    ],
+    swap: [
+        "You change places with {name}.",
+    ],
+    scavenger_hired: [
+        "{name} looks at the coin, then at the pack. \"Half now. I carry, you fight.\"",
+    ],
+    scavenger_refuses: [
+        "{name} shakes their head. \"Carry for you? Down here? No.\"",
+    ],
+    scavenger_gone: [
+        "{name} is gone, and so is everything you gave them to carry.",
+    ],
+)

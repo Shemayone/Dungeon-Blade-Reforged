@@ -300,7 +300,7 @@ impl World {
         out
     }
 
-    fn reveal_trap(&mut self, id: usize, events: &mut Vec<Event>) {
+    pub(crate) fn reveal_trap(&mut self, id: usize, events: &mut Vec<Event>) {
         self.traps[id].found = true;
         events.push(Event::Message(self.traps[id].kind.tell().to_string()));
     }
@@ -366,7 +366,8 @@ impl World {
             let trap = &self.traps[id];
             let seen = if trap.kind == TrapKind::Ward {
                 let character = self.player().character.clone();
-                let modifiers = self.find_modifiers();
+                let mut modifiers = self.find_modifiers();
+                modifiers.extend(self.lore_modifier());
                 let result = check::check(
                     &mut self.play_rng,
                     &character,

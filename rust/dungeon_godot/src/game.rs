@@ -50,6 +50,8 @@ pub struct Game {
     map: Option<Gd<MapUi>>,
     /// Words being chosen for a chalk mark.
     chalking: Option<String>,
+    /// The list on the screen is what can be told to the hired hands.
+    ordering: bool,
     /// The ground as it was last drawn, by level and place in the grid
     /// of chunks, each with a hash of what its tiles looked like.
     chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
@@ -126,6 +128,7 @@ impl INode2D for Game {
             practice: false,
             map: None,
             chalking: None,
+            ordering: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
             in_menu: true,
@@ -603,6 +606,7 @@ impl INode2D for Game {
             // The gang's leader is one of the gang to look at.
             let look = match actor.kind {
                 ActorKind::GangLeader => ActorKind::RivalLooter.name(),
+                kind if kind.trade().is_some() => "hireling",
                 kind => kind.name(),
             };
             if !self.art.creature(&mut canvas, look, pose, at, right) {
@@ -1223,6 +1227,90 @@ impl Game {
     /// how many it has raised, its silver, what the cult makes of the
     /// looter, whether it holds something of theirs, and whether the
     /// talk is open.
+    /// How things stand with the hired hands: for the test scripts.
+    #[func]
+    fn hired_line(&self) -> GString {
+        let hire = self.world.hire();
+        let here = self.world.player().pos;
+        let mut line = format!(
+            "hands {} out {} limit {} owed {} shunned {} list {}",
+            hire.hands.len(),
+            self.world.hands_out().len(),
+            self.world.hire_limit(),
+            hire.owed,
+            hire.shunned,
+            self.ordering
+        );
+        for hand in &hire.hands {
+            let far = hand
+                .actor
+                .map(|a| self.world.actor(a).pos)
+                .filter(|p| p.level == here.level)
+                .map_or(-1, |p| p.distance(here) as i32);
+            let carried = hand
+                .pack
+                .map_or(0, |p| self.world.container(p).items().len());
+            line += &format!(
+                " | {} {:?} {:?} {:?} far {far} trips {} carries {carried}",
+                hand.name, hand.trade, hand.lot, hand.order, hand.trips
+            );
+        }
+        GString::from(line.as_str())
+    }
+
+    /// Stands the looter by the hiring post and takes the row of its
+    /// list whose label begins with `label`, as walking up and pressing
+    /// Enter on it would. For the test scripts.
+    #[func]
+    fn deal_at_post(&mut self, label: GString) -> bool {
+        let post = self
+            .world
+            .camp_folk()
+            .find(|(_, t)| *t == Trader::Hiring)
+            .map(|(id, _)| self.world.structure(id).pos);
+        let Some(post) = post.filter(|_| self.world.at_camp()) else {
+            return false;
+        };
+        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+            .into_iter()
+            .map(|(dx, dy)| post.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(free) = free else {
+            return false;
+        };
+        self.world.player_mut().pos = free;
+        self.world.refresh_sight();
+        self.open_camp(Trader::Hiring);
+        let found = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.bind_mut().choose(&label.to_string()));
+        if found {
+            self.camp_deal_now();
+        }
+        self.refresh_ui();
+        found
+    }
+
+    /// Gives the order whose row begins with `label`, as O and Enter on
+    /// that row would. For the test scripts.
+    #[func]
+    fn order_hand(&mut self, label: GString) -> bool {
+        self.open_orders();
+        if !self.ordering {
+            return false;
+        }
+        let label = label.to_string();
+        let found = self.camp.as_mut().is_some_and(|c| {
+            let mut ui = c.bind_mut();
+            ui.choose_containing(&label)
+        });
+        if found {
+            self.camp_deal_now();
+        }
+        found
+    }
+
     #[func]
     fn band_line(&mut self, what: GString) -> GString {
         use dungeon_core::{Band, Mood};
@@ -1500,6 +1588,10 @@ impl Game {
         let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
             return;
         };
+        // The pack is looked into with the list out of the way.
+        if matches!(chosen, Ok(Action::Order(_, dungeon_core::Order::Carry))) {
+            self.close_camp();
+        }
         match chosen {
             Ok(action) => self.act(action),
             Err(why) if why.is_empty() => self.log("Not now."),
@@ -2290,7 +2382,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Click: use / strike   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})   Turn {turn}   {day}   {light}\n{fight}\nMove: numpad / arrows (into a creature: strike)   Shift+move: step back   Wait: 5 or .   Target: Tab   Strike/shoot: F   Heavy blow: H   Guard: G   Treat wound: T\nUse: X   Take: ,   Sneak: S   Search: E   Listen: Q   Rest: R   Pace: V   Light: L   Pack: I   Sheet: C   Map: M   Chalk: K   Orders: O   Click: use   Right click: menu   Zoom: + / -",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -2354,6 +2446,7 @@ impl Game {
                 *id != ActorId::PLAYER
                     && a.alive
                     && a.kind.stats().is_some()
+                    && self.world.hand_of(*id).is_none()
                     // What looks like a heap of bones is not marked.
                     && (a.revealed || a.kind != ActorKind::BoneWalker)
                     && self.world.is_visible(a.pos)
@@ -2552,6 +2645,7 @@ impl Game {
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
             Key::M if !echo => self.open_map(),
+            Key::O if !echo => self.open_orders(),
             Key::K if !echo => {
                 if self
                     .world
@@ -2796,6 +2890,10 @@ impl Game {
     /// Brings the list in line with how things stand with the gang. It
     /// closes when there is nobody left to talk to.
     fn refresh_parley(&mut self) {
+        if self.ordering {
+            self.refresh_orders();
+            return;
+        }
         let view = self
             .world
             .parley()
@@ -2823,6 +2921,62 @@ impl Game {
         }
     }
 
+    /// O: what can be told to the hired hands in earshot.
+    fn open_orders(&mut self) {
+        if self.world.order_rows().is_empty() {
+            self.log("There is nobody in earshot to tell.");
+            return;
+        }
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.ordering = true;
+        self.refresh_orders();
+    }
+
+    /// Brings the orders in line with who is in earshot and what they
+    /// are doing. The list closes when nobody is.
+    fn refresh_orders(&mut self) {
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .order_rows()
+            .into_iter()
+            .map(|o| camp_ui::Row {
+                label: o.label,
+                price: String::new(),
+                note: o.note,
+                live: o.live,
+                pays: false,
+                act: Action::Order(o.hand, o.order),
+            })
+            .collect();
+        if rows.is_empty() || !self.playing || self.world.death().is_some() {
+            self.close_camp();
+            return;
+        }
+        let out = self.world.hands_out().len();
+        let means = format!(
+            "{out} in your pay, of {} you could keep. An order is two turns.",
+            self.world.hire_limit()
+        );
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut().show(
+                None,
+                "Your hired hands".to_string(),
+                means,
+                String::new(),
+                rows,
+            );
+        }
+    }
+
     fn open_camp(&mut self, trader: Trader) {
         if let Some(camp) = &mut self.camp {
             camp.bind_mut().show(
@@ -2838,6 +2992,7 @@ impl Game {
     }
 
     fn close_camp(&mut self) {
+        self.ordering = false;
         if let Some(camp) = &mut self.camp {
             if camp.is_visible() {
                 camp.set_visible(false);

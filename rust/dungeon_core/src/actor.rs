@@ -45,6 +45,12 @@ pub enum ActorKind {
     BloodBound,
     HandOfTheLich,
     LichDragon,
+    /// Hired hands, whose rows are in `data/camp.ron`.
+    Torchbearer,
+    Porter,
+    Digger,
+    LoreReader,
+    ManAtArms,
 }
 
 impl ActorKind {
@@ -106,16 +112,18 @@ impl ActorKind {
     }
 
     pub fn name(self) -> &'static str {
-        match crate::data::data().creature(self) {
-            Some(c) => &c.name,
-            None => "looter",
+        match (crate::data::data().creature(self), self.trade()) {
+            (Some(c), _) => &c.name,
+            (None, Some(trade)) => trade.name(),
+            (None, None) => "looter",
         }
     }
 
     pub fn description(self) -> &'static str {
-        match crate::data::data().creature(self) {
-            Some(c) => &c.description,
-            None => "A grave robber, like you.",
+        match (crate::data::data().creature(self), self.trade()) {
+            (Some(c), _) => &c.description,
+            (None, Some(trade)) => &trade.def().description,
+            (None, None) => "A grave robber, like you.",
         }
     }
 

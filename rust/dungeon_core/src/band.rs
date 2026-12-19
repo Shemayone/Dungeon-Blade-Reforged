@@ -723,6 +723,16 @@ impl World {
             },
             live: !gang.haggled && purse >= RUMOUR_PRICE,
         });
+        let wage = self.scavenger_wage() / 10;
+        let asked = self.scavenger_for_hire(gang.leader);
+        rows.push(ParleyOffer {
+            approach: Approach::Hire,
+            label: format!("Hire them to carry: {wage} silver a day"),
+            live: asked.is_ok(),
+            note: asked.err().unwrap_or_else(|| {
+                "Empathy, and hard. They know every way out, and some of them use it.".into()
+            }),
+        });
         rows.push(ParleyOffer {
             approach: Approach::Leave,
             label: "Let them go".into(),

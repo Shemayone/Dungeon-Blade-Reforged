@@ -259,6 +259,8 @@ pub struct World {
     pub(crate) talking: Option<usize>,
     /// What the cult makes of the looter, -3 to 3.
     pub(crate) cult_standing: i32,
+    /// Hired help: who is out, who is on the roll, what is owed.
+    pub(crate) hire: crate::hire::Hire,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -371,6 +373,7 @@ impl World {
             repute: 0,
             talking: None,
             cult_standing: 0,
+            hire: crate::hire::Hire::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -975,12 +978,16 @@ impl World {
             .iter()
             .find(|s| s.container == Some(id))
             .map(|s| s.pos)
+            .or_else(|| self.pack_pos(id))
     }
 
     /// Name of the structure a storage belongs to, for window titles.
     pub fn storage_name(&self, id: ContainerId) -> &'static str {
         if id == self.belt {
             return "belt";
+        }
+        if self.pack_pos(id).is_some() {
+            return "hired hand's pack";
         }
         self.structures
             .iter()

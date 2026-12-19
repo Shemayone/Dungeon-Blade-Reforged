@@ -71,6 +71,8 @@ pub enum Action {
     Chalk,
     /// Try something with the gang in front of the looter.
     Parley(crate::faction::Approach),
+    /// Tell a hired hand, by their place on the roll, what to do.
+    Order(u8, crate::hire::Order),
 }
 
 /// Costs in hundredths of a turn.
@@ -191,6 +193,7 @@ impl World {
             events.push(Event::Message("Your head has cleared.".into()));
         }
         self.refresh_sight();
+        self.hire_settle(&mut events);
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
         events
@@ -239,6 +242,7 @@ impl World {
             Action::Travel(x, y) => self.start_travel(x, y, events),
             Action::Chalk => self.chalk_mark(events),
             Action::Parley(approach) => self.player_parley(approach, events),
+            Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
             Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
@@ -271,6 +275,9 @@ impl World {
         let target = from.offset(dx, dy);
         if let Some(other) = self.actor_at(target) {
             // Walking up to one of a gang that is not at war is talk.
+            if let Some(spent) = self.swap_with_hand(other, events) {
+                return spent;
+            }
             if self.hail(other, events) {
                 return cost::FREE;
             }
@@ -646,7 +653,7 @@ impl World {
     /// container inside something they can reach, or an open structure
     /// next to them.
     pub fn storage_in_reach(&self, id: ContainerId) -> bool {
-        if id == self.belt {
+        if id == self.belt || self.pack_in_reach(id) {
             return true;
         }
         if let Some(st) = self.structures.iter().find(|s| s.container == Some(id)) {
@@ -898,6 +905,9 @@ impl World {
             ItemDest::Container(c, at) => {
                 if !self.storage_in_reach(c) {
                     events.push(Event::Message("You can't reach that.".into()));
+                    return cost::FREE;
+                }
+                if self.pack_refuses(c, item, events) {
                     return cost::FREE;
                 }
                 if !self.move_to_container(item, c, at) {

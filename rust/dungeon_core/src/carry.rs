@@ -329,6 +329,7 @@ impl World {
         if hurt > 0 {
             modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
+        modifiers.extend(self.lore_modifier());
         let result = check::check(
             &mut self.play_rng,
             &character,

@@ -296,6 +296,9 @@ impl World {
             events.push(Event::Message(text.to_string()));
             cost::FREE
         };
+        if self.hand_of(target).is_some() {
+            return fail("They are in your pay. Tell them to go if you want them gone.");
+        }
         if target == ActorId::PLAYER || !self.actor(target).alive {
             return fail("There is nothing there to strike.");
         }

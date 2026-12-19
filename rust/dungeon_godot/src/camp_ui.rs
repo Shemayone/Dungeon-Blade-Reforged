@@ -267,6 +267,22 @@ impl CampUi {
     }
 
     /// Whether the list is what can be said to a gang.
+    /// The first row that can be taken whose label has `part` in it,
+    /// chosen: for the scripts.
+    pub(crate) fn choose_containing(&mut self, part: &str) -> bool {
+        match self
+            .rows
+            .iter()
+            .position(|r| r.live && r.label.contains(part))
+        {
+            Some(n) => {
+                self.selected = n;
+                true
+            }
+            None => false,
+        }
+    }
+
     pub(crate) fn talking(&self) -> bool {
         self.talk
     }
