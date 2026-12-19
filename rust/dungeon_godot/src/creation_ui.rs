@@ -1,7 +1,7 @@
 //! Character creation: pick a background or spend the points by hand,
 //! watch the derived values follow, name the looter and begin.
 
-use dungeon_core::background::COMMON_KIT;
+use dungeon_core::background::common_kit;
 use dungeon_core::rng::Rng;
 use dungeon_core::rules::{CREATION_MAX_RATING, CREATION_POINTS, MIN_RATING};
 use dungeon_core::{names, Attribute, Background, Character, ItemKind, Skill};
@@ -519,7 +519,7 @@ impl CreationUi {
         let own = self.background.map(|b| b.kit()).unwrap_or_default();
         // Common gear in a slot the background fills is left at camp.
         let slots: Vec<_> = own.iter().map(|(_, place)| *place).collect();
-        let common = COMMON_KIT.iter().filter(|(_, place)| {
+        let common = common_kit().iter().filter(|(_, place)| {
             matches!(place, dungeon_core::KitPlace::Pack) || !slots.contains(place)
         });
         let mut counts: Vec<(ItemKind, u32)> = Vec::new();

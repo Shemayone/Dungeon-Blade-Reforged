@@ -16,6 +16,7 @@ use crate::art::{Art, Pose};
 use crate::audio::{sound_id, Audio};
 use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
+use crate::menu_ui::{Entry, MenuUi};
 use crate::paint::{self, TILE};
 
 const LOG_LINES: usize = 9;
@@ -39,6 +40,15 @@ pub struct Game {
     sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
     creation: Option<Gd<CreationUi>>,
+    main_menu: Option<Gd<MenuUi>>,
+    /// The main menu is up.
+    in_menu: bool,
+    /// Where the game is saved.
+    save_dir: std::path::PathBuf,
+    /// The turn of the last save made while playing.
+    saved_turn: u64,
+    /// The session so far, kept in debug builds for bug reports.
+    replay: Option<dungeon_core::save::Replay>,
     /// False while the looter is still being created.
     playing: bool,
     seed: u64,
@@ -77,6 +87,11 @@ impl INode2D for Game {
             sheet_panel: None,
             inventory: None,
             creation: None,
+            main_menu: None,
+            in_menu: true,
+            save_dir: std::path::PathBuf::new(),
+            saved_turn: 0,
+            replay: None,
             playing: false,
             seed: 0,
             messages: Vec::new(),
@@ -104,6 +119,17 @@ impl INode2D for Game {
             .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
             .unwrap_or(seed);
         self.seed = seed;
+        // `-- --save=<folder>` keeps the save somewhere else, for tests.
+        let user_dir = godot::classes::ProjectSettings::singleton()
+            .globalize_path("user://save")
+            .to_string();
+        self.save_dir = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .find_map(|a| Some(a.to_string().strip_prefix("--save=")?.to_string()))
+            .unwrap_or(user_dir)
+            .into();
         self.world = World::new_demo(seed);
         self.art = Art::load();
         self.audio = Audio::new();
@@ -197,8 +223,22 @@ impl INode2D for Game {
         creation.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
         top.add_child(&creation);
         creation.bind_mut().start(seed);
+        creation.set_visible(false);
         self.creation = Some(creation);
+
+        // The main menu comes first.
+        let mut main_menu = MenuUi::new_alloc();
+        main_menu.bind_mut().game = Some(self.to_gd());
+        main_menu.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        top.add_child(&main_menu);
+        self.main_menu = Some(main_menu);
+        self.open_menu(String::new());
         self.refresh_ui();
+    }
+
+    fn exit_tree(&mut self) {
+        // Leaving by any road saves the living.
+        self.save_now();
     }
 
     fn process(&mut self, delta: f64) {
@@ -464,6 +504,10 @@ impl INode2D for Game {
     }
 
     fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        if self.in_menu {
+            self.menu_input(event);
+            return;
+        }
         if !self.playing {
             self.creation_input(event);
             return;
@@ -495,6 +539,24 @@ impl INode2D for Game {
 #[godot_api]
 impl Game {
     /// An entry of the right-click menu was chosen.
+    /// Who the looter is, when and where: for the test scripts.
+    #[func]
+    fn state_line(&self) -> GString {
+        let p = self.world.player();
+        GString::from(
+            format!(
+                "{} turn {} at {},{},{} playing {}",
+                p.name,
+                self.world.turn(),
+                p.pos.level,
+                p.pos.x,
+                p.pos.y,
+                self.playing
+            )
+            .as_str(),
+        )
+    }
+
     #[func]
     fn on_menu_index(&mut self, index: i64) {
         if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
@@ -507,6 +569,127 @@ impl Game {
     fn player_pixel_center(&self) -> Vector2 {
         let p = self.world.player().pos;
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
+    }
+
+    /// Where the save is kept.
+    fn save_dir(&self) -> &std::path::Path {
+        &self.save_dir
+    }
+
+    /// Saves a looter who is out and alive. The dead were saved when they
+    /// died.
+    fn save_now(&mut self) {
+        if !self.playing || self.world.death().is_some() {
+            return;
+        }
+        self.saved_turn = self.world.turn();
+        if let Err(e) = dungeon_core::save::save(self.save_dir(), &self.world) {
+            self.log(&e.to_string());
+        }
+        if let Some(replay) = &self.replay {
+            let _ = dungeon_core::save::save_replay(self.save_dir(), replay);
+        }
+    }
+
+    /// Puts the main menu up over whatever was going on.
+    fn open_menu(&mut self, trouble: String) {
+        self.save_now();
+        self.in_menu = true;
+        self.playing = false;
+        self.set_inventory_visible(false);
+        if let Some(creation) = &mut self.creation {
+            creation.set_visible(false);
+        }
+        if let Some(panel) = &mut self.death_panel {
+            panel.set_visible(false);
+        }
+        let (saved, trouble) = match dungeon_core::save::peek(self.save_dir()) {
+            Ok(header) => (Some(header), trouble),
+            Err(dungeon_core::save::SaveError::Missing) => (None, trouble),
+            Err(e) => (None, e.to_string()),
+        };
+        let bones = dungeon_core::save::bones(self.save_dir()).unwrap_or_default();
+        if let Some(menu) = &mut self.main_menu {
+            menu.bind_mut().open(saved, bones, trouble);
+            menu.set_visible(true);
+        }
+    }
+
+    fn menu_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() {
+            return;
+        }
+        let Some(mut menu) = self.main_menu.clone() else {
+            return;
+        };
+        match key.get_keycode() {
+            Key::UP | Key::KP_8 => menu.bind_mut().cycle(-1),
+            Key::DOWN | Key::KP_2 => menu.bind_mut().cycle(1),
+            Key::ENTER | Key::KP_ENTER if !key.is_echo() => {
+                menu.call_deferred("choose_now", &[]);
+            }
+            _ => {}
+        }
+    }
+
+    /// An entry of the main menu was chosen. Returns what went wrong, if
+    /// something did.
+    pub(crate) fn menu_chosen(&mut self, entry: Entry) -> Option<String> {
+        match entry {
+            Entry::Continue => match dungeon_core::save::load(self.save_dir()) {
+                Ok(world) => {
+                    self.world = world;
+                    self.enter_play();
+                    let name = self.world.player().name.clone();
+                    self.log(&format!("{name} takes up where they left off."));
+                    self.refresh_ui();
+                }
+                Err(e) => return Some(e.to_string()),
+            },
+            Entry::NewLooter => {
+                self.in_menu = false;
+                if let Some(menu) = &mut self.main_menu {
+                    menu.set_visible(false);
+                }
+                self.world = World::new_demo(self.seed);
+                if let Some(mut creation) = self.creation.clone() {
+                    creation.bind_mut().start(self.seed);
+                    creation.set_visible(true);
+                }
+                self.refresh_ui();
+            }
+            Entry::Quit => {
+                self.base().get_tree().quit();
+            }
+            Entry::Fallen => {}
+        }
+        None
+    }
+
+    /// Hides the menus and hands the keys to the looter.
+    fn enter_play(&mut self) {
+        self.in_menu = false;
+        self.playing = true;
+        self.target = None;
+        self.sneaking = false;
+        self.open_storage = None;
+        self.messages.clear();
+        self.saved_turn = self.world.turn();
+        self.replay = cfg!(debug_assertions).then(|| dungeon_core::save::Replay::new(&self.world));
+        if let Some(menu) = &mut self.main_menu {
+            menu.set_visible(false);
+        }
+        if let Some(creation) = &mut self.creation {
+            creation.set_visible(false);
+        }
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
     }
 
     /// Keys on the creation screen: up and down pick a background, Enter
@@ -540,15 +723,8 @@ impl Game {
         background: Option<Background>,
     ) {
         self.world = World::new_game(self.seed, name, character, background);
-        self.playing = true;
-        self.target = None;
-        self.sneaking = false;
-        self.messages.clear();
-        let target = self.player_pixel_center();
-        if let Some(camera) = &mut self.camera {
-            camera.set_position(target);
-            camera.reset_smoothing();
-        }
+        self.enter_play();
+        self.save_now();
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
         self.log(&format!(
             "{name}, {what}, stands among the barrows at dawn."
@@ -1000,7 +1176,8 @@ impl Game {
             Key::G => self.act(Action::Guard),
             Key::T => self.act(Action::Treat),
             Key::P => self.act(Action::Push),
-            Key::ESCAPE => self.set_inventory_visible(false),
+            Key::ESCAPE if self.inventory_visible() => self.set_inventory_visible(false),
+            Key::ESCAPE | Key::F10 => self.open_menu(String::new()),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
             Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),
             _ => {}
@@ -1016,7 +1193,12 @@ impl Game {
 
     /// Sends one player action to the world and plays back what happened.
     pub(crate) fn act(&mut self, action: Action) {
+        if let Some(replay) = &mut self.replay {
+            replay.actions.push(action);
+        }
         let events = self.world.perform(action);
+        let mut save_due =
+            self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0;
         for event in events {
             match event {
@@ -1043,6 +1225,7 @@ impl Game {
                     }
                 }
                 Event::LevelChanged { down } => {
+                    save_due = true;
                     let target = self.player_pixel_center();
                     if let Some(camera) = &mut self.camera {
                         camera.set_position(target);
@@ -1111,8 +1294,16 @@ impl Game {
                         self.target = None;
                     }
                 }
-                Event::Died(cause) => self.show_death(&cause),
+                Event::Died(cause) => {
+                    if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
+                        self.log(&e.to_string());
+                    }
+                    self.show_death(&cause);
+                }
             }
+        }
+        if save_due {
+            self.save_now();
         }
         // Walking away from an open chest puts it out of reach.
         if self

@@ -59,7 +59,7 @@ impl ItemKind {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DayPhase {
     Morning,
     Midday,
@@ -118,7 +118,7 @@ pub fn daylight(turn: u64) -> u8 {
 
 /// What the looter sees right now on the level they are on, and how
 /// bright each cell is. Rebuilt after every action.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sight {
     pub level: usize,
     width: i32,

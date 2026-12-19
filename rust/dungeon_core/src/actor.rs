@@ -9,7 +9,9 @@ use crate::geom::GridPos;
 use crate::rules::Character;
 use crate::wound::Health;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct ActorId(pub u32);
 
 impl ActorId {
@@ -17,7 +19,7 @@ impl ActorId {
     pub const PLAYER: ActorId = ActorId(0);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ActorKind {
     Looter,
     RatPack,
@@ -26,21 +28,20 @@ pub enum ActorKind {
 }
 
 impl ActorKind {
+    /// Every kind with a row in `data/creatures.ron`.
+    pub const CREATURES: [ActorKind; 3] = [Self::RatPack, Self::BoneWalker, Self::Shambler];
+
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Looter => "looter",
-            Self::RatPack => "rat pack",
-            Self::BoneWalker => "bone-walker",
-            Self::Shambler => "shambler",
+        match crate::data::data().creature(self) {
+            Some(c) => &c.name,
+            None => "looter",
         }
     }
 
     pub fn description(self) -> &'static str {
-        match self {
-            Self::Looter => "A grave robber, like you.",
-            Self::RatPack => "A pack of lean barrow rats, eight or so, nosing about for something to gnaw. They leave the hale alone and follow the smell of blood.",
-            Self::BoneWalker => "Bones that stand. Blades skitter off them; something heavy and blunt breaks them.",
-            Self::Shambler => "A bloated corpse, slow and strong. Once it has hold of you it does not let go.",
+        match crate::data::data().creature(self) {
+            Some(c) => &c.description,
+            None => "A grave robber, like you.",
         }
     }
 
@@ -54,7 +55,7 @@ impl ActorKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Actor {
     pub kind: ActorKind,
     /// The looter's own name; empty for creatures.

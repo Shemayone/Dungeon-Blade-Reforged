@@ -19,7 +19,7 @@ use crate::world::{Event, World};
 use crate::wound::{Location, Severity, Wound};
 
 /// A kind of long work.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Job {
     /// Lever the lid off a sarcophagus.
     PryLid,
@@ -39,7 +39,7 @@ pub enum Job {
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct JobSpec {
     pub base_turns: u32,
     pub skill: Skill,
@@ -112,7 +112,9 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
 }
 
 /// How the looter goes about things when nothing is trying to kill them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum Pace {
     /// +2, and twice the time.
     Careful,
@@ -141,7 +143,7 @@ impl Pace {
 }
 
 /// The work in hand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Task {
     pub job: Job,
     pub target: Option<StructureId>,

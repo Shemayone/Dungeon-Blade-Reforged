@@ -18,7 +18,7 @@ use crate::schedule::TURN;
 use crate::world::{Event, World};
 use crate::wound::Location;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TrapKind {
     Pit,
     SpikedPit,
@@ -180,7 +180,7 @@ pub fn tier_difficulty(tier: u8) -> Difficulty {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Trap {
     pub kind: TrapKind,
     pub pos: GridPos,
@@ -210,7 +210,7 @@ impl Trap {
 }
 
 /// Gas hanging in the air: three tiles wide, for twenty turns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cloud {
     pub kind: TrapKind,
     pub pos: GridPos,

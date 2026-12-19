@@ -4,7 +4,7 @@
 //! the same atlas order.
 
 /// Piece of an underground tomb wall outline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum WallPiece {
     /// Top or bottom edge; the variant (0..=2) picks one of three looks.
     Horizontal(u8),
@@ -19,7 +19,9 @@ pub enum WallPiece {
 /// Index of the walkable entrance piece inside the barrow mound tileset.
 pub const MOUND_ENTRANCE: u8 = 32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum Tile {
     /// Nothing (solid rock underground).
     #[default]

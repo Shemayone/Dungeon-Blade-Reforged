@@ -8,7 +8,7 @@
 use std::collections::{BinaryHeap, HashMap};
 
 /// What a tile is to a sound.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Passage {
     Open,
     /// A shut door.
@@ -44,7 +44,7 @@ pub mod loud {
 }
 
 /// What a noise is, for the log and for the sound that plays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Sound {
     Step,
     SneakStep,
@@ -145,7 +145,7 @@ impl Sound {
 }
 
 /// How far off a heard sound seems.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Distance {
     Near,
     Far,
@@ -172,7 +172,7 @@ impl Distance {
 }
 
 /// Where a noise reached on one level and how loud it still was there.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NoiseMap {
     loud: HashMap<(i32, i32), i32>,
 }

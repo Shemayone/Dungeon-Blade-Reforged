@@ -168,7 +168,7 @@ fn mound_piece(xx: i32, yy: i32, x0: i32, y0: i32, x1: i32, y1: i32, door: i32) 
 /// Builds a barrow with its mound at `(x, y)` of the given size. Returns
 /// false (and builds nothing) if it is smaller than 6x6.
 /// How a mound is found by whoever comes to rob it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MoundState {
     /// The way in stands open.
     Open,
@@ -184,7 +184,7 @@ pub enum MoundState {
 }
 
 /// What shuts off the richer room of a mound.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum VaultSeal {
     Bricked,
     Rubble,

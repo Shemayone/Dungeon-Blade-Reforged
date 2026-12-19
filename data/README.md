@@ -1,0 +1,19 @@
+# Game data
+
+Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) files that `rust/dungeon_core/src/data.rs` loads once and checks as it loads. A file that is wrong stops the game with its name, line and what is wrong with it.
+
+| File | What |
+| --- | --- |
+| `items.ron` | Every kind of item: size, weight, price, and what it does as a weapon, armour or container |
+| `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
+| `creatures.ron` | Stat blocks |
+| `backgrounds.ron` | Starting ratings, kits and silver |
+| `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
+| `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
+| `text/` | Names and prose, joined to the rows above by id |
+
+The kinds themselves (`Sword`, `BoneWalker`, `Thief`) are Rust enums, because the rules name them. A new kind is a new enum variant and a new row; the loader refuses a kind without a row, and a row without a kind.
+
+Release builds carry these files inside the program. Debug builds read them from this folder each time the game starts, so a number can be tuned without a rebuild.
+
+A save remembers a fingerprint of these files. A save made with other numbers still loads, and the new numbers apply from then on.

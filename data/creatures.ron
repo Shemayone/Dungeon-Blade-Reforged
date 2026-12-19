@@ -1,0 +1,31 @@
+#![enable(implicit_some)]
+// The creatures of the barrows: the stat blocks of the Bestiary tab.
+//
+// attack, defence, damage, armour, threshold and hits are used as the
+// Rules reference has them. pace_x100 is turns per step in hundredths:
+// 100 is a looter's walk. morale is rolled on 2d6 when things go badly and
+// a roll above it breaks the creature; leave it out for the dead, who
+// never check. might is Strength plus Might, for grabbing and shoving.
+// bone halves edges and points. swarm ignores shields and parries. grabs
+// makes its first hit a hold. sight is how far it sees in the dark and
+// sight_of_light how far it sees a carried light.
+[
+    (
+        id: RatPack,
+        name: "rat pack",
+        description: "A pack of lean barrow rats, eight or so, nosing about for something to gnaw. They leave the hale alone and follow the smell of blood.",
+        stats: (tier: 1, attack: 3, defence: 10, damage: 2, armour: 0, threshold: 3, hits: 3, pace_x100: 80, morale: 6, initiative: 8, might: 2, swarm: true, sight: 3, sight_of_light: 12),
+    ),
+    (
+        id: BoneWalker,
+        name: "bone-walker",
+        description: "Bones that stand. Blades skitter off them; something heavy and blunt breaks them.",
+        stats: (tier: 1, attack: 4, defence: 9, damage: 4, armour: 0, threshold: 5, hits: 3, pace_x100: 100, initiative: 5, might: 4, bone: true, sight: 8, sight_of_light: 20),
+    ),
+    (
+        id: Shambler,
+        name: "shambler",
+        description: "A bloated corpse, slow and strong. Once it has hold of you it does not let go.",
+        stats: (tier: 1, attack: 3, defence: 7, damage: 5, armour: 0, threshold: 6, hits: 5, pace_x100: 150, initiative: 3, might: 7, grabs: true, sight: 8, sight_of_light: 20),
+    ),
+]

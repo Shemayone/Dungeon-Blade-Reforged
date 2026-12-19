@@ -3,13 +3,17 @@
 use crate::container::ContainerId;
 use crate::geom::GridPos;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct StructureId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct ItemId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum StructureKind {
     Statue,
     Chest,
@@ -143,14 +147,16 @@ impl StructureKind {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum OpenState {
     #[default]
     Closed,
     Open,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Structure {
     pub kind: StructureKind,
     pub state: OpenState,
@@ -187,7 +193,9 @@ pub struct Structure {
 }
 
 /// Whether a door is swollen or rusted shut and must be forced.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum Stuck {
     #[default]
     No,
@@ -241,7 +249,7 @@ impl Structure {
 }
 
 /// Equipment slots of a humanoid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum EquipSlot {
     MainHand = 0,
     Head = 1,
@@ -284,7 +292,7 @@ impl EquipSlot {
 }
 
 /// Broad group of an item, from the design sheet's columns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ItemCategory {
     Weapon,
     Tool,
@@ -293,132 +301,156 @@ pub enum ItemCategory {
     Container,
 }
 
-/// Static facts about a kind of item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ItemDef {
-    pub name: &'static str,
-    pub category: ItemCategory,
-    /// Size in container cells (width, height).
-    pub size: (u32, u32),
-    /// Equipment slots the item may go into.
-    pub slots: &'static [EquipSlot],
-    /// Weight of one, in tenths of a stone.
-    pub weight: u32,
-    /// Price in silver: of iron in average condition for gear, of the
-    /// plain thing for the rest. Goods made of copper, bronze, silver or
-    /// gold are priced by what they are made of instead.
-    pub price: u32,
+pub use crate::data::ItemDef;
+
+/// Every kind of item. Each has a row in `data/items.ron`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ItemKind {
+    Sword,
+    Dagger,
+    Knife,
+    Spear,
+    Axe,
+    TwoHandedSword,
+    TwoHandedAxe,
+    Mace,
+    TwoHandedMace,
+    Bow,
+    Shield,
+    Torch,
+    Handaxe,
+    Pickaxe,
+    Shovel,
+    Scroll,
+    OilLamp,
+    OilFlask,
+    Crowbar,
+    Rope,
+    Bandage,
+    Arrows,
+    Chalk,
+    Spikes,
+    Lockpicks,
+    Key,
+    AlarmLine,
+    Rations,
+    Waterskin,
+    HealingDraught,
+    Antidote,
+    FirePot,
+    ChainmailCoat,
+    ChainmailCoif,
+    ChainmailLegs,
+    LeatherCap,
+    LeatherCoat,
+    LeatherLegs,
+    LeatherBoots,
+    LinenBoots,
+    Sandals,
+    LinenTunic,
+    Coins,
+    Chalice,
+    Amphora,
+    Gem,
+    Plate,
+    Necklace,
+    Ring,
+    GemRing,
+    GemNecklace,
+    Torc,
+    Brooch,
+    ArmRing,
+    Goblet,
+    DrinkingHorn,
+    Bowl,
+    Figurine,
+    BurialMask,
+    OrganJar,
+    Testament,
+    Bag,
+    Sack,
+    Pack,
+    Urn,
 }
 
-const HANDS: &[EquipSlot] = &[EquipSlot::MainHand, EquipSlot::OffHand];
-const MAIN_HAND: &[EquipSlot] = &[EquipSlot::MainHand];
-const OFF_HAND: &[EquipSlot] = &[EquipSlot::OffHand];
-const NONE: &[EquipSlot] = &[];
+impl ItemKind {
+    pub const ALL: &'static [ItemKind] = &[
+        ItemKind::Sword,
+        ItemKind::Dagger,
+        ItemKind::Knife,
+        ItemKind::Spear,
+        ItemKind::Axe,
+        ItemKind::TwoHandedSword,
+        ItemKind::TwoHandedAxe,
+        ItemKind::Mace,
+        ItemKind::TwoHandedMace,
+        ItemKind::Bow,
+        ItemKind::Shield,
+        ItemKind::Torch,
+        ItemKind::Handaxe,
+        ItemKind::Pickaxe,
+        ItemKind::Shovel,
+        ItemKind::Scroll,
+        ItemKind::OilLamp,
+        ItemKind::OilFlask,
+        ItemKind::Crowbar,
+        ItemKind::Rope,
+        ItemKind::Bandage,
+        ItemKind::Arrows,
+        ItemKind::Chalk,
+        ItemKind::Spikes,
+        ItemKind::Lockpicks,
+        ItemKind::Key,
+        ItemKind::AlarmLine,
+        ItemKind::Rations,
+        ItemKind::Waterskin,
+        ItemKind::HealingDraught,
+        ItemKind::Antidote,
+        ItemKind::FirePot,
+        ItemKind::ChainmailCoat,
+        ItemKind::ChainmailCoif,
+        ItemKind::ChainmailLegs,
+        ItemKind::LeatherCap,
+        ItemKind::LeatherCoat,
+        ItemKind::LeatherLegs,
+        ItemKind::LeatherBoots,
+        ItemKind::LinenBoots,
+        ItemKind::Sandals,
+        ItemKind::LinenTunic,
+        ItemKind::Coins,
+        ItemKind::Chalice,
+        ItemKind::Amphora,
+        ItemKind::Gem,
+        ItemKind::Plate,
+        ItemKind::Necklace,
+        ItemKind::Ring,
+        ItemKind::GemRing,
+        ItemKind::GemNecklace,
+        ItemKind::Torc,
+        ItemKind::Brooch,
+        ItemKind::ArmRing,
+        ItemKind::Goblet,
+        ItemKind::DrinkingHorn,
+        ItemKind::Bowl,
+        ItemKind::Figurine,
+        ItemKind::BurialMask,
+        ItemKind::OrganJar,
+        ItemKind::Testament,
+        ItemKind::Bag,
+        ItemKind::Sack,
+        ItemKind::Pack,
+        ItemKind::Urn,
+    ];
 
-macro_rules! items {
-    ($( $variant:ident: $name:literal, $cat:ident, $w:literal x $h:literal, $slots:expr,
-        $weight:literal, $price:literal; )*) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum ItemKind { $( $variant, )* }
-
-        impl ItemKind {
-            pub const ALL: &'static [ItemKind] = &[ $( ItemKind::$variant, )* ];
-
-            pub fn def(self) -> ItemDef {
-                match self {
-                    $( ItemKind::$variant => ItemDef {
-                        name: $name,
-                        category: ItemCategory::$cat,
-                        size: ($w, $h),
-                        slots: $slots,
-                        weight: $weight,
-                        price: $price,
-                    }, )*
-                }
-            }
-        }
-    };
-}
-
-// Names and sizes follow the design sheet. Where it lists several sizes
-// (spear, two-handers, bow, shield) the first is used; loot without a
-// listed size takes one cell.
-items! {
-    // Weapons
-    Sword: "sword", Weapon, 1 x 3, HANDS, 30, 80;
-    Dagger: "dagger", Weapon, 1 x 2, HANDS, 10, 15;
-    Knife: "knife", Weapon, 1 x 1, HANDS, 5, 5;
-    Spear: "spear", Weapon, 1 x 4, HANDS, 40, 20;
-    Axe: "axe", Weapon, 1 x 2, HANDS, 30, 30;
-    TwoHandedSword: "two-handed sword", Weapon, 1 x 4, MAIN_HAND, 60, 160;
-    TwoHandedAxe: "two-handed axe", Weapon, 2 x 4, MAIN_HAND, 70, 100;
-    Mace: "mace", Weapon, 1 x 3, HANDS, 40, 40;
-    TwoHandedMace: "two-handed mace", Weapon, 2 x 4, MAIN_HAND, 80, 90;
-    Bow: "bow", Weapon, 1 x 3, MAIN_HAND, 20, 50;
-    Shield: "shield", Weapon, 2 x 3, OFF_HAND, 40, 20;
-    // Tools
-    Torch: "torch", Tool, 1 x 2, HANDS, 10, 1;
-    Handaxe: "handaxe", Tool, 1 x 2, HANDS, 20, 15;
-    Pickaxe: "pickaxe", Tool, 1 x 3, HANDS, 50, 25;
-    Shovel: "shovel", Tool, 1 x 4, HANDS, 40, 15;
-    Scroll: "scroll", Tool, 1 x 1, NONE, 0, 100;
-    OilLamp: "oil lamp", Tool, 1 x 1, HANDS, 10, 15;
-    OilFlask: "oil flask", Tool, 1 x 1, NONE, 10, 3;
-    Crowbar: "crowbar", Tool, 1 x 3, HANDS, 30, 15;
-    Rope: "rope", Tool, 1 x 2, NONE, 30, 10;
-    Bandage: "bandage", Tool, 1 x 1, NONE, 0, 1;
-    Arrows: "arrows", Tool, 1 x 2, NONE, 10, 10;
-    Chalk: "chalk", Tool, 1 x 1, NONE, 0, 1;
-    Spikes: "spikes", Tool, 1 x 1, NONE, 10, 3;
-    Lockpicks: "lockpicks", Tool, 1 x 1, NONE, 0, 15;
-    Key: "key", Tool, 2 x 1, NONE, 0, 0;
-    AlarmLine: "alarm line", Tool, 1 x 1, NONE, 5, 8;
-    Rations: "rations", Tool, 1 x 1, NONE, 5, 1;
-    Waterskin: "waterskin", Tool, 1 x 1, NONE, 10, 2;
-    HealingDraught: "healing draught", Tool, 1 x 1, NONE, 5, 40;
-    Antidote: "antidote", Tool, 1 x 1, NONE, 5, 25;
-    FirePot: "fire pot", Tool, 1 x 1, NONE, 10, 20;
-    // Wearables
-    ChainmailCoat: "chainmail coat", Wearable, 2 x 3, &[EquipSlot::Body], 120, 400;
-    ChainmailCoif: "chainmail coif", Wearable, 2 x 2, &[EquipSlot::Head], 30, 120;
-    ChainmailLegs: "chainmail legs", Wearable, 2 x 2, &[EquipSlot::Legs], 60, 200;
-    LeatherCap: "leather cap", Wearable, 1 x 1, &[EquipSlot::Head], 10, 10;
-    LeatherCoat: "leather coat", Wearable, 2 x 2, &[EquipSlot::Body], 40, 40;
-    LeatherLegs: "leather legs", Wearable, 1 x 2, &[EquipSlot::Legs], 20, 20;
-    LeatherBoots: "leather boots", Wearable, 1 x 1, &[EquipSlot::Feet], 10, 10;
-    LinenBoots: "linen boots", Wearable, 1 x 1, &[EquipSlot::Feet], 5, 3;
-    Sandals: "sandals", Wearable, 1 x 1, &[EquipSlot::Feet], 5, 2;
-    LinenTunic: "linen tunic", Wearable, 2 x 2, &[EquipSlot::Body], 10, 5;
-    // Loot
-    Coins: "coins", Loot, 1 x 1, NONE, 0, 1;
-    Chalice: "chalice", Loot, 1 x 1, NONE, 5, 5;
-    Amphora: "amphora", Loot, 1 x 3, NONE, 60, 15;
-    Gem: "gem", Loot, 1 x 1, NONE, 0, 20;
-    Plate: "plate", Loot, 1 x 1, NONE, 5, 4;
-    Necklace: "necklace", Loot, 1 x 1, &[EquipSlot::Trinket], 0, 4;
-    Ring: "ring", Loot, 1 x 1, &[EquipSlot::Trinket], 0, 2;
-    GemRing: "ring with a gem", Loot, 1 x 1, &[EquipSlot::Trinket], 0, 2;
-    GemNecklace: "necklace with a gem", Loot, 1 x 1, &[EquipSlot::Trinket], 0, 4;
-    Torc: "torc", Loot, 1 x 1, &[EquipSlot::Trinket], 5, 8;
-    Brooch: "brooch", Loot, 1 x 1, &[EquipSlot::Trinket], 0, 2;
-    ArmRing: "arm ring", Loot, 1 x 1, &[EquipSlot::Trinket], 0, 4;
-    Goblet: "goblet", Loot, 1 x 2, NONE, 5, 5;
-    DrinkingHorn: "drinking horn", Loot, 1 x 2, NONE, 5, 4;
-    Bowl: "bowl", Loot, 2 x 2, NONE, 10, 4;
-    Figurine: "grave figurine", Loot, 1 x 1, NONE, 5, 3;
-    BurialMask: "burial mask", Loot, 2 x 2, NONE, 20, 150;
-    OrganJar: "organ jar", Loot, 1 x 2, NONE, 20, 25;
-    Testament: "sealed testament", Loot, 1 x 1, NONE, 20, 30;
-    // Containers
-    Bag: "bag", Container, 1 x 1, &[EquipSlot::Bag], 10, 10;
-    Sack: "sack", Container, 1 x 2, OFF_HAND, 5, 3;
-    Pack: "pack", Container, 2 x 2, &[EquipSlot::Bag], 20, 40;
-    Urn: "urn", Container, 2 x 2, HANDS, 50, 3;
+    /// The kind's row in the item file.
+    pub fn def(self) -> &'static ItemDef {
+        crate::data::data().item(self)
+    }
 }
 
 impl ItemKind {
     pub fn name(self) -> &'static str {
-        self.def().name
+        &self.def().name
     }
 
     pub fn category(self) -> ItemCategory {
@@ -432,39 +464,23 @@ impl ItemKind {
 
     /// Equipment slots the item may go into.
     pub fn equip_slots(self) -> &'static [EquipSlot] {
-        self.def().slots
+        &self.def().slots
     }
 
     /// Grid size of the storage it carries, if any.
     pub fn container_size(self) -> Option<(u32, u32)> {
-        match self {
-            Self::Bag => Some((6, 5)),
-            Self::Sack => Some((4, 4)),
-            Self::Pack => Some((7, 6)),
-            Self::Urn => Some((2, 2)),
-            _ => None,
-        }
+        self.def().storage
     }
 
     /// How many come in a fresh bundle; 1 for single things.
     pub fn bundle(self) -> u32 {
-        match self {
-            Self::Arrows => 20,
-            Self::Spikes => 6,
-            _ => 1,
-        }
+        self.def().bundle
     }
 
     /// How many share one cell. Coins go a hundred to the cell, gems of
     /// a kind ten, arrows a quiver's worth.
     pub fn stack_limit(self) -> u32 {
-        match self {
-            Self::Coins => 100,
-            Self::Gem => 10,
-            Self::Arrows => 20,
-            Self::Spikes => 6,
-            _ => 1,
-        }
+        self.def().stack
     }
 
     /// Weight of one, in tenths of a stone.
@@ -474,52 +490,31 @@ impl ItemKind {
 
     /// Pottery and the like: it breaks when dropped.
     pub fn is_fragile(self) -> bool {
-        matches!(
-            self,
-            Self::Amphora | Self::Urn | Self::OrganJar | Self::Bowl
-        )
+        self.def().fragile
     }
 
     /// Whether it is made of copper, bronze, silver or gold, and priced
     /// by which.
     pub fn has_make(self) -> bool {
-        self.make_prices().is_some()
+        self.def().makes.is_some()
     }
 
     /// Price in silver in copper (or clay), bronze, silver and gold.
     fn make_prices(self) -> Option<[u32; 4]> {
-        Some(match self {
-            Self::Chalice | Self::Goblet => [5, 10, 40, 150],
-            Self::Plate | Self::DrinkingHorn => [4, 8, 30, 120],
-            Self::Ring | Self::GemRing | Self::Brooch => [2, 5, 20, 60],
-            Self::Necklace | Self::GemNecklace | Self::ArmRing => [4, 10, 40, 120],
-            Self::Torc => [8, 20, 80, 250],
-            Self::Figurine => [3, 15, 50, 150],
-            Self::BurialMask => [60, 150, 400, 1200],
-            _ => return None,
-        })
+        self.def().makes.map(|(a, b, c, d)| [a, b, c, d])
     }
 
     /// Whether items of this kind are made of a metal and wear down, so
     /// they carry a [`Quality`].
     pub fn has_quality(self) -> bool {
-        match self.category() {
-            ItemCategory::Weapon => self != Self::Bow,
-            ItemCategory::Tool => matches!(
-                self,
-                Self::Handaxe | Self::Pickaxe | Self::Shovel | Self::Crowbar
-            ),
-            ItemCategory::Wearable => matches!(
-                self,
-                Self::ChainmailCoat | Self::ChainmailCoif | Self::ChainmailLegs
-            ),
-            ItemCategory::Loot | ItemCategory::Container => false,
-        }
+        self.def().wears
     }
 }
 
 /// What a metal item is made of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Material {
     Copper,
     Bronze,
@@ -540,44 +535,26 @@ impl Material {
     ];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Copper => "copper",
-            Self::Bronze => "bronze",
-            Self::Iron => "iron",
-            Self::Steel => "steel",
-            Self::NordicSteel => "nordic steel",
-            Self::MagicalAlloy => "magical alloy",
-        }
+        &crate::data::data().materials.metals[self as usize].name
     }
 
     /// What the metal adds, as the metal table has it.
     pub fn modifier(self) -> i32 {
-        match self {
-            Self::Copper => -1,
-            Self::Bronze | Self::Iron => 0,
-            Self::Steel => 1,
-            Self::NordicSteel => 2,
-            Self::MagicalAlloy => 3,
-        }
+        crate::data::data().materials.metals[self as usize].modifier
     }
 }
 
 impl Material {
     /// What the metal does to the iron price, in tenths.
     pub fn price_tenths(self) -> u32 {
-        match self {
-            Self::Copper => 5,
-            Self::Bronze => 8,
-            Self::Iron => 10,
-            Self::Steel => 30,
-            Self::NordicSteel => 100,
-            Self::MagicalAlloy => 400,
-        }
+        crate::data::data().materials.metals[self as usize].price_x10
     }
 }
 
 /// What a grave good is made of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Make {
     /// Copper, or fired clay for vessels.
     Copper,
@@ -600,7 +577,9 @@ impl Make {
 }
 
 /// The stones the dead were buried with, cheapest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum GemKind {
     Amber,
     Jet,
@@ -623,33 +602,19 @@ impl GemKind {
     ];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Amber => "amber",
-            Self::Jet => "jet",
-            Self::Garnet => "garnet",
-            Self::Pearl => "pearl",
-            Self::Amethyst => "amethyst",
-            Self::Sapphire => "sapphire",
-            Self::Ruby => "ruby",
-        }
+        &crate::data::data().materials.gems[self as usize].name
     }
 
     /// Worth in silver.
     pub fn price(self) -> u32 {
-        match self {
-            Self::Amber => 20,
-            Self::Jet => 30,
-            Self::Garnet => 50,
-            Self::Pearl => 80,
-            Self::Amethyst => 120,
-            Self::Sapphire => 200,
-            Self::Ruby => 300,
-        }
+        crate::data::data().materials.gems[self as usize].price
     }
 }
 
 /// How worn an item is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Condition {
     Rusted,
     Damaged,
@@ -668,32 +633,20 @@ impl Condition {
     ];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Rusted => "rusted",
-            Self::Damaged => "damaged",
-            Self::Average => "average",
-            Self::Good => "good",
-            Self::Pristine => "pristine",
-        }
+        &crate::data::data().materials.conditions[self as usize].name
     }
 
     pub fn modifier(self) -> i32 {
-        self as i32 - 2
+        crate::data::data().materials.conditions[self as usize].modifier
     }
 
     /// What wear does to the price, in quarters.
     pub fn price_quarters(self) -> u32 {
-        match self {
-            Self::Rusted => 1,
-            Self::Damaged => 2,
-            Self::Average => 4,
-            Self::Good => 6,
-            Self::Pristine => 8,
-        }
+        crate::data::data().materials.conditions[self as usize].price_x4
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Quality {
     pub material: Material,
     pub condition: Condition,
@@ -718,7 +671,7 @@ impl Quality {
 }
 
 /// Where an item currently is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ItemLocation {
     Ground(GridPos),
     Container(ContainerId),
@@ -727,7 +680,7 @@ pub enum ItemLocation {
     Gone,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Item {
     pub kind: ItemKind,
     pub location: ItemLocation,
@@ -871,11 +824,9 @@ impl Item {
     pub fn value(&self) -> u32 {
         let kind = self.kind;
         let each = match kind {
-            ItemKind::Coins => match self.make {
-                Some(Make::Gold) => 100,
-                Some(Make::Silver) => 10,
-                _ => 1,
-            },
+            ItemKind::Coins => {
+                crate::data::data().materials.coins[self.make.unwrap_or(Make::Copper) as usize].1
+            }
             ItemKind::Gem => 10 * self.gem_price(),
             _ => {
                 let base = match (kind.make_prices(), self.make) {
@@ -1011,7 +962,7 @@ mod tests {
             let def = kind.def();
             assert!(!def.name.is_empty());
             assert!(def.weight <= 120, "{kind:?}");
-            assert!(def.price > 0 || *kind == ItemKind::Key, "{kind:?}");
+            assert!(def.price > 0, "{kind:?}");
         }
         assert_eq!(ItemKind::ChainmailCoat.weight(), 120);
         assert!(ItemKind::Urn.is_fragile() && !ItemKind::Sword.is_fragile());

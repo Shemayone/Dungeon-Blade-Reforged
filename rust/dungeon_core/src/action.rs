@@ -19,7 +19,7 @@ use crate::task::{Job, Pace};
 use crate::world::{Event, Interaction, InteractionTarget, World};
 
 /// Where a dragged item is put down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ItemDest {
     /// Into a storage, at a cell or the first free spot.
     Container(ContainerId, Option<(u32, u32)>),
@@ -28,7 +28,7 @@ pub enum ItemDest {
     Ground,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Move(Dir8),
     /// Stand still for one turn.
@@ -94,7 +94,7 @@ pub mod cost {
 }
 
 /// How a step is taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Gait {
     Walk,
     /// Backing off with the guard up.

@@ -1,7 +1,7 @@
 //! Small deterministic PRNG (SplitMix64) so map generation is reproducible
 //! from a seed without pulling in an external crate.
 
-#[derive(Debug, Clone)]
+#[derive(PartialEq, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rng {
     state: u64,
 }

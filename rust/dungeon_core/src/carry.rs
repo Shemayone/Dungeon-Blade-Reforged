@@ -18,7 +18,9 @@ use crate::rules::Skill;
 use crate::world::{Event, World};
 
 /// How much the load slows the looter down.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Burden {
     /// Within the carry limit.
     Unburdened,

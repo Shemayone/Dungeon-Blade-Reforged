@@ -6,3 +6,7 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+miniz_oxide = "0.9.1"
+postcard = { version = "1.2.0", default-features = false, features = ["alloc"] }
+ron = "0.12.3"
+serde = { version = "1.0.230", features = ["derive"] }

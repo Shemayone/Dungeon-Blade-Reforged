@@ -1,0 +1,86 @@
+// Backgrounds: ready-made ways to spend the creation points, each with a
+// starting kit. A background sets where a looter begins and never limits
+// what they may buy later.
+//
+// attributes and skills are the ratings bought above the starting values;
+// together they must cost exactly the creation points. The first three
+// skills are the ones the background is known for. kit goes on top of
+// common_kit, and replaces common gear in the same slot. silver is the
+// purse a new looter reaches camp with.
+(
+    common_kit: [(Bag, Worn(Bag)), (LinenTunic, Worn(Body)), (Sandals, Worn(Feet)), (Torch, Pack), (Torch, Pack), (Bandage, Pack), (Bandage, Pack), (Bandage, Pack)],
+    backgrounds: [
+        (
+            id: Thief,
+            name: "Thief",
+            description: "Quiet feet and sharp eyes. Gets past what others must break, and carries the crowbar for what will not be passed.",
+            attributes: [(Agility, 4), (Wits, 3)],
+            skills: [(Stealth, 4), (Detection, 3), (Dodge, 3), (Bargain, 2), (Crafting, 2), (Lore, 2), (Empathy, 2)],
+            kit: [(Dagger, Worn(MainHand)), (LeatherCap, Worn(Head)), (Crowbar, Pack), (Rope, Pack)],
+            silver: 30,
+        ),
+        (
+            id: Ranger,
+            name: "Ranger",
+            description: "A hunter turned robber. Sees trouble early and answers it from a distance.",
+            attributes: [(Agility, 4), (Wits, 3)],
+            skills: [(Marksmanship, 4), (Detection, 3), (Stealth, 3), (Healing, 2), (Stamina, 2), (Dodge, 2), (Brawn, 2)],
+            kit: [(Bow, Worn(MainHand)), (LeatherCoat, Worn(Body)), (Arrows, Pack), (Handaxe, Pack)],
+            silver: 30,
+        ),
+        (
+            id: Warrior,
+            name: "Warrior",
+            description: "A hired spear who knows how to hold a doorway and how to last a long fight.",
+            attributes: [(Strength, 3), (Agility, 3), (Endurance, 3)],
+            skills: [(Melee, 4), (Dodge, 3), (Stamina, 3), (Might, 2), (Brawn, 2), (Guts, 2), (Toil, 2), (Healing, 2)],
+            kit: [(Spear, Worn(MainHand)), (Shield, Worn(OffHand)), (LeatherCoat, Worn(Body))],
+            silver: 30,
+        ),
+        (
+            id: Knight,
+            name: "Knight",
+            description: "Trained, armoured and unafraid. The mail leaves little room for anything else.",
+            attributes: [(Strength, 4), (Willpower, 3)],
+            skills: [(Melee, 4), (Guts, 3), (Brawn, 3), (Might, 2), (Stamina, 2), (Empathy, 2), (Bargain, 2)],
+            kit: [(Sword, Worn(MainHand)), (Shield, Worn(OffHand)), (ChainmailCoat, Worn(Body))],
+            silver: 30,
+        ),
+        (
+            id: Barbarian,
+            name: "Barbarian",
+            description: "Raw strength and a hide like oak. Doors and lids give way, and so do most things that stand in front.",
+            attributes: [(Strength, 4), (Endurance, 4)],
+            skills: [(Might, 4), (Brawn, 3), (Stamina, 3), (Melee, 2), (Guts, 2)],
+            kit: [(TwoHandedAxe, Worn(MainHand))],
+            silver: 30,
+        ),
+        (
+            id: Mage,
+            name: "Mage",
+            description: "Learned in the old writing. Reads what the dead left and pays for sorcery with offerings.",
+            attributes: [(Wisdom, 4), (Wits, 3)],
+            skills: [(Lore, 4), (Witchcraft, 4), (Crafting, 2), (Detection, 2), (Healing, 2), (Poisons, 2)],
+            kit: [(Knife, Worn(MainHand)), (OilLamp, Pack), (OilFlask, Pack), (Scroll, Pack), (Scroll, Pack)],
+            silver: 30,
+        ),
+        (
+            id: Sorcerer,
+            name: "Sorcerer",
+            description: "Has made a bargain with something in the dark, and has the nerve to keep it.",
+            attributes: [(Willpower, 4), (Wisdom, 3)],
+            skills: [(Witchcraft, 4), (Guts, 3), (Poisons, 3), (Lore, 2), (Empathy, 2), (Brawn, 2), (Stealth, 2)],
+            kit: [(Knife, Worn(MainHand)), (Scroll, Pack)],
+            silver: 30,
+        ),
+        (
+            id: Gravedigger,
+            name: "Gravedigger",
+            description: "Has dug more graves than they have robbed, so far. Tireless with pick and shovel, and packs a load well.",
+            attributes: [(Strength, 3), (Endurance, 4)],
+            skills: [(Toil, 4), (Packing, 3), (Stamina, 3), (Might, 2), (Brawn, 2), (Crafting, 2), (Bargain, 2)],
+            kit: [(Pickaxe, Worn(MainHand)), (Shovel, Pack), (Torch, Pack), (Torch, Pack), (Torch, Pack)],
+            silver: 30,
+        ),
+    ],
+)
