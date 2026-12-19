@@ -1,0 +1,29 @@
+//! Engine-independent rules for Dungeon Blade.
+//!
+//! This crate is a port of the game logic from the original GameMaker
+//! project. It knows nothing about Godot, so it can be unit tested with plain
+//! `cargo test` and reused by any front end.
+//!
+//! The original stored every map cell as a packed string/array
+//! (`[tile, n_structures, n_items, ids...]`) inside `ds_grid`s. Here each cell
+//! is a typed [`map::Cell`], and structures, items and containers live in
+//! arenas addressed by small id types.
+
+pub mod container;
+pub mod entity;
+pub mod gen;
+pub mod geom;
+pub mod map;
+pub mod rng;
+pub mod tile;
+pub mod world;
+
+pub use container::{Container, ContainerId};
+pub use entity::{
+    EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
+    StructureKind,
+};
+pub use geom::{Dir8, GridPos};
+pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
+pub use tile::Tile;
+pub use world::{Event, Interaction, InteractionTarget, MoveOutcome, World};

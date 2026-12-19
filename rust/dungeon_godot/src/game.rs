@@ -1,0 +1,389 @@
+//! The main scene node: owns the world, draws the map and handles input.
+
+use dungeon_core::{
+    ContainerId, Dir8, Event, GridPos, Interaction, InteractionTarget, MoveOutcome, World,
+};
+use godot::classes::{
+    Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
+    Label, Node2D, PopupMenu, Time,
+};
+use godot::global::{Key, MouseButton};
+use godot::prelude::*;
+
+use crate::inventory_ui::{self, InventoryUi};
+use crate::paint::{self, TILE};
+
+const LOG_LINES: usize = 6;
+
+#[derive(GodotClass)]
+#[class(base=Node2D)]
+pub struct Game {
+    base: Base<Node2D>,
+    pub(crate) world: World,
+    /// Storage (a chest) currently shown next to the inventory, and where
+    /// it stands.
+    pub(crate) open_storage: Option<(ContainerId, GridPos)>,
+    camera: Option<Gd<Camera2D>>,
+    menu: Option<Gd<PopupMenu>>,
+    menu_actions: Vec<(InteractionTarget, Interaction)>,
+    log_label: Option<Gd<Label>>,
+    status_label: Option<Gd<Label>>,
+    inventory: Option<Gd<InventoryUi>>,
+    messages: Vec<String>,
+    hover: Option<(i32, i32)>,
+    zoom: f32,
+}
+
+#[godot_api]
+impl INode2D for Game {
+    fn init(base: Base<Node2D>) -> Self {
+        Self {
+            base,
+            world: World::empty(0),
+            open_storage: None,
+            camera: None,
+            menu: None,
+            menu_actions: Vec::new(),
+            log_label: None,
+            status_label: None,
+            inventory: None,
+            messages: Vec::new(),
+            hover: None,
+            zoom: 2.0,
+        }
+    }
+
+    fn ready(&mut self) {
+        let seed = Time::singleton().get_unix_time_from_system().to_bits()
+            ^ Time::singleton().get_ticks_usec();
+        self.world = World::new_demo(seed);
+
+        let mut camera = Camera2D::new_alloc();
+        camera.set_position(self.player_pixel_center());
+        camera.set_zoom(Vector2::splat(self.zoom));
+        self.base_mut().add_child(&camera);
+        camera.make_current();
+        camera.reset_smoothing();
+        camera.set_position_smoothing_enabled(true);
+        camera.set_position_smoothing_speed(8.0);
+        self.camera = Some(camera);
+
+        let mut hud = CanvasLayer::new_alloc();
+        self.base_mut().add_child(&hud);
+
+        let mut status = Label::new_alloc();
+        status.set_position(Vector2::new(12.0, 8.0));
+        hud.add_child(&status);
+        self.status_label = Some(status);
+
+        let mut log = Label::new_alloc();
+        log.set_anchors_preset(godot::classes::control::LayoutPreset::BOTTOM_LEFT);
+        log.set_position(Vector2::new(12.0, -150.0));
+        log.set_size(Vector2::new(700.0, 140.0));
+        log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
+        hud.add_child(&log);
+        self.log_label = Some(log);
+
+        let mut inventory = InventoryUi::new_alloc();
+        inventory.bind_mut().game = Some(self.to_gd());
+        inventory.set_position(Vector2::new(12.0, 64.0));
+        inventory.set_visible(false);
+        hud.add_child(&inventory);
+        self.inventory = Some(inventory);
+
+        let mut menu = PopupMenu::new_alloc();
+        menu.connect(
+            "index_pressed",
+            &Callable::from_object_method(&self.to_gd(), "on_menu_index"),
+        );
+        // On the HUD layer so the camera zoom does not scale it.
+        hud.add_child(&menu);
+        self.menu = Some(menu);
+
+        self.log("You stand among the barrows. Move with the numpad or arrow keys.");
+        self.refresh_ui();
+    }
+
+    fn process(&mut self, _delta: f64) {
+        let mouse = self.base().get_global_mouse_position();
+        let cell = (
+            (mouse.x / TILE).floor() as i32,
+            (mouse.y / TILE).floor() as i32,
+        );
+        let level = self.world.current_level();
+        self.hover = level
+            .cell(cell.0, cell.1)
+            .filter(|c| c.has_entities())
+            .map(|_| cell);
+        // The visible part of the map changes while the camera glides.
+        self.base_mut().queue_redraw();
+    }
+
+    fn draw(&mut self) {
+        let Some(camera) = self.camera.clone() else {
+            return;
+        };
+        let mut canvas = self.to_gd().upcast::<CanvasItem>();
+        let half = self.base().get_viewport_rect().size / camera.get_zoom() / 2.0;
+        let center = camera.get_screen_center_position();
+        let level = self.world.current_level();
+        let x0 = (((center.x - half.x) / TILE).floor() as i32 - 1).max(0);
+        let y0 = (((center.y - half.y) / TILE).floor() as i32 - 1).max(0);
+        let x1 = (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width);
+        let y1 = (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height);
+
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let Some(cell) = level.cell(x, y) else {
+                    continue;
+                };
+                let at = Vector2::new(x as f32, y as f32) * TILE;
+                paint::tile(&mut canvas, cell.tile, at);
+                for s in &cell.structures {
+                    paint::structure(&mut canvas, self.world.structure(*s), at);
+                }
+                // Like the original, show at most the three topmost items.
+                let shown = cell.items.len().min(3);
+                for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
+                    let nudge = Vector2::new(n as f32 * 5.0 - 5.0, 0.0);
+                    paint::item(
+                        &mut canvas,
+                        self.world.item(*i).kind,
+                        at + nudge,
+                        Vector2::splat(TILE),
+                    );
+                }
+            }
+        }
+
+        if let Some((x, y)) = self.hover {
+            let rect = Rect2::new(
+                Vector2::new(x as f32, y as f32) * TILE,
+                Vector2::splat(TILE),
+            );
+            canvas
+                .draw_rect_ex(rect, Color::from_rgba8(255, 230, 120, 255))
+                .filled(false)
+                .width(1.5)
+                .done();
+        }
+
+        let p = self.world.player.pos;
+        paint::player(
+            &mut canvas,
+            Vector2::new(p.x as f32, p.y as f32) * TILE,
+            self.world.player.facing_right,
+        );
+    }
+
+    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
+            if key.is_pressed() {
+                self.on_key(key.get_keycode(), key.is_echo());
+            }
+        } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
+            if button.is_pressed() {
+                self.on_click(button.get_button_index());
+            }
+        }
+    }
+}
+
+#[godot_api]
+impl Game {
+    /// An entry of the right-click menu was chosen.
+    #[func]
+    fn on_menu_index(&mut self, index: i64) {
+        if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
+            self.perform(target, action);
+        }
+    }
+}
+
+impl Game {
+    fn player_pixel_center(&self) -> Vector2 {
+        let p = self.world.player.pos;
+        (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
+    }
+
+    pub(crate) fn log(&mut self, text: &str) {
+        self.messages.push(text.to_string());
+        let start = self.messages.len().saturating_sub(LOG_LINES);
+        self.messages.drain(..start);
+        if let Some(label) = &mut self.log_label {
+            label.set_text(&self.messages.join("\n"));
+        }
+    }
+
+    /// Brings labels and the inventory panel in line with the world.
+    pub(crate) fn refresh_ui(&mut self) {
+        let p = self.world.player.pos;
+        let place = if p.level == 0 {
+            "Surface".to_string()
+        } else {
+            format!("Underground, depth {}", p.level)
+        };
+        let text = format!(
+            "{place}  ({}, {})\nMove: numpad / arrows   Inventory: I   Left click: use   Right click: menu   Zoom: + / -",
+            p.x, p.y
+        );
+        if let Some(label) = &mut self.status_label {
+            label.set_text(&text);
+        }
+        if let Some(inv) = &mut self.inventory {
+            inv.set_size(inventory_ui::panel_size(self.open_storage.is_some()));
+            inv.queue_redraw();
+        }
+    }
+
+    fn set_inventory_visible(&mut self, visible: bool) {
+        if !visible {
+            self.open_storage = None;
+        }
+        if let Some(inv) = &mut self.inventory {
+            inv.set_visible(visible);
+        }
+        self.refresh_ui();
+    }
+
+    fn inventory_visible(&self) -> bool {
+        self.inventory.as_ref().is_some_and(|i| i.is_visible())
+    }
+
+    fn on_key(&mut self, key: Key, echo: bool) {
+        let dir = match key {
+            Key::KP_1 | Key::END => Some(Dir8::SW),
+            Key::KP_2 | Key::DOWN => Some(Dir8::S),
+            Key::KP_3 | Key::PAGEDOWN => Some(Dir8::SE),
+            Key::KP_4 | Key::LEFT => Some(Dir8::W),
+            Key::KP_6 | Key::RIGHT => Some(Dir8::E),
+            Key::KP_7 | Key::HOME => Some(Dir8::NW),
+            Key::KP_8 | Key::UP => Some(Dir8::N),
+            Key::KP_9 | Key::PAGEUP => Some(Dir8::NE),
+            _ => None,
+        };
+        if let Some(dir) = dir {
+            self.step(dir);
+            return;
+        }
+        if echo {
+            return;
+        }
+        match key {
+            Key::I => self.set_inventory_visible(!self.inventory_visible()),
+            Key::ESCAPE => self.set_inventory_visible(false),
+            Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
+            Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),
+            _ => {}
+        }
+    }
+
+    fn set_zoom(&mut self, zoom: f32) {
+        self.zoom = zoom.clamp(0.5, 4.0);
+        if let Some(camera) = &mut self.camera {
+            camera.set_zoom(Vector2::splat(self.zoom));
+        }
+    }
+
+    fn step(&mut self, dir: Dir8) {
+        let outcome = self.world.try_move(dir);
+        if outcome == MoveOutcome::Blocked {
+            return;
+        }
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            if outcome == MoveOutcome::ChangedLevel {
+                camera.reset_smoothing();
+            }
+        }
+        if outcome == MoveOutcome::ChangedLevel {
+            let down = self.world.player.pos.level > 0;
+            self.log(if down {
+                "You descend into the barrow."
+            } else {
+                "You climb back to the surface."
+            });
+        }
+        // Walking away from an open chest puts it out of reach.
+        if self
+            .open_storage
+            .is_some_and(|(_, pos)| !self.world.player.pos.is_adjacent(pos))
+        {
+            self.open_storage = None;
+        }
+        self.refresh_ui();
+    }
+
+    fn hovered_pos(&self) -> Option<GridPos> {
+        self.hover
+            .map(|(x, y)| GridPos::new(self.world.player.pos.level, x, y))
+    }
+
+    fn on_click(&mut self, button: MouseButton) {
+        let Some(pos) = self.hovered_pos() else {
+            return;
+        };
+        if button == MouseButton::LEFT {
+            if let Some((target, action)) = self.world.default_interaction(pos) {
+                self.perform(target, action);
+            }
+        } else if button == MouseButton::RIGHT {
+            self.menu_actions = self.world.interactions_at(pos);
+            let labels: Vec<String> = self
+                .menu_actions
+                .iter()
+                .map(|(t, a)| self.menu_label(*t, *a))
+                .collect();
+            let at = self
+                .base()
+                .get_viewport()
+                .map(|v| v.get_mouse_position())
+                .unwrap_or_default();
+            if let Some(menu) = &mut self.menu {
+                menu.clear();
+                for label in &labels {
+                    menu.add_item(label);
+                }
+                menu.set_position(Vector2i::new(at.x as i32, at.y as i32));
+                menu.reset_size();
+                menu.popup();
+            }
+        }
+    }
+
+    fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
+        match target {
+            InteractionTarget::Structure(s) => {
+                format!("{} {}", action.label(), self.world.structure(s).kind.name())
+            }
+            InteractionTarget::Item(i) => {
+                format!("{} {}", action.label(), self.world.item(i).kind.name())
+            }
+            InteractionTarget::ItemsAt(_) => action.label().to_string(),
+        }
+    }
+
+    fn perform(&mut self, target: InteractionTarget, action: Interaction) {
+        let events = self.world.interact(target, action);
+        for event in events {
+            match event {
+                Event::Message(text) => self.log(&text),
+                Event::ContainerOpened(c) => {
+                    if let InteractionTarget::Structure(s) = target {
+                        self.open_storage = Some((c, self.world.structure(s).pos));
+                        if let Some(inv) = &mut self.inventory {
+                            inv.set_visible(true);
+                        }
+                    }
+                }
+                Event::ContainerClosed(c) => {
+                    if self.open_storage.is_some_and(|(open, _)| open == c) {
+                        self.open_storage = None;
+                    }
+                }
+            }
+        }
+        self.refresh_ui();
+    }
+}

@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["rust/dungeon_core", "rust/dungeon_godot"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "MIT"
+
+[profile.dev]
+opt-level = 1

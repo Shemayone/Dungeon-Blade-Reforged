@@ -1,0 +1,66 @@
+//! Map levels made of cells. Each cell has a ground tile plus the
+//! structures and items lying on it (bottom to top).
+
+use crate::entity::{ItemId, StructureId};
+use crate::tile::Tile;
+
+pub const MAP_WIDTH: i32 = 100;
+pub const MAP_HEIGHT: i32 = 100;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Cell {
+    pub tile: Tile,
+    pub structures: Vec<StructureId>,
+    pub items: Vec<ItemId>,
+}
+
+impl Cell {
+    pub fn has_entities(&self) -> bool {
+        !self.structures.is_empty() || !self.items.is_empty()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Level {
+    pub width: i32,
+    pub height: i32,
+    cells: Vec<Cell>,
+}
+
+impl Level {
+    pub fn new(width: i32, height: i32) -> Self {
+        Self {
+            width,
+            height,
+            cells: vec![Cell::default(); (width * height) as usize],
+        }
+    }
+
+    pub fn in_bounds(&self, x: i32, y: i32) -> bool {
+        x >= 0 && y >= 0 && x < self.width && y < self.height
+    }
+
+    fn index(&self, x: i32, y: i32) -> Option<usize> {
+        self.in_bounds(x, y).then(|| (y * self.width + x) as usize)
+    }
+
+    pub fn cell(&self, x: i32, y: i32) -> Option<&Cell> {
+        self.index(x, y).map(|i| &self.cells[i])
+    }
+
+    pub fn cell_mut(&mut self, x: i32, y: i32) -> Option<&mut Cell> {
+        self.index(x, y).map(|i| &mut self.cells[i])
+    }
+
+    pub fn tile(&self, x: i32, y: i32) -> Tile {
+        self.cell(x, y).map(|c| c.tile).unwrap_or_default()
+    }
+
+    /// Sets a tile; writes outside the map are ignored, like the generator
+    /// in the original relied on.
+    pub fn set_tile(&mut self, x: i32, y: i32, tile: Tile) {
+        if let Some(c) = self.cell_mut(x, y) {
+            c.tile = tile;
+        }
+    }
+}

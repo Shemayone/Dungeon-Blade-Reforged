@@ -1,0 +1,8 @@
+[package]
+name = "dungeon_core"
+description = "Engine-independent game rules for Dungeon Blade: map, barrows, structures, items and containers."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]

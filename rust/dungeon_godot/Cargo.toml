@@ -1,0 +1,13 @@
+[package]
+name = "dungeon_godot"
+description = "Godot 4 front end for Dungeon Blade (GDExtension built with godot-rust)."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+dungeon_core = { path = "../dungeon_core" }
+godot = "0.5.6"
