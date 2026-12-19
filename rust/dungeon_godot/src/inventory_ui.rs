@@ -139,7 +139,7 @@ impl IControl for InventoryUi {
             );
         }
         if let Some((storage, _)) = game.open_storage {
-            grids.push((storage, CHEST_ORIGIN, "Chest"));
+            grids.push((storage, CHEST_ORIGIN, world.storage_name(storage)));
         }
         for (id, origin, title) in grids {
             text(&mut c, Vector2::new(origin.x, PAD + 14.0), title, 16);
@@ -267,7 +267,7 @@ impl InventoryUi {
         let mut game = game.bind_mut();
         let storage = game.open_storage.map(|(c, _)| c);
         let spot = self.spot_at(&game.world, storage, self.mouse);
-        let name = game.world.item(held.item).kind.name();
+        let name = game.world.item(held.item).display_name();
         match spot {
             Spot::Slot(slot) => {
                 let already_there = game.world.player.equipment[slot.index()] == Some(held.item);

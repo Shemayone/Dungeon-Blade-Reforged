@@ -1,0 +1,316 @@
+//! The tabletop-style character rules: six attributes, eighteen skills
+//! (three per attribute) and what it costs to raise them.
+//!
+//! Taken from the "RPG SYSTEM - DUNGEON BLADE" design sheet. The system is
+//! classless: any character may buy any skill.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Attribute {
+    Strength,
+    Agility,
+    Endurance,
+    Wisdom,
+    Wits,
+    Willpower,
+}
+
+impl Attribute {
+    pub const ALL: [Attribute; 6] = [
+        Self::Strength,
+        Self::Agility,
+        Self::Endurance,
+        Self::Wisdom,
+        Self::Wits,
+        Self::Willpower,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Strength => "Strength",
+            Self::Agility => "Agility",
+            Self::Endurance => "Endurance",
+            Self::Wisdom => "Wisdom",
+            Self::Wits => "Wits",
+            Self::Willpower => "Willpower",
+        }
+    }
+
+    pub fn skills(self) -> [Skill; 3] {
+        let i = self as usize * 3;
+        [Skill::ALL[i], Skill::ALL[i + 1], Skill::ALL[i + 2]]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Skill {
+    // Strength
+    Might,
+    Melee,
+    Toil,
+    // Agility
+    Stealth,
+    Marksmanship,
+    Dodge,
+    // Endurance
+    Packing,
+    Brawn,
+    Stamina,
+    // Wisdom
+    Lore,
+    Crafting,
+    Witchcraft,
+    // Wits
+    Detection,
+    Healing,
+    Poisons,
+    // Willpower
+    Bargain,
+    Guts,
+    Empathy,
+}
+
+impl Skill {
+    /// In attribute order, three per attribute.
+    pub const ALL: [Skill; 18] = [
+        Self::Might,
+        Self::Melee,
+        Self::Toil,
+        Self::Stealth,
+        Self::Marksmanship,
+        Self::Dodge,
+        Self::Packing,
+        Self::Brawn,
+        Self::Stamina,
+        Self::Lore,
+        Self::Crafting,
+        Self::Witchcraft,
+        Self::Detection,
+        Self::Healing,
+        Self::Poisons,
+        Self::Bargain,
+        Self::Guts,
+        Self::Empathy,
+    ];
+
+    pub fn attribute(self) -> Attribute {
+        Attribute::ALL[self as usize / 3]
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Might => "Might",
+            Self::Melee => "Melee",
+            Self::Toil => "Toil",
+            Self::Stealth => "Stealth",
+            Self::Marksmanship => "Marksmanship",
+            Self::Dodge => "Dodge",
+            Self::Packing => "Packing",
+            Self::Brawn => "Brawn",
+            Self::Stamina => "Stamina",
+            Self::Lore => "Lore",
+            Self::Crafting => "Crafting",
+            Self::Witchcraft => "Witchcraft",
+            Self::Detection => "Detection",
+            Self::Healing => "Healing",
+            Self::Poisons => "Poisons",
+            Self::Bargain => "Bargain",
+            Self::Guts => "Guts",
+            Self::Empathy => "Empathy",
+        }
+    }
+
+    /// What the skill is for.
+    pub fn purpose(self) -> &'static str {
+        match self {
+            Self::Might => "Bashing doors and hand-to-hand combat.",
+            Self::Melee => "Fighting with melee weapons.",
+            Self::Toil => "Manual labour with tools: breaking sealed stone doors, digging entrances. Makes arduous tasks easier.",
+            Self::Stealth => "Makes less noise around monsters and helps against untriggered traps.",
+            Self::Marksmanship => "Fighting with ranged weapons.",
+            Self::Dodge => "Natural defense in a fight, and helps against triggered traps.",
+            Self::Packing => "Carry more: reduces the weight of bulky items.",
+            Self::Brawn => "Defense against wounds and poisons.",
+            Self::Stamina => "Endure long fights and long toil: arduous tasks cost less stamina.",
+            Self::Lore => "Read scrolls, identify items, read dangers.",
+            Self::Crafting => "Craft tools, traps and devices that warn of someone's presence.",
+            Self::Witchcraft => "Sorcery, and concocting potions and bombs.",
+            Self::Detection => "Detect untriggered traps, sense dangers, find hidden things.",
+            Self::Healing => "Acute healing and wound management.",
+            Self::Poisons => "Craft poisons and treat poisoning.",
+            Self::Bargain => "Negotiating the price of loot.",
+            Self::Guts => "Defense against horror, and tolerance of wounds and pain.",
+            Self::Empathy => "Dialogue.",
+        }
+    }
+
+    /// Skills that get a minor bonus from this one.
+    pub fn supports(self) -> &'static [Skill] {
+        match self {
+            Self::Packing => &[Self::Bargain],
+            Self::Poisons => &[Self::Healing, Self::Witchcraft],
+            _ => &[],
+        }
+    }
+}
+
+pub const MIN_RATING: u8 = 1;
+pub const MAX_RATING: u8 = 6;
+/// Attributes begin at 2; lowering one to 1 gives points back.
+pub const ATTRIBUTE_START: u8 = 2;
+/// Skills begin at 1.
+pub const SKILL_START: u8 = 1;
+
+/// Name of a skill rating, where the sheet gives one.
+pub fn skill_rating_name(rating: u8) -> &'static str {
+    match rating {
+        1 => "starting",
+        2 => "below average",
+        3 => "average",
+        4 => "above average",
+        5 => "skilled",
+        _ => "exceptional",
+    }
+}
+
+/// Cost of the step up to `rating` from the one below it.
+fn skill_step_cost(rating: u8) -> i32 {
+    // 2: 2, 3: 4, 4: 6, 5: 8, 6: 10
+    (rating as i32 - 1) * 2
+}
+
+/// Cost of the step up to `rating` from the one below it.
+fn attribute_step_cost(rating: u8) -> i32 {
+    match rating {
+        2 => 2, // i.e. dropping from 2 to 1 refunds 2
+        3 => 2,
+        4 => 4,
+        5 => 8,
+        6 => 10,
+        _ => 0,
+    }
+}
+
+/// Total points a skill at `rating` has cost. Costs are cumulative.
+pub fn skill_total_cost(rating: u8) -> i32 {
+    (SKILL_START + 1..=rating).map(skill_step_cost).sum()
+}
+
+/// Total points an attribute at `rating` has cost; negative below the
+/// starting value.
+pub fn attribute_total_cost(rating: u8) -> i32 {
+    if rating < ATTRIBUTE_START {
+        -(rating + 1..=ATTRIBUTE_START)
+            .map(attribute_step_cost)
+            .sum::<i32>()
+    } else {
+        (ATTRIBUTE_START + 1..=rating)
+            .map(attribute_step_cost)
+            .sum()
+    }
+}
+
+/// A character's ratings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Character {
+    attributes: [u8; 6],
+    skills: [u8; 18],
+}
+
+impl Default for Character {
+    fn default() -> Self {
+        Self {
+            attributes: [ATTRIBUTE_START; 6],
+            skills: [SKILL_START; 18],
+        }
+    }
+}
+
+impl Character {
+    pub fn attribute(&self, a: Attribute) -> u8 {
+        self.attributes[a as usize]
+    }
+
+    pub fn skill(&self, s: Skill) -> u8 {
+        self.skills[s as usize]
+    }
+
+    /// Creation points spent so far.
+    pub fn points_spent(&self) -> i32 {
+        self.attributes
+            .iter()
+            .map(|r| attribute_total_cost(*r))
+            .sum::<i32>()
+            + self
+                .skills
+                .iter()
+                .map(|r| skill_total_cost(*r))
+                .sum::<i32>()
+    }
+
+    /// Sets an attribute if the rating is legal and the total stays within
+    /// `budget`. Returns whether it changed.
+    pub fn set_attribute(&mut self, a: Attribute, rating: u8, budget: i32) -> bool {
+        self.try_change(budget, |c| c.attributes[a as usize] = rating, rating)
+    }
+
+    /// Sets a skill if the rating is legal and the total stays within
+    /// `budget`. Returns whether it changed.
+    pub fn set_skill(&mut self, s: Skill, rating: u8, budget: i32) -> bool {
+        self.try_change(budget, |c| c.skills[s as usize] = rating, rating)
+    }
+
+    fn try_change(&mut self, budget: i32, change: impl FnOnce(&mut Self), rating: u8) -> bool {
+        if !(MIN_RATING..=MAX_RATING).contains(&rating) {
+            return false;
+        }
+        let mut next = self.clone();
+        change(&mut next);
+        if next.points_spent() > budget {
+            return false;
+        }
+        *self = next;
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn three_skills_per_attribute() {
+        for a in Attribute::ALL {
+            for s in a.skills() {
+                assert_eq!(s.attribute(), a);
+            }
+        }
+        assert_eq!(Skill::Toil.attribute(), Attribute::Strength);
+        assert_eq!(Skill::Bargain.attribute(), Attribute::Willpower);
+    }
+
+    #[test]
+    fn costs_match_the_sheet_and_accumulate() {
+        // Skills: 0, 2, 4, 6, 8, 10 per step.
+        assert_eq!(
+            (1..=6).map(skill_total_cost).collect::<Vec<_>>(),
+            vec![0, 2, 6, 12, 20, 30]
+        );
+        // Attributes: -2, start, 2, 4, 8, 10 per step.
+        assert_eq!(
+            (1..=6).map(attribute_total_cost).collect::<Vec<_>>(),
+            vec![-2, 0, 2, 6, 14, 24]
+        );
+    }
+
+    #[test]
+    fn budget_is_enforced_and_dump_stats_refund() {
+        let mut c = Character::default();
+        assert_eq!(c.points_spent(), 0);
+        assert!(!c.set_skill(Skill::Melee, 3, 5), "costs 6");
+        assert!(c.set_attribute(Attribute::Wisdom, 1, 5));
+        assert_eq!(c.points_spent(), -2);
+        assert!(c.set_skill(Skill::Melee, 3, 5), "6 - 2 = 4 fits");
+        assert!(!c.set_skill(Skill::Melee, 7, 100));
+        assert_eq!(c.skill(Skill::Melee), 3);
+    }
+}

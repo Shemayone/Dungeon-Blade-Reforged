@@ -38,13 +38,14 @@ impl StructureKind {
 
     /// Whether the structure can be opened and closed.
     pub fn is_openable(self) -> bool {
-        matches!(self, Self::Chest | Self::Door)
+        matches!(self, Self::Chest | Self::Door | Self::Sarcophagus)
     }
 
     /// Grid size of the storage it carries, if any.
     pub fn container_size(self) -> Option<(u32, u32)> {
         match self {
             Self::Chest => Some((8, 6)),
+            Self::Sarcophagus => Some((6, 3)),
             _ => None,
         }
     }
@@ -75,7 +76,7 @@ impl Structure {
     }
 }
 
-/// Equipment slots of a humanoid, numbered like the original's `char_slot`.
+/// Equipment slots of a humanoid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EquipSlot {
     MainHand = 0,
@@ -84,7 +85,7 @@ pub enum EquipSlot {
     Bag = 3,
     OffHand = 4,
     Trinket = 5,
-    Belt = 6,
+    Legs = 6,
     Feet = 7,
 }
 
@@ -96,7 +97,7 @@ impl EquipSlot {
         Self::Bag,
         Self::OffHand,
         Self::Trinket,
-        Self::Belt,
+        Self::Legs,
         Self::Feet,
     ];
 
@@ -112,56 +113,126 @@ impl EquipSlot {
             Self::Bag => "Bag",
             Self::OffHand => "Off hand",
             Self::Trinket => "Trinket",
-            Self::Belt => "Belt",
+            Self::Legs => "Legs",
             Self::Feet => "Feet",
         }
     }
 }
 
+/// Broad group of an item, from the design sheet's columns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ItemKind {
-    Chainmail,
-    Sword,
-    Torch,
-    Bag,
+pub enum ItemCategory {
+    Weapon,
+    Tool,
+    Wearable,
+    Loot,
+    Container,
+}
+
+/// Static facts about a kind of item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemDef {
+    pub name: &'static str,
+    pub category: ItemCategory,
+    /// Size in container cells (width, height).
+    pub size: (u32, u32),
+    /// Equipment slots the item may go into.
+    pub slots: &'static [EquipSlot],
+}
+
+const HANDS: &[EquipSlot] = &[EquipSlot::MainHand, EquipSlot::OffHand];
+const MAIN_HAND: &[EquipSlot] = &[EquipSlot::MainHand];
+const OFF_HAND: &[EquipSlot] = &[EquipSlot::OffHand];
+const NONE: &[EquipSlot] = &[];
+
+macro_rules! items {
+    ($( $variant:ident: $name:literal, $cat:ident, $w:literal x $h:literal, $slots:expr; )*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum ItemKind { $( $variant, )* }
+
+        impl ItemKind {
+            pub const ALL: &'static [ItemKind] = &[ $( ItemKind::$variant, )* ];
+
+            pub fn def(self) -> ItemDef {
+                match self {
+                    $( ItemKind::$variant => ItemDef {
+                        name: $name,
+                        category: ItemCategory::$cat,
+                        size: ($w, $h),
+                        slots: $slots,
+                    }, )*
+                }
+            }
+        }
+    };
+}
+
+// Names and sizes follow the design sheet. Where it lists several sizes
+// (spear, two-handers, bow, shield) the first is used; loot without a
+// listed size takes one cell.
+items! {
+    // Weapons
+    Sword: "sword", Weapon, 1 x 3, HANDS;
+    Dagger: "dagger", Weapon, 1 x 2, HANDS;
+    Knife: "knife", Weapon, 1 x 1, HANDS;
+    Spear: "spear", Weapon, 1 x 4, HANDS;
+    Axe: "axe", Weapon, 1 x 2, HANDS;
+    TwoHandedSword: "two-handed sword", Weapon, 1 x 4, MAIN_HAND;
+    TwoHandedAxe: "two-handed axe", Weapon, 2 x 4, MAIN_HAND;
+    Mace: "mace", Weapon, 1 x 3, HANDS;
+    TwoHandedMace: "two-handed mace", Weapon, 2 x 4, MAIN_HAND;
+    Bow: "bow", Weapon, 1 x 3, MAIN_HAND;
+    Shield: "shield", Weapon, 2 x 3, OFF_HAND;
+    // Tools
+    Torch: "torch", Tool, 1 x 2, HANDS;
+    Handaxe: "handaxe", Tool, 1 x 2, HANDS;
+    Pickaxe: "pickaxe", Tool, 1 x 3, HANDS;
+    Shovel: "shovel", Tool, 1 x 4, HANDS;
+    Scroll: "scroll", Tool, 1 x 1, NONE;
+    OilLamp: "oil lamp", Tool, 1 x 1, HANDS;
+    OilFlask: "oil flask", Tool, 1 x 1, NONE;
+    // Wearables
+    ChainmailCoat: "chainmail coat", Wearable, 2 x 3, &[EquipSlot::Body];
+    ChainmailCoif: "chainmail coif", Wearable, 2 x 2, &[EquipSlot::Head];
+    ChainmailLegs: "chainmail legs", Wearable, 2 x 2, &[EquipSlot::Legs];
+    LeatherCap: "leather cap", Wearable, 1 x 1, &[EquipSlot::Head];
+    LeatherCoat: "leather coat", Wearable, 2 x 2, &[EquipSlot::Body];
+    LeatherLegs: "leather legs", Wearable, 1 x 2, &[EquipSlot::Legs];
+    LeatherBoots: "leather boots", Wearable, 1 x 1, &[EquipSlot::Feet];
+    LinenBoots: "linen boots", Wearable, 1 x 1, &[EquipSlot::Feet];
+    Sandals: "sandals", Wearable, 1 x 1, &[EquipSlot::Feet];
+    LinenTunic: "linen tunic", Wearable, 2 x 2, &[EquipSlot::Body];
+    // Loot
+    Coins: "coins", Loot, 1 x 1, NONE;
+    Chalice: "chalice", Loot, 1 x 1, NONE;
+    Amphora: "amphora", Loot, 1 x 3, NONE;
+    Gem: "gem", Loot, 1 x 1, NONE;
+    Plate: "plate", Loot, 1 x 1, NONE;
+    Necklace: "necklace", Loot, 1 x 1, &[EquipSlot::Trinket];
+    Ring: "ring", Loot, 1 x 1, &[EquipSlot::Trinket];
+    GemRing: "ring with a gem", Loot, 1 x 1, &[EquipSlot::Trinket];
+    GemNecklace: "necklace with a gem", Loot, 1 x 1, &[EquipSlot::Trinket];
+    // Containers
+    Bag: "bag", Container, 1 x 1, &[EquipSlot::Bag];
 }
 
 impl ItemKind {
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Chainmail => "chainmail coat",
-            Self::Sword => "sword",
-            Self::Torch => "torch",
-            Self::Bag => "bag",
-        }
+        self.def().name
     }
 
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::Chainmail => "A chainmail coat.",
-            Self::Sword => "A sword.",
-            Self::Torch => "A torch.",
-            Self::Bag => "A bag.",
-        }
+    pub fn category(self) -> ItemCategory {
+        self.def().category
     }
 
     /// Size in container cells (width, height).
     pub fn grid_size(self) -> (u32, u32) {
-        match self {
-            Self::Chainmail => (2, 3),
-            Self::Sword => (1, 3),
-            Self::Torch => (1, 2),
-            Self::Bag => (1, 1),
-        }
+        self.def().size
     }
 
     /// Equipment slots the item may go into.
     pub fn equip_slots(self) -> &'static [EquipSlot] {
-        match self {
-            Self::Sword | Self::Torch => &[EquipSlot::MainHand, EquipSlot::OffHand],
-            Self::Chainmail => &[EquipSlot::Body],
-            Self::Bag => &[EquipSlot::Bag],
-        }
+        self.def().slots
     }
 
     /// Grid size of the storage it carries, if any.
@@ -170,6 +241,114 @@ impl ItemKind {
             Self::Bag => Some((6, 5)),
             _ => None,
         }
+    }
+
+    /// Whether items of this kind are made of a metal and wear down, so
+    /// they carry a [`Quality`].
+    pub fn has_quality(self) -> bool {
+        match self.category() {
+            ItemCategory::Weapon => self != Self::Bow,
+            ItemCategory::Tool => matches!(self, Self::Handaxe | Self::Pickaxe | Self::Shovel),
+            ItemCategory::Wearable => matches!(
+                self,
+                Self::ChainmailCoat | Self::ChainmailCoif | Self::ChainmailLegs
+            ),
+            ItemCategory::Loot | ItemCategory::Container => false,
+        }
+    }
+}
+
+/// What a metal item is made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Material {
+    Copper,
+    Bronze,
+    Iron,
+    Steel,
+    NordicSteel,
+    MagicalAlloy,
+}
+
+impl Material {
+    pub const ALL: [Material; 6] = [
+        Self::Copper,
+        Self::Bronze,
+        Self::Iron,
+        Self::Steel,
+        Self::NordicSteel,
+        Self::MagicalAlloy,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Copper => "copper",
+            Self::Bronze => "bronze",
+            Self::Iron => "iron",
+            Self::Steel => "steel",
+            Self::NordicSteel => "nordic steel",
+            Self::MagicalAlloy => "magical alloy",
+        }
+    }
+
+    /// Bonus the metal gives. The sheet only rates the two best metals.
+    pub fn modifier(self) -> i32 {
+        match self {
+            Self::NordicSteel => 2,
+            Self::MagicalAlloy => 3,
+            _ => 0,
+        }
+    }
+}
+
+/// How worn an item is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Condition {
+    Rusted,
+    Damaged,
+    Average,
+    Good,
+    Pristine,
+}
+
+impl Condition {
+    pub const ALL: [Condition; 5] = [
+        Self::Rusted,
+        Self::Damaged,
+        Self::Average,
+        Self::Good,
+        Self::Pristine,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Rusted => "rusted",
+            Self::Damaged => "damaged",
+            Self::Average => "average",
+            Self::Good => "good",
+            Self::Pristine => "pristine",
+        }
+    }
+
+    pub fn modifier(self) -> i32 {
+        self as i32 - 2
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Quality {
+    pub material: Material,
+    pub condition: Condition,
+}
+
+impl Quality {
+    pub const PLAIN: Quality = Quality {
+        material: Material::Iron,
+        condition: Condition::Average,
+    };
+
+    /// Combined bonus or penalty from metal and wear.
+    pub fn modifier(self) -> i32 {
+        self.material.modifier() + self.condition.modifier()
     }
 }
 
@@ -187,4 +366,55 @@ pub struct Item {
     pub location: ItemLocation,
     /// Storage carried by this item (bags).
     pub container: Option<ContainerId>,
+    /// Metal and wear, for kinds that have them.
+    pub quality: Option<Quality>,
+}
+
+impl Item {
+    /// Name as shown to the player, e.g. "rusted bronze sword".
+    pub fn display_name(&self) -> String {
+        match self.quality {
+            Some(q) if q.condition == Condition::Average => {
+                format!("{} {}", q.material.name(), self.kind.name())
+            }
+            Some(q) => format!(
+                "{} {} {}",
+                q.condition.name(),
+                q.material.name(),
+                self.kind.name()
+            ),
+            None => self.kind.name().to_string(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_from_the_sheet() {
+        assert_eq!(ItemKind::Sword.grid_size(), (1, 3));
+        assert_eq!(ItemKind::Shovel.grid_size(), (1, 4));
+        assert_eq!(ItemKind::ChainmailCoat.grid_size(), (2, 3));
+        assert_eq!(ItemKind::Amphora.grid_size(), (1, 3));
+        // Everything fits in a bag.
+        for kind in ItemKind::ALL {
+            let (w, h) = kind.grid_size();
+            assert!(w <= 6 && h <= 5, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn quality_modifiers() {
+        assert_eq!(Condition::Pristine.modifier(), 2);
+        assert_eq!(Condition::Rusted.modifier(), -2);
+        let q = Quality {
+            material: Material::NordicSteel,
+            condition: Condition::Damaged,
+        };
+        assert_eq!(q.modifier(), 1);
+        assert!(ItemKind::Sword.has_quality());
+        assert!(!ItemKind::Gem.has_quality());
+    }
 }

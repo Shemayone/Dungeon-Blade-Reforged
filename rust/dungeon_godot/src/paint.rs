@@ -143,24 +143,26 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     }
 }
 
-pub fn item_color(kind: ItemKind) -> Color {
-    match kind {
-        ItemKind::Chainmail => rgb(150, 160, 172),
-        ItemKind::Sword => rgb(206, 212, 220),
-        ItemKind::Torch => rgb(236, 146, 44),
-        ItemKind::Bag => rgb(176, 138, 88),
-    }
-}
-
 /// Draws an item into a box of the given pixel size (ground cell or
 /// inventory rectangle).
 pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) {
+    use ItemKind as K;
     let p = |x: f32, y: f32| at + Vector2::new(x * size.x, y * size.y);
-    let col = item_color(kind);
-    let thick = (size.x.min(size.y) * 0.12).max(2.0);
+    let boxed =
+        |x: f32, y: f32, w: f32, h: f32| Rect2::new(p(x, y), Vector2::new(w * size.x, h * size.y));
+    let unit = size.x.min(size.y);
+    let thick = (unit * 0.12).max(2.0);
+    let steel = rgb(206, 212, 220);
+    let wood = rgb(120, 82, 44);
+    let leather = rgb(140, 96, 58);
+    let mail = rgb(150, 160, 172);
+    let linen = rgb(214, 204, 176);
+    let gold = rgb(232, 192, 72);
+
     match kind {
-        ItemKind::Sword => {
-            c.draw_line_ex(p(0.5, 0.08), p(0.5, 0.72), col)
+        // Blades: a long line with a crossguard and grip.
+        K::Sword | K::TwoHandedSword | K::Dagger | K::Knife => {
+            c.draw_line_ex(p(0.5, 0.08), p(0.5, 0.72), steel)
                 .width(thick)
                 .done();
             c.draw_line_ex(p(0.25, 0.72), p(0.75, 0.72), rgb(150, 110, 50))
@@ -170,33 +172,138 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 .width(thick)
                 .done();
         }
-        ItemKind::Torch => {
-            c.draw_line_ex(p(0.5, 0.35), p(0.5, 0.92), rgb(110, 74, 40))
+        // Hafted things: a shaft with a head whose shape tells them apart.
+        K::Spear
+        | K::Axe
+        | K::Handaxe
+        | K::TwoHandedAxe
+        | K::Mace
+        | K::TwoHandedMace
+        | K::Pickaxe
+        | K::Shovel => {
+            c.draw_line_ex(p(0.5, 0.12), p(0.5, 0.94), wood)
                 .width(thick)
                 .done();
-            c.draw_circle(p(0.5, 0.25), size.x.min(size.y) * 0.2, col);
-            c.draw_circle(p(0.5, 0.25), size.x.min(size.y) * 0.1, rgb(250, 226, 120));
+            match kind {
+                K::Spear => c
+                    .draw_line_ex(p(0.5, 0.02), p(0.5, 0.2), steel)
+                    .width(thick * 1.6)
+                    .done(),
+                K::Mace | K::TwoHandedMace => c.draw_circle(p(0.5, 0.14), unit * 0.2, steel),
+                K::Pickaxe => c
+                    .draw_line_ex(p(0.12, 0.2), p(0.88, 0.2), steel)
+                    .width(thick)
+                    .done(),
+                K::Shovel => c.draw_rect(boxed(0.3, 0.02, 0.4, 0.2), steel),
+                _ => c.draw_rect(boxed(0.5, 0.06, 0.38, 0.22), steel),
+            }
         }
-        ItemKind::Chainmail => {
-            c.draw_rect(
-                Rect2::new(p(0.25, 0.15), Vector2::new(0.5 * size.x, 0.7 * size.y)),
-                col,
-            );
-            c.draw_rect(
-                Rect2::new(p(0.08, 0.15), Vector2::new(0.84 * size.x, 0.22 * size.y)),
-                col,
-            );
-            c.draw_rect(
-                Rect2::new(p(0.4, 0.15), Vector2::new(0.2 * size.x, 0.1 * size.y)),
-                rgb(60, 62, 70),
-            );
+        K::Bow => {
+            c.draw_arc_ex(p(0.3, 0.5), size.y * 0.42, -1.2, 1.2, 12, wood)
+                .width(thick)
+                .done();
+            c.draw_line_ex(p(0.45, 0.1), p(0.45, 0.9), linen)
+                .width(1.0)
+                .done();
         }
-        ItemKind::Bag => {
-            c.draw_circle(p(0.5, 0.6), size.x.min(size.y) * 0.3, col);
-            c.draw_rect(
-                Rect2::new(p(0.4, 0.15), Vector2::new(0.2 * size.x, 0.2 * size.y)),
-                rgb(130, 98, 60),
-            );
+        K::Shield => {
+            c.draw_rect(boxed(0.12, 0.1, 0.76, 0.8), wood);
+            c.draw_circle(p(0.5, 0.5), unit * 0.14, steel);
+        }
+        K::Torch => {
+            c.draw_line_ex(p(0.5, 0.35), p(0.5, 0.92), wood)
+                .width(thick)
+                .done();
+            c.draw_circle(p(0.5, 0.25), unit * 0.2, rgb(236, 146, 44));
+            c.draw_circle(p(0.5, 0.25), unit * 0.1, rgb(250, 226, 120));
+        }
+        K::Scroll => {
+            c.draw_rect(boxed(0.2, 0.3, 0.6, 0.4), linen);
+            c.draw_rect(boxed(0.2, 0.3, 0.1, 0.4), rgb(170, 158, 130));
+        }
+        K::OilLamp | K::OilFlask => {
+            c.draw_circle(p(0.5, 0.62), unit * 0.24, rgb(170, 110, 70));
+            c.draw_rect(boxed(0.42, 0.2, 0.16, 0.24), rgb(140, 90, 56));
+            if kind == K::OilLamp {
+                c.draw_circle(p(0.5, 0.16), unit * 0.09, rgb(250, 226, 120));
+            }
+        }
+        // Body armour and clothes: a coat shape in the cloth's colour.
+        K::ChainmailCoat | K::LeatherCoat | K::LinenTunic => {
+            let col = match kind {
+                K::ChainmailCoat => mail,
+                K::LeatherCoat => leather,
+                _ => linen,
+            };
+            c.draw_rect(boxed(0.25, 0.15, 0.5, 0.7), col);
+            c.draw_rect(boxed(0.08, 0.15, 0.84, 0.22), col);
+            c.draw_rect(boxed(0.4, 0.15, 0.2, 0.1), rgb(60, 62, 70));
+        }
+        K::ChainmailCoif | K::LeatherCap => {
+            let col = if kind == K::ChainmailCoif {
+                mail
+            } else {
+                leather
+            };
+            c.draw_circle(p(0.5, 0.5), unit * 0.3, col);
+            c.draw_rect(boxed(0.2, 0.5, 0.6, 0.3), col);
+        }
+        K::ChainmailLegs | K::LeatherLegs => {
+            let col = if kind == K::ChainmailLegs {
+                mail
+            } else {
+                leather
+            };
+            c.draw_rect(boxed(0.2, 0.1, 0.6, 0.25), col);
+            c.draw_rect(boxed(0.2, 0.1, 0.25, 0.8), col);
+            c.draw_rect(boxed(0.55, 0.1, 0.25, 0.8), col);
+        }
+        K::LeatherBoots | K::LinenBoots | K::Sandals => {
+            let col = match kind {
+                K::LeatherBoots => leather,
+                K::LinenBoots => linen,
+                _ => wood,
+            };
+            c.draw_rect(boxed(0.3, 0.2, 0.25, 0.6), col);
+            c.draw_rect(boxed(0.3, 0.6, 0.5, 0.2), col);
+        }
+        K::Coins => {
+            for (x, y) in [(0.35, 0.6), (0.6, 0.62), (0.48, 0.42)] {
+                c.draw_circle(p(x, y), unit * 0.14, gold);
+            }
+        }
+        K::Chalice => {
+            c.draw_rect(boxed(0.28, 0.2, 0.44, 0.3), gold);
+            c.draw_rect(boxed(0.45, 0.5, 0.1, 0.25), gold);
+            c.draw_rect(boxed(0.32, 0.75, 0.36, 0.08), gold);
+        }
+        K::Amphora => {
+            c.draw_circle(p(0.5, 0.5), unit * 0.34, rgb(178, 104, 62));
+            c.draw_rect(boxed(0.4, 0.08, 0.2, 0.3), rgb(178, 104, 62));
+            c.draw_rect(boxed(0.42, 0.7, 0.16, 0.22), rgb(150, 86, 50));
+        }
+        K::Gem => c.draw_circle(p(0.5, 0.5), unit * 0.2, rgb(90, 200, 220)),
+        K::Plate => {
+            c.draw_circle(p(0.5, 0.5), unit * 0.34, rgb(196, 196, 204));
+            c.draw_circle(p(0.5, 0.5), unit * 0.2, rgb(224, 224, 230));
+        }
+        K::Ring | K::GemRing | K::Necklace | K::GemNecklace => {
+            let necklace = matches!(kind, K::Necklace | K::GemNecklace);
+            let radius = unit * if necklace { 0.32 } else { 0.2 };
+            c.draw_arc_ex(p(0.5, 0.5), radius, 0.0, std::f32::consts::TAU, 20, gold)
+                .width(thick * 0.7)
+                .done();
+            if matches!(kind, K::GemRing | K::GemNecklace) {
+                c.draw_circle(
+                    p(0.5, 0.5) + Vector2::new(0.0, radius),
+                    unit * 0.1,
+                    rgb(200, 60, 80),
+                );
+            }
+        }
+        K::Bag => {
+            c.draw_circle(p(0.5, 0.6), unit * 0.3, rgb(176, 138, 88));
+            c.draw_rect(boxed(0.4, 0.15, 0.2, 0.2), rgb(130, 98, 60));
         }
     }
 }

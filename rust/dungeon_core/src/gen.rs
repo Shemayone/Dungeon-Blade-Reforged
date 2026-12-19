@@ -3,7 +3,9 @@
 //! sarcophagus and stairs back up, and a side room behind a door that may
 //! hold chests and swords.
 
-use crate::entity::{ItemKind, ItemLocation, StructureKind};
+use crate::entity::{
+    Condition, ItemCategory, ItemKind, ItemLocation, Material, Quality, StructureKind,
+};
 use crate::geom::GridPos;
 use crate::rng::Rng;
 use crate::tile::{Tile, WallPiece};
@@ -264,6 +266,58 @@ fn make_entrance_hall(
     add_side_room_left(world, x, y, h, room_w, room_h);
 }
 
+/// Something a looter might find in a tomb: mostly grave goods, sometimes
+/// old weapons, armour or tools. Metal things down here have seen better
+/// days, and good metal is rare.
+fn random_find(world: &mut World) -> (ItemKind, Quality) {
+    let rng = &mut world.rng;
+    let category = match rng.below_incl(9) {
+        0..=4 => ItemCategory::Loot,
+        5..=6 => ItemCategory::Weapon,
+        7 => ItemCategory::Wearable,
+        _ => ItemCategory::Tool,
+    };
+    let pool: Vec<ItemKind> = ItemKind::ALL
+        .iter()
+        .copied()
+        .filter(|k| k.category() == category)
+        .collect();
+    let kind = rng.choose(&pool);
+    let material = match rng.below_incl(99) {
+        0..=29 => Material::Copper,
+        30..=64 => Material::Bronze,
+        65..=89 => Material::Iron,
+        90..=96 => Material::Steel,
+        97..=98 => Material::NordicSteel,
+        _ => Material::MagicalAlloy,
+    };
+    let condition = match rng.below_incl(99) {
+        0..=34 => Condition::Rusted,
+        35..=64 => Condition::Damaged,
+        65..=89 => Condition::Average,
+        90..=97 => Condition::Good,
+        _ => Condition::Pristine,
+    };
+    (
+        kind,
+        Quality {
+            material,
+            condition,
+        },
+    )
+}
+
+/// Puts between `min` and `max` random finds into a structure's storage.
+fn fill_storage(world: &mut World, structure: crate::entity::StructureId, min: i32, max: i32) {
+    let Some(storage) = world.structure(structure).container else {
+        return;
+    };
+    for _ in 0..world.rng.range(min, max) {
+        let (kind, quality) = random_find(world);
+        world.spawn_item_with(kind, ItemLocation::Container(storage), quality);
+    }
+}
+
 /// The original had three directions but only ever used "left".
 fn add_side_room_left(world: &mut World, x: i32, y: i32, h: i32, room_w: i32, room_h: i32) {
     let entry_x = x;
@@ -275,9 +329,11 @@ fn add_side_room_left(world: &mut World, x: i32, y: i32, h: i32, room_w: i32, ro
         if world.rng.percent(5) {
             let pos = GridPos::new(UNDERGROUND, fx, fy);
             if world.rng.percent(25) {
-                world.spawn_structure(StructureKind::Chest, pos);
+                let chest = world.spawn_structure(StructureKind::Chest, pos);
+                fill_storage(world, chest, 1, 4);
             } else {
-                world.spawn_item(ItemKind::Sword, ItemLocation::Ground(pos));
+                let (kind, quality) = random_find(world);
+                world.spawn_item_with(kind, ItemLocation::Ground(pos), quality);
             }
         }
     });

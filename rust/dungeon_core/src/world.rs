@@ -1,6 +1,7 @@
 //! The whole game state and the rules that change it.
 
 use crate::container::{Container, ContainerId};
+use crate::entity::Quality;
 use crate::entity::{
     EquipSlot, Item, ItemId, ItemKind, ItemLocation, OpenState, Structure, StructureId,
     StructureKind,
@@ -9,12 +10,14 @@ use crate::gen;
 use crate::geom::{Dir8, GridPos};
 use crate::map::{Level, MAP_HEIGHT, MAP_WIDTH};
 use crate::rng::Rng;
+use crate::rules::Character;
 
 #[derive(Debug, Clone)]
 pub struct Player {
     pub pos: GridPos,
     pub facing_right: bool,
     pub equipment: [Option<ItemId>; 8],
+    pub character: Character,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +89,7 @@ impl World {
                 pos: GridPos::new(0, 5, 5),
                 facing_right: true,
                 equipment: [None; 8],
+                character: Character::default(),
             },
             rng: Rng::new(seed),
             structures: Vec::new(),
@@ -113,7 +117,19 @@ impl World {
         let chest = w.spawn_structure(StructureKind::Chest, GridPos::new(0, 4, 4));
         let chest_storage = w.structure(chest).container.expect("chests have storage");
         w.spawn_item(ItemKind::Sword, ItemLocation::Container(chest_storage));
-        w.spawn_item(ItemKind::Chainmail, ItemLocation::Container(chest_storage));
+        w.spawn_item(
+            ItemKind::ChainmailCoat,
+            ItemLocation::Container(chest_storage),
+        );
+
+        // A looter's kit lying about, from the design sheet's tools.
+        for (kind, x) in [
+            (ItemKind::Pickaxe, 7),
+            (ItemKind::Shovel, 8),
+            (ItemKind::LeatherCap, 9),
+        ] {
+            w.spawn_item(kind, ItemLocation::Ground(GridPos::new(0, x, 4)));
+        }
 
         gen::make_barrow(&mut w, 8, 8, 6, 6);
         gen::make_barrow(&mut w, 7, 20, 10, 10);
@@ -170,9 +186,21 @@ impl World {
         id
     }
 
-    /// Creates an item at the given place. Returns `None` if it does not
-    /// fit there (full container, taken slot, off the map).
+    /// Creates an item at the given place, of plain iron in average
+    /// condition where that applies. Returns `None` if it does not fit
+    /// there (full container, taken slot, off the map).
     pub fn spawn_item(&mut self, kind: ItemKind, location: ItemLocation) -> Option<ItemId> {
+        self.spawn_item_with(kind, location, Quality::PLAIN)
+    }
+
+    /// Like [`World::spawn_item`] with a chosen metal and condition, which
+    /// is ignored for kinds that have none.
+    pub fn spawn_item_with(
+        &mut self,
+        kind: ItemKind,
+        location: ItemLocation,
+        quality: Quality,
+    ) -> Option<ItemId> {
         let id = ItemId(self.items.len() as u32);
         match location {
             ItemLocation::Ground(pos) => self.levels[pos.level]
@@ -193,12 +221,23 @@ impl World {
             }
         }
         let container = self.new_container(kind.container_size());
+        let quality = kind.has_quality().then_some(quality);
         self.items.push(Item {
             kind,
             location,
             container,
+            quality,
         });
         Some(id)
+    }
+
+    /// Name of the structure a storage belongs to, for window titles.
+    pub fn storage_name(&self, id: ContainerId) -> &'static str {
+        self.structures
+            .iter()
+            .find(|s| s.container == Some(id))
+            .map(|s| s.kind.name())
+            .unwrap_or("container")
     }
 
     // ---- movement ------------------------------------------------------
@@ -305,7 +344,10 @@ impl World {
                 )]
             }
             (InteractionTarget::Item(i), Interaction::Examine) => {
-                vec![Event::Message(self.item(i).kind.description().to_string())]
+                vec![Event::Message(format!(
+                    "You see: {}.",
+                    self.item(i).display_name()
+                ))]
             }
             (InteractionTarget::Structure(s), Interaction::Open | Interaction::Close) => {
                 self.set_open(s, action)
@@ -346,7 +388,7 @@ impl World {
     }
 
     fn take(&mut self, id: ItemId) -> Event {
-        let kind = self.item(id).kind;
+        let name = self.item(id).display_name();
         let ItemLocation::Ground(pos) = self.item(id).location else {
             return Event::Message("That is not lying on the ground.".into());
         };
@@ -357,9 +399,9 @@ impl World {
             return Event::Message("You have no bag to put it in.".into());
         };
         if self.move_to_container(id, bag, None) {
-            Event::Message(format!("You take the {}.", kind.name()))
+            Event::Message(format!("You take the {name}."))
         } else {
-            Event::Message(format!("The {} does not fit in your bag.", kind.name()))
+            Event::Message(format!("The {name} does not fit in your bag."))
         }
     }
 
@@ -581,7 +623,7 @@ mod tests {
         let bag = w.player_bag().unwrap();
         // Bag is 6x5; ten swords (1x3) fill columns' top 3 rows... keep adding until full.
         while w
-            .spawn_item(ItemKind::Chainmail, ItemLocation::Container(bag))
+            .spawn_item(ItemKind::ChainmailCoat, ItemLocation::Container(bag))
             .is_some()
         {}
         while w

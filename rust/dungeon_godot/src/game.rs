@@ -1,7 +1,8 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
 use dungeon_core::{
-    ContainerId, Dir8, Event, GridPos, Interaction, InteractionTarget, MoveOutcome, World,
+    Attribute, ContainerId, Dir8, Event, GridPos, Interaction, InteractionTarget, MoveOutcome,
+    World,
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
@@ -28,6 +29,7 @@ pub struct Game {
     menu_actions: Vec<(InteractionTarget, Interaction)>,
     log_label: Option<Gd<Label>>,
     status_label: Option<Gd<Label>>,
+    sheet_label: Option<Gd<Label>>,
     inventory: Option<Gd<InventoryUi>>,
     messages: Vec<String>,
     hover: Option<(i32, i32)>,
@@ -46,6 +48,7 @@ impl INode2D for Game {
             menu_actions: Vec::new(),
             log_label: None,
             status_label: None,
+            sheet_label: None,
             inventory: None,
             messages: Vec::new(),
             hover: None,
@@ -83,6 +86,14 @@ impl INode2D for Game {
         log.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
         hud.add_child(&log);
         self.log_label = Some(log);
+
+        let mut sheet = Label::new_alloc();
+        sheet.set_anchors_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
+        sheet.set_position(Vector2::new(-250.0, 8.0));
+        sheet.set_text(&self.character_sheet());
+        sheet.set_visible(false);
+        hud.add_child(&sheet);
+        self.sheet_label = Some(sheet);
 
         let mut inventory = InventoryUi::new_alloc();
         inventory.bind_mut().game = Some(self.to_gd());
@@ -206,6 +217,18 @@ impl Game {
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
     }
 
+    fn character_sheet(&self) -> String {
+        let ch = &self.world.player.character;
+        let mut out = String::from("CHARACTER\n");
+        for a in Attribute::ALL {
+            out += &format!("\n{} {}\n", a.name(), ch.attribute(a));
+            for s in a.skills() {
+                out += &format!("    {} {}\n", s.name(), ch.skill(s));
+            }
+        }
+        out
+    }
+
     pub(crate) fn log(&mut self, text: &str) {
         self.messages.push(text.to_string());
         let start = self.messages.len().saturating_sub(LOG_LINES);
@@ -224,7 +247,7 @@ impl Game {
             format!("Underground, depth {}", p.level)
         };
         let text = format!(
-            "{place}  ({}, {})\nMove: numpad / arrows   Inventory: I   Left click: use   Right click: menu   Zoom: + / -",
+            "{place}  ({}, {})\nMove: numpad / arrows   Inventory: I   Character: C   Left click: use   Right click: menu   Zoom: + / -",
             p.x, p.y
         );
         if let Some(label) = &mut self.status_label {
@@ -271,6 +294,12 @@ impl Game {
         }
         match key {
             Key::I => self.set_inventory_visible(!self.inventory_visible()),
+            Key::C => {
+                if let Some(sheet) = &mut self.sheet_label {
+                    let show = !sheet.is_visible();
+                    sheet.set_visible(show);
+                }
+            }
             Key::ESCAPE => self.set_inventory_visible(false),
             Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
             Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),

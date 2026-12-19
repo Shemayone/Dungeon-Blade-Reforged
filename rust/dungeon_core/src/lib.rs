@@ -15,6 +15,7 @@ pub mod gen;
 pub mod geom;
 pub mod map;
 pub mod rng;
+pub mod rules;
 pub mod tile;
 pub mod world;
 
@@ -25,5 +26,6 @@ pub use entity::{
 };
 pub use geom::{Dir8, GridPos};
 pub use map::{Cell, Level, MAP_HEIGHT, MAP_WIDTH};
+pub use rules::{Attribute, Character, Skill};
 pub use tile::Tile;
 pub use world::{Event, Interaction, InteractionTarget, MoveOutcome, World};
