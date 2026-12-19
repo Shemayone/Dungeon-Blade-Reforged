@@ -1244,34 +1244,10 @@ func _run_deep() -> void:
 	await _shot("192_roof_down")
 	if game.do_in_reach("Knock out"):
 		return _fail("the prop is gone once the roof is down")
-	# The blood-bound: an aimed edge cuts the thread, and the thrall talks.
-	game.dread_line(0)
-	if game.raise_haunt("blood_bound").x < 0:
-		return _fail("there is room for a thrall by the looter")
-	await _key(KEY_KP_5)
-	await _shot("193_blood_bound")
-	var line: String = game.deep_line("blood_bound", false)
-	for i in 40:
-		if line.contains("freed") or not game.state_line().contains("playing true"):
-			break
-		if not game.do_in_reach("Aim"):
-			await _key(KEY_KP_5)
-		await get_tree().process_frame
-		line = game.deep_line("blood_bound", false)
-	print("thrall: ", line, " | ", game.state_line())
-	if game.state_line().contains("playing true"):
-		if not line.contains("freed"):
-			return _fail("an aimed edge cuts the thread of the blood-bound")
-		await _shot("194_thread_cut")
-		if not game.do_in_reach("Question"):
-			return _fail("a thrall cut loose can be questioned")
-		await _shot("195_questioned")
-		if not game.deep_line("blood_bound", false).ends_with("none"):
-			return _fail("the questioned thrall goes for the daylight")
 	# The wraith and the bone heap, to look at.
 	for what in ["wraith", "bone_heap"]:
-		if not game.state_line().contains("playing true"):
-			break
+		if not game.is_alive():
+			return _fail("the looter lives to look at the " + what)
 		game.dread_line(0)
 		if game.raise_haunt(what).x < 0:
 			return _fail("there is room for a " + what)
@@ -1280,6 +1256,34 @@ func _run_deep() -> void:
 		print(what, ": ", game.deep_line(what, false), " | ", game.state_line())
 		if not game.deep_line(what, true).ends_with("none"):
 			return _fail("the " + what + " can be taken off the field")
+	# The blood-bound: an aimed edge cuts the thread, and the thrall talks.
+	game.dread_line(0)
+	if game.raise_haunt("blood_bound").x < 0:
+		return _fail("there is room for a thrall by the looter")
+	await _key(KEY_KP_5)
+	await _shot("193_blood_bound")
+	var line: String = game.deep_line("blood_bound", false)
+	for i in 40:
+		if line.contains("freed") or not game.is_alive():
+			break
+		if not game.do_in_reach("Aim"):
+			await _key(KEY_KP_5)
+		await get_tree().process_frame
+		line = game.deep_line("blood_bound", false)
+	print("thrall: ", line, " | ", game.state_line())
+	# The thrall strikes hard, and a looter who dies of it has still had
+	# a fair fight: the core tests hold the rule itself.
+	if not game.is_alive():
+		print("the looter died before the thread was cut")
+	else:
+		if not line.contains("freed"):
+			return _fail("an aimed edge cuts the thread of the blood-bound")
+		await _shot("194_thread_cut")
+		if not game.do_in_reach("Question"):
+			return _fail("a thrall cut loose can be questioned")
+		await _shot("195_questioned")
+		if not game.deep_line("blood_bound", false).ends_with("none"):
+			return _fail("the questioned thrall goes for the daylight")
 	get_tree().quit(0)
 
 

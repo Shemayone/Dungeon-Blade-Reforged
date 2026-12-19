@@ -871,6 +871,12 @@ impl Game {
         true
     }
 
+    /// Whether the looter still lives. For the test scripts.
+    #[func]
+    fn is_alive(&self) -> bool {
+        self.world.player().alive
+    }
+
     /// The looter tries to smash the hand's jar, found or not: for the
     /// test scripts. False when the field has none left.
     #[func]
