@@ -112,7 +112,7 @@ def write_preview(built) -> None:
 
 
 
-CREATURE_MODULES = ("creatures_anchor", "creatures_vermin", "creatures_dead",
+CREATURE_MODULES = ("creatures_anchor", "creatures_vermin", "creatures_dead", "creatures_hired",
                     "creatures_spirits", "creatures_living", "creatures_folk",
                     "creatures_bosses")
 
@@ -164,7 +164,7 @@ if __name__ == "__main__" and "--creatures" in sys.argv:
 
 
 # Modules with a build() that returns {path under godot/art: PIL image}.
-EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "tiles_districts",
+EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "structures_extra", "tiles_districts",
                  "surface_camp", "ui_art")
 
 
