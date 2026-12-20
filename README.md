@@ -615,6 +615,17 @@ Milestone 13, fifth part, third piece, second half: stealing the princess.
 ![The chains struck off](docs/m13-chains-struck.png)
 ![The Wyrm comes up after her](docs/m13-wyrm-comes-up.png)
 
+Milestone 13, fifth part, third piece, last part: who comes to the end.
+
+- Ten turns after the Wyrm wakes, every hand of the lich still standing in the country comes down behind the looter with half its dead (`gathering.rs`, numbers in `data/depths.ron` under `end`, words in `data/text/depths.ron`).
+- At strength 5 or more the sorceress comes herself, with two blood-bound, and binds the Wyrm with her blood in twelve turns unless she is stopped: spoken against once (Empathy at Severe) or killed. With her letters whole, the looter can break her rite or take the binding for themselves. The blood rite said in the hall calls her down at any strength.
+- At trust 6 two keepers come into the hall with the looter and hold its mouth, striking at what follows.
+- New ends for the Wyrm: bound by her, or held by the looter. A term at the head of any sentence of the deep's words now gets its capital.
+- The sorceress and the keepers use the existing `blood_sorceress` and `sealkeeper` sprites. Saves are version 41.
+
+![The keepers hold the mouth of the hall](docs/m13-keepers-hold.png)
+![Her binding taken](docs/m13-binding-taken.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

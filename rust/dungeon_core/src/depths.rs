@@ -58,6 +58,7 @@ pub struct DepthsRules {
     pub princess_hits: u32,
     pub ways: crate::ways::WaysRules,
     pub steal: crate::steal::StealRules,
+    pub end: crate::gathering::EndRules,
 }
 
 /// A place of the deep in words.
@@ -83,6 +84,7 @@ pub struct DepthsText {
     pub princess: crate::wyrm::PrincessText,
     pub ways: crate::ways::WaysText,
     pub steal: crate::steal::StealText,
+    pub end: crate::gathering::EndText,
 }
 
 impl DepthsText {
@@ -104,6 +106,7 @@ impl DepthsText {
         self.princess.fill();
         self.ways.fill();
         self.steal.fill();
+        self.end.fill();
     }
 }
 
@@ -186,6 +189,8 @@ pub struct Depths {
     pub visited: Vec<u16>,
     /// The Wyrm in its hall and the one it holds.
     pub wyrm: crate::wyrm::WyrmState,
+    /// Who came to the end.
+    pub end: crate::gathering::Gathering,
 }
 
 impl Depths {
@@ -474,6 +479,7 @@ impl World {
             hall,
             visited: Vec::new(),
             wyrm: crate::wyrm::WyrmState::default(),
+            end: crate::gathering::Gathering::default(),
         });
         self.rng = rng;
     }
@@ -578,6 +584,7 @@ impl World {
         self.slain_settle(events);
         self.roof_settle(events);
         self.steal_settle(events);
+        self.gathering_settle(events);
         let Some(d) = self.depths.as_ref() else {
             return;
         };

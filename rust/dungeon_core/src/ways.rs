@@ -39,6 +39,8 @@ pub enum WyrmEnd {
     Alive,
     /// Bound by the sorceress's blood, who took its place.
     Bound,
+    /// Bound by her rite, taken from her: held by the looter's blood.
+    Held,
 }
 
 impl WyrmEnd {
@@ -50,6 +52,7 @@ impl WyrmEnd {
             Self::Unbound => "unbound",
             Self::Alive => "alive",
             Self::Bound => "bound",
+            Self::Held => "held",
         }
     }
 }

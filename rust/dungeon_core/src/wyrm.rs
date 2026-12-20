@@ -71,11 +71,28 @@ pub struct PrincessText {
 /// The setting's terms filled in, and the first letter made a capital,
 /// for words that open with a term such as "the Pale Wyrm".
 pub(crate) fn sentence(s: &str) -> String {
-    let mut s = crate::text::fill(s);
-    if let Some(first) = s.get_mut(0..1) {
-        first.make_ascii_uppercase();
+    let filled = crate::text::fill(s);
+    // A term filled in at the head of a sentence ("[wyrm] goes still")
+    // starts it with a capital, wherever the sentence falls.
+    let mut out = String::with_capacity(filled.len());
+    let mut head = true;
+    let mut last = ' ';
+    for c in filled.chars() {
+        if head && c.is_alphabetic() {
+            out.extend(c.to_uppercase());
+            head = false;
+        } else {
+            out.push(c);
+            if !c.is_whitespace() {
+                head = false;
+            }
+        }
+        if c == ' ' && matches!(last, '.' | '!' | '?') {
+            head = true;
+        }
+        last = c;
     }
-    s
+    out
 }
 
 impl WyrmText {
@@ -189,7 +206,7 @@ impl World {
     }
 
     /// Whether a tile is in the hall of the last tomb.
-    fn in_the_hall(&self, pos: GridPos) -> bool {
+    pub(crate) fn in_the_hall(&self, pos: GridPos) -> bool {
         self.depths
             .as_ref()
             .is_some_and(|d| pos.level == d.level as usize && self.zone_at(pos) == d.hall_zone())
@@ -211,6 +228,10 @@ impl World {
         // A Wyrm put down outside the deep (the tests', the old scripts')
         // fights as a plain creature.
         let wyrm = self.depths.as_ref()?.wyrm.clone();
+        // Bound with blood, it lies where it is and does nothing.
+        if self.wyrm_bound_by_blood() {
+            return Some(cost::WAIT);
+        }
         let r = &rules().wyrm;
         let now = self.turn();
         self.wyrm_renews(id, now, events);

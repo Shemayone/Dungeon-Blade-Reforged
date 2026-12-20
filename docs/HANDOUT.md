@@ -545,6 +545,18 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
 
+### 13e third piece, last part, 20 December (PR 91, save version 41)
+
+Built: `gathering.rs` (`EndRules`, `EndText`, `Gathering` kept in `Depths.end`, `gathering_settle` from `depths_settle`, `gathering_turn` in `creature_turn` after the Wyrm's, `BargainAct` behind `Interaction::Bargain`), `ActorKind::BloodSorceress` and `ActorKind::Sealkeeper` (appended; no creature rows, their stat blocks are in `data/depths.ron` under `end` and `ActorKind::stats` falls back to them), `WyrmEnd::Held`, `HandKind::retinue`. Hooks `game.gathering_line(""|"strength N"|"trust N"|"letters"|"region"|"gather"|"keepers"|"mouth"|"come"|"her"|"begin"|"bargain")`; smoke `end` (set b, 43 runs).
+
+- The others come `gather_after` (10) turns after the Wyrm wakes, once, and only while the Wyrm has no end yet. They wait beyond the hall's mouth: the hall tiles that open onto the deep outside it.
+- Half a retinue is every other one of its dead (marshal 3 of 6 mailed bone-walkers, hierophant 2 of 3, seneschal a shambler and a mailed bone-walker). A hand from another field is a new actor of this world with no `Hand` record: no vessel, no command, no restock; its fall here does not count toward `hands_down`. This field's own hand, if it stands, is moved to the mouth itself.
+- She comes at strength 5 or more (`her_strength`), or when the looter says the blood rite in the hall (the rite now has that second place it can be said; it also sets `Story.blood_rite`). She walks to within 2 tiles of the Wyrm and begins; 12 turns later the Wyrm is `Bound`. Struck, she strikes back at a looter beside her until she begins. Killed, her blood-bound fall with her.
+- Stopping her: "Speak against her bargain" within 3 tiles, Empathy at Severe, once. With the letters thread whole: "Break her rite" (sure) and, once she has begun, "Take the binding for yourself" (`Held`, the looter's own blood). Turned back, she and her blood-bound leave the deep.
+- A Wyrm bound by blood (`Bound` or `Held`) lies still and takes no more turns.
+- The keepers come at trust 6 the first time the looter is in the hall, stand in the mouth and strike anything hunting that comes beside them; what hunts the looter strikes a keeper in its way half the time it could strike the looter. They have no hired-hand record and are paid nothing.
+- Aided, for piece 4's ending table: the deep opened or the hall entered by her blood rite, or the Wyrm `Bound` or `Held`.
+
 ### 13e third piece, second half, 20 December (PR 90, save version 40)
 
 Built: `steal.rs` (`StealRules`, `StealText`, `PrincessFate` {out_day, home_day, lost} kept in `Story.princess`; `chains_struck`, `carry_princess`, `set_princess_down`, `princess_turn`, `breath_on_princess`, `steal_settle` and `wyrm_abroad` run from `depths_settle`), `StructureKind::Chains` (laid on her tile by `chain_the_princess`; sprite `structures/chains.png`), `Job::StrikeChains` (desperate), `Interaction::Carry` and `Interaction::SetDown`, `ActorKind::Princess` moves at speed 50. Hooks `game.steal_line(""|"chains"|"carry"|"down"|"out"|"away")`; smoke `steal` (set b, 42 runs).
