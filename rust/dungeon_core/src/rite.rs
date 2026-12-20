@@ -33,6 +33,9 @@ pub enum RiteId {
     BloodMend,
     BindAWhisperer,
     BlackFire,
+    BindTheRisen,
+    RedSight,
+    BloodRite,
 }
 
 impl RiteId {
@@ -46,6 +49,14 @@ impl RiteId {
         Self::BindAWhisperer,
         Self::BlackFire,
     ];
+
+    /// The sorceress's own: taught by her and on no scroll.
+    pub const HERS: [RiteId; 3] = [Self::BindTheRisen, Self::RedSight, Self::BloodRite];
+
+    /// Every rite there is, scroll-borne and hers.
+    pub fn every() -> impl Iterator<Item = RiteId> {
+        Self::ALL.into_iter().chain(Self::HERS)
+    }
 
     pub fn def(self) -> &'static RiteDef {
         rites()
@@ -70,11 +81,14 @@ impl RiteId {
             Self::BloodMend => "blood_mend",
             Self::BindAWhisperer => "bind_a_whisperer",
             Self::BlackFire => "black_fire",
+            Self::BindTheRisen => "bind_the_risen",
+            Self::RedSight => "red_sight",
+            Self::BloodRite => "blood_rite",
         }
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|r| r.id() == id)
+        Self::every().find(|r| r.id() == id)
     }
 
     /// The rite written on a scroll, settled by which scroll it is.
@@ -172,6 +186,10 @@ pub struct RiteData {
     pub ward_turns: u64,
     pub ward_calls: u32,
     pub still_reach: u32,
+    pub bind_reach: u32,
+    pub bind_turns: u64,
+    pub red_reach: u32,
+    pub red_turns: u64,
     pub fire_reach: u32,
     pub fire_damage: i32,
     pub ask_dread: i32,
@@ -189,7 +207,7 @@ impl RiteData {
                 e.span.start.line, e.span.start.col, e.code
             )
         })?;
-        for id in RiteId::ALL {
+        for id in RiteId::every() {
             if data.rites.iter().filter(|r| r.id == id).count() != 1 {
                 return Err(format!("data/rites.ron: {id:?} wants exactly one row"));
             }
@@ -302,6 +320,10 @@ pub struct Sorcery {
     pub tried: Vec<(ItemId, u32)>,
     /// Points of attributes paid in years.
     pub years: u8,
+    /// One of the risen bound to follow, and the turn it is free again.
+    pub bound_dead: Option<(ActorId, u64)>,
+    /// The turn red sight fades; 0 for none.
+    pub red_until: u64,
 }
 
 /// What a rite is done to.
@@ -404,10 +426,18 @@ impl World {
     /// Whether one of the dead leaves the looter be for the marks on
     /// them. It ends when the thing is struck or its goods are touched.
     pub(crate) fn dead_ignore(&self, id: ActorId) -> bool {
+        let actor = self.actor(id);
+        // Her thralls know one who serves her, until it strikes them.
+        if actor.kind == ActorKind::BloodBound
+            && self.kin_to_her()
+            && actor.hits_taken == 0
+            && actor.mind.state != State::Hunting
+        {
+            return true;
+        }
         let Some(rung) = self.mark_rung() else {
             return false;
         };
-        let actor = self.actor(id);
         let Some(stats) = actor.kind.stats() else {
             return false;
         };
@@ -426,6 +456,116 @@ impl World {
         if !self.knows(rite) {
             self.sorcery.known.push(rite);
         }
+    }
+
+    /// The risen dead the looter has bound: it follows, and strikes at
+    /// what comes for the looter, until its day is out.
+    pub(crate) fn bound_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
+        let (bound, until) = self.sorcery.bound_dead?;
+        if bound != id {
+            return None;
+        }
+        if !self.actor(id).alive {
+            self.sorcery.bound_dead = None;
+            return None;
+        }
+        if self.turn() >= until {
+            self.sorcery.bound_dead = None;
+            let name = self.actor(id).kind.name();
+            say(
+                events,
+                format!(
+                    "The {name} that followed you stops, and lifts its head. It is its own again."
+                ),
+            );
+            return None;
+        }
+        let here = self.actor(id).pos;
+        let player = self.player().pos;
+        let foe = self
+            .actors()
+            .filter(|(f, a)| {
+                *f != ActorId::PLAYER
+                    && *f != id
+                    && a.alive
+                    && a.kind.stats().is_some()
+                    && a.mind.state == State::Hunting
+                    && self.hand_of(*f).is_none()
+                    && a.pos.level == here.level
+                    && a.pos.is_adjacent(here)
+            })
+            .min_by_key(|(f, a)| (a.pos.distance(player), f.0))
+            .map(|(f, _)| f);
+        if let Some(foe) = foe {
+            self.bound_strikes(id, foe, events);
+            return Some(crate::action::cost::STEP);
+        }
+        if here.level != player.level || here.distance(player) <= 2 {
+            return Some(crate::action::cost::WAIT);
+        }
+        Some(
+            self.step_toward(id, player, events)
+                .unwrap_or(crate::action::cost::WAIT),
+        )
+    }
+
+    fn bound_strikes(&mut self, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
+        let (Some(me), Some(them)) = (self.actor(id).kind.stats(), self.actor(foe).kind.stats())
+        else {
+            return;
+        };
+        let name = self.actor(id).kind.name();
+        let foe_name = self.actor(foe).kind.name();
+        let here = self.actor(id).pos;
+        self.make_noise(
+            here,
+            crate::noise::loud::FIGHT,
+            crate::noise::Sound::Swing,
+            id,
+            false,
+            events,
+        );
+        let roll = crate::combat::roll_attack(
+            &mut self.play_rng,
+            format!("Your bound {name} strikes at the {foe_name}"),
+            vec![Modifier::new("Attack", me.attack)],
+            them.defence,
+        );
+        events.push(Event::Attack(roll.clone()));
+        if !roll.hit {
+            return;
+        }
+        let through = me.damage + 2 * roll.degrees as i32 - them.armour;
+        let dealt = if them.traits.spirit {
+            0
+        } else if them.bone {
+            through / 2
+        } else {
+            through
+        };
+        let (hits, how) = match wound::classify(dealt, them.threshold) {
+            Hurt::None => (0, format!("It glances off the {foe_name}.")),
+            Hurt::Graze(_) | Hurt::Light => (1, format!("The {foe_name} is hurt.")),
+            Hurt::Serious => (2, format!("The {foe_name} is badly hurt.")),
+            Hurt::Mortal => (them.hits, "A killing blow.".to_string()),
+        };
+        say(events, how);
+        self.hurt_creature(foe, hits, events);
+    }
+
+    /// Whether red sight shows this one of the living or the risen
+    /// through the stone.
+    pub fn red_sighted(&self, id: ActorId) -> bool {
+        let here = self.player().pos;
+        let a = self.actor(id);
+        self.sorcery.red_until > self.turn()
+            && id != ActorId::PLAYER
+            && a.alive
+            && a.pos.level == here.level
+            && a.pos.distance(here) <= rites().red_reach
+            && a.kind
+                .stats()
+                .is_some_and(|s| s.family != Family::Spirit && !s.traits.spirit)
     }
 
     /// Marks are for good, and each rung is told once.
@@ -673,7 +813,40 @@ impl World {
         let d = rites();
         let near = |p: GridPos| p.level == here.level && p.distance(here) <= 1;
         match rite {
-            RiteId::CorpseLight => Ok(Target::Nothing),
+            RiteId::CorpseLight | RiteId::RedSight => Ok(Target::Nothing),
+            RiteId::BloodRite => {
+                if self.under_the_deepest_field() {
+                    Ok(Target::Nothing)
+                } else {
+                    Err("The blood rite is said only under the deepest field of all.".into())
+                }
+            }
+            RiteId::BindTheRisen => {
+                let most = self.player().character.skill(Skill::Witchcraft) as u32;
+                self.actors()
+                    .filter(|(id, a)| {
+                        *id != ActorId::PLAYER
+                            && a.alive
+                            && a.kind
+                                .stats()
+                                .is_some_and(|s| s.family == Family::Risen && s.tier <= most)
+                            && self.hand_of(*id).is_none()
+                            && self.hand_of_actor(*id).is_none()
+                            && self.lord_of(*id).is_none()
+                            && a.pos.level == here.level
+                            && a.pos.distance(here) <= d.bind_reach
+                            && self.is_visible(a.pos)
+                            && self.sorcery.bound_dead.is_none_or(|(b, _)| b != *id)
+                    })
+                    .min_by_key(|(id, a)| (a.pos.distance(here), id.0))
+                    .map(|(id, _)| Target::Dead(id))
+                    .ok_or_else(|| {
+                        format!(
+                            "None of the risen within {} tiles is of a tier your Witchcraft can hold.",
+                            d.bind_reach
+                        )
+                    })
+            }
             RiteId::BloodMend => {
                 let h = &self.player().health;
                 let serious = h.wounds.iter().any(|w| w.severity == Severity::Serious);
@@ -1287,6 +1460,38 @@ impl World {
     ) {
         let d = rites();
         match (rite, target) {
+            (RiteId::RedSight, _) => {
+                self.sorcery.red_until = self.turn() + d.red_turns * strength as u64;
+                say(
+                    events,
+                    "Your eyes fill with red. Through the stone, the blood of the living shows like coals, and the risen like threads pulled tight.",
+                );
+            }
+            (RiteId::BindTheRisen, Target::Dead(id)) => {
+                let until = self.turn() + d.bind_turns * strength as u64;
+                if let Some((old, _)) = self.sorcery.bound_dead.take() {
+                    if old != id && self.actor(old).alive {
+                        say(events, "What you bound before is its own again.");
+                    }
+                }
+                self.sorcery.bound_dead = Some((id, until));
+                let a = &mut self.actors[id.0 as usize];
+                a.mind.state = State::Idle;
+                a.parked = false;
+                a.revealed = true;
+                let name = self.actor(id).kind.name();
+                say(
+                    events,
+                    format!("The {name} stops, and turns its head toward you as a dog does. It will follow you until tomorrow."),
+                );
+            }
+            (RiteId::BloodRite, _) => {
+                self.story.blood_rite = true;
+                say(
+                    events,
+                    "Your blood runs down into the cracks of the floor and does not stop where it should. Far below, something that was shut is not shut. You feel her, somewhere above, feel it too.",
+                );
+            }
             (RiteId::CorpseLight, _) => {
                 self.sorcery.dark_until = 0;
                 self.sorcery.light_until = self.turn() + d.light_turns * strength as u64;
@@ -1868,8 +2073,10 @@ mod tests {
     #[test]
     fn the_file_holds_the_eight_rites_and_every_one_has_a_price() {
         let d = rites();
-        assert_eq!(d.rites.len(), 8);
-        for id in RiteId::ALL {
+        // Eight that anyone may learn, and three of hers.
+        assert_eq!(d.rites.len(), 11);
+        assert_eq!(RiteId::every().count(), 11);
+        for id in RiteId::every() {
             assert!(!id.def().prices.is_empty(), "{id:?}");
             assert_eq!(RiteId::from_id(id.id()), Some(id));
         }
@@ -1879,6 +2086,8 @@ mod tests {
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), 8);
+        // None of hers is ever found on a scroll.
+        assert!(seen.iter().all(|r| !RiteId::HERS.contains(r)));
     }
 
     #[test]
@@ -2119,6 +2328,88 @@ mod tests {
         // The living are not fooled.
         let rats = risen(&mut w, ActorKind::RatPack, 3, 3, State::Idle);
         assert!(!w.dead_ignore(rats));
+    }
+
+    #[test]
+    fn a_bound_risen_follows_for_a_day_and_strikes_what_hunts_the_looter() {
+        let mut w = world(Background::Sorcerer);
+        lit(&mut w);
+        put(&mut w, 2, 2);
+        let walker = risen(&mut w, ActorKind::BoneWalker, 4, 2, State::Idle);
+        // Nothing within reach that the rite can hold: refused.
+        let mut far = world(Background::Sorcerer);
+        lit(&mut far);
+        let said = rite(&mut far, RiteId::BindTheRisen, RiteChoice::None, (6, 6));
+        assert!(said.contains("None of the risen"), "{said}");
+        let said = rite(&mut w, RiteId::BindTheRisen, RiteChoice::None, (6, 6));
+        assert!(said.contains("follow you until tomorrow"), "{said}");
+        let (bound, until) = w.sorcery.bound_dead.expect("one is bound");
+        assert_eq!(bound, walker);
+        assert!(until + 100 >= w.turn() + rites().bind_turns);
+        // It keeps near the looter as the looter goes.
+        put(&mut w, 1, 3);
+        for _ in 0..6 {
+            w.perform(Action::Wait);
+        }
+        assert!(w.actor(walker).pos.distance(w.player().pos) <= 2);
+        assert_ne!(w.actor(walker).mind.state, State::Hunting);
+        // What comes for the looter meets it first.
+        let at = w.actor(walker).pos;
+        let spot = [
+            (1, 0),
+            (0, 1),
+            (-1, 0),
+            (0, -1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+        ]
+        .into_iter()
+        .map(|(dx, dy)| at.offset(dx, dy))
+        .find(|p| w.is_passable(*p) && *p != w.player().pos)
+        .unwrap();
+        let rats = risen(&mut w, ActorKind::RatPack, spot.x, spot.y, State::Hunting);
+        let mut struck = false;
+        for _ in 0..6 {
+            struck |= w
+                .perform(Action::Wait)
+                .iter()
+                .any(|e| matches!(e, Event::Attack(r) if r.label.starts_with("Your bound")));
+        }
+        assert!(struck);
+        assert!(!w.actor(rats).alive || w.actor(rats).hits_taken > 0);
+        // Its day out, it is its own again.
+        w.sorcery.bound_dead = Some((walker, w.turn() + 1));
+        let mut said = String::new();
+        for _ in 0..3 {
+            said.push_str(&messages(&w.perform(Action::Wait)));
+        }
+        assert!(w.sorcery.bound_dead.is_none());
+        assert!(
+            said.contains("its own again") || !w.actor(walker).alive,
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn red_sight_shows_the_living_through_stone_and_the_blood_rite_wants_the_deep() {
+        let mut w = world(Background::Sorcerer);
+        lit(&mut w);
+        put(&mut w, 2, 2);
+        let rats = risen(&mut w, ActorKind::RatPack, 7, 3, State::Idle);
+        assert!(!w.is_visible(w.actor(rats).pos));
+        assert!(!w.red_sighted(rats));
+        let said = rite(&mut w, RiteId::RedSight, RiteChoice::None, (6, 6));
+        assert!(said.contains("fill with red"), "{said}");
+        assert!(w.red_sighted(rats));
+        // Not the dead that have no blood or body.
+        w.sorcery.red_until = w.turn();
+        assert!(!w.red_sighted(rats));
+        // The blood rite is said only under the deepest field.
+        let said = rite(&mut w, RiteId::BloodRite, RiteChoice::None, (6, 6));
+        assert!(said.contains("deepest field"), "{said}");
+        assert!(!w.story.blood_rite);
     }
 
     #[test]

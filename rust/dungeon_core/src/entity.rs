@@ -570,6 +570,7 @@ pub enum ItemKind {
     Figurine,
     BurialMask,
     OrganJar,
+    BlackJar,
     Testament,
     Bag,
     Sack,
@@ -656,6 +657,7 @@ impl ItemKind {
         ItemKind::Figurine,
         ItemKind::BurialMask,
         ItemKind::OrganJar,
+        ItemKind::BlackJar,
         ItemKind::Testament,
         ItemKind::Bag,
         ItemKind::Sack,
@@ -938,6 +940,9 @@ pub struct Item {
     /// A named piece of a hand-made tomb, by its id in
     /// `data/text/tombs.ron`.
     pub piece: Option<String>,
+    /// The sorceress's errand this was taken for, by its number: a black
+    /// jar lifted whole, a piece a barrow lord let fall.
+    pub errand: Option<u8>,
 }
 
 impl Item {
@@ -967,6 +972,7 @@ impl Item {
             bright: false,
             read: false,
             piece: None,
+            errand: None,
         }
     }
 

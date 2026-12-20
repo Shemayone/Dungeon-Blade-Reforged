@@ -514,6 +514,18 @@ Milestone 13, first part: the story spine.
 ![The name copied beside the marked door](docs/m13-marked-door.png)
 ![The journal at the end of the first act](docs/m13-journal.png)
 
+Milestone 13, second part, first half: the sorceress's errands and rites.
+
+- Her veil off, the buyer has three more errands (`data/story.ron`): a hand of the lich's black jar, lifted whole out of its hollow (Use on the jar while she asks for it: the hand cannot stand again, as if the jar were broken); the piece a barrow lord lets fall; and a sealed vault in a field past the near ring, opened and left full for her thralls to carry off (she pays for what was in it, the dead still under their lids reckoned). Each pays silver and adds to her strength.
+- Three rites no scroll carries, which she alone teaches: Red sight (from the copied name; the living and the risen show through stone within 10 tiles for 50 turns), Bind the risen (from the jar; one of the risen of a tier your Witchcraft can hold follows for a day and strikes at what hunts you), and the blood rite (asked for after four errands; said only under the deepest field, it opens the way down and ties the looter to her).
+- What her open errand asks for is promised: the fence, the smith and the witch will not buy it.
+- Her strength works in the world: from 2 her blood-bound come among the wandering dead; from 4 the cult cells and her thralls take the looter for one of her own until they are struck.
+- Once unveiled, her list carries her name and Examine shows her face.
+- Saves are version 32.
+
+![The black jar lifted whole](docs/m13-black-jar.png)
+![Her list once she has dropped her veil](docs/m13-unveiled.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

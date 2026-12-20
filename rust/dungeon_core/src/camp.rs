@@ -282,6 +282,8 @@ pub enum Deal {
     /// Hand the veiled buyer what one of her errands asked for, by its
     /// number from 1.
     Errand(u8),
+    /// Ask the sorceress for her blood rite.
+    BloodRite,
 }
 
 impl Deal {
@@ -304,7 +306,7 @@ impl Deal {
             Self::Retire => Trader::Keeper,
             Self::Cleanse | Self::LiftCurse => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
-            Self::Errand(_) => Trader::Patron,
+            Self::Errand(_) | Self::BloodRite => Trader::Patron,
         }
     }
 }
@@ -1379,6 +1381,10 @@ impl World {
         {
             return None;
         }
+        // What the sorceress has asked for is hers while she waits.
+        if self.promised(id) {
+            return None;
+        }
         let d = &data().camp;
         let value = self.true_value(id);
         match trader {
@@ -1888,7 +1894,10 @@ impl World {
                 });
             }
             Trader::Hiring => out.extend(self.hire_offers()),
-            Trader::Patron => out.extend(self.errand_offer()),
+            Trader::Patron => {
+                out.extend(self.errand_offer());
+                out.extend(self.blood_rite_offer());
+            }
             Trader::Outfitter => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
@@ -2104,6 +2113,10 @@ impl World {
                 events.push(Event::Paid);
             }
             Deal::Sell(_, id) => {
+                if self.promised(id) {
+                    say(events, crate::story::words().patron.not_sold.clone());
+                    return 0;
+                }
                 let Some((price, _)) = self.bid(trader, id) else {
                     say(events, format!("{} does not buy that.", capital(name)));
                     return 0;
@@ -2442,6 +2455,11 @@ impl World {
                     return 0;
                 }
                 events.push(Event::Paid);
+            }
+            Deal::BloodRite => {
+                if !self.learn_blood_rite(events) {
+                    return 0;
+                }
             }
             Deal::Retire => {
                 events.push(Event::Retiring);

@@ -191,6 +191,9 @@ impl World {
         let mut came = 0;
         if count > 0 {
             let kind = match self.play_rng.range(1, 6) {
+                // One of her thralls, on her business, once she is
+                // strong enough to send them.
+                6 if count == 1 && self.her_thralls_walk() => ActorKind::BloodBound,
                 1 | 2 => ActorKind::RatPack,
                 6 => ActorKind::Shambler,
                 _ => ActorKind::BoneWalker,

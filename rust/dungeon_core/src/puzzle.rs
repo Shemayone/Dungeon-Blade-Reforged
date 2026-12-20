@@ -2660,7 +2660,7 @@ fn steps_of(tier: u8) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::action::{Action, ItemDest};
     use crate::background::Background;
@@ -2708,7 +2708,7 @@ mod tests {
         halls_at(template, 2)
     }
 
-    fn halls_at(template: Template, tier: u8) -> World {
+    pub(crate) fn halls_at(template: Template, tier: u8) -> World {
         let mut w = World::from_rows(HALLS, Background::Gravedigger, 5);
         w.no_wandering = true;
         for rect in [(0, 0, 17, 5), (16, 0, 9, 5), (24, 0, 9, 5)] {

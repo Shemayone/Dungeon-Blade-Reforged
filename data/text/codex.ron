@@ -873,6 +873,10 @@
                     text: ["An aimed blow with an edge at the wrist that lands cuts the thread. The thrall drops, alive and itself again, and can be questioned about what it saw."],
                 ),
                 (
+                    heading: "Her strength",
+                    text: ["Each errand done for her makes her stronger. From the second, her thralls walk the fields among the wandering dead. From the fourth, they and the cult cells take one who runs her errands for one of her own, until that one strikes them."],
+                ),
+                (
                     heading: "Tactics",
                     list: [
                         "Aim for the wrist with a blade, not for the kill.",
@@ -1291,6 +1295,10 @@
                 (
                     heading: "Marks",
                     text: ["Every rite adds to the sorcerer's mark. The more marks a looter bears, the less the camp wants to deal with them: prices rise, and at the highest marks the sun itself becomes hard to bear."],
+                ),
+                (
+                    heading: "Her rites",
+                    text: ["Three rites are never found on a scroll. [sorceress] teaches them to those who run her errands: Red Sight, which shows the living and the risen through stone for a while; Bind the Risen, which makes one of the risen of a tier Witchcraft can hold follow and fight for the looter until the next day; and the blood rite, said only under the deepest field, which opens the way down and ties the one who says it to her."],
                 ),
             ],
             see_also: ["brewing"],
@@ -2150,6 +2158,15 @@
                 "With salt and [[witchcraft|Witchcraft]] a jar becomes [[ghost_salt]].",
                 "A jar breaks if dropped or thrown.",
             ],
+        ),
+        (
+            id: "black_jar",
+            kind: Item,
+            quote: "A jar of black stone no bigger than a head, sealed with lead. It is colder than your hands, and it does not warm.",
+            lead: [
+                "A black jar holds the name of one of the [[hand_of_the_lich|hands of the lich]]. Broken, the hand that falls will not stand again. Lifted whole from its hollow, which only the woman in the red tent asks of a looter, it does the same, and she pays well for it.",
+            ],
+            notes: ["Nobody else in camp will buy one while she wants it."],
         ),
         (
             id: "testament",

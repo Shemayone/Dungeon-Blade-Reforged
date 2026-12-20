@@ -2752,4 +2752,63 @@ func _run_story() -> void:
 	game.show_journal()
 	await _shot("375_the_journal_of_the_first_act")
 	await _key(KEY_ESCAPE)
+	# The third errand taught her Red sight: said in a crypt, the living
+	# show through the stone.
+	if not game.sorcery_line().contains("red_sight"):
+		return _fail("the copied name teaches Red sight: " + game.sorcery_line())
+	# A hand of the lich is seen, and she drops her veil.
+	game.story_line("hand")
+	await _key(KEY_KP_5)
+	line = game.story_line("")
+	print("unveiled: ", line)
+	if not line.contains("buyer_unveils") or not line.contains("open 4") or not line.contains("mood Unveiled"):
+		return _fail("with three errands done and a hand seen she unveils: " + line)
+	# Her fourth errand: a hand's black jar lifted whole.
+	if game.story_line("down").begins_with("could not"):
+		return _fail("the looter can be stood in a crypt again")
+	_alone()
+	if game.story_line("jar").begins_with("could not"):
+		return _fail("a black jar can be stood beside the looter")
+	if not game.do_in_reach("Lift"):
+		return _fail("the black jar is lifted whole while she asks for it")
+	await _shot("376_the_black_jar_lifted")
+	game.do_rite("Red sight")
+	await _shot("377_red_sight")
+	game.story_line("camp")
+	if not game.deal_with("patron", "Give her a black jar"):
+		return _fail("the jar is given to her")
+	await _shot("378_she_takes_the_jar")
+	await _key(KEY_ESCAPE)
+	line = game.story_line("")
+	print("four errands: ", line)
+	if not line.contains("errands 4 open 5 strength 4"):
+		return _fail("the fourth errand done opens the fifth: " + line)
+	if not game.sorcery_line().contains("bind_the_risen"):
+		return _fail("the jar teaches Bind the risen: " + game.sorcery_line())
+	if not game.deal_with("patron", "Ask for the blood rite"):
+		return _fail("after four errands she teaches the blood rite")
+	await _key(KEY_ESCAPE)
+	if not game.sorcery_line().contains("blood_rite"):
+		return _fail("the blood rite is known: " + game.sorcery_line())
+	# Her fifth: the piece a barrow lord let fall.
+	game.story_line("piece")
+	if not game.deal_with("patron", "Give her what the lord let fall"):
+		return _fail("the lord's piece is given to her")
+	await _key(KEY_ESCAPE)
+	# Her sixth: a vault deep in a maze field, left open for her own to
+	# empty. The near fields have no maze: out to the middle ring's.
+	if game.story_line("walk 8").begins_with("could not"):
+		return _fail("the looter walks to the maze field: " + game.region_line(""))
+	_alone()
+	if game.story_line("vault").begins_with("could not"):
+		return _fail("a vault of the maze field can be opened")
+	game.story_line("camp")
+	if not game.deal_with("patron", "Tell her where the open vault lies"):
+		return _fail("the open vault is told to her: " + game.story_line(""))
+	await _shot("379_six_errands_done")
+	await _key(KEY_ESCAPE)
+	line = game.story_line("")
+	print("six errands: ", line)
+	if not line.contains("errands 6 open none strength 6"):
+		return _fail("her strength is raised to six: " + line)
 

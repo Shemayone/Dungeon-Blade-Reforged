@@ -1288,6 +1288,9 @@ impl World {
             }
             if near && st.kind == StructureKind::Phylactery {
                 out.push((target, Interaction::Smash));
+                if self.may_lift_vessel() {
+                    out.push((target, Interaction::Lift));
+                }
             }
             if near && st.kind == StructureKind::Brazier && !st.gone {
                 out.push((

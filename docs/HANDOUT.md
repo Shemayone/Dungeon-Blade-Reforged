@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a merged). Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a and the first half of 13b merged). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged | 81 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites and strength (13b, first half) merged | 81, 82 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -282,6 +282,8 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 - **Her letters** are the four `sorceress_letter` fragments and the letters of her thread (part 13c). Handing one to the keepers costs 1 strength if her errands are open.
 - **Trust effects:** at 2 the keepers mark false tombs on the map; at 4 they name the three anchors of the Wyrm's rite (part 13e); at 6 two keepers come to the deep and hold the doorway.
 - **Text** for all of it is new and original: greetings, offers, refusals, the unveiling, and each errand's handing-over, in `data/text/patron.ron` and `data/text/keepers.ron`.
+
+**First half done in PR 82**: errands 4 to 6, her three rites, promised goods, the strength effects (see section 12). Left: the Sealkeepers, trust, sealing, letters.
 
 **Tests.** The errand chain in order; unveiling needs both conditions; strength and trust move only by their actions and stay in 0 to 6; errand items cannot be fenced while open; a sealed tomb is skipped by restocking and gangs.
 
@@ -538,6 +540,17 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13b first half, 20 December (PR 82, save version 32)
+
+Built: `Want` in `story.rs` (Kind, Copy, Jar, LordsPiece, Vault), `ErrandRow.teaches`, `Item.errand` (the errand a thing was flagged for), `ItemKind::BlackJar`, `Interaction::Lift` on a hand's jar while errand 4 is open (`World::lift_vessel`), `Deal::BloodRite`, rites `BindTheRisen`, `RedSight`, `BloodRite` (`RiteId::HERS`, never on scrolls; `RiteId::every()`), `Sorcery.bound_dead`/`red_until`, `World::her_thralls_walk()`/`kin_to_her()`, `patron_name()`, smoke hooks `story_line("hand"|"jar"|"piece"|"vault"|"walk N")`.
+
+- Errand 4 wants the black jar of a hand lifted whole: the hand is left `broken` with no vessel, exactly as if the jar were smashed, so the hand beats still count it. A jar is lifted only while the errand is open; otherwise the jar can only be broken. A black jar is fenced like an urn when no errand wants it.
+- Errand 5 takes the notable piece a barrow lord drops when destroyed (flagged on the drop). Errand 6 (handout, changed): a sealed vault with a room (not a plinth) in a field of the middle or far ring, opened by answer or force and left full. The handout said a shrine district, but shrine districts are tier 3 to 5, only maze fields have them, and about a third of maze fields hold no vault in one; any vault past the near ring makes the errand always possible. She pays her `pays` in the hundred of the vault's true worth: things lying in it at their true value, and burials still shut at their reckoned fence worth doubled. Her thralls empty it.
+- Rites: Red sight is taught by errand 3, Bind the risen by errand 4, the blood rite asked for after four errands (`blood_rite_after`). Prices: Bind the risen by tier, a mark; Red sight Hard, blood and a mark; the blood rite Severe, blood and two marks, said only in the maze of the `deep_field`, and sets `Story.blood_rite`. A bound risen follows within two tiles and strikes adjacent hunters; it is let go on travel or when its day (8640 turns per degree of success) is out.
+- Promised goods: what an open errand asks for has no bid from any trader and the sale is refused with her words.
+- Strength effects: `walk_after` 2 puts a blood-bound in place of a shambler among single wandering arrivals; `kin_after` 4 makes `cult_mood` Friendly whatever the cult standing and makes blood-bound ignore the looter until struck (5 for the deep is 13e).
+- Between errands she is `Waiting` (was: only after all of them).
 
 ### 13a, 20 December (PR 81, save version 31)
 

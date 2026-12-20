@@ -81,6 +81,33 @@
             prices: [Blood, Attention(8)],
             about: "Fire that lights nothing, thrown at what you can see. Armour does not stop it, and it burns spirit and bone alike.",
         ),
+
+        // The sorceress's own. No scroll carries them: she teaches them,
+        // for errands done (see data/story.ron).
+        (
+            id: BindTheRisen,
+            name: "Bind the risen",
+            hardness: ByTier,
+            turns: 10,
+            prices: [Mark(1)],
+            about: "One of the risen dead within three tiles, of a tier no higher than your Witchcraft, follows you for a day and fights what comes at you.",
+        ),
+        (
+            id: RedSight,
+            name: "Red sight",
+            hardness: Fixed(Hard),
+            turns: 5,
+            prices: [Blood, Mark(1)],
+            about: "For a while you see the blood of the living and the thread of the risen through stone, within ten tiles.",
+        ),
+        (
+            id: BloodRite,
+            name: "The blood rite",
+            hardness: Fixed(Severe),
+            turns: 30,
+            prices: [Blood, Mark(2)],
+            about: "Said under the deepest field, it opens the way down to what holds her sister, and binds you to her.",
+        ),
     ],
 
     // Turns of study a scroll takes.
@@ -100,6 +127,12 @@
     // the room it tells of may be.
     ask_dread: 1,
     ask_reach: 16,
+    // Bind the risen: how near, and for how many turns (a day).
+    bind_reach: 3,
+    bind_turns: 8640,
+    // Red sight: how far through the stone, and for how many turns.
+    red_reach: 10,
+    red_turns: 50,
     // How far a body knows the place it lies in.
     body_knows: 15,
     // A miscast that wakes the dead wakes them this far off.
