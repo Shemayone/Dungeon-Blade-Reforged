@@ -113,6 +113,10 @@ pub struct Game {
     /// The encyclopedia, on F2.
     codex: Option<Gd<CodexUi>>,
     death_label: Option<Gd<Label>>,
+    /// The story's ending, once reached: its picture and its words.
+    ending_panel: Option<Gd<godot::classes::PanelContainer>>,
+    ending_picture: Option<Gd<godot::classes::HBoxContainer>>,
+    ending_label: Option<Gd<Label>>,
     audio: Audio,
     /// Moves are careful steps while this is on.
     sneaking: bool,
@@ -221,6 +225,9 @@ impl INode2D for Game {
             help_panel: None,
             codex: None,
             death_label: None,
+            ending_panel: None,
+            ending_picture: None,
+            ending_label: None,
             audio: Audio::default(),
             sneaking: false,
             running: false,
@@ -394,6 +401,31 @@ impl INode2D for Game {
         hud.add_child(&death_panel);
         self.death_label = Some(death);
         self.death_panel = Some(death_panel);
+
+        // The end of the story: a picture of who is left, the ending's
+        // words and the campaign's numbers.
+        let mut ending_panel = godot::classes::PanelContainer::new_alloc();
+        ending_panel.set_theme(&theme);
+        ending_panel.set_anchors_preset(godot::classes::control::LayoutPreset::CENTER);
+        ending_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BOTH);
+        ending_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
+        ending_panel.set_visible(false);
+        let mut column = godot::classes::VBoxContainer::new_alloc();
+        column.add_theme_constant_override("separation", 12);
+        let mut picture = godot::classes::HBoxContainer::new_alloc();
+        picture.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
+        picture.add_theme_constant_override("separation", 24);
+        let mut words = Label::new_alloc();
+        words.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        words.set_custom_minimum_size(Vector2::new(820.0, 0.0));
+        words.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        column.add_child(&picture);
+        column.add_child(&words);
+        ending_panel.add_child(&column);
+        hud.add_child(&ending_panel);
+        self.ending_picture = Some(picture);
+        self.ending_label = Some(words);
+        self.ending_panel = Some(ending_panel);
 
         // Character creation sits over everything until the looter is made.
         let mut top = CanvasLayer::new_alloc();
@@ -1025,6 +1057,18 @@ impl INode2D for Game {
             }
             return;
         }
+        if self.ending_open() {
+            // The ending stays until Enter; then the game goes on.
+            if let Ok(key) = event.try_cast::<InputEventKey>() {
+                if key.is_pressed()
+                    && !key.is_echo()
+                    && matches!(key.get_keycode(), Key::ENTER | Key::KP_ENTER | Key::ESCAPE)
+                {
+                    self.close_ending();
+                }
+            }
+            return;
+        }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
             if key.is_pressed() && self.region_open() {
                 self.region_key(key.get_keycode(), key.is_echo());
@@ -1234,6 +1278,33 @@ impl Game {
             self.refresh_ui();
         }
         GString::from(self.world.gathering_line().as_str())
+    }
+
+    /// Who came to the end; "strength N", "trust N", "letters",
+    /// "region", "gather", "keepers", "mouth", "come", "her", "begin" or
+    /// "bargain" first, for the test scripts (see `World::qa_ending`).
+    #[func]
+    fn ending_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_ending(&what) else {
+                return GString::from(format!("could not {what}").as_str());
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(
+            format!("{} screen {}", self.world.ending_line(), self.ending_open()).as_str(),
+        )
     }
 
     /// The next game is one maze field with no region round it, as the
@@ -3948,6 +4019,16 @@ impl Game {
         if camp.points > 0 {
             fight += &format!("   Points {}", camp.points);
         }
+        // The doom clock, while she is still below and it runs.
+        let story = self.world.story();
+        if story.ending.is_none() && story.princess.out_day.is_none() {
+            match self.world.doom_left() {
+                Some(0) => fight += "   The rite on her has closed",
+                Some(1) => fight += "   The rite closes tomorrow",
+                Some(days) => fight += &format!("   The rite closes in {days} days"),
+                None => {}
+            }
+        }
         if p.level > 0 && !self.world.at_camp() {
             // The looter has a feel for the place, not a number.
             fight += match self.world.alarm(p.level) {
@@ -4270,6 +4351,74 @@ impl Game {
         self.set_inventory_visible(false);
     }
 
+    /// Whether the ending is on the screen.
+    fn ending_open(&self) -> bool {
+        self.ending_panel.as_ref().is_some_and(|p| p.is_visible())
+    }
+
+    /// Shows the story's ending: who is left, in a picture; the ending
+    /// and its closing; the campaign's numbers. Enter goes on playing.
+    fn show_ending(&mut self) {
+        let Some(sheet) = self.world.ending_sheet() else {
+            return;
+        };
+        let text = format!(
+            "{}\n\n{}\n\n{}\n\n{}\n{}\n\n{}",
+            sheet.title.to_uppercase(),
+            sheet.text,
+            sheet.closing,
+            sheet.numbers,
+            sheet.fallen,
+            sheet.go_on
+        );
+        if let Some(label) = &mut self.ending_label {
+            label.set_text(&text);
+        }
+        // Who is left: the princess, bright if she came home; the
+        // sorceress, if she had a hand in it; the Wyrm, bright while it
+        // is not dead.
+        let dim = Color::from_rgba(0.3, 0.3, 0.35, 0.8);
+        let wyrm_lives = matches!(sheet.wyrm.as_str(), "alive" | "bound" | "held");
+        let mut stills: Vec<(&str, Color)> =
+            vec![("princess", if sheet.rescued { Color::WHITE } else { dim })];
+        if sheet.aided {
+            stills.push(("blood sorceress", Color::WHITE));
+        }
+        stills.push(("lich dragon", if wyrm_lives { Color::WHITE } else { dim }));
+        if let Some(picture) = &mut self.ending_picture {
+            for mut child in picture.get_children().iter_shared() {
+                child.queue_free();
+            }
+            for (name, tint) in stills {
+                let Some(still) = self.art.creature_still(name) else {
+                    continue;
+                };
+                let mut frame = godot::classes::TextureRect::new_alloc();
+                frame.set_texture(&still);
+                frame.set_custom_minimum_size(Vector2::new(160.0, 160.0));
+                frame.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
+                frame.set_stretch_mode(
+                    godot::classes::texture_rect::StretchMode::KEEP_ASPECT_CENTERED,
+                );
+                frame.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+                frame.set_modulate(tint);
+                picture.add_child(&frame);
+            }
+        }
+        if let Some(panel) = &mut self.ending_panel {
+            panel.set_visible(true);
+        }
+        self.set_inventory_visible(false);
+        self.audio.play("ui_open");
+    }
+
+    fn close_ending(&mut self) {
+        if let Some(panel) = &mut self.ending_panel {
+            panel.set_visible(false);
+        }
+        self.refresh_ui();
+    }
+
     /// Back to character creation with a fresh field.
     fn begin_again(&mut self) {
         self.seed = self
@@ -4578,6 +4727,7 @@ impl Game {
                     });
                 }
                 Event::Retiring => self.make_heir_of_living(),
+                Event::Ending => self.show_ending(),
                 Event::Trade(trader) => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");

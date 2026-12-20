@@ -12,7 +12,7 @@ use dungeon_core::{
     Building, Dressing, EquipSlot, Item, ItemKind, OpenState, Prop, Scenery, Structure,
     StructureKind, Tile, Trader, Trap, TrapKind,
 };
-use godot::classes::{CanvasItem, ResourceLoader, Texture2D};
+use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
 
 use crate::paint::TILE;
@@ -103,6 +103,17 @@ impl Art {
             sprites,
             sheets: RefCell::default(),
         }
+    }
+
+    /// The first, standing frame of a creature's strip, for a picture
+    /// such as the ending's.
+    pub fn creature_still(&self, name: &str) -> Option<Gd<Texture2D>> {
+        let sheet = self.sheet(&format!("creatures/{}", slug(name)))?;
+        let side = sheet.get_height() as f32;
+        let mut still = AtlasTexture::new_gd();
+        still.set_atlas(&sheet);
+        still.set_region(Rect2::new(Vector2::ZERO, Vector2::new(side, side)));
+        Some(still.upcast())
     }
 
     fn sheet(&self, path: &str) -> Option<Gd<Texture2D>> {

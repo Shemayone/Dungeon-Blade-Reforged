@@ -25,6 +25,7 @@ pub mod data;
 pub mod deep;
 pub mod depths;
 pub mod dread;
+pub mod ending;
 pub mod entity;
 pub mod explore;
 pub mod faction;

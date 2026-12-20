@@ -163,7 +163,7 @@ impl World {
 
     /// Past waking: her time ran out (the doom clock, part four).
     pub(crate) fn princess_past_waking(&self) -> bool {
-        false
+        self.doom_passed()
     }
 
     /// She goes on the looter's back.

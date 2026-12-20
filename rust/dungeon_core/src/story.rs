@@ -143,6 +143,8 @@ pub struct StoryRules {
     /// a maze field waking and the next, and the dead each one raises.
     pub spread_days: u32,
     pub spread_risen: u32,
+    /// Days from the third act until the rite on the princess closes.
+    pub doom_days: u32,
 }
 
 /// A journal entry that is not a fragment of the old lore.
@@ -204,6 +206,7 @@ pub struct StoryText {
     pub patron: PatronText,
     pub copy: CopyText,
     pub spread: SpreadText,
+    pub ending: crate::ending::EndingText,
 }
 
 /// What is said of the spread.
@@ -249,6 +252,7 @@ impl StoryText {
         fix(&mut self.spread.woke);
         fix(&mut self.spread.away);
         fix(&mut self.spread.stopped);
+        self.ending.fill();
     }
 }
 
@@ -415,9 +419,17 @@ pub struct Story {
     pub follower: Option<String>,
     /// The sorceress's blood rite has been said.
     pub blood_rite: bool,
-    /// Days of the doom clock (part 13e), and the ending once reached.
+    /// The day the rite on the princess closes, from the third act (0
+    /// before it), and whether its closing was told; the ending once
+    /// reached, and the day it was.
     pub doom: u32,
+    pub doom_told: bool,
     pub ending: Option<String>,
+    pub ended_day: Option<u32>,
+    /// The looters of the camp who died, by name, and the coffins and
+    /// tombs prised open, for the ending's numbers.
+    pub lost_looters: Vec<String>,
+    pub opened: u32,
     /// What the Sealkeepers know of the looter.
     pub keepers: crate::keepers::Keepers,
     /// The Wyrm's whole name has been said to its face, and the turn its
@@ -578,6 +590,9 @@ impl World {
             self.story.act = self.story.act.max(act);
             if act == 2 && self.story.act_two_day.is_none() {
                 self.story.act_two_day = Some(self.today() as u32);
+            }
+            if act == 3 {
+                self.doom_starts(events);
             }
         }
         if let Some(line) = words().beats.get(&beat.id) {

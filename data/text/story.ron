@@ -215,4 +215,24 @@
         done: "You copy the name stroke by stroke into your journal. It is long, in the old tongue, and only where its first part ends can you be sure of: {part}. You do not say it.",
         again: "You have the name already. You do not need it twice.",
     ),
+
+    // The doom clock and the ending (13e). The four endings themselves
+    // are in lore.ron; each is closed by the paragraph here for the way
+    // the Wyrm was dealt with.
+    ending: (
+        doom_starts: "Far below the moor, the rite that holds [princess_short] has begun to close. The keepers count it in days: ten of them, and then she will not wake.",
+        doom_ends: "At dawn every dog in [camp] howls at once, and then stops. Under the deep field the rite has closed. [princess_short] will not wake now.",
+        closings: {
+            "slain": "Of [wyrm] there is a hill of bone in the deep that the diggers go down to look at, in pairs, by daylight, and come back up quiet.",
+            "buried": "[wyrm] lies under its own roof, under the deep field, under the moor. The ground there has settled a hand's breadth since. Nobody builds on it.",
+            "unbound": "Of [wyrm] there is only dust in a hall with three broken spikes in its floor. The dust does not settle the way dust should.",
+            "alive": "[wyrm] still lies coiled in its hall. Some nights the ground over the deep field is warm to the hand, and the camp's dogs will not go near it.",
+            "bound": "[wyrm] lies still in its hall with [sorceress]'s blood dried on its skull, and does what she tells it.",
+            "held": "[wyrm] lies still in its hall and waits for you. You can feel it waiting at the back of your skull, wherever you go, however far.",
+        },
+        numbers: "{days} days under the barrows. {lost} looters lost. {silver} silver brought home to the fence. {opened} coffins and tombs prised open.",
+        fallen: "The fallen: {names}.",
+        no_fallen: "No looter of the camp died under the barrows.",
+        go_on: "Press Enter. The camp is still there in the morning, and so are the barrows.",
+    ),
 )

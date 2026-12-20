@@ -626,6 +626,16 @@ Milestone 13, fifth part, third piece, last part: who comes to the end.
 ![The keepers hold the mouth of the hall](docs/m13-keepers-hold.png)
 ![Her binding taken](docs/m13-binding-taken.png)
 
+Milestone 13, fifth part, last piece: the doom clock and the endings.
+
+- From the day the third act opens, the rite on the princess closes in ten days (`ending.rs`, `doom_days` in `data/story.ron`). The status line counts the days down; after them she does not wake.
+- The ending comes the first time the looter is in camp with her fate settled. Rescued or lost, aided or opposed, pick one of the four endings in `data/text/lore.ron`. A closing paragraph for the way the Wyrm was dealt with follows it (`data/text/story.ron`, `ending`).
+- The ending screen shows who is left as a picture (the princess, the sorceress if she had a hand in it, the Wyrm), the ending, its closing, and the campaign's numbers: days, looters lost and their names, silver brought home, coffins and tombs prised open. Enter goes on playing.
+- The done line is a test: one save at the door of the deep, played four ways to the four endings.
+- Saves are version 42.
+
+![The quiet moor](docs/m13-ending.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

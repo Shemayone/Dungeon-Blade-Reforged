@@ -231,6 +231,7 @@ impl World {
         self.settle_dread(&mut events);
         self.story_settle(&mut events);
         self.depths_settle(&mut events);
+        self.ending_settle(&mut events);
         events
     }
 
