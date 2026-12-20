@@ -110,6 +110,8 @@ pub enum Interaction {
     Salvage,
     /// Lay out the body of a looter of this camp, under stones.
     LayOut,
+    /// Copy the name cut beside the door of the buyer's marked mound.
+    CopyName,
 }
 
 impl Interaction {
@@ -153,6 +155,7 @@ impl Interaction {
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
             Self::LayOut => "Heap stones over",
+            Self::CopyName => "Copy the name over the door",
             Self::Question => "Question",
             Self::SpeakName => "Speak the true name of",
         }
@@ -324,6 +327,8 @@ pub struct World {
     pub(crate) tombs: crate::tomb::Tombs,
     /// What the looter has eaten and drunk.
     pub(crate) larder: crate::provisions::Larder,
+    /// How the story stands: its act, its beats and the buyer's errands.
+    pub(crate) story: crate::story::Story,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -456,6 +461,7 @@ impl World {
             heard: crate::rumour::Heard::default(),
             tombs: crate::tomb::Tombs::default(),
             larder: crate::provisions::Larder::default(),
+            story: crate::story::Story::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1210,6 +1216,9 @@ impl World {
             }
             if near && self.can_lay_out(s) {
                 out.push((target, Interaction::LayOut));
+            }
+            if near && self.can_copy_name(s) {
+                out.push((target, Interaction::CopyName));
             }
             if (near || self.player().pos == pos) && self.slab_lever(s).is_some() {
                 out.push((target, Interaction::Pull));

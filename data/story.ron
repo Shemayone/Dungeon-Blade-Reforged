@@ -1,0 +1,63 @@
+// The story's spine: the beats that move it, and the veiled buyer's
+// errands of the first act.
+//
+// A beat fires once, the first time its condition holds after any action
+// of the looter's (and so on coming into camp). Each beat names:
+//   id      its name, and the key of its words in text/story.ron
+//   act     the act the story must have reached for it to fire
+//   when    its condition (below)
+//   opens   the act it begins, if it begins one
+//   journal what goes into the journal: a fragment of text/lore.ron, or
+//           an entry of text/story.ron, by id
+//   errand  the buyer's errand it puts on offer, by number
+//   follow  a whisperer takes to the looter and keeps coming back
+//
+// Conditions:
+//   Start             the story is under way (fires on the first action)
+//   Fenced(n)         the fence has paid out n silver in this world
+//   Errands(n)        n of the buyer's errands are done
+//   DreadHalf         under the ground, with dread at half of Nerve or more
+//   DistrictTier(n)   standing in a district of the maze of tier n or more
+//   Palisade          the camp has grown to its palisade
+//   HandSeen          a hand of the lich has been seen, in any field
+//   Beat(id)          another beat has fired
+//   HandsDestroyed(n) n hands of the lich are gone for good, in any field
+//   NameWhole         every part of the Wyrm's true name is known
+//   BloodRite         the sorceress's blood rite has been said (13b)
+//   Deep              the looter has gone down into the deep (13e)
+//   Any([..]), All([..])
+//
+// The story is told only in a world of the region: the practice field
+// and the lone fields the tests play have none.
+(
+    beats: [
+        (id: "proclamation", act: 1, when: Start, journal: Some("proclamation")),
+        (id: "veiled_buyer", act: 1, when: Fenced(200), journal: Some("buyer_summons"), errand: Some(1)),
+        (id: "second_errand", act: 1, when: Errands(1), journal: Some("buyer_jars"), errand: Some(2)),
+        (id: "third_errand", act: 1, when: Errands(2), journal: Some("buyer_door"), errand: Some(3)),
+        (id: "first_whisperer", act: 1, when: DreadHalf, journal: Some("one_follows"), follow: true),
+        (id: "act_two", act: 1, when: Any([DistrictTier(3), Palisade]), opens: Some(2), journal: Some("dead_organised")),
+        (id: "buyer_unveils", act: 2, when: All([Errands(3), HandSeen]), journal: Some("red_princess")),
+        (id: "counter_offer", act: 2, when: Beat("buyer_unveils"), journal: Some("keepers_offer")),
+        (id: "first_hand", act: 2, when: HandsDestroyed(1), journal: Some("hand_falls_1")),
+        (id: "second_hand", act: 2, when: HandsDestroyed(2), journal: Some("hand_falls_2")),
+        (id: "third_hand", act: 2, when: HandsDestroyed(3), journal: Some("hand_falls_3")),
+        (id: "way_down", act: 2, when: Any([NameWhole, BloodRite]), opens: Some(3), journal: Some("way_down")),
+        (id: "last_tomb", act: 3, when: Deep, journal: Some("the_deep")),
+    ],
+
+    // The buyer's errands of the first act, in order. `wants` and
+    // `count` are what she takes; she pays `pays` in the hundred of what
+    // the things are worth (the fence pays 50), and never less than
+    // `least` silver. `scroll` is a rite she adds to the pay. An errand
+    // with no `wants` is the copying of the name over a marked door,
+    // paid `least`.
+    errands: [
+        (wants: Some(BurialMask), count: 1, pays: 100, least: 40),
+        (wants: Some(OrganJar), count: 3, pays: 100, least: 30, scroll: Some(SpeakWithTheDead)),
+        (wants: None, count: 0, pays: 0, least: 60),
+    ],
+
+    // Turns spent copying the name cut over the marked door.
+    copy_turns: 20,
+)

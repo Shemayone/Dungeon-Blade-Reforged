@@ -279,6 +279,9 @@ pub enum Deal {
     /// Give the barrows up for good and stay in camp. The deal itself
     /// changes nothing: whoever comes next is made first.
     Retire,
+    /// Hand the veiled buyer what one of her errands asked for, by its
+    /// number from 1.
+    Errand(u8),
 }
 
 impl Deal {
@@ -301,6 +304,7 @@ impl Deal {
             Self::Retire => Trader::Keeper,
             Self::Cleanse | Self::LiftCurse => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
+            Self::Errand(_) => Trader::Patron,
         }
     }
 }
@@ -1166,7 +1170,12 @@ impl World {
         } else {
             &person.greetings
         };
-        let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
+        // The buyer speaks as the story stands.
+        let line = if trader == Trader::Patron && self.tells_story() {
+            self.patron_greeting()
+        } else {
+            lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
+        };
         events.push(Event::Message(format!("{}: \"{line}\"", person.name)));
         let standing = self.esteem(trader);
         if standing >= 2 {
@@ -1879,7 +1888,8 @@ impl World {
                 });
             }
             Trader::Hiring => out.extend(self.hire_offers()),
-            Trader::Outfitter | Trader::Patron => {}
+            Trader::Patron => out.extend(self.errand_offer()),
+            Trader::Outfitter => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
             let price = crate::testament::rules().lift_curse * 10;
@@ -2426,6 +2436,12 @@ impl World {
             Deal::AskAfter(n) => {
                 self.ask_after(n as usize, events);
                 return 0;
+            }
+            Deal::Errand(n) => {
+                if !self.do_errand(n, events) {
+                    return 0;
+                }
+                events.push(Event::Paid);
             }
             Deal::Retire => {
                 events.push(Event::Retiring);

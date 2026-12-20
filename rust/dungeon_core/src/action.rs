@@ -229,6 +229,7 @@ impl World {
         self.hand_settle(&mut events);
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
+        self.story_settle(&mut events);
         events
     }
 
@@ -673,6 +674,7 @@ impl World {
             (InteractionTarget::Trap(t), Interaction::Salvage) => self.salvage(t as usize, events),
             (InteractionTarget::Structure(s), Interaction::Pull) => self.pull_slab_lever(s, events),
             (InteractionTarget::Structure(s), Interaction::LayOut) => self.lay_out(s, events),
+            (InteractionTarget::Structure(s), Interaction::CopyName) => self.copy_name(s, events),
             (InteractionTarget::Structure(s), Interaction::Unlock) => self.unlock(s, events),
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),

@@ -747,7 +747,7 @@ impl World {
                     .chain(
                         t.rumour_story
                             .iter()
-                            .filter(|(act, _)| *act <= 1)
+                            .filter(|(act, _)| *act <= self.story_act())
                             .map(|(_, s)| s.as_str()),
                     )
                     .collect();

@@ -501,6 +501,19 @@ Milestone 12, fourth part continued: the tombs of the deep maze. Milestone 12 is
 ![The Smith-King's Forge with its six braziers lit and the grate up](docs/m12-smith-kings-forge.png)
 ![The Tithe Gate paid, the hand's jar in the vault](docs/m12-tithe-gate.png)
 
+Milestone 13, first part: the story spine.
+
+- The story is told in a game of the region (`story.rs`, `data/story.ron`, words in `data/text/story.ron`). It goes from field to field with the looter like their lore, and stays with the world when a looter dies. The practice and lone fields the tests play tell none.
+- Thirteen beats, each a condition and what it changes, each firing once, the first time its condition holds after an action: the proclamation on the first turn; the veiled buyer's summons once the fence has paid out 200 silver; her second and third errands as each is done; one of the dead that follows for good once dread reaches half of Nerve under the ground; the second act with the first district of tier 3 or the camp's palisade; the buyer's unveiling when her three errands are done and a hand of the lich has been seen; the keepers' counter-offer after it; a beat for each hand of the lich destroyed, in any field; the third act when the Wyrm's true name is whole or the blood rite is said; the deep. A beat writes a line to the log and an entry in the journal (U).
+- The buyer's three errands of the first act are on her list in the red tent: a burial mask, paid at twice what the fence gives; three organ jars, paid in silver and a scroll of Speak with the Dead; and the name cut beside the door of a mound she has marked in a near field, copied there in 20 turns by daylight or a light, which gives the first part of the Wyrm's true name. Each errand done adds to her strength.
+- She greets by how the story stands: a stranger, asking, waiting, unveiled, or in the deep.
+- The old diggers' tavern talk tells the story's rumours of the act reached. The next looter's extra points are 3 for each act beyond the first, or 3 for each ring walked beyond the near one, whichever is more, at most 6.
+- Saves are version 31.
+
+![The veiled buyer's first errand](docs/m13-veiled-buyer.png)
+![The name copied beside the marked door](docs/m13-marked-door.png)
+![The journal at the end of the first act](docs/m13-journal.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.
@@ -614,7 +627,7 @@ godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- scrip
 
 ## Roadmap
 
-The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1, clock and actors; 2, sight and light; 3, checks and character creation; 4, combat and first enemies; 5, noise and behaviour; 6, tools and obstacles; 7, items and containers; 8, data files, saving and the first camp; 9, the generated field and maze. In hand: 10, the full roster of the dead and the living (only the hands of the lich remain).
+The [game design document](https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc) holds the full plan in fourteen milestones. Done: 1 to 12, from the clock and actors to the persistent region of twelve fields. In hand: 13, the story. Then 14, finishing. The order of the remaining parts is in `docs/HANDOUT.md`.
 
 ## License
 

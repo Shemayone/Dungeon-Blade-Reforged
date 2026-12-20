@@ -14,6 +14,10 @@
     // Creation points a later looter gets for each ring beyond the near
     // one that a looter of this camp has walked.
     ring_bonus: 3,
+    // Or this many for each act of the story reached beyond the first,
+    // whichever is more; and never more than `most_bonus` in all.
+    act_bonus: 3,
+    most_bonus: 6,
     // Laying a body out under stones: turns, and the dread it takes off.
     lay_turns: 20,
     lay_dread: 2,

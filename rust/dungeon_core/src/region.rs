@@ -305,6 +305,7 @@ pub struct Traveller {
     background: Option<crate::background::Background>,
     lore: crate::testament::Lore,
     sorcery: crate::rite::Sorcery,
+    story: crate::story::Story,
     past_dead: Vec<(String, String)>,
     tipsy_until: u64,
     drank_day: Option<u64>,
@@ -661,6 +662,7 @@ impl World {
             background: self.background,
             lore,
             sorcery,
+            story: self.story.clone(),
             past_dead: self.past_dead.clone(),
             tipsy_until: self.brew.tipsy_until,
             drank_day: self.brew.drank_day,
@@ -768,6 +770,7 @@ impl World {
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.sorcery = t.sorcery;
         self.sorcery.wards = wards;
+        self.story = t.story;
         self.repute = t.repute;
         self.cult_standing = t.cult_standing;
         self.background = t.background;

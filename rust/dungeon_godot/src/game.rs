@@ -1775,6 +1775,28 @@ impl Game {
         laid
     }
 
+    /// How the story stands, for the test scripts. "fence", "palisade",
+    /// "door" and "down" as `World::qa_story` has them; a step that
+    /// could not be taken says so.
+    #[func]
+    fn story_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() && !self.world.qa_story(&what) {
+            return GString::from(format!("could not {what}").as_str());
+        }
+        if !what.is_empty() {
+            // The looter may have been set down far off: the camera goes
+            // straight there.
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.story_line().as_str())
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {
@@ -2224,6 +2246,8 @@ impl Game {
             "smith" => Trader::Smith,
             "outfitter" => Trader::Outfitter,
             "fence" => Trader::Fence,
+            "patron" => Trader::Patron,
+            "witch" => Trader::Witch,
             _ => return false,
         };
         let at = self
