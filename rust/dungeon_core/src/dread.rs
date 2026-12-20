@@ -134,9 +134,13 @@ impl World {
                 if self.day_turns >= DAY_EVERY {
                     self.day_turns = 0;
                     self.player_mut().dread -= 1;
-                    events.push(Event::Message(
-                        "Daylight and open sky. A little of the dread goes out of you.".into(),
-                    ));
+                    // On the trail the road eats many of these at once: say
+                    // it only when the last of the dread is gone.
+                    if !self.larder.on_trail || self.player().dread == 0 {
+                        events.push(Event::Message(
+                            "Daylight and open sky. A little of the dread goes out of you.".into(),
+                        ));
+                    }
                 }
             }
             return;

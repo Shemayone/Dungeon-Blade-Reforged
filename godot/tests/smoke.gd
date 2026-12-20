@@ -2811,4 +2811,46 @@ func _run_story() -> void:
 	print("six errands: ", line)
 	if not line.contains("errands 6 open none strength 6"):
 		return _fail("her strength is raised to six: " + line)
+	# The Sealkeepers came with her unveiling: their grey tent stands in
+	# this field's camp too. Three stones, three mounds sealed.
+	line = game.keepers_line("")
+	print("keepers: ", line)
+	if not line.begins_with("here true trust 0"):
+		return _fail("the keepers are in camp: " + line)
+	if not game.deal_with("keepers", "Take seal-stones"):
+		return _fail("the keepers hand out seal-stones")
+	await _shot("380_the_sealkeepers")
+	await _key(KEY_ESCAPE)
+	if not game.keepers_line("").contains("stones 3"):
+		return _fail("three seal-stones: " + game.keepers_line(""))
+	for n in 3:
+		if game.keepers_line("mouth").begins_with("could not"):
+			return _fail("an open mound to seal")
+		_alone()
+		line = game.keepers_line("seal")
+		print("sealed: ", line)
+		if not line.contains("sealed %d" % (n + 1)):
+			return _fail("the mound is sealed: " + line)
+		if n == 0:
+			await _shot("381_a_mound_sealed")
+	# Three of her letters read and shown to them.
+	game.story_line("camp")
+	for n in 3:
+		if game.keepers_line("letter").begins_with("could not"):
+			return _fail("a letter of hers to read")
+		if not game.deal_with("keepers", "Show them one of her letters"):
+			return _fail("the letter is shown to them")
+		await _key(KEY_ESCAPE)
+	await _key(KEY_KP_5)
+	line = game.keepers_line("")
+	print("trusted: ", line)
+	if not line.contains("trust 6 sealed 3 broken 0 letters 3"):
+		return _fail("the keepers' trust is raised to six: " + line)
+	line = game.story_line("")
+	for beat in ["keepers_mark", "keepers_anchors", "keepers_hold"]:
+		if not line.contains(beat):
+			return _fail("each beat of their trust fired: " + line)
+	game.show_journal()
+	await _shot("382_the_journal_of_the_second_act")
+	await _key(KEY_ESCAPE)
 

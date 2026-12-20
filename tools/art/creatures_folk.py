@@ -17,6 +17,7 @@ DYES = {
     "hedge_witch": dict(b="q", B="Q", a="h", A="j", d="i", D="I", H="F"),
     "hireling": dict(b="w", B="o", a="O", A="G", f="K", d="f", D="d", H="D"),
     "veiled_buyer": dict(b="r", B="R", a="p", A="P"),
+    "sealkeeper": dict(b="5", B="6", a="7", A="8"),
 }
 
 BOOTS = LEGS.translate(str.maketrans("fdDH", "K1Wl"))
@@ -442,10 +443,30 @@ def buyer(put, y, lift):
             "..p\n.pD\npDDp\npDGp\npGJGp\n.DG")
 
 
+def sealkeeper(put, y, lift):
+    # A Sealkeeper in grey under a deep hood, a seal-stone carried on the
+    # hip and raised in both hands for the gesture.
+    put(23, y+4, HOOD)
+    put(24, y+22, "...2222\n..233332\n...2222")
+    put(37, 27+y-lift*2, """
+        ....11111
+        ...1222221
+        ..12333321
+        .1233443321
+        .1234114321
+        .1234114321
+        .1233443321
+        ..12333321
+        ...1222221
+        ....11111
+    """)
+
+
 TRADES = {
     "fence": fence, "smith": smith, "outfitter": outfitter,
     "alehouse_keeper": keeper, "old_digger": digger, "bonesetter": bonesetter,
     "hedge_witch": witch, "hireling": hireling, "veiled_buyer": buyer,
+    "sealkeeper": sealkeeper,
 }
 
 
@@ -459,12 +480,12 @@ def pose(name, beat):
         trade(put, y, lift)
         return figure.sprite()
 
-    if trade in (fence, witch, hireling):
+    if trade in (fence, witch, hireling, sealkeeper):
         put(7, 17+y, CLOAK)
     if trade in (outfitter, hireling):
         put(6, y+10, PACK)
     put(14, 37, BOOTS)
-    if trade in (fence, bonesetter, witch, keeper):
+    if trade in (fence, bonesetter, witch, keeper, sealkeeper):
         put(17, 35, COAT)
     if lift:
         put(36, 18, """
@@ -485,7 +506,7 @@ def pose(name, beat):
     reach = {smith: 4, hireling: 4, digger: 3, witch: 5}.get(trade, 0)
     if reach:
         put(39, 29+y-lift, "..dddddd\nfdDDDDDDdd\nfdDDDDddff\n.ffddddff\n..ffff")
-    put(19, 16+y, ROBE if trade in (bonesetter, witch, keeper) else JERKIN)
+    put(19, 16+y, ROBE if trade in (bonesetter, witch, keeper, sealkeeper) else JERKIN)
     if trade in (smith, keeper):
         apron = APRON
         if trade == keeper:

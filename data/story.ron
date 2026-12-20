@@ -25,6 +25,7 @@
 //   NameWhole         every part of the Wyrm's true name is known
 //   BloodRite         the sorceress's blood rite has been said (13b)
 //   Deep              the looter has gone down into the deep (13e)
+//   Trust(n)          the Sealkeepers' trust has come to n
 //   Any([..]), All([..])
 //
 // The story is told only in a world of the region: the practice field
@@ -41,6 +42,9 @@
         (id: "fifth_errand", act: 2, when: Errands(4), journal: Some("lords_piece"), errand: Some(5)),
         (id: "sixth_errand", act: 2, when: Errands(5), journal: Some("open_vault"), errand: Some(6)),
         (id: "counter_offer", act: 2, when: Beat("buyer_unveils"), journal: Some("keepers_offer")),
+        (id: "keepers_mark", act: 2, when: Trust(2), journal: Some("keepers_maps")),
+        (id: "keepers_anchors", act: 2, when: Trust(4), journal: Some("keepers_anchors")),
+        (id: "keepers_hold", act: 2, when: Trust(6), journal: Some("keepers_hold")),
         (id: "first_hand", act: 2, when: HandsDestroyed(1), journal: Some("hand_falls_1")),
         (id: "second_hand", act: 2, when: HandsDestroyed(2), journal: Some("hand_falls_2")),
         (id: "third_hand", act: 2, when: HandsDestroyed(3), journal: Some("hand_falls_3")),

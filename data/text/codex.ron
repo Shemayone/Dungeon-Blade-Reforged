@@ -2169,6 +2169,26 @@
             notes: ["Nobody else in camp will buy one while she wants it."],
         ),
         (
+            id: "seal_stone",
+            kind: Item,
+            quote: "A round grey stone the size of a fist, heavier than it looks, cut on one face with a closed eye.",
+            lead: [
+                "The Sealkeepers come to camp in the second act and hand out three seal-stones on each visit. Set one in the open mouth of a mound (B, then the stone) and work it home: Crafting at Standard, about 60 turns.",
+            ],
+            sections: [
+                (
+                    heading: "A sealed mound",
+                    list: [
+                        "Its crypt is not filled again when the looter comes back from camp.",
+                        "No gang of rivals will open it.",
+                        "Its dead do not rise and spread.",
+                        "Each mound sealed is a point of the keepers' trust, up to three. Breaking one of their seals with a pickaxe or crowbar costs three.",
+                    ],
+                ),
+            ],
+            notes: ["The fence will not give a copper for one. They are not his to sell."],
+        ),
+        (
             id: "testament",
             kind: Item,
             quote: "A clay tablet folded around its own writing and sealed with a stamp. Breaking it open is a gamble. Reading the seal first takes Lore.",

@@ -38,10 +38,12 @@ pub enum Trader {
     Witch,
     Hiring,
     Patron,
+    /// The Sealkeepers, who come in the second act.
+    Keepers,
 }
 
 impl Trader {
-    pub const ALL: [Trader; 9] = [
+    pub const ALL: [Trader; 10] = [
         Self::Fence,
         Self::Smith,
         Self::Outfitter,
@@ -51,6 +53,7 @@ impl Trader {
         Self::Witch,
         Self::Hiring,
         Self::Patron,
+        Self::Keepers,
     ];
 
     fn row(self) -> &'static TraderRow {
@@ -90,6 +93,8 @@ pub enum Building {
     HiringPost,
     RedTent,
     PlayerTent,
+    /// The Sealkeepers' tent.
+    GreyTent,
 }
 
 impl Building {
@@ -105,6 +110,7 @@ impl Building {
             Self::HiringPost => "hiring post",
             Self::RedTent => "red tent",
             Self::PlayerTent => "your tent",
+            Self::GreyTent => "grey tent",
         }
     }
 }
@@ -284,6 +290,10 @@ pub enum Deal {
     Errand(u8),
     /// Ask the sorceress for her blood rite.
     BloodRite,
+    /// Take the seal-stones the Sealkeepers spare this visit.
+    SealStones,
+    /// Hand the Sealkeepers one of her letters.
+    Letter,
 }
 
 impl Deal {
@@ -307,6 +317,7 @@ impl Deal {
             Self::Cleanse | Self::LiftCurse => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
             Self::Errand(_) | Self::BloodRite => Trader::Patron,
+            Self::SealStones | Self::Letter => Trader::Keepers,
         }
     }
 }
@@ -438,8 +449,8 @@ pub struct CampData {
     pub hired: crate::hire::HireData,
 }
 
-const PEOPLE: &str = "arsohfwpv";
-const BUILDINGS: &str = "ARSOHFWPVT";
+const PEOPLE: &str = "arsohfwpvg";
+const BUILDINGS: &str = "ARSOHFWPVTG";
 const PROPS: &str = "nbckleui*";
 
 fn person_of(ch: char) -> Option<Trader> {
@@ -453,6 +464,7 @@ fn person_of(ch: char) -> Option<Trader> {
         'w' => Trader::Witch,
         'p' => Trader::Hiring,
         'v' => Trader::Patron,
+        'g' => Trader::Keepers,
         _ => return None,
     })
 }
@@ -469,8 +481,41 @@ fn building_of(ch: char) -> Option<Building> {
         'P' => Building::HiringPost,
         'V' => Building::RedTent,
         'T' => Building::PlayerTent,
+        'G' => Building::GreyTent,
         _ => return None,
     })
+}
+
+/// Whether a tile of the camp's map is the keepers' tent or where they
+/// stand: grass until they come.
+pub(crate) fn keepers_tile(x: i32, y: i32) -> bool {
+    let rows = &data().camp.map;
+    let cell = |x: i32, y: i32| -> char {
+        if x < 0 || y < 0 {
+            return ' ';
+        }
+        rows.get(y as usize)
+            .and_then(|r| r.chars().nth(x as usize))
+            .unwrap_or(' ')
+    };
+    cell(x, y) == 'g'
+        || [(0, 0), (-1, 0), (0, -1), (-1, -1)]
+            .iter()
+            .any(|(dx, dy)| cell(x + dx, y + dy) == 'G')
+}
+
+/// Where the keepers' tent and the keepers go on the camp's map: the
+/// tent's corner and their own place.
+pub(crate) fn keepers_places() -> Option<((i32, i32), (i32, i32))> {
+    let rows = &data().camp.map;
+    let find = |want: char| {
+        rows.iter().enumerate().find_map(|(y, r)| {
+            r.chars()
+                .position(|c| c == want)
+                .map(|x| (x as i32, y as i32))
+        })
+    };
+    Some((find('G')?, find('g')?))
 }
 
 fn prop_of(ch: char) -> Option<Prop> {
@@ -545,7 +590,7 @@ impl CampData {
                 .zip(Trader::ALL)
                 .any(|(row, id)| row.id != id)
         {
-            return bad("traders must list all nine, in order".into());
+            return bad("traders must list all ten, in order".into());
         }
         for row in &self.traders {
             if text().person(&row.person).is_none() {
@@ -881,8 +926,9 @@ impl World {
                     }
                 };
                 self.levels[level].set_tile(x, y, tile);
-                let kind = if ch == '#' {
-                    // The fence comes when the camp has earned it.
+                let kind = if ch == '#' || keepers_tile(x, y) {
+                    // The fence comes when the camp has earned it, the
+                    // keepers' tent when they come.
                     None
                 } else if ch == '+' {
                     Some(StructureKind::BuildingPart)
@@ -1175,6 +1221,8 @@ impl World {
         // The buyer speaks as the story stands.
         let line = if trader == Trader::Patron && self.tells_story() {
             self.patron_greeting()
+        } else if trader == Trader::Keepers {
+            self.keepers_greeting()
         } else {
             lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
         };
@@ -1382,7 +1430,8 @@ impl World {
             return None;
         }
         // What the sorceress has asked for is hers while she waits.
-        if self.promised(id) {
+        // Promised to her, or the keepers' and not anyone's to sell.
+        if self.promised(id) || self.item(id).kind == ItemKind::SealStone {
             return None;
         }
         let d = &data().camp;
@@ -1898,6 +1947,7 @@ impl World {
                 out.extend(self.errand_offer());
                 out.extend(self.blood_rite_offer());
             }
+            Trader::Keepers => out.extend(self.keeper_offers()),
             Trader::Outfitter => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
@@ -2461,6 +2511,16 @@ impl World {
                     return 0;
                 }
             }
+            Deal::SealStones => {
+                if !self.take_seal_stones(events) {
+                    return 0;
+                }
+            }
+            Deal::Letter => {
+                if !self.hand_over_letter(events) {
+                    return 0;
+                }
+            }
             Deal::Retire => {
                 events.push(Event::Retiring);
                 return 0;
@@ -2787,8 +2847,9 @@ mod tests {
         let w = camp(7, Background::Thief);
         assert!(w.at_camp());
         assert_eq!(w.purse(), 300, "thirty silver");
+        // The Sealkeepers come later, with the story's second act.
         assert_eq!(w.camp_folk().count(), 9);
-        for trader in Trader::ALL {
+        for trader in Trader::ALL.into_iter().filter(|t| *t != Trader::Keepers) {
             assert_eq!(w.camp_folk().filter(|(_, t)| *t == trader).count(), 1);
             assert!(!trader.name().is_empty());
         }

@@ -54,6 +54,8 @@ pub enum When {
     BloodRite,
     /// The looter stands below the maze.
     Deep,
+    /// The Sealkeepers' trust has come to this.
+    Trust(u8),
     Any(Vec<When>),
     All(Vec<When>),
 }
@@ -396,6 +398,8 @@ pub struct Story {
     /// Days of the doom clock (part 13e), and the ending once reached.
     pub doom: u32,
     pub ending: Option<String>,
+    /// What the Sealkeepers know of the looter.
+    pub keepers: crate::keepers::Keepers,
 }
 
 impl Story {
@@ -440,7 +444,7 @@ impl World {
         self.tells_story() && self.story.strength >= rules().kin_after
     }
 
-    fn here_slot(&self) -> u16 {
+    pub(crate) fn here_slot(&self) -> u16 {
         self.region.as_ref().map_or(0, |r| r.here as u16)
     }
 
@@ -470,6 +474,7 @@ impl World {
                 self.lore.name_parts.len() >= crate::text::text().wyrm_name_parts.len()
             }
             When::BloodRite => s.blood_rite,
+            When::Trust(n) => s.trust >= *n,
             When::Deep => {
                 let level = self.player().pos.level;
                 level > MAZE && Some(level) != self.camp.level
@@ -503,6 +508,8 @@ impl World {
         }
         self.place_door();
         self.follower_returns(events);
+        self.pitch_keepers_tent();
+        self.keepers_mark_the_map(events);
     }
 
     /// Notes what the story needs to remember of this field.

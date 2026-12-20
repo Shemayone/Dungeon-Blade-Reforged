@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a and the first half of 13b merged). Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a and 13b merged). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites and strength (13b, first half) merged | 81, 82 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged | 81, 82, 83 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -283,7 +283,7 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 - **Trust effects:** at 2 the keepers mark false tombs on the map; at 4 they name the three anchors of the Wyrm's rite (part 13e); at 6 two keepers come to the deep and hold the doorway.
 - **Text** for all of it is new and original: greetings, offers, refusals, the unveiling, and each errand's handing-over, in `data/text/patron.ron` and `data/text/keepers.ron`.
 
-**First half done in PR 82**: errands 4 to 6, her three rites, promised goods, the strength effects (see section 12). Left: the Sealkeepers, trust, sealing, letters.
+**Done in PR 82** (errands 4 to 6, her three rites, promised goods, the strength effects) **and PR 83** (the Sealkeepers, trust, sealing, letters). See section 12 for what was decided.
 
 **Tests.** The errand chain in order; unveiling needs both conditions; strength and trust move only by their actions and stay in 0 to 6; errand items cannot be fenced while open; a sealed tomb is skipped by restocking and gangs.
 
@@ -540,6 +540,17 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13b second half, 20 December (PR 83, save version 33)
+
+Built: `keepers.rs`, `data/keepers.ron`, `data/text/keepers.ron`, `Story.keepers` (sealed mounds by field slot and mound, seals broken, letters shown, stones given this visit, fields marked), `When::Trust(n)` and the beats `keepers_mark`, `keepers_anchors`, `keepers_hold`, `Trader::Keepers` with `Building::GreyTent` (map letters `G`/`g` in `data/camp.ron`, pitched only once `counter_offer` has fired), `Deal::SealStones`/`Deal::Letter`, `ItemKind::SealStone`, `StructureKind::KeepersSeal`, `Job::SetSeal`, smoke hooks `game.keepers_line(""|"mouth"|"seal"|"letter")`.
+
+- Sealing is done at a mound's mouth only. A vault door is not sealed: a vault is already shut until answered or forced, and nothing restocks or spreads from it. The stone is set with Use and seated by the long task; until seated it is a half-set stone that does nothing and can be finished later.
+- A sealed mound: its mouth is blocked by the stone; restocking skips its rooms and burials; the rival gangs never pick it; its dead do not spread. Breaking the seal (Break or Pry, as a capstone) removes it from the sealed list and costs `broken_cost` 3 trust.
+- Trust is reckoned, not counted up: min(sealed, 3) + min(letters, 3) - 3 x broken, held to 0 to 6.
+- Letters are the journal's lore fragments whose id begins `sorceress_letter`. Two were written for this (`sorceress_letter_3`, `_4`); part 13c adds the rest of the letters thread.
+- "False tombs" at trust 2: the keepers write a map note on every plundered mound of the field the looter is in, once per field. At 4 and 6 the beats write the anchors and the promise to hold the doorway to the journal; the anchors themselves and the keepers in the deep are 13e.
+- The keepers are the tenth camp person; their tent and figure are new art (see `godot/art/ART.md`).
 
 ### 13b first half, 20 December (PR 82, save version 32)
 

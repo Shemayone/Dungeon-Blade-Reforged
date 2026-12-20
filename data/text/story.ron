@@ -26,7 +26,10 @@
         "buyer_unveils": "The wind takes the red tent's flap and her veil with it. The face under it is one you have seen on coins. She does not trouble to cover it again.",
         "fifth_errand": "The red tent is lit all night now, and her guards no longer pretend to be anything but what they are. She has asked for you.",
         "sixth_errand": "A thrall in a red sash stands at the edge of camp, not breathing, waiting for you to notice it. She wants you again.",
-        "counter_offer": "Three grey cloaks have pitched a tent by the well and are asking after you by trade. They have an offer of their own.",
+        "counter_offer": "Three grey cloaks have pitched a tent by the lantern post at the top of the camp and are asking after you by trade. They have an offer of their own.",
+        "keepers_mark": "The Sealkeepers trust you enough to share their maps. The mounds robbers emptied long ago will be marked on yours.",
+        "keepers_anchors": "The eldest of the keepers takes your hand and tells you, quietly, what holds the Wyrm's rite in place: three anchors, and where they lie.",
+        "keepers_hold": "The keepers have decided among themselves. When you go down to the last of it, two of them will go with you and hold the door.",
         "first_hand": "The thing that wore a crown down there is ash and a broken jar. The district it held is quieter. Only that one.",
         "second_hand": "A second crowned dead has gone down and will not stand again. Whatever gives the orders has fewer mouths to give them with.",
         "third_hand": "The last of the three crowned dead is gone. Under every field you know, the dead have lost their captains.",
@@ -74,6 +77,21 @@
             id: "open_vault",
             title: "A vault left open",
             text: "She wants one of the sealed vaults past the near fields opened, and its treasure left where it lies. Her blood-bound will carry it off. She would not say what she wants with the gold of the dead, only that it is not the gold.",
+        ),
+        (
+            id: "keepers_maps",
+            title: "The keepers' maps",
+            text: "The Sealkeepers have walked these fields longer than the camp has stood. They know which mounds were emptied before the old king died, and they will mark them on my map in every field I come to, so I do not waste a day digging for nothing.",
+        ),
+        (
+            id: "keepers_anchors",
+            title: "Three anchors",
+            text: "[wyrm_cap] was not bound by one rite but held by three things set in the deep like tent pegs. The keepers will not say them aloud in camp. Pull all three and it wakes whole. Leave them and anything that goes down there must deal with it bound.",
+        ),
+        (
+            id: "keepers_hold",
+            title: "Two in grey",
+            text: "Two of the Sealkeepers will come with me to the last tomb. They do not fight well, they say, but they know how to hold a door shut, and they have done it before.",
         ),
         (
             id: "keepers_offer",

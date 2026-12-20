@@ -773,6 +773,7 @@ impl World {
         self.sorcery = t.sorcery;
         self.sorcery.wards = wards;
         self.story = t.story;
+        self.pitch_keepers_tent();
         self.repute = t.repute;
         self.cult_standing = t.cult_standing;
         self.background = t.background;

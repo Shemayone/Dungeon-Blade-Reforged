@@ -879,6 +879,7 @@ impl World {
         let health = &self.player().health;
         Some(match self.item(id).kind {
             ItemKind::Rations => self.ration_label(),
+            ItemKind::SealStone => self.seal_label(),
             ItemKind::Waterskin => self.skin_label(),
             ItemKind::HealingDraught => (
                 "Drink a healing draught".to_string(),
@@ -1081,6 +1082,7 @@ impl World {
         };
         match self.item(id).kind {
             ItemKind::Rations => return self.eat_ration(id, events),
+            ItemKind::SealStone => return self.set_seal(id, events),
             ItemKind::Waterskin => return self.use_skin(events),
             ItemKind::HealingDraught => {
                 self.use_up(id);

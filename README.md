@@ -526,6 +526,18 @@ Milestone 13, second part, first half: the sorceress's errands and rites.
 ![The black jar lifted whole](docs/m13-black-jar.png)
 ![Her list once she has dropped her veil](docs/m13-unveiled.png)
 
+Milestone 13, second part, second half: the Sealkeepers.
+
+- With the keepers' counter-offer a grey tent is pitched by the lantern post at the top of the camp (`keepers.rs`, numbers in `data/keepers.ron`, words in `data/text/keepers.ron`). The Sealkeepers give three seal-stones a visit and greet by how far they trust the looter.
+- A seal-stone is set in the mouth of a mound with Use (X) and seated in 60 turns of work, Crafting at Standard (a crowbar makes it easier). A sealed mound blocks its mouth, never restocks, is never dug by the rival gangs and no longer spreads its dead. Breaking or prying a seal out again costs 3 trust.
+- Her letters read in the barrows (`sorceress_letter` fragments, two new ones written) can be shown to the keepers. While an errand of hers is open each one shown costs her a point of strength.
+- Trust is the mounds sealed (at most three) and the letters shown (at most three), less 3 for each seal broken, from 0 to 6. At 2 the keepers mark the emptied mounds of each field on the map, at 4 they name the anchors of the Wyrm's rite, at 6 they promise to hold the doorway of the deep.
+- Saves are version 33.
+
+![The Sealkeepers' list](docs/m13-sealkeepers.png)
+![A mound mouth sealed](docs/m13-sealed-mound.png)
+![The journal in the second act](docs/m13-second-act.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

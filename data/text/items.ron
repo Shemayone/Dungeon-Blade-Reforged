@@ -171,6 +171,8 @@
          unidentified: Some("a sealed jar")),
         (id: "black_jar", name: "black jar", plural: "black jars", noun: "Jar",
          examine: "A jar of black stone no bigger than a head, sealed with lead. It is colder than your hands, and it does not warm. Something cut into the seal will not let your eye stay on it."),
+        (id: "seal_stone", name: "seal-stone", plural: "seal-stones", noun: "Stone",
+         examine: "A round grey stone the size of a fist, heavier than it looks, cut on one face with a closed eye. The Sealkeepers give them out to be set in the mouths of opened mounds."),
         (id: "sealed_testament", name: "sealed testament", plural: "sealed testaments", noun: "Testament",
          examine: "A clay tablet folded around its own writing and sealed with a stamp. Breaking it open is a gamble. Reading the seal first takes Lore.",
          unidentified: Some("a sealed tablet")),

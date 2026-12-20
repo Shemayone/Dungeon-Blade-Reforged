@@ -1,0 +1,25 @@
+// The Sealkeepers: what they hand out and what their trust is made of.
+// They come to camp with the second act (the beat `counter_offer`).
+//
+// Trust (0 to 6) is the breached tombs sealed again, counted up to
+// `most_sealed`, and her letters handed over, counted up to `most_letters`,
+// less `broken_cost` for every seal of theirs the looter breaks.
+(
+    // Seal-stones they spare each visit to camp.
+    stones_per_visit: 3,
+    most_sealed: 3,
+    most_letters: 3,
+    broken_cost: 3,
+    // Her strength lost for each letter handed over while one of her
+    // errands is open.
+    letter_strength: 1,
+    // The letters: fragments of text/lore.ron whose id starts so.
+    letter_prefix: "sorceress_letter",
+    // Setting a seal-stone in a mound's mouth: base turns, and the stamina
+    // the whole job costs. The check is Crafting at Standard.
+    seal_turns: 60,
+    seal_stamina: 4,
+    // From this trust they mark on the looter's map the mounds of each
+    // field that robbers emptied long ago.
+    mark_trust: 2,
+)
