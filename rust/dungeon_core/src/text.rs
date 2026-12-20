@@ -852,9 +852,9 @@ mod tests {
     }
 
     #[test]
-    fn the_camp_text_has_its_nine_people_and_no_brackets_left() {
+    fn the_camp_text_has_its_ten_people_and_no_brackets_left() {
         let t = text();
-        assert_eq!(t.camp.people.len(), 9);
+        assert_eq!(t.camp.people.len(), 10);
         for p in &t.camp.people {
             assert!(
                 !p.greetings.is_empty() && !p.farewells.is_empty(),

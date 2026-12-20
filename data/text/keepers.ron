@@ -1,0 +1,51 @@
+// What the Sealkeepers say, and what is said of their seals. Their name,
+// greetings and farewells are in camp.ron with the rest of the camp.
+// {n} is a number filled in where it stands.
+(
+    // Greeting by trust: 0 to 1, 2 to 3, 4 to 5, 6.
+    trust: [
+        [
+            "We do not know you yet. Shut a tomb for us, and we will.",
+            "She pays in silver. We pay in what silver cannot buy. Think on which you will want at the end.",
+        ],
+        [
+            "You have sealed for us. That is remembered here.",
+            "The hills sleep a little easier where you have been.",
+        ],
+        [
+            "Sit close. There are things we tell only to those who have shut doors for us.",
+            "We have begun to call you one of ours, when you are not here.",
+        ],
+        [
+            "When you go down to the last of it, two of us will go with you. We have said so to each other.",
+            "There is nothing we would keep from you now.",
+        ],
+    ],
+    stones_label: "Take seal-stones",
+    stones_offer: "They will spare you {n} seal-stones this time. Set one in the open mouth of a mound and it will not open again on its own.",
+    stones_none: "They have given you what they can spare until you come back from the fields.",
+    stones_done: "The eldest wraps {n} round stones in grey cloth and puts them in your hands. Each is cut with a closed eye. 'In the mouth, not on it,' she says. 'And never for her.'",
+    letter_label: "Show them one of her letters",
+    letter_offer: "They want to read her own words, to know what she means to do.",
+    letter_costs: "They want to read her own words. She will know they have, and it will cost her: one of her errands is open.",
+    letter_none: "You have read nothing of hers that they have not seen already.",
+    letter_done: [
+        "They read it three times, passing it from hand to hand, and keep it. The man says nothing for a long while. Then he thanks you, as if you had brought him a body home.",
+        "The eldest reads it and puts it inside her robe, against her skin. 'So that is what she wants,' she says. 'We guessed. Now we know.'",
+        "They read it by the lamp, and then they burn it, and watch it burn. 'She will feel that,' one says. 'Good.'",
+    ],
+    letter_felt: "Across the camp, a candle in the red tent goes out.",
+    // Setting a seal.
+    seal_use: "Set a seal-stone in this mound's mouth",
+    seal_here: "The keepers' stone goes in the mouth and the mound sleeps: it is not filled again, no gang will open it, and its dead stay down.",
+    seal_where: "Stand at the open mouth of a mound that is not sealed.",
+    seal_begin: "You set the round stone in the mouth of the mound and begin to work it home, as the keepers showed you.",
+    seal_done: "The stone settles with a sound like a held breath let go. The closed eye on it faces out. The mound is quiet.",
+    seal_broken: "The keepers' stone cracks across the closed eye. Somewhere in camp, three people in grey will know.",
+    seal_name: "keepers' seal",
+    seal_examine: "A round stone set hard in the mouth of the mound, cut with a closed eye. The Sealkeepers' work. It would take a pickaxe to break, and they would know.",
+    seal_unfinished: "A round stone half set in the mound's mouth. The work can be taken up again.",
+    // The note they put on the looter's map over a mound robbed long ago.
+    false_tomb: "keepers: emptied, nothing below",
+    marked: "The keepers have marked on your map the mounds of this field that robbers emptied long ago.",
+)

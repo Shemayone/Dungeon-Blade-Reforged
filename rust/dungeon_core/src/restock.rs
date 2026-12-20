@@ -634,6 +634,8 @@ impl World {
                 !s.gone && !s.hidden && s.pos.level >= CRYPTS && s.state == OpenState::Closed
             })
             .filter_map(|(id, s)| s.burial.map(|b| (b.tier, id)))
+            // The dead under a keepers' seal stay down.
+            .filter(|(_, id)| !self.in_sealed_mound(self.structure(*id).pos))
             .filter(|(_, id)| {
                 let at = self.structure(*id).pos;
                 !self.actors().any(|(a, actor)| {
@@ -802,6 +804,8 @@ impl World {
         let mut out: Vec<(u32, usize)> = (0..self.mounds.len())
             .filter(|m| self.mounds[*m].1 != MoundState::Plundered)
             .filter(|m| self.zone_at(self.mounds[*m].0) != 0)
+            // A mound the keepers' stone shuts is left alone.
+            .filter(|m| !self.keeper_sealed(*m))
             .map(|m| {
                 let (mouth, state) = self.mounds[m];
                 let far = mouth.distance(home);
@@ -1112,6 +1116,12 @@ impl World {
             .collect();
         for n in 0..self.rooms.len() {
             if !self.rooms[n].entered {
+                continue;
+            }
+            // Under a keepers' seal, nothing comes back to fill it.
+            let room = &self.rooms[n];
+            if room.level as usize == CRYPTS && self.zone_sealed(room.zone) {
+                self.rooms[n].entered = false;
                 continue;
             }
             if self.dead_near(n, 0) {

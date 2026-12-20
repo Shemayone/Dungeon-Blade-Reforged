@@ -100,6 +100,7 @@
     (id: BurialMask, name: "burial mask", category: Loot, size: (2, 2), weight: 20, price: 150, makes: (60, 150, 400, 1200)),
     (id: OrganJar, name: "organ jar", category: Loot, size: (1, 2), weight: 20, price: 25, fragile: true),
     (id: BlackJar, name: "black jar", category: Loot, size: (1, 2), weight: 30, price: 40),
+    (id: SealStone, name: "seal-stone", category: Tool, size: (1, 1), weight: 25, price: 1),
     (id: Testament, name: "sealed testament", category: Loot, size: (1, 1), weight: 20, price: 30),
     // Containers
     (id: Bag, name: "bag", category: Container, size: (1, 1), slots: [Bag], weight: 10, price: 10, storage: (6, 5)),

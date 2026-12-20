@@ -857,6 +857,23 @@ BLACK_JAR = """
 .....kkkkkk
 """
 
+SEAL_STONE = """
+................
+................
+................
+.....kkkkkk
+....k667766k
+...k67788776k
+..k6778887766k
+..k6777777766k
+..k1166666116k
+..k6111111166k
+..k6666666665k
+...k66666655k
+....k655555k
+.....kkkkkk
+"""
+
 EXTRA = {
     "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
     "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
@@ -898,4 +915,5 @@ EXTRA = {
     "strong_venom": (STRONG_VENOM, ("same",)),
     "sleep_dust": (SLEEP_DUST, ("same",)),
     "black_jar": (BLACK_JAR, ("same",), (1, 2)),
+    "seal_stone": (SEAL_STONE, ("same",), (1, 1)),
 }

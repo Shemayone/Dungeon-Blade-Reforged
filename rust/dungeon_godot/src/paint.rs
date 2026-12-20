@@ -441,6 +441,14 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.16, 0.36, 0.68, 0.33), rgb(170, 168, 160));
             c.draw_rect(part(at, s, 0.46, 0.4, 0.08, 0.25), rgb(110, 108, 104));
         }
+        StructureKind::KeepersSeal => {
+            c.draw_circle(
+                Vector2::new(at.x + s * 0.5, at.y + s * 0.5),
+                s * 0.4,
+                rgb(120, 122, 128),
+            );
+            c.draw_rect(part(at, s, 0.3, 0.5, 0.4, 0.06), rgb(50, 52, 58));
+        }
         StructureKind::Capstone | StructureKind::BrickedWall | StructureKind::Rubble => {
             if !open {
                 c.draw_rect(part(at, s, 0.05, 0.1, 0.9, 0.85), rgb(120, 116, 108));
@@ -730,6 +738,10 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_rect(boxed(0.4, 0.15, 0.2, 0.2), rgb(130, 98, 60));
         }
         // Fired clay: a belly and a neck.
+        K::SealStone => {
+            c.draw_circle(p(0.5, 0.5), unit * 0.34, rgb(120, 122, 128));
+            c.draw_rect(boxed(0.32, 0.5, 0.36, 0.06), rgb(50, 52, 58));
+        }
         K::Urn | K::Bowl | K::OrganJar | K::BlackJar => {
             c.draw_circle(p(0.5, 0.6), unit * 0.3, rgb(150, 96, 62));
             c.draw_rect(boxed(0.38, 0.14, 0.24, 0.22), rgb(126, 80, 52));

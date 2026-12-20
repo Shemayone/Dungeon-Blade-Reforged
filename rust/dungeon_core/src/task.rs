@@ -44,6 +44,8 @@ pub enum Job {
     Make,
     /// Heave the grate of a vault up against its counterweights.
     LiftVault,
+    /// Seat a Sealkeepers' stone in a mound's mouth.
+    SetSeal,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -69,6 +71,7 @@ impl Job {
             Self::BreakProp => "Knock out",
             Self::LiftSlab => "Heave up",
             Self::Make => "Make",
+            Self::SetSeal => "Seat the stone",
         }
     }
 
@@ -87,6 +90,7 @@ impl Job {
             Self::BreakProp => "knocking out the prop",
             Self::LiftSlab => "heaving at the slab",
             Self::Make => "making",
+            Self::SetSeal => "seating the keepers' stone",
         }
     }
 
@@ -112,6 +116,15 @@ impl Job {
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
             Self::LiftVault => row(20, Skill::Might, Difficulty::Severe, 6),
+            Self::SetSeal => {
+                let r = crate::keepers::rules();
+                row(
+                    r.seal_turns,
+                    Skill::Crafting,
+                    Difficulty::Standard,
+                    r.seal_stamina,
+                )
+            }
         }
     }
 }
@@ -129,6 +142,8 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::Slab => &[Job::LiftSlab],
         StructureKind::VaultSeal => &[Job::BreakWall],
         StructureKind::VaultGate => &[Job::LiftVault],
+        // Seated while it is being set; broken like a capstone once it is.
+        StructureKind::KeepersSeal => &[Job::SetSeal, Job::BreakCapstone, Job::PryCapstone],
         _ => &[],
     }
 }
@@ -332,6 +347,7 @@ impl World {
                 .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
             Job::Rest | Job::Make => Ok(bare(0)),
+            Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
             Job::BreakProp => pickaxe()
                 .or_else(|| with(ItemKind::Crowbar, 0, din::CROWBAR, Sound::CrowbarPry))
                 .or_else(improvised)
@@ -347,9 +363,11 @@ impl World {
         if st.state != OpenState::Closed {
             return Vec::new();
         }
+        let set = st.kind == StructureKind::KeepersSeal && self.seal_is_set(id);
         answers(st.kind)
             .iter()
             .copied()
+            .filter(|job| st.kind != StructureKind::KeepersSeal || (*job == Job::SetSeal) != set)
             .filter(|job| self.kit(*job).is_ok())
             .collect()
     }
@@ -724,6 +742,9 @@ impl World {
         if job == Job::BreakProp {
             return self.bring_down(id, events);
         }
+        if job == Job::SetSeal {
+            return self.seal_finished(id, events);
+        }
         let at = self.structure(id).pos;
         self.structures[id.0 as usize].state = OpenState::Open;
         let (sound, loudness, text) = match job {
@@ -777,12 +798,15 @@ impl World {
                 din::SHOVEL,
                 "Your shovel rings on stone: the lintel. The way in is open.",
             ),
-            Job::Rest | Job::BreakProp | Job::Make => return,
+            Job::Rest | Job::BreakProp | Job::Make | Job::SetSeal => return,
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
         if matches!(job, Job::BreakWall | Job::ClearRubble | Job::DigOut) {
             self.shake_the_roof(at, events);
+        }
+        if self.structure(id).kind == StructureKind::KeepersSeal {
+            return self.seal_broken(id, events);
         }
         self.spring_attached(id, events);
         self.vault_forced(id);

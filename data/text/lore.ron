@@ -135,6 +135,20 @@
             text: "The Lady requires: every jar unbroken, every mask uncracked, every tablet that names [long_sleep]. Pay what the looters ask. Kill none who sell. Those who carry the coiled serpent's tablets to the fence instead of to us are to be followed home.",
         ),
         (
+            id: "sorceress_letter_3",
+            act: 2,
+            medium: Letter,
+            title: "A letter never sent, in the fine hand",
+            text: "Little one. I have bought every mask they dig up and none of them is yours. They tell me the deep is shut and the way to it is a name nobody remembers. Then I will make them remember. The looters are cheap and they do not ask what a jar is for. I am sorry for what that makes me. I am not sorry enough to stop.",
+        ),
+        (
+            id: "sorceress_letter_4",
+            act: 2,
+            medium: Letter,
+            title: "A note pinned inside a red sash",
+            text: "To the captain of the red tent. Count the grey cloaks each night and tell me where they walk. Buy nothing from a looter who has sat with them, and pay double to any who has not. If one of the stones they hand out comes to you, break it where they can hear.",
+        ),
+        (
             id: "sealkeeper_creed",
             act: 2,
             medium: Inscription,

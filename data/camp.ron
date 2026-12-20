@@ -12,17 +12,20 @@
 //     A alehouse   R rumour table   S smithy   O outfitter's stall
 //     H healer's tent   F fence's wagon   W witch's hut   P hiring post
 //     V the red tent   T your tent
+//     G the Sealkeepers' grey tent, pitched when they come in the second
+//       act (its tiles stay grass until then)
 //   People stand where their small letter is:
 //     a keeper   r old diggers   s smith   o outfitter   h bonesetter
 //     f fence   w witch   p out-of-work diggers   v the veiled buyer
+//     g the Sealkeepers, once they have come
 //   Props: n anvil  b barrel  c crates  k sacks  l lantern post  e bench
 //          u well  i hitching post  * campfire
 (
     map: [
         "####################################",
         "#..................................#",
-        "#..A+..e...R+.......l......S+.n....#",
-        "#..++.a....++.r............++.s....#",
+        "#..A+..e...R+.......l.G+...S+.n....#",
+        "#..++.a....++.r.......++g..++.s....#",
         "#......*.........,,................#",
         "#..b.c,,,,,,,,,,,,,,,,,,,,,,,,,....#",
         "#..........,..............,.O+.....#",
@@ -60,6 +63,7 @@
         (id: Witch, person: "witch", bargain: 11),
         (id: Hiring, person: "hiring", bargain: 10),
         (id: Patron, person: "patron", bargain: 14),
+        (id: Keepers, person: "keepers", bargain: 10),
     ],
     buying: (step: 5, most: 15, fumble: 5),
     fence: (

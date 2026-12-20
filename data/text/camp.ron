@@ -218,6 +218,29 @@
                 "Go carefully. I would hate to have to buy your mask.",
             ],
         ),
+        (
+            id: "keepers",
+            place: "the grey tent",
+            name: "the Sealkeepers",
+            examine: "Three in grey under deep hoods, two women and a man, with a cart of round stones each cut with the same closed eye. They sit with their backs to the red tent and do not look at it.",
+            greetings: [
+                "Sit, if you will. We are not buyers. We ask, and we pay in other ways.",
+                "Every tomb you open is a door. Some of them should be shut again.",
+                "You have been to the red tent. Everyone has. Sit anyway.",
+            ],
+            marked: [
+                "We see what she has drawn on you. It can still be stopped from spreading.",
+                "Sit. We have mended worse than marks.",
+            ],
+            idle: [
+                "We have kept the seals of these hills since before the king's grandfather.",
+                "A sealed tomb sleeps. An open one dreams, and its dreams walk.",
+            ],
+            farewells: [
+                "Go with the closed eye.",
+                "Shut what you can behind you.",
+            ],
+        ),
     ],
 
     // Spoken by a hired hand of any trade. The first list is said on

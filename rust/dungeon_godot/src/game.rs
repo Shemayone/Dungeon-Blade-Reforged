@@ -582,7 +582,9 @@ impl INode2D for Game {
                         continue;
                     }
                     // What shuts a mound is already in the picture of it.
-                    if !drawn && !self.art.structure(&mut canvas, st, laden, hovered, at) {
+                    // A keepers' stone is set in the mouth, over its picture.
+                    let over = drawn && st.kind != StructureKind::KeepersSeal;
+                    if !over && !self.art.structure(&mut canvas, st, laden, hovered, at) {
                         paint::structure(&mut canvas, st, at);
                     }
                     if st.kind == StructureKind::ShaftFoot && self.world.rope_at(*s) {
@@ -1820,6 +1822,47 @@ impl Game {
         GString::from(self.world.story_line().as_str())
     }
 
+    /// How the Sealkeepers stand, for the test scripts. "mouth" first
+    /// stands the looter beside the open mouth of the nearest mound a
+    /// stone could seal; "letter" has them read the next of her letters;
+    /// "seal" sets a carried seal-stone and waits the work out.
+    #[func]
+    fn keepers_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if what == "seal" {
+            let stone = self
+                .world
+                .carried_items()
+                .into_iter()
+                .find(|i| self.world.item(*i).kind == dungeon_core::ItemKind::SealStone);
+            let Some(stone) = stone else {
+                return GString::from("could not seal");
+            };
+            let mut events = self.world.perform(Action::UseItem(stone));
+            let mut guard = 0;
+            while self.world.task().is_some() && guard < 400 {
+                events.extend(self.world.perform(Action::Continue));
+                guard += 1;
+            }
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.refresh_ui();
+        } else if !what.is_empty() && !self.world.qa_keepers(&what) {
+            return GString::from(format!("could not {what}").as_str());
+        } else if !what.is_empty() {
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.keepers_line().as_str())
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {
@@ -2271,6 +2314,7 @@ impl Game {
             "fence" => Trader::Fence,
             "patron" => Trader::Patron,
             "witch" => Trader::Witch,
+            "keepers" => Trader::Keepers,
             _ => return false,
         };
         let at = self

@@ -761,6 +761,7 @@ fn trader_trade(t: Trader) -> &'static str {
         Trader::Witch => "the witch",
         Trader::Hiring => "the hiring post",
         Trader::Patron => "the patron",
+        Trader::Keepers => "the Sealkeepers",
     }
 }
 

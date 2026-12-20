@@ -13,6 +13,8 @@ structures/bronze_ear.png  (plain, highlighted): a bronze ear set in a wall, a b
                            cut under it
 structures/reliquary.png   (plain, highlighted) pairs: shut, open
 structures/scales.png      (plain, highlighted) pairs: hanging uneven, level
+structures/keepers_seal.png (plain, highlighted) pairs: half set in the mouth, set
+                           hard with its closed eye facing out
 """
 
 from __future__ import annotations
@@ -432,6 +434,30 @@ def _scales(level: bool) -> str:
     return _text(g)
 
 
+def _keepers_seal(set_: bool) -> str:
+    """A Sealkeepers' round stone in a mound's mouth, cut with a closed eye.
+    Half set, it leans in a ring of turned earth."""
+    g = _grid()
+    # Turned earth round the mouth.
+    _ellipse(g, 16, 22, 14, 7, "w" if set_ else "l")
+    cy = 15 if set_ else 17
+    _ellipse(g, 16, cy, 11, 11, "6")
+    _ellipse(g, 14, cy - 2, 8, 8, "7")
+    _ellipse(g, 13, cy - 4, 4, 3, "8")
+    # The closed eye: a lid's curve and its lashes.
+    for x in range(9, 24):
+        dy = int(((x - 16) / 7.5) ** 2 * 3)
+        g[cy + 1 - (3 - dy)][x] = "1"
+    for x in (11, 14, 18, 21):
+        g[cy + 2 - (3 - int(((x - 16) / 7.5) ** 2 * 3))][x] = "1"
+    if not set_:
+        # Not yet home: a gap of dark on one side.
+        for y in range(cy - 6, cy + 8):
+            g[y][27] = "k"
+            g[y][26] = "5"
+    return _text(_outline(g))
+
+
 def _outline_rows(text: str) -> list[list[str]]:
     rows = [list(r) for r in text.strip("\n").split("\n")]
     return _outline(rows)
@@ -471,4 +497,7 @@ def build() -> dict[str, Image.Image]:
             states([_tile(_text(_outline_rows(_scales(False)))), _tile(_text(_outline_rows(_scales(True))))])
         ),
         "structures/mosaic.png": strip(states([_tile(_mosaic(False)), _tile(_mosaic(True))])),
+        "structures/keepers_seal.png": strip(
+            states([_tile(_keepers_seal(False)), _tile(_keepers_seal(True))])
+        ),
     }

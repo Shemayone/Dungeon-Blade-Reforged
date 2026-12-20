@@ -73,7 +73,7 @@ brackets):
 - Brews: healing_draught, antidote, fire_pot
 - Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
   torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
-  organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py)
+  organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py), seal_stone (1x1, the keepers' round stone cut with a closed eye; tools/art/items_extra.py)
 - Sorcerous: bone_wand, cursed_amulet
 
 From the design document's Items and economy tab: long_spear (1x5),
@@ -141,7 +141,7 @@ The [camp folk](../../docs/camp-folk.png) use the looters' 64×64 figure
 and palette. From left to right they are the fence, smith, outfitter,
 alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
 buyer. Frame 2 shows a trade gesture. The buyer remains still while her
-candles flicker.
+candles flicker. The Sealkeeper (`creatures/sealkeeper.png`, `tools/art/creatures_folk.py`) wears a grey hood and holds a round seal-stone; their tent is the camp tent drawn grey.
 
 The [hired hands and Princess Maelis](../../docs/hirelings.png) have
 their own action poses in frame 2. The hiring-post trader keeps the
@@ -190,6 +190,7 @@ separate `hireling.png` strip.
 | bronze_ear | the ear of the Mother's Ear, set in a wall face, its bowl under it |
 | reliquary | shut, open |
 | scales | hanging uneven, level |
+| keepers_seal | stone half seated, stone seated in a mound's mouth |
 
 `structures/grave.png` (plain, highlighted) is stones heaped over a looter of the camp, the flattest set upright at the head; it replaces `dead_looter` once the body is laid out. A risen looter has no sheet of its own: it is the dead looter's own `player/` figure drawn pale.
 

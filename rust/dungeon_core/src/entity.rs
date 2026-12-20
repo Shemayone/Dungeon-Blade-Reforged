@@ -105,6 +105,8 @@ pub enum StructureKind {
     Reliquary,
     /// A beam on a post with a pan to be brought level.
     Scales,
+    /// A Sealkeepers' stone set in a mound's mouth, or being set.
+    KeepersSeal,
 }
 
 /// Small things that dress a chamber.
@@ -183,6 +185,7 @@ impl StructureKind {
             Self::BronzeEar => "bronze ear",
             Self::Reliquary => "reliquary",
             Self::Scales => "scales",
+            Self::KeepersSeal => "keepers' seal",
         }
     }
 
@@ -240,6 +243,7 @@ impl StructureKind {
             Self::BronzeEar => "A bronze ear the size of a shield, set into the wall, with a bowl cut in the stone under it.",
             Self::Reliquary => "A box of black wood bound in bronze, with no lock that you can see.",
             Self::Scales => "A bronze beam on a post of stone, with a pan hanging from one end.",
+            Self::KeepersSeal => &crate::keepers::words().seal_examine,
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -379,6 +383,7 @@ impl Structure {
             | StructureKind::Slab
             | StructureKind::VaultSeal
             | StructureKind::VaultGate
+            | StructureKind::KeepersSeal
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             StructureKind::MarkerStones => true,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
@@ -424,6 +429,7 @@ impl Structure {
                 | StructureKind::Slab
                 | StructureKind::VaultSeal
                 | StructureKind::VaultGate
+                | StructureKind::KeepersSeal
         )
     }
 
@@ -571,6 +577,8 @@ pub enum ItemKind {
     BurialMask,
     OrganJar,
     BlackJar,
+    /// A Sealkeepers' stone, for shutting a mound again.
+    SealStone,
     Testament,
     Bag,
     Sack,
@@ -658,6 +666,7 @@ impl ItemKind {
         ItemKind::BurialMask,
         ItemKind::OrganJar,
         ItemKind::BlackJar,
+        ItemKind::SealStone,
         ItemKind::Testament,
         ItemKind::Bag,
         ItemKind::Sack,

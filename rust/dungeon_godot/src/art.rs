@@ -416,6 +416,10 @@ impl Art {
                     StructureKind::Remains => staged("structures/remains", !laden as u32),
                     StructureKind::DeadLooter => staged("structures/dead_looter", 0),
                     StructureKind::Grave => staged("structures/grave", 0),
+                    // Set hard once its work is done and put away.
+                    StructureKind::KeepersSeal => {
+                        staged("structures/keepers_seal", (st.work_total == 0) as u32)
+                    }
                     StructureKind::Capstone => {
                         staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
                     }
@@ -532,6 +536,7 @@ impl Art {
                     Trader::Witch => "creatures/hedge_witch",
                     Trader::Hiring => "creatures/hireling",
                     Trader::Patron => "creatures/veiled_buyer",
+                    Trader::Keepers => "creatures/sealkeeper",
                 };
                 // Each keeps their own time, and now and then makes
                 // the gesture of their trade.
@@ -587,7 +592,7 @@ impl Art {
             Building::HealerTent => 5,
             Building::WitchHut => 6,
             Building::HiringPost => 7,
-            Building::PlayerTent | Building::RedTent => 8,
+            Building::PlayerTent | Building::RedTent | Building::GreyTent => 8,
         };
         let side = texture.get_height() as f32;
         let src = Rect2::new(Vector2::new(n as f32 * side, 0.0), Vector2::splat(side));
@@ -595,6 +600,9 @@ impl Art {
         // The veiled buyer's tent is the looter's own, dyed.
         let tint = if building == Building::RedTent {
             Color::from_rgba(lit, lit * 0.45, lit * 0.42, 1.0)
+        } else if building == Building::GreyTent {
+            // The keepers' is undyed, and the rain has had it.
+            Color::from_rgba(lit * 0.72, lit * 0.74, lit * 0.8, 1.0)
         } else {
             Color::from_rgba(lit, lit, lit, 1.0)
         };
