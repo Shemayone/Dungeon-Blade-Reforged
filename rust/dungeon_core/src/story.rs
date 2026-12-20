@@ -139,6 +139,10 @@ pub struct StoryRules {
     pub kin_after: u8,
     pub vault_ring: u8,
     pub copy_turns: u32,
+    /// The spread (13d): days of the second act between one district of
+    /// a maze field waking and the next, and the dead each one raises.
+    pub spread_days: u32,
+    pub spread_risen: u32,
 }
 
 /// A journal entry that is not a fragment of the old lore.
@@ -199,6 +203,19 @@ pub struct StoryText {
     pub entries: Vec<Entry>,
     pub patron: PatronText,
     pub copy: CopyText,
+    pub spread: SpreadText,
+}
+
+/// What is said of the spread.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpreadText {
+    /// A district of the field in hand wakes: {district}.
+    pub woke: String,
+    /// Districts woke while the looter was away: {field}, {districts}.
+    pub away: String,
+    /// The field's hand is down and the spread is stopped: {hand}.
+    pub stopped: String,
 }
 
 impl StoryText {
@@ -229,6 +246,9 @@ impl StoryText {
         fix(&mut p.unveiled_name);
         fix(&mut p.unveiled_examine);
         fix(&mut self.copy.done);
+        fix(&mut self.spread.woke);
+        fix(&mut self.spread.away);
+        fix(&mut self.spread.stopped);
     }
 }
 
@@ -406,6 +426,8 @@ pub struct Story {
     pub breath_stilled_until: u64,
     /// How often the looter has spoken to her of her letters.
     pub her_spoken: u8,
+    /// The day the second act began, from which the spread is counted.
+    pub act_two_day: Option<u32>,
 }
 
 impl Story {
@@ -517,6 +539,7 @@ impl World {
         self.pitch_keepers_tent();
         self.keepers_mark_the_map(events);
         self.wyrm_name_turn(events);
+        self.spread_settle(events);
     }
 
     /// Notes what the story needs to remember of this field.
@@ -549,6 +572,9 @@ impl World {
         self.story.fired.push(beat.id.clone());
         if let Some(act) = beat.opens {
             self.story.act = self.story.act.max(act);
+            if act == 2 && self.story.act_two_day.is_none() {
+                self.story.act_two_day = Some(self.today() as u32);
+            }
         }
         if let Some(line) = words().beats.get(&beat.id) {
             events.push(Event::Message(line.clone()));

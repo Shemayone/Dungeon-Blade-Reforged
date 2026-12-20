@@ -1936,6 +1936,26 @@ impl Game {
         GString::from(self.world.pages_line().as_str())
     }
 
+    /// How the spread of the dead stands in the field (13d), and which
+    /// hands would come to the last fight: for the test scripts. "days N"
+    /// moves the clock N days on into the second act first.
+    #[func]
+    fn spread_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if let Some(n) = what
+            .strip_prefix("days ")
+            .and_then(|n| n.parse::<u32>().ok())
+        {
+            for event in self.world.qa_spread_days(n) {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.spread_line().as_str())
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {

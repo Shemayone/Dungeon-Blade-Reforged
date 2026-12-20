@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a to 13c merged). Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a to 13d merged). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged | 81 to 85 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged | 81 to 86 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -322,6 +322,8 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 
 **Tests.** The spread advances the same way loaded and unloaded; a destroyed hand stops it; the hands still standing are listed for the last fight.
 
+**Done in PR 86.** See section 12.
+
 #### Part 13e: the deep and the last tomb
 
 **Build.**
@@ -542,6 +544,17 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13d, 20 December (PR 86, save version 36)
+
+Built: `spread.rs` (`Spread`, `World.spread`, which stays with its field), `Story.act_two_day`, `spread_days` and `spread_risen` in `data/story.ron`, the `spread` words in `data/text/story.ron`, `FieldParams.hand`, `Region::maze_slots`/`hand_kind`, `Slot.made_hand`, `World::hands_for_the_end` for 13e. Hook `game.spread_line(""|"days N")`; the smoke scenario `story` checks the spread in the middle ring's maze field.
+
+- The spread counts rounds from the day the second act opened: round n is due on day `act_two_day + 5n`. A loaded field takes its rounds after every action; a field on the shelf takes the rounds it missed when the looter comes back, before its restocks. Which district wakes and where its dead get up are drawn from the field's seed and the round number alone, never the play stream, so both ways give the same field (tested).
+- A district wakes by turning every shut burial in it restless (one not yet settled, or settled quiet; robbed, trapped and false-bottomed coffins stay as they are) and raising `spread_risen` (2) of its dead beside its tombs, none within 8 tiles of the looter. The first to wake is one joined to the hand's own district or to one already awake; only when none is left is any quiet district taken.
+- A field with no hand (a middle-ring maze that does not reach tier 4) does not spread: the hand is what spreads it (decision). While the hand is down its rounds pass and nothing wakes; it says so when it falls in the second act.
+- The three hands: each maze field of the region (slots 8, 10, 11) gets a different kind, in an order of the region's seed, passed to the generator in `FieldParams.hand`. The generator still makes its own roll and throws it away, so lone and practice fields are made exactly as before.
+- `hands_for_the_end` lists, by field, each hand not destroyed for good, counting fields not yet made as holding theirs (a made field records whether it had one). The 13e fight brings those.
+- Owed from 10e, done: the marshal's order reaches every one of its dead in its districts whatever the distance, and those with odd actor numbers go to the way into the looter's room furthest from the marshal (when the room has two). The seneschal's pay now runs for as long as it sees the looter, so gangs that come down later are bought too; cult cells take it unless the looter is the sorceress's kin, and the cult's standing falls by one when they do.
 
 ### 13c second half, 20 December (PR 85, save version 35)
 

@@ -558,6 +558,16 @@ Milestone 13, third part, second half: the creature journal.
 - The name puzzles' carvings now read as the old clue-verses, and a stone read in a district whose statues guard a sliding door, when it carries no piece of the story, says where the statues are meant to look.
 - Saves are version 35.
 
+Milestone 13, fourth part: the hands in the story and the spread.
+
+- From the day the second act begins, every five days one quiet district of each maze field wakes while that field's hand of the lich stands: first one joined to the hand's own district or to one already awake. Its shut tombs turn restless and two of its dead get up at once (`spread.rs`; numbers in `data/story.ron`, words in `data/text/story.ron`).
+- A field nobody is in catches up when the looter comes back, and the diggers at the signpost say what woke. Which district wakes on which round depends only on the field and the day, so the same days give the same field either way.
+- A hand that is down stops the spread in its field. Each of the three maze fields of the region holds a different hand: the marshal, the hierophant and the seneschal. The hands still standing are the ones that will come to the last fight.
+- The marshal's word reaches all of its dead, however far, and sends half of them round to the far way into the looter's room. The seneschal pays the living for as long as it sees the looter, the cult cells too unless the looter is the sorceress's kin.
+- Saves are version 36.
+
+![Two districts of a maze field wake](docs/m13-spread.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

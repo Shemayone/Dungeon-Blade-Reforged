@@ -2204,6 +2204,7 @@ mod tests {
                 profile: "barrow_field".into(),
                 ring: "near".into(),
                 tombs_taken: taken.iter().map(|t| t.to_string()).collect(),
+                hand: None,
             },
             &mut |_| {},
         );
@@ -2449,6 +2450,7 @@ mod tests {
                 profile: "maze_field".into(),
                 ring: "middle".into(),
                 tombs_taken: vec!["mothers_ear".into(), "weighing_hall".into()],
+                hand: None,
             },
             &mut |_| {},
         );

@@ -170,8 +170,9 @@ impl World {
     }
 
     /// Sets a hand of the lich in the deepest district of a field whose
-    /// maze reaches the fourth tier, with its guard and its vessel.
-    pub(crate) fn found_hands(&mut self) {
+    /// maze reaches the fourth tier, with its guard and its vessel. The
+    /// region names which of the three it is, so that each is met once.
+    pub(crate) fn found_hands(&mut self, settled: Option<HandKind>) {
         if !self.hands.is_empty() {
             return;
         }
@@ -213,7 +214,10 @@ impl World {
         let Some(actor) = self.spawn_actor(ActorKind::HandOfTheLich, home) else {
             return;
         };
-        let kind = self.rng.choose(&HandKind::ALL);
+        // The roll is made either way, so that what is made after it is
+        // the same whoever settled the kind.
+        let rolled = self.rng.choose(&HandKind::ALL);
+        let kind = settled.unwrap_or(rolled);
         let mut hand = Hand {
             actor,
             kind,
@@ -328,6 +332,16 @@ impl World {
             return;
         }
         let hand = self.hands[i].actor;
+        let marshal = self.hands[i].kind == HandKind::Marshal;
+        // The marshal's order reaches every one of its dead, however far,
+        // and sends half of them round to the way behind the looter.
+        let behind = if marshal {
+            self.way_behind(i, player)
+        } else {
+            None
+        };
+        let holders: Vec<ActorId> = self.hands[i].holders.iter().map(|(a, _)| *a).collect();
+        let mut flanking = false;
         for n in 0..self.actors.len() {
             let id = ActorId(n as u32);
             let a = &self.actors[n];
@@ -339,14 +353,24 @@ impl World {
                     a.mind.state,
                     State::Idle | State::Patrolling | State::Returning | State::Investigating
                 )
-                || (id != hand && a.pos.distance(player) > COMMAND_REACH)
+                || (!marshal && id != hand && a.pos.distance(player) > COMMAND_REACH)
                 || self.commanded_by(a.pos) != Some(i)
             {
                 continue;
             }
+            let to = match behind {
+                Some(back) if id != hand && !holders.contains(&id) && n % 2 == 1 => {
+                    flanking = true;
+                    back
+                }
+                _ => player,
+            };
             let mind = &mut self.actors[n].mind;
+            if mind.state == State::Investigating && mind.last_known == Some(to) {
+                continue;
+            }
             mind.state = State::Investigating;
-            mind.last_known = Some(player);
+            mind.last_known = Some(to);
             mind.arrived_at = None;
             mind.heard = mind.heard.max(1);
         }
@@ -356,27 +380,64 @@ impl World {
                 "A cold attention settles on you. What one of the dead here sees, all of them know, and so does what commands them."
                     .into(),
             ));
-            if self.hands[i].kind == HandKind::Seneschal {
-                self.seneschal_pays(events);
+            if flanking {
+                events.push(Event::Message(
+                    "Somewhere off in the dark a voice like a dropped shield barks one word, and feet go two ways at once.".into(),
+                ));
             }
+        }
+        if self.hands[i].kind == HandKind::Seneschal {
+            self.seneschal_pays(events);
         }
     }
 
-    /// The seneschal's gold: every gang of the living on the level that
-    /// is not the looter's friend is at war with them from now on.
+    /// The way into the looter's room that lies furthest from the
+    /// marshal: where it sends the ones that go round. None when the room
+    /// has one way in.
+    fn way_behind(&self, i: usize, player: GridPos) -> Option<GridPos> {
+        let from = self.actor(self.hands[i].actor).pos;
+        let mut doors = self.doorways(player);
+        if doors.len() < 2 {
+            return None;
+        }
+        let far = |d: &GridPos| (d.x - from.x).pow(2) + (d.y - from.y).pow(2);
+        doors.sort_by_key(|d| (std::cmp::Reverse(far(d)), d.y, d.x));
+        doors.first().copied().filter(|d| *d != player)
+    }
+
+    /// The seneschal's gold, while it knows the looter is in its halls:
+    /// every gang of the living on the level that is not the looter's
+    /// friend is at war with them from now on, those who come down later
+    /// as well. The cult cells take its coin too, unless the looter is
+    /// kin to the sorceress, and the cult thinks the less of them for it.
     fn seneschal_pays(&mut self, events: &mut Vec<Event>) {
-        use crate::faction::Standing;
+        use crate::faction::{Band, Standing};
         let level = self.player().pos.level;
+        let kin = self.kin_to_her();
         let mut paid = 0;
+        let mut cult = false;
         for g in 0..self.gangs.len() {
             let here = self.gangs[g]
                 .members
                 .iter()
                 .any(|m| self.actor(*m).alive && self.actor(*m).pos.level == level);
-            if here && !matches!(self.gangs[g].standing, Standing::Friends | Standing::Foes) {
-                self.gangs[g].standing = Standing::Foes;
-                paid += 1;
+            let band = self.gangs[g].band;
+            if !here
+                || (band == Band::Cult && kin)
+                || matches!(
+                    self.gangs[g].standing,
+                    Standing::Friends | Standing::Foes | Standing::Routed
+                )
+            {
+                continue;
             }
+            self.gangs[g].standing = Standing::Foes;
+            paid += 1;
+            cult |= band == Band::Cult;
+        }
+        if cult {
+            let standing = self.cult_standing() - 1;
+            self.set_cult_standing(standing);
         }
         if paid > 0 {
             events.push(Event::Message(
@@ -560,6 +621,7 @@ impl World {
             );
         }
         events.push(Event::Message(line));
+        self.spread_stops(self.hands[i].kind, events);
         let p = self.player_mut();
         let lifted = DREAD_LIFTED.min(p.dread.max(0));
         p.dread -= lifted;
@@ -825,6 +887,7 @@ mod tests {
             profile: "maze_field".to_string(),
             ring: "far".to_string(),
             tombs_taken: vec!["tithe_gate".to_string()],
+            hand: None,
         };
         let mut w = crate::field::roll(seed, &params);
         w.no_wandering = true;
@@ -1029,6 +1092,83 @@ mod tests {
             assert_eq!(w.hand_turn(holder, &mut events), Some(cost::WAIT));
             assert_eq!(w.actor(holder).pos, post);
         }
+    }
+
+    #[test]
+    fn the_marshal_sends_half_its_dead_round_to_the_way_behind() {
+        let (mut w, at, back) = (7..60)
+            .map(far)
+            .filter(|w| {
+                w.hands()
+                    .first()
+                    .is_some_and(|h| h.kind == HandKind::Marshal)
+            })
+            .find_map(|w| {
+                let at = w.hand_threshold()?;
+                let back = w.way_behind(0, at)?;
+                Some((w, at, back))
+            })
+            .expect("a marshal's hall with two ways in");
+        let h = w.hands()[0].clone();
+        stand(&mut w, at);
+        // One of its dead far off in its districts, out of the reach of
+        // what the others see.
+        let far_off = w
+            .actors()
+            .filter(|(id, a)| {
+                *id != h.actor
+                    && a.alive
+                    && a.pos.level == MAZE
+                    && a.pos.distance(at) > COMMAND_REACH
+                    && World::is_dead_thing(a.kind)
+                    && w.commanded_by(a.pos) == Some(0)
+                    && a.mind.state == State::Idle
+            })
+            .map(|(id, _)| id)
+            .next();
+        let mut events = Vec::new();
+        w.start_hunting(h.actor, false, &mut events);
+        w.hand_settle(&mut events);
+        let to = |w: &World, p: GridPos| {
+            w.actors()
+                .filter(|(id, a)| *id != h.actor && a.alive && a.mind.last_known == Some(p))
+                .count()
+        };
+        assert!(to(&w, back) > 0, "some go round");
+        assert!(to(&w, at) > 0, "some come straight on");
+        assert!(messages(&events).contains("two ways at once"));
+        if let Some(id) = far_off {
+            assert_eq!(
+                w.actor(id).mind.state,
+                State::Investigating,
+                "its word reaches them all"
+            );
+        }
+    }
+
+    #[test]
+    fn the_seneschal_buys_the_cult_cells_too_unless_the_looter_is_her_kin() {
+        let run = |kin: bool| {
+            let mut w = with(HandKind::Seneschal);
+            if kin {
+                w.region = Some(crate::region::Region::new(7));
+                w.story.strength = crate::story::rules().kin_after;
+            }
+            let h = w.hands()[0].clone();
+            let at = w.hand_threshold().expect("a place in its sight");
+            stand(&mut w, at);
+            let spot = crate::field::free_beside(&w, at).unwrap();
+            let g = w.spawn_cult(spot, 2).expect("a cell");
+            let before = w.cult_standing();
+            let mut events = Vec::new();
+            w.start_hunting(h.actor, false, &mut events);
+            w.hand_settle(&mut events);
+            (w.gangs[g].standing, w.cult_standing() - before)
+        };
+        assert_eq!(run(false), (crate::faction::Standing::Foes, -1));
+        let (standing, fell) = run(true);
+        assert_ne!(standing, crate::faction::Standing::Foes);
+        assert_eq!(fell, 0);
     }
 
     #[test]

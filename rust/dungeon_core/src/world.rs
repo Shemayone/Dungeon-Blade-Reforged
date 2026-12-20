@@ -304,6 +304,9 @@ pub struct World {
     /// The creature journal: a page for each kind seen. It belongs to the
     /// world and outlives the looter.
     pub(crate) pages: Vec<crate::pages::Page>,
+    /// How far the spread has come in this field (13d). It stays with
+    /// the field.
+    pub(crate) spread: crate::spread::Spread,
     /// The barrow lords of the field, each with its name and its bane.
     pub(crate) lords: Vec<crate::lord::Lord>,
     /// The chambers that are drawn whole from one picture.
@@ -453,6 +456,7 @@ impl World {
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
             pages: Vec::new(),
+            spread: crate::spread::Spread::default(),
             lords: Vec::new(),
             pictures: Vec::new(),
             background: None,

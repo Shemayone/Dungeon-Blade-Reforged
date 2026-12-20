@@ -90,4 +90,12 @@
 
     // Turns spent copying the name cut over the marked door.
     copy_turns: 20,
+
+    // The spread: from the day the second act begins, every so many days
+    // one quiet district of each maze field wakes, while that field's hand
+    // of the lich stands. Its closed tombs turn restless and this many of
+    // its dead get up at once. A field nobody is in catches up on the days
+    // it missed when the looter comes back, the same way.
+    spread_days: 5,
+    spread_risen: 2,
 )

@@ -897,6 +897,7 @@ mod tests {
             profile: "maze_field".to_string(),
             ring: "far".to_string(),
             tombs_taken: Vec::new(),
+            hand: None,
         };
         let (mut props, mut heaps) = (0, 0);
         for seed in [7, 8, 9, 10] {
