@@ -1766,6 +1766,15 @@ impl Game {
         GString::from(self.world.provisions_line().as_str())
     }
 
+    /// Lays a tithe in the bowl of the tithe gate from what the looter
+    /// carries, standing by it: for the test scripts.
+    #[func]
+    fn lay_tithe(&mut self) -> bool {
+        let laid = self.world.lay_tithe();
+        self.refresh_ui();
+        laid
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {
