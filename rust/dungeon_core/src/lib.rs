@@ -31,6 +31,7 @@ pub mod faction;
 pub mod field;
 pub mod fight;
 pub mod fov;
+pub mod gathering;
 pub mod gen;
 pub mod geom;
 pub mod guardian;

@@ -783,6 +783,7 @@ impl World {
             (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
             (InteractionTarget::Actor(a), Interaction::Question) => self.question(a, events),
             (InteractionTarget::Actor(_), Interaction::Carry) => self.carry_princess(events),
+            (InteractionTarget::Actor(_), Interaction::Bargain(act)) => self.withstand(act, events),
             (InteractionTarget::Actor(_), Interaction::SetDown) => self.set_princess_down(events),
             (InteractionTarget::Actor(a), Interaction::SpeakName) => self.speak_name(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),

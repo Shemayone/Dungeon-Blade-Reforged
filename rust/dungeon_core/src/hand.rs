@@ -61,6 +61,20 @@ pub enum HandKind {
 impl HandKind {
     pub const ALL: [HandKind; 3] = [Self::Marshal, Self::Hierophant, Self::Seneschal];
 
+    /// Its dead, each with whether it is mailed.
+    pub fn retinue(self) -> Vec<(ActorKind, bool)> {
+        match self {
+            HandKind::Marshal => vec![(ActorKind::BoneWalker, true); MARSHAL_GUARD],
+            HandKind::Hierophant => vec![(ActorKind::BoneWalker, false); 3],
+            HandKind::Seneschal => vec![
+                (ActorKind::Shambler, false),
+                (ActorKind::Shambler, false),
+                (ActorKind::BoneWalker, true),
+                (ActorKind::BoneWalker, true),
+            ],
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Marshal => "the marshal",
@@ -234,16 +248,7 @@ impl World {
         };
 
         // Its retinue, nearest the seat first.
-        let retinue: Vec<(ActorKind, bool)> = match kind {
-            HandKind::Marshal => vec![(ActorKind::BoneWalker, true); MARSHAL_GUARD],
-            HandKind::Hierophant => vec![(ActorKind::BoneWalker, false); 3],
-            HandKind::Seneschal => vec![
-                (ActorKind::Shambler, false),
-                (ActorKind::Shambler, false),
-                (ActorKind::BoneWalker, true),
-                (ActorKind::BoneWalker, true),
-            ],
-        };
+        let retinue = kind.retinue();
         let mut guard = Vec::new();
         let mut posts = floor.into_iter().skip(1);
         for (what, mailed) in retinue {

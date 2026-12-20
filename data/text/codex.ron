@@ -384,6 +384,16 @@
                         "Work stops for a wound that bleeds: dress it and take the work up again.",
                     ],
                 ),
+                (
+                    heading: "Who comes to the end",
+                    list: [
+                        "Ten turns after the Wyrm wakes, every [[hand_of_the_lich|hand of the lich]] still standing in the country comes down behind the looter, each with half its dead.",
+                        "If her strength is 5 or more, [sorceress] comes herself with two blood-bound, walks to the Wyrm and opens her wrist over it. Twelve turns later it is bound to her and she has taken its place, unless she is stopped: spoken against once with [[empathy|Empathy]] at Severe within 3 tiles, or killed, which drops her blood-bound with her.",
+                        "With her letters whole, the looter knows her rite as well as she does: they can break it outright, or, once she has begun, put their own blood in the line and take the Wyrm for themselves.",
+                        "The blood rite said in the hall calls her down to the bargain, whatever her strength.",
+                        "If the keepers trust the looter fully, two of them come into the hall with the looter and hold its mouth against what follows.",
+                    ],
+                ),
             ],
             see_also: ["lore_threads", "hand_of_the_lich", "lich_dragon"],
         ),

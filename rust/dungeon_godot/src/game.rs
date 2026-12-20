@@ -1211,6 +1211,31 @@ impl Game {
         GString::from(self.world.steal_line().as_str())
     }
 
+    /// Who came to the end; "strength N", "trust N", "letters",
+    /// "region", "gather", "keepers", "mouth", "come", "her", "begin" or
+    /// "bargain" first, for the test scripts (see `World::qa_gathering`).
+    #[func]
+    fn gathering_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_gathering(&what) else {
+                return GString::from(format!("could not {what}").as_str());
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.gathering_line().as_str())
+    }
+
     /// The next game is one maze field with no region round it, as the
     /// test scripts written before the region knew it.
     #[func]

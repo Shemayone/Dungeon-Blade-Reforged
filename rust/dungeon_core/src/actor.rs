@@ -57,6 +57,11 @@ pub enum ActorKind {
     /// no row among the creatures: nothing hunts her and she strikes at
     /// nothing.
     Princess,
+    /// The sorceress herself, come to the last tomb for the Wyrm
+    /// (`gathering.rs`). Her numbers are in `data/depths.ron`.
+    BloodSorceress,
+    /// One of the keepers, come into the deep to hold the hall's mouth.
+    Sealkeeper,
 }
 
 impl ActorKind {
@@ -120,8 +125,11 @@ impl ActorKind {
     }
 
     pub fn name(self) -> &'static str {
-        if self == Self::Princess {
-            return &crate::depths::words().princess.name;
+        match self {
+            Self::Princess => return &crate::depths::words().princess.name,
+            Self::BloodSorceress => return &crate::depths::words().end.sorceress.name,
+            Self::Sealkeeper => return &crate::depths::words().end.keeper.name,
+            _ => {}
         }
         match (crate::data::data().creature(self), self.trade()) {
             (Some(c), _) => &c.name,
@@ -131,8 +139,11 @@ impl ActorKind {
     }
 
     pub fn description(self) -> &'static str {
-        if self == Self::Princess {
-            return &crate::depths::words().princess.examine;
+        match self {
+            Self::Princess => return &crate::depths::words().princess.examine,
+            Self::BloodSorceress => return &crate::depths::words().end.sorceress.examine,
+            Self::Sealkeeper => return &crate::depths::words().end.keeper.examine,
+            _ => {}
         }
         match (crate::data::data().creature(self), self.trade()) {
             (Some(c), _) => &c.description,

@@ -92,4 +92,25 @@
         // At the next dawn it goes back down.
         rises_after: 6,
     ),
+    // Who comes to the end (the handout's numbers where it gives them).
+    end: (
+        // Turns after the Wyrm wakes that the others come down behind the
+        // looter: every hand still standing with half its dead, and she
+        // herself at this strength or more.
+        gather_after: 10,
+        her_strength: 5,
+        // At this trust two keepers come into the hall with the looter
+        // and hold its mouth.
+        keepers_trust: 6,
+        keepers: 2,
+        // Her blood-bound.
+        escort: 2,
+        // She binds the Wyrm standing this near it, bleeding this long.
+        bargain_reach: 2,
+        bargain_turns: 12,
+        // How near her the looter must stand to speak or work against her.
+        speak_reach: 3,
+        sorceress: (tier: 5, attack: 11, defence: 14, damage: 9, armour: 1, threshold: 12, hits: 10, pace_x100: 100, initiative: 10, might: 8, sight: 12, sight_of_light: 30, family: Living, dread: Some(4)),
+        keeper: (tier: 4, attack: 11, defence: 14, damage: 9, armour: 3, threshold: 12, hits: 10, pace_x100: 100, initiative: 9, might: 10, sight: 8, sight_of_light: 20, family: Living, dread: Some(0)),
+    ),
 )

@@ -92,7 +92,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -157,6 +157,10 @@ func _ready() -> void:
 	if scenario == "steal":
 		game.use_deep_field()
 		await _run_steal()
+		return
+	if scenario == "end":
+		game.use_deep_field()
+		await _run_end()
 		return
 	if scenario == "hired":
 		await _run_hired()
@@ -1151,6 +1155,62 @@ func _run_steal() -> void:
 	if not game.is_alive():
 		return _fail("the looter got her home alive")
 	await _shot("416_home_with_her")
+	get_tree().quit(0)
+
+
+# Who comes to the end: two keepers hold the hall's mouth, the hands of
+# the lich come down after the looter, and the sorceress comes for the
+# Wyrm and has her binding taken from her.
+func _run_end() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	game.depths_line("open")
+	game.depths_line("stair")
+	_alone_deep()
+	if game.depths_line("down").begins_with("could not"):
+		return _fail("the stair down to the deep is taken")
+	_alone_deep()
+	game.gathering_line("region")
+	game.gathering_line("trust 6")
+	game.gathering_line("letters")
+	game.wyrm_line("hall 12")
+	var line: String = game.gathering_line("mouth")
+	print("keepers: ", line)
+	if not line.contains("keepers 2 of 2"):
+		return _fail("two keepers hold the mouth of the hall: " + line)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	await _shot("417_the_keepers_hold_the_mouth")
+	line = game.gathering_line("gather")
+	print("gathered: ", line)
+	if not line.contains("hands 3 of 3"):
+		return _fail("the three hands still standing come: " + line)
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	await _shot("418_the_hands_come")
+	_alone_deep()
+	line = game.gathering_line("come")
+	if not line.contains("her come escort 2"):
+		return _fail("she comes with two blood-bound: " + line)
+	game.gathering_line("her")
+	game.gathering_line("begin")
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _shot("419_her_binding_begins")
+	if not game.do_in_reach("Take the binding"):
+		return _fail("with her letters whole the binding can be taken")
+	line = game.gathering_line("")
+	print("taken: ", line)
+	if not line.ends_with("end held"):
+		return _fail("the Wyrm is held by the looter's blood: " + line)
+	if not game.is_alive():
+		return _fail("the looter lived to take it")
+	game.dread_line(0)
+	await _shot("420_the_wyrm_is_yours")
 	get_tree().quit(0)
 
 

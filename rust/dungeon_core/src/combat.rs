@@ -175,6 +175,7 @@ impl ActorKind {
             .creature(self)
             .map(|c| c.stats)
             .or_else(|| self.trade().map(|t| t.def().stats))
+            .or_else(|| crate::gathering::stats_of(self))
     }
 }
 

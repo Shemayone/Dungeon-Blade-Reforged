@@ -116,6 +116,8 @@ pub enum Interaction {
     Carry,
     /// Set her down again.
     SetDown,
+    /// Meet the sorceress's bargain at the end.
+    Bargain(crate::gathering::BargainAct),
 }
 
 impl Interaction {
@@ -164,6 +166,7 @@ impl Interaction {
             Self::SpeakName => "Speak the true name of",
             Self::Carry => "Carry",
             Self::SetDown => "Set her down",
+            Self::Bargain(act) => act.label(),
         }
     }
 }
@@ -1368,6 +1371,9 @@ impl World {
             }
             if near && self.actor(a).kind == ActorKind::Princess && self.princess_free() {
                 out.push((target, Interaction::Carry));
+            }
+            for act in self.bargain_acts(a) {
+                out.push((target, Interaction::Bargain(act)));
             }
             if self.actor(a).kind.stats().is_some() {
                 let bow = self.wielded().1.ranged;

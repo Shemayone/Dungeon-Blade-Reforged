@@ -815,7 +815,7 @@ impl World {
         match rite {
             RiteId::CorpseLight | RiteId::RedSight => Ok(Target::Nothing),
             RiteId::BloodRite => {
-                if self.under_the_deepest_field() {
+                if self.under_the_deepest_field() || self.may_call_her() {
                     Ok(Target::Nothing)
                 } else {
                     Err("The blood rite is said only under the deepest field of all.".into())
@@ -1485,6 +1485,7 @@ impl World {
                     format!("The {name} stops, and turns its head toward you as a dog does. It will follow you until tomorrow."),
                 );
             }
+            (RiteId::BloodRite, _) if self.may_call_her() => self.call_her(events),
             (RiteId::BloodRite, _) => {
                 self.story.blood_rite = true;
                 say(
