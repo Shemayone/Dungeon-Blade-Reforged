@@ -56,6 +56,7 @@ pub mod sim;
 pub mod spirit;
 pub mod stamp;
 pub mod task;
+pub mod testament;
 pub mod text;
 pub mod tile;
 pub mod trap;

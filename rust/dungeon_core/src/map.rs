@@ -65,6 +65,13 @@ impl Level {
         self.seen[index] = true;
     }
 
+    /// Marks a cell as known without its having been seen.
+    pub(crate) fn remember_at(&mut self, x: i32, y: i32) {
+        if let Some(i) = self.index(x, y) {
+            self.seen[i] = true;
+        }
+    }
+
     pub fn is_remembered(&self, x: i32, y: i32) -> bool {
         self.index(x, y).is_some_and(|i| self.seen[i])
     }

@@ -1814,6 +1814,7 @@ impl World {
                 });
             }
         }
+        rows.extend(self.testament_rows());
         if self.carried_count(ItemKind::GhostSalt) > 0 {
             let here = self.player().pos;
             rows.push(MakeRow {

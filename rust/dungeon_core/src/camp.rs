@@ -254,6 +254,8 @@ pub enum Deal {
     Revel(Revel, u32),
     Raise(Rating),
     Rumour(RumourTier),
+    /// Have the witch lift a curse.
+    LiftCurse,
     /// Have the witch take the dread off.
     Cleanse,
     /// Take on a hand at the hiring post, for the day.
@@ -277,7 +279,7 @@ impl Deal {
             Self::Heal => Trader::Bonesetter,
             Self::Lodge(_) | Self::Meal | Self::Revel(..) | Self::Raise(_) => Trader::Keeper,
             Self::Rumour(_) => Trader::Diggers,
-            Self::Cleanse => Trader::Witch,
+            Self::Cleanse | Self::LiftCurse => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
         }
     }
@@ -1073,6 +1075,7 @@ impl World {
             self.camp.haggled.clear();
             self.camp.sold.clear();
             self.kept.0.clear();
+            self.lore_home();
             self.camp.raised_skill = false;
             self.camp.raised_attribute = false;
             if self.camp.debt > 0 {
@@ -1326,6 +1329,13 @@ impl World {
                 .witch_buys
                 .contains(&item.kind)
                 .then(|| (whole(value), "full value".to_string())),
+            // The veiled buyer wants what has not been read by anyone.
+            Trader::Patron => (item.kind == ItemKind::Testament && !item.read).then(|| {
+                (
+                    whole(value),
+                    "full value for a seal nobody has broken".to_string(),
+                )
+            }),
             _ => None,
         }
     }
@@ -1729,6 +1739,21 @@ impl World {
             Trader::Hiring => out.extend(self.hire_offers()),
             Trader::Outfitter | Trader::Patron => {}
         }
+        if trader == Trader::Witch && !self.lore().cursed.is_empty() {
+            let price = crate::testament::rules().lift_curse * 10;
+            let skill = self.lore().cursed[0];
+            out.push(Offer {
+                label: "Lift a curse".into(),
+                price: Some(price),
+                deal: Deal::LiftCurse,
+                live: price <= funds,
+                note: if price > funds {
+                    afford(price)
+                } else {
+                    format!("Your {} comes back to what it was.", skill.name())
+                },
+            });
+        }
         out
     }
 
@@ -2118,6 +2143,13 @@ impl World {
                 );
                 self.lay_whisperer(events);
                 events.push(Event::Paid);
+            }
+            Deal::LiftCurse => {
+                let price = crate::testament::rules().lift_curse * 10;
+                if self.lift_curse(events) {
+                    self.pay(price, events);
+                    events.push(Event::Paid);
+                }
             }
             Deal::Hire(trade) => {
                 if !self.hire_hand(trade, events) {

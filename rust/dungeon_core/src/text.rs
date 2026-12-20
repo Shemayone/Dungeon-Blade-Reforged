@@ -22,6 +22,8 @@ struct Names {
     living_bynames: Vec<String>,
     #[serde(default)]
     gang_names: Vec<String>,
+    #[serde(default)]
+    wyrm_name_parts: Vec<String>,
 }
 
 /// A gang's first words, by its mood.
@@ -347,6 +349,78 @@ struct Rumours {
     facts: Vec<Fact>,
 }
 
+/// What a piece of lore is found written on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Medium {
+    Letter,
+    Graffito,
+    Inscription,
+    Scroll,
+    Journal,
+    Tablet,
+    Fresco,
+}
+
+impl Medium {
+    /// Cut or painted on a wall or a standing stone, and so read where
+    /// it stands; the rest is carried, and comes out of a testament.
+    pub fn is_stone(self) -> bool {
+        matches!(self, Self::Inscription | Self::Tablet | Self::Fresco)
+    }
+}
+
+/// One piece of the story.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fragment {
+    pub id: String,
+    /// The act of the story from which it may turn up.
+    pub act: u8,
+    pub medium: Medium,
+    pub title: String,
+    pub text: String,
+    /// The piece of the Wyrm's true name it carries, if it carries one.
+    #[serde(default)]
+    pub name_part: Option<u8>,
+}
+
+/// What a testament says, by the band of its table.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestamentText {
+    pub omen_good: Vec<String>,
+    pub omen_bad: Vec<String>,
+    pub curse: Vec<String>,
+    pub affliction: Vec<String>,
+    pub stir: Vec<String>,
+    pub dust: Vec<String>,
+    pub fragment: Vec<String>,
+    pub map: Vec<String>,
+    pub boss_secret: Vec<String>,
+    pub blessing: Vec<String>,
+    pub skill_point: Vec<String>,
+}
+
+/// One way the story ends.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ending {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+}
+
+/// `data/text/lore.ron`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoreText {
+    pub fragments: Vec<Fragment>,
+    pub inscriptions: Vec<String>,
+    pub name_clues: Vec<String>,
+    pub testaments: TestamentText,
+    pub endings: Vec<Ending>,
+}
+
 /// All the text the rules use.
 #[derive(Debug, Clone)]
 pub struct Text {
@@ -373,6 +447,9 @@ pub struct Text {
     pub cult: Parley,
     pub bands: Bands,
     pub hired: HiredText,
+    pub lore: LoreText,
+    /// The pieces of the Wyrm's true name, in order.
+    pub wyrm_name_parts: Vec<String>,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -614,6 +691,49 @@ fn load() -> Result<Text, String> {
     if mound_rumours.is_empty() {
         return Err("data/text/rumours.ron: no rumour about the state of a mound".into());
     }
+    let mut lore: LoreText = ron::from_str(include_str!("../../../data/text/lore.ron"))
+        .map_err(|e| spot("lore.ron", e))?;
+    for f in &mut lore.fragments {
+        fix(&mut f.title);
+        fix(&mut f.text);
+    }
+    {
+        let t = &mut lore.testaments;
+        for lines in [
+            &mut t.omen_good,
+            &mut t.omen_bad,
+            &mut t.curse,
+            &mut t.affliction,
+            &mut t.stir,
+            &mut t.dust,
+            &mut t.fragment,
+            &mut t.map,
+            &mut t.boss_secret,
+            &mut t.blessing,
+            &mut t.skill_point,
+        ] {
+            if lines.is_empty() {
+                return Err("data/text/lore.ron: a band of the testaments has no line".into());
+            }
+            lines.iter_mut().for_each(fix);
+        }
+    }
+    lore.inscriptions.iter_mut().for_each(fix);
+    lore.name_clues.iter_mut().for_each(fix);
+    for e in &mut lore.endings {
+        fix(&mut e.title);
+        fix(&mut e.text);
+    }
+    for f in &lore.fragments {
+        if f.name_part
+            .is_some_and(|n| n as usize >= names.wyrm_name_parts.len())
+        {
+            return Err(format!(
+                "data/text/lore.ron: {} carries a piece of the name that names.ron has not got",
+                f.id
+            ));
+        }
+    }
     Ok(Text {
         terms,
         camp,
@@ -631,6 +751,8 @@ fn load() -> Result<Text, String> {
         cult,
         bands,
         hired,
+        lore,
+        wyrm_name_parts: names.wyrm_name_parts,
     })
 }
 

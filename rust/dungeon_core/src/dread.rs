@@ -107,7 +107,7 @@ impl World {
 
     /// Adds dread from one source, by the rules of the place, and says so.
     pub(crate) fn add_dread(&mut self, base: i32, events: &mut Vec<Event>) {
-        let rise = self.dread_rise(base);
+        let rise = self.dread_rise(base) - self.blessing_eases();
         if rise <= 0 {
             return;
         }

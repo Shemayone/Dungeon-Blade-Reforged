@@ -62,6 +62,8 @@ pub struct Game {
     ordering: bool,
     /// The list on screen is the rites the looter knows.
     riting: bool,
+    /// The journal is up on the list screen.
+    journaling: bool,
     /// The list is what can be gathered, used and made.
     crafting: bool,
     /// The ground as it was last drawn, by level and place in the grid
@@ -137,7 +139,8 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
-O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make.   C: character sheet.
+O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
+U: the journal.   C: character sheet.
 
 THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
@@ -178,6 +181,7 @@ impl INode2D for Game {
             chalking: None,
             ordering: false,
             riting: false,
+            journaling: false,
             crafting: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
@@ -1098,6 +1102,29 @@ impl Game {
         }
         self.close_camp();
         found
+    }
+
+    /// What the looter has read and what it did to them. For the test
+    /// scripts.
+    #[func]
+    fn lore_line(&self) -> GString {
+        GString::from(self.world.lore_line().as_str())
+    }
+
+    /// Puts a sealed testament of a given roll (1 to 20) in the pack.
+    /// For the test scripts.
+    #[func]
+    fn hand_testament(&mut self, roll: i32) -> bool {
+        let got = self.world.hand_testament(roll).is_some();
+        self.refresh_ui();
+        got
+    }
+
+    /// Opens the journal, as U would. For the test scripts.
+    #[func]
+    fn show_journal(&mut self) -> bool {
+        self.open_journal();
+        self.journaling
     }
 
     /// What the looter carries of ingredients and brews, the batch in
@@ -2170,6 +2197,8 @@ impl Game {
                 | Action::Gather(_)
                 | Action::Make(_)
                 | Action::UseItem(_)
+                | Action::Judge(_)
+                | Action::ReadTestament(_)
                 | Action::LaySalt)
         ) {
             self.close_camp();
@@ -2973,6 +3002,12 @@ impl Game {
         if self.running {
             fight += "   RUNNING";
         }
+        if self.world.blinded() {
+            fight += "   BLINDED";
+        }
+        if !self.world.lore().cursed.is_empty() {
+            fight += "   CURSED";
+        }
         if self.world.in_pit() {
             fight += "   IN A PIT (move to climb out)";
         }
@@ -3531,6 +3566,7 @@ impl Game {
             Key::O if !echo => self.open_orders(),
             Key::Z if !echo => self.open_rites(),
             Key::B if !echo => self.open_making(),
+            Key::U if !echo => self.open_journal(),
             Key::K if !echo => {
                 if self
                     .world
@@ -3801,6 +3837,10 @@ impl Game {
             self.refresh_rites();
             return;
         }
+        if self.journaling {
+            self.refresh_journal();
+            return;
+        }
         if self.crafting {
             self.refresh_making();
             return;
@@ -3884,6 +3924,58 @@ impl Game {
         if let Some(ui) = &mut self.camp {
             ui.bind_mut()
                 .show(None, "Rites".to_string(), means, String::new(), rows);
+        }
+    }
+
+    /// U: the pieces of the story the looter has read.
+    fn open_journal(&mut self) {
+        if self.world.journal().is_empty() {
+            self.log("Your journal is empty. What is cut in stone or sealed in clay down here would fill it.");
+            return;
+        }
+        if let Some(camp) = &mut self.camp {
+            camp.bind_mut().show(
+                None,
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+            );
+            camp.set_visible(true);
+        }
+        self.journaling = true;
+        self.refresh_journal();
+    }
+
+    fn refresh_journal(&mut self) {
+        let rows: Vec<camp_ui::Row> = self
+            .world
+            .journal()
+            .into_iter()
+            .map(|(title, words)| camp_ui::Row {
+                label: title,
+                price: String::new(),
+                note: words,
+                live: false,
+                pays: false,
+                act: Action::Wait,
+            })
+            .collect();
+        if rows.is_empty() || !self.playing {
+            self.close_camp();
+            return;
+        }
+        let means = format!(
+            "{} read. Of the Wyrm's true name you have: {}",
+            match rows.len() {
+                1 => "1 piece".to_string(),
+                n => format!("{n} pieces"),
+            },
+            self.world.wyrm_name()
+        );
+        if let Some(ui) = &mut self.camp {
+            ui.bind_mut()
+                .show(None, "Journal".to_string(), means, String::new(), rows);
         }
     }
 
@@ -4011,6 +4103,7 @@ impl Game {
     fn close_camp(&mut self) {
         self.ordering = false;
         self.riting = false;
+        self.journaling = false;
         self.crafting = false;
         if let Some(camp) = &mut self.camp {
             if camp.is_visible() {
