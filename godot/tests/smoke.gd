@@ -87,7 +87,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "save", "continue", "story", "threads"]:
+	if scenario not in ["region", "save", "continue", "story", "threads", "after"]:
 		game.use_lone_field()
 	if scenario == "settlement":
 		game.use_practice_field()
@@ -96,7 +96,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -169,6 +169,9 @@ func _ready() -> void:
 	if scenario == "endings":
 		game.use_deep_field()
 		await _run_endings()
+		return
+	if scenario == "after":
+		await _run_after()
 		return
 	if scenario == "hired":
 		await _run_hired()
@@ -1262,6 +1265,85 @@ func _run_endings() -> void:
 		return _fail("the looter lives on after the end")
 	await _shot("422_the_morning_after")
 	get_tree().quit(0)
+
+
+# The world after each ending, in a region game: the quiet moor's cheaper
+# camp and the keepers selling, the last of the line's town, two queens'
+# patrol letting the looter pass, the new serpent's dead getting up in a
+# field with no maze; and the old diggers selling the way past the far
+# ring, walked to.
+func _run_after() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	var before: String = game.after_line("")
+	print("before the end: ", before)
+	if not before.begins_with("after none ") or not before.contains(" word 1:"):
+		return _fail("no world after before the end: " + before)
+	game.after_line("learn")
+	game.after_line("keepers")
+	if not game.after_line("").contains(" word - "):
+		return _fail("twelve fields and no more before the end")
+	var line: String = game.after_line("quiet_moor")
+	print("the quiet moor: ", line)
+	if not line.contains(" keepers true ") or not line.contains(" word 12:400 "):
+		return _fail("the keepers stay and the way beyond is for sale: " + line)
+	if _number(line, "sword") >= _number(before, "sword") or _number(line, "wander") >= _number(before, "wander"):
+		return _fail("the quiet moor is cheaper and quieter: " + before + " / " + line)
+	game.deal_with("keepers", "nothing of the kind")
+	var rows: String = game.qa_rows()
+	print("the keepers sell: ", rows)
+	if not rows.contains("ghost salt") or not rows.contains("seal-stone"):
+		return _fail("the keepers sell from their tent: " + rows)
+	await _shot("430_the_keepers_stay_and_sell")
+	await _key(KEY_ESCAPE)
+	line = game.after_line("last_of_the_line")
+	print("the last of the line: ", line)
+	if not line.contains(" stage town ") or not line.contains(" keepers false "):
+		return _fail("the camp is a town and the keepers are gone: " + line)
+	game.story_line("camp")
+	await _shot("431_the_camp_is_a_town")
+	line = game.after_line("two_queens")
+	print("two queens: ", line)
+	if not line.contains(" surcharge 0 ") or not line.contains(" patrol 3 "):
+		return _fail("no surcharge, and her patrol walks the near field: " + line)
+	if game.after_line("meet").begins_with("could not"):
+		return _fail("one of her patrol to meet")
+	await _shot("432_her_patrol_lets_you_pass")
+	await _keys(KEY_KP_5, 4)
+	if not game.is_alive() or not game.after_line("").contains(" patrol 3 "):
+		return _fail("her patrol leaves the looter be: " + game.after_line(""))
+	await _shot("433_still_let_be")
+	line = game.after_line("new_serpent")
+	print("the new serpent: ", line)
+	var spread: String = game.spread_line("days 10")
+	print("ten days on: ", spread)
+	if not spread.contains("rounds 2") or not game.log_markup().contains("stopped sleeping"):
+		return _fail("the mounds of a field with no maze wake every five days: " + spread)
+	await _shot("434_the_dead_do_not_rest")
+	game.story_line("camp")
+	game.after_line("rich")
+	if not game.deal_with("diggers", "The way to another field"):
+		return _fail("the old diggers sell the way past the far ring")
+	line = game.after_line("")
+	print("bought: ", line)
+	if not line.contains(" fields 13") or not line.contains(" word 13:400 "):
+		return _fail("a thirteenth field, and another after it: " + line)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_M)
+	await _shot("435_lands_beyond_on_the_map")
+	await _key(KEY_ESCAPE)
+	line = game.story_line("walk 12")
+	print("walked: ", line, " / ", game.region_line(""))
+	if line.begins_with("could not") or not game.region_line("").begins_with("here 12 "):
+		return _fail("the way past the far ring is walked")
+	await _shot("436_a_field_beyond_the_far_ring")
+	get_tree().quit(0)
+
+
+# A number that follows a word in a test line.
+func _number(line: String, word: String) -> int:
+	var words: PackedStringArray = line.split(" ")
+	return int(words[words.find(word) + 1])
 
 
 # Banishes every kind of the dead and the living but the Wyrm from the

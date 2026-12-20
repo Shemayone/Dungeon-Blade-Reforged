@@ -26,6 +26,8 @@ struct Names {
     wyrm_name_parts: Vec<String>,
     #[serde(default)]
     field_names: Vec<String>,
+    #[serde(default)]
+    beyond_names: Vec<String>,
 }
 
 /// A gang's first words, by its mood.
@@ -487,6 +489,8 @@ pub struct Text {
     pub wyrm_name_parts: Vec<String>,
     /// The fields of the region, nearest first.
     pub field_names: Vec<String>,
+    /// Names for the fields beyond the far ring, given in order.
+    pub beyond_names: Vec<String>,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -813,6 +817,7 @@ fn load() -> Result<Text, String> {
         lore,
         wyrm_name_parts: names.wyrm_name_parts,
         field_names: names.field_names,
+        beyond_names: names.beyond_names,
     })
 }
 

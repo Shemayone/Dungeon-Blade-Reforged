@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 43;
+pub const VERSION: u32 = 44;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -77,10 +77,11 @@ const MIGRATIONS: &[Migration] = &[
     before_the_princess,
     before_the_gathering,
     before_the_ending,
+    before_the_lands_beyond,
     before_the_grubstake,
 ];
 
-// Version 42 left the bones format intact. Only world payloads have
+// Version 43 left the bones format intact. Only world payloads have
 // a trailing Settlement record and require the new camp geometry.
 fn before_the_grubstake(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
@@ -342,6 +343,12 @@ fn before_the_ending(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the story could end, and cannot be continued".to_string())
 }
 
+/// Version 42 had no world after the ending and no fields beyond the far
+/// ring. Its worlds are not brought forward.
+fn before_the_lands_beyond(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the world went on after the end, and cannot be continued".to_string())
+}
+
 /// Version 40 had no one come to the end: no hands of the lich from the
 /// other fields, no sorceress, no keepers. Its worlds are not brought
 /// forward.
@@ -534,9 +541,9 @@ fn unpack(bytes: &[u8]) -> Result<(Header, Vec<u8>), SaveError> {
 
 fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
     let (header, mut raw) = unpack(bytes)?;
-    if header.version == 42 {
+    if header.version == 43 {
         // Postcard serializes structs in declaration order. The rest
-        // of the version 42 World is byte-for-byte unchanged.
+        // of the version 43 World is byte-for-byte unchanged.
         raw.extend(
             postcard::to_allocvec(&crate::settlement::Settlement::default())
                 .map_err(|e| SaveError::Corrupt(e.to_string()))?,
@@ -544,7 +551,7 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
     }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
-    if header.version == 42 {
+    if header.version == 43 {
         world.expand_camp().map_err(SaveError::Corrupt)?
     }
     Ok(world)
@@ -702,7 +709,7 @@ pub fn save_replay(dir: &Path, replay: &Replay) -> Result<(), SaveError> {
 
 pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
     let bytes = fs::read(dir.join(REPLAY_FILE))?;
-    if split(&bytes)?.0.version == 42 {
+    if split(&bytes)?.0.version == 43 {
         return Err(SaveError::Corrupt(
             "this replay walks the old camp layout".into(),
         ));
@@ -769,10 +776,10 @@ mod tests {
         old.spawn_item(ItemKind::Torc, ItemLocation::Ground(bed))
             .unwrap();
 
-        // Version 42 ended at camp_bed. Recreate that payload without
+        // Version 43 ended at camp_bed. Recreate that payload without
         // storing a compressed save in the source tree.
         let mut header = Header::of(&old);
-        header.version = 42;
+        header.version = 43;
         let raw = postcard::to_allocvec(&old).unwrap();
         let tail = postcard::to_allocvec(&old.settlement).unwrap();
         let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();

@@ -17,6 +17,10 @@ The region around the camp is divided into rings. The ring a field lies in decid
 | `near` | 1 to 2 | as the mound size gives |
 | `middle` | 1 to 4 | as the mound size gives |
 | `far` | 2 to 5 | one higher |
+| `beyond` | 3 to 5 | one higher |
+| `beyond_dark` | 4 to 5 | two higher |
+
+The last two rings hold no field when the region is made. After the ending the old diggers sell the way to one new field at a time beyond the far ring; after the new serpent's ending those fields lie in `beyond_dark`. Both set `themes_repeat`: too few themes reach tiers 3 to 5 to fill twelve districts once each, so a maze there deals a theme again past its `max_per_field`, as the generator does whenever a tier's themes run out, and the checker counts them that way.
 
 ## Field kinds
 

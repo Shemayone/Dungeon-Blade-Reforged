@@ -252,8 +252,10 @@ impl World {
             .and_then(|l| self.levels[l].cell(p.x, p.y))
             .is_some_and(|cell| {
                 cell.structures.iter().any(|id| {
-                    self.structure(*id).kind
-                        == crate::StructureKind::Building(crate::camp::Building::GreyTent)
+                    let structure = self.structure(*id);
+                    !structure.gone
+                        && structure.kind
+                            == crate::StructureKind::Building(crate::camp::Building::GreyTent)
                 })
             })
     }
@@ -343,8 +345,13 @@ impl World {
         use Site::*;
         let day = self.day();
         let d = &data().camp.works;
+        let inherited = if self.after_is(crate::after::After::LastOfTheLine) {
+            Stage::Town as u8
+        } else {
+            self.settlement.inherited
+        };
         let age = |start: Option<u32>, stage| {
-            if self.settlement.inherited >= stage {
+            if inherited >= stage {
                 u32::MAX
             } else {
                 start.map_or(0, |t| day.saturating_sub(t))
@@ -362,7 +369,7 @@ impl World {
             }
         };
         match s {
-            Inn if early >= d.roof && (day > d.frame || self.settlement.inherited > 0) => 3,
+            Inn if early >= d.roof && (day > d.frame || inherited > 0) => 3,
             Inn if day >= d.frame => 2,
             Inn if day >= d.floor => 1,
             Smith => build(early, d.forge, Stage::Palisade),

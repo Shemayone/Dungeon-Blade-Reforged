@@ -636,6 +636,18 @@ Milestone 13, fifth part, last piece: the doom clock and the endings.
 
 ![The quiet moor](docs/m13-ending.png)
 
+Milestone 13, sixth part, first half: the world after the end (`after.rs`).
+
+- The quiet moor: half as much wanders under the ground, prices at the camp fall a tenth, and the keepers stay, selling seal-stones and ghost salt.
+- The last of the line: the camp is a town, and twice the rival gangs dig.
+- Two queens: marks cost nothing extra at the camp, and her blood-bound walk the near fields and let the looter pass.
+- The new serpent: every five days the dead of some part of every field get up, maze district or mound crypt, hand or no hand.
+- After any ending the old diggers sell the way to new fields past the far ring, one at a time, for 400 silver; tier 3 to 5, or 4 to 5 after the new serpent.
+- Saves are version 43.
+
+![Her patrol lets the looter pass](docs/m13-her-patrol.png)
+![The lands beyond on the map of the country](docs/m13-lands-beyond.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

@@ -1002,17 +1002,24 @@ impl World {
         self.count_the_fallen();
         let first = self.rivals.is_empty();
         let live = self.rivals.iter().filter(|r| !r.lost).count() as u32;
+        // After the last of the line, twice the gangs come to the town.
+        let times = if self.after_is(crate::after::After::LastOfTheLine) {
+            crate::story::rules().after.gangs.max(1)
+        } else {
+            1
+        };
+        let gangs = (GANGS.0 * times, GANGS.1 * times);
         // Those who came to the camp this time dig from the next.
         let settled = if first { usize::MAX } else { self.rivals.len() };
         if first {
-            for _ in 0..self.play_rng.range(GANGS.0 as i32, GANGS.1 as i32) {
+            for _ in 0..self.play_rng.range(gangs.0 as i32, gangs.1 as i32) {
                 self.new_rival();
             }
         } else {
-            let wanted = if live < GANGS.0 {
-                GANGS.0 - live
+            let wanted = if live < gangs.0 {
+                gangs.0 - live
             } else {
-                u32::from(live < GANGS.1 && self.play_rng.percent(15))
+                u32::from(live < gangs.1 && self.play_rng.percent(15))
             };
             for _ in 0..wanted {
                 if let Some(r) = self.new_rival() {

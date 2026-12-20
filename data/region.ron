@@ -13,6 +13,10 @@
          fields: ["cairn_scatter", "barrow_field", "cairn_scatter", "barrow_field", "maze_field"]),
         (id: "far", trail: 10, word: 250,
          fields: ["barrow_field", "maze_field", "deep_field"]),
+        // Past the far ring. No field lies there when the region is made:
+        // after the ending the old diggers sell the way to one new field
+        // at a time, of a kind drawn by the profiles' weights.
+        (id: "beyond", trail: 14, word: 400, fields: []),
     ],
     // A field nobody is in goes on without them: one restock for every so
     // many days away, and never more than a few at once.

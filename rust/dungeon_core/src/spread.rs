@@ -64,9 +64,14 @@ impl World {
         if self.spread.rounds >= self.spread_due() {
             return;
         }
-        for name in self.advance_spread() {
+        for (name, mound) in self.advance_spread_told() {
+            let line = if mound {
+                &words().after.mound_woke
+            } else {
+                &words().spread.woke
+            };
             events.push(Event::Message(
-                words().spread.woke.replace("{district}", &name),
+                line.replace("{district}", &name).replace("{mound}", &name),
             ));
         }
     }
@@ -74,19 +79,86 @@ impl World {
     /// Brings the field up to the rounds due by today, and gives the
     /// names of the districts that woke.
     pub(crate) fn advance_spread(&mut self) -> Vec<String> {
+        self.advance_spread_told()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    }
+
+    /// Whether a round of the spread falls after the new serpent's
+    /// ending, when it goes on in every field, hand or none.
+    fn serpent_round(&self, round: u32) -> bool {
+        if !self.after_is(crate::after::After::NewSerpent) {
+            return false;
+        }
+        let (Some(from), Some(ended)) = (self.story.act_two_day, self.story.ended_day) else {
+            return false;
+        };
+        from + round * rules().spread_days.max(1) >= ended
+    }
+
+    /// The rounds due, and what woke: by name, and whether a mound's
+    /// crypt rather than a district of the maze.
+    fn advance_spread_told(&mut self) -> Vec<(String, bool)> {
         let due = self.spread_due();
         let mut woke = Vec::new();
         while self.spread.rounds < due {
             self.spread.rounds += 1;
+            let round = self.spread.rounds;
+            let serpent = self.serpent_round(round);
             let stands = self.hands.first().is_some_and(|h| h.stands());
-            if !stands || self.districts.is_empty() {
+            if !stands && !serpent {
                 continue;
             }
-            if let Some(d) = self.wake_district(self.spread.rounds) {
-                woke.push(self.districts[d as usize].name.clone());
+            if !self.districts.is_empty() {
+                if let Some(d) = self.wake_district(round) {
+                    woke.push((self.districts[d as usize].name.clone(), false));
+                }
+            } else if serpent {
+                if let Some(m) = self.wake_mound(round) {
+                    woke.push((self.mound_place(m), true));
+                }
             }
         }
         woke
+    }
+
+    /// One round of the new serpent's spread in a field with no maze: the
+    /// crypt of a mound whose dead still lie quiet wakes.
+    fn wake_mound(&mut self, round: u32) -> Option<usize> {
+        let mut rng =
+            Rng::new(self.spread_seed() ^ (round as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93));
+        let quiet = |w: &World, m: usize| -> Vec<StructureId> {
+            let zone = w.zone_at(w.mounds[m].0);
+            w.structures()
+                .filter(|(_, s)| {
+                    !s.gone
+                        && s.pos.level == crate::field::CRYPTS
+                        && s.state == OpenState::Closed
+                        && s.burial
+                            .is_some_and(|b| matches!(b.lying, None | Some(Lying::Quiet)))
+                        && zone != 0
+                        && w.zone_at(s.pos) == zone
+                })
+                .map(|(id, _)| id)
+                .collect()
+        };
+        let mounds: Vec<usize> = (0..self.mounds.len())
+            .filter(|m| !self.in_sealed_mound(self.mounds[*m].0))
+            .filter(|m| !quiet(self, *m).is_empty())
+            .collect();
+        if mounds.is_empty() {
+            return None;
+        }
+        let m = mounds[rng.range(0, mounds.len() as i32 - 1) as usize];
+        let tombs = quiet(self, m);
+        for id in &tombs {
+            if let Some(b) = self.structures[id.0 as usize].burial.as_mut() {
+                b.lying = Some(Lying::Restless);
+            }
+        }
+        self.raise_from(&tombs, &mut rng);
+        Some(m)
     }
 
     /// One round of the spread: a quiet district wakes.
@@ -138,6 +210,13 @@ impl World {
         }
 
         // And some of its dead get up at once, away from the looter.
+        self.raise_from(&tombs, &mut rng);
+        Some(d)
+    }
+
+    /// Some of the dead of the tombs that woke get up at once, away from
+    /// the looter.
+    fn raise_from(&mut self, tombs: &[StructureId], rng: &mut Rng) {
         let player = self.player().pos;
         let mut beside: Vec<GridPos> = tombs
             .iter()
@@ -158,7 +237,6 @@ impl World {
                 }
             }
         }
-        Some(d)
     }
 
     /// The district of the maze a tile lies in.
@@ -383,6 +461,73 @@ mod tests {
         );
         assert_eq!(w.spread.rounds, 5, "the rounds go by all the same");
         assert_eq!(w.spread.restless.len(), 1);
+    }
+
+    #[test]
+    fn after_the_new_serpent_it_spreads_with_the_hand_down() {
+        let mut w = far(3);
+        let hand = w.hands[0].actor;
+        let mut events = Vec::new();
+        w.hand_falls(hand, &mut events);
+        w.actors[hand.0 as usize].alive = false;
+        set_day(&mut w, 10);
+        assert!(w.advance_spread().is_empty(), "the hand is down");
+        // The ending comes on day 10: from then on the hand does not matter.
+        w.story.ending = Some("lost_aided".into());
+        w.story.ended_day = Some(10);
+        set_day(&mut w, 20);
+        assert_eq!(w.advance_spread().len(), 2, "rounds of days 15 and 20");
+        // Only the new serpent's ending does it.
+        let mut w = far(3);
+        let hand = w.hands[0].actor;
+        w.hand_falls(hand, &mut events);
+        w.actors[hand.0 as usize].alive = false;
+        w.story.ending = Some("lost_opposed".into());
+        w.story.ended_day = Some(0);
+        set_day(&mut w, 20);
+        assert!(w.advance_spread().is_empty());
+    }
+
+    #[test]
+    fn after_the_new_serpent_the_mound_crypts_wake_too() {
+        let params = FieldParams {
+            profile: "barrow_field".to_string(),
+            ring: "near".to_string(),
+            tombs_taken: Vec::new(),
+            hand: None,
+        };
+        let start = {
+            let mut w = crate::field::roll(6, &params);
+            w.no_wandering = true;
+            w.region = Some(Region::new(6));
+            w.story.act = 3;
+            w.story.act_two_day = Some(0);
+            w
+        };
+        // No maze and no hand: nothing, until the new serpent.
+        let mut w = start.clone();
+        set_day(&mut w, 10);
+        assert!(w.advance_spread().is_empty());
+        let mut w = start.clone();
+        w.story.ending = Some("lost_aided".into());
+        w.story.ended_day = Some(0);
+        let before = restless_tombs(&w).len();
+        let mut told = Vec::new();
+        for day in 0..=10 {
+            set_day(&mut w, day);
+            w.spread_settle(&mut told);
+        }
+        assert_eq!(told.len(), 2, "two rounds, a mound each");
+        let said = format!("{told:?}");
+        assert!(said.contains("stopped sleeping"), "{said}");
+        assert!(restless_tombs(&w).len() > before);
+        // Away, the same days give the same field.
+        let mut away = start.clone();
+        away.story.ending = Some("lost_aided".into());
+        away.story.ended_day = Some(0);
+        set_day(&mut away, 10);
+        assert_eq!(away.advance_spread().len(), 2);
+        assert_eq!(restless_tombs(&w), restless_tombs(&away));
     }
 
     #[test]

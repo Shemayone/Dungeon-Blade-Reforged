@@ -1327,9 +1327,32 @@ impl Game {
         GString::from(self.world.gathering_line().as_str())
     }
 
-    /// Who came to the end; "strength N", "trust N", "letters",
-    /// "region", "gather", "keepers", "mouth", "come", "her", "begin" or
-    /// "bargain" first, for the test scripts (see `World::qa_ending`).
+    /// The world after the ending, for the test scripts: an ending's key,
+    /// "learn" or "meet" first (see `World::qa_after`).
+    #[func]
+    fn after_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_after(&what) else {
+                return GString::from(format!("could not {what}").as_str());
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.after_line().as_str())
+    }
+
+    /// The doom clock and the ending, for the test scripts: "" reports;
+    /// otherwise as `World::qa_ending`, then " screen <bool>".
     #[func]
     fn ending_line(&mut self, what: GString) -> GString {
         let what = what.to_string();
@@ -4449,10 +4472,11 @@ impl Game {
             return;
         };
         let text = format!(
-            "{}\n\n{}\n\n{}\n\n{}\n{}\n\n{}",
+            "{}\n\n{}\n\n{}\n\n{}\n\n{}\n{}\n\n{}",
             sheet.title.to_uppercase(),
             sheet.text,
             sheet.closing,
+            sheet.after,
             sheet.numbers,
             sheet.fallen,
             sheet.go_on
@@ -5442,9 +5466,19 @@ impl Game {
         };
         RegionData {
             seed: region.seed,
+            // Only the rings that have a field: the lands beyond appear
+            // once the old diggers sell a way there.
             rings: rules
                 .rings
                 .iter()
+                .take(
+                    region
+                        .slots
+                        .iter()
+                        .map(|s| s.ring as usize + 1)
+                        .max()
+                        .unwrap_or(1),
+                )
                 .enumerate()
                 .map(|(r, _)| {
                     region

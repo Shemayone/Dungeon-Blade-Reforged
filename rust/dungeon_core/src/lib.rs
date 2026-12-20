@@ -11,6 +11,7 @@
 
 pub mod action;
 pub mod actor;
+pub mod after;
 pub mod ai;
 pub mod background;
 pub mod band;

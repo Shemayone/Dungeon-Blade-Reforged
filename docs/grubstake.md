@@ -14,7 +14,9 @@ The plan symbols 1 through 5 mean bedroll, pack, chest, tool rack and table. The
 
 Day one adds boards, and day three adds the frame. At a dawn, check net silver paid out by the fence across all looters. After 2,000 silver, complete the forge on the first dawn and the alehouse roof on the second, allowing at least one dawn after framing. At 10,000, finish the infirmary, shop and bunkhouses on successive dawns. Later refunds leave completed buildings in place. The existing economic stages still control prices and services. The building dates travel with the looter across fields.
 
-Version 43 loads version 42 worlds and shelved fields. Older versions, including the early Grubstake preview, predate the current story and ending data and remain incompatible. Preserve a copy of the old save folder to play it with the older build. Replays recorded on the old map cannot be replayed against the new geometry.
+The Last of the Line ending completes the town immediately. Only the Quiet Moor ending leaves the Sealkeepers trading in their tent.
+
+Version 44 loads version 43 worlds and shelved fields. Older versions, including the early Grubstake preview, predate the current story and ending data and remain incompatible. Preserve a copy of the old save folder to play it with the older build. Replays recorded on the old map cannot be replayed against the new geometry.
 
 ## Checks
 

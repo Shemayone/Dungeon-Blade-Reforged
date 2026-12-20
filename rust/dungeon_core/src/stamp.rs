@@ -317,6 +317,10 @@ pub struct Ring {
     pub summary: String,
     pub tiers: (u8, u8),
     pub crypt_tier_bonus: u8,
+    /// A maze here may deal a theme again past its `max_per_field` when
+    /// the themes of its tiers run out (the rings beyond the far ring).
+    #[serde(default)]
+    pub themes_repeat: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

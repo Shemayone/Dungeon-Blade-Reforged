@@ -165,7 +165,7 @@ pub fn words() -> &'static KeepersText {
 impl World {
     /// Whether the Sealkeepers have come to camp.
     pub fn keepers_here(&self) -> bool {
-        self.tells_story() && self.story.has("counter_offer")
+        self.tells_story() && self.story.has("counter_offer") && self.keepers_stay()
     }
 
     /// Pitches their tent and seats them, once they have come. Safe to

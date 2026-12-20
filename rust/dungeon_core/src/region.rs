@@ -139,13 +139,21 @@ pub struct Slot {
     /// Whether it was made with a hand of the lich in it; `None` until
     /// it is made.
     pub made_hand: Option<bool>,
+    /// A field beyond the far ring found after the new serpent's ending:
+    /// it lies a tier deeper.
+    pub dark: bool,
 }
 
 impl Slot {
     pub fn params(&self) -> FieldParams {
+        let ring = &rules().rings[self.ring as usize].id;
         FieldParams {
             profile: self.profile.clone(),
-            ring: rules().rings[self.ring as usize].id.clone(),
+            ring: if self.dark {
+                format!("{ring}_dark")
+            } else {
+                ring.clone()
+            },
             tombs_taken: Vec::new(),
             hand: None,
         }
@@ -209,6 +217,7 @@ impl Region {
                     visited: n == 0,
                     left_day: 0,
                     made_hand: None,
+                    dark: false,
                 });
             }
         }
@@ -233,7 +242,8 @@ impl Region {
     /// The fields whose maze may go deep enough for a hand of the lich,
     /// in the order of the region.
     pub fn maze_slots(&self) -> Vec<usize> {
-        (0..self.slots.len())
+        // The fields beyond the far ring came after the lich's hands.
+        (0..self.slots.len().min(rules().fields()))
             .filter(|n| matches!(self.slots[*n].profile.as_str(), "maze_field" | "deep_field"))
             .collect()
     }
@@ -264,6 +274,59 @@ impl Region {
     /// The nearest field nobody knows the way to yet.
     pub fn next_unknown(&self) -> Option<usize> {
         self.slots.iter().position(|s| !s.known)
+    }
+
+    /// The ring past the far ring, by its place in the rules.
+    pub fn beyond_ring() -> Option<usize> {
+        rules().rings.iter().position(|r| r.fields.is_empty())
+    }
+
+    /// Finds a new field beyond the far ring, not yet known: of a kind
+    /// drawn by the profiles' weights, from the region's seed and its
+    /// number alone. Its slot.
+    pub fn add_beyond(&mut self, dark: bool) -> Option<usize> {
+        let ring = Region::beyond_ring()?;
+        let id = &rules().rings[ring].id;
+        let n = self.slots.len();
+        let mut rng = crate::field::stage_rng(self.seed, &format!("beyond {n}"));
+        let kinds: Vec<(&str, u32)> = content()
+            .fields
+            .profiles
+            .iter()
+            .filter(|p| p.weight > 0 && p.rings.contains(id))
+            .map(|p| (p.id.as_str(), p.weight))
+            .collect();
+        let total: u32 = kinds.iter().map(|(_, w)| w).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut roll = rng.range(0, total as i32 - 1) as u32;
+        let profile = kinds
+            .iter()
+            .find(|(_, w)| {
+                let hit = roll < *w;
+                roll = roll.saturating_sub(*w);
+                hit
+            })
+            .map_or(kinds[0].0, |(p, _)| p);
+        let k = n - rules().fields();
+        let names = &text().beyond_names;
+        let name = names
+            .get(k)
+            .cloned()
+            .unwrap_or_else(|| format!("the outer field {}", k + 1));
+        self.slots.push(Slot {
+            ring: ring as u8,
+            profile: profile.to_string(),
+            seed: self.seed ^ (n as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15),
+            name,
+            known: false,
+            visited: false,
+            left_day: 0,
+            made_hand: Some(false),
+            dark,
+        });
+        Some(n)
     }
 }
 
@@ -495,8 +558,24 @@ impl World {
     /// here knows: the field, and the price in tenths of silver.
     pub fn field_word(&self) -> Option<(usize, u32)> {
         let region = self.region.as_ref()?;
-        let n = region.next_unknown()?;
-        Some((n, rules().rings[region.slots[n].ring as usize].word * 10))
+        if let Some(n) = region.next_unknown() {
+            return Some((n, rules().rings[region.slots[n].ring as usize].word * 10));
+        }
+        // After the ending, the old diggers know of ground past the far
+        // ring.
+        self.after()?;
+        let ring = Region::beyond_ring()?;
+        Some((region.slots.len(), rules().rings[ring].word * 10))
+    }
+
+    /// What the old diggers say of the next field they would sell.
+    pub fn field_word_note(&self) -> Option<String> {
+        let (n, _) = self.field_word()?;
+        let region = self.region.as_ref()?;
+        Some(match region.slots.get(n) {
+            Some(slot) => format!("Where the next ground lies, in the {}.", slot.ring_name()),
+            None => crate::story::words().after.beyond_note.clone(),
+        })
     }
 
     /// Pays the old diggers for the way to another field.
@@ -511,8 +590,27 @@ impl World {
             )));
             return false;
         }
+        let beyond = n == self.region.as_ref().map_or(0, |r| r.slots.len());
+        if beyond {
+            let dark = self.after_is(crate::after::After::NewSerpent);
+            let made = self.region.as_mut().and_then(|r| r.add_beyond(dark));
+            if made != Some(n) {
+                return false;
+            }
+        }
         let name = self.learn_field(n).unwrap_or_default();
         let slot = &self.region.as_ref().expect("a region").slots[n];
+        if beyond {
+            events.push(Event::Message(
+                crate::story::words()
+                    .after
+                    .beyond_sold
+                    .replace("{silver}", &silver(price))
+                    .replace("{name}", &name)
+                    .replace("{kind}", &slot.kind().to_lowercase()),
+            ));
+            return true;
+        }
         events.push(Event::Message(format!(
             "The old diggers take {} silver and scratch the way in the dirt with a stick: {name}, a {} in the {}. \"Past the second standing stone, and keep the water on your left.\"",
             silver(price),
@@ -842,6 +940,7 @@ impl World {
                 self.restock(&mut Vec::new());
             }
         }
+        self.after_arrives();
         self.refresh_sight();
         told
     }
@@ -1011,6 +1110,74 @@ mod tests {
         assert_eq!(w.field_rows().len(), 2);
         assert_eq!(w.field_word().map(|(n, _)| n), Some(2));
         assert!(w.cannot_leave(1).is_none());
+    }
+
+    #[test]
+    fn after_the_end_the_old_diggers_sell_fields_beyond_the_far_ring() {
+        let mut w = start(7);
+        to_camp(&mut w);
+        while w.learn_next_field().is_some() {}
+        assert_eq!(
+            w.field_word(),
+            None,
+            "twelve fields and no more before the end"
+        );
+        w.qa_after("quiet_moor").unwrap();
+        let (n, price) = w.field_word().expect("ground past the far ring");
+        assert_eq!((n, price), (12, 4000));
+        assert!(w.field_word_note().unwrap().contains("far ring"));
+        w.earn(price * 2, &mut Vec::new());
+        let mut events = Vec::new();
+        assert!(w.buy_field_word(&mut events));
+        let said = messages(&events);
+        assert!(said.contains("past the far ring"), "{said}");
+        let region = w.region().unwrap().clone();
+        assert_eq!(region.slots.len(), 13);
+        let slot = &region.slots[12];
+        assert!(slot.known && !slot.visited && !slot.dark);
+        assert!(said.contains(&slot.name), "{said}");
+        assert_eq!(slot.params().ring, "beyond");
+        assert_eq!(region.hand_kind(12), None, "no hand of the lich out there");
+        assert_eq!(w.field_word().map(|(n, _)| n), Some(13));
+        assert_eq!(w.field_rows().len(), 13);
+
+        // It is made like any other field, and its crypts lie deeper.
+        let mut shelf = MemoryShelf::default();
+        move_field(&mut w, 12, &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.region().unwrap().here, 12);
+        let least = w
+            .structures()
+            .filter(|(_, s)| s.pos.level == crate::field::CRYPTS)
+            .filter_map(|(_, s)| s.burial.map(|b| b.tier))
+            .min()
+            .expect("burials under its mounds");
+        assert!(least >= 2, "{least}");
+    }
+
+    #[test]
+    fn the_fields_beyond_come_from_the_seed_and_lie_deeper_after_the_serpent() {
+        let mut a = Region::new(9);
+        let mut b = Region::new(9);
+        for _ in 0..5 {
+            let (x, y) = (a.add_beyond(false).unwrap(), b.add_beyond(false).unwrap());
+            assert_eq!(a.slots[x], b.slots[y]);
+            assert!(a.slots[x].profile != "deep_field");
+        }
+        let names: std::collections::HashSet<&str> =
+            a.slots.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names.len(), a.slots.len(), "every field its own name");
+        let dark = a.add_beyond(true).unwrap();
+        assert_eq!(a.slots[dark].params().ring, "beyond_dark");
+        let c = crate::stamp::content();
+        let (light, deep) = (c.ring("beyond").unwrap(), c.ring("beyond_dark").unwrap());
+        assert!(deep.tiers.0 > light.tiers.0 && deep.crypt_tier_bonus > light.crypt_tier_bonus);
+        // The serpent's ending makes the next one dark.
+        let mut w = start(7);
+        while w.learn_next_field().is_some() {}
+        w.qa_after("new_serpent").unwrap();
+        w.earn(10_000, &mut Vec::new());
+        assert!(w.buy_field_word(&mut Vec::new()));
+        assert!(w.region().unwrap().slots[12].dark);
     }
 
     #[test]
