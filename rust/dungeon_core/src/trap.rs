@@ -523,7 +523,7 @@ impl World {
         }
         if skill == Skill::Dodge {
             modifiers.extend(self.burden_modifier());
-            if self.sight().brightness(self.player().pos) == 0 {
+            if self.sight().brightness(self.player().pos) == 0 || self.blinded() {
                 modifiers.push(Modifier::new("darkness", -3));
             }
             if forewarned {

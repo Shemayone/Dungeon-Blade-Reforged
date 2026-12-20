@@ -13,6 +13,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
 | `rites.ron` | The rites: what each is rolled against, how long it takes and its prices; the numbers of each effect; the ladder of marks |
 | `puzzles.ron` | Puzzle vaults: how often a district or a crypt gets one, how far its parts lie, and the numbers of each kind (offering order, light and dark, paired levers, statue gaze, weight plinth, name of the dead with its list of name-signs); what running costs |
+| `testaments.ron` | Sealed testaments and writing in stone: turns and checks, how far a good reading shifts the roll, the bands of the table, how long afflictions last, the price of lifting a curse, how many stones carry lore |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

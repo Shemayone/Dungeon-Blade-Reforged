@@ -143,6 +143,8 @@ func _ready() -> void:
 		await _run_rites()
 	elif scenario == "brew":
 		await _run_brew()
+	elif scenario == "lore":
+		await _run_lore()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -581,6 +583,74 @@ func _run_rites() -> void:
 	if not line.begins_with("marks 3 "):
 		return _fail("marks are counted")
 	await _shot("224_three_marks")
+
+
+# Sealed testaments: the seal looked over, the clay broken, and what
+# is read kept in the journal.
+func _run_lore() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	await _key(KEY_U)
+	if not game.state_line().contains("playing true"):
+		return _fail("an empty journal does not open")
+	print("at the start: ", game.lore_line())
+	if not game.hand_testament(11):
+		return _fail("a testament can be handed over")
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_B)
+	await _shot("240_testament_rows")
+	await _key(KEY_ESCAPE)
+	if not game.do_make("Look over the seal"):
+		return _fail("a seal can be looked over")
+	for n in 30:
+		await get_tree().process_frame
+	var line: String = game.lore_line()
+	print("after the seal: ", line)
+	if not line.contains("judged 1"):
+		return _fail("the seal was judged")
+	# Writing of the middle of the table: nearly always a piece of lore.
+	var read := 0
+	for i in 12:
+		_alone()
+		game.dread_line(0)
+		if i > 0:
+			game.hand_testament(11)
+		if not game.do_make("Break open"):
+			return _fail("a testament can be broken open")
+		for n in 40:
+			await get_tree().process_frame
+		line = game.lore_line()
+		print("after reading ", i, ": ", line)
+		if not line.contains("sealed 0"):
+			return _fail("the seal is broken")
+		read = _numbers(line, "journal")[0]
+		if read > 0:
+			break
+	if read == 0:
+		return _fail("a dozen testaments leave something in the journal")
+	await _shot("241_testament_read")
+	if not game.show_journal():
+		return _fail("the journal opens")
+	await _shot("242_journal")
+	await _key(KEY_ESCAPE)
+	if not game.state_line().contains("playing true"):
+		return _fail("Escape leaves the journal and not the game")
+	# The ends of the table: a curse, and a lesson.
+	game.hand_testament(1)
+	game.do_make("Break open")
+	for n in 40:
+		await get_tree().process_frame
+	print("after the worst: ", game.lore_line())
+	game.hand_testament(20)
+	game.do_make("Break open")
+	for n in 40:
+		await get_tree().process_frame
+	print("after the best: ", game.lore_line())
+	if not game.is_alive():
+		return _fail("the looter lives through the reading")
+	await _shot("243_after_reading")
 
 
 # Gathering, a batch by torchlight, and what comes of it.

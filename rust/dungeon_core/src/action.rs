@@ -90,6 +90,10 @@ pub enum Action {
     Make(crate::brew::RecipeId),
     /// Drink, swallow or pour out a carried thing.
     UseItem(ItemId),
+    /// Look over the seal of a testament without breaking it.
+    Judge(ItemId),
+    /// Break a testament open and read it.
+    ReadTestament(ItemId),
     /// Pour a line of ghost salt across the tile underfoot.
     LaySalt,
 }
@@ -272,6 +276,8 @@ impl World {
             Action::Gather(what) => self.gather(what, events),
             Action::Make(recipe) => self.start_making(recipe, events),
             Action::UseItem(item) => self.use_item(item, events),
+            Action::Judge(item) => self.judge_testament(item, events),
+            Action::ReadTestament(item) => self.read_testament_item(item, events),
             Action::LaySalt => self.lay_salt(events),
             Action::Parley(approach) => self.player_parley(approach, events),
             Action::Order(hand, order) => self.player_order(hand, order, events),
@@ -655,6 +661,7 @@ impl World {
                 self.burn_mold(at, events)
             }
             (InteractionTarget::Structure(s), Interaction::Rummage) => self.rummage(s, events),
+            (InteractionTarget::Structure(s), Interaction::Read) => self.read_stone(s, events),
             (InteractionTarget::Structure(s), Interaction::Work(job)) => {
                 self.start_task(s, job, events)
             }
@@ -1207,6 +1214,7 @@ impl World {
         self.sorcery_turn(events);
         self.brew_turn(turns, events);
         self.puzzle_turn(turns, events);
+        self.lore_turn(events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }

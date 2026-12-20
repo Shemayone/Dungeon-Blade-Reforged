@@ -899,6 +899,8 @@ pub struct Item {
     pub rite: Option<crate::rite::RiteId>,
     /// Filled with bright oil (lamps): it lights further.
     pub bright: bool,
+    /// A testament whose seal is broken: read, and worth half.
+    pub read: bool,
 }
 
 impl Item {
@@ -922,6 +924,7 @@ impl Item {
             rotated: false,
             rite: None,
             bright: false,
+            read: false,
         }
     }
 
@@ -930,6 +933,8 @@ impl Item {
     pub fn display_name(&self) -> String {
         if let Some(rite) = self.rite {
             format!("scroll of {}", rite.name())
+        } else if self.read {
+            "testament, read".to_string()
         } else if self.notable {
             format!("storied {}", self.plain_name())
         } else {
@@ -1048,6 +1053,8 @@ impl Item {
             ItemKind::Arrows | ItemKind::Spikes => each * self.count / kind.bundle().max(1),
             _ => each * self.count.max(1),
         };
+        // A testament that has been read has told what it had to tell.
+        let all = if self.read { all / 2 } else { all };
         if self.notable {
             all * 3
         } else {

@@ -170,7 +170,9 @@ impl World {
         if hurt > 0 {
             parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
-        if self.sight().brightness(p.pos) == 0 {
+        if self.blinded() {
+            parts.push(Modifier::new("blinded", -3));
+        } else if self.sight().brightness(p.pos) == 0 {
             parts.push(Modifier::new("darkness", -3));
         }
         (6 + parts.iter().map(|m| m.value).sum::<i32>(), parts)
@@ -233,6 +235,9 @@ impl World {
             }
         } else if light == 0 {
             parts.push(Modifier::new("darkness", -3));
+        }
+        if self.blinded() && !parts.iter().any(|m| m.label == "darkness") {
+            parts.push(Modifier::new("blinded", -3));
         }
         parts
     }

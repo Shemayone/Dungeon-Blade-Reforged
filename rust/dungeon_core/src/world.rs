@@ -78,6 +78,8 @@ pub enum Interaction {
     Smash,
     /// Go over what lies on or in a thing: a niche, an altar, a statue.
     Rummage,
+    /// Read what is cut or painted on a stone.
+    Read,
     /// Make a found trap safe.
     Disarm,
     /// Turn a key in a lock, or pick it.
@@ -127,6 +129,7 @@ impl Interaction {
             Self::Lift => "Lift",
             Self::Smash => "Smash",
             Self::Rummage => "Look over",
+            Self::Read => "Read",
             Self::Disarm => "Disarm",
             Self::Unlock => "Unlock",
             Self::Spike => "Spike",
@@ -288,6 +291,8 @@ pub struct World {
     pub(crate) hands: Vec<crate::hand::Hand>,
     /// The vaults that open to an answer, and their parts.
     pub(crate) puzzles: Vec<crate::puzzle::Puzzle>,
+    /// What the looter has read, and what reading did to them.
+    pub(crate) lore: crate::testament::Lore,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -413,6 +418,7 @@ impl World {
             background: None,
             hands: Vec::new(),
             puzzles: Vec::new(),
+            lore: Default::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1151,6 +1157,9 @@ impl World {
             }
             if near && st.kind.is_surface() {
                 out.push((target, Interaction::Rummage));
+            }
+            if near && self.can_read_stone(s) {
+                out.push((target, Interaction::Read));
             }
             // What already stands open is looked into before it is shut.
             if near

@@ -261,6 +261,9 @@ impl World {
 
     /// What poor light takes off work that needs eyes.
     pub(crate) fn sight_modifier(&self) -> Option<Modifier> {
+        if self.blinded() {
+            return Some(Modifier::new("blinded", -3));
+        }
         match self.sight().brightness(self.player().pos) {
             0 => Some(Modifier::new("darkness", -3)),
             b if b <= DIM_LIGHT => Some(Modifier::new("dim light", -1)),

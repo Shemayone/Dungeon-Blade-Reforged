@@ -1,0 +1,49 @@
+// Sealed testaments and the stones that carry lore.
+//
+// A testament is a clay tablet left with the dead. What is in it was
+// settled when it was sealed; the reader's Lore moves the outcome a
+// little either way. The table is a d20, lowest worst.
+(
+    // Judging a seal before it is broken: Lore at Hard.
+    judge_turns: 3,
+    // Breaking one open and reading it: Lore at Standard. A success adds
+    // to the roll, a critical adds more, a fumble takes away.
+    read_turns: 5,
+    read_success: 2,
+    read_critical: 4,
+    read_fumble: -3,
+
+    // The highest roll of each band, lowest band first:
+    // curse, affliction, stir, dust, fragment, map, secret, blessing,
+    // and above the last a lesson.
+    bands: (2, 5, 7, 10, 13, 15, 17, 19),
+
+    // A lasting curse: one skill a point lower until it is lifted.
+    curse_dread: 2,
+    // What the witch asks to lift one, in silver.
+    lift_curse: 60,
+
+    // Passing afflictions, in turns, shortest and longest.
+    blind_turns: (100, 300),
+    weak_turns: (200, 400),
+    // Stamina pool lost while weak.
+    weak_pool: 4,
+    panic_dread: 4,
+
+    // The dead who stir: how many get up, and from how far.
+    stir_most: 3,
+    stir_reach: 40,
+    stir_alarm: 10,
+
+    // How far a keeper's plan shows, in tiles.
+    map_reach: 24,
+
+    // A blessing takes this much off every rise of dread until the
+    // looter is back in camp.
+    blessing_eases: 1,
+
+    // Reading a stone (a tablet or a painted wall): Lore at Standard,
+    // once a stone. One stone in this many hundred carries lore.
+    stone_turns: 5,
+    stone_percent: 35,
+)
