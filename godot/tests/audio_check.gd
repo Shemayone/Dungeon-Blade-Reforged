@@ -30,6 +30,8 @@ func _ready() -> void:
 		if ids.has(s["id"]):
 			_fail("duplicate id %s" % s["id"])
 		ids[s["id"]] = true
+		if s["bus"] == "Music" or s["kind"] == "music":
+			_fail("%s bypasses the MIDI player" % s["id"])
 		if AudioServer.get_bus_index(s["bus"]) < 0:
 			_fail("%s uses unknown bus %s" % [s["id"], s["bus"]])
 		if s["files"].is_empty():
@@ -49,8 +51,7 @@ func _check_stream(s: Dictionary, path: String) -> void:
 		_fail("%s: %s is not an AudioStream" % [s["id"], path])
 		return
 	var length: float = stream.get_length()
-	var max_seconds := 180.0 if s["kind"] == "music" else 120.0
-	if length <= 0.02 or length > max_seconds:
+	if length <= 0.02 or length > 120.0:
 		_fail("%s: %s has length %.2f s" % [s["id"], path, length])
 	var loops := false
 	if stream is AudioStreamOggVorbis:

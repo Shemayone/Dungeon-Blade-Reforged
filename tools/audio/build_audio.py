@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Rebuild synthesized audio and index the recorded orchestral score.
+"""Rebuild synthesized effects and ambience for Dungeon Blade.
 
     pip install numpy scipy soundfile
     python3 tools/audio/build_audio.py            # writes godot/audio
     python3 tools/audio/build_audio.py --only door_open,whisper
 
-The six orchestral cues are pre-rendered. Each synthesized sound is
+The game plays MIDI separately. Each synthesized sound is
 built from noise, oscillators, plucked-string and struck-object models in
 dsp.py. Every sound has its own random stream seeded from its name, so a
 rebuild produces identical files and adding a sound never changes another.
@@ -1512,18 +1512,6 @@ def sting_home(rng, v):
 # ======================================================================
 
 
-# The mixed performances are source assets. Refresh their manifest entries
-# on every build, including --only, without overwriting the recordings.
-SCORE = [
-    ("mus_crown", True, -5, "The Crown Beneath the Hill, main menu and character creation"),
-    ("mus_riders", True, -11, "Riders of the Hollowmoor, camp"),
-    ("mus_surface", True, -11, "Across the Hollowmoor, the barrow field, by day and night"),
-    ("mus_crypt", True, -10, "Keep the Door, first barrow interior"),
-    ("mus_ashes", True, -13, "Ashes of the First King, alternate barrow interior"),
-    ("mus_bronze", False, -6, "The Bronze Standard, played once after a boss falls"),
-]
-
-
 def level(x, peak_db, target_db=-16.0):
     """Bring the loud part of a sound (90th percentile of 50 ms frames) to
     target_db, without letting the peak exceed peak_db. Keeps effects at a
@@ -1613,19 +1601,18 @@ def main():
     if only and os.path.exists(manifest_path):
         manifest = {s["id"]: s for s in json.load(open(manifest_path))["sounds"]}
     for e in REGISTRY:
+        # Legacy music is available for explicit offline rebuilds only.
+        if e["kind"] == "music" and not only:
+            continue
         if only and e["id"] not in only:
             continue
         files = render(e)
         manifest[e["id"]] = dict(id=e["id"], kind=e["kind"], bus=e["bus"], loop=e["loop"], positional=e["positional"],
                                  volume_db=e["volume_db"], files=[f"res://audio/{f}" for f in files], use=e["use"])
         print(f"{e['id']:22s} {len(files)} file(s)")
-    order = [e["id"] for e in REGISTRY]
-    for cue, loop, volume, use in SCORE:
-        order.append(cue)
-        manifest[cue] = dict(id=cue, kind="music", bus="Music", loop=loop, positional=False,
-                             volume_db=volume, files=[f"res://audio/music/{cue}.ogg"], use=use)
+    order = [e["id"] for e in REGISTRY if e["kind"] != "music"]
     data = {
-        "about": "Dungeon Blade sound effects, ambience and music. Pick one of `files` at random "
+        "about": "Dungeon Blade sound effects and ambience. Pick one of `files` at random "
                  "for each play. Positional sounds are mono for AudioStreamPlayer2D; others play unpositioned.",
         "buses": ["Music", "Ambience", "SFX", "Voices", "Magic", "UI"],
         "sounds": [manifest[i] for i in order if i in manifest],

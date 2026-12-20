@@ -15,6 +15,7 @@ mod game;
 mod inventory_ui;
 mod map_ui;
 mod menu_ui;
+mod midi;
 mod paint;
 mod qa;
 
