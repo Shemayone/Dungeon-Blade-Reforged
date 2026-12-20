@@ -104,9 +104,9 @@ sealed vial, unlike the round healing draught.
 
 ## Creatures: `creatures/`
 
-The [barrow bestiary](../../docs/bestiary.png) and camp folk use the
-looters' palette and black outline. Each strip has four right-facing
-64×64 frames. The princess and hired help retain their 32×32 frames.
+The [barrow bestiary](../../docs/bestiary.png), camp folk, hired hands
+and princess use the looters' palette and black outline. Each strip has
+four right-facing 64×64 frames.
 The renderer takes the frame width from the height of the strip.
 
 The filename is `creatures/<slug>.png`. Replace spaces and hyphens in
@@ -141,9 +141,18 @@ alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
 buyer. Frame 2 shows a trade gesture. The buyer remains still while her
 candles flicker.
 
-Hired help (frame 2 is a real strike): torchbearer (swings the torch),
-porter (pack and cudgel), digger (spade), lore_reader (staff jab),
-man_at_arms (spear thrust, round shield).
+The [hired hands and Princess Maelis](../../docs/hirelings.png) have
+their own action poses in frame 2. The hiring-post trader keeps the
+separate `hireling.png` strip.
+
+| Figure | Equipment and action |
+| --- | --- |
+| `torchbearer` | Swings a burning torch forward. Spare torches ride on the back. |
+| `porter` | Carries a wicker pack and red bedroll. Swings a cudgel. |
+| `digger` | Swings a pick with both hands, with a shovel slung behind. |
+| `lore_reader` | Jabs with a bronze forked staff while carrying a lantern. |
+| `man_at_arms` | Thrusts a nicked sword past a round shield bearing a white serpent. |
+| `princess` | Raises one hand, drawing the chain between her wrists taut. |
 
 ## Structures: `structures/`
 

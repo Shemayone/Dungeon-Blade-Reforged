@@ -1,4 +1,4 @@
-"""Check the art loaded by ActorKind::name and the special encounters."""
+"""Check roster coverage and compare every creature strip with its source."""
 
 import importlib
 import re
@@ -21,10 +21,13 @@ class BestiaryTest(unittest.TestCase):
         names = re.findall(r'^\s*name:\s*"([^"]+)"', roster, re.MULTILINE)
         self.assertTrue(names)
         slugs = {re.sub(r"[- ]", "_", name) for name in names}
-        slugs.update(("whisperer", "grave_mold", "blood_sorceress"))
-        for slug in sorted(slugs):
+        slugs.update(("whisperer", "grave_mold", "blood_sorceress", "princess",
+                      "torchbearer", "porter", "digger", "lore_reader", "man_at_arms"))
+        self.assertFalse(slugs - sources.keys(), f"Missing figures: {slugs - sources.keys()}")
+
+        for slug, entry in sorted(sources.items()):
             with self.subTest(slug=slug):
-                frames = frames_for(sources[slug])
+                frames = frames_for(entry)
                 self.assertEqual(len({f.image.tobytes() for f in frames}), 4)
                 for frame in frames:
                     self.assertEqual(frame.size, (64, 64))

@@ -4,187 +4,182 @@ from bestiary import Creature, strip_poses, tint
 from players import (BOB, CHEST, CLOAK, COAT, FACE, FAR, FIST, HOOD, JERKIN,
                      KILT, LEGS, NEAR, PICK, ROBE, THRUST)
 
-# The princess and hired help still use the small 32px patterns.
-W = 32
-
-
-def rows(t):
-    r = [x.strip() for x in t.strip("\n").splitlines()]
-    for x in r:
-        assert len(x) <= W, (len(x), x)
-    r = [x.ljust(W, ".") for x in r]
-    while len(r) < 31:
-        r.insert(0, "." * W)
-    if len(r) < 32:
-        r.append("." * W)
-    assert len(r) == 32 and set(r[-1]) == {"."}, "needs a blank floor row"
-    return r
-
-
-def txt(r):
-    return "\n".join(r)
-
-
-def patch(t, x, y, block):
-    """Draws `block` over `t` at (x, y); `.` keeps, `_` clears."""
-    r = [list(s) for s in rows(t)]
-    for j, line in enumerate(block.strip("\n").splitlines()):
-        for i, ch in enumerate(line.strip()):
-            if ch != ".":
-                r[y + j][x + i] = "." if ch == "_" else ch
-    return txt("".join(s) for s in r)
-
-
-def clear(t, x0, y0, x1, y1):
-    """Clears the box from (x0, y0) to (x1, y1), inclusive."""
-    r = [list(s) for s in rows(t)]
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            r[y][x] = "."
-    return txt("".join(s) for s in r)
-
-
-def bob(t, cut):
-    """Second idle beat: everything above row `cut` drops a pixel."""
-    r = rows(t)
-    return txt(["." * W] + r[:cut] + r[cut + 1:])
-
-
-def _sh(s, dx):
-    if dx > 0:
-        assert s[W - dx:] == "." * dx, f"shift clips: {s}"
-        return "." * dx + s[:W - dx]
-    if dx < 0:
-        assert s[:-dx] == "." * -dx, f"shift clips: {s}"
-        return s[-dx:] + "." * -dx
-    return s
-
-
-def lean(t, cut, top, bottom=0):
-    """Attack lean: rows above `cut` move `top` pixels, the rest `bottom`."""
-    return txt(_sh(s, top if y < cut else bottom) for y, s in enumerate(rows(t)))
-
-
-def recolor(t, x0, y0, x1, y1, mapping):
-    """Swaps palette keys inside a box (for flame flicker)."""
-    r = [list(s) for s in rows(t)]
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            r[y][x] = mapping.get(r[y][x], r[y][x])
-    return txt("".join(s) for s in r)
-
-
-FLICKER = {"a": "A", "A": "H", "H": "A"}
-
-
-def keep(t, orig, x0, x1):
-    """Copies columns x0..x1 back from `orig`: props planted on the ground
-    (a shovel, a staff) stay put while the body breathes."""
-    a, b = rows(t), rows(orig)
-    return txt(s[:x0] + o[x0:x1 + 1] + s[x1 + 1:] for s, o in zip(a, b))
-
-
-# The dead lose their highlights: each light key drops one shade.
-DARK = str.maketrans({
-    "D": "d", "F": "E", "J": "I", "n": "m", "P": "M", "4": "3", "8": "7",
-    "G": "O", "C": "c", "p": "R", "V": "U", "h": "Q", "v": "B", "H": "A",
-    "s": "T", "L": "W",
-})
-
-
-def fallen(t, x=None, floor=2):
-    """Dead frame: the figure (weapons removed first) laid on its side,
-    head to the left, a shade darker, `floor` pixels above the bottom."""
-    r = rows(t)
-    ys = [y for y, s in enumerate(r) if s.strip(".")]
-    xs = [i for i in range(W) if any(s[i] != "." for s in r)]
-    crop = [s[xs[0]:xs[-1] + 1] for s in r[ys[0]:ys[-1] + 1]]
-    h, w = len(crop), len(crop[0])
-    rot = ["".join(crop[i][w - 1 - j] for i in range(h)).translate(DARK) for j in range(w)]
-    x0 = (W - h) // 2 if x is None else x
-    y0 = W - w - floor
-    out = [["."] * W for _ in range(W)]
-    for j, s in enumerate(rot):
-        for i, ch in enumerate(s):
-            if ch != ".":
-                out[y0 + j][x0 + i] = ch
-    return txt("".join(s) for s in out)
-
-
-def lift(t, x0, y0, x1, y1, dy, dx=0):
-    """Moves everything inside a box up by `dy` (and right by `dx`)."""
-    r = [list(s) for s in rows(t)]
-    box = [[r[y][x] for x in range(x0, x1 + 1)] for y in range(y0, y1 + 1)]
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            r[y][x] = "."
-    for j, line in enumerate(box):
-        for i, ch in enumerate(line):
-            if ch != ".":
-                r[y0 + j - dy][x0 + i + dx] = ch
-    return txt("".join(s) for s in r)
-
-
-# ------------------------------------------------------------- princess
-# The captive princess of the realm: a once-fine ivory gown with gold trim,
-# sleeves torn away, iron manacles and chain at her wrists.
-
-PRINCESS = """
-.............kkkkk
-............kGGGGGk
-...........kGGGGGGGk
-...........kGOGGDDDk
-..........kGOGGDDkDk
-..........kGOGGdDDDDk
-..........kGOOGkdDDk
-..........kGOGOkkddk
-.........kGOOGkkEOEkk
-.........kOGOkEFFOFFEk
-.........kOOkEFFFOFFFEk
-.........kOkkEFkFOFFkFEk
-..........kkdDkkFFOFFkDdkk
-..........kdDk.kFFOFFk.kdk
-...........kk2kkFFOFFkk2k
-...........k3k232k2k232k
-............kk2kEFOFEk2k
-..............kkEFOFFEkk
-..............kEeFOFFFEk
-.............kEeFFOFFFEk
-.............kEeFFOFFFFEk
-............kEeFFFOFFFFEk
-............kEeFFFOFFFFEk
-...........kEeeFFFOFFFFFEk
-...........kEeeFFFOFFFFFEk
-...........keeeEEEOEEEEEek
-...........kkkkkkkkkkkkkkk
+# Maelis and her sister wear the same pointed gold setting. The princess
+# keeps the pale stone, a torn ivory gown, and the irons of her captivity.
+HAIR = """
+....................oOOOGGGGOo
+..................oOGGJJGGGGGOo
+................oOGGJGGGOOOOGGGo
+...............oOGJGGOOGGOOoooOO
+..............oOGJGOOoOOGGoo...o
+..............oGJGOooOooOOo
+.............oOGGOGGOOoow
+............oOGOGGGOOooow
+...........oOGGOGGOOooww
+.........oOOGGOOGGOooow
+........oOGGGOOGGGOooow
+.......oOGGOOoOGGOoOoww
+......oOGGOooOGGOoOOoww
+....ooOGGooOOGGOooOGoow
+...oOGGGooOGGGOooOGOOow
+..oOGGOooOGGGOooOGOooow
+..oGOOooOGGOoooOGGOoow
+.oGOooOOGOOooOOGOOooow
+.OOooOGGOoooOGGOOowow
+.OooOGGOooOGGOoowwoow
+.o.oOGOOoOGGOoowwOow
+...oGOOoOGGOoowwOow
+..oGOooOGOooowwOow
+..OOooOGOoowwwOow
+..Oo.oGOooww.Oow
+..o..OGOoow..ow
+....oGOoow
+....oOOow
+.....Oow
+......o
 """
+PROFILE = """
+...ooOOOGOO
+..oOOGGOGGGo
+.oOOGooofDDD
+.oOGoodDDHHH
+.oGOoDHDddDD
+.oGOfdDfkkkf
+.oGOfoDdF4kD
+.oOofdDDDHDDH
+..GofddDHHDD
+..OofdDDdRRd
+..OGoffdDDD
+..Gooffffd
+..o..fdDHD
+"""
+DRESS = """
+...iIFIIi........iIi
+..iIFFFOiifdddffoIFII
+.iIFF4FIOOiIDHHIOFF4I
+.iFIIFIIIIOOIFOOIF4FIi
+iIIiIiIIIIFOGGOIF4FFII
+iIi.IiIFFFFOXGOFF4FFII
+ii..iIIF44FIOOIF4FFFII
+i...iIIIF44FFFF4FFIIII
+....iIIIIFF44FF4FIIIii
+.....iiIIIF44FFFIIIi
+......iIIIF4FFFIiIi
+......iiIIF4FFFIIi
+......iIIIF4FFIIFi
+.....iIIIFF4FIIIFIi
+.....iIIIF44FFIIFIIi
+"""
+SKIRT = """
+..................iIIFIIIIIi
+.................iIIIFFIIIFIIi
+................iIIFFF4IIIFFFFi
+...............iIIFF4FIIiIIF4FFi
+..............iIIFFF4FIiiIIFF4FIi
+.............iIIFIF4FIIiiIIF44FFIi
+.............iIIFIFFFIiiIIIF4FFIFIi
+............iIIFIFFFIiiIIFIFF4FIFIi
+...........iIIFIFFFIiiIIFIIFF4FIIFi
+..........iIIFIFFFIiiIIFIIIF4FFIIFi
+.........iIIFIFFFIiiIIFIIIFF4FFIiFIi
+........iIIFIFFFIiiIIFIIIFF4FFFIiIFI
+.......iIIFIFFFIiiIIFIIIF4FFFFIIiiFIi
+......iIIFIFFFIiiIIFIIIFF4FFFFIIiiIFI
+.....iIIFIFFFIiiIIFIIIF4FFFFFIIIiiiFIi
+....iIIFIFFFIiiIIFIIIFF4FFFFFIIiiiIFIi
+...iIIFIFFFIiiIIFIIIF4FFFFFFIIIiiIIFIi
+..iIIFIFFFIiiIIFIIIF4FFFFFFIIIIiiIIFFIi
+.iIIFIFFFIiiIIFIIIF4FFFFFFIIIiiiIIFFFIi
+iIIFIFFFIiiIIFIIIF4FFFFFFIIIiiiIIFIIIFi
+iIIIFIFIiiIIFIIIF4FFFFFIIIIiiiIIFIIIiIIi
+.iiIIIiiiiiIIIIF4FFFFIIIIiioOGGOFIIi.iII
+..iii...iiIIIIF4FFFIIioOOGGoooiiIIi...II
+......iiIIIIF4FFIoOOGGooo..ii.iIii....i
+....iIIIIIFFIoOGGoooww....i...ii
+...iiiIioOOGGooii...w........i
+......ooo.i.i..i
+..........i
+"""
+CUFF = """
+.1333321
+12344321
+12121211
+.111111
+"""
+LINK = ".33.\n2kk3\n2kk2\n.11"
 
-# She lifts one chained hand in appeal; the chain swings from it.
-PRINCESS_ATTACK = patch(clear(PRINCESS, 21, 12, 27, 21), 20, 10, """
-.....kk
-....kdDk
-...kkdDk
-..FEk3kk
-.kFEk2k.
-.kFkk3k.
-.kkk.2k.
-...k32k.
-..2k2kk.
-.32kk...
-.kk.....
-""")
+
+def princess(pose):
+    f = Creature()
+    reach = pose == 2
+    x, y = ((0, 0), (0, 1), (2, 0), (0, 0))[pose]
+    f.stamp(16, 37, tint(LEGS, "fdDHwWlL", "WiIFwloO"))
+    f.stamp(9, 33, tint(COAT, "bBaA", "krrR"))
+    f.stamp(8, 33, SKIRT)
+    f.stamp(8+x, 4+y, HAIR)
+    if reach:
+        f.stroke("kfDHdfk", (37+x, 21), (45, 28), (50, 16))
+        f.stamp(48, 9, """
+            .....D
+            ....H..H
+            ..d.D.D
+            .dDDHD.H
+            .dDHDdD
+            fdDDdd
+            .fDdd
+            .fdf
+        """)
+        f.stamp(45, 16, CUFF)
+    else:
+        f.stroke("kfDHdfk", (37, 20+y), (41, 28+y), (45, 32+y))
+        f.stamp(43, 30+y, "dDDd\nDHHDDd\ndDDddd\n.fdDdf\n..fdf")
+        f.stamp(39, 28+y, CUFF)
+    f.stamp(20+x, 17+y, DRESS)
+    f.stamp(24, 31, "oOGGGOGGOoOGGGOoo\nooOooOGGJJGOoooo\n.....oGOXYGO\n......oOGGo\n........O")
+    f.stamp(27+x, 6+y, PROFILE)
+    f.stamp(26+x, 5+y, """
+        G.......J
+        OG.....OG..G
+        .OGGGGGOOOGGo
+        ..oOOOGXGooo
+        ...G..oOo
+        ..oO
+        ..G
+    """)
+    # The near sleeve hangs in ribbons above a bare arm and gold armlet.
+    f.stroke("kfDHddfk", (22+x, 22+y), (18+x, 30+y), (27+x, 37+y))
+    f.stamp(17+x, 18+y, """
+        ....iIFIIi
+        ...iIF44FFIi
+        ..iIFF4FFIIi
+        ..IF4FIIIFIi
+        .iIFFIIi.Ii
+        .iIiIii..i
+        .ii.i
+        .OGGGGOo
+        ooOOOGGo
+    """)
+    f.stamp(24+x, 35+y, "dDHDdd\ndDDDDdd\nfdDddddf\n.ffd..ff\n..f")
+    f.stamp(19+x, 32+y, CUFF)
+    if pose == 3:
+        body = f.down()
+        for a, b in ((16, 55), (19, 57), (22, 58), (25, 58), (28, 57)):
+            body.stamp(a, b, LINK)
+        return body
+    if reach:
+        links = ((49, 18), (49, 21), (48, 24), (47, 27), (46, 30),
+                 (44, 33), (42, 36), (39, 38), (36, 39), (33, 39),
+                 (30, 38), (27, 37), (25, 35))
+    else:
+        links = ((23, 35), (24, 38), (25, 41), (27, 44), (30, 46),
+                 (33, 47), (36, 46), (39, 44), (41, 41), (42, 38),
+                 (42, 35), (42, 32), (42, 30))
+    for a, b in links:
+        f.stamp(a, b+y, LINK)
+    return f
 
 
-
-CREATURES = {
-    "princess": {
-        "idle": PRINCESS,
-        "idle2": bob(PRINCESS, 21),
-        "attack": PRINCESS_ATTACK,
-        "dead": fallen(PRINCESS),
-    }
-}
-CREATURES = {slug: {k: txt(rows(v)) for k, v in e.items()} for slug, e in CREATURES.items()}
+CREATURES = {"princess": strip_poses(princess)}
 
 
 # The raiders use a looter's stance, but wear their own gang colours.
