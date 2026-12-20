@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass (1 ignored), 33 scripted Godot runs, CI green.
+As of 20 December 2026: `main` is at PR 97, save version 45, 674 core tests pass (3 ignored), 48 scripted Godot runs, CI green. Milestone 14 is under way (14a and the perks of 14b are in).
 
 ## Contents
 
@@ -77,7 +77,7 @@ If you cannot open the Claude Docs, this handout restates what each remaining pa
 4. **One way in, one way out.** The front end only sends `Action`s to `World::perform` and plays back the `Event`s it returns. Nothing in Godot changes the world directly. Test hooks for scripted runs live in `rust/dungeon_godot/src/game.rs` and `qa.rs`.
 5. **Determinism.** A recorded list of actions on the same seed must replay to the same world. Every random roll comes from the world's streams in `rng.rs`; a new generator stage gets its own named stream so that it does not shift older stages.
 6. **Record decisions.** Every rule the documents did not settle, and every place where you chose to differ, goes into the design document's Implementation log as an entry for the part (Claude threads: append at the end of the Design tab), or into section 12 here.
-7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 39). Before release this becomes a migration (see 7.3, part 14f).
+7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 45). Before release this becomes a migration (see 7.3, part 14f).
 8. **Original assets only.** New sprites are drawn in code under `tools/art` and new sounds synthesised under `tools/audio`, so that they can be rebuilt. No downloaded or generated-by-service art or sound.
 9. **One pull request at a time per branch.** Restart the branch from `main` after each squash merge.
 10. **Licence.** PolyForm Noncommercial 1.0.0 (`LICENSE`). Fonts in `godot/front` carry their OFL texts.
@@ -467,9 +467,9 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 
 | Area | Item | Owed from | Priority |
 | --- | --- | --- | --- |
-| Character | Perks at ratings 4 and 6 for every skill (the Rules reference lists 36; only Trap-smith exists, as a bare rating check) | 3 | Must |
+| Character | ~~Perks at ratings 4 and 6 for every skill (the Rules reference lists 36; only Trap-smith exists, as a bare rating check)~~ Done in PR 97 | 3 | Must |
 | Character | Healer's wariness of the marked; tier 3 parley with the dead and rising as a wight at six marks | 11 | Should |
-| Sorcery | The Steady rite perk, the later rites, a teacher at camp | 11 | Must |
+| Sorcery | ~~The Steady rite perk~~ (PR 97), the later rites, a teacher at camp | 11 | Must |
 | Sorcery | Ghost salt against the wraith; Sever the thread at range; salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
 | Road and day | Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table) | 9, 10 | Must |
 | Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
@@ -489,7 +489,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
 | Lore | Whispers as a third source of a lord's name | 10e | Should |
 | Body | ~~Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76)~~ Done in PR 78 | 7, 8 | Must |
-| Art | Sprites for the bronze ear, reliquary and scales of the hand-made tombs (painted shapes until then) | 12d | Must |
+| Art | ~~Sprites for the bronze ear, reliquary and scales of the hand-made tombs (painted shapes until then)~~ Done in PR 79 | 12d | Must |
 
 ## 9. Decisions on the open questions
 
@@ -528,6 +528,32 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14b perks, 20 December (PR 97, save version 45)
+
+- **All 36 perks.** `perk.rs` names them in skill order (`Perk::of(skill)`), `Character::has(perk)` and `World::perk(perk)` ask for them, and `data/text/perks.ron` holds their names, texts and log lines. The perks that already existed as bare rating checks (brute entry, soft step, sidestep, eye for stone, tireless, trap-smith, the healing and guts perks, read the room) go through `has()`. The character sheet lists the perks had; the creation screen names both perks of a hovered skill; every skill article in the encyclopedia lists both (a test holds it to `perks.ron`).
+- **Save 45** adds `World.perks` (`PerkState`: second wind spent, things mended, a nocked arrow, turns bled, kerbs read). It is appended to a version 44 world as it loads, as the settlement was for 43. What it counts lasts an expedition and is forgotten in camp. Replays from 44 are refused.
+- **Decisions where the Rules reference was thin or already met:**
+  - *Catlike*: a successful Dodge already takes no harm from any trap, so Catlike halves the harm of a trap the looter fails to dodge.
+  - *Lasting coat*: venom already lasts three wounding blows, so the perk doubles it to six.
+  - *Pin*: there is no aimed shot, so an arrow that hits by a degree or more takes the leg and the target loses a turn.
+  - *Mule*: the burdened band runs to 7/4 of the carry limit, not 6/4, before the looter is overloaded.
+  - *Quick nock*: a step taken straight after a shot costs no time.
+  - *Iron gut*: weak venom and rat-bite sickness (the hazards of tiers 1 and 2). Strong venom and spore lung still take.
+  - *Second wind*: it comes by itself the first time stamina hits 0 in an expedition, to half the pool.
+  - *Sapper*: walking into earth or wall on the crypt level with a pickaxe or shovel in the main hand makes a tunnel face, cleared as rubble with a 40-turn base. Not within 2 tiles of a puzzle vault or a hand-made tomb, nor at the map's edge, nor with a hunter in view. Only in hand, so a stray step into a wall does not start digging.
+  - *Ghost*: footsteps (walking and sneaking) do not reach dormant listeners. Any other sound does.
+  - *Riposte* and *Cleave* strike a new free blow, `Blow::Opening`: no stamina, no time, not pushed. A cleave comes only from a blow struck by choice, so a riposte or a cleave does not chain.
+  - *Heave* sends the target two tiles when the ground is clear (one when only one is) and costs it a turn.
+  - *Thick blood*: after 10 turns of bleeding the serious body wound counts as dressed.
+  - *Read the kerb* and *Know the name* speak when the looter first stands at a mound's mouth each expedition. Restless means risen dead or a spirit in the crypt, or a coffin whose occupant lies restless.
+  - *Field repair* is a row on the making screen (`Action::Mend`): 20 turns, one step up, at best to good, once for each thing an expedition, not in camp.
+  - *Steady rite*: a Standard rite whose roll fails without a fumble takes no price. A fumble still pays.
+  - *Second price*: blood is paid as 2 dread while the nerve will hold it; nerve is paid as blood when it would break and the looter is two wound points or more from going down.
+  - *Sixth sense*: the warning names the side, and what comes is a turn later.
+  - *Nose for it*: a step onto an unfound gas trap stops short and the trap is found.
+  - *Fence's friend* adds 10 to every rate the fence pays (60 to start, the haggled bounds move with it). *Name your price*: a notable piece is valued half as much again at the fence.
+  - *Voice for the dead* marks a whisper true or false with no roll. Parley with wights and lords stays with the "dead" part of 14b.
 
 ### 14a, 20 December (PR 96, no save change)
 

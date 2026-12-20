@@ -132,7 +132,7 @@ impl Interaction {
             Self::Snuff => "Put out",
             Self::Refill => "Refill",
             Self::Force => "Force",
-            Self::Attack(Blow::Strike | Blow::Reach) => "Strike",
+            Self::Attack(Blow::Strike | Blow::Reach | Blow::Opening) => "Strike",
             Self::Attack(Blow::Heavy) => "Heavy blow",
             Self::Attack(Blow::Aimed(Location::Head)) => "Aim for the head",
             Self::Attack(Blow::Aimed(Location::Body)) => "Aim for the body",
@@ -424,6 +424,8 @@ pub struct World {
     /// Where a new looter wakes in camp.
     pub(crate) camp_bed: Option<GridPos>,
     pub(crate) settlement: crate::settlement::Settlement,
+    /// What the perks count between turns.
+    pub(crate) perks: crate::perk::PerkState,
 }
 
 impl World {
@@ -525,6 +527,7 @@ impl World {
             camp: crate::camp::CampState::default(),
             camp_bed: None,
             settlement: Default::default(),
+            perks: Default::default(),
         }
     }
 
@@ -1690,7 +1693,7 @@ impl World {
     pub fn force_modifiers(&self) -> Vec<Modifier> {
         let mut modifiers = if let Some((_, quality)) = self.best_tool(ItemKind::Crowbar) {
             vec![Modifier::new("crowbar", quality)]
-        } else if self.player().character.skill(Skill::Might) >= check::SUPPORT_RATING {
+        } else if self.perk(crate::perk::Perk::BruteEntry) {
             Vec::new()
         } else {
             vec![Modifier::new("bare hands", -4)]

@@ -13,6 +13,7 @@ use crate::entity::{StructureId, StructureKind, Stuck};
 use crate::fight::{Blow, Pending};
 use crate::geom::{Dir8, GridPos};
 use crate::noise::{loud, Sound};
+use crate::perk::Perk;
 use crate::rules::Skill;
 use crate::schedule;
 use crate::task::{Job, Pace};
@@ -102,6 +103,9 @@ pub enum Action {
     TakeWay(u8),
     /// Pour a line of ghost salt across the tile underfoot.
     LaySalt,
+    /// Work a carried thing back a step toward sound, away from the
+    /// forge (the Field repair perk).
+    Mend(ItemId),
 }
 
 /// Costs in hundredths of a turn.
@@ -185,12 +189,25 @@ impl World {
         } else {
             action
         };
+        let nocked = std::mem::take(&mut self.perks.nocked);
         // In a panic the looter's legs are not the player's to command.
         let spent = if self.panic_left > 0 && !self.player().health.is_down() {
             self.panic_step(&mut events)
         } else {
             self.panic_left = 0;
             self.resolve(action, &mut events)
+        };
+        // Quick nock: the step after an arrow is part of the same turn.
+        let stepped = matches!(
+            action,
+            Action::Move(_) | Action::StepBack(_) | Action::Sneak(_) | Action::Run(_)
+        ) && self.player().pos != before_pos
+            && self.player().pos.level == before_pos.level;
+        let spent = if nocked && stepped && spent > 0 {
+            events.push(Event::Message(crate::perk::words().say("quick_nock", &[])));
+            0
+        } else {
+            spent
         };
         if spent > 0 {
             // Keeping still or creeping is quiet; anything else is not.
@@ -232,6 +249,8 @@ impl World {
             self.player_mut().health.sore_head = false;
             events.push(Event::Message("Your head has cleared.".into()));
         }
+        self.second_wind(&mut events);
+        self.perks_home();
         self.refresh_sight();
         self.hire_settle(&mut events);
         self.deep_settle(&mut events);
@@ -298,6 +317,7 @@ impl World {
             Action::Judge(item) => self.judge_testament(item, events),
             Action::SetSnare(snare) => self.set_snare(snare, events),
             Action::TakeWay(n) => self.take_trail_to(n as usize, events),
+            Action::Mend(item) => self.field_repair(item, events),
             Action::ReadTestament(item) => self.read_testament_item(item, events),
             Action::LaySalt => self.lay_salt(events),
             Action::Parley(approach) => self.player_parley(approach, events),
@@ -437,7 +457,14 @@ impl World {
                 };
                 return self.player_interact(InteractionTarget::Structure(door), how, events);
             }
+            if let Some(spent) = self.sap(target, events) {
+                return spent;
+            }
             events.push(Event::Blocked);
+            return cost::FREE;
+        }
+        // Nose for it: the gas is smelled before the foot comes down.
+        if self.smell_gas(target, dir, events) {
             return cost::FREE;
         }
         // Nobody walks onto a trap they know of. Sneaking, they may
@@ -461,7 +488,7 @@ impl World {
         if careful {
             if threats.is_empty() {
                 // Nothing to back away from: an ordinary step.
-            } else if self.player().character.skill(Skill::Dodge) >= check::SUPPORT_RATING {
+            } else if self.perk(Perk::Sidestep) {
                 events.push(Event::Message("You slip back out of reach.".into()));
             } else if self.player().stamina >= 1 {
                 self.player_mut().stamina -= 1;
@@ -494,11 +521,7 @@ impl World {
             self.player_mut().stamina -= run;
         }
         let pace = match gait {
-            Gait::Sneak
-                if self.player().character.skill(Skill::Stealth) >= check::SUPPORT_RATING =>
-            {
-                cost::SNEAK_SOFT
-            }
+            Gait::Sneak if self.perk(Perk::SoftStep) => cost::SNEAK_SOFT,
             Gait::Sneak => cost::SNEAK,
             Gait::Run => cost::STEP / 2,
             _ => cost::STEP,

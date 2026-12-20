@@ -606,7 +606,15 @@ impl World {
 
     /// A fumble at the start of a job: the tool is the worse for it, or
     /// the looter is.
-    fn task_setback(&mut self, tool: Option<ItemId>, events: &mut Vec<Event>) {
+    pub(crate) fn task_setback(&mut self, tool: Option<ItemId>, events: &mut Vec<Event>) {
+        // Steady hands: the tool skids, and the grip saves it.
+        if let Some(t) = tool.filter(|_| self.perk(crate::perk::Perk::SteadyHands)) {
+            let item = self.item(t).display_name();
+            events.push(Event::Message(
+                crate::perk::words().say("steady_hands", &[("item", &item)]),
+            ));
+            return;
+        }
         let worn = tool.and_then(|t| {
             let item = &mut self.items[t.0 as usize];
             let quality = item.quality.as_mut()?;

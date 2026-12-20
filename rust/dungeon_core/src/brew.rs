@@ -1004,7 +1004,7 @@ impl World {
                         ),
                         format!(
                             "The next {} blows that wound something living do more. It is nothing to the dead.",
-                            d.venom_doses
+                            self.venom_doses()
                         ),
                         true,
                     ),
@@ -1196,7 +1196,7 @@ impl World {
                 self.brew.venom = Some(Venom {
                     item: blade,
                     strong: kind == ItemKind::StrongVenom,
-                    doses: d.venom_doses,
+                    doses: self.venom_doses(),
                 });
                 say(
                     events,
@@ -1625,6 +1625,17 @@ impl World {
 
     /// Venom on the blade that has just wounded something: the hits it
     /// adds, if what was wounded is alive to feel it.
+    /// How many wounding blows a coat of venom lasts: twice as many for
+    /// one who knows how to lay it on (Lasting coat).
+    pub fn venom_doses(&self) -> u8 {
+        let doses = recipes().venom_doses;
+        if self.perk(crate::perk::Perk::LastingCoat) {
+            doses * 2
+        } else {
+            doses
+        }
+    }
+
     pub(crate) fn venom_bites(
         &mut self,
         target: ActorId,
@@ -1830,6 +1841,7 @@ impl World {
                 });
             }
         }
+        rows.extend(self.repair_rows());
         rows.extend(self.testament_rows());
         rows.extend(self.snare_rows());
         if self.carried_count(ItemKind::GhostSalt) > 0 {

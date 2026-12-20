@@ -3177,7 +3177,8 @@ impl Game {
                 | Action::Judge(_)
                 | Action::ReadTestament(_)
                 | Action::SetSnare(_)
-                | Action::LaySalt)
+                | Action::LaySalt
+                | Action::Mend(_))
         ) {
             self.close_camp();
         }
@@ -3928,6 +3929,12 @@ impl Game {
             player.health.summary()
         );
         let camp = self.world.camp();
+        let perks: Vec<&str> = ch.perks().iter().map(|p| p.name()).collect();
+        out += &if perks.is_empty() {
+            "  Perks: none yet. A skill at 4 brings one, and at 6 another.  \n".to_string()
+        } else {
+            format!("  Perks: {}  \n", perks.join(", "))
+        };
         out += &format!("  Development points {}", camp.points);
         if !camp.lessons.is_empty() {
             let learned: Vec<&str> = camp.lessons.iter().map(|s| s.name()).collect();

@@ -603,6 +603,16 @@ impl World {
         if said == Said::Other {
             return said;
         }
+        // Voice for the dead: one who knows the dead's voice knows a lie.
+        if self.perk(crate::perk::Perk::VoiceForTheDead) {
+            let key = if said == Said::True {
+                "whisper_true"
+            } else {
+                "whisper_false"
+            };
+            events.push(Event::Message(crate::perk::words().say(key, &[])));
+            return said;
+        }
         // Whether to believe it: the better of Lore and Empathy.
         let character = self.player().character.clone();
         let skill = if character.skill(Skill::Lore) >= character.skill(Skill::Empathy) {
@@ -717,6 +727,36 @@ mod tests {
             crate::world::InteractionTarget::Item(torch),
             crate::world::Interaction::Light,
         ));
+    }
+
+    #[test]
+    fn a_voice_for_the_dead_knows_its_lies_without_a_roll() {
+        let mut w = hall();
+        while w.player().character.skill(Skill::Empathy) < 6 {
+            w.player_mut().character.raise_skill(Skill::Empathy);
+        }
+        light_up(&mut w);
+        let ghoul = w.spawn_actor(ActorKind::Ghoul, at(17, 2)).unwrap();
+        w.actors[ghoul.0 as usize].mind.state = State::Dormant;
+        w.whisperer_comes(None, &mut Vec::new());
+        let (mut truths, mut lies) = (0, 0);
+        for _ in 0..60 {
+            let mut events = Vec::new();
+            let what = w.whisper(&mut events);
+            assert!(!events.iter().any(|e| matches!(e, Event::Check(_))));
+            match what {
+                Said::True => {
+                    assert!(said(&events, "That was true"));
+                    truths += 1;
+                }
+                Said::False => {
+                    assert!(said(&events, "That was a lie"));
+                    lies += 1;
+                }
+                _ => {}
+            }
+        }
+        assert!(truths > 3 && lies > 3, "{truths} true, {lies} false");
     }
 
     #[test]

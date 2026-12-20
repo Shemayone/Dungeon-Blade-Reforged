@@ -180,6 +180,8 @@ impl World {
                         self.actors[leader.0 as usize].alive = false;
                         if self.spawn_gang(at, size).is_none() {
                             self.sign(events);
+                        } else {
+                            self.forewarned(at, events);
                         }
                     }
                     None => self.sign(events),
@@ -204,14 +206,38 @@ impl World {
                 6 => ActorKind::Shambler,
                 _ => ActorKind::BoneWalker,
             };
+            let mut first = None;
             for _ in 0..count {
-                came += self.arrive(kind).is_some() as u32;
+                if let Some(id) = self.arrive(kind) {
+                    came += 1;
+                    first = first.or(Some(self.actor(id).pos));
+                    if self.perk(crate::perk::Perk::SixthSense) {
+                        // The turn of warning is a turn it is later.
+                        self.actors[id.0 as usize].next_time += crate::schedule::TURN;
+                    }
+                }
+            }
+            if let Some(at) = first {
+                self.forewarned(at, events);
             }
         }
         // Nowhere for it to come from: the looter gets the sign of it.
         if came == 0 {
             self.sign(events);
         }
+    }
+
+    /// Sixth sense: the hair on the neck says something is coming, and
+    /// from where.
+    pub(crate) fn forewarned(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        if !self.perk(crate::perk::Perk::SixthSense) {
+            return;
+        }
+        let here = self.player().pos;
+        let side = Dir8::toward(here, at).map_or("dark", |d| d.name());
+        events.push(Event::Message(
+            crate::perk::words().say("sixth_sense", &[("side", side)]),
+        ));
     }
 
     /// Brings a wandering creature in out of sight, on its way to the

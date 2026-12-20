@@ -56,6 +56,7 @@ impl World {
     /// Passive Detection: one roll at -2 the first time a hidden thing
     /// comes within two tiles. Only a success is shown.
     pub(crate) fn glance_about(&mut self, events: &mut Vec<Event>) {
+        self.read_kerbs(events);
         for id in self.hidden_near(GLANCE_RADIUS) {
             if self.actor(id).glanced {
                 continue;
@@ -64,7 +65,7 @@ impl World {
             let character = self.player().character.clone();
             let mut modifiers = self.detection_modifiers();
             // Eye for stone (Detection 4): no penalty for not looking.
-            if character.skill(Skill::Detection) < check::SUPPORT_RATING {
+            if !character.has(crate::perk::Perk::EyeForStone) {
                 modifiers.push(Modifier::new("in passing", -2));
             }
             let result = check::check(

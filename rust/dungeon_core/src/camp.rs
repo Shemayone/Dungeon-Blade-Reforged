@@ -345,6 +345,10 @@ pub struct Buying {
     pub fumble: i32,
 }
 
+/// What Fence's friend adds to the fence's rate, in the hundred: 60
+/// where others start at 50.
+pub const FENCE_FRIEND: i32 = 10;
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FenceRow {
@@ -1389,13 +1393,15 @@ impl World {
                 modifiers,
             );
             let d = &data().camp;
+            let friend = self.fence_friend();
             let percent = if trader == Trader::Fence {
                 if result.fumble {
-                    d.fence.least
+                    d.fence.least + friend
                 } else if !result.success {
-                    d.fence.pays - d.fence.step
+                    d.fence.pays + friend - d.fence.step
                 } else {
-                    (d.fence.pays + d.fence.step * result.degrees as i32).min(d.fence.most)
+                    (d.fence.pays + friend + d.fence.step * result.degrees as i32)
+                        .min(d.fence.most + friend)
                 }
             } else if result.fumble {
                 d.buying.fumble
@@ -1424,10 +1430,20 @@ impl World {
         0
     }
 
+    /// What Fence's friend adds to every rate the fence pays, in the
+    /// hundred.
+    pub fn fence_friend(&self) -> i32 {
+        if self.perk(crate::perk::Perk::FencesFriend) {
+            FENCE_FRIEND
+        } else {
+            0
+        }
+    }
+
     fn haggle(&self, trader: Trader) -> i32 {
         self.camp.haggled.iter().find(|(t, _)| *t == trader).map_or(
             if trader == Trader::Fence {
-                data().camp.fence.pays
+                data().camp.fence.pays + self.fence_friend()
             } else {
                 0
             },
@@ -1586,6 +1602,13 @@ impl World {
                 if flood > 0 {
                     why.push_str(&format!(", {flood} less for the {before} he already has"));
                 }
+                // Name your price: a piece worth a name is sold as one.
+                let value = if item.notable && self.perk(crate::perk::Perk::NameYourPrice) {
+                    why.push_str(", and half as much again for a piece with a name");
+                    value * 3 / 2
+                } else {
+                    value
+                };
                 Some((whole(value * percent / 100 * (100 - flood) / 100), why))
             }
             Trader::Smith => {
@@ -3208,6 +3231,40 @@ mod tests {
         w.travel(&mut events);
         assert_eq!(w.camp.visit, 2);
         assert!(w.kept.0.is_empty());
+    }
+
+    #[test]
+    fn a_fences_friend_starts_at_sixty_and_a_named_piece_fetches_half_again() {
+        let looter = |bargain: u8| {
+            let mut w = camp(7, Background::Thief);
+            while w.player().character.skill(Skill::Bargain) < bargain {
+                w.player_mut().character.raise_skill(Skill::Bargain);
+            }
+            beside(&mut w, Trader::Fence);
+            let cup = give(
+                &mut w,
+                Find {
+                    make: Some(Make::Silver),
+                    ..Find::plain(ItemKind::Chalice)
+                },
+            );
+            (w, cup)
+        };
+        let (plain, cup) = looter(3);
+        assert_eq!(plain.bid(Trader::Fence, cup).unwrap().0, 200, "half of 40");
+        let (mut friend, cup) = looter(4);
+        assert_eq!(
+            friend.bid(Trader::Fence, cup).unwrap().0,
+            240,
+            "sixty in the hundred"
+        );
+        friend.items[cup.0 as usize].notable = true;
+        let (named, _) = friend.bid(Trader::Fence, cup).unwrap();
+        let (mut priced, cup) = looter(6);
+        priced.items[cup.0 as usize].notable = true;
+        let (dear, why) = priced.bid(Trader::Fence, cup).unwrap();
+        assert!(why.contains("half as much again"), "{why}");
+        assert!(dear.abs_diff(named * 3 / 2) <= 10, "{dear} against {named}");
     }
 
     #[test]

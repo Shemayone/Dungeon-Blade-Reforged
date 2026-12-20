@@ -113,11 +113,43 @@ impl World {
         self.player().character.carry_limit().max(0) as u32 * 10
     }
 
+    /// How far the burdened band runs, in quarters of the carry limit:
+    /// six, or seven for a mule.
+    fn burdened_quarters(&self) -> u32 {
+        if self.perk(crate::perk::Perk::Mule) {
+            crate::perk::MULE_QUARTERS
+        } else {
+            6
+        }
+    }
+
+    /// How many of a kind share one cell of the looter's own pack: twice
+    /// as many coins, gems and lengths of cloth for one who packs tight.
+    pub fn cell_holds(&self, kind: ItemKind, carried: bool) -> u32 {
+        let tight = matches!(
+            kind,
+            ItemKind::Coins | ItemKind::Gem | ItemKind::BurialCloth
+        );
+        if carried && tight && self.perk(crate::perk::Perk::TightPack) {
+            kind.stack_limit() * 2
+        } else {
+            kind.stack_limit()
+        }
+    }
+
+    /// Whether an item is in a storage the looter carries.
+    fn in_the_pack(&self, id: ItemId) -> bool {
+        match self.item(id).location {
+            ItemLocation::Container(c) => self.carried_storages().contains(&c),
+            _ => false,
+        }
+    }
+
     pub fn burden(&self) -> Burden {
         let (load, limit) = (self.carried_weight(), self.carry_limit());
         if load <= limit {
             Burden::Unburdened
-        } else if load * 2 <= limit * 3 {
+        } else if load * 4 <= limit * self.burdened_quarters() {
             Burden::Burdened
         } else if load <= limit * 2 {
             Burden::Overloaded
@@ -268,7 +300,7 @@ impl World {
         if !self.stacks_with(from, into) {
             return 0;
         }
-        let limit = self.item(from).kind.stack_limit();
+        let limit = self.cell_holds(self.item(from).kind, self.in_the_pack(into));
         let room = limit.saturating_sub(self.item(into).count);
         let moved = room.min(self.item(from).count);
         self.items[into.0 as usize].count += moved;
@@ -719,6 +751,22 @@ mod tests {
 
     fn act(w: &mut World, id: StructureId, how: Interaction) -> Vec<Event> {
         w.perform(Action::Interact(InteractionTarget::Structure(id), how))
+    }
+
+    #[test]
+    fn a_mule_is_burdened_where_others_are_overloaded() {
+        let mut w = hall(Background::Gravedigger);
+        while w.player().character.skill(Skill::Packing) < 6 {
+            w.player_mut().character.raise_skill(Skill::Packing);
+        }
+        let limit = w.carry_limit();
+        let short = limit * 8 / 5 - w.carried_weight();
+        ballast(&mut w, short);
+        let load = w.carried_weight();
+        assert!(load * 2 > limit * 3, "past the burdened band of others");
+        assert_eq!(w.burden(), Burden::Burdened);
+        ballast(&mut w, limit / 4);
+        assert_eq!(w.burden(), Burden::Overloaded);
     }
 
     #[test]

@@ -1193,7 +1193,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 4, brute entry: no -4 for forcing doors with bare hands."],
+                    list: [
+                        "At 4, brute entry: no penalty for forcing doors and lids with bare hands.",
+                        "At 6, heave: a shove sends the target two tiles and knocks it down.",
+                    ],
                 ),
             ],
         ),
@@ -1210,6 +1213,13 @@
                     list: [
                         "Attack: 2d6, plus Strength, plus Melee, plus the weapon's quality, against the target's Defence.",
                         "Parry: a looter holding a weapon or shield defends with 6 plus Strength, plus Melee, plus the weapon's parry bonus, where that beats their dodge. A shield adds its bonus on top.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, riposte: a free strike when an enemy beside you fumbles an attack on you.",
+                        "At 6, cleave: after a killing blow, one free strike at another enemy beside you.",
                     ],
                 ),
             ],
@@ -1233,6 +1243,13 @@
                         "Clearing rubble: 240 turns, Hard.",
                         "Digging out a buried mound: 900 turns, Standard, with a [[shovel]].",
                         "Breaking a ceiling prop: 20 turns, Standard.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, steady hands: tools never lose condition from your failures.",
+                        "At 6, sapper: dig a tunnel through the earth of the crypts, 40 turns a tile, by walking into it with a pickaxe or a shovel in hand.",
                     ],
                 ),
             ],
@@ -1260,7 +1277,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 4, soft step: sneaking costs 1.5 turns a step, not 2."],
+                    list: [
+                        "At 4, soft step: sneaking costs a turn and a half a step, not two.",
+                        "At 6, ghost: the dormant dead never wake at the sound of your feet alone.",
+                    ],
                 ),
             ],
             notes: ["Light gives a looter away long before noise does. Most of the dead see a carried light from 20 tiles."],
@@ -1278,6 +1298,13 @@
                     list: [
                         "Shooting a bow. Each shot spends an [[arrows|arrow]], which can sometimes be picked up again. Turning the bow on one enemy gives any others beside the looter a free strike.",
                         "Throwing a [[fire_pot]], [[smoke_pot]], [[sleep_dust]] or [[ghost_salt]] at a tile up to 5 away.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, quick nock: shoot and take a step in the same turn.",
+                        "At 6, pin: an arrow that hits well takes the target in the leg and stops it for a turn.",
                     ],
                 ),
             ],
@@ -1300,7 +1327,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 4, sidestep: stepping back with the guard up (Shift and a direction) costs no stamina."],
+                    list: [
+                        "At 4, sidestep: stepping back with your guard up costs no stamina.",
+                        "At 6, catlike: a trap you fail to dodge does you only half its harm.",
+                    ],
                 ),
             ],
             notes: ["A burdened looter's dodge takes the burden penalty. A parry does not."],
@@ -1323,6 +1353,13 @@
                         "At 3 or more a looter can judge the weight of a thing by eye to the tenth of a stone, which matters at a weight plinth.",
                     ],
                 ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, tight pack: coins, gems and burial cloth stack twice as deep in the pack.",
+                        "At 6, mule: burdened, you carry up to one and three quarters of your limit before you are overloaded.",
+                    ],
+                ),
             ],
         ),
         (
@@ -1339,6 +1376,13 @@
                         "Wound threshold: 4, plus [[endurance|Endurance]], plus Brawn.",
                         "Resisting choking gas (Standard), sleeping gas (Hard), grave mold spores (Hard), venom and numbing.",
                         "A looter who goes down has 5 turns for each point of Brawn before they die, unless the bleeding is stopped.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, thick blood: bleeding stops by itself after 10 turns.",
+                        "At 6, iron gut: weak venom and the sickness of a rat bite do not take you.",
                     ],
                 ),
             ],
@@ -1364,7 +1408,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 6, tireless: rest gives back a point every 2 turns."],
+                    list: [
+                        "At 4, second wind: once an expedition, when your stamina runs out, half of it comes back at once.",
+                        "At 6, tireless: resting gives back a point of stamina every 2 turns.",
+                    ],
                 ),
             ],
         ),
@@ -1387,6 +1434,13 @@
                         "Learning a rite from a [[scroll]].",
                         "Telling a true whisper from a false one, if Lore is the better of Lore and [[empathy|Empathy]].",
                         "Finding [[bog_herbs]] on the moor (Easy).",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, read the kerb: standing at a mound's mouth, you read the rank of the one it was raised for.",
+                        "At 6, know the name: standing at a mound's mouth, you know whether its dead lie quiet or restless.",
                     ],
                 ),
             ],
@@ -1412,7 +1466,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 6, trap-smith: a disarmed trap can be reset so that it fires on the next creature to pass."],
+                    list: [
+                        "At 4, field repair: mend a step of an item's condition away from the forge, once an item each expedition, in 20 turns.",
+                        "At 6, trap-smith: set a disarmed trap again so that it fires on the next creature to pass.",
+                    ],
                 ),
             ],
         ),
@@ -1439,6 +1496,13 @@
                     heading: "Her rites",
                     text: ["Three rites are never found on a scroll. [sorceress] teaches them to those who run her errands: Red Sight, which shows the living and the risen through stone for a while; Bind the Risen, which makes one of the risen of a tier Witchcraft can hold follow and fight for the looter until the next day; and the blood rite, said only under the deepest field, which opens the way down and ties the one who says it to her."],
                 ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, steady rite: a Standard rite that fails takes no price.",
+                        "At 6, second price: a rite's price in blood is paid in nerve, or its price in nerve in blood, when the other comes cheaper.",
+                    ],
+                ),
             ],
             see_also: ["brewing"],
         ),
@@ -1463,7 +1527,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 4, eye for stone: passive Detection loses its -2."],
+                    list: [
+                        "At 4, eye for stone: noticing traps and hidden doors in passing loses its -2.",
+                        "At 6, sixth sense: a turn of warning, and the way it comes from, before something wandering arrives.",
+                    ],
                 ),
             ],
             notes: ["A [[probing_pole]] adds 2 to finding traps in the tile ahead."],
@@ -1489,7 +1556,7 @@
                     heading: "Perks",
                     list: [
                         "At 4, field surgeon: serious wounds are treated at Standard.",
-                        "At 6, stitch the dying: stopping the dying is Hard, with no penalty on oneself.",
+                        "At 6, stitch the dying: stopping the dying is Hard, and done on yourself without penalty.",
                     ],
                 ),
             ],
@@ -1510,6 +1577,13 @@
                         "Scraping a sample of [[grave_mold]] without bursting it (Hard).",
                         "Distilling [[antidote|antidotes]], [[weak_venom]], [[strong_venom]], [[smoke_pot|smoke pots]] and [[sleep_dust]]; see [[brewing]].",
                         "Supports [[healing|Healing]] and [[witchcraft|Witchcraft]]: at 4 or more it adds +1 to their checks.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, lasting coat: venom laid on a blade lasts twice as many wounding blows.",
+                        "At 6, nose for it: a gas trap is always smelled before it fires.",
                     ],
                 ),
             ],
@@ -1535,6 +1609,13 @@
                         "Settling a share with a gang underground, Bargain against the leader's.",
                     ],
                 ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, fence's friend: the fence starts at 60 percent of value, not 50.",
+                        "At 6, name your price: notable pieces sell for half as much again.",
+                    ],
+                ),
             ],
             notes: ["[[packing|Packing]] at 4 or more adds +1."],
         ),
@@ -1557,8 +1638,8 @@
                 (
                     heading: "Perks",
                     list: [
-                        "At 4, steady: no dread from merely seeing tier 1 and 2 creatures.",
-                        "At 6, unbroken: panic is a single frozen turn, with nothing dropped.",
+                        "At 4, steady: no dread from the mere sight of the dead of the first two tiers.",
+                        "At 6, unbroken: panic is one frozen turn, with nothing dropped.",
                     ],
                 ),
             ],
@@ -1583,7 +1664,10 @@
                 ),
                 (
                     heading: "Perks",
-                    list: ["At 4, read the room: a gang's mood is known at a glance, with no roll."],
+                    list: [
+                        "At 4, read the room: a gang's mood and nerve are known at a glance.",
+                        "At 6, voice for the dead: you know a true whisper from a false one.",
+                    ],
                 ),
             ],
         ),

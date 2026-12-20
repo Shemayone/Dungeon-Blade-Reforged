@@ -51,6 +51,7 @@ pub mod names;
 pub mod noise;
 pub mod pages;
 pub mod path;
+pub mod perk;
 pub mod picture;
 pub mod provisions;
 pub mod puzzle;
