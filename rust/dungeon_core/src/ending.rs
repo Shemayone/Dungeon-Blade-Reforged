@@ -154,9 +154,8 @@ impl World {
         let wyrm = self.story.wyrm_end.map_or("alive", |e| e.key()).to_string();
         let closing = w.closings.get(&wyrm).cloned().unwrap_or_default();
         let lost = &self.story.lost_looters;
-        let counted = |n: u32, one: &str, many: &str| {
-            format!("{n} {}", if n == 1 { one } else { many })
-        };
+        let counted =
+            |n: u32, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
         let days = self.story.ended_day.unwrap_or(self.today() as u32) + 1;
         let numbers = w
             .numbers
