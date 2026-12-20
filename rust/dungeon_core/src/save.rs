@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 22;
+pub const VERSION: u32 = 23;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -57,6 +57,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_brewing,
     before_the_pots,
     before_the_puzzles,
+    before_the_names,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -204,6 +205,13 @@ fn before_the_pots(_: &[u8]) -> Result<Vec<u8>, String> {
 /// about its districts. Its worlds are not brought forward.
 fn before_the_puzzles(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the vaults had their puzzles, and cannot be continued".to_string())
+}
+
+/// Version 22 had three kinds of puzzle: no statues on drums, no
+/// plinth that weighs its treasure and no seal set to a name. Its
+/// worlds are not brought forward.
+fn before_the_names(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the seals had names, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

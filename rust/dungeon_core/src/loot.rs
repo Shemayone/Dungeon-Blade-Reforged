@@ -259,7 +259,7 @@ impl Find {
         }
     }
 
-    fn made(kind: ItemKind, make: Make) -> Self {
+    pub(crate) fn made(kind: ItemKind, make: Make) -> Self {
         Self {
             make: Some(make),
             ..Self::plain(kind)
@@ -823,6 +823,15 @@ impl World {
                 continue;
             }
             let id = StructureId(i as u32);
+            // The parts of a puzzle are found by the puzzle's own rule.
+            if st.hidden
+                && matches!(
+                    st.kind,
+                    crate::entity::StructureKind::VaultSeal | crate::entity::StructureKind::Mosaic
+                )
+            {
+                continue;
+            }
             if st.hidden {
                 let kind = st.kind;
                 self.structures[i].hidden = false;

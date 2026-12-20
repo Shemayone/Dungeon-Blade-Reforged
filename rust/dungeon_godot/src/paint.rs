@@ -255,6 +255,25 @@ pub fn flagstone(c: &mut Gd<CanvasItem>, at: Vector2, lifted: bool) {
     }
 }
 
+/// A mark at the rim of a tile for which of eight ways a statue on
+/// it looks: 0 is north, and they run round by the east.
+pub fn gaze(c: &mut Gd<CanvasItem>, way: u8, at: Vector2) {
+    let (dx, dy) = [
+        (0.0, -1.0),
+        (1.0, -1.0),
+        (1.0, 0.0),
+        (1.0, 1.0),
+        (0.0, 1.0),
+        (-1.0, 1.0),
+        (-1.0, 0.0),
+        (-1.0, -1.0),
+    ][way as usize % 8];
+    let s = TILE;
+    let (x, y) = (0.44 + dx * 0.4, 0.44 + dy * 0.4);
+    c.draw_rect(part(at, s, x - 0.02, y - 0.02, 0.16, 0.16), rgb(20, 16, 14));
+    c.draw_rect(part(at, s, x, y, 0.12, 0.12), rgb(250, 215, 100));
+}
+
 pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     let s = TILE;
     let open = st.state == OpenState::Open;
@@ -273,6 +292,22 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.36, 0.14, 0.28, 0.56), rgb(92, 92, 98));
             c.draw_rect(part(at, s, 0.47, 0.22, 0.06, 0.4), rgb(10, 10, 12));
             c.draw_rect(part(at, s, 0.5, 0.1, 0.24, 0.06), rgb(150, 110, 60));
+        }
+        StructureKind::PivotStatue => {
+            c.draw_rect(part(at, s, 0.25, 0.7, 0.5, 0.2), rgb(70, 70, 76));
+            c.draw_rect(part(at, s, 0.36, 0.2, 0.28, 0.5), rgb(130, 130, 136));
+            c.draw_rect(part(at, s, 0.4, 0.08, 0.2, 0.16), rgb(150, 150, 156));
+        }
+        StructureKind::Mosaic => {
+            for n in 0..5 {
+                let f = n as f32 * 0.18;
+                c.draw_rect(part(at, s, 0.08 + f, 0.08, 0.1, 0.84), rgb(150, 140, 115));
+                c.draw_rect(part(at, s, 0.1 + f, 0.1 + f, 0.1, 0.1), rgb(55, 55, 60));
+            }
+        }
+        StructureKind::Carving => {
+            c.draw_rect(part(at, s, 0.2, 0.15, 0.6, 0.6), rgb(100, 100, 106));
+            c.draw_rect(part(at, s, 0.36, 0.3, 0.28, 0.3), rgb(40, 40, 46));
         }
         StructureKind::Phylactery => phylactery(c, at, open),
         StructureKind::Flagstone => flagstone(c, at, open),

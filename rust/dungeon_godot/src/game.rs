@@ -500,8 +500,6 @@ impl INode2D for Game {
                         .container
                         .is_some_and(|c| !self.world.container(c).is_empty())
                         || st.burial.is_some();
-                    // A part of a puzzle shows its state the same way.
-                    let laden = self.world.puzzle_look(*s).unwrap_or(laden);
                     if let StructureKind::Building(building) = st.kind {
                         let shade = if visible {
                             (6.0 - self.world.sight().brightness(pos).min(6) as f32) * 0.09
@@ -513,6 +511,17 @@ impl INode2D for Game {
                     if let Some(done) = self.art.camp_thing(&mut canvas, st.kind, beat, at) {
                         if !done {
                             paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    // A part of a puzzle has a picture for the state it
+                    // is in, and a statue a mark for the way it looks.
+                    if let Some((sheet, pair)) = self.world.puzzle_sheet(*s) {
+                        if !self.art.sheet_pair(&mut canvas, sheet, pair, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        if let Some(way) = self.world.statue_way(*s) {
+                            paint::gaze(&mut canvas, way, at);
                         }
                         continue;
                     }
@@ -1317,9 +1326,10 @@ impl Game {
     }
 
     /// Sets the looter down beside a part of the first puzzle of a kind
-    /// ("offering", "dark", "levers"): its "door", "altar", "painting",
-    /// "lever0" or "lever1". For the test scripts. False when the field
-    /// has no such puzzle.
+    /// ("offering", "dark", "levers", "gaze", "plinth", "name"): its
+    /// "door", "altar", "painting", "lever0", "lever1", "statue0" and on,
+    /// "mosaic", "plinth", "carving0" and on. For the test scripts. False
+    /// when the field has no such puzzle.
     #[func]
     fn go_to_puzzle(&mut self, kind: GString, part: GString) -> bool {
         let Some(at) = self.world.puzzle_spot(&kind.to_string(), &part.to_string()) else {
@@ -1333,6 +1343,56 @@ impl Game {
             camera.reset_smoothing();
         }
         self.refresh_ui();
+        true
+    }
+
+    /// Stands the looter by a part of the first puzzle of a kind and
+    /// does there the thing whose label begins so, at that part and no
+    /// other. For the test scripts.
+    #[func]
+    fn work_puzzle(&mut self, kind: GString, part: GString, label: GString) -> bool {
+        let (kind, part, label) = (kind.to_string(), part.to_string(), label.to_string());
+        let Some(id) = self.world.puzzle_part(&kind, &part) else {
+            return false;
+        };
+        if !self.go_to_puzzle(GString::from(kind.as_str()), GString::from(part.as_str())) {
+            return false;
+        }
+        let at = self.world.structure(id).pos;
+        let found = self
+            .world
+            .interactions_at(at)
+            .into_iter()
+            .find(|(target, action)| {
+                *target == InteractionTarget::Structure(id) && action.label().starts_with(&label)
+            });
+        match found {
+            Some((target, action)) => {
+                self.perform(target, action);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Lays a puzzle of every kind the field has none of. For the test
+    /// scripts.
+    #[func]
+    fn puzzle_of_each(&mut self) -> bool {
+        self.world.puzzle_of_each()
+    }
+
+    /// Lifts the treasure off the nearest plinth, with a like weight
+    /// left in its place or without. For the test scripts.
+    #[func]
+    fn lift_treasure(&mut self, stand_in: bool) -> bool {
+        let Some(treasure) = self.world.plinth_treasure(stand_in) else {
+            return false;
+        };
+        self.act(Action::MoveItem(
+            treasure,
+            dungeon_core::action::ItemDest::Ground,
+        ));
         true
     }
 
@@ -2241,7 +2301,10 @@ impl Game {
         // A door under plaster is wall until it is found.
         let walled = cell.structures.iter().any(|s| {
             let st = self.world.structure(*s);
-            st.kind == StructureKind::SecretDoor && st.hidden
+            matches!(
+                st.kind,
+                StructureKind::SecretDoor | StructureKind::VaultSeal
+            ) && st.hidden
         });
         let tile = if walled {
             dungeon_core::Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))

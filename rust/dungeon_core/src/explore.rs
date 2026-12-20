@@ -143,7 +143,7 @@ impl World {
         if success {
             found += self.find_caches(events);
         }
-        self.puzzle_search(events);
+        found += self.puzzle_search(total, events);
         // A pole goes ahead of the hand, into every crack of the floor.
         let pole = self.holds(ItemKind::ProbingPole);
         let probed = total

@@ -351,7 +351,9 @@ impl World {
                         .iter()
                         .copied()
                         .find(|s| self.structure(*s).blocks_movement())
-                });
+                })
+                // What passes for wall is wall to whoever walks into it.
+                .filter(|s| !self.structure(*s).hidden);
             // Walking into one of the camp's people is a greeting, and
             // into the signpost a setting out.
             if let Some(door) = door {
@@ -1008,6 +1010,11 @@ impl World {
         let from = self.item(item).location;
         let from_pos = self.item_pos(item);
         let spent = self.place_item(item, dest, from, rummage, &name, events);
+        // A plinth that weighs what it holds does not wait for the
+        // clock: setting a thing down can cost no time at all.
+        if self.item(item).location != from {
+            self.puzzle_turn(0, events);
+        }
         // Out of a tomb and into the hand is the first good look at it.
         if self.item(item).location != from
             && matches!(from, ItemLocation::Container(c) if !self.carried_storages().contains(&c))

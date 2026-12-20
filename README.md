@@ -385,6 +385,19 @@ Milestone 11, fourth part: puzzle vaults.
 ![A painting of gifts, and one of them on the floor](docs/m11-painting.png)
 ![The door with the closed eye](docs/m11-closed-eye.png)
 
+Milestone 11, fifth part: the other three puzzles.
+
+- Statue gaze: three statues on drums (four from the third tier), each looking one of eight ways, and a place in the wall they must all look at. Turning one a step left or right is Might at Easy, 2 turns, loudness 4. When all look at the place, the wall there slides aside. A search finds the mosaic under the dust (Detection at the district's difficulty) and its line says where they are to look; after that each statue's note says which way it should face. The door itself can be found by a search one step harder and broken like any stone door. From the third tier a stone warden may stand among the statues.
+- Weight plinth: a room left open, a silver or gold burial mask on a plinth, and a crossbow under it of the district's tier. The plinth holds four cells by two. Lift the mask with something within 1 stone of its weight left beside it and the plinth holds; lift it bare and the trap looses. A search finds the seam, and disarming it is one step harder than a trap of its tier. With Packing 3 the plinth's note gives the weight exactly, otherwise as light, middling or heavy.
+- Name of the dead: a seal with three rings of four to six signs, no sign on two rings, and the name in three parts cut in the walls of the nearest rooms. Studying a carving copies its sign into the seal's note; Lore at Standard also says which part of the name it is. Each turn of a ring is one turn. Pressing the seal set to the name opens it; the second wrong setting fires the ward on it, and so does breaking it. At the fourth tier and deeper one more carving is a lie, and only a good reading shows it. Speak with the dead, asked of any body in the district, gives the whole name.
+- A plinth weighs what it holds the moment a thing is moved, not at the end of the turn.
+- A piece of wall that is a hidden door is wall to walk into: nothing sets about breaking it until it is found.
+- The scripted run lays any kind the field went without (`game.puzzle_of_each()`), then works all six.
+- Saves are version 23.
+
+![A statue turned on its drum, and the mosaic](docs/m11-statue.png)
+![The seal with three rings](docs/m11-rings.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

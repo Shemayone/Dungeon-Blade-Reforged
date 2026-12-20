@@ -87,6 +87,12 @@ pub enum StructureKind {
     VaultGate,
     /// An iron lever in a slot in the wall.
     Lever,
+    /// A statue on a drum that turns.
+    PivotStatue,
+    /// A floor of small stones with a line run through it.
+    Mosaic,
+    /// A name-sign cut in a wall.
+    Carving,
 }
 
 /// Small things that dress a chamber.
@@ -157,6 +163,9 @@ impl StructureKind {
             Self::VaultSeal => "vault door",
             Self::VaultGate => "vault grate",
             Self::Lever => "lever",
+            Self::PivotStatue => "statue",
+            Self::Mosaic => "mosaic",
+            Self::Carving => "carving",
         }
     }
 
@@ -206,6 +215,9 @@ impl StructureKind {
             Self::VaultSeal => "A door of one stone, fitted so close that a knife would not go in beside it. There is no ring, no latch and no keyhole.",
             Self::VaultGate => "A grate of black iron bars as thick as a wrist, let down in grooves cut for it. Chains run up from it into the roof.",
             Self::Lever => "An iron lever as long as a forearm, standing in a slot in the wall. Something heavy hangs on the far end of it.",
+            Self::PivotStatue => "A robed figure of grey stone, a little over life size, standing on a drum set in a ring of worn stone. The drum turns.",
+            Self::Mosaic => "A floor of small stones, black, white and red, in a pattern of knots. One line of darker stones runs straight through all of it.",
+            Self::Carving => "A sign cut deep in the wall inside a ring, the way the old people wrote a name.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -256,7 +268,7 @@ impl StructureKind {
             Self::OfferingTable => Some((3, 2)),
             // A statue wears one thing; a plinth shows one.
             Self::Statue => Some((1, 1)),
-            Self::Plinth => Some((2, 2)),
+            Self::Plinth => Some((4, 2)),
             Self::Remains => Some((3, 2)),
             Self::DeadLooter => Some((6, 5)),
             Self::Flagstone | Self::Dressing(Dressing::OrganJars) => Some((2, 2)),

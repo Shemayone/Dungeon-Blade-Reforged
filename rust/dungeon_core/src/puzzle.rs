@@ -15,11 +15,11 @@ use serde::{Deserialize, Serialize};
 use crate::action::cost;
 use crate::actor::{ActorId, ActorKind};
 use crate::check::{self, Difficulty, Modifier};
-use crate::entity::{ItemId, ItemKind, ItemLocation, OpenState, StructureId, StructureKind};
+use crate::entity::{ItemId, ItemKind, ItemLocation, Make, OpenState, StructureId, StructureKind};
 use crate::field::CRYPTS;
 use crate::geom::{Dir8, GridPos};
 use crate::hire::Order;
-use crate::loot::{self, Burial, Rank, TombState};
+use crate::loot::{self, Burial, Find, Rank, TombState};
 use crate::maze::MAZE;
 use crate::noise::Sound;
 use crate::rules::Skill;
@@ -55,6 +55,13 @@ pub struct PuzzleRules {
     pub wedge_turns: u32,
     pub run_stamina: i32,
     pub run_loudness: i32,
+    pub statue_turns: u32,
+    pub statue_loudness: i32,
+    pub warden_percent: u32,
+    pub plinth_slack: u32,
+    pub ring_signs: (u32, u32),
+    pub curse_on: u8,
+    pub signs: Vec<String>,
 }
 
 impl PuzzleRules {
@@ -76,6 +83,14 @@ impl PuzzleRules {
         }
         if data.lever_path.0 > data.lever_path.1 || data.grind_x10 == 0 {
             return Err("data/puzzles.ron: the levers want a path and a time".into());
+        }
+        let (few, many) = data.ring_signs;
+        if few < 2 || few > many || (many as usize) * RINGS > data.signs.len() {
+            return Err(format!(
+                "data/puzzles.ron: {RINGS} rings of up to {many} signs want {} signs, and there are {}",
+                many as usize * RINGS,
+                data.signs.len()
+            ));
         }
         Ok(data)
     }
@@ -110,16 +125,32 @@ pub enum Template {
     Dark,
     /// Two levers too far apart for one pair of hands.
     Levers,
+    /// Statues on pivots that must all look at one place in the wall.
+    Gaze,
+    /// A treasure on a plinth that knows its weight.
+    Plinth,
+    /// A seal with rings, set to the name of the one behind it.
+    Name,
 }
 
 impl Template {
-    pub const ALL: [Template; 3] = [Self::Offering, Self::Dark, Self::Levers];
+    pub const ALL: [Template; 6] = [
+        Self::Offering,
+        Self::Dark,
+        Self::Levers,
+        Self::Gaze,
+        Self::Plinth,
+        Self::Name,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::Offering => "offering",
             Self::Dark => "dark",
             Self::Levers => "levers",
+            Self::Gaze => "gaze",
+            Self::Plinth => "plinth",
+            Self::Name => "name",
         }
     }
 }
@@ -134,6 +165,13 @@ pub enum PuzzleAct {
     Pull,
     Wedge,
     Post,
+    TurnLeft,
+    TurnRight,
+    FollowLine,
+    StudyCarving,
+    /// Turn one ring of a seal on to its next sign.
+    Ring(u8),
+    Press,
 }
 
 impl PuzzleAct {
@@ -146,6 +184,16 @@ impl PuzzleAct {
             Self::Pull => "Pull the lever",
             Self::Wedge => "Wedge the lever down with a spike",
             Self::Post => "Leave a hired hand at the lever",
+            Self::TurnLeft => "Turn the statue to the left",
+            Self::TurnRight => "Turn the statue to the right",
+            Self::FollowLine => "Follow the line in the mosaic",
+            Self::StudyCarving => "Study the carving",
+            Self::Ring(0) => "Turn the first ring",
+            Self::Ring(1) => "Turn the second ring",
+            Self::Ring(2) => "Turn the third ring",
+            Self::Ring(3) => "Turn the fourth ring",
+            Self::Ring(_) => "Turn the fifth ring",
+            Self::Press => "Press the seal",
         }
     }
 }
@@ -181,6 +229,58 @@ pub enum Parts {
         /// The lever a hired hand has been left at.
         posted: Option<u8>,
     },
+    Gaze {
+        statues: Vec<Pivot>,
+        mosaic: StructureId,
+    },
+    Plinth {
+        treasure: ItemId,
+        /// The trap under the plinth, by its number.
+        trap: u32,
+        /// The treasure is off and the matter is settled, one way or
+        /// the other.
+        done: bool,
+    },
+    Name {
+        rings: Vec<Ring>,
+        carvings: Vec<Carved>,
+    },
+}
+
+/// A statue on its drum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pivot {
+    pub id: StructureId,
+    /// Which of eight ways it looks: 0 north, then round by the east.
+    pub facing: u8,
+    /// The way it must look.
+    pub want: u8,
+}
+
+/// One ring of a seal: its signs, as places in the list of signs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ring {
+    pub signs: Vec<u8>,
+    /// The place in `signs` it is turned to.
+    pub set: u8,
+    /// The place in `signs` of the part of the name.
+    pub right: u8,
+}
+
+/// A name-sign cut in a wall somewhere near the seal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carved {
+    pub id: StructureId,
+    /// The ring whose sign it gives.
+    pub ring: u8,
+    /// A sign of the same ring it may be taken for by a poor reader.
+    pub other: u8,
+    /// Cut by a later hand to mislead: its sign is not of the name.
+    pub lie: bool,
+    /// It has been read, well or badly.
+    pub tried: bool,
+    /// It has been read well: the sign and its ring are sure.
+    pub sure: bool,
 }
 
 /// A vault and its puzzle.
@@ -228,10 +328,19 @@ impl Puzzle {
             } => out.extend([*altar, *painting]),
             Parts::Dark { .. } => {}
             Parts::Levers { levers, .. } => out.extend(*levers),
+            Parts::Gaze { statues, mosaic } => {
+                out.extend(statues.iter().map(|s| s.id));
+                out.push(*mosaic);
+            }
+            Parts::Plinth { .. } => {}
+            Parts::Name { carvings, .. } => out.extend(carvings.iter().map(|c| c.id)),
         }
         out
     }
 }
+
+/// The rings of a seal that is set to a name.
+pub const RINGS: usize = 3;
 
 /// How many steps an answer has at a tier: three to five.
 pub fn steps(tier: u8) -> usize {
@@ -240,6 +349,31 @@ pub fn steps(tier: u8) -> usize {
         3 | 4 => 4,
         _ => 5,
     }
+}
+
+/// The names of the eight ways a statue may look.
+pub const WAYS: [&str; 8] = [
+    "north",
+    "north-east",
+    "east",
+    "south-east",
+    "south",
+    "south-west",
+    "west",
+    "north-west",
+];
+
+/// Which of the eight ways one tile lies from another.
+pub fn way(from: GridPos, to: GridPos) -> u8 {
+    let (dx, dy) = ((to.x - from.x) as f64, (to.y - from.y) as f64);
+    // North is up the map, and the ways run round by the east.
+    let turn = dx.atan2(-dy) / std::f64::consts::FRAC_PI_4;
+    (turn.round() as i32).rem_euclid(8) as u8
+}
+
+/// "first", "second" and so on, for a ring of a seal.
+fn nth(i: usize) -> &'static str {
+    ["first", "second", "third", "fourth", "fifth"][i.min(4)]
 }
 
 fn say(events: &mut Vec<Event>, text: impl Into<String>) {
@@ -634,10 +768,117 @@ impl World {
                     },
                 )
             }
+            Template::Gaze => {
+                let n = if tier <= 2 { 3 } else { 4 };
+                // A statue beside the door would have nowhere to look.
+                spots.retain(|s| s.pos.distance(door) >= 2);
+                let mut places = Vec::new();
+                for _ in 0..n + 1 {
+                    let Some(s) = self.take_spot(&mut spots) else {
+                        return false;
+                    };
+                    places.push(s.pos);
+                }
+                let warden = (tier >= 3 && self.rng.percent(d.warden_percent))
+                    .then(|| self.take_spot(&mut spots))
+                    .flatten();
+                let mosaic = self.spawn_structure(StructureKind::Mosaic, places.remove(0));
+                self.structures[mosaic.0 as usize].hidden = true;
+                let mut statues = Vec::new();
+                for at in places {
+                    let want = way(at, door);
+                    let facing = (want + 1 + self.rng.range(0, 6) as u8) % 8;
+                    let id = self.spawn_structure(StructureKind::PivotStatue, at);
+                    statues.push(Pivot { id, facing, want });
+                }
+                // One more figure may stand among them, and it is not
+                // on a drum.
+                if let Some(s) = warden {
+                    self.spawn_actor(ActorKind::StoneWarden, s.pos);
+                }
+                (StructureKind::VaultSeal, Parts::Gaze { statues, mosaic })
+            }
+            Template::Plinth => return self.lay_plinth(vault, door, outside, tier),
+            Template::Name => {
+                let lie = tier >= 4;
+                let mut pool: Vec<u8> = (0..d.signs.len() as u8).collect();
+                let mut rings = Vec::new();
+                for _ in 0..RINGS {
+                    let count = self.rng.range(d.ring_signs.0 as i32, d.ring_signs.1 as i32);
+                    let mut signs = Vec::new();
+                    for _ in 0..count {
+                        signs.push(pool.remove(self.rng.range(0, pool.len() as i32 - 1) as usize));
+                    }
+                    let right = self.rng.range(0, count - 1);
+                    let set = (right + 1 + self.rng.range(0, count - 2)) % count;
+                    rings.push(Ring {
+                        signs,
+                        set: set as u8,
+                        right: right as u8,
+                    });
+                }
+                // Each part of the name in a room of its own, where
+                // there are rooms enough.
+                let mut places: Vec<Spot> = Vec::new();
+                for _ in 0..RINGS + lie as usize {
+                    let fresh: Vec<Spot> = spots
+                        .iter()
+                        .copied()
+                        .filter(|s| !places.iter().any(|p| p.room == s.room))
+                        .collect();
+                    let mut from = if fresh.is_empty() {
+                        spots.clone()
+                    } else {
+                        fresh
+                    };
+                    let Some(s) = self.take_wall_spot(&mut from) else {
+                        return false;
+                    };
+                    spots.retain(|o| o.pos != s.pos);
+                    places.push(s);
+                }
+                let mut carvings = Vec::new();
+                for (i, s) in places.iter().enumerate() {
+                    let id = self.spawn_structure(StructureKind::Carving, s.pos);
+                    let mut carved = Carved {
+                        id,
+                        ring: i as u8,
+                        other: 0,
+                        lie: false,
+                        tried: false,
+                        sure: false,
+                    };
+                    if i >= RINGS {
+                        // The false one names a ring that has its sign
+                        // already, and gives another.
+                        let ring = self.rng.range(0, RINGS as i32 - 1) as usize;
+                        let count = rings[ring].signs.len() as i32;
+                        let other =
+                            (rings[ring].right as i32 + 1 + self.rng.range(0, count - 2)) % count;
+                        carved = Carved {
+                            ring: ring as u8,
+                            other: other as u8,
+                            lie: true,
+                            ..carved
+                        };
+                    }
+                    carvings.push(carved);
+                }
+                (StructureKind::VaultSeal, Parts::Name { rings, carvings })
+            }
         };
         let seal = self.spawn_structure(kind, door);
         if kind == StructureKind::VaultSeal {
             self.structures[seal.0 as usize].base_turns = d.seal_turns;
+        }
+        match template {
+            // The door the statues look at is wall until they all do.
+            Template::Gaze => self.structures[seal.0 as usize].hidden = true,
+            // The seal with the name on it answers a breaker.
+            Template::Name => {
+                self.attach_trap(TrapKind::Ward, seal, tier.clamp(2, 5));
+            }
+            _ => {}
         }
         self.puzzles.push(Puzzle {
             template,
@@ -655,6 +896,63 @@ impl World {
             parts,
         });
         self.fill_vault(room, door, outside, tier, template);
+        true
+    }
+
+    /// Stands a plinth in a room with one way in, a treasure on it and
+    /// a trap under it. The room is left open: the plinth is the lock.
+    fn lay_plinth(&mut self, vault: usize, door: GridPos, outside: GridPos, tier: u8) -> bool {
+        let (x, y, w, h) = self.rooms[vault].rect;
+        let level = door.level;
+        let mut free: Vec<GridPos> = Vec::new();
+        for py in y + 1..y + h - 1 {
+            for px in x + 1..x + w - 1 {
+                let pos = GridPos::new(level, px, py);
+                let bare = self.levels[level].cell(px, py).is_some_and(|c| {
+                    matches!(c.tile, Tile::StoneFloor { .. } | Tile::EarthFloor)
+                        && !c.has_entities()
+                });
+                if bare && self.actor_at(pos).is_none() && pos.distance(door) > 1 {
+                    free.push(pos);
+                }
+            }
+        }
+        free.sort_by_key(|p| (std::cmp::Reverse(p.distance(door)), p.y, p.x));
+        let Some(at) = free.first().copied() else {
+            return false;
+        };
+        let plinth = self.spawn_structure(StructureKind::Plinth, at);
+        let Some(storage) = self.structure(plinth).container else {
+            return false;
+        };
+        let make = if tier >= 3 { Make::Gold } else { Make::Silver };
+        let find = Find {
+            notable: true,
+            ..Find::made(ItemKind::BurialMask, make)
+        };
+        let Some(treasure) = self.put(find, ItemLocation::Container(storage)) else {
+            return false;
+        };
+        let trap = self.attach_trap(TrapKind::Crossbow, plinth, tier.clamp(1, 5)) as u32;
+        self.puzzles.push(Puzzle {
+            template: Template::Plinth,
+            level: level as u8,
+            zone: self.zone_at(door),
+            tier,
+            seal: plinth,
+            room: (0, 0, 0, 0),
+            outside,
+            solved: false,
+            forced: false,
+            wrong: 0,
+            tried: false,
+            known: false,
+            parts: Parts::Plinth {
+                treasure,
+                trap,
+                done: false,
+            },
+        });
         true
     }
 
@@ -838,7 +1136,7 @@ impl World {
         for (n, p) in self.puzzles.iter().enumerate() {
             let what = format!("puzzle {n} ({}, level {})", p.template.id(), p.level);
             let seal = self.structure(p.seal);
-            if seal.gone || !seal.blocks_movement() {
+            if p.template != Template::Plinth && (seal.gone || !seal.blocks_movement()) {
                 out.push(format!("{what}: its door does not shut the vault"));
             }
             let steps = self.fair_steps(p.outside, &doors, None, u32::MAX);
@@ -910,6 +1208,78 @@ impl World {
                         ));
                     }
                 }
+                Parts::Gaze { statues, mosaic } => {
+                    if !(3..=4).contains(&statues.len()) {
+                        out.push(format!("{what}: {} statues", statues.len()));
+                    }
+                    for s in statues {
+                        let from = self.structure(s.id).pos;
+                        if s.want != way(from, seal.pos) || s.want >= 8 || s.facing >= 8 {
+                            out.push(format!(
+                                "{what}: a statue is asked to look away from the door"
+                            ));
+                        }
+                    }
+                    if statues.iter().all(|s| s.facing == s.want) && !p.solved {
+                        out.push(format!("{what}: the statues look at the door already"));
+                    }
+                    if self.structure(*mosaic).pos == seal.pos {
+                        out.push(format!("{what}: the mosaic lies under the door"));
+                    }
+                }
+                Parts::Plinth {
+                    treasure,
+                    trap,
+                    done,
+                } => {
+                    let on = seal.container.is_some_and(|c| {
+                        self.item(*treasure).location == ItemLocation::Container(c)
+                    });
+                    if !on && !done {
+                        out.push(format!("{what}: the treasure is not on its plinth"));
+                    }
+                    if !near(seal.pos) {
+                        out.push(format!(
+                            "{what}: the plinth cannot be reached without opening a vault"
+                        ));
+                    }
+                    if self
+                        .traps()
+                        .get(*trap as usize)
+                        .is_none_or(|t| t.on != Some(p.seal))
+                    {
+                        out.push(format!("{what}: there is no trap under the plinth"));
+                    }
+                }
+                Parts::Name { rings, carvings } => {
+                    let mut seen: Vec<u8> = Vec::new();
+                    for r in rings {
+                        let n = r.signs.len();
+                        if n < 2 || r.right as usize >= n || r.set as usize >= n {
+                            out.push(format!("{what}: a ring is set to a sign it has not got"));
+                        }
+                        for sign in &r.signs {
+                            if seen.contains(sign) || *sign as usize >= d.signs.len() {
+                                out.push(format!("{what}: two rings share a sign"));
+                            }
+                            seen.push(*sign);
+                        }
+                    }
+                    if rings.len() != RINGS {
+                        out.push(format!("{what}: {} rings", rings.len()));
+                    }
+                    for i in 0..rings.len() {
+                        if !carvings.iter().any(|c| !c.lie && c.ring as usize == i) {
+                            out.push(format!(
+                                "{what}: no carving gives the {} part of the name",
+                                nth(i)
+                            ));
+                        }
+                    }
+                    if rings.iter().all(|r| r.set == r.right) && !p.solved {
+                        out.push(format!("{what}: the seal is set to the name already"));
+                    }
+                }
             }
         }
         // No two of a kind in one place.
@@ -974,6 +1344,24 @@ impl World {
                             out.push(PuzzleAct::Post);
                         }
                     }
+                }
+            }
+            Parts::Gaze { statues, mosaic } => {
+                if statues.iter().any(|s| s.id == id) && !open {
+                    out.extend([PuzzleAct::TurnLeft, PuzzleAct::TurnRight]);
+                }
+                if id == *mosaic && !p.known {
+                    out.push(PuzzleAct::FollowLine);
+                }
+            }
+            Parts::Plinth { .. } => {}
+            Parts::Name { rings, carvings } => {
+                if carvings.iter().any(|c| c.id == id && !c.tried) {
+                    out.push(PuzzleAct::StudyCarving);
+                }
+                if id == p.seal && !open {
+                    out.extend((0..rings.len()).map(|i| PuzzleAct::Ring(i as u8)));
+                    out.push(PuzzleAct::Press);
                 }
             }
         }
@@ -1141,6 +1529,197 @@ impl World {
                 );
                 cost::OPEN_CLOSE
             }
+            PuzzleAct::TurnLeft | PuzzleAct::TurnRight => {
+                self.turn_statue(n, id, act == PuzzleAct::TurnRight, events)
+            }
+            PuzzleAct::FollowLine => {
+                let seal = self.structure(self.puzzles[n].seal).pos;
+                self.puzzles[n].known = true;
+                self.puzzles[n].tried = true;
+                say(
+                    events,
+                    format!(
+                        "Among the knots and waves of the floor one line of darker stones keeps straight. It passes under the feet of every statue and runs out at the wall some {} steps to the {}, where there is nothing to see but wall. They were set up to look at that place, all of them at once.",
+                        at.distance(seal),
+                        WAYS[way(at, seal) as usize]
+                    ),
+                );
+                d.study_turns * cost::STEP
+            }
+            PuzzleAct::StudyCarving => self.study_carving(n, id, events),
+            PuzzleAct::Ring(i) => {
+                let Parts::Name { rings, .. } = &mut self.puzzles[n].parts else {
+                    return cost::FREE;
+                };
+                let Some(ring) = rings.get_mut(i as usize) else {
+                    return cost::FREE;
+                };
+                ring.set = (ring.set + 1) % ring.signs.len() as u8;
+                let sign = &d.signs[ring.signs[ring.set as usize] as usize];
+                say(
+                    events,
+                    format!(
+                        "The {} ring turns a notch with a click you feel in your wrist, and stops at {sign}.",
+                        nth(i as usize)
+                    ),
+                );
+                cost::STEP
+            }
+            PuzzleAct::Press => self.press_seal(n, events),
+        }
+    }
+
+    /// Puts a shoulder to a statue on its drum.
+    fn turn_statue(
+        &mut self,
+        n: usize,
+        id: StructureId,
+        right: bool,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        let d = rules();
+        let at = self.structure(id).pos;
+        let result = self.puzzle_check(Skill::Might, Difficulty::Easy, events);
+        self.make_noise(
+            at,
+            d.statue_loudness,
+            Sound::StoneLid,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
+        if !result.success {
+            say(
+                events,
+                "You set your shoulder to the statue and heave. The drum under it grates and does not give.",
+            );
+            return d.statue_turns * cost::STEP;
+        }
+        let Parts::Gaze { statues, .. } = &mut self.puzzles[n].parts else {
+            return cost::FREE;
+        };
+        let mut looks = 0;
+        for s in statues.iter_mut().filter(|s| s.id == id) {
+            s.facing = (s.facing + if right { 1 } else { 7 }) % 8;
+            looks = s.facing;
+        }
+        let all = statues.iter().all(|s| s.facing == s.want);
+        say(
+            events,
+            format!(
+                "The statue comes round on its drum, stone on stone, and stops with a knock. It looks to the {} now.",
+                WAYS[looks as usize]
+            ),
+        );
+        if all {
+            let seal = self.puzzles[n].seal;
+            self.structures[seal.0 as usize].hidden = false;
+            self.open_vault(n, events);
+            say(
+                events,
+                "Every stone face is turned on the one place. There, a piece of the wall draws back into itself and slides aside, and behind it is a room.",
+            );
+        }
+        d.statue_turns * cost::STEP
+    }
+
+    /// Reads a name-sign cut in a wall, and copies it down.
+    fn study_carving(&mut self, n: usize, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let d = rules();
+        let result = self.puzzle_check(Skill::Lore, Difficulty::Standard, events);
+        let Parts::Name { rings, carvings } = &mut self.puzzles[n].parts else {
+            return cost::FREE;
+        };
+        let Some(c) = carvings.iter_mut().find(|c| c.id == id) else {
+            return cost::FREE;
+        };
+        c.tried = true;
+        c.sure = result.success;
+        let ring = &rings[c.ring as usize];
+        let place = if c.lie { c.other } else { ring.right };
+        let sign = &d.signs[ring.signs[place as usize] as usize];
+        let text = match (result.success, c.lie) {
+            (true, false) => format!(
+                "Cut deep in the wall, in the old manner: {sign}. It is a part of a name, and by the border round it the {} part. You copy it down.",
+                nth(c.ring as usize)
+            ),
+            (true, true) => format!(
+                "Cut in the wall: {sign}. But the edges are sharp and the border is wrong for its age. A later hand put this here for people like you. You strike it from your notes."
+            ),
+            (false, _) => format!(
+                "Cut in the wall: {sign}. A sign out of a name, you think, though whose and which part you cannot say. You copy it down as it stands."
+            ),
+        };
+        say(events, text);
+        d.study_turns * cost::STEP
+    }
+
+    /// Sets a palm to the seal as its rings stand.
+    fn press_seal(&mut self, n: usize, events: &mut Vec<Event>) -> u32 {
+        let d = rules();
+        let Parts::Name { rings, .. } = &self.puzzles[n].parts else {
+            return cost::FREE;
+        };
+        let seal = self.puzzles[n].seal;
+        if rings.iter().all(|r| r.set == r.right) {
+            // Named rightly, the word in the seal has nothing to answer.
+            for t in &mut self.traps {
+                if t.on == Some(seal) {
+                    t.disarmed = true;
+                }
+            }
+            self.open_vault(n, events);
+            say(
+                events,
+                "The rings drop a finger's depth into the stone, one after another. The seal has been called by its name, and it swings in.",
+            );
+            return cost::OPEN_CLOSE;
+        }
+        self.puzzles[n].wrong += 1;
+        if self.puzzles[n].wrong == d.curse_on {
+            say(
+                events,
+                "The seal does not move. The stone under your palm is hot, and the dark stuff in the letters has begun to run.",
+            );
+            self.spring_attached(seal, events);
+        } else {
+            say(
+                events,
+                "The seal does not move. Under your palm the stone has gone warm, as if something on the far side had laid a hand to it too.",
+            );
+        }
+        cost::OPEN_CLOSE
+    }
+
+    /// The dead know the names of the dead: every sign of a name near
+    /// a body that has been made to speak is made sure.
+    pub(crate) fn name_from_the_dead(&mut self, body: GridPos, events: &mut Vec<Event>) {
+        let d = rules();
+        let zone = self.zone_at(body);
+        for n in 0..self.puzzles.len() {
+            let p = &mut self.puzzles[n];
+            if p.level as usize != body.level || p.zone != zone || p.solved || p.forced || p.known {
+                continue;
+            }
+            let Parts::Name { rings, carvings } = &mut p.parts else {
+                continue;
+            };
+            for c in carvings.iter_mut() {
+                c.tried = true;
+                c.sure = true;
+            }
+            let name: Vec<&str> = rings
+                .iter()
+                .map(|r| d.signs[r.signs[r.right as usize] as usize].as_str())
+                .collect();
+            p.known = true;
+            say(
+                events,
+                format!(
+                    "And then, unasked, in the same voice: \"The one behind the seal. We said the name at the closing, all of us. {}.\"",
+                    name.join(", then ")
+                ),
+            );
         }
     }
 
@@ -1467,29 +2046,112 @@ impl World {
                         "The grinding stops. Somewhere a weight drops back with a boom, and the lever you pulled is up again.",
                     );
                 }
+                Parts::Plinth {
+                    treasure,
+                    trap,
+                    done,
+                } => {
+                    let storage = self.structure(seal).container;
+                    let lies = |w: &World, item: ItemId| {
+                        storage.is_some_and(|c| w.item(item).location == ItemLocation::Container(c))
+                    };
+                    if done || lies(self, treasure) {
+                        continue;
+                    }
+                    // The treasure is off, and the plate under it weighs
+                    // what was left in its place.
+                    let want = self.loaded_weight(treasure);
+                    let left: u32 = storage.map_or(0, |c| {
+                        self.container(c)
+                            .items()
+                            .into_iter()
+                            .map(|(i, _, _)| self.loaded_weight(i))
+                            .sum()
+                    });
+                    let armed = self
+                        .traps()
+                        .get(trap as usize)
+                        .is_some_and(|t| t.is_armed());
+                    if let Parts::Plinth { done, .. } = &mut self.puzzles[n].parts {
+                        *done = true;
+                    }
+                    if !armed {
+                        self.puzzles[n].forced = true;
+                    } else if left.abs_diff(want) <= d.plinth_slack {
+                        self.puzzles[n].solved = true;
+                        self.traps[trap as usize].disarmed = true;
+                        say(
+                            events,
+                            "The top of the plinth dips a hair under the new weight, and holds. Nothing else in the room moves.",
+                        );
+                    } else {
+                        self.puzzles[n].wrong += 1;
+                        say(
+                            events,
+                            if left > want {
+                                "The top of the plinth sinks under too much weight. Something under it lets go."
+                            } else {
+                                "The top of the plinth comes up a finger's width, light of what it held. Something under it lets go."
+                            },
+                        );
+                        self.spring_attached(seal, events);
+                    }
+                }
+                Parts::Gaze { .. } | Parts::Name { .. } => {}
             }
         }
     }
 
-    /// What a search turns up about a puzzle close by: the door that
-    /// opens to the dark has no lamp soot on it.
-    pub(crate) fn puzzle_search(&mut self, events: &mut Vec<Event>) {
+    /// What a search turns up about a puzzle close by, given the
+    /// Detection total it was made with: the door that opens to the
+    /// dark has no lamp soot on it, a line runs through a mosaic, a
+    /// piece of wall is a door. Returns how many things it found.
+    pub(crate) fn puzzle_search(&mut self, total: i32, events: &mut Vec<Event>) -> u32 {
         let here = self.player().pos;
+        let mut found = 0;
         for n in 0..self.puzzles.len() {
-            let at = self.structure(self.puzzles[n].seal).pos;
-            if at.level != here.level || at.distance(here) > 2 {
+            let seal = self.puzzles[n].seal;
+            let at = self.structure(seal).pos;
+            if at.level != here.level {
                 continue;
             }
-            if let Parts::Dark { soot, .. } = &mut self.puzzles[n].parts {
-                if !*soot {
-                    *soot = true;
-                    say(
-                        events,
-                        "Every other door down here is black along the lintel with the soot of old lamps. This one is clean. Nobody has ever stood before it with a light.",
-                    );
+            let needs = crate::trap::tier_difficulty(self.puzzles[n].tier).target();
+            match &mut self.puzzles[n].parts {
+                Parts::Dark { soot, .. } => {
+                    if !*soot && at.distance(here) <= 2 {
+                        *soot = true;
+                        found += 1;
+                        say(
+                            events,
+                            "Every other door down here is black along the lintel with the soot of old lamps. This one is clean. Nobody has ever stood before it with a light.",
+                        );
+                    }
                 }
+                Parts::Gaze { mosaic, .. } => {
+                    let mosaic = *mosaic;
+                    let floor = self.structure(mosaic);
+                    if floor.hidden && floor.pos.distance(here) <= 1 && total >= needs {
+                        self.structures[mosaic.0 as usize].hidden = false;
+                        found += 1;
+                        say(
+                            events,
+                            "You sweep the dust off the floor with the side of your boot. Under it is a mosaic, and in the mosaic one line of darker stones that does not belong to the pattern.",
+                        );
+                    }
+                    // The door itself is one step harder to find.
+                    if self.structure(seal).hidden && at.is_adjacent(here) && total >= needs + 2 {
+                        self.structures[seal.0 as usize].hidden = false;
+                        found += 1;
+                        say(
+                            events,
+                            "The mortar in this stretch of wall is too even, and a hair of cold air comes through it. It is a door, made to slide, with no handle on this side and nothing to pick.",
+                        );
+                    }
+                }
+                _ => {}
             }
         }
+        found
     }
 
     /// What looking at a part of a puzzle tells, beyond what it is.
@@ -1563,17 +2225,133 @@ impl World {
                     }
                 }
             }
+            Parts::Gaze { statues, mosaic } => {
+                if id == p.seal {
+                    if open {
+                        "It has slid aside into the wall. From here every statue in the place is looking at you.".into()
+                    } else {
+                        "A slab cut to pass for wall, in a groove. It has no handle, no lock and no hinge.".into()
+                    }
+                } else if id == *mosaic {
+                    if p.known {
+                        format!(
+                            "The dark line runs out at the wall to the {}, where the statues are meant to look.",
+                            WAYS[way(self.structure(id).pos, self.structure(p.seal).pos) as usize]
+                        )
+                    } else {
+                        "Knots and waves in small stones, and one darker line that keeps straight through all of it.".into()
+                    }
+                } else {
+                    let s = statues.iter().find(|s| s.id == id)?;
+                    let mut text = format!(
+                        "It stands on a drum let into the floor, and the floor round the drum is scored in a ring: it has been turned before. It looks to the {}.",
+                        WAYS[s.facing as usize]
+                    );
+                    if open {
+                        text += " It is looking at the open door.";
+                    } else if p.known && s.facing == s.want {
+                        text += " That is along the line in the floor.";
+                    } else if p.known {
+                        text += &format!(
+                            " The line in the floor would have it look to the {}.",
+                            WAYS[s.want as usize]
+                        );
+                    }
+                    text
+                }
+            }
+            Parts::Plinth { treasure, done, .. } => {
+                if *done {
+                    "The top of it is a plate on a pin, and it has done what it was made to do."
+                        .into()
+                } else {
+                    let w = self.loaded_weight(*treasure);
+                    let heft = if self.player().character.skill(Skill::Packing) >= 3 {
+                        format!(
+                            "{}, to your eye, and you are not often wrong",
+                            crate::carry::stones(w)
+                        )
+                    } else {
+                        match w {
+                            0..=9 => "something light",
+                            10..=29 => "a middling weight",
+                            _ => "something heavy",
+                        }
+                        .to_string()
+                    };
+                    format!(
+                        "The top is a little proud of the block, as if it sat on something. What lies on it weighs {heft}. There is room beside it for something else."
+                    )
+                }
+            }
+            Parts::Name { rings, carvings } => {
+                let d = rules();
+                let sign = |r: &Ring, place: u8| d.signs[r.signs[place as usize] as usize].as_str();
+                if id == p.seal {
+                    if open {
+                        return Some(
+                            "Its rings have dropped into the stone. It was called by its name."
+                                .into(),
+                        );
+                    }
+                    let mut text = String::from("Three rings of signs are cut round a boss, each ring free to turn, and a word is cut under them.");
+                    for (i, r) in rings.iter().enumerate() {
+                        let all: Vec<&str> = r
+                            .signs
+                            .iter()
+                            .map(|s| d.signs[*s as usize].as_str())
+                            .collect();
+                        text += &format!(
+                            " The {} ring: {}; it stands at {}.",
+                            nth(i),
+                            all.join(", "),
+                            sign(r, r.set)
+                        );
+                    }
+                    let notes: Vec<String> = carvings
+                        .iter()
+                        .filter(|c| c.tried && !(c.lie && c.sure))
+                        .map(|c| {
+                            let r = &rings[c.ring as usize];
+                            let s = sign(r, if c.lie { c.other } else { r.right });
+                            if c.sure {
+                                format!("{s} ({} part, sure)", nth(c.ring as usize))
+                            } else {
+                                s.to_string()
+                            }
+                        })
+                        .collect();
+                    if !notes.is_empty() {
+                        text += &format!(" Copied from the walls near here: {}.", notes.join("; "));
+                    }
+                    text
+                } else {
+                    let c = carvings.iter().find(|c| c.id == id)?;
+                    let r = &rings[c.ring as usize];
+                    let s = sign(r, if c.lie { c.other } else { r.right });
+                    match (c.tried, c.sure, c.lie) {
+                        (false, _, _) => "One sign, cut large, with a border round it. It would bear a closer look.".into(),
+                        (true, true, true) => format!("{s}, cut by a later hand to mislead."),
+                        (true, true, false) => format!("{s}: the {} part of a name.", nth(c.ring as usize)),
+                        (true, false, _) => format!("{s}. Part of a name, perhaps."),
+                    }
+                }
+            }
         })
     }
 
-    /// How a part of a puzzle should be drawn, where it has two looks:
-    /// a vault door with an altar cut on it (or else a closed eye), a
-    /// lever that is down (or else up).
-    pub fn puzzle_look(&self, id: StructureId) -> Option<bool> {
+    /// How a part of a puzzle is drawn: the sheet and the frame on it
+    /// (frames come in pairs, plain and lit, and this counts pairs).
+    /// None for a part that is drawn as any other thing of its kind.
+    pub fn puzzle_sheet(&self, id: StructureId) -> Option<(&'static str, u32)> {
         let p = &self.puzzles[self.puzzle_of(id)?];
+        let open = self.structure(p.seal).state == OpenState::Open;
+        const SEAL: &str = "structures/vault_seal";
+        // The carvings on a seal: an altar, a closed eye, rings, none.
+        let seal = |closed: u32| Some((SEAL, if open { 2 } else { closed }));
         match &p.parts {
-            Parts::Offering { .. } => (id == p.seal).then_some(true),
-            Parts::Dark { .. } => Some(false),
+            Parts::Offering { .. } => (id == p.seal).then(|| seal(0)).flatten(),
+            Parts::Dark { .. } => seal(1),
             Parts::Levers {
                 levers,
                 pulled,
@@ -1581,29 +2359,139 @@ impl World {
                 ..
             } => {
                 let i = levers.iter().position(|l| *l == id)? as u8;
-                let open = self.structure(p.seal).state == OpenState::Open;
-                Some(open || *wedged == Some(i) || matches!(pulled, Some((j, _)) if *j == i))
+                let down = open || *wedged == Some(i) || matches!(pulled, Some((j, _)) if *j == i);
+                Some(("structures/lever", down as u32))
+            }
+            Parts::Gaze { statues, mosaic } => {
+                if id == p.seal {
+                    seal(4)
+                } else if id == *mosaic {
+                    Some(("structures/mosaic", p.known as u32))
+                } else {
+                    // The sheet has four ways: down, right, up, left.
+                    let s = statues.iter().find(|s| s.id == id)?;
+                    Some((
+                        "structures/statue_turned",
+                        match s.facing {
+                            3..=5 => 0,
+                            2 => 1,
+                            6 => 3,
+                            _ => 2,
+                        },
+                    ))
+                }
+            }
+            Parts::Plinth { .. } => None,
+            Parts::Name { carvings, .. } => {
+                if id == p.seal {
+                    seal(3)
+                } else {
+                    let c = carvings.iter().find(|c| c.id == id)?;
+                    Some(("structures/inscription", c.tried as u32))
+                }
             }
         }
     }
 
-    /// A free tile beside a part of the first puzzle of a kind, for a
-    /// test script: "door", "altar", "painting", "lever0", "lever1".
-    pub fn puzzle_spot(&self, kind: &str, part: &str) -> Option<GridPos> {
+    /// The way a statue of a puzzle looks, of eight, for a mark drawn
+    /// on it: the picture has only four.
+    pub fn statue_way(&self, id: StructureId) -> Option<u8> {
+        let p = &self.puzzles[self.puzzle_of(id)?];
+        let Parts::Gaze { statues, .. } = &p.parts else {
+            return None;
+        };
+        statues.iter().find(|s| s.id == id).map(|s| s.facing)
+    }
+
+    /// A part of the first puzzle of a kind, for a test script: "door"
+    /// (the door itself, or the plinth), "altar", "painting", "lever0",
+    /// "lever1", "statue0" and on, "mosaic", "plinth", "carving0" and on.
+    pub fn puzzle_part(&self, kind: &str, part: &str) -> Option<StructureId> {
         let p = self.puzzles.iter().find(|p| p.template.id() == kind)?;
-        let id = match (&p.parts, part) {
-            (_, "door") => return Some(p.outside),
+        Some(match (&p.parts, part) {
+            (_, "door") => p.seal,
             (Parts::Offering { altar, .. }, "altar") => *altar,
             (Parts::Offering { painting, .. }, "painting") => *painting,
             (Parts::Levers { levers, .. }, "lever0") => levers[0],
             (Parts::Levers { levers, .. }, "lever1") => levers[1],
+            (Parts::Gaze { mosaic, .. }, "mosaic") => *mosaic,
+            (Parts::Gaze { statues, .. }, part) => {
+                let i: usize = part.strip_prefix("statue")?.parse().ok()?;
+                statues.get(i)?.id
+            }
+            (Parts::Plinth { .. }, "plinth") => p.seal,
+            (Parts::Name { carvings, .. }, part) => {
+                let i: usize = part.strip_prefix("carving")?.parse().ok()?;
+                carvings.get(i)?.id
+            }
             _ => return None,
-        };
-        let at = self.structure(id).pos;
+        })
+    }
+
+    /// A free tile beside a part of the first puzzle of a kind, for a
+    /// test script. Its "door" is the tile before the door.
+    pub fn puzzle_spot(&self, kind: &str, part: &str) -> Option<GridPos> {
+        let p = self.puzzles.iter().find(|p| p.template.id() == kind)?;
+        if part == "door" && p.template != Template::Plinth {
+            return Some(p.outside);
+        }
+        let at = self.structure(self.puzzle_part(kind, part)?).pos;
         Dir8::ALL
             .into_iter()
             .map(|d| at.offset(d.delta().0, d.delta().1))
             .find(|pos| self.is_passable(*pos) && self.actor_at(*pos).is_none())
+    }
+
+    /// Lays a puzzle of every kind the field has none of, in the maze,
+    /// so that a test script can try each. False when one finds no room.
+    pub fn puzzle_of_each(&mut self) -> bool {
+        let mut all = true;
+        for template in Template::ALL {
+            if self.puzzles.iter().any(|p| p.template == template) {
+                continue;
+            }
+            let rooms: Vec<usize> = (0..self.rooms.len())
+                .filter(|i| self.rooms[*i].level as usize == MAZE && self.rooms[*i].zone != 0)
+                .collect();
+            let laid = rooms.into_iter().any(|room| {
+                let zone = self.rooms[room].zone;
+                let tier = self
+                    .districts()
+                    .get(zone as usize - 1)
+                    .map_or(1, |d| d.tier);
+                let crowded = self
+                    .puzzles
+                    .iter()
+                    .any(|p| p.level as usize == MAZE && p.zone == zone);
+                !crowded
+                    && self
+                        .vault_door(room)
+                        .is_some_and(|(door, out)| self.lay_puzzle(template, room, door, out, tier))
+            });
+            all &= laid;
+        }
+        all
+    }
+
+    /// The treasure on the nearest plinth, with a jar of its weight
+    /// set beside it first or with nothing. For a test script, which
+    /// then lifts it.
+    pub fn plinth_treasure(&mut self, stand_in: bool) -> Option<ItemId> {
+        let here = self.player().pos;
+        let found = self
+            .puzzles
+            .iter()
+            .filter(|p| p.level as usize == here.level)
+            .filter_map(|p| match &p.parts {
+                Parts::Plinth { treasure, .. } => Some((p.seal, *treasure)),
+                _ => None,
+            })
+            .min_by_key(|(seal, _)| self.structure(*seal).pos.distance(here));
+        let (seal, treasure) = found?;
+        if let Some(storage) = self.structure(seal).container.filter(|_| stand_in) {
+            self.spawn_item(ItemKind::OrganJar, ItemLocation::Container(storage));
+        }
+        Some(treasure)
     }
 
     /// Gathers the gifts of the nearest offering puzzle from wherever
@@ -1638,12 +2526,17 @@ impl World {
             }
             self.destroy_item(*item);
         }
+        // Along the top of the altar, one to a hollow, left to right.
+        let at = self.structure(altar).pos;
         let mut laid = Vec::new();
-        for kind in kinds {
-            match self.spawn_item(kind, ItemLocation::Container(storage)) {
-                Some(id) => laid.push(id),
-                None => return false,
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let Some(id) = self.spawn_item(kind, ItemLocation::Ground(at)) else {
+                return false;
+            };
+            if !self.move_to_container(id, storage, Some((i as u32, 0))) {
+                return false;
             }
+            laid.push(id);
         }
         if !right {
             laid.reverse();
@@ -1703,6 +2596,43 @@ impl World {
                 wedged.is_some(),
                 posted.is_some()
             ),
+            Parts::Gaze { statues, mosaic } => {
+                let ways = |f: fn(&Pivot) -> u8| {
+                    statues
+                        .iter()
+                        .map(|s| f(s).to_string())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
+                format!(
+                    "facing {}; want {}; mosaic found {}; door found {}",
+                    ways(|s| s.facing),
+                    ways(|s| s.want),
+                    !self.structure(*mosaic).hidden,
+                    !self.structure(p.seal).hidden
+                )
+            }
+            Parts::Plinth { treasure, done, .. } => {
+                format!("weight {}; done {done}", self.loaded_weight(*treasure))
+            }
+            Parts::Name { rings, carvings } => {
+                let places = |f: fn(&Ring) -> u8| {
+                    rings
+                        .iter()
+                        .map(|r| f(r).to_string())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
+                format!(
+                    "set {}; right {}; of {}; carvings {}; read {}; lies {}",
+                    places(|r| r.set),
+                    places(|r| r.right),
+                    places(|r| r.signs.len() as u8),
+                    carvings.len(),
+                    carvings.iter().filter(|c| c.tried).count(),
+                    carvings.iter().filter(|c| c.lie).count()
+                )
+            }
         };
         format!(
             "puzzles {} ({kinds}); nearest {}; open {}; solved {}; forced {}; known {}; wrong {}; {more}",
@@ -1724,7 +2654,7 @@ fn steps_of(tier: u8) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::action::Action;
+    use crate::action::{Action, ItemDest};
     use crate::background::Background;
     use crate::restock::Room;
     use crate::task::Job;
@@ -1767,6 +2697,10 @@ mod tests {
     ];
 
     fn halls(template: Template) -> World {
+        halls_at(template, 2)
+    }
+
+    fn halls_at(template: Template, tier: u8) -> World {
         let mut w = World::from_rows(HALLS, Background::Gravedigger, 5);
         w.no_wandering = true;
         for rect in [(0, 0, 17, 5), (16, 0, 9, 5), (24, 0, 9, 5)] {
@@ -1783,7 +2717,7 @@ mod tests {
             .vault_door(2)
             .expect("the right-hand room has one doorway");
         assert_eq!((door, outside), (at(24, 2), at(23, 2)));
-        assert!(w.lay_puzzle(template, 2, door, outside, 2));
+        assert!(w.lay_puzzle(template, 2, door, outside, tier));
         assert_eq!(w.puzzle_problems(), Vec::<String>::new());
         // Nothing burns until a test lights it, and the dead are known.
         for item in w.items.iter_mut() {
@@ -2077,6 +3011,357 @@ mod tests {
         wait(&mut w, 5);
         assert!(is_open(&w));
         assert!(w.puzzle_line().contains("forced true"));
+    }
+
+    #[test]
+    fn statues_turned_to_one_place_open_the_wall_there() {
+        let mut w = halls(Template::Gaze);
+        let seal = w.puzzles[0].seal;
+        let Parts::Gaze { statues, mosaic } = w.puzzles[0].parts.clone() else {
+            panic!("a gaze puzzle has statues");
+        };
+        assert_eq!(statues.len(), 3);
+        assert!(w.structure(seal).hidden && w.structure(mosaic).hidden);
+        // What passes for wall is wall: nothing to do at it, and
+        // walking into it does not set about breaking it.
+        put(&mut w, at(23, 2));
+        assert!(w.interactions_at(at(24, 2)).is_empty());
+        assert_eq!(w.perform(Action::Move(Dir8::E)), vec![Event::Blocked]);
+        assert!(w.task().is_none());
+        // A search beside the mosaic turns it up, and its line says
+        // where the statues are to look.
+        let floor = w.structure(mosaic).pos;
+        put(&mut w, floor.offset(1, 0));
+        dice(&mut w, (6, 6));
+        let said = messages(&w.perform(Action::Search));
+        assert!(said.contains("one line of darker stones"), "{said}");
+        assert!(!w.structure(mosaic).hidden && w.structure(seal).hidden);
+        let said = work(&mut w, mosaic, PuzzleAct::FollowLine);
+        assert!(said.contains("to the east"), "{said}");
+        assert!(w.puzzles[0].known);
+        let note = w.puzzle_note(statues[0].id).unwrap();
+        assert!(
+            note.contains(&format!("look to the {}", WAYS[statues[0].want as usize])),
+            "{note}"
+        );
+        // A statue that will not come round costs the time and the noise.
+        dice(&mut w, (1, 1));
+        let before = w.turn();
+        let said = work(&mut w, statues[0].id, PuzzleAct::TurnRight);
+        assert!(said.contains("does not give"), "{said}");
+        assert_eq!(w.turn() - before, 2);
+        // Each is turned the short way round until it looks down the line.
+        for s in &statues {
+            let right = (s.want + 8 - s.facing) % 8;
+            let (act, n) = if right <= 4 {
+                (PuzzleAct::TurnRight, right)
+            } else {
+                (PuzzleAct::TurnLeft, 8 - right)
+            };
+            for _ in 0..n {
+                assert!(!is_open(&w));
+                dice(&mut w, (6, 5));
+                work(&mut w, s.id, act);
+            }
+        }
+        assert!(is_open(&w) && w.puzzles[0].solved);
+        assert!(!w.structure(seal).hidden);
+        assert!(w.puzzle_acts(statues[0].id).is_empty());
+        assert_eq!(w.puzzle_sheet(seal), Some(("structures/vault_seal", 2)));
+    }
+
+    #[test]
+    fn the_door_the_statues_look_at_can_be_found_and_broken() {
+        let mut w = halls(Template::Gaze);
+        let seal = w.puzzles[0].seal;
+        put(&mut w, at(23, 2));
+        // An ordinary good search does not find it: it is a step harder.
+        let mut found = false;
+        for roll in [(2, 3), (6, 6)] {
+            dice(&mut w, roll);
+            let said = messages(&w.perform(Action::Search));
+            found = said.contains("It is a door");
+            assert_eq!(found, roll == (6, 6), "{roll:?}: {said}");
+        }
+        assert!(found && !w.structure(seal).hidden);
+        assert_eq!(w.jobs_for(seal), vec![Job::BreakWall]);
+        assert_eq!(w.puzzle_sheet(seal), Some(("structures/vault_seal", 4)));
+    }
+
+    #[test]
+    fn a_stone_warden_may_stand_among_the_statues_of_a_deep_vault() {
+        let mut with = 0;
+        for seed in 0..12 {
+            let mut w = World::from_rows(HALLS, Background::Gravedigger, seed);
+            for rect in [(0, 0, 17, 5), (16, 0, 9, 5), (24, 0, 9, 5)] {
+                w.rooms.push(Room {
+                    level: 1,
+                    rect,
+                    zone: 0,
+                    lair: false,
+                    entered: false,
+                    news: None,
+                });
+            }
+            let (door, outside) = w.vault_door(2).unwrap();
+            assert!(w.lay_puzzle(Template::Gaze, 2, door, outside, 3));
+            let Parts::Gaze { statues, .. } = &w.puzzles[0].parts else {
+                panic!();
+            };
+            assert_eq!(statues.len(), 4);
+            let wardens = w
+                .actors()
+                .filter(|(_, a)| a.kind == ActorKind::StoneWarden && !w.puzzles[0].holds(a.pos))
+                .count();
+            assert!(wardens <= 1);
+            with += wardens;
+        }
+        assert!((2..=10).contains(&with), "{with} of 12 have a warden");
+    }
+
+    /// The plinth of the first puzzle, its storage and its treasure.
+    fn plinth(w: &World) -> (StructureId, crate::container::ContainerId, ItemId) {
+        let Parts::Plinth { treasure, .. } = w.puzzles[0].parts else {
+            panic!("a plinth puzzle has a treasure");
+        };
+        let seal = w.puzzles[0].seal;
+        (seal, w.structure(seal).container.unwrap(), treasure)
+    }
+
+    fn beside(w: &mut World, id: StructureId) {
+        let pos = w.structure(id).pos;
+        let free = Dir8::ALL
+            .into_iter()
+            .map(|d| pos.offset(d.delta().0, d.delta().1))
+            .find(|p| w.is_passable(*p) && w.actor_at(*p).is_none())
+            .expect("room beside it");
+        put(w, free);
+    }
+
+    #[test]
+    fn a_treasure_lifted_off_its_plinth_looses_what_is_under_it() {
+        let mut w = halls(Template::Plinth);
+        let (seal, _, treasure) = plinth(&w);
+        // The room is open: the plinth is the lock.
+        assert!(!w.puzzles[0].holds(at(26, 2)) && w.is_passable(at(24, 2)));
+        assert_eq!(w.item(treasure).kind, ItemKind::BurialMask);
+        assert!(w.item(treasure).notable);
+        assert!(w.player_mut().character.set_skill(Skill::Packing, 1, 1000));
+        let note = w.puzzle_note(seal).unwrap();
+        assert!(note.contains("a middling weight"), "{note}");
+        assert!(w.player_mut().character.set_skill(Skill::Packing, 3, 1000));
+        let note = w.puzzle_note(seal).unwrap();
+        assert!(note.contains("2 stones"), "{note}");
+        beside(&mut w, seal);
+        let said = messages(&w.perform(Action::MoveItem(treasure, ItemDest::Ground)));
+        assert!(said.contains("Something under it lets go"), "{said}");
+        let trap = &w.traps()[0];
+        assert!(trap.sprung && trap.found);
+        assert_eq!(w.puzzles[0].wrong, 1);
+        assert!(w.puzzle_line().contains("done true"));
+        // It is spent: nothing more comes of the plinth.
+        let said = wait(&mut w, 3);
+        assert!(!said.contains("lets go"), "{said}");
+    }
+
+    #[test]
+    fn a_like_weight_set_down_first_keeps_the_plinth_quiet() {
+        // A jar of the same weight holds it; a ring does not.
+        for (kind, holds) in [(ItemKind::OrganJar, true), (ItemKind::Ring, false)] {
+            let mut w = halls(Template::Plinth);
+            let (seal, storage, treasure) = plinth(&w);
+            beside(&mut w, seal);
+            let stand_in = w
+                .spawn_item(kind, ItemLocation::Container(storage))
+                .expect("room beside the treasure");
+            assert!(
+                w.loaded_weight(stand_in)
+                    .abs_diff(w.loaded_weight(treasure))
+                    <= 10
+                    || !holds
+            );
+            // Nothing happens while the treasure lies where it was put.
+            let said = wait(&mut w, 2);
+            assert!(!said.contains("plinth"), "{said}");
+            let said = messages(&w.perform(Action::MoveItem(treasure, ItemDest::Ground)));
+            assert_eq!(said.contains("and holds"), holds, "{said}");
+            assert_eq!(w.puzzles[0].solved, holds);
+            assert_eq!(w.traps()[0].sprung, !holds);
+        }
+    }
+
+    #[test]
+    fn the_works_under_a_plinth_are_found_and_made_safe_a_step_harder() {
+        let mut w = halls(Template::Plinth);
+        let (seal, _, treasure) = plinth(&w);
+        beside(&mut w, seal);
+        dice(&mut w, (6, 6));
+        let said = messages(&w.perform(Action::Search));
+        assert!(said.contains("A seam a hair wide"), "{said}");
+        assert!(w
+            .disarm_modifiers_for(0)
+            .iter()
+            .any(|m| m.label == "under a plinth" && m.value == -2));
+        dice(&mut w, (6, 6));
+        w.perform(Action::Interact(
+            InteractionTarget::Trap(0),
+            Interaction::Disarm,
+        ));
+        assert!(w.traps()[0].disarmed);
+        let said = messages(&w.perform(Action::MoveItem(treasure, ItemDest::Ground)));
+        assert!(!said.contains("lets go"), "{said}");
+        assert!(
+            w.puzzles[0].forced && !w.puzzles[0].solved,
+            "{said} {}",
+            w.puzzle_line()
+        );
+    }
+
+    fn name_parts(w: &World) -> (Vec<Ring>, Vec<Carved>) {
+        let Parts::Name { rings, carvings } = w.puzzles[0].parts.clone() else {
+            panic!("a name puzzle has rings");
+        };
+        (rings, carvings)
+    }
+
+    /// Turns every ring of the seal to given places.
+    fn set_rings(w: &mut World, to: &[u8]) {
+        let seal = w.puzzles[0].seal;
+        for (i, want) in to.iter().enumerate() {
+            for _ in 0..8 {
+                if name_parts(w).0[i].set == *want {
+                    break;
+                }
+                let said = work(w, seal, PuzzleAct::Ring(i as u8));
+                assert!(said.contains("turns a notch"), "{said}");
+            }
+            assert_eq!(name_parts(w).0[i].set, *want);
+        }
+    }
+
+    #[test]
+    fn a_seal_set_to_the_name_on_the_walls_swings_in() {
+        let mut w = halls(Template::Name);
+        let seal = w.puzzles[0].seal;
+        let (rings, carvings) = name_parts(&w);
+        assert_eq!((rings.len(), carvings.len()), (RINGS, RINGS));
+        assert!(carvings.iter().all(|c| !c.lie));
+        // Read well, a carving gives its sign and its ring; read badly,
+        // the sign alone, which is still on one ring only.
+        for (i, c) in carvings.iter().enumerate() {
+            dice(&mut w, if i == 0 { (1, 2) } else { (6, 5) });
+            let said = work(&mut w, c.id, PuzzleAct::StudyCarving);
+            let r = &rings[c.ring as usize];
+            let sign = &rules().signs[r.signs[r.right as usize] as usize];
+            assert!(said.contains(sign.as_str()), "{said}");
+            assert_eq!(said.contains("part. You copy it down"), i != 0, "{said}");
+            assert!(w.puzzle_acts(c.id).is_empty());
+        }
+        let note = w.puzzle_note(seal).unwrap();
+        assert!(
+            note.contains("Copied from the walls") && note.contains("sure"),
+            "{note}"
+        );
+        // A turn of one ring is a turn of the clock.
+        let before = w.turn();
+        work(&mut w, seal, PuzzleAct::Ring(0));
+        assert_eq!(w.turn() - before, 1);
+        let right: Vec<u8> = rings.iter().map(|r| r.right).collect();
+        set_rings(&mut w, &right);
+        let said = work(&mut w, seal, PuzzleAct::Press);
+        assert!(said.contains("called by its name"), "{said}");
+        assert!(is_open(&w) && w.puzzles[0].solved);
+        assert!(w.traps().iter().all(|t| t.disarmed));
+        assert_eq!(w.puzzle_sheet(seal), Some(("structures/vault_seal", 2)));
+    }
+
+    #[test]
+    fn the_second_wrong_name_is_answered_and_so_is_a_pickaxe() {
+        let mut w = halls(Template::Name);
+        let seal = w.puzzles[0].seal;
+        assert_eq!(w.puzzle_sheet(seal), Some(("structures/vault_seal", 3)));
+        let said = work(&mut w, seal, PuzzleAct::Press);
+        assert!(said.contains("gone warm"), "{said}");
+        assert!(w.traps()[0].is_armed());
+        let said = work(&mut w, seal, PuzzleAct::Press);
+        assert!(said.contains("begun to run"), "{said}");
+        assert!(w.traps()[0].sprung && !is_open(&w));
+        assert_eq!(w.puzzles[0].wrong, 2);
+
+        // Broken, the seal answers the breaker all the same.
+        let mut w = halls(Template::Name);
+        let seal = w.puzzles[0].seal;
+        assert_eq!(w.jobs_for(seal), vec![Job::BreakWall]);
+        w.spring_attached(seal, &mut Vec::new());
+        assert!(w.traps()[0].sprung);
+    }
+
+    #[test]
+    fn a_deep_seal_has_a_false_sign_that_a_good_reader_strikes_out() {
+        let mut w = halls_at(Template::Name, 4);
+        let (rings, carvings) = name_parts(&w);
+        assert_eq!(carvings.len(), RINGS + 1);
+        let lie = carvings.iter().find(|c| c.lie).expect("one is false");
+        let r = &rings[lie.ring as usize];
+        assert_ne!(lie.other, r.right);
+        let sign = rules().signs[r.signs[lie.other as usize] as usize].clone();
+        // Read badly it goes into the notes with the rest.
+        dice(&mut w, (1, 2));
+        let said = work(&mut w, lie.id, PuzzleAct::StudyCarving);
+        assert!(
+            said.contains(&sign) && said.contains("as it stands"),
+            "{said}"
+        );
+        let seal = w.puzzles[0].seal;
+        assert!(w.puzzle_note(seal).unwrap().contains(&sign));
+        // Read well it is struck out.
+        let mut w = halls_at(Template::Name, 4);
+        dice(&mut w, (6, 6));
+        let said = work(&mut w, lie.id, PuzzleAct::StudyCarving);
+        assert!(said.contains("A later hand"), "{said}");
+        let seal = w.puzzles[0].seal;
+        assert!(!w.puzzle_note(seal).unwrap().contains("Copied"));
+    }
+
+    #[test]
+    fn the_dead_give_the_whole_name() {
+        let mut w = halls_at(Template::Name, 4);
+        let (rings, _) = name_parts(&w);
+        let mut events = Vec::new();
+        w.name_from_the_dead(at(3, 2), &mut events);
+        let said = messages(&events);
+        for r in &rings {
+            let sign = &rules().signs[r.signs[r.right as usize] as usize];
+            assert!(said.contains(sign.as_str()), "{said}");
+        }
+        assert!(w.puzzles[0].known);
+        let (_, carvings) = name_parts(&w);
+        assert!(carvings.iter().all(|c| c.tried && c.sure));
+        // Once is enough.
+        let mut events = Vec::new();
+        w.name_from_the_dead(at(3, 2), &mut events);
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn the_ways_run_round_from_the_north_by_the_east() {
+        let o = at(10, 10);
+        let around = [
+            (0, -5),
+            (4, -4),
+            (6, 0),
+            (3, 3),
+            (0, 2),
+            (-7, 7),
+            (-1, 0),
+            (-2, -2),
+        ];
+        for (i, (dx, dy)) in around.into_iter().enumerate() {
+            assert_eq!(way(o, o.offset(dx, dy)) as usize, i, "{dx},{dy}");
+        }
+        // A place a little off a way is on the nearest.
+        assert_eq!(way(o, o.offset(9, -1)), 2);
+        assert_eq!(way(o, o.offset(2, 9)), 4);
     }
 
     #[test]
