@@ -798,8 +798,15 @@ impl World {
         self.lore
             .journal
             .iter()
-            .filter_map(|id| text().lore.fragments.iter().find(|f| &f.id == id))
-            .map(|f| (f.title.clone(), f.text.clone()))
+            .filter_map(|id| {
+                text()
+                    .lore
+                    .fragments
+                    .iter()
+                    .find(|f| &f.id == id)
+                    .map(|f| (f.title.clone(), f.text.clone()))
+                    .or_else(|| World::story_entry(id))
+            })
             .collect()
     }
 

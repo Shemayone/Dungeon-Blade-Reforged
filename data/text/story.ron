@@ -1,0 +1,155 @@
+// The words of the story's beats, and of the veiled buyer.
+//
+// `beats` holds the line written to the log when a beat of
+// data/story.ron fires, by the beat's id. `entries` are journal entries
+// that are not fragments of lore.ron: a title and the words, by id.
+//
+// `patron` is what the veiled buyer says. Her greeting is drawn from the
+// list that fits how the story stands: `stranger` before she has asked
+// anything, `asking` while one of her errands is open, `waiting` when
+// the first three are done and she has not shown her face, `unveiled`
+// in the second act once she has, and `deep` in the third. Each errand
+// has the words it is offered with (`offer`, also its note on her list
+// while it is open), the line when it is handed over (`done`) and the
+// label of the row on her list (`label`).
+//
+// [term] is a name from names.ron. {place} is the marked mound, as the
+// camp would name it.
+(
+    beats: {
+        "proclamation": "A rain-spoiled proclamation is nailed to the signpost. You read it, and copy what matters into your journal.",
+        "veiled_buyer": "A boy in a red sash finds you at the fire. The buyer in the red tent asks for you, by your name, which you have not told her.",
+        "second_errand": "The boy in the red sash is waiting by your tent. The buyer has another thing she wants, and has asked for you again.",
+        "third_errand": "The red tent's flap is tied open tonight. She wants you, and she wants something that cannot be dug up.",
+        "first_whisperer": "Something falls in behind you, a step outside the light. When you stop, it stops. It will not be shaken off now.",
+        "act_two": "The dead are not only waking. They are being woken. Somewhere under [region] something has begun to give orders.",
+        "buyer_unveils": "The wind takes the red tent's flap and her veil with it. The face under it is one you have seen on coins. She does not trouble to cover it again.",
+        "counter_offer": "Three grey cloaks have pitched a tent by the well and are asking after you by trade. They have an offer of their own.",
+        "first_hand": "The thing that wore a crown down there is ash and a broken jar. The district it held is quieter. Only that one.",
+        "second_hand": "A second crowned dead has gone down and will not stand again. Whatever gives the orders has fewer mouths to give them with.",
+        "third_hand": "The last of the three crowned dead is gone. Under every field you know, the dead have lost their captains.",
+        "way_down": "The way down is open to you now. You can feel it in your teeth, like weather coming.",
+        "last_tomb": "The stair ends. The air down here has not been breathed in a thousand years, and something vast is breathing it.",
+    },
+
+    entries: [
+        (
+            id: "buyer_summons",
+            title: "The buyer in the red tent",
+            text: "She wants a burial mask, whole and uncracked, and will pay twice what the fence would. She did not ask whether I could get one. She asked when.",
+        ),
+        (
+            id: "buyer_jars",
+            title: "Three jars, sealed",
+            text: "Organ jars, three of them, with the wax unbroken. She will pay in silver and in something written. She asked whether I could read, and seemed pleased that I could not read well.",
+        ),
+        (
+            id: "buyer_door",
+            title: "A name over a door",
+            text: "Over the door of one mound there is a name cut that has never been copied. She has marked the mound with a strip of red cloth. She wants the name in my hand, exactly, every stroke. 'Do not say it aloud,' she said, 'until you know whose it is.'",
+        ),
+        (
+            id: "one_follows",
+            title: "What follows",
+            text: "Since the deep rooms one of the dead has walked behind me. It keeps a step past the light and it knows my name. The witch can send it off. It comes back.",
+        ),
+        (
+            id: "dead_organised",
+            title: "The dead are organised",
+            text: "The dead below the near fields shamble and wander. These do not. They hold doors. They wait in ranks. Something has given them captains, and the captains wear crowns.",
+        ),
+        (
+            id: "red_princess",
+            title: "The buyer's face",
+            text: "The buyer is [sorceress], [sorceress_title], elder sister of [princess_short], who went abroad and did not come back. Everything I carried to the red tent she wanted for one thing: the lore of a life that does not end. She offers rites no scroll teaches. She says she is the only one trying to bring her sister home.",
+        ),
+        (
+            id: "keepers_offer",
+            title: "The grey cloaks",
+            text: "[faction_wardens_cap] keep the old seals. They say every tomb I break open lets more of the Wyrm's breath out, and that the woman in the red tent is breaking them faster than any looter. They will pay for tombs sealed again, and more for her letters.",
+        ),
+        (
+            id: "hand_falls_1",
+            title: "A hand falls",
+            text: "One of the crowned dead is down for good, its jar in pieces. Its district has gone quiet. The others still hold theirs.",
+        ),
+        (
+            id: "hand_falls_2",
+            title: "Two hands fallen",
+            text: "Two of the crowned dead are gone. There is talk in camp that the spread has slowed. I have not seen it slow.",
+        ),
+        (
+            id: "hand_falls_3",
+            title: "The last hand",
+            text: "All three crowned dead are gone. Whatever is left down there has no one between it and me.",
+        ),
+        (
+            id: "way_down",
+            title: "The way down",
+            text: "There is a stair under the deepest field that goes further than the maze, into [deep]. It was shut. It is not shut to me any more.",
+        ),
+        (
+            id: "the_deep",
+            title: "[deep]",
+            text: "I have gone below the maze. Whatever I write after this, I write in the dark.",
+        ),
+    ],
+
+    patron: (
+        stranger: [
+            "Show me what you have brought me.",
+            "Masks. Jars. Tablets of the coiled serpent. Nothing else interests me.",
+            "You are new. Come back when the fence knows your face.",
+        ],
+        asking: [
+            "You have not forgotten what I asked of you. Good. Neither have I.",
+            "Well? I am not a patient woman, but I am a generous one.",
+            "Sit, if you have brought it. Stand, if you have not.",
+        ],
+        waiting: [
+            "You have done all I asked. I find I want to ask more. Not yet.",
+            "Go deeper. When you have seen what wears a crown down there, come back and we will talk properly.",
+            "You did well with the name. You did not say it. I can tell.",
+        ],
+        unveiled: [
+            "No more veil. You know who I am, and you are still here. That tells me something about you.",
+            "My sister is under the deepest field, and I am the only one in this camp who means to bring her out.",
+            "The grey cloaks by the well have been talking to you. They talk to everyone. Ask them what they have ever brought back.",
+        ],
+        deep: [
+            "The way is open. Whatever you decide down there, decide it quickly.",
+            "If you see her, tell her I came. Tell her that first.",
+            "I can smell it on you. You have been near it.",
+        ],
+        errands: [
+            (
+                label: "Hand over a burial mask",
+                offer: "A burial mask, whole, from a face that wore it. Twice what the fence would give you.",
+                done: "She turns the mask over in her white hands and sets it face down, as if it might look at her. She pays without counting.",
+            ),
+            (
+                label: "Hand over three organ jars",
+                offer: "Three organ jars with their seals unbroken. Silver for them, and a scroll you will be glad of.",
+                done: "She lines the jars up by the candles and puts her ear to each in turn. Then she pays, and adds a rolled scroll tied with red thread.",
+            ),
+            (
+                label: "Give her the name you copied",
+                offer: "Over the door of {place} a name is cut. Copy it exactly and bring it to me. Do not say it.",
+                done: "She reads your copy twice with her lips moving and no sound. Then she tears the page from your journal and burns it in a candle. 'You will remember it,' she says. 'That is enough.'",
+            ),
+        ],
+        // Her note on the third errand's row before the marked mound is
+        // in a field the looter stands in.
+        far_door: "The marked mound is in one of the near fields. Go to them, and you will know it by the red cloth.",
+        // A row she cannot take yet, and why.
+        not_carrying: "You do not carry what she asked for.",
+        not_copied: "You have not copied the name yet.",
+    ),
+
+    // Copying the name over the marked door.
+    copy: (
+        dark: "It is too dark to make out the strokes, let alone copy them.",
+        done: "You copy the name stroke by stroke into your journal. It is long, in the old tongue, and only where its first part ends can you be sure of: {part}. You do not say it.",
+        again: "You have the name already. You do not need it twice.",
+    ),
+)

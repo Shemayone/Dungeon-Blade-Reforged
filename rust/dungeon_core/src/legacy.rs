@@ -25,6 +25,8 @@ pub struct LegacyRules {
     pub strip: u32,
     pub marked: u8,
     pub ring_bonus: i32,
+    pub act_bonus: i32,
+    pub most_bonus: i32,
     pub lay_turns: u32,
     pub lay_dread: i32,
 }
@@ -140,7 +142,11 @@ impl World {
                 .max()
                 .unwrap_or(0)
         });
-        crate::rules::CREATION_POINTS + rules().ring_bonus * rings
+        let acts = self.story_act() as i32 - 1;
+        let bonus = (rules().ring_bonus * rings)
+            .max(rules().act_bonus * acts)
+            .min(rules().most_bonus);
+        crate::rules::CREATION_POINTS + bonus
     }
 
     /// The fallen looter a body or a heap of stones is, if it is one.
@@ -1012,6 +1018,21 @@ mod tests {
             w.heir_points(),
             crate::rules::CREATION_POINTS + 2 * rules().ring_bonus
         );
+        // An act of the story counts as much as a ring, and the two do
+        // not add up past the most.
+        w.story.act = 3;
+        w.region.as_mut().unwrap().slots[5].visited = false;
+        w.region.as_mut().unwrap().slots[10].visited = false;
+        assert_eq!(
+            w.heir_points(),
+            crate::rules::CREATION_POINTS + 2 * rules().act_bonus
+        );
+        w.region.as_mut().unwrap().slots[10].visited = true;
+        assert_eq!(
+            w.heir_points(),
+            crate::rules::CREATION_POINTS + rules().most_bonus
+        );
+        w.story.act = 1;
         // The region, and what is known of it, are the next looter's too.
         w.learn_field(1);
         w.die("Killed by a test".into(), &mut Vec::new());

@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 11 are merged and complete. Milestone 12 is half done. Milestones 13 and 14 have not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a merged). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,15 +41,15 @@ The design plan has 14 milestones in three phases. Milestones 1 to 11 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Not started | |
+| 13 Story | Story spine and the act 1 errands (13a) merged | 81 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
 What is missing, in short:
 
-- **Milestone 12:** the authored-tomb sockets and the first five hand-made tombs. Retirement, true and false rumours and camp reactions should land with the build thread's next PR (check before starting, see 7.1).
-- **Milestone 13:** the whole story layer. There is no `story.rs`, no acts, no errands, no Sealkeepers at camp, no deep level, no lich-dragon fight, no endings. The prose for much of it already exists in `data/text` (28 lore fragments, the four endings, story rumours by act), and the sprites for the sorceress, the princess and the lich-dragon are drawn.
+- **Milestone 12:** done.
+- **Milestone 13:** the spine is in (acts, beats, the buyer's first three errands, the dead that follows). Still to come: her act 2 errands and rites, the Sealkeepers, lore threads and the creature journal, the spread, the deep level, the lich-dragon fight and the endings. The prose for much of it already exists in `data/text`, and the sprites for the sorceress, the princess and the lich-dragon are drawn.
 - **Milestone 14:** options and key rebinding, forgiving mode, the minimap and hand bar, a first expedition that teaches, perks, weather and trail encounters, the campaign-length balance run, the performance budget test, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub.
 
 Open pull requests that are not ours: Petr's own art redraws, PR 59 (ranger and mage portraits) and PR 64 (hirelings and Princess Maelis at 64 by 64). Leave his branches alone and expect `godot/art` to change under you when he merges them.
@@ -239,6 +239,8 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 3. **The deep.** Tier 5. The way down opens by the true name of the Wyrm or by the sorceress's blood rite. The last tomb is hand-made.
 
 #### Part 13a: the story spine (`story.rs`)
+
+**Done in PR 81** (see section 12 for what was decided). The first three errands of 13b were built with it.
 
 **Build.**
 
@@ -536,6 +538,18 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13a, 20 December (PR 81, save version 31)
+
+Built: `story.rs`, `data/story.ron`, `data/text/story.ron`, `World.story` (carried by the region's traveller), `Deal::Errand(n)` on the buyer's list, `Interaction::CopyName`, `legacy.ron` `act_bonus`/`most_bonus`, the smoke scenario `story` (hook `game.story_line(""|"fence"|"palisade"|"door"|"down"|"camp")`, `game.deal_with("patron", ...)`).
+
+- The story is told only where the world has a region. The practice and lone fields (every older test and smoke script) tell none, so no older log or assertion changed. A story test makes a practice field part of a region with `w.region = Some(Region::new(seed))`.
+- Beats are checked after every `perform`, which covers arriving in camp. A beat's `act` is the least act it can fire in; `opens` moves the act on. Beats that wait on 13b to 13e already have their rows and words and fire when their condition can hold: `counter_offer` (the keepers come to camp in 13b; for now the beat is a journal entry), the three `*_hand` beats (counted per field and hand in `Story.hands_down`, a hand counts once its jar is broken and it lies), `way_down` (the name whole, or `Story.blood_rite` from 13b), `last_tomb` (any level below the maze that is not the camp, which 13e adds).
+- The first three errands were built here, not in 13b, because the act 1 beats wait on them. Pay: the mask at 100 in the hundred of its true worth (twice the fence's 50), at least 40 silver; the jars the same, at least 30, with a scroll of Speak with the Dead; the copied name 60 silver. Each errand done is a point of the sorceress's strength. Errands 1 to 3 do not yet teach her rites, and errand goods can still be sold to the fence while open: both are 13b.
+- The marked door is a `Tablet` set diagonally beside the mouth of a mound of a near field (never in front of it, so it never blocks the way in), placed when the third errand opens in a near field or on coming into one. Copying takes 20 turns and needs light; it gives part 0 of the name, the guaranteed source of 13c.
+- The dead that follows (`first_whisperer`) is an ordinary whisperer with no district, so it never stops at a district's door. Sent away at camp or by the witch, it comes back under its own name the next time the looter goes under the ground.
+- Journal entries that are not fragments of `lore.ron` are entries of `data/text/story.ron`, by id; `World::journal()` reads both.
+- Act progression: tavern talk draws the story rumours of `rumours.ron` up to the act reached; the testament fragments stay by tier; the next looter's bonus is decision 9.6.
 
 ### 12d part two, second half, 20 December (PR 80, save version 30)
 

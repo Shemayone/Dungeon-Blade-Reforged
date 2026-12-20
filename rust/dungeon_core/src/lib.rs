@@ -61,6 +61,7 @@ pub mod sim;
 pub mod snare;
 pub mod spirit;
 pub mod stamp;
+pub mod story;
 pub mod task;
 pub mod testament;
 pub mod text;

@@ -46,6 +46,9 @@ extends Node
 ## Hall and the Drowned Choir and drains the choir; `--scenario=unique_deep`
 ## (seed 4, a far field) lights the Smith-King's Forge in order and pays
 ## the Tithe Gate.
+## `--scenario=story` plays the first act: the proclamation, the veiled
+## buyer's three errands (a mask, three jars, the name over a marked
+## door), the dead that follows, and the palisade that opens the second.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -84,12 +87,12 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "save", "continue"]:
+	if scenario not in ["region", "save", "continue", "story"]:
 		game.use_lone_field()
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -173,6 +176,8 @@ func _ready() -> void:
 		await _run_brew()
 	elif scenario == "provisions":
 		await _run_provisions()
+	elif scenario == "story":
+		await _run_story()
 	elif scenario == "lore":
 		await _run_lore()
 	elif scenario == "snares":
@@ -2664,3 +2669,87 @@ func _run_provisions() -> void:
 		return _fail("eating and drinking end hunger and thirst: " + line)
 	await _key(KEY_KP_5)
 	await _shot("372_fed_and_watered")
+
+# The first act of the story on a new looter of the region: every beat
+# of it fires, once, by its own condition.
+func _run_story() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	await _key(KEY_KP_5)
+	var line: String = game.story_line("")
+	print("at the start: ", line)
+	if not line.begins_with("act 1 fired proclamation ") or not line.contains("mood Stranger"):
+		return _fail("a new looter's first turn reads the proclamation: " + line)
+	game.show_journal()
+	await _shot("370_the_proclamation")
+	await _key(KEY_ESCAPE)
+	# Two hundred silver through the fence, and the buyer sends for them.
+	game.story_line("fence")
+	await _key(KEY_KP_5)
+	line = game.story_line("")
+	print("fenced: ", line)
+	if not line.contains("veiled_buyer") or not line.contains("open 1") or not line.contains("mood Asking"):
+		return _fail("the buyer calls once the fence has paid out two hundred: " + line)
+	game.deal_with("patron", "Hand over a burial mask")
+	if not game.story_line("").contains("errands 0 open 1"):
+		return _fail("no mask, no errand")
+	await _shot("371_the_buyer_asks_for_a_mask")
+	await _key(KEY_ESCAPE)
+	game.hand_item("burial mask", 1)
+	if not game.deal_with("patron", "Hand over a burial mask"):
+		return _fail("the mask is handed over")
+	await _key(KEY_ESCAPE)
+	game.hand_item("organ jar", 3)
+	if not game.deal_with("patron", "Hand over three organ jars"):
+		return _fail("the jars are handed over")
+	await _shot("372_the_jars_handed_over")
+	await _key(KEY_ESCAPE)
+	line = game.story_line("")
+	print("two errands: ", line)
+	if not line.contains("errands 2 open 3") or not line.contains("third_errand") or not line.contains("door true"):
+		return _fail("the third errand marks a door in this near field: " + line)
+	# Out to the marked mound to copy the name.
+	if game.story_line("door").begins_with("could not"):
+		return _fail("the looter can be stood by the marked door")
+	if not game.do_in_reach("Copy the name"):
+		return _fail("the name over the door can be copied")
+	await _shot("373_the_name_copied")
+	line = game.story_line("")
+	if not line.contains("copied true"):
+		return _fail("the name is copied: " + line)
+	game.story_line("camp")
+	if not game.deal_with("patron", "Give her the name"):
+		return _fail("the name is given to the buyer")
+	await _key(KEY_ESCAPE)
+	line = game.story_line("")
+	print("three errands: ", line)
+	if not line.contains("errands 3 open none strength 3") or not line.contains("mood Waiting"):
+		return _fail("three errands done: " + line)
+	# Under the ground with the nerve half gone, one of the dead follows.
+	if game.story_line("down").begins_with("could not"):
+		return _fail("the looter can be stood in a crypt")
+	_alone()
+	await _key(KEY_L)
+	var nerve := int(game.dread_line(-1).get_slice(" of ", 1).get_slice(" ", 0))
+	game.dread_line(nerve / 2 + 1)
+	await _key(KEY_KP_5)
+	line = game.story_line("")
+	print("followed: ", line)
+	if not line.contains("first_whisperer") or line.contains("follower none"):
+		return _fail("one of the dead follows for good: " + line)
+	await _shot("374_one_follows")
+	# The palisade goes up, and the second act begins.
+	game.story_line("palisade")
+	await _key(KEY_KP_5)
+	line = game.story_line("")
+	print("second act: ", line)
+	for beat in ["proclamation", "veiled_buyer", "second_errand", "third_errand", "first_whisperer", "act_two"]:
+		if line.count(beat) != 1:
+			return _fail("every beat of the first act fired once: " + line)
+	if not line.begins_with("act 2 "):
+		return _fail("the palisade opens the second act: " + line)
+	game.show_journal()
+	await _shot("375_the_journal_of_the_first_act")
+	await _key(KEY_ESCAPE)
+
