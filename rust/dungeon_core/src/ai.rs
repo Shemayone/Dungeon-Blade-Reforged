@@ -708,6 +708,9 @@ impl World {
         if let Some(spent) = self.deep_turn(id, events) {
             return spent;
         }
+        if let Some(spent) = self.wyrm_turn(id, events) {
+            return spent;
+        }
         if let Some(spent) = self.hand_turn(id, events) {
             return spent;
         }

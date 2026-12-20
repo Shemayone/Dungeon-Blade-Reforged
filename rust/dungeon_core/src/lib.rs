@@ -78,6 +78,7 @@ pub mod validate;
 mod wander;
 pub mod world;
 pub mod wound;
+pub mod wyrm;
 
 pub use action::{Action, ItemDest};
 pub use actor::{Actor, ActorId, ActorKind};

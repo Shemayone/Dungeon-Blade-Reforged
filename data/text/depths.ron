@@ -26,4 +26,22 @@
     seal_open_examine: "The black slab over the stair lies in two halves, shoved back off the steps. The stair goes down into air that is warm and moves.",
     seal_shut: "The black slab will not move. Whatever holds it shut is not stone.",
     seal_breaks: "Somewhere in the maze a stone splits with a sound like a bell. The way down is open.",
+    // The Wyrm in its hall.
+    wyrm: (
+        wakes: "Something the size of a barrow moves in the dark of the hall. Bone slides over bone, and two lights open at the height of a roof. It is [wyrm], and it is awake.",
+        breath: "[wyrm] breathes out. The air of a thousand shut tombs comes with it, cold and grey and full of dust that was people.",
+        breath_dodged: "You throw yourself flat and the grey breath rolls over you.",
+        breath_hits: "The grave breath finds you. Where it touches, the flesh goes white and dead.",
+        breath_others: "The grey breath washes over the {who}.",
+        breath_held: "[wyrm] opens its jaws, and the name you gave it holds them. Nothing comes.",
+        wingbeat: "[wyrm] opens wings of hide and bone and beats them once. The wind of it goes round the hall like a flood.",
+        flames_out: "Every flame in the hall goes out.",
+        renews: "The wounds in [wyrm]'s side close over, a little, as the chained girl at the end of the hall shudders.",
+    ),
+    // The princess, chained at the far end of the hall.
+    princess: (
+        name: "princess",
+        examine: "[princess] of [royal_house], who was taken from the royal progress. She is chained to the rock by both wrists, alive and asleep. Something of her goes out of her, slowly, into the dark where [wyrm] lies.",
+        bound: "[princess_short] does not wake. The chain between her wrists runs into the rock.",
+    ),
 )

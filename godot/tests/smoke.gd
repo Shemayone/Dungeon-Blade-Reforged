@@ -977,6 +977,42 @@ func _run_depths() -> void:
 	game.dread_line(0)
 	await _key(KEY_KP_5)
 	await _shot("403_the_way_into_the_last_tomb")
+	# Into the hall with a flame lit: the Wyrm wakes and its wings put
+	# the flame out.
+	_alone_deep()
+	line = game.wyrm_line("hall 10")
+	print("in the hall: ", line)
+	if not line.begins_with("woke false") or not line.contains("bound true"):
+		return _fail("the Wyrm sleeps and the princess is bound: " + line)
+	if not game.has_light():
+		await _key(KEY_L)
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	line = game.wyrm_line("")
+	print("it wakes: ", line)
+	if not line.contains("woke true") or line.contains("wingbeats 0") or not line.contains("lights 0"):
+		return _fail("the Wyrm wakes and beats out the flames: " + line)
+	await _shot("404_the_wyrm_wakes")
+	# Lit again, close in, and its breath comes.
+	game.dread_line(0)
+	game.wyrm_line("hall 4")
+	if not game.has_light():
+		await _key(KEY_L)
+	if game.wyrm_line("").contains("breaths 0"):
+		game.wyrm_line("breathe")
+		await _key(KEY_KP_5)
+	line = game.wyrm_line("")
+	print("its breath: ", line)
+	if line.contains("breaths 0"):
+		return _fail("the Wyrm breathes on a looter in reach: " + line)
+	await _shot("405_grave_breath")
+	# At the far end, the princess in her chains.
+	if not game.is_alive():
+		return _fail("one breath does not kill a whole looter")
+	game.wyrm_line("her")
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	await _shot("406_the_princess_in_chains")
 	get_tree().quit(0)
 
 

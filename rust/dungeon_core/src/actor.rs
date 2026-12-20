@@ -53,6 +53,10 @@ pub enum ActorKind {
     ManAtArms,
     /// A looter of this camp who died under the barrows and got up.
     RisenLooter,
+    /// The one the Wyrm holds, chained in its hall (`wyrm.rs`). She has
+    /// no row among the creatures: nothing hunts her and she strikes at
+    /// nothing.
+    Princess,
 }
 
 impl ActorKind {
@@ -116,6 +120,9 @@ impl ActorKind {
     }
 
     pub fn name(self) -> &'static str {
+        if self == Self::Princess {
+            return &crate::depths::words().princess.name;
+        }
         match (crate::data::data().creature(self), self.trade()) {
             (Some(c), _) => &c.name,
             (None, Some(trade)) => trade.name(),
@@ -124,6 +131,9 @@ impl ActorKind {
     }
 
     pub fn description(self) -> &'static str {
+        if self == Self::Princess {
+            return &crate::depths::words().princess.examine;
+        }
         match (crate::data::data().creature(self), self.trade()) {
             (Some(c), _) => &c.description,
             (None, Some(trade)) => &trade.def().description,

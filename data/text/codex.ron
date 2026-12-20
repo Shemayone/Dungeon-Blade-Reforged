@@ -370,7 +370,7 @@
                 (
                     heading: "The hall at the end",
                     list: [
-                        "Past the guard is the hall of the Wyrm, and in it the Wyrm and the one it holds.",
+                        "Past the guard is the hall of the Wyrm, and in it the Wyrm and the one it holds: [princess], chained by both wrists at the far end, asleep. While she is bound the Wyrm drinks from her, and its wounds close.",
                         "There is no way out of the deep but the stair it was entered by.",
                     ],
                 ),
@@ -1007,8 +1007,20 @@
                 "The lich-dragon is [wyrm], the power under the barrows that the [[hand_of_the_lich|hands]] serve. It lies in a pillared cavern beneath the last field of [region]. Its numbers are the highest in the bestiary by a wide margin, and no looter is expected to win a straight fight with it.",
                 "What is known of it comes from lore fragments and testaments. It is said that its true name makes it listen, and that nothing else does.",
             ],
+            sections: [
+                (
+                    heading: "In its hall",
+                    list: [
+                        "It sleeps until a looter comes into its hall, or hurts it from outside, and it does not sleep again.",
+                        "Grave breath: at most once in 5 turns, a cone 6 tiles long and a quarter turn wide, aimed at the looter. [[dodge|Dodge]] at Severe throws the looter flat under it; otherwise a serious wound and 4 dread. The living beside the looter are caught too. It does not breathe on one already at its side: it bites.",
+                        "Wingbeat: as it wakes, and every 30 turns while the looter is in the hall with a flame lit, it beats its wings and every flame in the hall goes out.",
+                        "Renewal: while the princess is chained at the end of the hall, one Hit of its wounds closes every 10 turns.",
+                        "Its true name, said to its face, makes it 5 easier to strike and holds its breath for 20 turns: see [[lore_threads|Threads of lore]].",
+                    ],
+                ),
+            ],
             notes: ["Frost and silence, and every dead thing kneeling, are said to be the signs of its presence."],
-            see_also: ["hand_of_the_lich"],
+            see_also: ["hand_of_the_lich", "the_deep"],
         ),
 
         // ================================================================

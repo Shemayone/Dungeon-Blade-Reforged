@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep level and the last tomb's hall (13e, first piece) | 81 to 86 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep level and the last tomb's hall (13e, first piece); the Wyrm's powers and the princess (13e, second piece) | 81 to 86 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -77,7 +77,7 @@ If you cannot open the Claude Docs, this handout restates what each remaining pa
 4. **One way in, one way out.** The front end only sends `Action`s to `World::perform` and plays back the `Event`s it returns. Nothing in Godot changes the world directly. Test hooks for scripted runs live in `rust/dungeon_godot/src/game.rs` and `qa.rs`.
 5. **Determinism.** A recorded list of actions on the same seed must replay to the same world. Every random roll comes from the world's streams in `rng.rs`; a new generator stage gets its own named stream so that it does not shift older stages.
 6. **Record decisions.** Every rule the documents did not settle, and every place where you chose to differ, goes into the design document's Implementation log as an entry for the part (Claude threads: append at the end of the Design tab), or into section 12 here.
-7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 37). Before release this becomes a migration (see 7.3, part 14f).
+7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 38). Before release this becomes a migration (see 7.3, part 14f).
 8. **Original assets only.** New sprites are drawn in code under `tools/art` and new sounds synthesised under `tools/audio`, so that they can be rebuilt. No downloaded or generated-by-service art or sound.
 9. **One pull request at a time per branch.** Restart the branch from `main` after each squash merge.
 10. **Licence.** PolyForm Noncommercial 1.0.0 (`LICENSE`). Fonts in `godot/front` carry their OFL texts.
@@ -544,6 +544,16 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13e second piece, 20 December (PR 88, save version 38)
+
+Built: `wyrm.rs` (`WyrmRules`, `WyrmText`, `PrincessText`, `WyrmState` kept in `Depths.wyrm`, `wyrm_turn` in `creature_turn` after the deep's turns, `chain_the_princess` after the tombs stage), `ActorKind::Princess` (appended last; no creature row, name and description from `data/text/depths.ron`), glyph `3` in `last_tomb.ron`, codex sections on the lich-dragon and the deep. Hooks `game.wyrm_line(""|"hall N"|"her"|"breathe"|"hurt N")`; the `depths` smoke wakes it and takes a breath.
+
+- It wakes when the looter is in the hall zone, or when it is hunting or hurt already, and never sleeps again. Waking is a turn, costs the looter 4 dread (the breath's figure) and comes with a wingbeat. It does not breathe in the 2 turns after waking.
+- Grave breath: when ready, the looter within 6 tiles and in its sight but not beside it (beside, it bites as any creature). The cone is a quarter turn wide (45 degrees each side of the aim) and stops at what blocks sight. The looter: Dodge at Severe with wounds and burden counted but no darkness penalty (its breath is aimed at the sound and smell of them, and the dark is its own doing); failure is a serious wound in a d6 place and 4 dread, armour does not help. Other living in the cone take 4 Hits. With its true name spoken the breath is held and its time starts again.
+- Wingbeat: every flame in the hall (carried or set down), on waking and every 30 turns while a flame is lit there. Relighting a torch is allowed; it buys time until the next beat.
+- Renewal runs while `bound` is true, awake or asleep: 1 Hit every 10 turns. Piece 3 clears `bound` when her chains are freed or the rite is broken.
+- The princess has no Hits row yet; `princess_hits` (4) is in `data/depths.ron` for piece 3, when she can be carried and hurt.
 
 ### 13e first piece, 20 December (PR 87, save version 37)
 

@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 37;
+pub const VERSION: u32 = 38;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -72,6 +72,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_pages,
     before_the_spread,
     before_the_last_level,
+    before_the_wyrm,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -310,6 +311,12 @@ fn before_the_spread(_: &[u8]) -> Result<Vec<u8>, String> {
 /// brought forward.
 fn before_the_last_level(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the deep was dug, and cannot be continued".to_string())
+}
+
+/// Version 37 had a Wyrm with no powers and no princess in its hall. Its
+/// worlds are not brought forward.
+fn before_the_wyrm(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the Wyrm woke, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
