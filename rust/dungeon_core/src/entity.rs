@@ -110,6 +110,12 @@ pub enum StructureKind {
     /// The black slab over the stair down to the deep, until the way down
     /// opens and it splits.
     DeepSeal,
+    /// One of the four pillars of the Wyrm's hall that hold its roof up,
+    /// marked in red by the keepers. Broken, it is a stump.
+    MarkedPillar,
+    /// An anchor of the Wyrm's rite: an iron spike in the floor of its
+    /// hall, bound in red cord, hidden until found. Broken, it is open.
+    RiteAnchor,
 }
 
 /// Small things that dress a chamber.
@@ -190,6 +196,8 @@ impl StructureKind {
             Self::Scales => "scales",
             Self::KeepersSeal => "keepers' seal",
             Self::DeepSeal => "sealed stair",
+            Self::MarkedPillar => "marked pillar",
+            Self::RiteAnchor => "anchor of the rite",
         }
     }
 
@@ -249,6 +257,8 @@ impl StructureKind {
             Self::Scales => "A bronze beam on a post of stone, with a pan hanging from one end.",
             Self::KeepersSeal => &crate::keepers::words().seal_examine,
             Self::DeepSeal => &crate::depths::words().seal_examine,
+            Self::MarkedPillar => &crate::depths::words().ways.pillar_examine,
+            Self::RiteAnchor => &crate::depths::words().ways.anchor_examine,
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -390,6 +400,7 @@ impl Structure {
             | StructureKind::VaultGate
             | StructureKind::KeepersSeal
             | StructureKind::DeepSeal
+            | StructureKind::MarkedPillar
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             StructureKind::MarkerStones => true,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
@@ -437,6 +448,8 @@ impl Structure {
                 | StructureKind::VaultSeal
                 | StructureKind::VaultGate
                 | StructureKind::KeepersSeal
+                | StructureKind::MarkedPillar
+                | StructureKind::RiteAnchor
         )
     }
 

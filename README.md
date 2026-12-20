@@ -592,6 +592,17 @@ Milestone 13, fifth part, second piece: the Wyrm and the princess.
 ![Grave breath](docs/m13-grave-breath.png)
 ![The princess in chains](docs/m13-princess.png)
 
+Milestone 13, fifth part, third piece, first half: three ways past the Wyrm.
+
+- Slay it: when it falls in the fight, the story keeps that it was slain (`ways.rs`, `Story.wyrm_end`).
+- Bring the roof down: four pillars of the hall are marked in red. Each takes about 60 turns with a pickaxe (Toil at Standard), worked while the Wyrm hunts. 25 turns after the last one breaks, the roof comes down on everything still in the hall.
+- Unbind it: three anchors of its rite are hidden in the floor of the hall. A search within 4 tiles finds one with Lore at Hard (the keepers' word at trust 4 shows all three), and Witchcraft at Severe breaks it in about 10 turns. When the last breaks, the Wyrm falls to dust.
+- New sprites for the marked pillar and the anchor of the rite. Numbers in `data/depths.ron` under `ways`, words in `data/text/depths.ron`.
+- Saves are version 39.
+
+![A marked pillar](docs/m13-marked-pillar.png)
+![An anchor of the rite](docs/m13-rite-anchor.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

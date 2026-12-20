@@ -56,6 +56,7 @@ pub struct DepthsRules {
     pub mailed: Vec<ActorKind>,
     pub wyrm: crate::wyrm::WyrmRules,
     pub princess_hits: u32,
+    pub ways: crate::ways::WaysRules,
 }
 
 /// A place of the deep in words.
@@ -79,6 +80,7 @@ pub struct DepthsText {
     pub seal_breaks: String,
     pub wyrm: crate::wyrm::WyrmText,
     pub princess: crate::wyrm::PrincessText,
+    pub ways: crate::ways::WaysText,
 }
 
 impl DepthsText {
@@ -98,6 +100,7 @@ impl DepthsText {
         fix(&mut self.seal_breaks);
         self.wyrm.fill();
         self.princess.fill();
+        self.ways.fill();
     }
 }
 
@@ -566,6 +569,11 @@ impl World {
     /// After every action: the slab splits once the way down is open, and
     /// the looter is told where in the deep they have come to.
     pub(crate) fn depths_settle(&mut self, events: &mut Vec<Event>) {
+        if self.depths.is_none() {
+            return;
+        }
+        self.slain_settle(events);
+        self.roof_settle(events);
         let Some(d) = self.depths.as_ref() else {
             return;
         };
@@ -584,6 +592,12 @@ impl World {
             return;
         }
         let zone = self.zone_at(here);
+        if zone == d.hall_zone() {
+            self.anchors_marked(events);
+        }
+        let Some(d) = self.depths.as_ref() else {
+            return;
+        };
         if zone == 0 || zone >= d.hall_zone() || d.visited.contains(&zone) {
             return;
         }

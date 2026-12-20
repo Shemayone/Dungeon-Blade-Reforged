@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep level and the last tomb's hall (13e, first piece); the Wyrm's powers and the princess (13e, second piece) | 81 to 86 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep level and the last tomb's hall (13e, first piece); the Wyrm's powers and the princess (13e, second piece); slay, roof and unbind (13e, third piece, first half) | 81 to 86 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -77,7 +77,7 @@ If you cannot open the Claude Docs, this handout restates what each remaining pa
 4. **One way in, one way out.** The front end only sends `Action`s to `World::perform` and plays back the `Event`s it returns. Nothing in Godot changes the world directly. Test hooks for scripted runs live in `rust/dungeon_godot/src/game.rs` and `qa.rs`.
 5. **Determinism.** A recorded list of actions on the same seed must replay to the same world. Every random roll comes from the world's streams in `rng.rs`; a new generator stage gets its own named stream so that it does not shift older stages.
 6. **Record decisions.** Every rule the documents did not settle, and every place where you chose to differ, goes into the design document's Implementation log as an entry for the part (Claude threads: append at the end of the Design tab), or into section 12 here.
-7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 38). Before release this becomes a migration (see 7.3, part 14f).
+7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 39). Before release this becomes a migration (see 7.3, part 14f).
 8. **Original assets only.** New sprites are drawn in code under `tools/art` and new sounds synthesised under `tools/audio`, so that they can be rebuilt. No downloaded or generated-by-service art or sound.
 9. **One pull request at a time per branch.** Restart the branch from `main` after each squash merge.
 10. **Licence.** PolyForm Noncommercial 1.0.0 (`LICENSE`). Fonts in `godot/front` carry their OFL texts.
@@ -544,6 +544,16 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13e third piece, first half, 20 December (PR 89, save version 39)
+
+Built: `ways.rs` (`WyrmEnd` {Slain, Buried, Unbound, Alive, Bound} kept in `Story.wyrm_end`; `pillar_broken`, `roof_settle`, `anchor_search`, `anchors_marked`, `anchor_broken`, `slain_settle`, all run from `depths_settle`), `StructureKind::MarkedPillar` and `RiteAnchor` (glyphs `4` and `5` in `last_tomb.ron`; sprites `structures/marked_pillar.png` and `rite_anchor.png`), `Job::BreakPillar` and `Job::BreakAnchor`, `Job::desperate()` for work that goes on with something hunting the looter. Hooks `game.ways_line(""|"pillars N"|"anchors N"|"roof"|"pillar"|"anchor")`; smoke `ways` (set b, 41 runs).
+
+- Slain is noticed after the action in which the Wyrm fell, whatever killed it.
+- The roof: the four marked pillars stand among the hall's eight; the other four are plain rock. A broken pillar is a stump that no longer blocks. The roof falls `roof_turns` (25) after the last one, with a warning at the half. Everything alive in the hall dies (the princess too, if she is still there), every floor tile of the hall becomes rock, and a looter still in it is killed ("Crushed under the roof of the Wyrm's hall"). The Wyrm is buried only if it was in the hall when the roof fell; a Wyrm that followed the looter out lives on (piece 3b decides what it does then).
+- The anchors: hidden by the tomb map, skipped by the ordinary search's reveal, found by `anchor_search` within 4 tiles (Lore at Hard with the old tongue's bonus). The keepers' `keepers_anchors` beat shows all three the first time the looter is in the hall. Breaking: a long task with Witchcraft at Severe; as with every long task, the check sets its length (failure: half again as long), not whether it can be done.
+- Any end but the stolen princess and the bargain also ends the rite on her (`bound` false): no more renewal.
+- Work is broken off by a bleeding wound even when it is desperate; that is the existing rule for long tasks and it stands.
 
 ### 13e second piece, 20 December (PR 88, save version 38)
 

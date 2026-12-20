@@ -454,6 +454,20 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
                 rgb(120, 25, 26),
             );
         }
+        StructureKind::MarkedPillar => {
+            let h = if open { 0.35 } else { 0.8 };
+            c.draw_rect(part(at, s, 0.3, 0.9 - h, 0.4, h), rgb(110, 110, 118));
+            c.draw_rect(part(at, s, 0.3, 0.9 - h * 0.6, 0.4, 0.08), rgb(140, 30, 30));
+        }
+        StructureKind::RiteAnchor => {
+            let cord = if open {
+                rgb(30, 28, 30)
+            } else {
+                rgb(140, 30, 30)
+            };
+            c.draw_circle(Vector2::new(at.x + s * 0.5, at.y + s * 0.62), s * 0.3, cord);
+            c.draw_rect(part(at, s, 0.45, 0.2, 0.1, 0.5), rgb(60, 60, 66));
+        }
         StructureKind::KeepersSeal => {
             c.draw_circle(
                 Vector2::new(at.x + s * 0.5, at.y + s * 0.5),

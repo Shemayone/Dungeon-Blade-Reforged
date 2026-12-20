@@ -92,7 +92,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -149,6 +149,10 @@ func _ready() -> void:
 	if scenario == "depths":
 		game.use_deep_field()
 		await _run_depths()
+		return
+	if scenario == "ways":
+		game.use_deep_field()
+		await _run_ways()
 		return
 	if scenario == "hired":
 		await _run_hired()
@@ -1013,6 +1017,59 @@ func _run_depths() -> void:
 	game.dread_line(0)
 	await _key(KEY_KP_5)
 	await _shot("406_the_princess_in_chains")
+	get_tree().quit(0)
+
+
+# The ways past the Wyrm worked in its hall: the marked pillars, the
+# anchors of its rite, and the roof coming down.
+func _run_ways() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	game.depths_line("open")
+	game.depths_line("stair")
+	_alone_deep()
+	if game.depths_line("down").begins_with("could not"):
+		return _fail("the stair down to the deep is taken")
+	_alone_deep()
+	var line: String = game.ways_line("")
+	print("the hall: ", line)
+	if line != "pillars 4 anchors 3 hidden 3 roof still end none":
+		return _fail("the hall has four marked pillars and three hidden anchors: " + line)
+	game.hand_item("pickaxe", 1)
+	game.ways_line("pillars 1")
+	game.ways_line("pillar")
+	# The Wyrm wakes and beats out every flame; light up again.
+	await _key(KEY_KP_5)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	if not game.do_in_reach("Break the pillar"):
+		return _fail("a marked pillar can be broken")
+	await _shot("410_a_marked_pillar")
+	line = game.ways_line("anchors 1")
+	print("anchors: ", line)
+	if not line.contains("anchors 1"):
+		return _fail("two anchors are broken: " + line)
+	game.ways_line("anchor")
+	game.dread_line(0)
+	if not game.do_in_reach("Break the rite"):
+		return _fail("an anchor of the rite can be broken")
+	await _shot("411_an_anchor_of_the_rite")
+	# The last pillar, then out of the hall before the roof comes down.
+	line = game.ways_line("pillars 0")
+	if not line.contains("falls at"):
+		return _fail("the roof starts to come down: " + line)
+	game.depths_line("hall")
+	line = game.ways_line("roof")
+	print("the roof: ", line)
+	if not line.ends_with("end buried"):
+		return _fail("the Wyrm is buried under its hall: " + line)
+	if not game.is_alive():
+		return _fail("the looter got out from under it")
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	await _shot("412_the_roof_comes_down")
 	get_tree().quit(0)
 
 

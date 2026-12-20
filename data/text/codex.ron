@@ -374,6 +374,15 @@
                         "There is no way out of the deep but the stair it was entered by.",
                     ],
                 ),
+                (
+                    heading: "Ways past the Wyrm",
+                    list: [
+                        "Slay it: it falls in the fight like anything else, if anything can stand that long. Its name spoken makes it easier to strike.",
+                        "Bring the roof down: four pillars of the hall are marked in red. Each is about 60 turns of work with a pickaxe ([[toil|Toil]] at Standard), and the work goes on with the Wyrm hunting. When the last goes, the roof of the hall comes down 25 turns later on everything still in it, the Wyrm and anyone chained there among them.",
+                        "Unbind it: three iron spikes bound in red hold its rite, hidden in the floor of the hall. A search within 4 tiles of one finds it with [[lore|Lore]] at Hard; breaking it is about 10 turns and [[witchcraft|Witchcraft]] at Severe. When the last breaks, the Wyrm falls to dust. The keepers, if they trust the looter enough, say where all three are.",
+                        "Work stops for a wound that bleeds: dress it and take the work up again.",
+                    ],
+                ),
             ],
             see_also: ["lore_threads", "hand_of_the_lich", "lich_dragon"],
         ),

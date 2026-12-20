@@ -428,6 +428,8 @@ pub struct Story {
     pub her_spoken: u8,
     /// The day the second act began, from which the spread is counted.
     pub act_two_day: Option<u32>,
+    /// How the Wyrm was dealt with, once it was.
+    pub wyrm_end: Option<crate::ways::WyrmEnd>,
 }
 
 impl Story {

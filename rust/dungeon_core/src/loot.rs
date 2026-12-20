@@ -827,7 +827,9 @@ impl World {
             if st.hidden
                 && matches!(
                     st.kind,
-                    crate::entity::StructureKind::VaultSeal | crate::entity::StructureKind::Mosaic
+                    crate::entity::StructureKind::VaultSeal
+                        | crate::entity::StructureKind::Mosaic
+                        | crate::entity::StructureKind::RiteAnchor
                 )
             {
                 continue;

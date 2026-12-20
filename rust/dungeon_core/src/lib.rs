@@ -76,6 +76,7 @@ pub mod trap;
 pub mod travel;
 pub mod validate;
 mod wander;
+pub mod ways;
 pub mod world;
 pub mod wound;
 pub mod wyrm;
