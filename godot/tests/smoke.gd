@@ -2226,7 +2226,9 @@ func _run_puzzles() -> void:
 		return _fail("the door stays shut while a light burns")
 	game.do_in_reach("Read the lintel")
 	await _shot("245_closed_eye")
-	await _key(KEY_L)
+	# A draught may have taken the torch already; L would light it again.
+	if game.has_light():
+		await _key(KEY_L)
 	if game.has_light():
 		return _fail("the light can be put out")
 	for i in 11:
@@ -2437,7 +2439,8 @@ func _run_hand() -> void:
 	if not game.go_to_hand("vessel"):
 		return _fail("the vessel can be stood by")
 	# What the hand has sent after the looter is not this test's.
-	for what in ["mourning_shade", "urn_swarm", "wight"]:
+	_alone()
+	for what in ["mourning_shade", "urn_swarm", "wight", "stone_warden"]:
 		game.deep_line(what, true)
 	game.dread_line(0)
 	game.smash_vessel()

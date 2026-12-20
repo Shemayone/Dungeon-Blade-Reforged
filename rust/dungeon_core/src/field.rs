@@ -479,6 +479,12 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
             let j = sockets.rng.below_incl(i as u32) as usize;
             great.swap(i, j);
         }
+        // A great barrow that could not grow to the chambers its size
+        // promises takes a socket first: the socket is one of them.
+        great.sort_by_key(|&k| {
+            let crypt = &raised[k].1.crypt;
+            crypt.chambers.len() >= crypt.least
+        });
         for k in great {
             if sockets.in_crypts == 0 {
                 break;
@@ -595,6 +601,7 @@ fn finish_mound(
         rank,
         crypt,
     } = raised;
+    let tombs = crypt.tombs;
     let crypt = crypt.chambers;
 
     match state {
@@ -616,7 +623,7 @@ fn finish_mound(
         MoundState::Open | MoundState::Plundered => {}
     }
 
-    let chambers = crypt.len() as u8;
+    let chambers = (crypt.len() + tombs) as u8;
     populate(world, &crypt, &crypt_fill(plan, tier, rank));
     let info = MoundInfo {
         size: plan.size as u8,
@@ -874,6 +881,9 @@ struct Crypt {
     lair_owed: bool,
     crossings: u32,
     chambers: Vec<Chamber>,
+    /// Hand-made tombs cut on it: chambers of the crypt that are not
+    /// filled as the others are.
+    tombs: usize,
     open: Vec<Opening>,
     /// Where its stair to the maze stands, if it has one.
     descent: Option<GridPos>,
@@ -1009,6 +1019,7 @@ fn begin_crypt(
         lair_owed: lair && !alone,
         crossings: 0,
         chambers,
+        tombs: 0,
         open,
         descent: None,
     }
@@ -1152,6 +1163,21 @@ fn cut_crypt_socket(
         }
     }
     tries.push((SocketSize::Small, None));
+    // The socket is cut on the sockets' own stream, so that the field
+    // after it rolls as it would have without it.
+    std::mem::swap(&mut world.rng, &mut plan.rng);
+    let cut = hang_socket(world, taken, crypt, plan, tries);
+    std::mem::swap(&mut world.rng, &mut plan.rng);
+    cut
+}
+
+fn hang_socket(
+    world: &mut World,
+    taken: &mut [u16],
+    crypt: &mut Crypt,
+    plan: &mut crate::tomb::SocketPlan,
+    tries: Vec<(crate::tomb::SocketSize, Option<String>)>,
+) -> bool {
     let reach: Vec<i32> = (0..=6).collect();
     for (_, id) in tries {
         let stamp = match id.as_deref().and_then(crate::tomb::tomb) {
@@ -1177,7 +1203,10 @@ fn cut_crypt_socket(
             socket.tier = crypt.tier;
         }
         match id {
-            Some(id) => plan.taken.push(id),
+            Some(id) => {
+                plan.taken.push(id);
+                crypt.tombs += 1;
+            }
             None => crypt.chambers.push(chamber),
         }
         return true;

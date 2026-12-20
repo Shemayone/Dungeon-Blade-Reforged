@@ -997,6 +997,17 @@ pub(crate) fn build(
             }
         }
     }
+    // The sockets each district keeps, hung as soon as its corridors are
+    // cut, while there is ground for them, and before the ways round, so
+    // that those are cut around them: what was hung, and what is still
+    // owed.
+    type Hung = Vec<(Chamber, bool, u16)>;
+    type Owed = Vec<(crate::tomb::SocketSize, Option<String>)>;
+    let mut early: Vec<(Hung, Owed)> = plan
+        .cells
+        .iter()
+        .map(|_| (Vec::new(), Vec::new()))
+        .collect();
     for (n, cell) in plan.cells.iter().enumerate() {
         let theme = &c.themes[cell.theme];
         let earth = theme.ground == stamp::Ground::Earth;
@@ -1006,6 +1017,38 @@ pub(crate) fn build(
             cutter.cut(world, n as u16 + 1, run, earth);
         }
         join_up(world, &mut cutter, n as u16 + 1, cell.rect, earth);
+        let owed: Owed = sockets
+            .iter()
+            .filter(|(d, _, _)| *d == n)
+            .map(|(_, size, id)| (*size, id.clone()))
+            .collect();
+        if !owed.is_empty() {
+            // On a stream of its own, so that the rest rolls as it would
+            // have without it.
+            let kept = std::mem::replace(
+                &mut world.rng,
+                field::stage_rng(seed, &format!("socket {n}")),
+            );
+            let walks = cutter.walks(cell.rect);
+            let site = Site {
+                level: MAZE,
+                zone: n as u16 + 1,
+            };
+            let mut hung: Hung = Vec::new();
+            let left = hang_sockets(
+                world,
+                &mut cutter,
+                site,
+                &mut Vec::new(),
+                &walks,
+                theme,
+                cell.tier,
+                owed,
+                &mut |chamber, plain, ground| hung.push((chamber, plain, ground)),
+            );
+            early[n] = (hung, left);
+            world.rng = kept;
+        }
         // Ways round: cross passages until the district has its loops,
         // with one to spare for what the rooms may close.
         for _ in 0..40 {
@@ -1151,9 +1194,11 @@ pub(crate) fn build(
         }
     }
 
-    // Rooms and side crypts.
+    // Rooms and side crypts. Each district rolls on a stream of its own,
+    // so that a hall kept in one leaves the next as it would have been.
     let mut districts = Vec::new();
     for (n, cell) in plan.cells.iter().enumerate() {
+        world.rng = field::stage_rng(seed, &format!("district {n}"));
         let theme = &c.themes[cell.theme];
         let earth = theme.ground == stamp::Ground::Earth;
         let site = Site {
@@ -1235,33 +1280,22 @@ pub(crate) fn build(
             }
             _ => placed_rooms += 1,
         };
-        // The sockets kept in this district go in first, while there is
-        // ground for them: a tomb made by hand, or the reserved hall as
-        // drawn where none was found for it. One that finds no room waits
-        // until the district's rooms are hung, and then has side passages
-        // cut for it.
-        let mut owed: Vec<(crate::tomb::SocketSize, Option<String>)> = sockets
-            .iter()
-            .filter(|(d, _, _)| *d == n)
-            .map(|(_, size, id)| (*size, id.clone()))
-            .collect();
-        owed = hang_sockets(
-            world,
-            &mut cutter,
-            site,
-            &mut open[n],
-            &walks,
-            theme,
-            cell.tier,
-            owed,
-            &mut |chamber| {
+        // The sockets hung with the corridors are rooms of the district
+        // by the ground they take; a plain one is kept as an ordinary
+        // room. One that found no ground then waits until the district's
+        // rooms are hung, and has side passages cut for it.
+        let (hung, mut owed) = std::mem::take(&mut early[n]);
+        for (chamber, plain, ground) in hung {
+            for _ in 0..ground {
                 count(&chamber);
+            }
+            if plain {
                 rooms[n].push(Room {
                     chamber,
                     landing: false,
                 });
-            },
-        );
+            }
+        }
         for role in wanted {
             match hang_room(
                 world,
@@ -1334,21 +1368,23 @@ pub(crate) fn build(
             }
         }
 
-        for _ in 0..SPUR_ROUNDS {
+        for round in 0..=SPUR_ROUNDS {
             if owed.is_empty() {
                 break;
             }
-            let cut = spurs(
-                world,
-                &mut cutter,
-                site.zone,
-                &walks,
-                earth,
-                SPURS_A_ROUND,
-                false,
-            );
-            if cut == 0 {
-                break;
+            if round > 0 {
+                let cut = spurs(
+                    world,
+                    &mut cutter,
+                    site.zone,
+                    &walks,
+                    earth,
+                    SPURS_A_ROUND,
+                    false,
+                );
+                if cut == 0 {
+                    break;
+                }
             }
             walks = cutter.walks(cell.rect);
             owed = hang_sockets(
@@ -1360,14 +1396,28 @@ pub(crate) fn build(
                 theme,
                 cell.tier,
                 owed,
-                &mut |chamber| {
-                    count(&chamber);
-                    rooms[n].push(Room {
-                        chamber,
-                        landing: false,
-                    });
+                &mut |chamber, plain, ground| {
+                    for _ in 0..ground {
+                        count(&chamber);
+                    }
+                    if plain {
+                        rooms[n].push(Room {
+                            chamber,
+                            landing: false,
+                        });
+                    }
                 },
             );
+        }
+        // The rooms, and a great hall most of all, can close the ways
+        // round: cross passages are cut again until the district has them.
+        for _ in 0..20 {
+            let loops = crate::validate::shape(&world.levels[MAZE], cell.rect).loops;
+            if loops >= crate::validate::LOOPS_A_DISTRICT {
+                break;
+            }
+            let walks = cutter.walks(cell.rect);
+            spurs(world, &mut cutter, site.zone, &walks, earth, 1, true);
         }
 
         let adjective = &theme.names.adjectives[world
@@ -1447,8 +1497,10 @@ pub(crate) fn build(
 }
 
 /// Hangs the sockets kept in a district, each where there is room for
-/// it; returns those that found none. An empty socket is a room of the
-/// district and is handed to `room`; a tomb is not.
+/// it; returns those that found none. Every socket counts toward the
+/// district's rooms by the ground it takes (a large hall stands where
+/// three rooms would), and `room` is told whether it is plain: an empty
+/// socket is kept as an ordinary room, a tomb is not.
 #[allow(clippy::too_many_arguments)]
 fn hang_sockets(
     world: &mut World,
@@ -1459,7 +1511,7 @@ fn hang_sockets(
     theme: &DistrictTheme,
     tier: u8,
     owed: Vec<(crate::tomb::SocketSize, Option<String>)>,
-    room: &mut dyn FnMut(Chamber),
+    room: &mut dyn FnMut(Chamber, bool, u16),
 ) -> Vec<(crate::tomb::SocketSize, Option<String>)> {
     let mut left = Vec::new();
     for (size, id) in owed {
@@ -1486,9 +1538,11 @@ fn hang_sockets(
         if let Some(socket) = world.tombs.sockets.get_mut(before) {
             socket.tier = tier;
         }
-        if id.is_none() {
-            room(chamber);
-        }
+        let ground = match size {
+            crate::tomb::SocketSize::Small => 1,
+            _ => 3,
+        };
+        room(chamber, id.is_none(), ground);
     }
     left
 }
