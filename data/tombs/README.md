@@ -17,13 +17,13 @@ Tomb(
     rows: [ ... ],              // the map, exactly the socket's size
     places: [ ('1', Ear), ... ],// what stands on each digit
     pieces: [ (id: "listeners_torc", kind: Torc, make: Silver) ],
-    puzzle: Riddle,             // optional: Riddle or Scales(goods: [...])
+    puzzle: Riddle,             // optional: Riddle, Scales(goods: [...]), Drain or Kindle
 )
 ```
 
 ## The map
 
-The map is drawn on the socket's own footprint, `common_socket_small` (13 by 9) or `common_socket_large` (25 by 15) in `data/stamps/common.ron`. Every tile the socket leaves blank (`#` outside its edge) must stay `#`, and its exits (`X`) must stay where they are, or the file is refused. Inside, use the stamp glyphs of `data/stamps/README.md` (`#` wall, `.` floor, `,` rubble, `~` water, `=` deep water, `o` pillar, `X` exit) and digits for the things in `places`. A digit on a wall tile (the ear) is cut as wall with the thing in it; a gate is cut as a doorway; anything else stands on floor. Every floor tile must be reachable from an exit.
+The map is drawn on the socket's own footprint, `common_socket_small` (13 by 9) or `common_socket_large` (25 by 15) in `data/stamps/common.ron`. Every tile the socket leaves blank (`#` outside its edge) must stay `#`, and its exits (`X`) must stay where they are, or the file is refused. Inside, use the stamp glyphs of `data/stamps/README.md` (`#` wall, `.` floor, `,` rubble, `~` water, `=` deep water, `o` pillar, `X` exit) and digits for the things in `places`. A digit on a wall tile (the ear, a verse) is cut as wall with the thing in it; a gate is cut as a doorway; anything else stands on floor. Every floor tile must be reachable from an exit; in a `Drain` tomb deep water counts as floor, since its answer drains it.
 
 ## The things
 
@@ -36,13 +36,24 @@ The map is drawn on the socket's own footprint, `common_socket_small` (13 by 9) 
 | `Goods` | A spot where one of the weighing goods lies |
 | `Gate` | The iron grate the puzzle lifts |
 | `Coffin(Rank, "piece")` | A coffin of that burial rank holding the named piece among its goods |
-| `Waker` | A statue that stands up as a dead guardian after the third wrong loosing |
-| `Structure(kind)` | Any structure of the game, as dressing |
+| `Waker` | A statue that stands up as a dead guardian: in a weighing hall after the third wrong loosing, in a forge one for each brazier lit out of turn (as a stone warden) |
+| `Lever` | A lever with a sign on it, in a `Drain` tomb. The one the verse names drains the tomb: deep water falls to shallows, shallows to stone. Any other shuts the tomb's door and floods it, as the rising-water snare does |
+| `Verse` | Words cut in a wall: in a `Drain` tomb the line of the hymn that names the right lever's sign, in a `Kindle` tomb the order of the braziers |
+| `Brazier` | A cold brazier with a sign on its bowl, in a `Kindle` tomb. Lit in the order of the verse they lift the gate; one out of turn, or a lit one put out, puts them all out |
+| `Offering(Rank)` | A chest of grave goods of that rank, with no named piece |
+| `Structure(kind)` | Any structure of the game, as dressing. A `Door` stands open until something shuts it |
 | `Creature(kind)` | A creature that stands there from the start |
 
 ## Text
 
-Every line of a tomb is in `data/text/tombs.ron` under its id: its name, the line on entering, the puzzle's lines and the riddles, and each piece's name and history. The loader says which line is missing. A riddle tomb needs at least as many riddles as answer spots, with no two riddles sharing an answer.
+Every line of a tomb is in `data/text/tombs.ron` under its id: its name, the line on entering, the puzzle's lines and the riddles, and each piece's name and history. The loader says which line is missing. A riddle tomb needs at least as many riddles as answer spots, with no two riddles sharing an answer. A `Drain` or `Kindle` tomb needs a `signs` list with at least as many signs as it has levers (two or more) or braziers (three or more), no two alike, and exactly one `Verse`; each is laid with signs dealt by chance, so the answer changes from game to game. A `Kindle` tomb needs one `Gate`.
+
+The lines each kind of puzzle needs, besides `name` and `enter`:
+
+- `Riddle`: `ear`, `listen`, `listen_again`, `listen_done`, `empty`, `handful`, `deaf`, `right`, `wrong`, `done`, `reliquary`, `reliquary_open`, `shut`.
+- `Scales`: `scale` (with `{weight}`), `level`, `loose_right`, `loose_wrong` (with `{report}`), `sinks`, `rises`, `holds` (with `{nth}`), `wake`, `done`, `waker`.
+- `Drain`: `lever` (with `{sign}`), `hymn` (with `{verse}`), `pull_right`, `pull_wrong`, `pull_held` (the door could not shut), `pull_flooding`, `pull_done`.
+- `Kindle`: `brazier` (with `{sign}`), `order` (with `{verses}`), `order_first`, `order_then`, `order_last` (each with `{verse}`), `kindle_right`, `kindle_wrong`, `kindle_done`, `snuffed`, `wake`, `done`, `waker`.
 
 ## Checks
 

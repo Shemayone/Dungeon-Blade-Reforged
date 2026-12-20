@@ -759,6 +759,8 @@ impl World {
             (InteractionTarget::Actor(a), Interaction::Question) => self.question(a, events),
             (InteractionTarget::Actor(a), Interaction::SpeakName) => self.speak_name(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
+            (InteractionTarget::Structure(s), Interaction::Light) => self.light_brazier(s, events),
+            (InteractionTarget::Structure(s), Interaction::Snuff) => self.snuff_brazier(s, events),
             (InteractionTarget::Item(i), Interaction::Snuff) => {
                 if self.item(i).lit && self.item_in_reach(i) {
                     let here = self.player().pos;
@@ -981,6 +983,64 @@ impl World {
         } else {
             cost::LIGHT_FLINT
         }
+    }
+
+    /// Sets a cold brazier burning, from a flame in reach or with flint.
+    /// It burns on until somebody puts it out.
+    fn light_brazier(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        if st.kind != StructureKind::Brazier
+            || st.gone
+            || st.state == OpenState::Open
+            || !self.player().pos.is_adjacent(st.pos)
+        {
+            events.push(Event::Message("You can't light that from here.".into()));
+            return cost::FREE;
+        }
+        let at = st.pos;
+        let from_flame = self
+            .light_sources()
+            .iter()
+            .any(|(_, pos)| self.player().pos.is_adjacent(*pos) || *pos == self.player().pos);
+        self.structures[id.0 as usize].state = OpenState::Open;
+        self.make_noise(
+            at,
+            loud::HANDLE,
+            Sound::FlameLit,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
+        events.push(Event::Message(if from_flame {
+            "You hold your flame to the old coals until they catch.".into()
+        } else {
+            "You strike sparks into the old coals until they catch.".into()
+        }));
+        self.brazier_kindled(id, events);
+        if from_flame {
+            cost::LIGHT_FLAME
+        } else {
+            cost::LIGHT_FLINT
+        }
+    }
+
+    /// Smothers a burning brazier.
+    fn snuff_brazier(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        if st.kind != StructureKind::Brazier
+            || st.state != OpenState::Open
+            || !self.player().pos.is_adjacent(st.pos)
+        {
+            return cost::FREE;
+        }
+        let at = st.pos;
+        self.structures[id.0 as usize].state = OpenState::Closed;
+        self.make_noise(at, 0, Sound::FlameOut, ActorId::PLAYER, false, events);
+        events.push(Event::Message(
+            "You turn the coals over with your blade until the brazier is dark.".into(),
+        ));
+        self.brazier_snuffed(id, events);
+        cost::LIGHT_FLAME
     }
 
     /// Fills an empty lamp from a flask of oil in the pack.

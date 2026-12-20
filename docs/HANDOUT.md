@@ -40,7 +40,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 11 are merged
 | 9 Field and maze generator (9a to 9d) | Done | 16 to 20 |
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
-| 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the first two hand-made tombs (12d part one) merged; three tombs to go | 72, 73, 75, 77 |
+| 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and four of the five hand-made tombs (12d part one, part two first half) merged; the Tithe Gate to go | 72, 73, 75, 77, 79 |
 | 13 Story | Not started | |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
@@ -203,7 +203,7 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 
 #### Part 12d: sockets and the first five hand-made tombs
 
-**Part one done (PR 77):** sockets in great barrows and the richest maze districts, the tomb library with its checks, the region's record of laid tombs, validator check 13, tombs 1 and 2, smoke `unique` (seed 4, hooks `game.stand_in_unique(id | "id part")` and `game.unique_line()`). **Part two:** tombs 3 to 5 with the general brazier interaction and sprites for the bronze ear, reliquary and scales (painted shapes for now).
+**Part one done (PR 77):** sockets in great barrows and the richest maze districts, the tomb library with its checks, the region's record of laid tombs, validator check 13, tombs 1 and 2, smoke `unique` (seed 4, hooks `game.stand_in_unique(id | "id part")` and `game.unique_line()`). **Part two, first half done (PR 79):** tombs 3 and 4 (the Drowned Choir, the Smith-King's Forge), lighting and putting out any brazier, sprites for the bronze ear, reliquary and scales, smoke `unique_deep` (seed 4, a far field). **Still to do:** tomb 5, the Tithe Gate.
 
 **Goal.** Hand-made tombs are mixed into the generated ones at about one unique tomb for every ten generated tombs, in reserved sockets.
 
@@ -457,7 +457,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Sorcery | Ghost salt against the wraith; Sever the thread at range; salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
 | Road and day | Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table) | 9, 10 | Must |
 | Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
-| Field | Lighting an unlit brazier (built with the Smith-King's Forge in 12d) | 9 | Must |
+| Field | ~~Lighting an unlit brazier~~ Done in PR 79 with the Smith-King's Forge | 9 | Must |
 | Field | Deep water as a crossing; a ragged pit sprite | 9 | Should |
 | The dead | Creatures using stairs; a wight following to another level and to the surface at night; parley with a wight | 9, 10b | Must |
 | The dead | Bone-walkers standing again at a restock unless the skull was smashed | 10d | Should |
@@ -523,7 +523,19 @@ Built: `tomb.rs`, `data/tombs/` (the Mother's Ear, the Weighing Hall), `data/tex
 - Maze sockets are hung as soon as a district's corridors are cut, before its ways round, on doors in the corridors' sides, on a stream of their own; a socket counts toward the district's rooms by the ground it takes (small 1, large 3). After its rooms, a district has cross passages cut again until it has its loops. Each district now rolls its rooms on its own stream (`district N`), so that a socket in one leaves the next as it was. Crypt sockets are cut on the sockets' stream too; a great barrow that fell short of its chambers takes one first, and a tomb counts as one of its chambers. With this, the quick 20-seed generator test rerolls 2 fields (main had 1) and the 200-seed run 14.
 - The riddle tomb asks one of six riddles, drawn when the tomb is laid; its five answer spots hold the answer and four others. The weighing tomb shuffles its eight goods, pairs them to the three scales and shows each scale's weight in strokes (a stone) and notches (a tenth). Three wrong loosings wake its statues as dead (bone-walkers, shamblers from tier 3).
 - To keep the field's loot inside its band with the new tombs: tier 2 and 3 loot is valued at 14 and 24 tenths (was 15 and 25). The deep field's side crypts were eased to 260 to 400 (280 failed one roll in eight).
-- The smoke scenario `unique` plays seed 4, whose lone maze field holds both tombs.
+- The smoke scenario `unique` plays seed 4, whose lone maze field holds both tombs (seed 6 since PR 79).
+
+### 12d part two, first half, 20 December (PR 79, save version 30)
+
+Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their words and `signs` in `data/text/tombs.ron`, the things `Lever`, `Verse`, `Brazier`, `Offering(Rank)` and the puzzles `Drain` and `Kindle` in `tomb.rs`, `World::flood_room`/`drain_flood` in `snare.rs` (the rising water a lever can let in), lighting and putting out braziers in `action.rs`, sprites `structures/bronze_ear.png`, `reliquary.png`, `scales.png`, the smoke scenario `unique_deep`.
+
+- The Drowned Choir lies in drowned-halls districts at tiers 2 and 3, in maze and deep fields. The handout said tier 3; drowned halls run from tier 2, and its masked dead are tier 3 whatever the district. Its two levers take two of six signs by chance and the hymn names one of them in a riddle line, so the answer is read, not remembered. The wrong lever is the rising-water snare: door shut and stuck, the room fills in 60 turns; forcing the door or pulling the right lever drains it.
+- The Smith-King's Forge lies in kings' row districts (tiers 4 and 5 in the theme file; the tomb allows 3 to 5). Its six braziers are laid in an order of chance with its six signs; the wall gives the verses in that order. A brazier out of turn puts them all out and wakes one stone warden, then the other; putting out a lit one in the order puts them all out with no other harm.
+- Any brazier is lit with the Use key (a turn from a flame in reach, three striking sparks) and put out (a turn). The maze's own lit braziers can be put out to make a dark door dark.
+- A maze district takes a tomb of either size, by chance among all that fit it; before, a large tomb that fitted always won. The drowned halls are common in near maze fields, so the choir is often the first tomb of the maze a looter meets; it is still laid once a region.
+- No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
+- The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
+- Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
 
 ### Hunger and thirst, 20 December (PR 78, save version 30)
 

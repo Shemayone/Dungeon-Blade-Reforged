@@ -487,6 +487,17 @@ Food and water.
 
 ![Hungry and thirsty after two days on nothing](docs/provisions-hungry.png)
 
+Milestone 12, fourth part continued: the tombs of the deep maze.
+
+- The Drowned Choir, a small flooded chapel in the drowned halls. Two masked dead stand in the shallows; a channel too deep to wade cuts off the loft with the cantor's coffin, the Cantor's Cup and two chests of offerings. Two levers carry signs, and a line of the hymn on the wall names one of them in a riddle. That lever drains the chapel to wet stone; the other slams the door and lets the water in, as the rising-water snare does, until the door is forced or the right lever is pulled.
+- The Smith-King's Forge, a large hall in a kings' row district from depth 3. Six cold braziers carry the signs of a smith's trade, and the wall gives the order to light them in verses ("the one that breathes", "the one that strikes"). Lit in order, the grate lifts on a royal coffin and the Smith-King's Hammer. One out of turn puts every brazier out and wakes one of the two stone smiths by the grate as a stone warden; putting out a lit one puts them all out.
+- Any brazier can now be lit (with the Use key, X: a turn from a flame in reach, three with flint) and put out. A burning brazier lights the room about it, and counts as a light where a puzzle wants the dark.
+- A district now takes a tomb of either size that fits it, by chance, so a small tomb is not crowded out by a large one.
+- The bronze ear, the reliquary and the scales have sprites of their own (`tools/art/structures_extra.py`).
+
+![The Drowned Choir, before the water goes down](docs/m12-drowned-choir.png)
+![The Smith-King's Forge with its six braziers lit and the grate up](docs/m12-smith-kings-forge.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

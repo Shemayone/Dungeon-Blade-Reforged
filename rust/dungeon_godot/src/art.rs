@@ -489,10 +489,11 @@ impl Art {
                     // Drawn by hand: a post under a cracked lintel.
                     StructureKind::CeilingProp
                     | StructureKind::Slab
-                    | StructureKind::Phylactery
-                    | StructureKind::BronzeEar
-                    | StructureKind::Reliquary
-                    | StructureKind::Scales => return false,
+                    | StructureKind::Phylactery => return false,
+                    StructureKind::BronzeEar => staged("structures/bronze_ear", 0),
+                    StructureKind::Reliquary => staged("structures/reliquary", opened as u32),
+                    // Open once the hall is answered: every beam level.
+                    StructureKind::Scales => staged("structures/scales", opened as u32),
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.

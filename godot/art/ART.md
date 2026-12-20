@@ -187,6 +187,9 @@ separate `hireling.png` strip.
 | flagstone | in place (found), lifted (the hollow open) |
 | vault_seal | shut with an altar cut on it, shut with a closed eye, standing open, shut with three rings, shut and plain |
 | mosaic | its line unfollowed, followed |
+| bronze_ear | the ear of the Mother's Ear, set in a wall face, its bowl under it |
+| reliquary | shut, open |
+| scales | hanging uneven, level |
 
 `structures/grave.png` (plain, highlighted) is stones heaped over a looter of the camp, the flattest set upright at the head; it replaces `dead_looter` once the body is laid out. A risen looter has no sheet of its own: it is the dead looter's own `player/` figure drawn pale.
 
