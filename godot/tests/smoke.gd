@@ -2877,6 +2877,18 @@ func _run_story() -> void:
 	print("six errands: ", line)
 	if not line.contains("errands 6 open none strength 6"):
 		return _fail("her strength is raised to six: " + line)
+	# The second act is under way: ten days on, the dead of this maze
+	# field have woken two districts more, if its maze has a hand.
+	var spread: String = game.spread_line("days 10")
+	print("spread: ", spread)
+	await _shot("379a_the_dead_spread_through_the_maze")
+	if game.hand_line().begins_with("no hand"):
+		if not spread.contains("restless 0"):
+			return _fail("no hand, no spread: " + spread)
+	elif spread.contains("restless 0"):
+		return _fail("the spread woke a district: " + spread)
+	if not spread.contains("end [8:") and not game.hand_line().begins_with("no hand"):
+		return _fail("this field's hand is listed for the last fight: " + spread)
 	# The Sealkeepers came with her unveiling: their grey tent stands in
 	# this field's camp too. Three stones, three mounds sealed.
 	line = game.keepers_line("")

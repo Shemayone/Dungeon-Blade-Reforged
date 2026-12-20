@@ -24,6 +24,7 @@ use crate::container::{Container, ContainerId};
 use crate::entity::{Item, ItemId, ItemLocation, StructureKind};
 use crate::field::FieldParams;
 use crate::geom::GridPos;
+use crate::hand::HandKind;
 use crate::hire::{Hire, Lot};
 use crate::rng::Rng;
 use crate::stamp::content;
@@ -135,6 +136,9 @@ pub struct Slot {
     pub visited: bool,
     /// The day it was last left.
     pub left_day: u32,
+    /// Whether it was made with a hand of the lich in it; `None` until
+    /// it is made.
+    pub made_hand: Option<bool>,
 }
 
 impl Slot {
@@ -143,6 +147,7 @@ impl Slot {
             profile: self.profile.clone(),
             ring: rules().rings[self.ring as usize].id.clone(),
             tombs_taken: Vec::new(),
+            hand: None,
         }
     }
 
@@ -203,6 +208,7 @@ impl Region {
                     known: n == 0,
                     visited: n == 0,
                     left_day: 0,
+                    made_hand: None,
                 });
             }
         }
@@ -219,8 +225,30 @@ impl Region {
     pub fn params(&self, slot: usize) -> FieldParams {
         FieldParams {
             tombs_taken: self.tombs.iter().map(|(id, _)| id.clone()).collect(),
+            hand: self.hand_kind(slot),
             ..self.slots[slot].params()
         }
+    }
+
+    /// The fields whose maze may go deep enough for a hand of the lich,
+    /// in the order of the region.
+    pub fn maze_slots(&self) -> Vec<usize> {
+        (0..self.slots.len())
+            .filter(|n| matches!(self.slots[*n].profile.as_str(), "maze_field" | "deep_field"))
+            .collect()
+    }
+
+    /// Which of the three hands a field's would be: each maze field of
+    /// the region has another, in an order of the region's seed.
+    pub fn hand_kind(&self, slot: usize) -> Option<HandKind> {
+        let k = self.maze_slots().iter().position(|n| *n == slot)?;
+        let mut kinds = HandKind::ALL;
+        let mut rng = crate::field::stage_rng(self.seed, "hands of the region");
+        for i in (1..kinds.len()).rev() {
+            let j = rng.range(0, i as i32) as usize;
+            kinds.swap(i, j);
+        }
+        Some(kinds[k % kinds.len()])
     }
 
     /// Notes the tombs a newly made field laid.
@@ -416,6 +444,8 @@ impl World {
             watch,
         );
         region.note_tombs(region.here, w.tombs_laid());
+        let here = region.here;
+        region.slots[here].made_hand = Some(!w.hands.is_empty());
         w.region = Some(region);
         w
     }
@@ -675,7 +705,7 @@ impl World {
 
     /// Sets a traveller down in this world's camp. The field has gone
     /// on without them since it was left.
-    fn set_down(&mut self, t: Traveller, to: usize) {
+    fn set_down(&mut self, t: Traveller, to: usize) -> Vec<Event> {
         let camp = self.camp.level.expect("a camp");
         let first = !t.region.slots[to].visited;
         let away = (t.time
@@ -795,7 +825,13 @@ impl World {
         region.slots[to].known = true;
         self.region = Some(region);
 
-        // The field went on while nobody was in it.
+        // The field went on while nobody was in it: the spread first, by
+        // the days alone, then the restocks.
+        let mut told = Vec::new();
+        let woke = self.advance_spread();
+        if let Some(line) = self.spread_heard_away(&woke) {
+            told.push(Event::Message(line));
+        }
         if !first {
             let d = rules();
             let passes = (away.saturating_sub(left) / d.restock_days).min(d.restock_most);
@@ -804,6 +840,7 @@ impl World {
             }
         }
         self.refresh_sight();
+        told
     }
 }
 
@@ -833,11 +870,13 @@ pub fn move_field(
     let mut left = world.clone();
     let traveller = left.depart();
     shelf.put(here, &left)?;
-    next.set_down(traveller, to);
+    let told = next.set_down(traveller, to);
     if fresh {
         let laid = next.tombs_laid();
+        let handed = !next.hands.is_empty();
         if let Some(region) = next.region.as_mut() {
             region.note_tombs(to, laid);
+            region.slots[to].made_hand = Some(handed);
         }
     }
     *world = next;
@@ -845,6 +884,7 @@ pub fn move_field(
         "You take the way to {}.",
         slot.name
     ))];
+    events.extend(told);
     world.travel(&mut events);
     Ok(events)
 }

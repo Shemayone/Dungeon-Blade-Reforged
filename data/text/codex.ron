@@ -945,20 +945,24 @@
             id: "hand_of_the_lich",
             kind: Creature,
             lead: [
-                "A hand of the lich is one of three dead lieutenants of [wyrm], one to each maze field that goes deep enough. Each commands every dead thing in its districts.",
+                "A hand of the lich is one of three dead lieutenants of [wyrm], one to each maze field of [region] that goes deep enough, and each of the three in a different field. Each commands every dead thing in its districts.",
             ],
             sections: [
                 (
                     heading: "The three hands",
                     list: [
-                        "The marshal, once a war leader, keeps a guard of six armoured dead and holds the doors of its hall.",
+                        "The marshal, once a war leader, keeps a guard of six armoured dead and holds the doors of its hall. Its word reaches all of its dead however far off, and it sends half of them round to come at the looter from the far door.",
                         "The hierophant, once a high priest, casts black fire for 8 damage at 2 to 8 tiles and puts out lights within 8.",
-                        "The seneschal, once keeper of the royal hoard, pays living gangs 20 to 40 silver to hunt the looter.",
+                        "The seneschal, once keeper of the royal hoard, pays the living gangs on its level to hunt the looter for as long as it sees them, and the cult cells too unless the looter is kin to the woman in the red tent. It carries a purse of 20 to 40 gold crowns.",
                     ],
                 ),
                 (
                     heading: "Command",
                     text: ["While a hand stands, the dead of its districts strike at +1, and what one of them sees the others come to look at. At each restock one to three quiet tombs in nearby districts turn restless."],
+                ),
+                (
+                    heading: "The spread",
+                    text: ["From the second act, every five days one more quiet district of a hand's field wakes while the hand stands: its shut tombs turn restless and two of its dead get up at once. A field nobody is in wakes all the same, and the diggers at the signpost say what woke. With its hand down, the field goes still."],
                 ),
                 (
                     heading: "Its vessel",

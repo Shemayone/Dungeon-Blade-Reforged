@@ -36,6 +36,9 @@ pub struct FieldParams {
     /// Hand-made tombs laid already elsewhere in the region, which this
     /// field must not lay again.
     pub tombs_taken: Vec<String>,
+    /// Which of the three hands of the lich this field's is, where the
+    /// region has settled it; otherwise the field's own roll.
+    pub hand: Option<crate::hand::HandKind>,
 }
 
 impl Default for FieldParams {
@@ -44,6 +47,7 @@ impl Default for FieldParams {
             profile: "maze_field".to_string(),
             ring: "near".to_string(),
             tombs_taken: Vec::new(),
+            hand: None,
         }
     }
 }
@@ -509,7 +513,7 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     world.rng = stage_rng(seed, "lords");
     world.found_lords();
     world.rng = stage_rng(seed, "hands");
-    world.found_hands();
+    world.found_hands(params.hand);
     // The puzzles roll on a stream of their own and hand the old one
     // back, so that what is made after them is as it was before them.
     let after = std::mem::replace(&mut world.rng, stage_rng(seed, "puzzles"));

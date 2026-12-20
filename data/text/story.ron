@@ -201,6 +201,14 @@
         not_sold: "That is promised to the woman in the red tent.",
     ),
 
+    // The spread of the dead through a maze field, a district at a time,
+    // while the field's hand of the lich stands.
+    spread: (
+        woke: "A cold breath comes up out of the ground, and with it a sound like many people turning over in their sleep. Down in the maze, the dead of {district} have woken, and none of them lie quiet now.",
+        away: "The diggers at the signpost have news of {field}: while you were gone, the dead of {districts} woke. Nothing down there lies still that did before.",
+        stopped: "With {hand} down, the maze goes still around you. Nothing more will wake here while it lies.",
+    ),
+
     // Copying the name over the marked door.
     copy: (
         dark: "It is too dark to make out the strokes, let alone copy them.",
