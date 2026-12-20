@@ -178,6 +178,8 @@ pub struct Lore {
     pub weak_pool: i32,
     /// A keeper's blessing, until the looter is back in camp.
     pub blessed: bool,
+    /// The threads that have paid out, and at what count.
+    pub paid: Vec<(crate::threads::Thread, u8)>,
 }
 
 fn say(events: &mut Vec<Event>, line: impl Into<String>) {
@@ -185,7 +187,7 @@ fn say(events: &mut Vec<Event>, line: impl Into<String>) {
 }
 
 /// "the first", "the second", for a part of the name.
-fn ordinal(i: usize) -> &'static str {
+pub(crate) fn ordinal(i: usize) -> &'static str {
     ["first", "second", "third", "fourth", "fifth", "sixth"][i.min(5)]
 }
 
@@ -222,6 +224,10 @@ impl World {
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
+        }
+        let tongue = self.old_tongue();
+        if tongue != 0 {
+            modifiers.push(Modifier::new("the old tongue", tongue));
         }
         let result = check::check(
             &mut self.play_rng,
@@ -545,33 +551,26 @@ impl World {
                 f.medium.is_stone() == stone && f.act <= act && !self.lore.journal.contains(&f.id)
             })
             .collect();
-        // The earliest act first: the story is told in order.
+        // The place's own thread first (builders in the shallow tombs,
+        // the goddess in shrines and by priests, the Wyrm among kings);
+        // within that, the earliest act: the story is told in order.
+        let place = self.thread_of_place();
+        let own: Vec<&'static Fragment> = open
+            .iter()
+            .copied()
+            .filter(|f| place.is_some() && f.thread == place)
+            .collect();
+        let open = if own.is_empty() { open } else { own };
         let Some(first) = open.iter().map(|f| f.act).min() else {
             return false;
         };
         let of_act: Vec<&'static Fragment> = open.into_iter().filter(|f| f.act == first).collect();
         let f = of_act[self.play_rng.range(0, of_act.len() as i32 - 1) as usize];
-        self.lore.journal.push(f.id.clone());
         if !stone {
             let line = self.line_of(&text().lore.testaments.fragment).to_string();
             say(events, line);
         }
-        say(events, format!("{}. {}", f.title, f.text));
-        if let Some(part) = f.name_part.filter(|p| !self.lore.name_parts.contains(p)) {
-            self.lore.name_parts.push(part);
-            self.lore.name_parts.sort_unstable();
-            let name = &text().wyrm_name_parts;
-            say(
-                events,
-                format!(
-                    "The {} part of the Wyrm's true name is in it: {}. You have {} of {} now.",
-                    ordinal(part as usize),
-                    name[part as usize],
-                    self.lore.name_parts.len(),
-                    name.len()
-                ),
-            );
-        }
+        self.add_fragment(f, events);
         say(events, "It is in your journal.");
         true
     }
@@ -806,6 +805,7 @@ impl World {
                     .find(|f| &f.id == id)
                     .map(|f| (f.title.clone(), f.text.clone()))
                     .or_else(|| World::story_entry(id))
+                    .or_else(|| crate::threads::entry(id))
             })
             .collect()
     }

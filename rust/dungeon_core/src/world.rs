@@ -1340,7 +1340,7 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
-            if self.can_speak_name(a) {
+            if self.can_speak_name(a) || self.can_speak_wyrm_name(a) {
                 out.push((target, Interaction::SpeakName));
             }
             if near && self.actor(a).freed && self.actor(a).alive {

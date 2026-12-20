@@ -2177,6 +2177,7 @@ impl World {
             return;
         }
         self.districts[n].visited = true;
+        self.mark_false_tombs(n, events);
         let theme = self.districts[n].theme();
         let line =
             &theme.arrival[self.play_rng.below_incl(theme.arrival.len() as u32 - 1) as usize];

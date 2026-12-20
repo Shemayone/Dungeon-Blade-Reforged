@@ -87,12 +87,12 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "save", "continue", "story"]:
+	if scenario not in ["region", "save", "continue", "story", "threads"]:
 		game.use_lone_field()
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -178,6 +178,8 @@ func _ready() -> void:
 		await _run_provisions()
 	elif scenario == "story":
 		await _run_story()
+	elif scenario == "threads":
+		await _run_threads()
 	elif scenario == "lore":
 		await _run_lore()
 	elif scenario == "snares":
@@ -2672,6 +2674,58 @@ func _run_provisions() -> void:
 
 # The first act of the story on a new looter of the region: every beat
 # of it fires, once, by its own condition.
+# The four threads of lore (13c): three pieces of each pay out, six pay
+# again; her letter read from the pack; her sister spoken of; the Wyrm's
+# whole name said to its face.
+func _run_threads() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	await _key(KEY_KP_5)
+	var line: String = ""
+	for n in 3:
+		for t in ["Builders", "Goddess", "Wyrm"]:
+			line = game.threads_line(t)
+			if line.begins_with("could not"):
+				return _fail("a piece of " + t + " to read: " + line)
+	print("three of each: ", line)
+	for t in ["Builders 3 paid 1", "Goddess 3 paid 1", "Wyrm 3 paid 1"]:
+		if not line.contains(t):
+			return _fail("three pieces pay once: " + line)
+	await _shot("390_three_pieces_of_each")
+	# Her letter, from a looter's coat.
+	line = game.threads_line("letter")
+	print("a letter: ", line)
+	if not line.contains("Letters 1 paid 0"):
+		return _fail("the letter goes in the journal: " + line)
+	await _shot("391_her_letter")
+	for n in 2:
+		game.threads_line("Letters")
+	game.story_line("camp")
+	if not game.deal_with("patron", "Speak of her sister"):
+		return _fail("three of her letters give something to say to her")
+	await _shot("392_speaking_of_her_sister")
+	await _key(KEY_ESCAPE)
+	for n in 3:
+		for t in ["Builders", "Goddess", "Wyrm", "Letters"]:
+			game.threads_line(t)
+	line = game.threads_line("")
+	print("six of each: ", line)
+	for t in ["Builders 6 paid 2", "Goddess 6 paid 2", "Wyrm 6 paid 2", "Letters 6 paid 2", "name Vas karul Oth Meneth"]:
+		if not line.contains(t):
+			return _fail("six pieces pay again, and the name is whole: " + line)
+	game.show_journal()
+	await _shot("393_the_journal_with_the_whole_name")
+	await _key(KEY_ESCAPE)
+	line = game.threads_line("wyrm")
+	if line.begins_with("could not"):
+		return _fail("the Wyrm stands where its name can reach it")
+	# Lore at Severe: whether it holds is the dice's business; the unit
+	# tests force both ways.
+	print("the name said: ", line)
+	await _shot("394_the_name_said_to_its_face")
+
+
 func _run_story() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
@@ -2833,11 +2887,14 @@ func _run_story() -> void:
 			return _fail("the mound is sealed: " + line)
 		if n == 0:
 			await _shot("381_a_mound_sealed")
-	# Three of her letters read and shown to them.
+	# Three of her letters shown to them. Her errands from the second on
+	# each left one with the pay, so they are read already.
 	game.story_line("camp")
+	var letters: String = game.threads_line("")
+	print("her letters read: ", letters)
+	if not letters.contains("Letters 5 paid 1"):
+		return _fail("five of her errands left a letter each: " + letters)
 	for n in 3:
-		if game.keepers_line("letter").begins_with("could not"):
-			return _fail("a letter of hers to read")
 		if not game.deal_with("keepers", "Show them one of her letters"):
 			return _fail("the letter is shown to them")
 		await _key(KEY_ESCAPE)

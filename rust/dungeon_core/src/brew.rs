@@ -880,6 +880,11 @@ impl World {
         Some(match self.item(id).kind {
             ItemKind::Rations => self.ration_label(),
             ItemKind::SealStone => self.seal_label(),
+            ItemKind::Letter => (
+                "Break the seal on a folded letter".to_string(),
+                "It goes in your journal.".to_string(),
+                true,
+            ),
             ItemKind::Waterskin => self.skin_label(),
             ItemKind::HealingDraught => (
                 "Drink a healing draught".to_string(),
@@ -1083,6 +1088,11 @@ impl World {
         match self.item(id).kind {
             ItemKind::Rations => return self.eat_ration(id, events),
             ItemKind::SealStone => return self.set_seal(id, events),
+            ItemKind::Letter => {
+                self.use_up(id);
+                self.read_letter(events);
+                return cost::WAIT;
+            }
             ItemKind::Waterskin => return self.use_skin(events),
             ItemKind::HealingDraught => {
                 self.use_up(id);

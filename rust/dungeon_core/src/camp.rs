@@ -294,6 +294,8 @@ pub enum Deal {
     SealStones,
     /// Hand the Sealkeepers one of her letters.
     Letter,
+    /// Speak of her letters: to her (0) or to the keepers about her (1).
+    Speak(u8),
 }
 
 impl Deal {
@@ -317,7 +319,8 @@ impl Deal {
             Self::Cleanse | Self::LiftCurse => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
             Self::Errand(_) | Self::BloodRite => Trader::Patron,
-            Self::SealStones | Self::Letter => Trader::Keepers,
+            Self::SealStones | Self::Letter | Self::Speak(1) => Trader::Keepers,
+            Self::Speak(_) => Trader::Patron,
         }
     }
 }
@@ -1923,7 +1926,7 @@ impl World {
                 }
             }
             Trader::Witch => {
-                let price = d.cleansing * 10;
+                let price = self.cleansing_price(d.cleansing * 10);
                 let dread = self.player().dread;
                 let followed = self.whisperer().is_some();
                 out.push(Offer {
@@ -1946,12 +1949,18 @@ impl World {
             Trader::Patron => {
                 out.extend(self.errand_offer());
                 out.extend(self.blood_rite_offer());
+                out.extend(self.her_talk_offer());
             }
-            Trader::Keepers => out.extend(self.keeper_offers()),
+            Trader::Keepers => {
+                out.extend(self.keeper_offers());
+                if self.keepers_here() {
+                    out.extend(self.keepers_talk_offer());
+                }
+            }
             Trader::Outfitter => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
-            let price = crate::testament::rules().lift_curse * 10;
+            let price = self.cleansing_price(crate::testament::rules().lift_curse * 10);
             let skill = self.lore().cursed[0];
             out.push(Offer {
                 label: "Lift a curse".into(),
@@ -2512,10 +2521,12 @@ impl World {
                 }
             }
             Deal::SealStones => {
+                self.letter_from_keepers(events);
                 if !self.take_seal_stones(events) {
                     return 0;
                 }
             }
+            Deal::Speak(who) => self.speak_of_her(who == 1, events),
             Deal::Letter => {
                 if !self.hand_over_letter(events) {
                     return 0;
@@ -2526,7 +2537,7 @@ impl World {
                 return 0;
             }
             Deal::Cleanse => {
-                self.pay(d.cleansing * 10, events);
+                self.pay(self.cleansing_price(d.cleansing * 10), events);
                 self.player_mut().dread = 0;
                 say(
                     events,
@@ -2536,7 +2547,7 @@ impl World {
                 events.push(Event::Paid);
             }
             Deal::LiftCurse => {
-                let price = crate::testament::rules().lift_curse * 10;
+                let price = self.cleansing_price(crate::testament::rules().lift_curse * 10);
                 if self.lift_curse(events) {
                     self.pay(price, events);
                     events.push(Event::Paid);

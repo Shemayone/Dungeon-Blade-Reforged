@@ -874,6 +874,23 @@ SEAL_STONE = """
 .....kkkkkk
 """
 
+FOLDED_LETTER = """
+................
+................
+................
+..kkkkkkkkkkkk
+..kPPPPPPPPPMk
+..kPMPPPPPPMPk
+..kPPMPPPPMPPk
+..kPPPMrrMPPPk
+..kPPPrRprPPPk
+..kPPPrRRrPPPk
+..kPPMMrrMMPPk
+..kPMPPPPPPMPk
+..kMPPPPPPPPMk
+..kkkkkkkkkkkk
+"""
+
 EXTRA = {
     "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
     "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
@@ -916,4 +933,5 @@ EXTRA = {
     "sleep_dust": (SLEEP_DUST, ("same",)),
     "black_jar": (BLACK_JAR, ("same",), (1, 2)),
     "seal_stone": (SEAL_STONE, ("same",), (1, 1)),
+    "folded_letter": (FOLDED_LETTER, ("same",), (1, 1)),
 }

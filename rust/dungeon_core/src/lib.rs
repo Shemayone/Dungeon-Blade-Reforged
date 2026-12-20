@@ -66,6 +66,7 @@ pub mod story;
 pub mod task;
 pub mod testament;
 pub mod text;
+pub mod threads;
 pub mod tile;
 pub mod tomb;
 pub mod trap;

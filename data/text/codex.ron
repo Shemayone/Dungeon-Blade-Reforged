@@ -53,6 +53,7 @@
                         "[[attributes|Attributes]] and [[skills|Skills]]: what each rating does and what it costs to raise.",
                         "[[weapons|Weapons]], [[armour|Armour and clothing]], [[tools|Tools and supplies]] and [[brewing|Brewing]].",
                         "[[grave_goods|Grave goods]] and [[metals_and_condition|Metals and condition]]: what a find is worth.",
+                        "[[lore_threads|Threads of lore]]: what the pieces of the story in the journal add up to.",
                     ],
                 ),
                 (
@@ -292,6 +293,52 @@
                 (heading: "Brews and pots", table: "brews"),
                 (heading: "Ingredients", table: "ingredients"),
             ],
+        ),
+        (
+            id: "lore_threads",
+            kind: Page,
+            title: "Threads of lore",
+            group: "Pages",
+            lead: [
+                "The pieces of the story a looter reads go in the journal (U). Most belong to one of four threads, and a thread gives something back twice: once three of its pieces are read, and again at six. What a thread has given stays with the journal, and the next looter inherits both.",
+                "Stones are read with [[lore|Lore]] at Standard, and a seal is judged at Hard. The place decides which thread a stone or a [[testament]] gives first.",
+            ],
+            sections: [
+                (
+                    heading: "The barrow builders",
+                    list: [
+                        "Found on the stones of the shallow tombs (tier 1 and 2) and in the keepers' quarters.",
+                        "At three: +1 to Lore for reading the old tongue, on stones, seals and the Wyrm's name.",
+                        "At six: coming into a maze district for the first time, the tombs cut to be robbed (rooms whose every burial was emptied long ago) are marked on the map.",
+                    ],
+                ),
+                (
+                    heading: "The death goddess and her rites",
+                    list: [
+                        "Found in shrines and within a few paces of a priest's burial.",
+                        "At three: the witch's cleansing and her lifting of a curse cost half.",
+                        "At six: the first rite of the book not yet known is learned, without a teacher or a mark.",
+                    ],
+                ),
+                (
+                    heading: "The Wyrm and its true name",
+                    list: [
+                        "Found among the kings' tombs and in tier 5 districts. Each hand of the lich destroyed leaves the piece of the name not yet known.",
+                        "At three: what the Wyrm fears is written in the journal.",
+                        "At six: the whole true name, even the parts never found.",
+                        "Said to its face (Lore at Severe), the whole name makes the Wyrm 5 easier to strike for the rest of the fight and stops its breath for 20 turns. A failure costs 3 dread and can be tried again.",
+                    ],
+                ),
+                (
+                    heading: "Her letters",
+                    list: [
+                        "From her errands (each from the second on leaves one with the pay), from the last of a gang of looters to fall in the second act, and from the Sealkeepers once they trust the looter.",
+                        "At three: new things to say to her, and to ask the keepers about her.",
+                        "At six: the choice, at the end, to break her rite or take it.",
+                    ],
+                ),
+            ],
+            see_also: ["testament", "letter"],
         ),
         (
             id: "grave_goods",
@@ -2187,6 +2234,15 @@
                 ),
             ],
             notes: ["The fence will not give a copper for one. They are not his to sell."],
+        ),
+        (
+            id: "letter",
+            kind: Item,
+            quote: "A letter folded small and sealed with red wax pressed with a coiled serpent.",
+            lead: [
+                "One of the sorceress's letters, taken off the last of a gang of looters to fall. Use it to break the seal and read it: it goes in the journal as a piece of her [[lore_threads|thread]]. A letter already known says nothing new.",
+                "Read letters can be shown to the Sealkeepers for their trust. While one of her errands is open, each one shown costs her a point of her strength.",
+            ],
         ),
         (
             id: "testament",

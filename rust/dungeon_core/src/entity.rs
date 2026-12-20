@@ -580,6 +580,8 @@ pub enum ItemKind {
     /// A Sealkeepers' stone, for shutting a mound again.
     SealStone,
     Testament,
+    /// One of the sorceress's letters, sealed with red wax.
+    Letter,
     Bag,
     Sack,
     Pack,
@@ -668,6 +670,7 @@ impl ItemKind {
         ItemKind::BlackJar,
         ItemKind::SealStone,
         ItemKind::Testament,
+        ItemKind::Letter,
         ItemKind::Bag,
         ItemKind::Sack,
         ItemKind::Pack,

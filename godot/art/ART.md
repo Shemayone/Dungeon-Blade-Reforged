@@ -73,7 +73,7 @@ brackets):
 - Brews: healing_draught, antidote, fire_pot
 - Grave goods: urn (2x2), bowl (2x2), goblet (1x2), drinking_horn (1x2),
   torc, brooch, arm_ring, amber, grave_figurine, burial_mask (2x2),
-  organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py), seal_stone (1x1, the keepers' round stone cut with a closed eye; tools/art/items_extra.py)
+  organ_jar (1x2), sealed_testament (clay tablet), black_jar (1x2, a hand of the lich's jar lifted whole; tools/art/items_extra.py), seal_stone (1x1, the keepers' round stone cut with a closed eye; tools/art/items_extra.py), folded_letter (1x1, her letter under red wax; tools/art/items_extra.py)
 - Sorcerous: bone_wand, cursed_amulet
 
 From the design document's Items and economy tab: long_spear (1x5),

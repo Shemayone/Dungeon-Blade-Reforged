@@ -738,6 +738,10 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_rect(boxed(0.4, 0.15, 0.2, 0.2), rgb(130, 98, 60));
         }
         // Fired clay: a belly and a neck.
+        K::Letter => {
+            c.draw_rect(boxed(0.16, 0.24, 0.68, 0.52), rgb(220, 200, 150));
+            c.draw_circle(p(0.5, 0.5), unit * 0.1, rgb(185, 40, 35));
+        }
         K::SealStone => {
             c.draw_circle(p(0.5, 0.5), unit * 0.34, rgb(120, 122, 128));
             c.draw_rect(boxed(0.32, 0.5, 0.36, 0.06), rgb(50, 52, 58));

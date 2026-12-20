@@ -1863,6 +1863,59 @@ impl Game {
         GString::from(self.world.keepers_line().as_str())
     }
 
+    /// The threads of lore, for the test scripts. "Builders", "Goddess",
+    /// "Wyrm" or "Letters" reads the next piece of that thread; "letter"
+    /// puts one of her letters in the pack and breaks its seal; "wyrm"
+    /// stands the Wyrm a few paces off and says its name to it, and
+    /// "name" says it again to a Wyrm that stands. Answers
+    /// with how the threads stand, or what could not be done.
+    #[func]
+    fn threads_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        let mut events = Vec::new();
+        match what.as_str() {
+            "" => {}
+            "letter" => {
+                let Some(letter) = self.world.qa_letter() else {
+                    return GString::from("could not letter");
+                };
+                events = self.world.perform(Action::UseItem(letter));
+            }
+            "wyrm" | "name" => {
+                let standing = self
+                    .world
+                    .actors()
+                    .find(|(_, a)| a.alive && a.kind == ActorKind::LichDragon)
+                    .map(|(id, _)| id);
+                let wyrm = if what == "name" {
+                    standing
+                } else {
+                    self.world.qa_wyrm()
+                };
+                let Some(wyrm) = wyrm else {
+                    return GString::from(format!("could not {what}").as_str());
+                };
+                events = self.world.perform(Action::Interact(
+                    dungeon_core::InteractionTarget::Actor(wyrm),
+                    dungeon_core::Interaction::SpeakName,
+                ));
+            }
+            other => {
+                let Some(said) = self.world.qa_thread_said(other) else {
+                    return GString::from(format!("could not {other}").as_str());
+                };
+                events = said;
+            }
+        }
+        for event in events {
+            if let Event::Message(text) = event {
+                self.log(&text);
+            }
+        }
+        self.refresh_ui();
+        GString::from(self.world.threads_line().as_str())
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {
@@ -4632,8 +4685,13 @@ impl Game {
             self.world.wyrm_name()
         );
         if let Some(ui) = &mut self.camp {
-            ui.bind_mut()
-                .show(None, "Journal".to_string(), means, String::new(), rows);
+            ui.bind_mut().show(
+                None,
+                "Journal".to_string(),
+                means,
+                self.world.threads_summary(),
+                rows,
+            );
         }
     }
 

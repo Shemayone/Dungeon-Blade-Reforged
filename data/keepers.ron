@@ -13,8 +13,8 @@
     // Her strength lost for each letter handed over while one of her
     // errands is open.
     letter_strength: 1,
-    // The letters: fragments of text/lore.ron whose id starts so.
-    letter_prefix: "sorceress_letter",
+    // The letters are the fragments of the Letters thread (data/threads.ron)
+    // the looter has read, less those the keepers gave them.
     // Setting a seal-stone in a mound's mouth: base turns, and the stamina
     // the whole job costs. The check is Crafting at Standard.
     seal_turns: 60,
