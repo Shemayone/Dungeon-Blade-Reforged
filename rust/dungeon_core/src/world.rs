@@ -1280,6 +1280,16 @@ impl World {
             if near && st.kind == StructureKind::Phylactery {
                 out.push((target, Interaction::Smash));
             }
+            if near && st.kind == StructureKind::Brazier && !st.gone {
+                out.push((
+                    target,
+                    if st.state == OpenState::Open {
+                        Interaction::Snuff
+                    } else {
+                        Interaction::Light
+                    },
+                ));
+            }
             if near && st.is_obstacle() {
                 out.extend(
                     self.jobs_for(s)

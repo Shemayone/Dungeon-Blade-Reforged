@@ -102,6 +102,20 @@ pub struct Flood {
     pub said: u8,
 }
 
+/// What came of shutting a room to flood it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shut {
+    /// No room that doors can shut in.
+    NoRoom,
+    /// Somebody stands in a doorway.
+    Held,
+    /// The doors shut, this many of them.
+    Doors(usize),
+}
+
+/// The trap of a flood let in by a lever.
+pub const NO_TRAP: u32 = u32::MAX;
+
 /// What the looter can set down as a trap of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Snare {
@@ -242,12 +256,31 @@ impl World {
     /// The stone has been trodden: the doors shut and the water starts.
     pub(crate) fn start_flood(&mut self, trap: usize, events: &mut Vec<Event>) {
         let pos = self.traps[trap].pos;
-        let Some((cells, doors)) = self.water_room(pos) else {
-            say(
+        match self.flood_room(pos, trap as u32, events) {
+            Shut::NoRoom => say(
                 events,
                 "A stone sinks under your foot and something knocks in the wall. Nothing follows. Whatever it was meant to do, the works have rotted.",
-            );
-            return;
+            ),
+            Shut::Held => say(
+                events,
+                "A stone sinks under your foot. A door tries to swing shut and cannot, and water runs across the floor and out by it.",
+            ),
+            Shut::Doors(1) => say(
+                events,
+                "A stone sinks under your foot. The door slams and a weight drops behind it, and water comes out of the walls at ankle height. The door will have to be forced.",
+            ),
+            Shut::Doors(_) => say(
+                events,
+                "A stone sinks under your foot. The doors slam and weights drop behind them, and water comes out of the walls at ankle height. A door will have to be forced.",
+            ),
+        }
+    }
+
+    /// Shuts the doors of the room about a cell and lets the water in.
+    /// `trap` is the trap that did it, or `NO_TRAP` for a lever.
+    pub(crate) fn flood_room(&mut self, pos: GridPos, trap: u32, events: &mut Vec<Event>) -> Shut {
+        let Some((cells, doors)) = self.water_room(pos) else {
+            return Shut::NoRoom;
         };
         // A door with someone standing in it cannot shut, and a room
         // with a door open does not fill.
@@ -255,11 +288,7 @@ impl World {
             .iter()
             .any(|d| self.actor_at(self.structure(*d).pos).is_some());
         if held {
-            say(
-                events,
-                "A stone sinks under your foot. A door tries to swing shut and cannot, and water runs across the floor and out by it.",
-            );
-            return;
+            return Shut::Held;
         }
         for d in &doors {
             let st = &mut self.structures[d.0 as usize];
@@ -268,20 +297,13 @@ impl World {
         }
         let at = self.structure(doors[0]).pos;
         self.make_noise(at, 6, Sound::DoorClose, ActorId::PLAYER, true, events);
-        say(
-            events,
-            if doors.len() == 1 {
-                "A stone sinks under your foot. The door slams and a weight drops behind it, and water comes out of the walls at ankle height. The door will have to be forced."
-            } else {
-                "A stone sinks under your foot. The doors slam and weights drop behind them, and water comes out of the walls at ankle height. A door will have to be forced."
-            },
-        );
         let was = cells
             .iter()
             .map(|c| self.levels[c.level].tile(c.x, c.y))
             .collect();
+        let shut = Shut::Doors(doors.len());
         self.snares.floods.push(Flood {
-            trap: trap as u32,
+            trap,
             cells,
             was,
             doors,
@@ -289,6 +311,21 @@ impl World {
             full: false,
             said: 0,
         });
+        shut
+    }
+
+    /// Ends a flood at once, as though its door had been forced: the
+    /// floor comes back and the doors are free.
+    pub(crate) fn drain_flood(&mut self, n: usize) {
+        let flood = self.snares.floods.remove(n);
+        for (cell, tile) in flood.cells.iter().zip(&flood.was) {
+            self.levels[cell.level].set_tile(cell.x, cell.y, *tile);
+        }
+        for d in flood.doors {
+            let st = &mut self.structures[d.0 as usize];
+            st.stuck = Stuck::No;
+            st.state = OpenState::Open;
+        }
     }
 
     /// Whether the looter stands in a room that is filling or full.

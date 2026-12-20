@@ -42,6 +42,10 @@ extends Node
 ## `--scenario=codex` opens the encyclopedia on F2, types a search,
 ## follows links through a creature, a skill, an item and a page, steps
 ## back and closes it again.
+## `--scenario=unique` (seed 6) stands in the Mother's Ear and the Weighing
+## Hall; `--scenario=unique_deep` (seed 4, a far field) stands in the
+## Drowned Choir and the Smith-King's Forge, drains the one and lights the
+## other's braziers in order.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -85,7 +89,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -125,6 +129,10 @@ func _ready() -> void:
 		return
 	if scenario == "unique":
 		await _run_unique()
+		return
+	if scenario == "unique_deep":
+		game.use_far_field()
+		await _run_unique_deep()
 		return
 	if scenario == "lord":
 		await _run_lord()
@@ -2079,7 +2087,7 @@ func _run_deep() -> void:
 	await _shot("193_blood_bound")
 	var line: String = game.deep_line("blood_bound", false)
 	for i in 40:
-		if line.contains("freed") or not game.is_alive():
+		if line.contains("freed") or not game.is_standing():
 			break
 		if not game.do_in_reach("Aim"):
 			await _key(KEY_KP_5)
@@ -2088,8 +2096,8 @@ func _run_deep() -> void:
 	print("thrall: ", line, " | ", game.state_line())
 	# The thrall strikes hard, and a looter who dies of it has still had
 	# a fair fight: the core tests hold the rule itself.
-	if not game.is_alive():
-		print("the looter died before the thread was cut")
+	if not game.is_standing():
+		print("the looter fell before the thread was cut")
 	else:
 		if not line.contains("freed"):
 			return _fail("an aimed edge cuts the thread of the blood-bound")
@@ -2445,17 +2453,23 @@ func _run_hand() -> void:
 		return _fail("the vessel can be stood by")
 	# What the hand has sent after the looter is not this test's.
 	_alone()
-	for what in ["mourning_shade", "urn_swarm", "wight", "stone_warden"]:
+	for what in ["mourning_shade", "urn_swarm", "wight", "stone_warden", "blood_bound", "wraith", "bone_heap"]:
 		game.deep_line(what, true)
 	game.dread_line(0)
 	game.smash_vessel()
 	if not game.hand_line().contains("broken false"):
 		return _fail("a jar nobody has found cannot be smashed")
-	for i in 24:
+	# Searching wants a light, and a wounded looter may need many goes.
+	if not game.has_light():
+		await _key(KEY_L)
+	for i in 64:
 		await _key(KEY_E)
+		if i % 8 == 7:
+			if not game.smash_vessel():
+				return _fail("the vessel is there to smash")
+			if game.hand_line().contains("broken true"):
+				break
 	await _shot("212_the_jar")
-	if not game.smash_vessel():
-		return _fail("the vessel is there to smash")
 	await _key(KEY_KP_5)
 	line = game.hand_line()
 	print("after the jar: ", line, " | ", game.state_line())
@@ -2465,7 +2479,8 @@ func _run_hand() -> void:
 	get_tree().quit(0)
 
 
-# The chambers drawn whole from Petr's own pictures.
+# The two tombs a near field holds: the Mother's Ear asks its riddle, and
+# the Weighing Hall's scales are loosed empty.
 func _run_unique() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)
@@ -2500,6 +2515,53 @@ func _run_unique() -> void:
 	await _shot("363_the_pans_kick_up")
 	get_tree().quit(0)
 
+# The two tombs of the deep maze, in a far field: the drowned chapel
+# drained by the lever its hymn names, and the forge's six braziers lit in
+# the order cut on its wall.
+func _run_unique_deep() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	print("tombs: ", game.unique_line())
+	_alone()
+	var n := 4
+	for id in ["drowned_choir", "smith_kings_forge"]:
+		if not game.stand_in_unique(id):
+			return _fail("the field has the tomb " + id)
+		game.dread_line(0)
+		if not game.has_light():
+			await _key(KEY_L)
+		await _key(KEY_KP_5)
+		if not game.unique_line().contains(id + " entered true"):
+			return _fail("standing in it is entering " + id + ": " + game.unique_line())
+		await _shot("36%d_%s" % [n, id])
+		n += 1
+	# The lever under the sign the hymn names lets the water out.
+	if not game.stand_in_unique("drowned_choir lever"):
+		return _fail("there is room beside the lever")
+	game.dread_line(0)
+	if not game.do_in_reach("Pull the lever"):
+		return _fail("the lever can be pulled")
+	if not game.unique_line().contains("drowned_choir entered true solved true wrong 0"):
+		return _fail("the right lever drains the chapel: " + game.unique_line())
+	await _key(KEY_KP_5)
+	await _shot("366_the_choir_drained")
+	# The braziers lit one by one in the order of the verse.
+	for k in 6:
+		if not game.stand_in_unique("smith_kings_forge brazier"):
+			return _fail("there is room beside a brazier")
+		game.dread_line(0)
+		if not game.do_in_reach("Light"):
+			return _fail("a brazier can be lit")
+	if not game.unique_line().contains("smith_kings_forge entered true solved true wrong 0"):
+		return _fail("six braziers in order lift the grate: " + game.unique_line())
+	if not game.stand_in_unique("smith_kings_forge gate"):
+		return _fail("there is room by the grate")
+	await _key(KEY_KP_5)
+	await _shot("367_the_forge_burns")
+	get_tree().quit(0)
+
+# The chambers drawn whole from Petr's own pictures.
 func _run_chambers() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)

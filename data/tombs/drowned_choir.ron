@@ -1,0 +1,37 @@
+#![enable(implicit_some)]
+// The Drowned Choir: a flooded chapel of the drowned halls. Deep water
+// shuts the choir loft off; one of two levers drains it, the other shuts
+// the door and lets the water in. The hymn on the wall says which.
+// Legend: data/tombs/README.md.
+Tomb(
+    id: "drowned_choir",
+    socket: Small,
+    profiles: ["maze_field", "deep_field"],
+    tiers: (2, 3),
+    themes: ["drowned_halls"],
+    under: Maze,
+    rows: [
+        "#############",
+        "#4...3.3...4#",
+        "#.....2.....#",
+        "#===========#",
+        "#~~6~~~~~6~~#",
+        "#1~~~~~~~~~1#",
+        "#~~~~~~~~~~~#",
+        "####7#5######",
+        "######X######",
+    ],
+    places: [
+        ('1', Lever),
+        ('2', Coffin(Priest, "cantors_cup")),
+        ('3', Offering(Priest)),
+        ('4', Structure(Dressing(Candles))),
+        ('5', Structure(Door)),
+        ('6', Creature(MaskedDead)),
+        ('7', Verse),
+    ],
+    pieces: [
+        (id: "cantors_cup", kind: Chalice, make: Silver),
+    ],
+    puzzle: Drain,
+)

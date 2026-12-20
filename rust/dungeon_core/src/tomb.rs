@@ -21,6 +21,7 @@ use crate::loot::{Burial, Find, Rank, TombState};
 use crate::noise::Sound;
 use crate::rng::Rng;
 use crate::stamp::{self, content, Grid, Role, Stamp};
+use crate::tile::Tile;
 use crate::world::{Event, World};
 
 // ---- the library ---------------------------------------------------------
@@ -79,6 +80,14 @@ pub enum Thing {
     Coffin(Rank, String),
     /// A statue that steps down after wrong answers.
     Waker,
+    /// A lever in a tomb that is drained by one and flooded by another.
+    Lever,
+    /// Words cut in a wall that tell how the tomb is answered.
+    Verse,
+    /// A cold brazier with a sign on its bowl.
+    Brazier,
+    /// A chest of grave goods of a rank, with no named piece.
+    Offering(Rank),
     /// Plain furniture.
     Structure(StructureKind),
     /// One of the dead, standing where it is drawn.
@@ -88,7 +97,7 @@ pub enum Thing {
 impl Thing {
     /// Whether it stands in the wall rather than on the floor.
     fn in_wall(&self) -> bool {
-        matches!(self, Self::Ear)
+        matches!(self, Self::Ear | Self::Verse)
     }
 }
 
@@ -108,6 +117,11 @@ pub enum Asks {
     Riddle,
     /// Scales to be brought level with goods from `goods`.
     Scales { goods: Vec<ItemKind> },
+    /// Levers marked with signs: the one the verse names drains the
+    /// deep water, the others shut the door and flood the room.
+    Drain,
+    /// Braziers marked with signs, to be lit in the order of the verse.
+    Kindle,
 }
 
 /// One tomb of the library, as its file has it.
@@ -245,6 +259,8 @@ pub struct TombText {
     #[serde(default)]
     pub riddles: Vec<Riddle>,
     #[serde(default)]
+    pub signs: Vec<Sign>,
+    #[serde(default)]
     pub pieces: BTreeMap<String, PieceText>,
 }
 
@@ -259,6 +275,14 @@ impl TombText {
 pub struct Riddle {
     pub says: String,
     pub answer: ItemKind,
+}
+
+/// A sign cut on a lever or a brazier, and the verse that names it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sign {
+    pub name: String,
+    pub verse: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -277,6 +301,14 @@ const FILES: &[(&str, &str)] = &[
     (
         "weighing_hall",
         include_str!("../../../data/tombs/weighing_hall.ron"),
+    ),
+    (
+        "drowned_choir",
+        include_str!("../../../data/tombs/drowned_choir.ron"),
+    ),
+    (
+        "smith_kings_forge",
+        include_str!("../../../data/tombs/smith_kings_forge.ron"),
     ),
 ];
 
@@ -306,6 +338,29 @@ fn lines_needed(asks: Option<&Asks>) -> &'static [&'static str] {
             "sinks",
             "rises",
             "holds",
+            "wake",
+            "done",
+            "waker",
+        ],
+        Some(Asks::Drain) => &[
+            "lever",
+            "hymn",
+            "pull_right",
+            "pull_wrong",
+            "pull_held",
+            "pull_flooding",
+            "pull_done",
+        ],
+        Some(Asks::Kindle) => &[
+            "brazier",
+            "order",
+            "order_first",
+            "order_then",
+            "order_last",
+            "kindle_right",
+            "kindle_wrong",
+            "kindle_done",
+            "snuffed",
             "wake",
             "done",
             "waker",
@@ -378,6 +433,48 @@ pub fn parse(
                 }
             }
         }
+        // A lever or brazier tomb has a sign for every lever or brazier,
+        // no two alike, and words on the wall to read them by.
+        let count = |want: &Thing| {
+            tomb.places
+                .iter()
+                .filter(|(_, t)| t == want)
+                .map(|(g, _)| {
+                    tomb.rows
+                        .iter()
+                        .flat_map(|r| r.chars())
+                        .filter(|c| c == g)
+                        .count()
+                })
+                .sum::<usize>()
+        };
+        let marked = match tomb.puzzle {
+            Some(Asks::Drain) => Some((count(&Thing::Lever), 2)),
+            Some(Asks::Kindle) => Some((count(&Thing::Brazier), 3)),
+            _ => None,
+        };
+        if let Some((parts, least)) = marked {
+            if parts < least || words.signs.len() < parts {
+                return Err(format!(
+                    "{file}: {parts} signed parts and {} signs",
+                    words.signs.len()
+                ));
+            }
+            if count(&Thing::Verse) != 1 {
+                return Err(format!("{file}: one verse on the wall is wanted"));
+            }
+            for (i, a) in words.signs.iter().enumerate() {
+                if words.signs[..i]
+                    .iter()
+                    .any(|b| b.name == a.name || b.verse == a.verse)
+                {
+                    return Err(format!("{file}: two signs alike in \"{}\"", a.name));
+                }
+            }
+            if tomb.puzzle == Some(Asks::Kindle) && count(&Thing::Gate) != 1 {
+                return Err(format!("{file}: braziers lift one gate"));
+            }
+        }
         for (_, thing) in &tomb.places {
             let id = match thing {
                 Thing::Reliquary(id) | Thing::Coffin(_, id) => id,
@@ -440,10 +537,13 @@ fn check_map(tomb: &TombDef) -> Result<(), String> {
     }
     // Every floor tile and every thing can be walked to, or reached from
     // floor beside it, with the gates up.
+    // Deep water counts as floor in a tomb whose answer drains it.
+    let drains = tomb.puzzle == Some(Asks::Drain);
     let open = |x: i32, y: i32| {
         let ch = drawn.at(x, y);
         ch.is_ascii_digit() && !tomb.thing(ch).is_some_and(|t| t.in_wall())
             || matches!(ch, '.' | ',' | '~' | 'X')
+            || drains && ch == '='
     };
     let Some(start) = drawn.exits().first().map(|e| e.tiles[0]) else {
         return Err("it has no way in".into());
@@ -576,25 +676,24 @@ impl SocketPlan {
                 .copied()
                 .filter(|n| plan.in_maze.iter().all(|(d, _, _)| d != n))
                 .collect();
-            // The first district a tomb fits, or else the richest left.
+            // The first district a tomb fits, of either size, or else
+            // the richest left.
             let mut chosen = None;
             for &n in &free {
                 let cell = &maze.cells[n];
                 let theme = c.themes[cell.theme].id.clone();
-                for size in [SocketSize::Large, SocketSize::Small] {
-                    let fit = Fit {
+                let fits: Vec<Fit> = [SocketSize::Large, SocketSize::Small]
+                    .into_iter()
+                    .map(|size| Fit {
                         size,
                         profile: plan.profile.clone(),
                         ring: plan.ring.clone(),
                         tier: cell.tier,
                         theme: Some(theme.clone()),
-                    };
-                    if let Some(id) = plan.choose(&fit) {
-                        chosen = Some((n, size, Some(id)));
-                        break;
-                    }
-                }
-                if chosen.is_some() {
+                    })
+                    .collect();
+                if let Some((size, id)) = plan.choose_of(&fits) {
+                    chosen = Some((n, size, Some(id)));
                     break;
                 }
             }
@@ -631,6 +730,25 @@ impl SocketPlan {
         }
         let n = self.rng.below_incl(free.len() as u32 - 1) as usize;
         Some(free[n].id.clone())
+    }
+
+    /// A tomb of the library that fits any of several places and is
+    /// not laid yet, by chance, with the size of the place it fits.
+    pub fn choose_of(&mut self, fits: &[Fit]) -> Option<(SocketSize, String)> {
+        let free: Vec<(SocketSize, &TombDef)> = fits
+            .iter()
+            .flat_map(|fit| {
+                tombs()
+                    .iter()
+                    .filter(|t| t.fits(fit) && !self.taken.contains(&t.id))
+                    .map(|t| (fit.size, t))
+            })
+            .collect();
+        if free.is_empty() {
+            return None;
+        }
+        let n = self.rng.below_incl(free.len() as u32 - 1) as usize;
+        Some((free[n].0, free[n].1.id.clone()))
     }
 
     /// The stamp to cut for a socket: the tomb's own, or the reserved
@@ -734,6 +852,22 @@ pub enum Laid {
         gate: StructureId,
         wakers: Vec<StructureId>,
     },
+    Drain {
+        /// Each lever and the sign on it, by its place in the words.
+        levers: Vec<(StructureId, u8)>,
+        /// The lever the verse names.
+        right: StructureId,
+        verse: StructureId,
+    },
+    Forge {
+        /// Each brazier and its sign, in the order they are to be lit.
+        braziers: Vec<(StructureId, u8)>,
+        /// How many of them burn, in order.
+        lit: u8,
+        gate: StructureId,
+        wakers: Vec<StructureId>,
+        verse: StructureId,
+    },
     Plain,
 }
 
@@ -768,6 +902,7 @@ pub enum TombAct {
     Listen,
     Answer,
     Loose,
+    Pull,
 }
 
 impl TombAct {
@@ -776,6 +911,7 @@ impl TombAct {
             Self::Listen => "Listen at the ear",
             Self::Answer => "Ask the ear",
             Self::Loose => "Knock the pins out of the chains",
+            Self::Pull => "Pull the lever",
         }
     }
 }
@@ -855,6 +991,9 @@ impl World {
         let mut goods_at = Vec::new();
         let mut gate = None;
         let mut wakers = Vec::new();
+        let mut levers = Vec::new();
+        let mut braziers = Vec::new();
+        let mut verse = None;
         for (glyph, pos) in spots {
             let Some(thing) = def.thing(glyph) else {
                 continue;
@@ -876,8 +1015,21 @@ impl World {
                     self.lay_piece(def, piece, id);
                 }
                 Thing::Waker => wakers.push(self.spawn_structure(StructureKind::Statue, pos)),
+                Thing::Lever => levers.push(self.spawn_structure(StructureKind::Lever, pos)),
+                Thing::Verse => verse = Some(self.spawn_structure(StructureKind::Carving, pos)),
+                Thing::Brazier => {
+                    braziers.push(self.spawn_structure(StructureKind::Brazier, pos));
+                }
+                Thing::Offering(rank) => {
+                    let id = self.spawn_structure(StructureKind::Chest, pos);
+                    self.bury(id, Burial::new(*rank, tier, TombState::SealedDry));
+                }
                 Thing::Structure(kind) => {
-                    self.spawn_structure(*kind, pos);
+                    let id = self.spawn_structure(*kind, pos);
+                    // The door of a tomb stands open for whoever comes.
+                    if *kind == StructureKind::Door {
+                        self.structures[id.0 as usize].state = OpenState::Open;
+                    }
                 }
                 Thing::Creature(kind) => {
                     self.spawn_actor(*kind, pos);
@@ -955,8 +1107,54 @@ impl World {
                     wakers,
                 }
             }
+            Some(Asks::Drain) => {
+                let Some(verse) = verse else {
+                    return Laid::Plain;
+                };
+                let signs = self.dealt_signs(def, levers.len());
+                if levers.is_empty() {
+                    return Laid::Plain;
+                }
+                let right = levers[self.rng.below_incl(levers.len() as u32 - 1) as usize];
+                Laid::Drain {
+                    levers: levers.into_iter().zip(signs).collect(),
+                    right,
+                    verse,
+                }
+            }
+            Some(Asks::Kindle) => {
+                let (Some(verse), Some(gate)) = (verse, gate) else {
+                    return Laid::Plain;
+                };
+                // The braziers in an order of chance, each with a sign:
+                // where a brazier stands says nothing of its turn.
+                for i in (1..braziers.len()).rev() {
+                    let j = self.rng.below_incl(i as u32) as usize;
+                    braziers.swap(i, j);
+                }
+                let signs = self.dealt_signs(def, braziers.len());
+                Laid::Forge {
+                    braziers: braziers.into_iter().zip(signs).collect(),
+                    lit: 0,
+                    gate,
+                    wakers,
+                    verse,
+                }
+            }
             None => Laid::Plain,
         }
+    }
+
+    /// As many of a tomb's signs as it has parts, by chance and none
+    /// twice.
+    fn dealt_signs(&mut self, def: &TombDef, n: usize) -> Vec<u8> {
+        let mut signs: Vec<u8> = (0..def.text().signs.len() as u8).collect();
+        for i in (1..signs.len()).rev() {
+            let j = self.rng.below_incl(i as u32) as usize;
+            signs.swap(i, j);
+        }
+        signs.truncate(n);
+        signs
     }
 
     /// Lays a named piece in a structure's storage.
@@ -986,6 +1184,8 @@ impl World {
         self.tombs.placed.iter().position(|p| match &p.laid {
             Laid::Riddle { ear, .. } => *ear == id,
             Laid::Scales { scales, .. } => scales.iter().any(|(s, _)| *s == id),
+            Laid::Drain { levers, .. } => levers.iter().any(|(l, _)| *l == id),
+            Laid::Forge { braziers, .. } => braziers.iter().any(|(b, _)| *b == id),
             Laid::Plain => false,
         })
     }
@@ -999,6 +1199,7 @@ impl World {
         match &p.laid {
             Laid::Riddle { .. } => vec![TombAct::Listen, TombAct::Answer],
             Laid::Scales { .. } if !p.solved => vec![TombAct::Loose],
+            Laid::Drain { .. } => vec![TombAct::Pull],
             _ => Vec::new(),
         }
     }
@@ -1022,6 +1223,153 @@ impl World {
             TombAct::Listen => self.listen_at_ear(n, events),
             TombAct::Answer => self.answer_ear(n, events),
             TombAct::Loose => self.loose_beams(n, events),
+            TombAct::Pull => self.pull_tomb_lever(n, id, events),
+        }
+    }
+
+    /// A lever of the drowned chapel: the one the hymn names lets the
+    /// deep water out; another shuts the door and lets the water in.
+    fn pull_tomb_lever(&mut self, n: usize, lever: StructureId, events: &mut Vec<Event>) -> u32 {
+        let p = &self.tombs.placed[n];
+        let Laid::Drain { right, .. } = p.laid else {
+            return cost::FREE;
+        };
+        let Some(def) = tomb(&p.id) else {
+            return cost::FREE;
+        };
+        let words = def.text();
+        let socket_n = p.socket;
+        if p.solved {
+            say(events, words.line("pull_done"));
+            return cost::FREE;
+        }
+        let at = self.structure(lever).pos;
+        let flood = self
+            .snares
+            .floods
+            .iter()
+            .position(|f| f.cells.iter().any(|c| c.distance(at) <= 1));
+        if lever != right {
+            if flood.is_some() {
+                say(events, words.line("pull_flooding"));
+                return cost::FREE;
+            }
+            self.tombs.placed[n].wrong += 1;
+            let key = match self.flood_room(at, crate::snare::NO_TRAP, events) {
+                crate::snare::Shut::Doors(_) => "pull_wrong",
+                _ => "pull_held",
+            };
+            say(events, words.line(key));
+            self.add_dread(WRONG_DREAD, events);
+            return cost::OPEN_CLOSE;
+        }
+        // The right lever drains a flood already rising, and then the
+        // chapel: the deep water falls to shallows, the shallows to
+        // wet stone.
+        if let Some(f) = flood {
+            self.drain_flood(f);
+        }
+        let socket = self.tombs.sockets[socket_n].clone();
+        for (glyph, pos) in socket.spots(def) {
+            let tile = match glyph {
+                '=' => Tile::Water { deep: false },
+                '~' => Tile::StoneFloor { variant: 0 },
+                _ => continue,
+            };
+            self.levels[pos.level].set_tile(pos.x, pos.y, tile);
+        }
+        self.tombs.placed[n].solved = true;
+        self.structures[lever.0 as usize].state = OpenState::Open;
+        self.make_noise(at, CHAINS, Sound::GateLift, ActorId::PLAYER, true, events);
+        say(events, words.line("pull_right"));
+        cost::OPEN_CLOSE
+    }
+
+    /// A brazier has been lit. In a forge, it is the next in the order
+    /// or it puts them all out.
+    pub(crate) fn brazier_kindled(&mut self, brazier: StructureId, events: &mut Vec<Event>) {
+        let Some(n) = self.tomb_of(brazier) else {
+            return;
+        };
+        let p = &self.tombs.placed[n];
+        let Laid::Forge {
+            braziers,
+            lit,
+            gate,
+            wakers,
+            ..
+        } = p.laid.clone()
+        else {
+            return;
+        };
+        let Some(def) = tomb(&p.id) else {
+            return;
+        };
+        if p.solved {
+            return;
+        }
+        let words = def.text();
+        let at = self.structure(brazier).pos;
+        if braziers.get(lit as usize).map(|(b, _)| *b) == Some(brazier) {
+            let lit = lit + 1;
+            if let Laid::Forge { lit: l, .. } = &mut self.tombs.placed[n].laid {
+                *l = lit;
+            }
+            if lit as usize == braziers.len() {
+                self.tombs.placed[n].solved = true;
+                self.structures[gate.0 as usize].state = OpenState::Open;
+                let g = self.structure(gate).pos;
+                self.make_noise(g, CHAINS, Sound::GateLift, ActorId::PLAYER, true, events);
+                say(events, words.line("kindle_done"));
+            } else {
+                say(events, words.line("kindle_right"));
+            }
+            return;
+        }
+        self.forge_goes_out(n);
+        self.tombs.placed[n].wrong += 1;
+        say(events, words.line("kindle_wrong"));
+        self.make_noise(at, CHAINS, Sound::FlameOut, ActorId::PLAYER, true, events);
+        self.add_dread(WRONG_DREAD, events);
+        let wrong = self.tombs.placed[n].wrong as usize;
+        if let Some(&waker) = wakers.get(wrong - 1) {
+            let pos = self.structure(waker).pos;
+            self.structures[waker.0 as usize].gone = true;
+            if let Some(a) = self.spawn_actor(ActorKind::StoneWarden, pos) {
+                events.push(Event::Spotted(a));
+                self.start_hunting(a, false, events);
+            }
+            say(events, words.line("wake"));
+        }
+    }
+
+    /// A brazier has been put out. In a forge not yet answered, one of
+    /// the lit ones going out puts out the rest.
+    pub(crate) fn brazier_snuffed(&mut self, brazier: StructureId, events: &mut Vec<Event>) {
+        let Some(n) = self.tomb_of(brazier) else {
+            return;
+        };
+        let p = &self.tombs.placed[n];
+        let Laid::Forge { braziers, lit, .. } = &p.laid else {
+            return;
+        };
+        if p.solved || !braziers[..*lit as usize].iter().any(|(b, _)| *b == brazier) {
+            return;
+        }
+        let Some(def) = tomb(&p.id) else {
+            return;
+        };
+        self.forge_goes_out(n);
+        say(events, def.text().line("snuffed"));
+    }
+
+    /// Every brazier of a forge goes out, and its count starts again.
+    fn forge_goes_out(&mut self, n: usize) {
+        if let Laid::Forge { braziers, lit, .. } = &mut self.tombs.placed[n].laid {
+            *lit = 0;
+            for (b, _) in braziers.iter() {
+                self.structures[b.0 as usize].state = OpenState::Closed;
+            }
         }
     }
 
@@ -1226,6 +1574,58 @@ impl World {
                         return Some(words.line("waker").to_string());
                     }
                 }
+                Laid::Drain {
+                    levers,
+                    right,
+                    verse,
+                } => {
+                    let sign = |s: u8| words.signs[s as usize].name.as_str();
+                    if let Some((_, s)) = levers.iter().find(|(l, _)| *l == id) {
+                        return Some(words.line("lever").replace("{sign}", sign(*s)));
+                    }
+                    if *verse == id {
+                        let s = levers.iter().find(|(l, _)| l == right)?.1;
+                        let says = &words.signs[s as usize].verse;
+                        return Some(words.line("hymn").replace("{verse}", says));
+                    }
+                }
+                Laid::Forge {
+                    braziers,
+                    wakers,
+                    verse,
+                    ..
+                } => {
+                    if let Some((_, s)) = braziers.iter().find(|(b, _)| *b == id) {
+                        let name = &words.signs[*s as usize].name;
+                        let mut line = words.line("brazier").replace("{sign}", name);
+                        if p.solved {
+                            line.push(' ');
+                            line.push_str(words.line("done"));
+                        }
+                        return Some(line);
+                    }
+                    if *verse == id {
+                        let last = braziers.len().saturating_sub(1);
+                        let steps: Vec<String> = braziers
+                            .iter()
+                            .enumerate()
+                            .map(|(k, (_, s))| {
+                                let key = match k {
+                                    0 => "order_first",
+                                    k if k == last => "order_last",
+                                    _ => "order_then",
+                                };
+                                words
+                                    .line(key)
+                                    .replace("{verse}", &words.signs[*s as usize].verse)
+                            })
+                            .collect();
+                        return Some(words.line("order").replace("{verses}", &steps.join(" ")));
+                    }
+                    if wakers.contains(&id) {
+                        return Some(words.line("waker").to_string());
+                    }
+                }
                 Laid::Plain => {}
             }
         }
@@ -1283,7 +1683,9 @@ impl World {
     }
 
     /// A free tile beside a part of a laid tomb: "ear", "reliquary",
-    /// "scale" (the first), "gate". For the test scripts.
+    /// "scale" (the first), "gate", "lever" (the right one), "wrong" (a
+    /// wrong lever, or a brazier out of turn), "verse", "brazier" (the
+    /// next to light). For the test scripts.
     pub fn tomb_part_spot(&self, id: &str, part: &str) -> Option<GridPos> {
         let p = self.tombs.placed.iter().find(|p| p.id == id)?;
         let thing = match (&p.laid, part) {
@@ -1291,6 +1693,23 @@ impl World {
             (Laid::Riddle { reliquary, .. }, "reliquary") => *reliquary,
             (Laid::Scales { scales, .. }, "scale") => scales.first()?.0,
             (Laid::Scales { gate, .. }, "gate") => *gate,
+            (Laid::Drain { right, .. }, "lever") => *right,
+            (Laid::Drain { levers, right, .. }, "wrong") => {
+                levers.iter().find(|(l, _)| l != right)?.0
+            }
+            (Laid::Drain { verse, .. } | Laid::Forge { verse, .. }, "verse") => *verse,
+            (Laid::Forge { braziers, lit, .. }, "brazier") => {
+                braziers.get(*lit as usize).or(braziers.last())?.0
+            }
+            (Laid::Forge { braziers, lit, .. }, "wrong") => {
+                braziers
+                    .iter()
+                    .enumerate()
+                    .find(|(k, _)| *k != *lit as usize)?
+                    .1
+                     .0
+            }
+            (Laid::Forge { gate, .. }, "gate") => *gate,
             _ => return None,
         };
         let at = self.structure(thing).pos;
@@ -1399,6 +1818,21 @@ impl World {
                     v.push(*gate);
                     v
                 }
+                Laid::Drain { levers, verse, .. } => {
+                    let mut v: Vec<StructureId> = levers.iter().map(|(l, _)| *l).collect();
+                    v.push(*verse);
+                    v
+                }
+                Laid::Forge {
+                    braziers,
+                    gate,
+                    verse,
+                    ..
+                } => {
+                    let mut v: Vec<StructureId> = braziers.iter().map(|(b, _)| *b).collect();
+                    v.extend([*gate, *verse]);
+                    v
+                }
                 Laid::Plain => Vec::new(),
             };
             for part in parts {
@@ -1437,6 +1871,21 @@ impl World {
                     let wanted: u32 = scales.iter().map(|(_, w)| w).sum();
                     if weights.iter().sum::<u32>() < wanted || wanted == 0 {
                         out.push(format!("{what}: its goods do not weigh what its pans want"));
+                    }
+                }
+                // Every sign on the wall is on a part, and the parts
+                // have no sign twice.
+                Laid::Drain { levers, right, .. } => {
+                    if levers.len() < 2 || !levers.iter().any(|(l, _)| l == right) {
+                        out.push(format!("{what}: no lever drains it"));
+                    }
+                }
+                Laid::Forge { braziers, .. } => {
+                    let mut signs: Vec<u8> = braziers.iter().map(|(_, s)| *s).collect();
+                    signs.sort_unstable();
+                    signs.dedup();
+                    if signs.len() != braziers.len() || braziers.len() < 3 {
+                        out.push(format!("{what}: its braziers are not told apart"));
                     }
                 }
                 Laid::Plain => {}
@@ -1760,6 +2209,219 @@ mod tests {
         assert_eq!(w.item(chain).display_name(), "the Assayer's Chain");
     }
 
+    /// A middle maze field with the two tombs of the maze in it.
+    fn maze_tombs() -> World {
+        let b = crate::background::Background::Warrior;
+        let mut w = World::new_game_in(
+            0,
+            "Ansa",
+            b.character(),
+            Some(b),
+            &FieldParams {
+                profile: "maze_field".into(),
+                ring: "middle".into(),
+                tombs_taken: vec!["mothers_ear".into(), "weighing_hall".into()],
+            },
+            &mut |_| {},
+        );
+        w.no_wandering = true;
+        w
+    }
+
+    fn spots_of(w: &World, n: usize, glyph: char) -> Vec<GridPos> {
+        let p = &w.tombs.placed[n];
+        let def = tomb(&p.id).unwrap();
+        w.tombs.sockets[p.socket]
+            .spots(def)
+            .into_iter()
+            .filter(|(g, _)| *g == glyph)
+            .map(|(_, pos)| pos)
+            .collect()
+    }
+
+    fn examine(w: &mut World, id: StructureId) -> String {
+        let at = w.structure(id).pos;
+        beside(w, at);
+        said(&w.perform(Action::Interact(
+            InteractionTarget::Structure(id),
+            Interaction::Examine,
+        )))
+    }
+
+    #[test]
+    fn the_lever_the_hymn_names_drains_the_choir_and_the_other_floods_it() {
+        let mut w = maze_tombs();
+        assert!(w.tomb_problems().is_empty(), "{:?}", w.tomb_problems());
+        let n = placed(&w, "drowned_choir");
+        let Laid::Drain {
+            levers,
+            right,
+            verse,
+        } = w.tombs.placed[n].laid.clone()
+        else {
+            panic!("not a drained tomb");
+        };
+        let words = tomb("drowned_choir").unwrap().text();
+        assert_eq!(levers.len(), 2);
+        let sign_of = |l: StructureId| levers.iter().find(|(x, _)| *x == l).unwrap().1 as usize;
+        // The hymn names the sign on the right lever, and each lever
+        // shows its own.
+        let hymn = examine(&mut w, verse);
+        assert!(hymn.contains(&words.signs[sign_of(right)].verse), "{hymn}");
+        for (l, s) in &levers {
+            let plate = examine(&mut w, *l);
+            assert!(plate.contains(&words.signs[*s as usize].name), "{plate}");
+        }
+        // The loft is cut off by deep water.
+        let deep = spots_of(&w, n, '=');
+        assert!(!deep.is_empty());
+        assert!(deep.iter().all(|p| !w.is_passable(*p)));
+
+        // The wrong lever shuts the door and lets the water in.
+        let wrong = levers.iter().find(|(l, _)| *l != right).unwrap().0;
+        let mut flooded = w.clone();
+        let out = act(&mut flooded, wrong, TombAct::Pull);
+        assert!(out.contains("water comes in"), "{out}");
+        assert_eq!(flooded.snares().floods.len(), 1);
+        let door = flooded.snares().floods[0].doors[0];
+        assert_eq!(flooded.structure(door).state, OpenState::Closed);
+        assert_eq!(flooded.tombs.placed[n].wrong, 1);
+        assert!(act(&mut flooded, wrong, TombAct::Pull).contains("will not move"));
+        // The right one, pulled in time, lets it all out.
+        let out = act(&mut flooded, right, TombAct::Pull);
+        assert!(out.contains("sluice opens"), "{out}");
+        assert!(flooded.snares().floods.is_empty());
+        assert_eq!(flooded.structure(door).state, OpenState::Open);
+        assert!(flooded.tombs.placed[n].solved);
+
+        // Pulled first, it drains the channel to shallows and the loft
+        // can be walked to, with the cup in the cantor's coffin.
+        let out = act(&mut w, right, TombAct::Pull);
+        assert!(out.contains("sluice opens"), "{out}");
+        assert!(w.snares().floods.is_empty());
+        assert!(deep.iter().all(|p| w.is_passable(*p)));
+        assert!(act(&mut w, wrong, TombAct::Pull).contains("nothing more"));
+        let coffin = spots_of(&w, n, '2')[0];
+        let start = w.tomb_door("drowned_choir").unwrap();
+        let steps = w.fair_steps(start, &[], None, u32::MAX);
+        assert!(Dir8::ALL.into_iter().any(|d| {
+            let (dx, dy) = d.delta();
+            steps.contains_key(&(coffin.x + dx, coffin.y + dy))
+        }));
+        let id = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Sarcophagus && s.pos == coffin)
+            .map(|(id, _)| id)
+            .unwrap();
+        let storage = w.structure(id).container.unwrap();
+        assert!(w
+            .container(storage)
+            .items()
+            .into_iter()
+            .any(|(i, _, _)| w.item(i).display_name() == "the Cantor's Cup"));
+    }
+
+    fn kindle(w: &mut World, id: StructureId) -> String {
+        let at = w.structure(id).pos;
+        beside(w, at);
+        let offered = w.interactions_at(at);
+        assert!(
+            offered.contains(&(InteractionTarget::Structure(id), Interaction::Light)),
+            "{offered:?}"
+        );
+        said(&w.perform(Action::Interact(
+            InteractionTarget::Structure(id),
+            Interaction::Light,
+        )))
+    }
+
+    #[test]
+    fn the_forge_opens_to_its_braziers_lit_in_the_carved_order() {
+        let mut w = maze_tombs();
+        let n = placed(&w, "smith_kings_forge");
+        let Laid::Forge {
+            braziers,
+            gate,
+            wakers,
+            verse,
+            ..
+        } = w.tombs.placed[n].laid.clone()
+        else {
+            panic!("not a forge");
+        };
+        let words = tomb("smith_kings_forge").unwrap().text();
+        assert_eq!(braziers.len(), 6);
+        assert!(braziers
+            .iter()
+            .all(|(b, _)| w.structure(*b).state == OpenState::Closed));
+        // The wall gives the verses in the order of lighting.
+        let order = examine(&mut w, verse);
+        let mut from = 0;
+        for (_, s) in &braziers {
+            let at = order[from..]
+                .find(&words.signs[*s as usize].verse)
+                .unwrap_or_else(|| panic!("{order}"));
+            from += at;
+        }
+        let plate = examine(&mut w, braziers[2].0);
+        assert!(plate.contains(&words.signs[braziers[2].1 as usize].name));
+
+        // Out of turn: every brazier goes out and a warden steps down.
+        let mut wrong = w.clone();
+        assert!(kindle(&mut wrong, braziers[0].0).contains("white"));
+        let out = kindle(&mut wrong, braziers[3].0);
+        assert!(out.contains("goes out together"), "{out}");
+        assert!(braziers
+            .iter()
+            .all(|(b, _)| wrong.structure(*b).state == OpenState::Closed));
+        assert!(wrong.structure(wakers[0]).gone);
+        assert!(!wrong.structure(wakers[1]).gone);
+        assert!(wrong
+            .actors()
+            .any(|(_, a)| a.alive && a.kind == ActorKind::StoneWarden));
+        assert_eq!(wrong.tombs.placed[n].wrong, 1);
+
+        // A lit one put out puts out the rest.
+        let mut snuffed = w.clone();
+        kindle(&mut snuffed, braziers[0].0);
+        kindle(&mut snuffed, braziers[1].0);
+        let at = snuffed.structure(braziers[0].0).pos;
+        beside(&mut snuffed, at);
+        let out = said(&snuffed.perform(Action::Interact(
+            InteractionTarget::Structure(braziers[0].0),
+            Interaction::Snuff,
+        )));
+        assert!(out.contains("every other brazier"), "{out}");
+        assert!(braziers
+            .iter()
+            .all(|(b, _)| snuffed.structure(*b).state == OpenState::Closed));
+
+        // In order, the grate lifts on the king's coffin.
+        assert!(w.structure(gate).blocks_movement());
+        for (k, (b, _)) in braziers.iter().enumerate() {
+            let out = kindle(&mut w, *b);
+            assert!(w.over.is_none(), "{out}");
+            if k == 5 {
+                assert!(out.contains("grate goes up"), "{out}");
+            }
+        }
+        assert!(w.tombs.placed[n].solved);
+        assert!(!w.structure(gate).blocks_movement());
+        assert!(wakers.iter().all(|s| !w.structure(*s).gone));
+        let socket = w.tombs.sockets[w.tombs.placed[n].socket].clone();
+        let coffin = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Sarcophagus && socket.holds(s.pos))
+            .map(|(id, _)| id)
+            .unwrap();
+        let storage = w.structure(coffin).container.unwrap();
+        assert!(w
+            .container(storage)
+            .items()
+            .into_iter()
+            .any(|(i, _, _)| w.item(i).display_name() == "the Smith-King's Hammer"));
+    }
+
     #[test]
     fn a_tomb_is_laid_once_and_a_field_told_of_it_lays_another_or_none() {
         let w = barrows(0, &[]);
@@ -1825,6 +2487,34 @@ mod tests {
         }
         assert!(!all.is_empty());
         assert_eq!(region.tombs.len(), all.len());
+    }
+
+    /// Which tombs each seed lays in a lone maze field of each ring, for
+    /// choosing the seeds of the smoke scripts.
+    #[test]
+    #[ignore]
+    fn find_tombs() {
+        for (profile, ring) in [
+            ("maze_field", "near"),
+            ("maze_field", "far"),
+            ("deep_field", "far"),
+        ] {
+            for seed in 0..12 {
+                let w = crate::field::generate(
+                    seed,
+                    &FieldParams {
+                        profile: profile.into(),
+                        ring: ring.into(),
+                        ..Default::default()
+                    },
+                );
+                println!(
+                    "{profile} {ring} {seed}: {:?} {:?}",
+                    w.tombs_laid(),
+                    w.tomb_problems()
+                );
+            }
+        }
     }
 
     #[test]

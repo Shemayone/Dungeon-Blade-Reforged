@@ -9,6 +9,10 @@ structures/vault_seal.png  (plain, highlighted) pairs: shut with an altar cut on
 structures/mosaic.png      (plain, highlighted) pairs: its line unfollowed, followed
 structures/grave.png       (plain, highlighted): stones heaped over a looter, one
                            set upright at the head
+structures/bronze_ear.png  (plain, highlighted): a bronze ear set in a wall, a bowl
+                           cut under it
+structures/reliquary.png   (plain, highlighted) pairs: shut, open
+structures/scales.png      (plain, highlighted) pairs: hanging uneven, level
 """
 
 from __future__ import annotations
@@ -302,6 +306,137 @@ def _mosaic(followed: bool) -> str:
     return _text(g)
 
 
+def _ellipse(grid, cx, cy, rx, ry, fill):
+    for y in range(32):
+        for x in range(32):
+            if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0:
+                grid[y][x] = fill
+
+
+def _outline(grid):
+    """Inks every transparent pixel that touches a drawn one."""
+    out = [row[:] for row in grid]
+    for y in range(32):
+        for x in range(32):
+            if grid[y][x] != ".":
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < 32 and 0 <= ny < 32 and grid[ny][nx] not in ".k":
+                    out[y][x] = "k"
+                    break
+    return out
+
+
+def _bronze_ear() -> str:
+    """A bronze ear as tall as the tile on a stone face, green where no hand
+    has worn it, and a shallow bowl cut in the stone below."""
+    g = _grid()
+    _box(g, 1, 1, 30, 30, "6")
+    for y in range(2, 30):
+        for x in range(2, 30):
+            if (x * 7 + y * 3) % 11 == 0:
+                g[y][x] = "5"
+    # The outer rim: a tall oval, cut away at the lower front for the lobe.
+    _ellipse(g, 15.5, 11.5, 8.5, 10.0, "%")
+    _ellipse(g, 15.0, 11.0, 7.5, 9.0, "&")
+    _ellipse(g, 14.0, 10.0, 4.5, 5.5, "*")
+    # The hollow and the fold inside it.
+    _ellipse(g, 16.0, 12.0, 4.0, 5.0, "%")
+    _ellipse(g, 17.0, 12.5, 2.0, 3.0, "k")
+    for y in range(5, 12):
+        g[y][11] = "*"
+    # The lobe, and verdigris in the folds.
+    _ellipse(g, 13.0, 20.0, 3.0, 2.5, "&")
+    for x, y in ((9, 6), (10, 5), (20, 18), (21, 17), (8, 14), (12, 21), (22, 8)):
+        g[y][x] = "Q"
+    for x, y in ((9, 7), (21, 16), (8, 15)):
+        g[y][x] = "h"
+    # The bowl in the stone under it.
+    _ellipse(g, 15.5, 26.0, 8.0, 2.5, "5")
+    _ellipse(g, 15.5, 25.6, 6.5, 1.6, "k")
+    return _text(g)
+
+
+def _reliquary(open_: bool) -> str:
+    """A box of black wood bound in bronze, with a face on its lid."""
+    g = _grid()
+    _box(g, 5, 15, 26, 27, "w")
+    for x in range(6, 26):
+        g[18][x] = "&"
+        g[24][x] = "&"
+    for y in range(16, 27):
+        g[y][9] = "&"
+        g[y][22] = "&"
+    for x in range(6, 26):
+        g[26][x] = "K"
+    if open_:
+        # The lid stands up behind, its inside dark; the box shows its
+        # hollow.
+        _box(g, 5, 4, 26, 14, "W")
+        for x in range(6, 26):
+            g[5][x] = "&"
+            g[13][x] = "w"
+        for y in range(16, 20):
+            for x in range(6, 26):
+                if x not in (9, 22):
+                    g[y][x] = "0" if y > 16 else "K"
+    else:
+        # The lid, a little wider, and the face with a finger to its lips.
+        _box(g, 4, 11, 27, 15, "W")
+        for x in range(5, 27):
+            g[12][x] = "L"
+        _ellipse(g, 15.5, 21.0, 2.5, 2.6, "*")
+        g[20][14] = g[20][17] = "%"
+        for y in range(19, 24):
+            g[y][16] = "%"
+    return _text(g)
+
+
+def _scales(level: bool) -> str:
+    """A bronze beam on a stone post: a pan on chains at one end, a cut
+    weight at the other. Uneven, the pan hangs high; level, both match."""
+    g = _grid()
+    # Post and foot.
+    _box(g, 14, 10, 17, 27, "7")
+    for y in range(11, 27):
+        g[y][15] = "8"
+    _box(g, 10, 27, 21, 30, "6")
+    for x in range(11, 21):
+        g[28][x] = "7"
+    # The beam: level, or tipped with the weight end down.
+    for x in range(3, 29):
+        if level:
+            y = 9
+        else:
+            y = 6 + (x - 3) * 6 // 25
+        g[y][x] = "&"
+        g[y + 1][x] = "%"
+    g[9][15] = g[9][16] = "*"
+    left = 10 if level else 7
+    right = 10 if level else 12
+    # Chains to the pan on the left.
+    for y in range(left + 1, left + 9):
+        g[y][4] = "2"
+        g[y][10] = "2"
+    for x in range(2, 13):
+        g[left + 9][x] = "&"
+        g[left + 10][x] = "%"
+    g[left + 9][2] = g[left + 9][12] = "*"
+    # The weight on the right, its marks cut in.
+    _box(g, 24, right + 2, 28, right + 7, "&")
+    g[right + 3][25] = g[right + 3][27] = "%"
+    g[right + 5][26] = "%"
+    for y in range(right + 1, right + 3):
+        g[y][26] = "2"
+    return _text(g)
+
+
+def _outline_rows(text: str) -> list[list[str]]:
+    rows = [list(r) for r in text.strip("\n").split("\n")]
+    return _outline(rows)
+
+
 def _tile(text: str) -> Sprite:
     s = Sprite.parse(text)
     return s.on_canvas(32, 32, 0, 0)
@@ -328,5 +463,12 @@ def build() -> dict[str, Image.Image]:
             )
         ),
         "structures/grave.png": strip(states([_tile(GRAVE)])),
+        "structures/bronze_ear.png": strip(states([_tile(_bronze_ear())])),
+        "structures/reliquary.png": strip(
+            states([_tile(_text(_outline_rows(_reliquary(False)))), _tile(_text(_outline_rows(_reliquary(True))))])
+        ),
+        "structures/scales.png": strip(
+            states([_tile(_text(_outline_rows(_scales(False)))), _tile(_text(_outline_rows(_scales(True))))])
+        ),
         "structures/mosaic.png": strip(states([_tile(_mosaic(False)), _tile(_mosaic(True))])),
     }

@@ -8,6 +8,9 @@
 // riddles: for a riddle tomb, what the voice asks and the thing that
 //          answers it. The answer must be an item kind that can lie on a
 //          floor.
+// signs:   for a lever or brazier tomb, the signs cut on its levers or
+//          braziers, each with the verse that names it without saying it.
+//          The hymn or the order on the wall is made of these verses.
 // pieces:  the named pieces laid in the tomb: their name and history.
 {
     "mothers_ear": (
@@ -63,6 +66,65 @@
             "assayers_chain": (
                 name: "the Assayer's Chain",
                 history: "A chain of flat gold links, each stamped with the mark of a true weight. It was worn by whoever kept the scales of the hall, and buried with the last of them when the hall was shut, so that nobody after could say the weights had been false.",
+            ),
+        },
+    ),
+    "drowned_choir": (
+        name: "the Drowned Choir",
+        enter: "A chapel standing in black water. Across the far end a channel too deep to wade cuts off a raised loft where candles have burnt down to stubs, and in the shallows nearer the door two figures in metal masks stand up to their knees, facing the loft as if they were still singing to it.",
+        lines: {
+            "lever": "An iron lever stands up out of the water by the wall, green with weed. On the plate above it is cut {sign}.",
+            "hymn": "A hymn is cut in the wall above the old waterline, its letters packed with silt. Most of it is worn away. One line still reads: \"{verse}\"",
+            "pull_right": "You lean on the lever and it goes down with a long groan. Somewhere under the floor a sluice opens. The channel drains with a noise like a great breath drawn in, and the water goes out of the chapel, leaving the way to the loft wet and bare.",
+            "pull_wrong": "You lean on the lever and it goes down. The door behind you slams and a weight drops behind it, and water comes in through the walls at ankle height. The masked faces in the shallows do not turn. The door will have to be forced.",
+            "pull_held": "You lean on the lever and it goes down. The door tries to swing shut and cannot, and the water that comes out of the walls runs away under it.",
+            "pull_flooding": "The lever will not move against the weight of the water.",
+            "pull_done": "The levers are down and the chapel is drained. There is nothing more to pull.",
+        },
+        signs: [
+            (name: "a heron", verse: "Sing the water down as the grey fisher wades, slow, on legs like reeds."),
+            (name: "a salmon", verse: "Sing the water down as the silver one goes home, against the run of it."),
+            (name: "an otter", verse: "Sing the water down as the sleek one plays, who is never wet when he comes out."),
+            (name: "a reed boat", verse: "Sing the water down as the bundled hull rides it, and lies on the mud after."),
+            (name: "a frog", verse: "Sing the water down as the small singer of the pond, who sings loudest when it rains."),
+            (name: "a kingfisher", verse: "Sing the water down as the blue one strikes it, and is gone before the ring spreads."),
+        ],
+        pieces: {
+            "cantors_cup": (
+                name: "the Cantor's Cup",
+                history: "A silver cup with a wide lip, chased with a ring of open mouths. The chapel's cantor drank from it before each hymn, water drawn from the channel, and was laid in the loft with it when the sluices were shut and the chapel let fill, so that the choir would go on singing to him under the water.",
+            ),
+        },
+    ),
+    "smith_kings_forge": (
+        name: "the Smith-King's Forge",
+        enter: "A hall that smells, impossibly, of hot iron. Six braziers stand cold in two rows, each with a sign cast on its bowl, and two stone figures in leather aprons watch them from beside an iron grate. Beyond the grate a king's coffin lies on a stone like an anvil.",
+        lines: {
+            "brazier": "A brazier of black iron, its bowl full of old coals. Cast on the side of the bowl is {sign}.",
+            "order": "Words cut deep in the wall, the grooves worn smooth by fingers: \"{verses}\"",
+            "order_first": "Wake first {verse}.",
+            "order_then": "Then {verse}.",
+            "order_last": "And last of all {verse}, and the door is opened to the king.",
+            "kindle_right": "The coals take, and the flame comes up white before it settles to red. Somewhere in the walls a bar of iron rings once, like a struck bell.",
+            "kindle_wrong": "The coals take, and at once every brazier in the hall goes out together, as though a door had blown open on a gale. The dark smells of quenched iron.",
+            "kindle_done": "The last brazier takes, and the six flames lean all one way, towards the grate. Iron rings in the walls, note on note, and the grate goes up into the roof.",
+            "snuffed": "The flame goes out, and with it every other brazier in the hall.",
+            "wake": "Stone grinds on stone. One of the aproned figures lowers its hammer and steps down.",
+            "done": "The six braziers burn and the grate is up.",
+            "waker": "A stone figure in a smith's apron, a hammer held across its chest. Its feet are clean, though the floor about them is thick with dust.",
+        },
+        signs: [
+            (name: "a pair of bellows", verse: "the one that breathes"),
+            (name: "a hammer", verse: "the one that strikes"),
+            (name: "an anvil", verse: "the one that bears the blow"),
+            (name: "a pair of tongs", verse: "the one that holds what burns"),
+            (name: "a quenching trough", verse: "the one that drinks the heat"),
+            (name: "a bar of metal", verse: "the one that is made"),
+        ],
+        pieces: {
+            "smith_kings_hammer": (
+                name: "the Smith-King's Hammer",
+                history: "A bronze hammer with a long haft, the head worn bright on both faces. The Smith-King was a smith before he was a king, and kept his forge burning in the hall of his house all his reign. He was buried with the hammer he made his own crown with, and the six fires were put out the day he died.",
             ),
         },
     ),

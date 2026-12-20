@@ -1,0 +1,41 @@
+#![enable(implicit_some)]
+// The Smith-King's Forge: six cold braziers to be lit in the order cut in
+// the wall before the grate of the king's room lifts. A brazier lit out of
+// turn puts them all out, and wakes a stone warden. Legend:
+// data/tombs/README.md.
+Tomb(
+    id: "smith_kings_forge",
+    socket: Large,
+    profiles: ["maze_field", "deep_field"],
+    tiers: (3, 5),
+    themes: ["kings_row"],
+    under: Maze,
+    rows: [
+        "#########################",
+        "#######...........#######",
+        "#######o....4....o#######",
+        "#######...........#######",
+        "############9############",
+        "#.......7.......7.......#",
+        "#.......................#",
+        "#...1.......1.......1...#",
+        "#.......................#",
+        "3..o.....o.....o.....o..#",
+        "#.......................#",
+        "#...1.......1.......1...#",
+        "#.......................#",
+        "#.......................#",
+        "###########XXX###########",
+    ],
+    places: [
+        ('1', Brazier),
+        ('3', Verse),
+        ('4', Coffin(Royal, "smith_kings_hammer")),
+        ('7', Waker),
+        ('9', Gate),
+    ],
+    pieces: [
+        (id: "smith_kings_hammer", kind: Mace, make: Bronze),
+    ],
+    puzzle: Kindle,
+)

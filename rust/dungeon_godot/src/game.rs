@@ -1396,6 +1396,13 @@ impl Game {
         self.world.player().alive
     }
 
+    /// Alive and not bleeding out on the floor: for the test scripts.
+    #[func]
+    fn is_standing(&self) -> bool {
+        let p = self.world.player();
+        p.alive && p.health.dying.is_none()
+    }
+
     /// The looter tries to smash the hand's jar, found or not: for the
     /// test scripts. False when the field has none left.
     #[func]
