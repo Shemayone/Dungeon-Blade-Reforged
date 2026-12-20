@@ -2,6 +2,8 @@
 
 A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-project), a top-down barrow-looting roguelike first prototyped in GameMaker Studio 2, now written in Rust on Godot 4.
 
+What is left to build, in order, and how to work on the code: [the implementation handout](docs/HANDOUT.md).
+
 ![A looter facing the crowned dead on the title screen](docs/title.webp)
 
 ## Starting a looter
