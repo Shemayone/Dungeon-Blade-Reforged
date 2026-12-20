@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a and 13b merged). Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a, 13b and the first half of 13c merged). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged | 81, 82, 83 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads and the true name (13c, first half) merged | 81, 82, 83, 84 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -308,6 +308,8 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 - **The creature journal** (knowledge as progression): a page per creature kind, starting with its name and what was seen. Each tell noticed, counter used, Lore check passed or rumour bought fills in a line. A complete page shows the stat block. Pages belong to the world and survive the looter's death.
 - The unused `name_clues` in `lore.ron` and a fragment naming a statue puzzle's target (both owed from 11) are wired here.
 
+**First half done in PR 84**: the four threads, their payouts, the letters' sources, the name pieces from hands, speaking the name (see section 12). Left: the creature journal, the name clues and the statue fragment.
+
 **Tests.** Each payout applies exactly at three and at six; name parts are kept across death; the guaranteed sources each give an unread part; a creature page fills by each of its four routes and survives a death.
 
 #### Part 13d: the hands in the story and the spread
@@ -540,6 +542,18 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13c first half, 20 December (PR 84, save version 34)
+
+Built: `threads.rs`, `data/threads.ron`, `data/text/threads.ron`, `Fragment.thread`, `Lore.paid`, `Story.wyrm_named`/`breath_stilled_until`/`her_spoken`, `Keepers.handed`/`letter_visit`/`spoken`, `ItemKind::Letter` (folded letter), `Deal::Speak(0|1)`, journal entry `wyrm_weakness`, smoke scenario `threads` (hook `game.threads_line(""|thread|"letter"|"wyrm"|"name")`).
+
+- Tagging: builders = builders_count, grave_goods_custom, warden_ledger, hollow_folk, sealkeeper_creed, keepers_last; goddess = low_mother_hymn, priest_kings_blood and four new pieces (goddess_scales, goddess_lamps, goddess_cleansing, goddess_rites); Wyrm = hungry_one, wyrm_learns, hand_phylactery, wyrm_hunger, renewal, true_name_power (all four name parts); letters = sorceress_letter_1 to 4, red_thread, sorceress_choice. Ten pieces belong to no thread (the proclamation, the diggers' notebook and the like). Exactly six a thread, so every payout can be reached.
+- Where a piece is found: `find_fragment` keeps its act order but gives the place's thread first: a theme listed in `places` (shrine, keepers' quarters, kings' row), else a priest's burial within 6 tiles (goddess), else tier 1-2 (builders) or tier 5 (Wyrm).
+- The keepers' letters are now the Letters thread, not an id prefix (`letter_prefix` is gone from `data/keepers.ron`). A letter the keepers handed the looter cannot be shown back to them for trust.
+- Builders at six marks "robbers' tombs": maze rooms of the district whose every burial is Plundered, on the first entry to the district (as the keepers mark plundered mounds on the surface).
+- The goddess's free rite is the first of the eight scroll rites not yet known.
+- Speaking the name reuses `Interaction::SpeakName` on the Wyrm's actor; within 8 tiles, Lore at Severe with the old tongue's +1. Success: +5 to hit it for the rest of the fight (as the lords' bane, but 5) and `breath_stilled_until` 20 turns on, which 13e's grave breath must read (`World::wyrm_breath_stilled`).
+- Letters thread at six only sets `letters_whole()`; the choice it opens is 13e's.
 
 ### 13b second half, 20 December (PR 83, save version 33)
 

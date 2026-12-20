@@ -1,0 +1,43 @@
+// The four threads of lore (part 13c). Each fragment of data/text/lore.ron
+// may belong to one. A thread pays out once at `first` pieces read and
+// again at `whole`; what each payout does is fixed in threads.rs, its
+// numbers are here, and its words are in data/text/threads.ron.
+(
+    first: 3,
+    whole: 6,
+    // Builders at three: added to Lore when reading the old tongue (stones,
+    // frescoes, and judging a sealed testament).
+    old_tongue: 1,
+    // Goddess at three: what the witch's cleansing and her lifting of a
+    // curse cost, in the hundred.
+    cleansing_share: 50,
+    // Where a thread's pieces are found. A stone or a testament read in a
+    // district of one of these themes gives that thread's pieces first.
+    places: [
+        (theme: "shrine", thread: Goddess),
+        (theme: "keepers_quarters", thread: Builders),
+        (theme: "kings_row", thread: Wyrm),
+    ],
+    // Elsewhere: at this tier and below the builders' pieces come first,
+    // at `wyrm_tier` and above the Wyrm's.
+    builders_tier: 2,
+    wyrm_tier: 5,
+    // A priest's tomb: a stone read within this many tiles of a burial of
+    // the priest rank gives the goddess's pieces first.
+    priest_reach: 6,
+    // Her letters come from her errands (each one done from this one on
+    // leaves a letter), from a gang of looters (the last of a gang to fall
+    // carries one, from this act on), and from the keepers (one a visit
+    // from this trust on).
+    letter_errand: 2,
+    letter_gang_act: 2,
+    letter_keepers_trust: 2,
+    // Speaking the Wyrm's true name to its face: the Lore check, what it
+    // takes off the Wyrm's Defence for the rest of the fight, the turns its
+    // breath is stopped, the dread a failure costs, and the reach in tiles.
+    name_difficulty: Severe,
+    name_defence: 5,
+    name_breath_turns: 20,
+    name_fail_dread: 3,
+    name_reach: 8,
+)

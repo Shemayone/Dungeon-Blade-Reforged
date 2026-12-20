@@ -1,0 +1,62 @@
+// Words for the four lore threads (part 13c). Numbers are in
+// data/threads.ron. [term] is a name from names.ron.
+(
+    names: {
+        "Builders": "the barrow builders",
+        "Goddess": "[death_goddess] and her rites",
+        "Wyrm": "the Wyrm and its name",
+        "Letters": "the sorceress's letters",
+    },
+    // Said when a thread pays out at three pieces and at six.
+    first: {
+        "Builders": "The old tongue is coming to you now: the cut of the letters, the way a line is meant to run. Reading stones and seals is easier for it.",
+        "Goddess": "You know her rites well enough now to say them back to the witch, and she knows that you know. She will ask less to clean you.",
+        "Wyrm": "Three pieces laid side by side say more than three apart. You write down what it fears, and it is in your journal.",
+        "Letters": "You know the hand now, and what she hides in it. There are things you could say to her, and things you could ask the keepers about her.",
+    },
+    whole: {
+        "Builders": "You can read the builders' plan in the walls themselves now. Where they cut a tomb to be robbed and left empty, you will know it when you come into the district.",
+        "Goddess": "The priests' rule is plain to you: the rites are lent by her, not sold. One comes to you whole, without teacher or mark.",
+        "Wyrm": "The last of it falls into place, and the parts you never found are not missing any longer: they are what the rest leaves room for. You know its whole true name.",
+        "Letters": "You have all of her letters now, and between them the thing she never writes down. When you stand where she means to stand, you will be able to choose.",
+    },
+    // The Goddess at six: a line naming the rite learned. {rite} is its name.
+    rite_learned: "You have it now: {rite}. It costs you nothing, and nothing is owed.",
+    // The Wyrm at three: an entry in the journal.
+    weakness: (
+        id: "wyrm_weakness",
+        title: "What the Wyrm fears",
+        text: "It learned to stay from the dead, and like the dead it stays only while it is kept. Its death is shared out among its hands in black jars: every jar broken leaves it the weaker. Light does not trouble it and iron does not trouble it. Its name does. Said to its face, the name makes it as small as the one who says it.",
+    ),
+    // Builders at six: the note left on the map, and the line on arrival.
+    false_tomb: "builders' cut: a robbers' tomb, nothing below",
+    false_marked: "You read the builders' plan in the first wall you pass: {n} of the tombs of this district were cut to be robbed. They are on your map.",
+    // Where her letters come from.
+    letter_errand: "Folded into the purse is a letter that was not meant for you. Her hand. You put it in your journal before she can notice.",
+    letter_gang: "Sewn into the lining of the looter's coat is a letter sealed with red wax.",
+    letter_keepers: "The eldest gives you a letter with its seal cut. 'We took it off one of her runners,' she says. 'Read it. Then you will know what we know.'",
+    letter_item: "You break the red wax and read it.",
+    letter_spent: "You have read this one before: the same words, in the same hand.",
+    // A hand of the lich destroyed leaves a piece of the name that was
+    // not yet known.
+    hand_piece: "Where the hand fell there is a thin slate, written close, warm as a hand. It holds a piece of the name.",
+    // The Letters at three: new rows on her list and on the keepers'.
+    her_label: "Speak of her sister",
+    her_offer: "Say what you have read in her letters.",
+    her_lines: [
+        "She is quiet for a long time. 'You read my post,' she says at last. 'Then you know I am not doing this for the gold.' She does not look at you again until you have gone.",
+        "'[princess_short] was always the one they loved,' she says. 'I was the one who was useful. I am still useful. Watch.'",
+        "'If you had a sister in the dark,' she says, 'and a door, and the price of the door was everything you are, what would you pay?' She does not wait for you to answer.",
+    ],
+    keepers_label: "Ask about the woman in the red tent",
+    keepers_offer: "What do they know of her?",
+    keepers_lines: [
+        "'She was a princess once,' says the eldest. 'The elder one. They gave the crown to the younger and she went into the hills to make them sorry. She found the Wyrm instead.'",
+        "'She means to take its place,' says the youngest. 'Not to kill it. To be it. Then she will have her sister back, and keep her, and keep everything.'",
+        "'She is not cruel,' says the eldest, slowly. 'She is sure. It is worse.'",
+    ],
+    // Speaking the Wyrm's whole name to its face.
+    name_said: "You say the whole of its name, every part of it, in the old tongue, and the hall goes quiet. It hears you. For a moment it is no bigger than you are: it is easier to strike, and its breath is stopped in it.",
+    name_failed: "The name comes out of you wrong, the parts in the wrong order. It turns its head toward the sound, and the cold of its attention goes through you.",
+    name_breath_back: "Its breath comes back into it with a sound like a bellows.",
+)

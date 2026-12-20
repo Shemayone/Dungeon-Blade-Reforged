@@ -484,6 +484,9 @@ impl World {
 
     /// Says the true name: Lore at Standard. It may be tried again.
     pub(crate) fn speak_name(&mut self, actor: ActorId, events: &mut Vec<Event>) -> u32 {
+        if self.actor(actor).kind == ActorKind::LichDragon {
+            return self.speak_wyrm_name(actor, events);
+        }
         if !self.can_speak_name(actor) {
             events.push(Event::Message(
                 "You have no name to say that it would know.".into(),

@@ -400,6 +400,12 @@ pub struct Story {
     pub ending: Option<String>,
     /// What the Sealkeepers know of the looter.
     pub keepers: crate::keepers::Keepers,
+    /// The Wyrm's whole name has been said to its face, and the turn its
+    /// breath comes back.
+    pub wyrm_named: bool,
+    pub breath_stilled_until: u64,
+    /// How often the looter has spoken to her of her letters.
+    pub her_spoken: u8,
 }
 
 impl Story {
@@ -493,7 +499,7 @@ impl World {
         if self.story.act == 0 {
             self.story.act = 1;
         }
-        self.story_watch();
+        self.story_watch(events);
         // A beat that fires may be what the next waits on.
         loop {
             let act = self.story.act;
@@ -510,10 +516,11 @@ impl World {
         self.follower_returns(events);
         self.pitch_keepers_tent();
         self.keepers_mark_the_map(events);
+        self.wyrm_name_turn(events);
     }
 
     /// Notes what the story needs to remember of this field.
-    fn story_watch(&mut self) {
+    fn story_watch(&mut self, events: &mut Vec<Event>) {
         let slot = self.here_slot();
         if !self.story.hand_seen
             && self
@@ -533,6 +540,7 @@ impl World {
         for n in down {
             if !self.story.hands_down.contains(&(slot, n)) {
                 self.story.hands_down.push((slot, n));
+                self.leave_name_piece(events);
             }
         }
     }
@@ -900,6 +908,7 @@ impl World {
         self.story.errands = self.story.errands.max(n);
         self.story.strength = (self.story.strength + 1).min(6);
         self.story.open = None;
+        self.letter_from_errand(events);
         true
     }
 

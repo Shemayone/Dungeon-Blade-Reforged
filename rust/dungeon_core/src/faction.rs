@@ -723,6 +723,10 @@ impl World {
         if self.play_rng.percent(50) {
             finds.push(Find::plain(ItemKind::Torch));
         }
+        // The last of a gang carried one of her letters.
+        if left == 1 && self.gang_carries_letter() {
+            finds.push(Find::plain(ItemKind::Letter));
+        }
         let bare = self.levels[at.level]
             .cell(at.x, at.y)
             .is_some_and(|c| c.structures.is_empty());

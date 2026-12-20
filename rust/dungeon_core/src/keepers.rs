@@ -28,7 +28,6 @@ pub struct KeepersRules {
     pub most_letters: u8,
     pub broken_cost: u8,
     pub letter_strength: u8,
-    pub letter_prefix: String,
     pub seal_turns: u32,
     pub seal_stamina: u32,
     pub mark_trust: u8,
@@ -98,6 +97,12 @@ pub struct Keepers {
     pub stones_given: u8,
     /// The fields whose robbed mounds they have marked on the map.
     pub marked: Vec<u16>,
+    /// Her letters they gave the looter, which are theirs already, and the
+    /// visit they last gave one on.
+    pub handed: Vec<String>,
+    pub letter_visit: Option<u32>,
+    /// How often the looter has asked them about her.
+    pub spoken: u8,
 }
 
 pub fn parse(rules: &str, words: &str) -> Result<(KeepersRules, KeepersText), String> {
@@ -221,12 +226,11 @@ impl World {
 
     /// The letters of hers the looter has read and not yet shown them.
     fn letters_unshown(&self) -> Vec<String> {
-        let prefix = &rules().letter_prefix;
-        self.lore
-            .journal
-            .iter()
-            .filter(|id| id.starts_with(prefix.as_str()))
-            .filter(|id| !self.story.keepers.letters.contains(id))
+        let k = &self.story.keepers;
+        crate::threads::fragments_of(crate::threads::Thread::Letters)
+            .map(|f| &f.id)
+            .filter(|id| self.lore.journal.contains(id))
+            .filter(|id| !k.letters.contains(id) && !k.handed.contains(id))
             .cloned()
             .collect()
     }
@@ -531,22 +535,7 @@ impl World {
                 }
                 false
             }
-            "letter" => {
-                let prefix = rules().letter_prefix.clone();
-                let next = crate::text::text()
-                    .lore
-                    .fragments
-                    .iter()
-                    .map(|f| f.id.clone())
-                    .find(|id| id.starts_with(&prefix) && !self.lore.journal.contains(id));
-                match next {
-                    Some(id) => {
-                        self.lore.journal.push(id);
-                        true
-                    }
-                    None => false,
-                }
-            }
+            "letter" => self.qa_thread("Letters"),
             _ => false,
         }
     }
@@ -665,12 +654,7 @@ mod tests {
         assert_eq!(words.trust.len(), 4);
         assert!(parse(&r.replace("most_letters: 3", "most_letters: 4"), &t).is_err());
         // There are letters enough to earn their whole trust from them.
-        let letters = crate::text::text()
-            .lore
-            .fragments
-            .iter()
-            .filter(|f| f.id.starts_with(&rules.letter_prefix))
-            .count();
+        let letters = crate::threads::fragments_of(crate::threads::Thread::Letters).count();
         assert!(letters >= rules.most_letters as usize);
     }
 
@@ -756,6 +740,8 @@ mod tests {
         deal(&mut w, Deal::Letter);
         assert_eq!(w.story().keepers.letters.len(), 4);
         assert_eq!(w.story().trust, 3);
+        // Six letters in her thread, and no more.
+        assert!(w.qa_keepers("letter") && w.qa_keepers("letter"));
         assert!(!w.qa_keepers("letter"));
     }
 

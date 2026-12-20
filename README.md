@@ -538,6 +538,18 @@ Milestone 13, second part, second half: the Sealkeepers.
 ![A mound mouth sealed](docs/m13-sealed-mound.png)
 ![The journal in the second act](docs/m13-second-act.png)
 
+Milestone 13, third part, first half: the threads of lore and the true name.
+
+- Most pieces of the story belong to one of four threads (`threads.rs`, numbers in `data/threads.ron`, words in `data/text/threads.ron`): the barrow builders, the death goddess and her rites, the Wyrm and its name, and the sorceress's letters. Each has six pieces (four new ones were written for the goddess). The journal (U) heads its list with how many of each are read.
+- A thread gives something back at three pieces and again at six. The builders: +1 to Lore for the old tongue, then the tombs cut to be robbed are marked on the map on first entering a maze district. The goddess: the witch's cleansing and curse-lifting at half price, then a rite learned free. The Wyrm: what it fears written in the journal, then the whole true name. The letters: new things to say to her and to ask the keepers about her, then the choice at the end (13e).
+- Where a stone or a sealed testament is read decides which thread it gives first: the builders in tier 1 and 2 tombs and the keepers' quarters, the goddess in shrines and by a priest's burial, the Wyrm in the kings' row and tier 5.
+- Her letters come with her pay from the second errand on, sewn into the coat of the last of a gang of looters to fall in the second act (a folded letter, read with Use), and from the keepers once a visit when they trust the looter at 2. A hand of the lich destroyed leaves the piece of the true name not yet known.
+- The whole name said to the Wyrm's face (Speak the true name, Lore at Severe) makes it 5 easier to strike for the rest of the fight and stops its breath for 20 turns; a failure costs 3 dread.
+- Saves are version 34.
+
+![Three pieces of each thread read](docs/m13-threads.png)
+![The journal with the whole true name](docs/m13-whole-name.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

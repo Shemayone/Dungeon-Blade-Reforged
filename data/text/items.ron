@@ -176,6 +176,8 @@
         (id: "sealed_testament", name: "sealed testament", plural: "sealed testaments", noun: "Testament",
          examine: "A clay tablet folded around its own writing and sealed with a stamp. Breaking it open is a gamble. Reading the seal first takes Lore.",
          unidentified: Some("a sealed tablet")),
+        (id: "folded_letter", name: "folded letter", plural: "folded letters", noun: "Letter",
+         examine: "A letter folded small and sealed with red wax pressed with a coiled serpent. Use it to break the seal and read it."),
         (id: "bone_dice", name: "bone dice", plural: "sets of bone dice", noun: "Dice",
          examine: "A set of dice carved from knucklebones, for the games the dead play when nobody is watching. They roll well. Too well.",
          unidentified: Some("small carved bones")),

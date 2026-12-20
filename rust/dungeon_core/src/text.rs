@@ -405,6 +405,9 @@ pub struct Fragment {
     /// The piece of the Wyrm's true name it carries, if it carries one.
     #[serde(default)]
     pub name_part: Option<u8>,
+    /// The thread of lore it belongs to, if any.
+    #[serde(default)]
+    pub thread: Option<crate::threads::Thread>,
 }
 
 /// What a testament says, by the band of its table.

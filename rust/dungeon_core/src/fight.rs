@@ -223,6 +223,11 @@ impl World {
         if let Some(bane) = self.bane_in_hand(target) {
             parts.push(Modifier::new(bane, 3));
         }
+        // The Wyrm with its whole name said to its face.
+        let named = self.wyrm_name_eases(target);
+        if named != 0 {
+            parts.push(Modifier::new("its true name spoken", named));
+        }
         let there = self.actor(target).pos;
         let light = self.sight().brightness(there);
         if blow == Blow::Shot {
