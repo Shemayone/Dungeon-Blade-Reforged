@@ -550,6 +550,16 @@ Milestone 13, third part, first half: the threads of lore and the true name.
 ![Three pieces of each thread read](docs/m13-threads.png)
 ![The journal with the whole true name](docs/m13-whole-name.png)
 
+Milestone 13, third part, second half: the creature journal.
+
+- The journal (U) keeps a page for each kind of creature, begun the first time one is seen (`pages.rs`, headings in `data/text/pages.ron`; each creature's signs and lore come from `data/text/creatures.ron`, which the game now reads).
+- Four routes fill a page: hearing one out of sight writes its signs; a Lore check when Examining one (Standard to tier 2, Hard to tier 4, Severe beyond, one try a visit to camp) writes what is known of it; a rumour that names it writes whichever of those two is missing; seeing one put down writes how it falls and keeps count. A whole page leads with the creature's numbers.
+- Pages belong to the world: they outlive the looter and go with the region from field to field.
+- The name puzzles' carvings now read as the old clue-verses, and a stone read in a district whose statues guard a sliding door, when it carries no piece of the story, says where the statues are meant to look.
+- Saves are version 35.
+
+![A whole page on the bone-walker](docs/m13-creature-page.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

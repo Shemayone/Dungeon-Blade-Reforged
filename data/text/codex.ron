@@ -158,6 +158,14 @@
                     ],
                 ),
                 (
+                    heading: "The creature journal",
+                    list: [
+                        "The journal (U) keeps a page for each kind of creature from the first time one is seen.",
+                        "Hearing one out of sight writes down its signs. Examining one makes a [[lore|Lore]] check (Standard to tier 2, Hard to tier 4, Severe beyond, one try a visit to camp) for what is known of it. A rumour that names it fills whichever of those is missing. Seeing one put down writes how it falls.",
+                        "A whole page gives the creature's numbers, as in the stat boxes here. Pages stay with the camp when a looter dies.",
+                    ],
+                ),
+                (
                     heading: "All creatures",
                     table: "creatures",
                 ),

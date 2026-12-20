@@ -358,6 +358,7 @@ impl World {
             let fresh = recent == 0 || self.time.saturating_sub(recent) >= 5 * TURN;
             if left >= noise::PLAYER_HEARING && fresh {
                 self.actors[by.0 as usize].heard_at = self.time.max(1);
+                self.page_heard(by, events);
                 let above = match at.level.cmp(&player.level) {
                     std::cmp::Ordering::Less => Some(true),
                     std::cmp::Ordering::Greater => Some(false),

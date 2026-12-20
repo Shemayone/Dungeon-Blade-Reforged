@@ -650,6 +650,7 @@ impl World {
                 events.push(Event::Message(self.actor(a).kind.description().to_string()));
                 events.extend(self.lord_known(a).map(Event::Message));
                 events.extend(self.hand_known(a).map(Event::Message));
+                self.page_examined(a, events);
                 cost::FREE
             }
             (InteractionTarget::Structure(s), Interaction::Open)

@@ -260,6 +260,7 @@ impl World {
             self.panic_left = 0;
         }
         self.first_sights(events);
+        self.page_sights();
         let fear = self.fear();
         if fear != self.fear_was {
             let line = match (self.fear_was < fear, fear) {

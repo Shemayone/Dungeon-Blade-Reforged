@@ -724,7 +724,8 @@ impl World {
         }
         // Whether this stone carries lore was settled when it was cut.
         let carries = (self.sealed_roll(ItemId(id.0)) * 5) as u32 <= d.stone_percent;
-        if !(carries && self.find_fragment(true, events)) {
+        let at = self.structure(id).pos;
+        if !(carries && self.find_fragment(true, events)) && !self.gaze_told_by_stone(at, events) {
             let lines = &text().lore.inscriptions;
             let dead = &text().dead_given;
             let who = dead[id.0 as usize % dead.len()].clone();

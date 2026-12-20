@@ -1,0 +1,27 @@
+// The creature journal (part 13c): a page for each kind of creature the
+// looter has seen. The page's own words come from data/text/creatures.ron
+// (`tell` and `lore`) and from data/creatures.ron (`description`); these
+// are the headings and the lines said as a page fills. A page is begun
+// without a word the first time one is seen.
+//
+// {name} is the creature's name.
+(
+    // The headings of a page's lines, in order.
+    seen: "Seen",
+    tell: "Signs",
+    lore: "What is known",
+    counter: "How it falls",
+    // Said as each line is filled.
+    tell_heard: "You know the sound of the {name} now, and what it leaves behind. Your journal has it.",
+    tell_told: "What you were told of the {name}'s signs goes in your journal.",
+    lore_read: "You remember what is written of the {name}. Your journal has it.",
+    lore_told: "What you were told of the {name} goes in your journal.",
+    lore_failed: "You know you have read something of the {name}, somewhere, and it will not come.",
+    counter_seen: "You have seen how the {name} is put down. Your journal has it.",
+    // Said when a page is whole and its numbers are written in.
+    whole: "Your page on the {name} is whole: you could tell another looter what it can do, to the number.",
+    // The line for a page's fallen count. {n} is the number.
+    fallen: "Put down in front of you: {n}.",
+    // In place of a line not yet filled.
+    missing: "Not yet known.",
+)

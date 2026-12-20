@@ -301,6 +301,9 @@ pub struct World {
     pub(crate) hire: crate::hire::Hire,
     /// Wraiths gone into the stone, and the clock time each comes back.
     pub(crate) withdrawn: Vec<(ActorId, u64)>,
+    /// The creature journal: a page for each kind seen. It belongs to the
+    /// world and outlives the looter.
+    pub(crate) pages: Vec<crate::pages::Page>,
     /// The barrow lords of the field, each with its name and its bane.
     pub(crate) lords: Vec<crate::lord::Lord>,
     /// The chambers that are drawn whole from one picture.
@@ -449,6 +452,7 @@ impl World {
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
+            pages: Vec::new(),
             lords: Vec::new(),
             pictures: Vec::new(),
             background: None,

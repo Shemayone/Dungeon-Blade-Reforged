@@ -1916,6 +1916,26 @@ impl Game {
         GString::from(self.world.threads_line().as_str())
     }
 
+    /// The creature journal, for the test scripts: `route` fills the page
+    /// of the creature `id` ("seen", "heard", "told", "fallen"); an empty
+    /// route only answers how the pages stand.
+    #[func]
+    fn pages_line(&mut self, id: GString, route: GString) -> GString {
+        let route = route.to_string();
+        if !route.is_empty() {
+            let Some(events) = self.world.qa_page(&id.to_string(), &route) else {
+                return GString::from(format!("could not {route}").as_str());
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.pages_line().as_str())
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {
@@ -4659,10 +4679,19 @@ impl Game {
     }
 
     fn refresh_journal(&mut self) {
+        let pieces = self.world.journal().len();
+        let pages: Vec<(String, String)> = self
+            .world
+            .creature_pages()
+            .into_iter()
+            .map(|(title, words)| (format!("Creature: {title}"), words))
+            .collect();
+        let creatures = pages.len();
         let rows: Vec<camp_ui::Row> = self
             .world
             .journal()
             .into_iter()
+            .chain(pages)
             .map(|(title, words)| camp_ui::Row {
                 label: title,
                 price: String::new(),
@@ -4677,10 +4706,14 @@ impl Game {
             return;
         }
         let means = format!(
-            "{} read. Of the Wyrm's true name you have: {}",
-            match rows.len() {
+            "{} read, {} of creatures. Of the Wyrm's true name you have: {}",
+            match pieces {
                 1 => "1 piece".to_string(),
                 n => format!("{n} pieces"),
+            },
+            match creatures {
+                1 => "1 page".to_string(),
+                n => format!("{n} pages"),
             },
             self.world.wyrm_name()
         );
