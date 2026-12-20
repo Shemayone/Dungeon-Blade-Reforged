@@ -212,7 +212,12 @@ impl World {
             if stats.tier <= 2 && guts >= STEADY_GUTS {
                 continue;
             }
-            let dread = stats.dread.unwrap_or(stats.tier) as i32;
+            let mut dread = stats.dread.unwrap_or(stats.tier) as i32;
+            // What the looter was truly told to expect is less of a
+            // shock.
+            if self.heard.warned.contains(&kind) {
+                dread = (dread - crate::rumour::rules().warned_dread).max(0);
+            }
             let character = self.player().character.clone();
             let result = check::check(
                 &mut self.play_rng,

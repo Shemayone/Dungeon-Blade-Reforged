@@ -64,6 +64,18 @@
         // A secret door.
         (fact: SecretDoor, text: "There's a door in {place} that isn't a door until you push the right stone. Count the skulls on the left wall."),
         (fact: SecretDoor, text: "The keepers had back ways everywhere. In {place} the draught gives it away. Hold your candle to the wall."),
+
+        // What keeps a mound, named. {creature} comes with its article.
+        (fact: Danger, text: "Whatever keeps {mound}, it left tracks. {creature}, by the look of them. I'd not go in alone."),
+        (fact: Danger, text: "A lad went into {mound} and came out grey. All he would say was: {creature}."),
+
+        // Where a piece of note lies. Sold as a secret, and so true.
+        (fact: Piece, text: "The best thing ever put under this field lies in {place}. I'll not say how I know. Go soon: I've a living to make, and you're not the only purse in camp."),
+        (fact: Piece, text: "One piece. Not a hoard, one piece, in {place}, and it has a name of its own. The dead know it's there. So, by next week, will others."),
+
+        // The answer to a sealed vault. Sold as a secret, and so true.
+        (fact: Answer, text: "The sealed place in {place}. I watched the keepers' book burn, but I read that page first. Listen, and don't write it down where I can see."),
+        (fact: Answer, text: "You've seen the seal in {place}, or you will. There's a trick to it and I have the trick. A hundred is cheap. Lean in."),
     ],
 
     idle: [

@@ -353,6 +353,10 @@ impl World {
             if probing && !self.traps[id].kind.is_attached() {
                 modifiers.push(Modifier::new("probing ahead", 2));
             }
+            let told = self.tell_bonus(self.traps[id].kind);
+            if told != 0 {
+                modifiers.push(Modifier::new("told what to look for", told));
+            }
             let result = check::check(
                 &mut self.play_rng,
                 &character,
@@ -400,7 +404,8 @@ impl World {
                 events.push(Event::Check(result));
                 known
             } else {
-                critical || total >= tier_difficulty(trap.tier).target()
+                critical
+                    || total + self.tell_bonus(trap.kind) >= tier_difficulty(trap.tier).target()
             };
             if seen {
                 self.reveal_trap(id, events);

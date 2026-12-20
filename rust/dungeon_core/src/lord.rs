@@ -358,7 +358,7 @@ impl World {
                     && !l.known
                     && match tier {
                         RumourTier::TavernTalk => !l.name_known,
-                        RumourTier::DiggersWord => l.said.is_none(),
+                        _ => l.said.is_none(),
                     }
             })
             .collect();
@@ -390,7 +390,7 @@ impl World {
         let truth = self.play_rng.range(1, 20) as u32 <= row.truth;
         let (lines, told) = match tier {
             RumourTier::TavernTalk => (&t.lord_names, None),
-            RumourTier::DiggersWord => {
+            _ => {
                 let told = if truth {
                     bane
                 } else {
@@ -420,6 +420,8 @@ impl World {
             day,
             // A name is a name; only a bane can be wrong.
             truth: told.is_none() || truth,
+            topic: crate::rumour::Topic::Lord,
+            believed: None,
         });
         let lord = &mut self.lords[i];
         lord.name_known = true;

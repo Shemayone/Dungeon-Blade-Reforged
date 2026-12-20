@@ -1,0 +1,52 @@
+// What the camp tells, and how the camp takes to a looter.
+//
+// The prices and the odds of each kind of telling are in camp.ron
+// (`rumours`). The words are in text/rumours.ron.
+(
+    // How many rumours the old diggers hold on a visit, by the camp's
+    // stage: camp, palisade, town.
+    held: (3, 4, 5),
+
+    // Chance in a hundred that whoever tells a thing believes it: a true
+    // thing, and a false one. Empathy at Standard shows which.
+    believes_true: 90,
+    believes_false: 60,
+
+    // What each kind of teller talks about, with a weight. A topic the
+    // field has nothing to say on is passed over.
+    talk: [(Mound, 4), (Danger, 2), (Rival, 2), (Talk, 2)],
+    word: [(Mound, 3), (WayIn, 2), (Rich, 2), (Danger, 1), (Theme, 1), (Tell, 2), (Rival, 1), (Door, 1), (Cache, 1), (Story, 1)],
+    secret: [(WayIn, 1), (Piece, 1), (Answer, 1)],
+    old_hand: [(WayIn, 2), (Danger, 2), (Tell, 2), (Door, 2), (Cache, 2), (Theme, 1)],
+
+    // A true tell is worth this on Detection against that kind of trap,
+    // in this field.
+    tell_bonus: 1,
+    // The first sight of a creature the looter was truly warned of
+    // costs this much less dread.
+    warned_dread: 1,
+    // A sold secret about a piece reaches a rival gang within this many
+    // days.
+    heard_days: 3,
+
+    // Standing with a trader, from -most to most. A step up for every
+    // `standing_silver` of business done with them; each step is 1 on
+    // the Bargain roll against them. The keeper thinks a step less of a
+    // looter for every visit a debt has stood past `debt_visits`.
+    standing_silver: 200,
+    standing_most: 3,
+    debt_visits: 2,
+
+    // Buying a stall out. The first `scarce_free` of one thing bought
+    // on a visit cost the price; each one after costs `scarce_step` in
+    // the hundred more, to `scarce_most`. The stall is full again by
+    // the next visit.
+    scarce_free: 3,
+    scarce_step: 5,
+    scarce_most: 30,
+
+    // On each visit one thing on sale is dear and one is cheap, by this
+    // much in the hundred.
+    dear: 20,
+    cheap: 15,
+)

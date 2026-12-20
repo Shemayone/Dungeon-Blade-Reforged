@@ -222,6 +222,22 @@
 
     // Spoken by a hired hand of any trade. The first list is said on
     // hiring, so nothing in it may belong to one trade only.
+    // A looter who gave the barrows up and stayed in camp. {name} is
+    // theirs, {next} is the looter who has the tent now.
+    old_hand: (
+        greetings: [
+            "Sit. Ask what you like about the ground out there. It's the same price whether you like the answer or not.",
+            "I've got all my fingers and most of my sleep, which is more than I had a year ago. What do you want to know?",
+            "You've the look I had. It wears off, or you do. Go on, ask.",
+            "The diggers let me sit with them now. I'm told it's an honour. Buy me one and I'll tell you a true thing.",
+        ],
+        leaving: [
+            "{name} hangs the pack on the tent pole, looks at it for a while, and walks over to the old diggers' table. Somebody moves along the bench.",
+            "{name} sells nothing and says little. The pack stays in the tent. By evening there is one more grey coat at the rumour table.",
+            "{name} has had enough of the dark, and says so to anyone who will listen. The old diggers listen. They have a place kept.",
+        ],
+    ),
+
     hireling: (
         hired: [
             "Right behind you. Well. A bit behind you.",

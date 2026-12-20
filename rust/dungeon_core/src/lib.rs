@@ -52,6 +52,7 @@ pub mod rite;
 pub mod rng;
 pub mod roster;
 pub mod rules;
+pub mod rumour;
 pub mod save;
 pub mod schedule;
 pub mod sim;
