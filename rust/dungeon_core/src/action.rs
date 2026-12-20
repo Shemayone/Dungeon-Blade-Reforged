@@ -1244,6 +1244,7 @@ impl World {
         self.brew_turn(turns, events);
         self.puzzle_turn(turns, events);
         self.tomb_turn(events);
+        self.provisions_turn(events);
         self.lore_turn(events);
         self.flood_turn(turns, events);
         self.breathe(turns, events);

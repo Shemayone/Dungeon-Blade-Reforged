@@ -950,7 +950,11 @@ impl Item {
             container: None,
             quality: kind.has_quality().then_some(Quality::PLAIN),
             lit: false,
-            fuel: kind.burn_turns(),
+            fuel: if kind == ItemKind::Waterskin {
+                crate::provisions::rules().skin_drinks
+            } else {
+                kind.burn_turns()
+            },
             count: kind.bundle(),
             make: kind.has_make().then_some(Make::Bronze),
             gem: None,
@@ -999,6 +1003,13 @@ impl Item {
             }
         };
         match kind {
+            ItemKind::Waterskin => {
+                return match self.fuel {
+                    0 => "waterskin, empty".to_string(),
+                    1 => "waterskin (a day's water)".to_string(),
+                    n => format!("waterskin ({n} days' water)"),
+                }
+            }
             ItemKind::Coins => {
                 return counted(
                     match self.make {

@@ -148,6 +148,9 @@ pub struct Health {
     /// Endurance a wraith's chill has taken, until a night at camp. Each
     /// point is two off the stamina pool and one off the wound threshold.
     pub chilled: u8,
+    /// A dawn came without food: the stamina pool is halved until the
+    /// looter eats.
+    pub hungry: bool,
 }
 
 impl Health {

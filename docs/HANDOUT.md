@@ -472,7 +472,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Tools | Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits | 6, 11 | Should |
 | Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
 | Lore | Whispers as a third source of a lord's name | 10e | Should |
-| Body | Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76). Build them as the design documents describe | 7, 8 | Must |
+| Body | ~~Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76)~~ Done in PR 78 | 7, 8 | Must |
 | Art | Sprites for the bronze ear, reliquary and scales of the hand-made tombs (painted shapes until then) | 12d | Must |
 
 ## 9. Decisions on the open questions
@@ -524,4 +524,14 @@ Built: `tomb.rs`, `data/tombs/` (the Mother's Ear, the Weighing Hall), `data/tex
 - The riddle tomb asks one of six riddles, drawn when the tomb is laid; its five answer spots hold the answer and four others. The weighing tomb shuffles its eight goods, pairs them to the three scales and shows each scale's weight in strokes (a stone) and notches (a tenth). Three wrong loosings wake its statues as dead (bone-walkers, shamblers from tier 3).
 - To keep the field's loot inside its band with the new tombs: tier 2 and 3 loot is valued at 14 and 24 tenths (was 15 and 25). The deep field's side crypts were eased to 260 to 400 (280 failed one roll in eight).
 - The smoke scenario `unique` plays seed 4, whose lone maze field holds both tombs.
+
+### Hunger and thirst, 20 December (PR 78, save version 30)
+
+Built: `provisions.rs`, `data/provisions.ron`, `World.larder`, `Health.hungry`, thirst on the character (a check modifier), the smoke scenario `provisions`.
+
+- From the Rules reference: a ration eaten once a day gives 4 stamina at once; a day without one halves the pool the next morning. The halving lasts until the looter eats (the reference does not say how long).
+- Thirst is new: a point off every check for each dry dawn, to 3. Hunger wounds after the third hungry dawn, thirst after the second dry one, a light wound a dawn.
+- At a dawn away from camp what was not eaten or drunk by choice is taken from the pack, so carrying supplies is what matters and no one starves for want of pressing a key. In camp the looter eats and drinks with the camp and every skin is filled at the well; trail days are days away.
+- A waterskin holds four days' water (`Item.fuel`) and is filled at any standing water or bog. Every looter sets out with a ration and a full skin.
+- Hired hands look after their own food.
 

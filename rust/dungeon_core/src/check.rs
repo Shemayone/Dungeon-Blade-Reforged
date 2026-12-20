@@ -110,6 +110,9 @@ pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> 
     if character.tipsy() && skill.attribute() == Attribute::Wits {
         all.push(Modifier::new("the drink", -1));
     }
+    if character.thirst() > 0 {
+        all.push(Modifier::new("thirst", -(character.thirst() as i32)));
+    }
     all
 }
 

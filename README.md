@@ -478,6 +478,15 @@ Milestone 12, fourth part: sockets and the first hand-made tombs.
 ![The bronze ear asks its riddle](docs/m12-mothers-ear.png)
 ![The scales of the Weighing Hall loosed wrong](docs/m12-weighing-hall.png)
 
+Food and water.
+
+- A day runs dawn to dawn. A ration eaten by choice (B) gives back 4 stamina at once, once a day. At each dawn away from camp, a looter who has not eaten or drunk that day takes a ration and a day's water from the pack, if they are there (`provisions.rs`, numbers in `data/provisions.ron`).
+- With no food the looter wakes hungry: the stamina pool is halved until they eat, and after the third hungry dawn each one more is a light wound. With no water they wake thirsty: a point off every check for each dry dawn, to 3, and after the second each one more is a light wound. The top line says HUNGRY and THIRSTY.
+- A waterskin holds four days' water and is filled at any standing water or bog by standing at it and using it. In camp the looter eats and drinks at the fire and the well fills every skin; days on the trail count as days away. Every looter sets out with a ration and a full skin.
+- Saves are version 30.
+
+![Hungry and thirsty after two days on nothing](docs/provisions-hungry.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

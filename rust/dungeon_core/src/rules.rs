@@ -234,6 +234,9 @@ pub struct Character {
     sun_shy: bool,
     /// A flask of spirits is still at work.
     tipsy: bool,
+    /// Dawns gone without water, as many as count: a point off every
+    /// check for each.
+    thirst: u8,
 }
 
 impl Default for Character {
@@ -244,6 +247,7 @@ impl Default for Character {
             fear: 0,
             sun_shy: false,
             tipsy: false,
+            thirst: 0,
         }
     }
 }
@@ -277,6 +281,14 @@ impl Character {
 
     pub(crate) fn set_tipsy(&mut self, tipsy: bool) {
         self.tipsy = tipsy;
+    }
+
+    pub fn thirst(&self) -> u8 {
+        self.thirst
+    }
+
+    pub(crate) fn set_thirst(&mut self, thirst: u8) {
+        self.thirst = thirst;
     }
 
     pub(crate) fn set_fear(&mut self, fear: u8) {

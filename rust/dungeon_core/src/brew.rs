@@ -878,6 +878,8 @@ impl World {
         let d = recipes();
         let health = &self.player().health;
         Some(match self.item(id).kind {
+            ItemKind::Rations => self.ration_label(),
+            ItemKind::Waterskin => self.skin_label(),
             ItemKind::HealingDraught => (
                 "Drink a healing draught".to_string(),
                 if health.is_down() {
@@ -1078,6 +1080,8 @@ impl World {
             cost::MOVE_ITEM_IN_A_FIGHT
         };
         match self.item(id).kind {
+            ItemKind::Rations => return self.eat_ration(id, events),
+            ItemKind::Waterskin => return self.use_skin(events),
             ItemKind::HealingDraught => {
                 self.use_up(id);
                 let health = &mut self.player_mut().health;

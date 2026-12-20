@@ -1,0 +1,27 @@
+// Food and water, as "Stamina" in the Rules reference has it: a ration
+// eaten once a day gives stamina back at once, and a day without one
+// halves the pool the next morning. Thirst is this file's own rule.
+//
+// A day runs from dawn to dawn. In camp the looter eats and drinks with
+// everyone else and needs nothing of their own. At each dawn away from
+// camp, a looter who has not eaten that day eats a ration from the pack
+// if there is one, and drinks from a waterskin likewise; only one who
+// has nothing goes hungry or thirsty.
+(
+    // Stamina a ration gives back when eaten by choice, once a day.
+    ration_stamina: 4,
+    // Drinks a full waterskin holds: a day's water each.
+    skin_drinks: 4,
+    // Dawns gone hungry before each further dawn also gives a light
+    // wound. Hunger halves the stamina pool from the first.
+    starve_after: 3,
+    // Dawns gone thirsty before each further dawn gives a light wound.
+    // Thirst takes 1 off every check for each dawn, to this many.
+    parch_after: 2,
+    most_thirst: 3,
+    // Turns to eat a ration, to drink, and to fill a skin at standing
+    // water.
+    eat_turns: 5,
+    drink_turns: 1,
+    fill_turns: 3,
+)

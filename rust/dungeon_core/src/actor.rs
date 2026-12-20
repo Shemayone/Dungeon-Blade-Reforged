@@ -248,12 +248,14 @@ impl Actor {
         } else {
             0
         };
-        (self.character.stamina_pool()
+        let pool = self.character.stamina_pool()
             - self.health.pool_lost
             - self.health.drained
             - 2 * self.health.chilled as i32
-            - spores)
-            .max(2)
+            - spores;
+        // Hunger halves what is left.
+        let pool = if self.health.hungry { pool / 2 } else { pool };
+        pool.max(2)
     }
 
     /// Counts rest toward stamina. Standing still is worth six times a
