@@ -876,9 +876,7 @@ impl INode2D for Game {
             } else {
                 Pose::Shift
             };
-            // The gang's leader is one of the gang to look at.
             let look = match actor.kind {
-                ActorKind::GangLeader => ActorKind::RivalLooter.name(),
                 ActorKind::Torchbearer => "torchbearer",
                 ActorKind::Porter => "porter",
                 ActorKind::Digger => "digger",
