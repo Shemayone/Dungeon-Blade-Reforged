@@ -110,7 +110,7 @@ impl World {
         &self.lords
     }
 
-    fn lord_of(&self, actor: ActorId) -> Option<usize> {
+    pub(crate) fn lord_of(&self, actor: ActorId) -> Option<usize> {
         self.lords.iter().position(|l| l.actor == actor)
     }
 
@@ -627,6 +627,9 @@ impl World {
         let piece = loot::notable(&mut self.play_rng, burial);
         if let Some(item) = self.put(piece, ItemLocation::Ground(at)) {
             self.note_origin(item, at);
+            // It is the thing the sorceress asks for in her fifth errand.
+            self.items[item.0 as usize].errand =
+                crate::story::errand_wanting(crate::story::Want::LordsPiece);
         }
         let name = self.lords[i].name.clone();
         events.push(Event::Message(format!(
@@ -975,7 +978,13 @@ mod tests {
         assert_eq!(w.player().dread, 2);
         assert!(w.lords[0].slain);
         let cell = w.levels[1].cell(21, 2).unwrap();
-        assert!(cell.items.iter().any(|i| w.item(*i).notable));
+        let piece = *cell.items.iter().find(|i| w.item(**i).notable).unwrap();
+        // It is the piece the sorceress's fifth errand asks for.
+        assert_eq!(
+            w.item(piece).errand,
+            crate::story::errand_wanting(crate::story::Want::LordsPiece)
+        );
+        assert_eq!(w.item(piece).errand, Some(5));
     }
 
     #[test]

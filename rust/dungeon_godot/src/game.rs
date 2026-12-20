@@ -850,7 +850,17 @@ impl INode2D for Game {
 
         let p = self.world.player().pos;
         for (id, actor) in self.world.actors() {
-            if id == ActorId::PLAYER || !actor.alive || !self.world.is_visible(actor.pos) {
+            if id == ActorId::PLAYER || !actor.alive {
+                continue;
+            }
+            if !self.world.is_visible(actor.pos) {
+                // Red sight shows blood and thread through the stone.
+                let (x, y) = (actor.pos.x, actor.pos.y);
+                if self.world.red_sighted(id) && x >= x0 && x < x1 && y >= y0 && y < y1 {
+                    let beat = 0.45 + 0.2 * (self.anim_time * 3.0).sin() as f32;
+                    let at = Vector2::new(x as f32 + 0.5, y as f32 + 0.5) * TILE;
+                    canvas.draw_circle(at, TILE * 0.3, Color::from_rgba(0.75, 0.08, 0.06, beat));
+                }
                 continue;
             }
             let (x, y) = (actor.pos.x, actor.pos.y);
@@ -1781,7 +1791,20 @@ impl Game {
     #[func]
     fn story_line(&mut self, what: GString) -> GString {
         let what = what.to_string();
-        if !what.is_empty() && !self.world.qa_story(&what) {
+        // "walk N": by the signpost, and down the trail to field N.
+        if let Some(n) = what
+            .strip_prefix("walk ")
+            .and_then(|n| n.parse::<usize>().ok())
+        {
+            if !self.world.qa_story(&format!("signpost {n}")) {
+                return GString::from(format!("could not {what}").as_str());
+            }
+            self.walk_to_field(n);
+            let here = self.world.region().map(|r| r.here);
+            if here != Some(n) {
+                return GString::from(format!("could not {what}").as_str());
+            }
+        } else if !what.is_empty() && !self.world.qa_story(&what) {
             return GString::from(format!("could not {what}").as_str());
         }
         if !what.is_empty() {
@@ -4778,7 +4801,11 @@ impl Game {
         if camp.debt > 0 {
             means += &format!("   Owed to the keeper: {}", camp.debt);
         }
-        let (title, place) = (person.name.clone(), person.place.clone());
+        let title = match trader {
+            dungeon_core::camp::Trader::Patron => self.world.patron_name(),
+            _ => person.name.clone(),
+        };
+        let place = person.place.clone();
         if let Some(ui) = &mut self.camp {
             ui.bind_mut().show(Some(trader), title, place, means, rows);
         }

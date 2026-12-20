@@ -24,6 +24,8 @@
         "first_whisperer": "Something falls in behind you, a step outside the light. When you stop, it stops. It will not be shaken off now.",
         "act_two": "The dead are not only waking. They are being woken. Somewhere under [region] something has begun to give orders.",
         "buyer_unveils": "The wind takes the red tent's flap and her veil with it. The face under it is one you have seen on coins. She does not trouble to cover it again.",
+        "fifth_errand": "The red tent is lit all night now, and her guards no longer pretend to be anything but what they are. She has asked for you.",
+        "sixth_errand": "A thrall in a red sash stands at the edge of camp, not breathing, waiting for you to notice it. She wants you again.",
         "counter_offer": "Three grey cloaks have pitched a tent by the well and are asking after you by trade. They have an offer of their own.",
         "first_hand": "The thing that wore a crown down there is ash and a broken jar. The district it held is quieter. Only that one.",
         "second_hand": "A second crowned dead has gone down and will not stand again. Whatever gives the orders has fewer mouths to give them with.",
@@ -62,6 +64,16 @@
             id: "red_princess",
             title: "The buyer's face",
             text: "The buyer is [sorceress], [sorceress_title], elder sister of [princess_short], who went abroad and did not come back. Everything I carried to the red tent she wanted for one thing: the lore of a life that does not end. She offers rites no scroll teaches. She says she is the only one trying to bring her sister home.",
+        ),
+        (
+            id: "lords_piece",
+            title: "What a lord lets fall",
+            text: "When a barrow lord is put down it lets fall the thing it was buried for. She wants one. She says it remembers being worn, and that is what she needs from it.",
+        ),
+        (
+            id: "open_vault",
+            title: "A vault left open",
+            text: "She wants one of the sealed vaults past the near fields opened, and its treasure left where it lies. Her blood-bound will carry it off. She would not say what she wants with the gold of the dead, only that it is not the gold.",
         ),
         (
             id: "keepers_offer",
@@ -135,15 +147,40 @@
             (
                 label: "Give her the name you copied",
                 offer: "Over the door of {place} a name is cut. Copy it exactly and bring it to me. Do not say it.",
-                done: "She reads your copy twice with her lips moving and no sound. Then she tears the page from your journal and burns it in a candle. 'You will remember it,' she says. 'That is enough.'",
+                done: "She reads your copy twice with her lips moving and no sound. Then she tears the page from your journal and burns it in a candle. 'You will remember it,' she says. 'That is enough.' Then she takes your wrist and shows you how to see through stone.",
+            ),
+            (
+                label: "Give her a black jar, whole",
+                offer: "One of the crowned dead keeps its name in a black jar under the floor. Do not break it. Lift it, whole, and bring it to me.",
+                done: "She holds the jar against her cheek like something warm. For a moment her face is young. Then she pays, and teaches you how to make the risen walk behind you instead of toward you.",
+            ),
+            (
+                label: "Give her what the lord let fall",
+                offer: "Put down one of the barrow lords and bring me what it lets fall. Not its gold. The thing it was buried wearing.",
+                done: "She does not look at it. She closes her hand round it and breathes out, and the candles lean toward her. She pays you without counting again.",
+            ),
+            (
+                label: "Tell her where the open vault lies",
+                offer: "Out past the near fields there are vaults that open to an answer, the old priests' work. Open one, take nothing, and come and tell me where it is. My own will do the carrying.",
+                done: "She sends two of her thralls out before you have finished speaking. They walk out of camp without lanterns. She pays you for the gold you did not take, which is more than it was worth.",
             ),
         ],
+        // Asking for the blood rite, once enough errands are done.
+        blood_label: "Ask for the blood rite",
+        blood_offer: "Say it under the deepest field and the way down opens. It also makes you mine. I will not pretend otherwise.",
+        blood_done: "She cuts her palm and presses it to yours, and says the rite into the cut. When she lets go you know it the way you know your own name.",
+        blood_not_yet: "She will not teach it to someone who has done so little for her.",
+        // Once she has dropped her veil.
+        unveiled_name: "[sorceress], [sorceress_title]",
+        unveiled_examine: "She sits bare-faced among the candles now, a thin woman with the old king's jaw and a red thread tied round each wrist. Her guards stand closer than they did, and do not blink as often as they should.",
         // Her note on the third errand's row before the marked mound is
         // in a field the looter stands in.
         far_door: "The marked mound is in one of the near fields. Go to them, and you will know it by the red cloth.",
         // A row she cannot take yet, and why.
         not_carrying: "You do not carry what she asked for.",
         not_copied: "You have not copied the name yet.",
+        no_vault: "You know of no vault in this field opened and with its treasure left in it, and the near fields hold none she wants.",
+        not_sold: "That is promised to the woman in the red tent.",
     ),
 
     // Copying the name over the marked door.

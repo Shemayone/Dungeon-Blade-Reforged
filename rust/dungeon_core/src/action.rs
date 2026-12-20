@@ -612,9 +612,17 @@ impl World {
             }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
                 if !self.read_testament(s, events) {
+                    let kind = self.structure(s).kind;
                     let mut text = match self.tomb_note(s) {
                         Some(note) => note,
-                        None => self.structure(s).kind.description().to_string(),
+                        None => match self.patron_examine() {
+                            Some(face)
+                                if kind == StructureKind::CampFolk(crate::camp::Trader::Patron) =>
+                            {
+                                face
+                            }
+                            _ => kind.description().to_string(),
+                        },
                     };
                     if let Some(note) = self.puzzle_note(s) {
                         text = format!("{text} {note}");
@@ -677,6 +685,11 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::CopyName) => self.copy_name(s, events),
             (InteractionTarget::Structure(s), Interaction::Unlock) => self.unlock(s, events),
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
+            (InteractionTarget::Structure(s), Interaction::Lift)
+                if self.structure(s).kind == StructureKind::Phylactery =>
+            {
+                self.lift_vessel(s, events)
+            }
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
             (InteractionTarget::Structure(s), Interaction::Smash)
                 if self.structure(s).kind == StructureKind::Phylactery =>

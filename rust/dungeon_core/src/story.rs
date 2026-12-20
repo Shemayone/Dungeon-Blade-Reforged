@@ -80,20 +80,50 @@ pub struct Beat {
     pub follow: bool,
 }
 
+/// What one of the buyer's errands asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Want {
+    /// So many of one kind of thing, carried.
+    Kind(ItemKind),
+    /// The name over the marked door, copied.
+    Copy,
+    /// A hand of the lich's black jar, lifted whole.
+    Jar,
+    /// The piece a barrow lord lets fall.
+    LordsPiece,
+    /// A sealed vault past the near fields opened and its treasure left
+    /// in it.
+    Vault,
+}
+
 /// One of the buyer's errands.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ErrandRow {
-    /// What she takes; `None` for the name over the marked door.
-    pub wants: Option<ItemKind>,
+    pub wants: Want,
+    /// How many of a kind.
+    #[serde(default)]
     pub count: u32,
     /// In the hundred of the things' worth.
+    #[serde(default)]
     pub pays: u32,
     /// The least she pays, in silver.
     pub least: u32,
     /// A rite on a scroll she adds to the pay.
     #[serde(default)]
     pub scroll: Option<RiteId>,
+    /// One of her own rites she teaches.
+    #[serde(default)]
+    pub teaches: Option<RiteId>,
+}
+
+/// The number of the errand that asks for this, if one does.
+pub fn errand_wanting(want: Want) -> Option<u8> {
+    rules()
+        .errands
+        .iter()
+        .position(|e| e.wants == want)
+        .map(|i| i as u8 + 1)
 }
 
 /// The numbers of `data/story.ron`.
@@ -102,6 +132,10 @@ pub struct ErrandRow {
 pub struct StoryRules {
     pub beats: Vec<Beat>,
     pub errands: Vec<ErrandRow>,
+    pub blood_rite_after: u8,
+    pub walk_after: u8,
+    pub kin_after: u8,
+    pub vault_ring: u8,
     pub copy_turns: u32,
 }
 
@@ -135,6 +169,16 @@ pub struct PatronText {
     pub far_door: String,
     pub not_carrying: String,
     pub not_copied: String,
+    pub no_vault: String,
+    pub not_sold: String,
+    pub blood_label: String,
+    pub blood_offer: String,
+    pub blood_done: String,
+    pub blood_not_yet: String,
+    /// Her name over her list, and what Examine says of her, once she
+    /// has shown her face.
+    pub unveiled_name: String,
+    pub unveiled_examine: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -178,6 +222,10 @@ impl StoryText {
             fix(&mut e.done);
         }
         fix(&mut p.far_door);
+        fix(&mut p.blood_offer);
+        fix(&mut p.blood_done);
+        fix(&mut p.unveiled_name);
+        fix(&mut p.unveiled_examine);
         fix(&mut self.copy.done);
     }
 }
@@ -237,9 +285,21 @@ pub fn parse(rules: &str, words: &str) -> Result<(StoryRules, StoryText), String
         return Err("data/text/story.ron: the buyer needs words for every errand".into());
     }
     for (n, e) in r.errands.iter().enumerate() {
-        if e.wants.is_some() == (e.count == 0) {
+        let counted = matches!(e.wants, Want::Kind(_));
+        if counted == (e.count == 0) {
             return bad(format!(
-                "errand {} wants nothing, or no number of it",
+                "errand {} wants a number of a kind, and only that has a count",
+                n + 1
+            ));
+        }
+        if r.errands.iter().filter(|o| o.wants == e.wants).count() > 1 {
+            return bad(format!("errand {} asks for what another does", n + 1));
+        }
+        if e.scroll.is_some_and(|r| RiteId::HERS.contains(&r))
+            || e.teaches.is_some_and(|r| !RiteId::HERS.contains(&r))
+        {
+            return bad(format!(
+                "errand {}: a scroll carries a common rite, and she teaches only her own",
                 n + 1
             ));
         }
@@ -367,6 +427,17 @@ impl World {
     /// Whether this world tells the story.
     pub fn tells_story(&self) -> bool {
         self.region.is_some()
+    }
+
+    /// Whether her blood-bound walk the fields among the wandering dead.
+    pub(crate) fn her_thralls_walk(&self) -> bool {
+        self.tells_story() && self.story.strength >= rules().walk_after
+    }
+
+    /// Whether her cult cells and her thralls take the looter for one of
+    /// her own.
+    pub(crate) fn kin_to_her(&self) -> bool {
+        self.tells_story() && self.story.strength >= rules().kin_after
     }
 
     fn here_slot(&self) -> u16 {
@@ -523,11 +594,28 @@ impl World {
             Mood::Unveiled
         } else if s.open.is_some() {
             Mood::Asking
-        } else if s.errands as usize >= rules().errands.len() {
+        } else if s.errands > 0 {
+            // Between her errands, until she has another to give.
             Mood::Waiting
         } else {
             Mood::Stranger
         }
+    }
+
+    /// What the camp calls her, as the story stands.
+    pub fn patron_name(&self) -> String {
+        if self.story.has("buyer_unveils") {
+            words().patron.unveiled_name.clone()
+        } else {
+            crate::camp::Trader::Patron.person().name.clone()
+        }
+    }
+
+    /// What Examine says of her, as the story stands.
+    pub(crate) fn patron_examine(&self) -> Option<String> {
+        self.story
+            .has("buyer_unveils")
+            .then(|| words().patron.unveiled_examine.clone())
     }
 
     /// The buyer's greeting as the story stands.
@@ -567,17 +655,111 @@ impl World {
         (d.slot == self.here_slot()).then(|| self.mound_place(d.mound as usize))
     }
 
-    /// The things carried that the open errand wants, if there are
-    /// enough of them.
-    fn errand_things(&self, row: &ErrandRow) -> Option<Vec<ItemId>> {
-        let kind = row.wants?;
+    /// Whether a thing is what an errand asks for.
+    fn answers(&self, n: u8, id: ItemId) -> bool {
+        let item = self.item(id);
+        match rules().errands.get(n as usize - 1).map(|r| r.wants) {
+            Some(Want::Kind(kind)) => item.kind == kind,
+            Some(Want::Jar | Want::LordsPiece) => item.errand == Some(n),
+            _ => false,
+        }
+    }
+
+    /// Whether a thing is promised to the buyer: what her open errand
+    /// asks for is sold to nobody else.
+    pub fn promised(&self, id: ItemId) -> bool {
+        self.story.open.is_some_and(|n| self.answers(n, id))
+    }
+
+    /// The things carried that an errand wants, if there are enough of
+    /// them.
+    fn errand_things(&self, n: u8) -> Option<Vec<ItemId>> {
+        let row = &rules().errands[n as usize - 1];
+        let count = match row.wants {
+            Want::Kind(_) => row.count as usize,
+            Want::Jar | Want::LordsPiece => 1,
+            Want::Copy | Want::Vault => return None,
+        };
         let things: Vec<ItemId> = self
             .carried_items()
             .into_iter()
-            .filter(|i| self.item(*i).kind == kind)
-            .take(row.count as usize)
+            .filter(|i| self.answers(n, *i))
+            .take(count)
             .collect();
-        (things.len() == row.count as usize).then_some(things)
+        (things.len() == count).then_some(things)
+    }
+
+    /// The vault of this field she wants that stands open with its
+    /// treasure still in it, by its place among the puzzles.
+    pub(crate) fn vault_left_open(&self) -> Option<usize> {
+        self.puzzles
+            .iter()
+            .position(|p| (p.solved || p.forced) && self.vault_for_her(p))
+    }
+
+    /// Whether a vault is one she would have opened: one shut behind a
+    /// door, in a field past the near ring, with its treasure still in it.
+    fn vault_for_her(&self, p: &crate::puzzle::Puzzle) -> bool {
+        let far = self
+            .region
+            .as_ref()
+            .is_some_and(|r| r.current().ring >= rules().vault_ring);
+        // A vault with a room to it: the plinths stand in the open.
+        far && p.room.2 > 0 && (!self.vault_goods(p).is_empty() || !self.vault_dead(p).is_empty())
+    }
+
+    /// The burials in a vault whose lids are still on.
+    fn vault_dead(&self, p: &crate::puzzle::Puzzle) -> Vec<StructureId> {
+        let (x, y, w, h) = p.room;
+        self.structures()
+            .filter(|(_, s)| {
+                !s.gone
+                    && s.burial.is_some()
+                    && s.pos.level == p.level as usize
+                    && (x..x + w).contains(&s.pos.x)
+                    && (y..y + h).contains(&s.pos.y)
+            })
+            .map(|(id, _)| id)
+            .collect()
+    }
+
+    /// What a vault holds, in tenths at its true worth: what lies in it,
+    /// and what the dead in it were buried with, reckoned.
+    fn vault_worth(&self, p: &crate::puzzle::Puzzle) -> u32 {
+        let lying: u32 = self
+            .vault_goods(p)
+            .iter()
+            .map(|i| self.true_value(*i))
+            .sum();
+        let pays = crate::data::data().camp.fence.pays.max(1) as u32;
+        let shut: u32 = self
+            .vault_dead(p)
+            .iter()
+            .filter_map(|id| self.structure(*id).burial)
+            .map(|b| b.reckoned() * 10 * 100 / pays)
+            .sum();
+        lying + shut
+    }
+
+    /// What lies in a vault: on its floor, and in what stands in it.
+    fn vault_goods(&self, p: &crate::puzzle::Puzzle) -> Vec<ItemId> {
+        let (x, y, w, h) = p.room;
+        let level = p.level as usize;
+        let mut out = Vec::new();
+        for cy in y..y + h {
+            for cx in x..x + w {
+                let Some(cell) = self.levels[level].cell(cx, cy) else {
+                    continue;
+                };
+                out.extend(cell.items.iter().copied());
+                for s in &cell.structures {
+                    if let Some(c) = self.structure(*s).container {
+                        out.extend(self.container(c).items().into_iter().map(|(i, _, _)| i));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// What she pays for the open errand, in tenths, if it can be done.
@@ -585,16 +767,59 @@ impl World {
         let row = &rules().errands[n as usize - 1];
         let p = &words().patron;
         let worth = match row.wants {
-            Some(_) => {
+            Want::Copy if !self.story.copied => return Err(p.not_copied.clone()),
+            Want::Copy => 0,
+            Want::Vault => {
+                let v = self.vault_left_open().ok_or_else(|| p.no_vault.clone())?;
+                self.vault_worth(&self.puzzles[v]) * row.pays / 100
+            }
+            _ => {
                 let things = self
-                    .errand_things(row)
+                    .errand_things(n)
                     .ok_or_else(|| p.not_carrying.clone())?;
                 things.iter().map(|i| self.true_value(*i)).sum::<u32>() * row.pays / 100
             }
-            None if !self.story.copied => return Err(p.not_copied.clone()),
-            None => 0,
         };
         Ok(worth.max(row.least * 10))
+    }
+
+    /// The buyer's row for her blood rite, once she has shown her face.
+    pub(crate) fn blood_rite_offer(&self) -> Option<crate::camp::Offer> {
+        if !self.story.has("buyer_unveils") || self.knows(RiteId::BloodRite) {
+            return None;
+        }
+        let p = &words().patron;
+        let ready = self.story.errands >= rules().blood_rite_after;
+        Some(crate::camp::Offer {
+            label: p.blood_label.clone(),
+            price: None,
+            deal: crate::camp::Deal::BloodRite,
+            live: ready,
+            note: if ready {
+                p.blood_offer.clone()
+            } else {
+                p.blood_not_yet.clone()
+            },
+        })
+    }
+
+    /// She teaches the blood rite.
+    pub(crate) fn learn_blood_rite(&mut self, events: &mut Vec<Event>) -> bool {
+        if self.blood_rite_offer().is_none_or(|o| !o.live) {
+            return false;
+        }
+        events.push(Event::Message(words().patron.blood_done.clone()));
+        self.teach(RiteId::BloodRite);
+        true
+    }
+
+    /// Whether the looter stands in the maze under the deepest field of
+    /// the region, where the blood rite is said.
+    pub(crate) fn under_the_deepest_field(&self) -> bool {
+        self.region
+            .as_ref()
+            .is_some_and(|r| r.current().profile == "deep_field")
+            && self.player().pos.level == MAZE
     }
 
     /// The buyer's row for the errand she has open.
@@ -623,9 +848,22 @@ impl World {
             return false;
         };
         let row = &rules().errands[n as usize - 1];
-        if let Some(things) = self.errand_things(row) {
+        if let Some(things) = self.errand_things(n) {
             for id in things {
                 self.destroy_item(id);
+            }
+        }
+        // Her own carry the vault's treasure off.
+        if row.wants == Want::Vault {
+            if let Some(v) = self.vault_left_open() {
+                let p = self.puzzles[v].clone();
+                for id in self.vault_goods(&p) {
+                    self.destroy_item(id);
+                }
+                // And the dead in it are emptied where they lie.
+                for id in self.vault_dead(&p) {
+                    self.structures[id.0 as usize].burial = None;
+                }
             }
         }
         events.push(Event::Message(
@@ -643,6 +881,15 @@ impl World {
                 self.items[id.0 as usize].rite = Some(rite);
             }
         }
+        if let Some(rite) = row.teaches {
+            if !self.knows(rite) {
+                self.teach(rite);
+                events.push(Event::Message(format!(
+                    "You know the rite of {} now.",
+                    rite.name()
+                )));
+            }
+        }
         self.story.errands = self.story.errands.max(n);
         self.story.strength = (self.story.strength + 1).min(6);
         self.story.open = None;
@@ -654,11 +901,7 @@ impl World {
     /// Marks a mound of a near field for the third errand: a stone set
     /// beside its mouth with the name cut on it.
     fn place_door(&mut self) {
-        let wants_door = rules()
-            .errands
-            .iter()
-            .position(|e| e.wants.is_none())
-            .map(|i| i as u8 + 1);
+        let wants_door = errand_wanting(Want::Copy);
         if self.story.door.is_some()
             || self.story.open.is_none()
             || self.story.open != wants_door
@@ -757,7 +1000,11 @@ impl World {
     /// For the test scripts. "fence" has the fence pay out what the
     /// buyer waits on; "palisade" what the palisade waits on; "door"
     /// stands the looter beside the marked door's stone; "down" in the
-    /// first crypt there is; "camp" by their bed in camp. Says whether it could.
+    /// first crypt there is; "camp" by their bed in camp; "hand" has a hand
+    /// of the lich seen; "jar" stands a hand's black jar beside the looter;
+    /// "piece" gives them a lord's fallen piece; "vault" opens a vault of
+    /// the field that she would want; "signpost N" learns the way to field
+    /// N and stands the looter by the signpost. Says whether it could.
     pub fn qa_story(&mut self, what: &str) -> bool {
         let at = match what {
             "fence" => {
@@ -791,6 +1038,60 @@ impl World {
                 Some(p) => p,
                 None => return false,
             },
+            "hand" => {
+                self.story.hand_seen = true;
+                return true;
+            }
+            "jar" => {
+                // A hand's black jar in its hollow, beside the looter.
+                let here = self.player().pos;
+                let Some(spot) = crate::geom::Dir8::ALL
+                    .iter()
+                    .map(|d| here.offset(d.delta().0, d.delta().1))
+                    .find(|p| {
+                        self.is_passable(*p)
+                            && self.actor_at(*p).is_none()
+                            && self.levels[p.level]
+                                .cell(p.x, p.y)
+                                .is_some_and(|c| c.structures.is_empty() && c.items.is_empty())
+                    })
+                else {
+                    return false;
+                };
+                self.spawn_structure(StructureKind::Phylactery, spot);
+                self.refresh_sight();
+                return true;
+            }
+            "piece" => {
+                // What a barrow lord lets fall, in the looter's pack.
+                let mut events = Vec::new();
+                let burial = crate::loot::Burial::new(
+                    crate::loot::Rank::Royal,
+                    2,
+                    crate::loot::TombState::SealedDry,
+                );
+                let piece = crate::loot::notable(&mut self.play_rng, burial);
+                let Some(id) = self.hand(piece, &mut events) else {
+                    return false;
+                };
+                self.items[id.0 as usize].errand = errand_wanting(Want::LordsPiece);
+                return true;
+            }
+            "vault" => return self.qa_open_vault(),
+            _ if what.starts_with("signpost ") => {
+                // Learns the way to a field, and stands by the signpost.
+                let Some(n) = what["signpost ".len()..].parse::<usize>().ok() else {
+                    return false;
+                };
+                self.learn_field(n);
+                match self
+                    .structures()
+                    .find(|(_, s)| s.kind == StructureKind::Signpost)
+                {
+                    Some((_, s)) => s.pos,
+                    None => return false,
+                }
+            }
             _ => return false,
         };
         let spot = (1..=3).find_map(|r| {
@@ -811,6 +1112,16 @@ impl World {
         };
         self.player_mut().pos = spot;
         self.refresh_sight();
+        true
+    }
+
+    /// Opens a vault of this field that she wants, for the test
+    /// scripts.
+    fn qa_open_vault(&mut self) -> bool {
+        let Some(v) = self.puzzles.iter().position(|p| self.vault_for_her(p)) else {
+            return false;
+        };
+        self.puzzles[v].solved = true;
         true
     }
 
@@ -1195,5 +1506,205 @@ mod tests {
         let (a, b) = (run(), run());
         assert_eq!(a, b);
         assert!(a.door.is_some());
+    }
+
+    /// A storied world at the start of the second act, her veil off and
+    /// her fourth errand open.
+    fn unveiled() -> World {
+        let mut w = storied();
+        settle(&mut w);
+        for b in ["veiled_buyer", "second_errand", "third_errand", "act_two"] {
+            w.story.fired.push(b.to_string());
+        }
+        w.story.act = 2;
+        w.story.errands = 3;
+        w.story.strength = 3;
+        w.story.hand_seen = true;
+        settle(&mut w);
+        assert!(w.story().has("buyer_unveils"));
+        w
+    }
+
+    fn row(w: &World, n: u8) -> crate::camp::Offer {
+        w.offers(Trader::Patron)
+            .into_iter()
+            .find(|o| o.deal == Deal::Errand(n))
+            .expect("the errand is offered")
+    }
+
+    fn flagged(w: &mut World, kind: ItemKind, n: u8) -> ItemId {
+        give(w, kind, 1);
+        let id = *w
+            .carried_items()
+            .iter()
+            .rev()
+            .find(|i| w.item(**i).kind == kind)
+            .unwrap();
+        w.items[id.0 as usize].errand = Some(n);
+        id
+    }
+
+    #[test]
+    fn her_later_errands_go_in_order_teach_her_rites_and_keep_her_goods_from_the_fence() {
+        let mut w = unveiled();
+        assert_eq!(w.story().open, Some(4));
+        assert_eq!(w.patron_mood(), Mood::Unveiled);
+        assert!(w.patron_name().contains("Ysveth"), "{}", w.patron_name());
+        assert!(w.patron_examine().is_some());
+        to_camp(&mut w);
+        // A black jar bought or found is not the one she asked for.
+        give(&mut w, ItemKind::BlackJar, 1);
+        assert!(!row(&w, 4).live);
+        let jar = flagged(&mut w, ItemKind::BlackJar, 4);
+        assert!(row(&w, 4).live);
+        assert!(row(&w, 4).price.unwrap() >= 2000);
+        // Promised to her, the fence will not have it.
+        assert!(w.promised(jar));
+        assert!(w.bid(Trader::Fence, jar).is_none());
+        w.perform(Action::Deal(Deal::Sell(Trader::Fence, jar)));
+        assert!(w.carried_items().contains(&jar));
+        // Her blood rite waits on a fourth errand done.
+        let blood = w.blood_rite_offer().unwrap();
+        assert!(!blood.live);
+        deal(&mut w, Deal::Errand(4));
+        assert_eq!(w.story().errands, 4);
+        assert_eq!(w.story().strength, 4);
+        assert!(w.knows(RiteId::BindTheRisen));
+        assert!(!w.carried_items().contains(&jar));
+        assert!(w.story().has("fifth_errand"));
+        assert_eq!(w.story().open, Some(5));
+        assert!(w.blood_rite_offer().unwrap().live);
+        deal(&mut w, Deal::BloodRite);
+        assert!(w.knows(RiteId::BloodRite));
+        assert!(w.blood_rite_offer().is_none());
+
+        // The lord's piece: only the one flagged when the lord fell.
+        give(&mut w, ItemKind::BurialMask, 1);
+        assert!(!row(&w, 5).live);
+        let piece = flagged(&mut w, ItemKind::BurialMask, 5);
+        assert!(w.promised(piece));
+        deal(&mut w, Deal::Errand(5));
+        assert_eq!(w.story().errands, 5);
+        assert!(w.story().has("sixth_errand"));
+        assert_eq!(w.story().open, Some(6));
+        // No open vault in this field: the row says so.
+        let six = row(&w, 6);
+        assert!(!six.live);
+        assert_eq!(six.note, words().patron.no_vault);
+        // Errands are done once and strength never passes six.
+        assert!(!deal(&mut w, Deal::Errand(5)).is_empty());
+        assert_eq!(w.story().errands, 5);
+        w.story.strength = 6;
+        w.story.open = Some(6);
+        assert!(w.story().strength <= 6);
+    }
+
+    #[test]
+    fn the_sixth_errand_is_an_open_vault_past_the_near_fields_whose_treasure_she_takes() {
+        let mut w = crate::puzzle::tests::halls_at(crate::puzzle::Template::Offering, 2);
+        w.region = Some(crate::region::Region::new(7));
+        w.puzzles[0].solved = true;
+        // In a near field, no vault will do.
+        assert!(w.vault_left_open().is_none());
+        w.puzzles[0].solved = false;
+        let middle = w
+            .region
+            .as_ref()
+            .unwrap()
+            .slots
+            .iter()
+            .position(|s| s.ring == 1)
+            .unwrap();
+        w.region.as_mut().unwrap().here = middle;
+        w.story.errands = 5;
+        w.story.strength = 5;
+        w.story.open = Some(6);
+        // Shut, it is no use to her.
+        assert!(w.vault_left_open().is_none());
+        assert!(w.errand_pay(6).is_err());
+        w.puzzles[0].solved = true;
+        let vault = w.puzzles[0].clone();
+        assert!(!w.vault_goods(&vault).is_empty() || !w.vault_dead(&vault).is_empty());
+        let pay = w.errand_pay(6).unwrap();
+        assert!(pay >= 3000);
+        let mut events = Vec::new();
+        assert!(w.do_errand(6, &mut events));
+        assert_eq!(w.story().errands, 6);
+        assert_eq!(w.story().strength, 6);
+        // Her own have carried it off.
+        assert!(w.vault_goods(&vault).is_empty() && w.vault_dead(&vault).is_empty());
+        assert!(w.vault_left_open().is_none());
+    }
+
+    #[test]
+    fn her_strength_sends_her_thralls_out_and_makes_the_looter_kin() {
+        let mut w = storied();
+        assert!(!w.her_thralls_walk() && !w.kin_to_her());
+        w.story.strength = 2;
+        assert!(w.her_thralls_walk() && !w.kin_to_her());
+        w.cult_standing = -3;
+        assert_eq!(w.cult_mood(), crate::faction::Mood::Hostile);
+        w.story.strength = 4;
+        assert!(w.kin_to_her());
+        assert_eq!(w.cult_mood(), crate::faction::Mood::Friendly);
+        // Her thralls leave her own be, until struck.
+        let at = w.player().pos;
+        let spot = (2..6)
+            .map(|d| at.offset(d, 0))
+            .find(|p| w.is_passable(*p))
+            .unwrap();
+        let thrall = w
+            .spawn_actor(crate::actor::ActorKind::BloodBound, spot)
+            .unwrap();
+        assert!(w.dead_ignore(thrall));
+        let mut events = Vec::new();
+        w.hurt_creature(thrall, 1, &mut events);
+        assert!(!w.dead_ignore(thrall));
+        // A practice field tells no story and has no thralls of hers.
+        let bg = crate::background::Background::Thief;
+        let mut lone = World::new_practice(7, "Tess", bg.character(), Some(bg));
+        lone.story.strength = 6;
+        assert!(!lone.kin_to_her() && !lone.her_thralls_walk());
+    }
+
+    #[test]
+    fn a_hands_black_jar_is_lifted_whole_only_while_she_asks_for_it() {
+        let mut w = unveiled();
+        let at = w.player().pos;
+        let spot = (1..6)
+            .map(|d| at.offset(d, 0))
+            .find(|p| w.is_passable(*p))
+            .unwrap();
+        let vessel = w.spawn_structure(StructureKind::Phylactery, spot);
+        let beside = spot.offset(-1, 0);
+        w.player_mut().pos = beside;
+        w.refresh_sight();
+        let lift = (
+            crate::world::InteractionTarget::Structure(vessel),
+            crate::world::Interaction::Lift,
+        );
+        assert!(w.interactions_at(spot).contains(&lift));
+        w.perform(Action::Interact(lift.0, lift.1));
+        let jar = *w
+            .carried_items()
+            .iter()
+            .find(|i| w.item(**i).kind == ItemKind::BlackJar)
+            .expect("the jar is carried");
+        assert_eq!(w.item(jar).errand, Some(4));
+        assert!(w.promised(jar));
+        // Once her errand is done there is nothing to lift for.
+        let mut other = storied();
+        let at = other.player().pos;
+        let spot = (1..6)
+            .map(|d| at.offset(d, 0))
+            .find(|p| other.is_passable(*p))
+            .unwrap();
+        other.spawn_structure(StructureKind::Phylactery, spot);
+        other.player_mut().pos = spot.offset(-1, 0);
+        other.refresh_sight();
+        assert!(!other
+            .interactions_at(spot)
+            .iter()
+            .any(|(_, i)| *i == crate::world::Interaction::Lift));
     }
 }

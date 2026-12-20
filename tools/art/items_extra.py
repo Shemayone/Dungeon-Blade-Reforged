@@ -834,6 +834,29 @@ CROSSBOW_WORKS = """
 ................................
 """
 
+BLACK_JAR = """
+................
+................
+.....kkkkkk
+....k6776k6k
+....kkkkkkkk
+.....k5005k
+....k500005k
+...k50000005k
+...k50000005k
+...k500u0005k
+...k50uVu005k
+...k500u0005k
+...k50000005k
+...k50000005k
+...k50000005k
+...k50000000k
+...k00000000k
+....k000000k
+....k000000k
+.....kkkkkk
+"""
+
 EXTRA = {
     "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
     "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
@@ -874,4 +897,5 @@ EXTRA = {
     "weak_venom": (WEAK_VENOM, ("same",)),
     "strong_venom": (STRONG_VENOM, ("same",)),
     "sleep_dust": (SLEEP_DUST, ("same",)),
+    "black_jar": (BLACK_JAR, ("same",), (1, 2)),
 }

@@ -639,6 +639,8 @@ impl World {
         let mut sorcery = self.sorcery.clone();
         sorcery.wards.clear();
         sorcery.tried.clear();
+        // What was bound in this field stays in it.
+        sorcery.bound_dead = None;
         let today = (self.turn() / (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS)) as u32;
         if let Some(region) = self.region.as_mut() {
             let here = region.here;

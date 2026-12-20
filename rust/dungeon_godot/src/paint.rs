@@ -730,7 +730,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_rect(boxed(0.4, 0.15, 0.2, 0.2), rgb(130, 98, 60));
         }
         // Fired clay: a belly and a neck.
-        K::Urn | K::Bowl | K::OrganJar => {
+        K::Urn | K::Bowl | K::OrganJar | K::BlackJar => {
             c.draw_circle(p(0.5, 0.6), unit * 0.3, rgb(150, 96, 62));
             c.draw_rect(boxed(0.38, 0.14, 0.24, 0.22), rgb(126, 80, 52));
         }

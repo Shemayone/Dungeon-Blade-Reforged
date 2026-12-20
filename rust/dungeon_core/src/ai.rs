@@ -689,6 +689,10 @@ impl World {
         if self.choking(id) {
             return cost::WAIT;
         }
+        // One of the risen bound by the looter's rite goes by its leash.
+        if let Some(spent) = self.bound_turn(id, events) {
+            return spent;
+        }
         // What it guards may decide the turn for it, and spirits go by
         // their own rules altogether.
         if let Some(spent) = self.guardian_turn(id, events) {

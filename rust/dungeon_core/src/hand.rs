@@ -121,7 +121,7 @@ impl World {
         &self.hands
     }
 
-    fn hand_of_actor(&self, actor: ActorId) -> Option<usize> {
+    pub(crate) fn hand_of_actor(&self, actor: ActorId) -> Option<usize> {
         self.hands.iter().position(|h| h.actor == actor)
     }
 
@@ -568,6 +568,50 @@ impl World {
                 "The cold attention is gone from the air. Your dread is {lifted} the less."
             )));
         }
+    }
+
+    /// The looter lifts the vessel that holds a hand's name whole, for the
+    /// sorceress. The name is out of the field: the hand that falls stays
+    /// down, as if the jar were broken.
+    pub(crate) fn lift_vessel(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let at = st.pos;
+        if st.kind != StructureKind::Phylactery
+            || st.gone
+            || st.hidden
+            || !self.player().pos.is_adjacent(at)
+            || !self.may_lift_vessel()
+        {
+            events.push(Event::Message("You can't lift that.".into()));
+            return cost::FREE;
+        }
+        self.remove_structure(id);
+        let mut find = crate::loot::Find::plain(ItemKind::BlackJar);
+        find.count = 1;
+        let jar = self.hand(find, events);
+        if let Some(jar) = jar {
+            self.items[jar.0 as usize].errand =
+                crate::story::errand_wanting(crate::story::Want::Jar);
+        }
+        let Some(i) = self.hands.iter().position(|h| h.vessel == Some(id)) else {
+            events.push(Event::Message(
+                "You lift the black jar out of its hollow. It is lighter than it should be.".into(),
+            ));
+            return cost::STEP * 3;
+        };
+        self.hands[i].broken = true;
+        self.hands[i].vessel = None;
+        let title = self.hands[i].kind.title();
+        events.push(Event::Message(format!(
+            "You lift the black jar out of its hollow, whole. It is cold through your gloves, and it is heavier on one side than the other, as if something inside has turned to look at you. Without it, {title} cannot stand again once it falls."
+        )));
+        cost::STEP * 3
+    }
+
+    /// Whether the sorceress has asked for a black jar, whole.
+    pub(crate) fn may_lift_vessel(&self) -> bool {
+        self.story.open.is_some()
+            && self.story.open == crate::story::errand_wanting(crate::story::Want::Jar)
     }
 
     /// The looter breaks the vessel that holds a hand's name.

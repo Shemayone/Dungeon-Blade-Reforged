@@ -37,7 +37,9 @@
         (id: "third_errand", act: 1, when: Errands(2), journal: Some("buyer_door"), errand: Some(3)),
         (id: "first_whisperer", act: 1, when: DreadHalf, journal: Some("one_follows"), follow: true),
         (id: "act_two", act: 1, when: Any([DistrictTier(3), Palisade]), opens: Some(2), journal: Some("dead_organised")),
-        (id: "buyer_unveils", act: 2, when: All([Errands(3), HandSeen]), journal: Some("red_princess")),
+        (id: "buyer_unveils", act: 2, when: All([Errands(3), HandSeen]), journal: Some("red_princess"), errand: Some(4)),
+        (id: "fifth_errand", act: 2, when: Errands(4), journal: Some("lords_piece"), errand: Some(5)),
+        (id: "sixth_errand", act: 2, when: Errands(5), journal: Some("open_vault"), errand: Some(6)),
         (id: "counter_offer", act: 2, when: Beat("buyer_unveils"), journal: Some("keepers_offer")),
         (id: "first_hand", act: 2, when: HandsDestroyed(1), journal: Some("hand_falls_1")),
         (id: "second_hand", act: 2, when: HandsDestroyed(2), journal: Some("hand_falls_2")),
@@ -46,17 +48,41 @@
         (id: "last_tomb", act: 3, when: Deep, journal: Some("the_deep")),
     ],
 
-    // The buyer's errands of the first act, in order. `wants` and
-    // `count` are what she takes; she pays `pays` in the hundred of what
-    // the things are worth (the fence pays 50), and never less than
-    // `least` silver. `scroll` is a rite she adds to the pay. An errand
-    // with no `wants` is the copying of the name over a marked door,
-    // paid `least`.
+    // The buyer's six errands, in order: three as the veiled buyer, three
+    // once she has shown her face. `wants` is what she takes:
+    //   Kind(item)  `count` of that kind of thing, carried
+    //   Copy        the name over the marked door, copied (errand 3)
+    //   Jar         a hand of the lich's black jar, lifted whole (4)
+    //   LordsPiece  the piece a barrow lord lets fall when it is put down (5)
+    //   Vault       a sealed vault opened and its treasure left where it
+    //               lies, in the field in hand, past the near fields (6)
+    // She pays `pays` in the hundred of what the things are worth (the
+    // fence pays 50), never less than `least` silver; `scroll` is a rite
+    // on a scroll she adds, `teaches` one of her own rites she teaches.
+    // While an errand is open, what it wants will not be sold to anyone
+    // else in camp.
     errands: [
-        (wants: Some(BurialMask), count: 1, pays: 100, least: 40),
-        (wants: Some(OrganJar), count: 3, pays: 100, least: 30, scroll: Some(SpeakWithTheDead)),
-        (wants: None, count: 0, pays: 0, least: 60),
+        (wants: Kind(BurialMask), count: 1, pays: 100, least: 40),
+        (wants: Kind(OrganJar), count: 3, pays: 100, least: 30, scroll: Some(SpeakWithTheDead)),
+        (wants: Copy, least: 60, teaches: Some(RedSight)),
+        (wants: Jar, least: 200, teaches: Some(BindTheRisen)),
+        (wants: LordsPiece, pays: 100, least: 150),
+        (wants: Vault, least: 300),
     ],
+
+    // After this many errands she will teach the blood rite to whoever
+    // asks for it.
+    blood_rite_after: 4,
+
+    // Her strength in the world: from this many errands her blood-bound
+    // walk the fields among the wandering dead, and from this many the
+    // cult cells and her thralls take the looter for one of her own.
+    walk_after: 2,
+    kin_after: 4,
+
+    // The least ring (0 near, 1 middle, 2 far) of a field whose vaults
+    // serve her sixth errand.
+    vault_ring: 1,
 
     // Turns spent copying the name cut over the marked door.
     copy_turns: 20,

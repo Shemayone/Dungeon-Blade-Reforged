@@ -187,6 +187,10 @@ impl World {
     /// How a cell takes the looter, by what the cult makes of them.
     pub(crate) fn cult_mood(&mut self) -> Mood {
         let regard = self.cult_standing;
+        // One who runs her errands is kin, whatever was done before.
+        if self.kin_to_her() {
+            return Mood::Friendly;
+        }
         if regard <= -2 {
             return Mood::Hostile;
         }
