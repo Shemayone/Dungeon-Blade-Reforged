@@ -47,6 +47,10 @@ pub struct CreationUi {
     rng: Rng,
     hover: Option<Hit>,
     replaces: bool,
+    /// What there is to spend: more for those who come after.
+    budget: i32,
+    /// The looter this one follows, if they follow one.
+    after: Option<String>,
     /// Confirm before losing points or replacing a living looter.
     warned: bool,
     art: crate::art::Art,
@@ -67,6 +71,8 @@ impl IControl for CreationUi {
             hover: None,
             warned: false,
             replaces: false,
+            budget: CREATION_POINTS,
+            after: None,
             art: crate::art::Art::default(),
         }
     }
@@ -114,9 +120,18 @@ impl IControl for CreationUi {
     fn draw(&mut self) {
         let mut p = Page::new(self.to_gd().upcast());
         p.window(PAGE);
-        p.heading(32., 51., "A new looter", 34);
+        p.heading(
+            32.,
+            51.,
+            if self.after.is_some() {
+                "The next looter"
+            } else {
+                "A new looter"
+            },
+            34,
+        );
         p.rule(305., 40., 595.);
-        let left = CREATION_POINTS - self.character.points_spent();
+        let left = self.budget - self.character.points_spent();
         p.center(
             rect(925., 19., 230., 42.),
             &format!("{left} points left"),
@@ -129,7 +144,14 @@ impl IControl for CreationUi {
         p.text(
             613.,
             98.,
-            &format!("{CREATION_POINTS} points. Lower a rating to refund points."),
+            &match &self.after {
+                Some(dead) => format!(
+                    "{} points. You follow {}.",
+                    self.budget,
+                    dead.split(' ').next().unwrap_or(dead)
+                ),
+                None => format!("{} points. Lower a rating to refund points.", self.budget),
+            },
             14,
             FAINT,
         );
@@ -184,9 +206,18 @@ impl CreationUi {
     pub(crate) fn start(&mut self, seed: u64, replaces: bool) {
         self.hover = None;
         self.replaces = replaces;
+        self.budget = CREATION_POINTS;
+        self.after = None;
         self.choose(Some(Background::Thief));
         self.rng = Rng::new(seed);
         self.new_name();
+    }
+
+    /// The looter follows one who died in this camp's fields, and may
+    /// have more to spend than they had.
+    pub(crate) fn follow(&mut self, dead: &str, budget: i32) {
+        self.after = Some(dead.to_string());
+        self.budget = budget;
     }
 
     fn new_name(&mut self) {
@@ -464,14 +495,14 @@ impl CreationUi {
         let next = self.character.attribute(a) as i8 + delta;
         let mut trial = self.character.clone();
         (MIN_RATING as i8..=CREATION_MAX_RATING as i8).contains(&next)
-            && trial.set_attribute(a, next as u8, CREATION_POINTS)
+            && trial.set_attribute(a, next as u8, self.budget)
     }
 
     fn can_change_skill(&self, s: Skill, delta: i8) -> bool {
         let next = self.character.skill(s) as i8 + delta;
         let mut trial = self.character.clone();
         (MIN_RATING as i8..=CREATION_MAX_RATING as i8).contains(&next)
-            && trial.set_skill(s, next as u8, CREATION_POINTS)
+            && trial.set_skill(s, next as u8, self.budget)
     }
 
     fn activate(&mut self, hit: Hit) {
@@ -483,13 +514,13 @@ impl CreationUi {
             Hit::Attribute(a, d) => {
                 if self.can_change_attribute(a, d) {
                     let next = (self.character.attribute(a) as i8 + d) as u8;
-                    self.character.set_attribute(a, next, CREATION_POINTS);
+                    self.character.set_attribute(a, next, self.budget);
                 }
             }
             Hit::Skill(s, d) => {
                 if self.can_change_skill(s, d) {
                     let next = (self.character.skill(s) as i8 + d) as u8;
-                    self.character.set_skill(s, next, CREATION_POINTS);
+                    self.character.set_skill(s, next, self.budget);
                 }
             }
             Hit::SkillName(_) | Hit::Derived(_) => return,
@@ -531,7 +562,7 @@ impl CreationUi {
         if !self.base().is_visible() {
             return;
         }
-        if !self.warned && (self.replaces || self.character.points_spent() < CREATION_POINTS) {
+        if !self.warned && (self.replaces || self.character.points_spent() < self.budget) {
             self.warned = true;
             self.base_mut().queue_redraw();
             return;

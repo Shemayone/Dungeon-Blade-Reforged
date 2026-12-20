@@ -1119,6 +1119,7 @@ impl World {
         }
         tally.risen = self.dead_spread(events);
         tally.risen += self.hands_restock(events);
+        tally.risen += self.fallen_restock(events);
         tally.mounds_robbed = self.rivals_turn(&worked, events);
         tally
     }

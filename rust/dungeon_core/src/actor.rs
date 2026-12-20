@@ -51,11 +51,13 @@ pub enum ActorKind {
     Digger,
     LoreReader,
     ManAtArms,
+    /// A looter of this camp who died under the barrows and got up.
+    RisenLooter,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 23] = [
+    pub const CREATURES: [ActorKind; 24] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -79,6 +81,7 @@ impl ActorKind {
         Self::BloodBound,
         Self::HandOfTheLich,
         Self::LichDragon,
+        Self::RisenLooter,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -107,6 +110,7 @@ impl ActorKind {
             "blood_bound" => Self::BloodBound,
             "hand_of_the_lich" => Self::HandOfTheLich,
             "lich_dragon" => Self::LichDragon,
+            "risen_looter" => Self::RisenLooter,
             _ => return None,
         })
     }

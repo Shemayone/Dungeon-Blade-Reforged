@@ -82,6 +82,9 @@ pub struct Game {
     /// The game is one field alone, of the scripts' choosing, with no
     /// region round it.
     lone: bool,
+    /// The looter being made follows one who died: they wake in the
+    /// same camp, in the world as it stands.
+    heir: bool,
     /// The ring of the region the next field is made in.
     ring: String,
     /// The main menu is up.
@@ -183,6 +186,7 @@ impl INode2D for Game {
             field_start: false,
             practice: false,
             lone: false,
+            heir: false,
             ring: "near".to_string(),
             map: None,
             region_map: None,
@@ -850,7 +854,24 @@ impl INode2D for Game {
                 ActorKind::ManAtArms => "man_at_arms",
                 kind => kind.name(),
             };
-            if !self.art.creature(&mut canvas, look, pose, at, right) {
+            let own = (actor.kind == ActorKind::RisenLooter).then(|| {
+                let slug = self
+                    .world
+                    .fallen_risen(id)
+                    .and_then(|f| f.background)
+                    .map(crate::art::background_slug);
+                self.art.risen_looter(
+                    &mut canvas,
+                    at,
+                    right,
+                    (self.anim_time * 6.0) as u32,
+                    slug.as_deref(),
+                    pose == Pose::Strike,
+                )
+            });
+            if own == Some(true) {
+                // Drawn as the looter they were.
+            } else if !self.art.creature(&mut canvas, look, pose, at, right) {
                 match actor.kind {
                     ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
                     ActorKind::BoneWalker => {
@@ -1070,6 +1091,58 @@ impl Game {
             self.world.trail_turns(),
         );
         GString::from(line.as_str())
+    }
+
+    /// How the fallen looters of this field lie, and what a looter who
+    /// follows them has to spend. With "die" the looter drops dead where
+    /// they stand; "body" sets the looter beside the first of the fallen;
+    /// "rise" gets that one up; "pass" is a restock of the dead alone.
+    /// For the test scripts.
+    #[func]
+    fn legacy_line(&mut self, what: GString) -> GString {
+        match what.to_string().as_str() {
+            "die" => {
+                let cause = "Killed by a falling script";
+                self.world.qa_die(cause);
+                let _ = dungeon_core::save::record_death(self.save_dir(), &self.world);
+                self.show_death(cause);
+            }
+            "body" | "rise" => {
+                if what == "rise" {
+                    self.world.qa_raise_fallen();
+                }
+                let rise = what == "rise";
+                let which = self
+                    .world
+                    .legacy()
+                    .fallen
+                    .iter()
+                    .rev()
+                    .find(|f| {
+                        if rise {
+                            f.rest == dungeon_core::legacy::Rest::Risen
+                        } else {
+                            f.rest == dungeon_core::legacy::Rest::Lying
+                        }
+                    })
+                    .map(|f| f.pos);
+                if let Some(at) = which {
+                    // Beside a body; two steps off something that walks.
+                    let far = if rise { 2 } else { 1 };
+                    let beside = Dir8::ALL
+                        .into_iter()
+                        .map(|d| at.offset(d.delta().0 * far, d.delta().1 * far))
+                        .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+                    if let Some(beside) = beside {
+                        self.world.player_mut().pos = beside;
+                        self.world.refresh_sight();
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.refresh_ui();
+        GString::from(self.world.legacy_line().as_str())
     }
 
     /// Enter on the map of the region, or a second click on a field.
@@ -2715,6 +2788,24 @@ impl Game {
                 if let Some(menu) = &mut self.main_menu {
                     menu.set_visible(false);
                 }
+                self.heir = false;
+                // Where the last looter died, the next one follows them
+                // into the same camp.
+                let dead =
+                    dungeon_core::save::peek(self.save_dir()).is_ok_and(|h| h.dead_of.is_some());
+                if dead {
+                    if let Ok(world) = dungeon_core::save::load(self.save_dir()) {
+                        self.world = world;
+                        self.clear_the_ground();
+                        self.seed = self
+                            .seed
+                            .wrapping_mul(6364136223846793005)
+                            .wrapping_add(1442695040888963407);
+                        self.make_heir();
+                        self.refresh_ui();
+                        return None;
+                    }
+                }
                 self.world = World::new_demo(self.seed);
                 self.clear_the_ground();
                 if let Some(mut creation) = self.creation.clone() {
@@ -2798,6 +2889,11 @@ impl Game {
         // The scripted runs keep the small practice field, where every
         // step is known; a game is played on a field of its own, which
         // takes long enough to make that it is made on another thread.
+        if self.heir {
+            self.heir = false;
+            self.succeed(name, character, background);
+            return;
+        }
         if self.field_start || self.practice {
             let world = World::new_practice(self.seed, name, character, background);
             self.arrive(world, name, background);
@@ -2871,6 +2967,39 @@ impl Game {
             }
         });
         self.arrive(world, &making.name, making.background);
+    }
+
+    /// The next looter takes the place of one who died: same camp, same
+    /// fields, and the body where it fell.
+    fn succeed(&mut self, name: &str, character: Character, background: Option<Background>) {
+        let events = self.world.next_looter(name, character, background);
+        self.clear_the_ground();
+        self.enter_play();
+        self.save_now();
+        let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
+        let silver = background.unwrap_or(Background::Thief).silver();
+        self.log(&format!(
+            "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver, in a bed that was someone else's."
+        ));
+        for event in events {
+            if let Event::Message(text) = event {
+                self.log(&text);
+            }
+        }
+        self.refresh_ui();
+    }
+
+    /// Opens the creation screen for the looter who follows the dead
+    /// one of the world in hand.
+    fn make_heir(&mut self) {
+        self.heir = true;
+        let dead = self.world.player().name.clone();
+        let budget = self.world.heir_points();
+        if let Some(mut creation) = self.creation.clone() {
+            creation.bind_mut().start(self.seed, false);
+            creation.bind_mut().follow(&dead, budget);
+            creation.set_visible(true);
+        }
     }
 
     /// Puts a new looter into their world and hands over the keys.
@@ -3500,7 +3629,7 @@ impl Game {
         carried.sort();
         carried.dedup();
         let text = format!(
-            "\n   {} IS DEAD   \n\n   {cause}, on turn {} of the expedition.   \n\n   Left for whoever comes next:   \n   {}   \n\n   Press Enter to begin again.   \n",
+            "\n   {} IS DEAD   \n\n   {cause}, on turn {} of the expedition.   \n\n   Left for whoever comes next:   \n   {}   \n\n   Press Enter, and the next looter wakes in the same camp.   \n",
             player.name.to_uppercase(),
             self.world.turn(),
             if carried.is_empty() {
@@ -3528,8 +3657,11 @@ impl Game {
             .seed
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
-        self.world = World::new_demo(self.seed);
-        self.clear_the_ground();
+        // The world stays as the dead looter left it: the next one
+        // wakes in its camp.
+        self.close_camp();
+        self.close_map();
+        self.close_region();
         self.playing = false;
         self.sneaking = false;
         self.running = false;
@@ -3541,10 +3673,7 @@ impl Game {
         if let Some(panel) = &mut self.death_panel {
             panel.set_visible(false);
         }
-        if let Some(mut creation) = self.creation.clone() {
-            creation.bind_mut().start(self.seed, false);
-            creation.set_visible(true);
-        }
+        self.make_heir();
         self.refresh_ui();
     }
 

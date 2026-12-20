@@ -46,6 +46,8 @@ pub enum StructureKind {
     Remains,
     /// One who came for the same reason you did.
     DeadLooter,
+    /// Stones heaped over a looter of this camp, one upright at the head.
+    Grave,
     /// One of the camp's people, standing at their place.
     CampFolk(crate::camp::Trader),
     /// A tent, stall or wagon of the camp: its top left corner.
@@ -136,6 +138,7 @@ impl StructureKind {
             Self::Plinth => "plinth",
             Self::Remains => "remains",
             Self::DeadLooter => "dead looter",
+            Self::Grave => "grave",
             Self::CampFolk(trader) => trader.name(),
             Self::Building(building) => building.name(),
             Self::BuildingPart => "wall",
@@ -190,6 +193,7 @@ impl StructureKind {
             Self::Plinth => "A waist-high block made to hold one thing up to be seen.",
             Self::Remains => "Bones and rags, lying where they fell.",
             Self::DeadLooter => "A looter, some seasons dead, still wearing a pack.",
+            Self::Grave => "Stones heaped the length of a body, the flattest set upright at the head. Somebody took the time.",
             Self::CampFolk(trader) => &trader.person().examine,
             Self::Building(_) | Self::BuildingPart => "Canvas, rope and green timber. Nothing in this camp was built to last longer than the barrows do.",
             Self::Prop(_) => "It belongs to the camp.",

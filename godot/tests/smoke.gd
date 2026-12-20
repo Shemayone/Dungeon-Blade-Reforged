@@ -158,6 +158,8 @@ func _ready() -> void:
 		await _run_lore()
 	elif scenario == "snares":
 		await _run_snares()
+	elif scenario == "heir":
+		await _run_heir()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -909,6 +911,73 @@ func _fail(why: String) -> void:
 	failed = true
 	push_error(why + ": " + game.silver_line() + " / " + game.state_line())
 	get_tree().quit(1)
+
+# One looter after another: a thief dies under the first barrow, the
+# next looter wakes in the same camp, finds the body where it fell and
+# heaps stones over it; then dies there too, and the one after meets
+# them walking.
+func _run_heir() -> void:
+	await _key(KEY_ENTER)
+	var first: String = game.state_line().get_slice(" turn ", 0)
+	await _keys(KEY_DOWN, 9)
+	await _keys(KEY_RIGHT, 5)
+	await _keys(KEY_UP, 2)
+	await _key(KEY_L)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the thief is under the first barrow")
+	var fell: String = game.state_line().get_slice(" at ", 1).get_slice(" ", 0)
+	game.legacy_line("die")
+	await _shot("340_dead_under_the_barrow")
+	if game.is_alive():
+		return _fail("the thief is dead")
+	# Enter, and the next looter is made: the gravedigger this time.
+	await _key(KEY_ENTER)
+	await _shot("341_the_next_looter")
+	await _keys(KEY_DOWN, 2)
+	await _key(KEY_ENTER)
+	await _shot("342_wakes_in_the_same_camp")
+	var line: String = game.legacy_line("")
+	print("the next looter: ", line, " / ", game.state_line(), " / ", game.silver_line())
+	if not game.is_alive() or not game.silver_line().contains("camp true"):
+		return _fail("the next looter wakes in the camp")
+	if game.state_line().get_slice(" turn ", 0) == first:
+		return _fail("it is another looter")
+	if not line.begins_with("fallen 1 [") or not line.contains(" Lying at " + fell):
+		return _fail("the first looter lies where they fell: " + line + " / " + fell)
+	# Out to the menu and back: the same looter, the same dead.
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	if game.legacy_line("") != line or not game.is_alive():
+		return _fail("continued as the next looter: " + game.legacy_line(""))
+	# To the body, by torchlight.
+	game.legacy_line("body")
+	await _key(KEY_L)
+	await _key(KEY_KP_5)
+	await _shot("343_the_body_where_it_fell")
+	await _key(KEY_X)
+	await _shot("344_what_can_be_done_for_them")
+	await _key(KEY_ESCAPE)
+	if not game.do_in_reach("Heap stones"):
+		return _fail("the body can be laid out")
+	await _shot("345_laid_under_stones")
+	line = game.legacy_line("")
+	print("laid out: ", line)
+	if not line.contains(" Buried at "):
+		return _fail("the first looter lies under stones: " + line)
+	# This one dies here too, and is left; the third meets them walking.
+	game.legacy_line("die")
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	line = game.legacy_line("")
+	if not line.begins_with("fallen 2 [") or not game.is_alive():
+		return _fail("a third looter, and two dead: " + line)
+	line = game.legacy_line("rise")
+	await _key(KEY_L)
+	await _key(KEY_KP_5)
+	await _shot("346_met_wearing_it")
+	print("risen: ", line)
+	if not line.contains(" Risen at ") or not line.contains(" Buried at "):
+		return _fail("the second looter walks and the first does not: " + line)
 
 # The region: a new looter's first field is a cairn scatter, the old
 # diggers sell the way to a second, the signpost shows the map, and

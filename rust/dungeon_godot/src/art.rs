@@ -131,6 +131,19 @@ impl Art {
         at: Vector2,
         mirrored: bool,
     ) -> bool {
+        self.blit_sheet_tinted(c, path, frame, at, mirrored, Color::WHITE)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn blit_sheet_tinted(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        path: &str,
+        frame: u32,
+        at: Vector2,
+        mirrored: bool,
+        tint: Color,
+    ) -> bool {
         let Some(texture) = self.sheet(path) else {
             return false;
         };
@@ -147,8 +160,45 @@ impl Art {
         } else {
             Self::cell_rect(at)
         };
-        c.draw_texture_rect_region(&texture, dest, src);
+        c.draw_texture_rect_region_ex(&texture, dest, src)
+            .modulate(tint)
+            .done();
         true
+    }
+
+    /// A looter who died and got up: their own figure, with the colour
+    /// gone out of it.
+    pub fn risen_looter(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        at: Vector2,
+        facing_right: bool,
+        frame: u32,
+        look: Option<&str>,
+        striking: bool,
+    ) -> bool {
+        let look = look.unwrap_or("wanderer");
+        let pallid = Color::from_rgba(0.58, 0.76, 0.68, 1.0);
+        if striking {
+            return self.blit_sheet_tinted(
+                c,
+                &format!("player/{look}_act"),
+                0,
+                at,
+                !facing_right,
+                pallid,
+            );
+        }
+        let side = if facing_right { "d" } else { "a" };
+        // The dead move at half the pace of the living.
+        self.blit_sheet_tinted(
+            c,
+            &format!("player/{look}_{side}"),
+            (frame / 2) % 6,
+            at,
+            false,
+            pallid,
+        )
     }
 
     /// A creature from the generated set: two idle frames, one striking,
@@ -357,6 +407,7 @@ impl Art {
                     StructureKind::Plinth => staged("structures/plinth", laden as u32),
                     StructureKind::Remains => staged("structures/remains", !laden as u32),
                     StructureKind::DeadLooter => staged("structures/dead_looter", 0),
+                    StructureKind::Grave => staged("structures/grave", 0),
                     StructureKind::Capstone => {
                         staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
                     }

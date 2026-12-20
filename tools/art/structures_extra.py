@@ -7,6 +7,8 @@ structures/vault_seal.png  (plain, highlighted) pairs: shut with an altar cut on
                            shut with a closed eye, standing open, shut with three
                            rings, shut and plain
 structures/mosaic.png      (plain, highlighted) pairs: its line unfollowed, followed
+structures/grave.png       (plain, highlighted): stones heaped over a looter, one
+                           set upright at the head
 """
 
 from __future__ import annotations
@@ -160,6 +162,33 @@ FLAGSTONE_LIFTED = """
 """
 
 
+GRAVE = """
+................................
+................................
+................................
+................................
+................................
+......kkkkk
+.....k88877k
+.....k87776k
+.....k87776k
+.....k8kkk6k
+.....k87776k
+.....k87766k
+.....k77665k
+.....k76665k...kkk....kkk
+.....k76655k.kk877kkkk776kk
+....kk66555kk8777666k87766kkk
+...k87kkkkkk87776665k7766k876k
+..k8776k877k7766655k87665k7665k
+..k7665k7766kkkkkkk8777666kkkk
+...kkkk76655k8777k77666555k87k
+.....kkkkkkk77666kkkkkkkkk7665k
+...........kkkkkk.........kkkk
+................................
+"""
+
+
 def _grid() -> list[list[str]]:
     return [["."] * 32 for _ in range(32)]
 
@@ -298,5 +327,6 @@ def build() -> dict[str, Image.Image]:
                 ]
             )
         ),
+        "structures/grave.png": strip(states([_tile(GRAVE)])),
         "structures/mosaic.png": strip(states([_tile(_mosaic(False)), _tile(_mosaic(True))])),
     }

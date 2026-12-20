@@ -647,7 +647,9 @@ impl World {
             self.guardian_falls(target, events);
             self.lord_falls(target, events);
             self.hand_falls(target, events);
-            if !self.gang_drops(target, at) {
+            if self.risen_falls(target, at, events) {
+                // The looter it was lies there again.
+            } else if !self.gang_drops(target, at) {
                 self.leave_remains(at, kind);
             }
             self.gang_morale(target, true, events);

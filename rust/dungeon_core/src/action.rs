@@ -658,6 +658,7 @@ impl World {
             (InteractionTarget::Trap(t), Interaction::Reset) => self.reset_trap(t as usize, events),
             (InteractionTarget::Trap(t), Interaction::Salvage) => self.salvage(t as usize, events),
             (InteractionTarget::Structure(s), Interaction::Pull) => self.pull_slab_lever(s, events),
+            (InteractionTarget::Structure(s), Interaction::LayOut) => self.lay_out(s, events),
             (InteractionTarget::Structure(s), Interaction::Unlock) => self.unlock(s, events),
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
