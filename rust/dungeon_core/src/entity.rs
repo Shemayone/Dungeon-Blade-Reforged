@@ -488,6 +488,8 @@ pub enum ItemKind {
     Lockpicks,
     Key,
     AlarmLine,
+    /// A crossbow cut out of a trap, to be set down again.
+    CrossbowWorks,
     Rations,
     Waterskin,
     HealingDraught,
@@ -573,6 +575,7 @@ impl ItemKind {
         ItemKind::Lockpicks,
         ItemKind::Key,
         ItemKind::AlarmLine,
+        ItemKind::CrossbowWorks,
         ItemKind::Rations,
         ItemKind::Waterskin,
         ItemKind::HealingDraught,

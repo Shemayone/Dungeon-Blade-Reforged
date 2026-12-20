@@ -100,6 +100,12 @@ pub enum Interaction {
     TakeMask,
     /// Work a part of a puzzle: a lever, an altar, a painted wall.
     Puzzle(crate::puzzle::PuzzleAct),
+    /// Pull the lever that lifts a fallen slab.
+    Pull,
+    /// Set a made-safe trap again, for whatever walks next.
+    Reset,
+    /// Take a made-safe crossbow out of its niche.
+    Salvage,
 }
 
 impl Interaction {
@@ -138,6 +144,9 @@ impl Interaction {
             Self::BurnMold => "Burn the mold off",
             Self::TakeMask => "Take the mask from",
             Self::Puzzle(act) => act.label(),
+            Self::Pull => "Pull",
+            Self::Reset => "Set it again",
+            Self::Salvage => "Take the crossbow out",
             Self::Question => "Question",
             Self::SpeakName => "Speak the true name of",
         }
@@ -293,6 +302,8 @@ pub struct World {
     pub(crate) puzzles: Vec<crate::puzzle::Puzzle>,
     /// What the looter has read, and what reading did to them.
     pub(crate) lore: crate::testament::Lore,
+    /// Rooms filling with water, and the levers that lift fallen slabs.
+    pub(crate) snares: crate::snare::Snares,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -419,6 +430,7 @@ impl World {
             hands: Vec::new(),
             puzzles: Vec::new(),
             lore: Default::default(),
+            snares: Default::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1161,6 +1173,9 @@ impl World {
             if near && self.can_read_stone(s) {
                 out.push((target, Interaction::Read));
             }
+            if (near || self.player().pos == pos) && self.slab_lever(s).is_some() {
+                out.push((target, Interaction::Pull));
+            }
             // What already stands open is looked into before it is shut.
             if near
                 && st.kind.is_openable()
@@ -1242,6 +1257,12 @@ impl World {
             let target = InteractionTarget::Trap(trap as u32);
             if near && self.traps[trap].is_armed() {
                 out.push((target, Interaction::Disarm));
+            }
+            if near && self.can_reset(trap) {
+                out.push((target, Interaction::Reset));
+            }
+            if near && self.can_salvage(trap) {
+                out.push((target, Interaction::Salvage));
             }
             out.push((target, Interaction::Examine));
         }

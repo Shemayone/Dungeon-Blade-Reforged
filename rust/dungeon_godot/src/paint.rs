@@ -684,6 +684,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Lockpicks
         | K::Key
         | K::AlarmLine
+        | K::CrossbowWorks
         | K::Rations
         | K::Waterskin
         | K::HealingDraught

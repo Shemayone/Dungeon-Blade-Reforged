@@ -352,7 +352,7 @@ impl World {
     }
 
     /// Uses up so many of a kind, from the pack before what is worn.
-    fn spend(&mut self, kind: ItemKind, mut n: u32) {
+    pub(crate) fn spend(&mut self, kind: ItemKind, mut n: u32) {
         let mut have: Vec<ItemId> = self
             .carried_items()
             .into_iter()
@@ -1815,6 +1815,7 @@ impl World {
             }
         }
         rows.extend(self.testament_rows());
+        rows.extend(self.snare_rows());
         if self.carried_count(ItemKind::GhostSalt) > 0 {
             let here = self.player().pos;
             rows.push(MakeRow {

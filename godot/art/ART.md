@@ -87,6 +87,8 @@ the gems jet, garnet, pearl, amethyst, sapphire, ruby.
 For brewing (`data/recipes.ron`): bog_herbs, spider_gland, grave_mold,
 salt, wax, small_pot, bright_oil, weak_venom, strong_venom, sleep_dust.
 
+For the looter's own traps (`data/snares.ron`): crossbow_mechanism (2x2).
+
 Items without a size in brackets are 1x1.
 
 **Makes.** Items with a make (`Item.make`: copper, bronze, silver, gold)

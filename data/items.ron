@@ -45,6 +45,7 @@
     (id: Lockpicks, name: "lockpicks", category: Tool, size: (1, 1), weight: 0, price: 15),
     (id: Key, name: "key", category: Tool, size: (2, 1), weight: 0, price: 1),
     (id: AlarmLine, name: "alarm line", category: Tool, size: (1, 1), weight: 5, price: 8),
+    (id: CrossbowWorks, name: "crossbow mechanism", category: Tool, size: (2, 2), weight: 30, price: 25),
     (id: Rations, name: "rations", category: Tool, size: (1, 1), weight: 5, price: 1),
     (id: Waterskin, name: "waterskin", category: Tool, size: (1, 1), weight: 10, price: 2),
     (id: HealingDraught, name: "healing draught", category: Tool, size: (1, 1), weight: 5, price: 40),

@@ -944,6 +944,7 @@ impl World {
         let (sound, loudness) = kind.step_sound();
         self.make_noise(to, loudness, sound, id, false, events);
         self.trip_line(id, to, events);
+        self.creature_treads(id, to, events);
     }
 
     pub(crate) fn creature_can_enter(&self, pos: GridPos) -> bool {

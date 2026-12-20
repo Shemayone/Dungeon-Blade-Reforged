@@ -1120,6 +1120,27 @@ impl Game {
         got
     }
 
+    /// Snares set, the flood, levers and the crossbows carried. For the
+    /// test scripts.
+    #[func]
+    fn snare_line(&self) -> GString {
+        GString::from(self.world.snare_line().as_str())
+    }
+
+    /// Sets a piece of a scripted run by the looter: "smith" gives them
+    /// Crafting 6, "spears" a made-safe spear trap a step east, "bow" a
+    /// chest a step east with a made-safe crossbow in its lid, "water"
+    /// the looter set down in the nearest room that doors can shut with
+    /// a flooding stone a step east of them, "walker" a bone-walker three steps
+    /// east, "drain" a door of the flooded room opened. For the test
+    /// scripts.
+    #[func]
+    fn lay_snare(&mut self, what: GString) -> bool {
+        let done = self.world.lay_snare(&what.to_string());
+        self.refresh_ui();
+        done
+    }
+
     /// Opens the journal, as U would. For the test scripts.
     #[func]
     fn show_journal(&mut self) -> bool {
@@ -2199,6 +2220,7 @@ impl Game {
                 | Action::UseItem(_)
                 | Action::Judge(_)
                 | Action::ReadTestament(_)
+                | Action::SetSnare(_)
                 | Action::LaySalt)
         ) {
             self.close_camp();

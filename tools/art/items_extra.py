@@ -799,6 +799,41 @@ SLEEP_DUST = """
 .....kkkkk
 """
 
+CROSSBOW_WORKS = """
+................................
+................................
+................................
+.............kkkkkk
+.............kWWLLk
+.............kW44Lk
+...........kkkW4LLkkk
+.........kk44mmmmmm44kk
+........k3422llllll2243k
+.......k322kkkW2LLkkk223k
+......k32kk..kW2wLk..kk23k
+.....k32k....kW2LLk....k23k
+....k32k.....kW2LLk.....k23k
+...k32k......kW2LLk......k23k
+....2OO......kW2LLk......OO2
+....k..O.....kW2wLk.....O..k
+........OOO..kW2LLk..OOO
+...........O.kW2LLk.O
+............OkWWLLkO
+.............kooook
+.............k2222k
+.............kWWLLk
+.............kWWLLkk
+.............kWWLLk2k
+.............kWWLLk22k
+.............kWWwLkkk
+.............kWWLLk
+.............kWWLLk
+.............kkkkkk
+................................
+................................
+................................
+"""
+
 EXTRA = {
     "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
     "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
@@ -807,6 +842,7 @@ EXTRA = {
     "medium_shield": (MEDIUM_SHIELD, ("own", MEDIUM_SHIELD_GROUND), (3, 3)),
     "large_shield": (LARGE_SHIELD, ("own", LARGE_SHIELD_GROUND), (4, 3)),
     "grapnel": (GRAPNEL, ("same",), (1, 2)),
+    "crossbow_mechanism": (CROSSBOW_WORKS, ("same",), (2, 2)),
     "probing_pole": (PROBING_POLE, ("diag", 7, 28), (1, 4)),
     "plank": (PLANK, ("diag", 8, 24), (1, 3)),
     "block_and_tackle": (BLOCK_AND_TACKLE, ("same",), (2, 2)),
