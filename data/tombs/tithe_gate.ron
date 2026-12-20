@@ -8,7 +8,7 @@ Tomb(
     id: "tithe_gate",
     socket: Large,
     profiles: ["maze_field", "deep_field"],
-    rings: ["middle", "far"],
+    rings: ["middle", "far", "beyond", "beyond_dark"],
     tiers: (4, 5),
     under: Maze,
     rows: [

@@ -81,6 +81,18 @@
         "Marrow Common",
         "the Low Kings",
     ],
+    // The fields past the far ring, opened one at a time after the end of
+    // the story, in this order. Past the last, they are numbered.
+    beyond_names: [
+        "the Drowned Downs",
+        "Sorrow's Reach",
+        "the Ninth Hill",
+        "Blackwater Moss",
+        "the Kingless Barrows",
+        "Hollow Tor",
+        "the Ashen Mere",
+        "Gravewater",
+    ],
 
     // Names of the Heskish dead, for tombs, inscriptions, barrow lords and
     // whisperers. A buried name is a given name, sometimes with an

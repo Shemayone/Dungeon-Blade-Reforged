@@ -175,3 +175,28 @@ fn a_field_put_away_is_small_and_quick_to_take_out_again() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The fields the old diggers sell past the far ring after the ending
+/// are made by the same generator, deeper: they must be as sound.
+#[test]
+fn fields_beyond_the_far_ring_are_sound() {
+    let seeds: u64 = if cfg!(debug_assertions) { 2 } else { 10 };
+    for ring in ["beyond", "beyond_dark"] {
+        for profile in ["cairn_scatter", "barrow_field", "maze_field"] {
+            let params = FieldParams {
+                profile: profile.to_string(),
+                ring: ring.to_string(),
+                tombs_taken: Vec::new(),
+                hand: None,
+            };
+            for seed in 3000..3000 + seeds {
+                let world = generate(seed, &params);
+                assert_eq!(
+                    validate(&world, &params),
+                    Vec::<String>::new(),
+                    "a {profile} in the {ring} ring, seed {seed}"
+                );
+            }
+        }
+    }
+}

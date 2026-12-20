@@ -450,6 +450,11 @@ pub struct Ring {
     pub tiers: (u8, u8),
     /// Added to the tier of every surface crypt in this ring.
     pub crypt_tier_bonus: u8,
+    /// Whether a maze here may deal a theme again past its
+    /// `max_per_field` when the themes of its tiers run out, as the
+    /// generator does: the deep rings beyond the far ring.
+    #[serde(default)]
+    pub themes_repeat: bool,
 }
 
 /// The size and counts of one kind of field. All levels of a field share

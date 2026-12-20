@@ -611,7 +611,9 @@ impl CampData {
             return bad("stages must be camp, palisade and town, each dearer than the last".into());
         }
         for (i, row) in self.stock.iter().enumerate() {
-            if !row.trader.haggles() || row.trader == Trader::Fence {
+            // The keepers sell at the list price and do not haggle.
+            let sells = row.trader.haggles() || row.trader == Trader::Keepers;
+            if !sells || row.trader == Trader::Fence {
                 return bad(format!(
                     "stock row {}: {:?} sells nothing",
                     i + 1,
@@ -835,6 +837,10 @@ impl World {
     }
 
     pub fn camp_stage(&self) -> Stage {
+        // After the last of the line, the camp is a town.
+        if self.after_is(crate::after::After::LastOfTheLine) {
+            return Stage::Town;
+        }
         data()
             .camp
             .stages
@@ -1333,9 +1339,17 @@ impl World {
         let list = Self::stock_find(stock).value() as u32 * 10;
         let percent = (100 + self.haggle(stock.trader)) as u32;
         // The marked pay more for the same thing.
+        // After the quiet moor, everything is a little cheaper.
+        let calm = if self.after_is(crate::after::After::QuietMoor) {
+            crate::story::rules().after.quiet_prices
+        } else {
+            100
+        };
         Some(whole(
             list * percent / 100 * (100 + self.mark_surcharge()) / 100
                 * (100 + self.scarcity(row)) as u32
+                / 100
+                * calm
                 / 100,
         ))
     }
@@ -1586,6 +1600,10 @@ impl World {
         };
         for (i, row) in d.stock.iter().enumerate() {
             if row.trader != trader || row.stage > stage {
+                continue;
+            }
+            // The keepers sell only once they stay on after the quiet moor.
+            if trader == Trader::Keepers && !self.after_is(crate::after::After::QuietMoor) {
                 continue;
             }
             let find = Self::stock_find(row);
@@ -1910,18 +1928,14 @@ impl World {
                         note: "Where they went down. Nobody charges for that.".into(),
                     });
                 }
-                if let Some((n, price)) = self.field_word() {
-                    let ring = self.region().map_or("", |r| r.slots[n].ring_name());
+                if let Some((_, price)) = self.field_word() {
+                    let note = self.field_word_note().unwrap_or_default();
                     out.push(Offer {
                         label: "The way to another field".into(),
                         price: Some(price),
                         deal: Deal::FieldWord,
                         live: price <= funds,
-                        note: if price > funds {
-                            afford(price)
-                        } else {
-                            format!("Where the next ground lies, in the {ring}.")
-                        },
+                        note: if price > funds { afford(price) } else { note },
                     });
                 }
             }

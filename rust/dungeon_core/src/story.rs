@@ -145,6 +145,8 @@ pub struct StoryRules {
     pub spread_risen: u32,
     /// Days from the third act until the rite on the princess closes.
     pub doom_days: u32,
+    /// The world after the ending (13f).
+    pub after: crate::after::AfterRules,
 }
 
 /// A journal entry that is not a fragment of the old lore.
@@ -207,6 +209,7 @@ pub struct StoryText {
     pub copy: CopyText,
     pub spread: SpreadText,
     pub ending: crate::ending::EndingText,
+    pub after: crate::after::AfterText,
 }
 
 /// What is said of the spread.
@@ -253,6 +256,7 @@ impl StoryText {
         fix(&mut self.spread.away);
         fix(&mut self.spread.stopped);
         self.ending.fill();
+        self.after.fill();
     }
 }
 

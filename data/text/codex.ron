@@ -403,6 +403,16 @@
                         "After the ending the game goes on: the camp is still there in the morning, and so are the barrows.",
                     ],
                 ),
+                (
+                    heading: "After the end",
+                    list: [
+                        "The quiet moor: half as much wanders under the ground, the camp's prices fall by a tenth, and the keepers stay on, selling seal-stones and ghost salt from their tent.",
+                        "The last of the line: the camp is a town, with the town's goods and services, and twice as many rival gangs dig the fields.",
+                        "Two queens: marks bring no surcharge at the camp, and three of her blood-bound walk each near field. They leave the looter be unless struck.",
+                        "The new serpent: every five days the dead of some part of every field wake, maze district or mound crypt, whether a hand of the lich stands there or not.",
+                        "In every ending but the quiet moor the keepers strike their tent. In every ending the old diggers sell the way to fields past the far ring, one at a time, for 400 silver: tier 3 to 5, or 4 to 5 after the new serpent.",
+                    ],
+                ),
             ],
             see_also: ["lore_threads", "hand_of_the_lich", "lich_dragon"],
         ),

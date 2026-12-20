@@ -978,7 +978,16 @@ fn check_fields(content: &Content, report: &mut Report) {
                 .map(|(_, t)| t)
                 .filter(|t| t.tiers.0 <= ring.tiers.1 && ring.tiers.0 <= t.tiers.1)
                 .collect();
-            let slots: u32 = dealable.iter().map(|t| t.max_per_field as u32).sum();
+            // In a ring whose themes may come round again, each can fill
+            // every district.
+            let reps = |t: &DistrictTheme| -> u32 {
+                if ring.themes_repeat {
+                    (t.max_per_field as u32).max(maze.districts.1 as u32)
+                } else {
+                    t.max_per_field as u32
+                }
+            };
+            let slots: u32 = dealable.iter().map(|t| reps(t)).sum();
             if slots < maze.districts.1 as u32 {
                 report.add(
                     at,
@@ -989,7 +998,7 @@ fn check_fields(content: &Content, report: &mut Report) {
                     let mut lows = Vec::new();
                     let mut highs = Vec::new();
                     for t in &dealable {
-                        for _ in 0..t.max_per_field {
+                        for _ in 0..reps(t) {
                             lows.push(pick(t).0 as u32);
                             highs.push(pick(t).1 as u32);
                         }
