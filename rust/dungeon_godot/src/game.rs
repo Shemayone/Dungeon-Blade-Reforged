@@ -98,6 +98,8 @@ pub struct Game {
     audio: Audio,
     /// Moves are careful steps while this is on.
     sneaking: bool,
+    /// Steps are running steps until this is turned off.
+    running: bool,
     /// Choices offered by the Use key, waiting for a number.
     choices: Vec<(InteractionTarget, Interaction)>,
     /// When more is in reach than one list holds, the Use key asks
@@ -125,7 +127,7 @@ struct Making {
 const KEY_HELP: &str = "\
 MOVING
 Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
-5 or . : wait a turn.   S: sneak, or stop sneaking.   V: pace (careful, usual, hasty).
+5 or . : wait a turn.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
 < or > : take the stair you stand on.   M: the map. Click a place on it to walk there.
 
 FIGHTING
@@ -194,6 +196,7 @@ impl INode2D for Game {
             death_label: None,
             audio: Audio::default(),
             sneaking: false,
+            running: false,
             choices: Vec::new(),
             choice_groups: Vec::new(),
             work_sound_at: -1.0,
@@ -497,6 +500,8 @@ impl INode2D for Game {
                         .container
                         .is_some_and(|c| !self.world.container(c).is_empty())
                         || st.burial.is_some();
+                    // A part of a puzzle shows its state the same way.
+                    let laden = self.world.puzzle_look(*s).unwrap_or(laden);
                     if let StructureKind::Building(building) = st.kind {
                         let shade = if visible {
                             (6.0 - self.world.sight().brightness(pos).min(6) as f32) * 0.09
@@ -1303,6 +1308,41 @@ impl Game {
     #[func]
     fn lord_line(&self) -> GString {
         GString::from(self.world.lord_line().as_str())
+    }
+
+    /// The puzzle vaults in a line. For the test scripts.
+    #[func]
+    fn puzzle_line(&self) -> GString {
+        GString::from(self.world.puzzle_line().as_str())
+    }
+
+    /// Sets the looter down beside a part of the first puzzle of a kind
+    /// ("offering", "dark", "levers"): its "door", "altar", "painting",
+    /// "lever0" or "lever1". For the test scripts. False when the field
+    /// has no such puzzle.
+    #[func]
+    fn go_to_puzzle(&mut self, kind: GString, part: GString) -> bool {
+        let Some(at) = self.world.puzzle_spot(&kind.to_string(), &part.to_string()) else {
+            return false;
+        };
+        self.world.player_mut().pos = at;
+        self.world.refresh_sight();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// Lays the gifts of the nearest offering puzzle on its altar, in
+    /// the painted order or backwards. For the test scripts.
+    #[func]
+    fn lay_gifts(&mut self, right: bool) -> bool {
+        let done = self.world.lay_gifts(right);
+        self.refresh_ui();
+        done
     }
 
     /// Sets the looter down by the testament stone of the nearest lord
@@ -2507,6 +2547,7 @@ impl Game {
         self.playing = true;
         self.target = None;
         self.sneaking = false;
+        self.running = false;
         self.open_storage = None;
         self.messages.clear();
         self.saved_turn = self.world.turn();
@@ -2865,6 +2906,9 @@ impl Game {
         }
         if self.sneaking {
             fight += "   SNEAKING";
+        }
+        if self.running {
+            fight += "   RUNNING";
         }
         if self.world.in_pit() {
             fight += "   IN A PIT (move to climb out)";
@@ -3265,6 +3309,7 @@ impl Game {
         self.clear_the_ground();
         self.playing = false;
         self.sneaking = false;
+        self.running = false;
         self.target = None;
         self.messages.clear();
         if let Some(label) = &mut self.log_label {
@@ -3360,6 +3405,8 @@ impl Game {
                 Action::StepBack(dir)
             } else if self.sneaking {
                 Action::Sneak(dir)
+            } else if self.running {
+                Action::Run(dir)
             } else {
                 Action::Move(dir)
             });
@@ -3393,7 +3440,18 @@ impl Game {
                 }
                 None => self.log("You have nothing to light."),
             },
+            Key::J => {
+                self.running = !self.running;
+                self.sneaking = false;
+                self.log(if self.running {
+                    "You run: half the time a step, a point of stamina each, and heard further off."
+                } else {
+                    "You walk on at your usual pace."
+                });
+                self.refresh_ui();
+            }
             Key::S => {
+                self.running = false;
                 self.sneaking = !self.sneaking;
                 self.log(if self.sneaking {
                     "You go carefully now: slower, and far quieter."

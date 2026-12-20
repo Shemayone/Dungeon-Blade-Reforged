@@ -367,6 +367,18 @@ impl Art {
                         "obstacles/portcullis",
                         if opened { 2 } else { begun as u32 },
                     ),
+                    StructureKind::VaultGate => staged(
+                        "obstacles/portcullis",
+                        if opened { 2 } else { begun as u32 },
+                    ),
+                    // `laden` says which carving the door carries: an
+                    // altar, or else a closed eye.
+                    StructureKind::VaultSeal => staged(
+                        "structures/vault_seal",
+                        if opened { 2 } else { !laden as u32 },
+                    ),
+                    // And for a lever, whether it is down.
+                    StructureKind::Lever => staged("structures/lever", laden as u32),
                     StructureKind::Fresco => staged("structures/fresco", 0),
                     StructureKind::Tablet => staged("structures/inscription", 0),
                     StructureKind::Brazier => {

@@ -478,6 +478,11 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     world.found_lords();
     world.rng = stage_rng(seed, "hands");
     world.found_hands();
+    // The puzzles roll on a stream of their own and hand the old one
+    // back, so that what is made after them is as it was before them.
+    let after = std::mem::replace(&mut world.rng, stage_rng(seed, "puzzles"));
+    world.found_puzzles();
+    world.rng = after;
 
     world.build_camp(trailhead);
     world.player_mut().pos = trailhead;

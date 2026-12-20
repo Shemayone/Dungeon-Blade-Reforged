@@ -42,6 +42,8 @@ pub enum Job {
     LiftSlab,
     /// Sit over a batch of something until it is made.
     Make,
+    /// Heave the grate of a vault up against its counterweights.
+    LiftVault,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -58,7 +60,7 @@ impl Job {
     pub fn label(self) -> &'static str {
         match self {
             Self::PryLid => "Pry the lid off",
-            Self::LiftGate => "Lift",
+            Self::LiftGate | Self::LiftVault => "Lift",
             Self::BreakCapstone | Self::BreakWall => "Break through",
             Self::PryCapstone => "Pry loose",
             Self::ClearRubble => "Clear",
@@ -75,6 +77,7 @@ impl Job {
         match self {
             Self::PryLid => "prying at the lid",
             Self::LiftGate => "heaving at the portcullis",
+            Self::LiftVault => "heaving at the grate",
             Self::BreakCapstone => "breaking the capstone",
             Self::PryCapstone => "working the capstone loose",
             Self::BreakWall => "breaking through the wall",
@@ -108,6 +111,7 @@ impl Job {
             Self::Rest | Self::Make => row(0, Skill::Stamina, Difficulty::Easy, 0),
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
+            Self::LiftVault => row(20, Skill::Might, Difficulty::Severe, 6),
         }
     }
 }
@@ -123,6 +127,8 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::BuriedEntrance => &[Job::DigOut],
         StructureKind::CeilingProp => &[Job::BreakProp],
         StructureKind::Slab => &[Job::LiftSlab],
+        StructureKind::VaultSeal => &[Job::BreakWall],
+        StructureKind::VaultGate => &[Job::LiftVault],
         _ => &[],
     }
 }
@@ -305,7 +311,7 @@ impl World {
         match job {
             Job::PryLid => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
                 .unwrap_or(bare(din::CROWBAR))),
-            Job::LiftGate | Job::LiftSlab => {
+            Job::LiftGate | Job::LiftSlab | Job::LiftVault => {
                 Ok(
                     with(ItemKind::Crowbar, 2, din::GATE, Sound::GateLift).unwrap_or(Kit {
                         sound: Sound::GateLift,
@@ -356,6 +362,10 @@ impl World {
             StructureKind::BrickedWall => "The doorway is bricked shut.",
             StructureKind::Rubble => "Rubble chokes the way.",
             StructureKind::Portcullis => "A portcullis bars the way.",
+            StructureKind::VaultSeal => {
+                "A door of one stone shuts a vault here. It has no latch and no keyhole."
+            }
+            StructureKind::VaultGate => "A grate of black iron shuts a vault here.",
             StructureKind::Shaft if st.rope.is_some() => {
                 return "A rope hangs down the shaft. Climb it to go down.".into()
             }
@@ -739,6 +749,16 @@ impl World {
                 din::GATE,
                 "The slab comes up a hand at a time, and you wedge it in its slot with broken stone. The doorway is open.",
             ),
+            Job::LiftVault => (
+                Sound::GateLift,
+                din::GATE,
+                "The grate comes up against the weight of everything hung on it, a finger at a time, and you jam it there.",
+            ),
+            Job::BreakWall if self.structure(id).kind == StructureKind::VaultSeal => (
+                Sound::WallBreak,
+                din::PICKAXE,
+                "The stone door cracks across and comes down in three pieces. The vault is open, and everything in the barrow has heard it.",
+            ),
             Job::BreakWall => (
                 Sound::WallBreak,
                 din::PICKAXE,
@@ -762,6 +782,7 @@ impl World {
             self.shake_the_roof(at, events);
         }
         self.spring_attached(id, events);
+        self.vault_forced(id);
         if job == Job::PryLid {
             self.unseal(id, events, true);
             if let Some(storage) = self.structure(id).container {

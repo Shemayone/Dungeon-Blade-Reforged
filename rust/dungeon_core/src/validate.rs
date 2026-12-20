@@ -66,7 +66,18 @@ pub const CHECKS: &[Check] = &[
         name: "gates are fair",
         run: gates_are_fair,
     },
+    Check {
+        name: "puzzles can be answered",
+        run: puzzles_can_be_answered,
+    },
 ];
+
+/// Every puzzle vault is shut, and every part of its answer can be
+/// walked to without opening it or any other: the painting, the altar
+/// and each gift, both levers at a runner's distance.
+pub fn puzzles_can_be_answered(world: &World, _: &FieldProfile) -> Vec<String> {
+    world.puzzle_problems()
+}
 
 /// The fewest rooms a maze may have, as a share of what its profile
 /// asks: the packer fills a district to about nine tenths of its count.

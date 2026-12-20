@@ -96,6 +96,8 @@ pub enum Interaction {
     SpeakName,
     /// Lift the mask from the face of the masked dead.
     TakeMask,
+    /// Work a part of a puzzle: a lever, an altar, a painted wall.
+    Puzzle(crate::puzzle::PuzzleAct),
 }
 
 impl Interaction {
@@ -132,6 +134,7 @@ impl Interaction {
             Self::Travel => "Take the trail at",
             Self::BurnMold => "Burn the mold off",
             Self::TakeMask => "Take the mask from",
+            Self::Puzzle(act) => act.label(),
             Self::Question => "Question",
             Self::SpeakName => "Speak the true name of",
         }
@@ -283,6 +286,8 @@ pub struct World {
     pub(crate) background: Option<Background>,
     /// The hand of the lich that commands the dead of this field.
     pub(crate) hands: Vec<crate::hand::Hand>,
+    /// The vaults that open to an answer, and their parts.
+    pub(crate) puzzles: Vec<crate::puzzle::Puzzle>,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -407,6 +412,7 @@ impl World {
             pictures: Vec::new(),
             background: None,
             hands: Vec::new(),
+            puzzles: Vec::new(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1189,6 +1195,13 @@ impl World {
             if near && st.kind == StructureKind::Urn {
                 out.push((target, Interaction::Lift));
                 out.push((target, Interaction::Smash));
+            }
+            if near {
+                out.extend(
+                    self.puzzle_acts(s)
+                        .into_iter()
+                        .map(|act| (target, Interaction::Puzzle(act))),
+                );
             }
             if near && st.kind == StructureKind::Phylactery {
                 out.push((target, Interaction::Smash));
