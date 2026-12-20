@@ -372,6 +372,19 @@ Milestone 11, third part: what the made things do.
 ![A fire pot among the rats](docs/m11-fire.png)
 ![Smoke between the looter and the dead](docs/m11-smoke.png)
 
+Milestone 11, fourth part: puzzle vaults.
+
+- A puzzle vault (`puzzle.rs`, numbers in `data/puzzles.ron`) is a room with one doorway, shut, holding a tomb of noble rank or better with one piece of note and something to mind it. The parts of its answer lie in the nearest rooms of the same district or crypt, never behind a vault door. A field has about five; no district has two of a kind, and a field uses every kind before one comes again.
+- Offering order: a painting shows mourners with three to five gifts, the gifts lie about the district, and an altar stands near the vault. Lore at Standard reads the order; without it the row is plain and its first end is not. Gifts on the altar left to right in the painted order open the door. A wrong row costs 1 dread and 5 alarm, and the third wakes what is in the vault. Take a gift back and the door shuts 20 turns later.
+- Light and dark: a door carved with a closed eye opens after 10 turns with no light within 6 tiles, and shuts when light comes back unless a spike holds it. Lore at Standard reads the lintel; a search beside it notices that it alone has no lamp soot. A pit or a guard waits one step in.
+- Paired levers: two levers 15 to 30 steps apart. One pulled grinds for 0.7 turns a step of that path, and the other must come down before it stops. Run (J: half the time, a point of stamina a step, louder), wedge the first with a spike on a Crafting check at Standard, or leave a hired hand at one.
+- The brute ways: the stone door is a bricked wall at double duration, the grate is lifted with Might at Severe, and the Unseal rite opens either.
+- The validator's eleventh check walks from every vault's threshold without opening any vault and wants every part, every gift and both levers reachable.
+- Saves are version 22.
+
+![A painting of gifts, and one of them on the floor](docs/m11-painting.png)
+![The door with the closed eye](docs/m11-closed-eye.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.
@@ -460,6 +473,7 @@ godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- scrip
 | T | Drink an antidote if poisoned and carrying one; otherwise treat the worst wound |
 | Numpad 5, period | Wait one turn |
 | S | Sneak: moves become careful steps, slower and quieter |
+| J | Run: steps take half the time, cost a point of stamina each and are heard further off |
 | X | Use what is in reach, talk to who is in reach, take the trail at a signpost, take the stair underfoot when nothing else is in reach; with several choices, pick one by number, or leave the list with Esc |
 | < or > | Take the stair or way down that you stand on |
 | F1 or ? | The list of keys |

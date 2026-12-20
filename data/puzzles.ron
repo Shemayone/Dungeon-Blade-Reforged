@@ -1,0 +1,51 @@
+// Puzzle vaults: a sealed tomb of rank, and the parts of its answer
+// scattered through the same district or crypt. See the Rules
+// reference, "Puzzle templates".
+(
+    // How often a place gets one. A district of the maze: this chance
+    // of a vault, and a second chance of another in a big district.
+    district_percent: 30,
+    second_rooms: 30,
+    second_percent: 10,
+    // A crypt under a mound, when it has at least this many rooms.
+    crypt_rooms: 4,
+    crypt_percent: 4,
+
+    // Parts lie in the nearest rooms to the vault, at most this many,
+    // and no further than this many steps from its door.
+    part_rooms: 4,
+    reach: 80,
+
+    // Breaking the stone door: a bricked wall at double duration.
+    seal_turns: 360,
+
+    // Offering order.
+    study_turns: 5,
+    wrong_dread: 1,
+    wrong_alarm: 5,
+    // The wrong set that wakes what lies in the vault.
+    wake_on: 3,
+    // Turns the door stays open once an offering is taken back.
+    shut_after: 20,
+    // What may be painted on the wall and asked for on the altar.
+    // Nothing wider than one cell: the gifts lie in a row.
+    goods: [Goblet, Figurine, Brooch, ArmRing, DrinkingHorn, Ring, Necklace],
+
+    // Light and dark.
+    dark_turns: 10,
+    dark_reach: 6,
+    // A pit one step in, where nothing waits behind the door instead.
+    pit_percent: 40,
+
+    // Paired levers: steps between them, and the grinding lasts this
+    // many tenths of a turn for each step.
+    lever_path: (15, 30),
+    grind_x10: 7,
+    lever_loudness: 4,
+    reset_loudness: 6,
+    wedge_turns: 2,
+
+    // Running: a point of stamina a step, at half the time, and louder.
+    run_stamina: 1,
+    run_loudness: 2,
+)

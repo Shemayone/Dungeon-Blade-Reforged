@@ -68,7 +68,7 @@ func _ready() -> void:
 		await _run_opening()
 		return
 	game.skip_intro()
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand"]:
+	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -108,6 +108,9 @@ func _ready() -> void:
 		return
 	if scenario == "lord":
 		await _run_lord()
+	if scenario == "puzzles":
+		await _run_puzzles()
+		return
 	if scenario == "hand":
 		game.use_far_field()
 		await _run_hand()
@@ -1644,6 +1647,112 @@ func _run_lord() -> void:
 	if not line.ends_with("slabs 1"):
 		return _fail("a slab stands in the doorway")
 	await _shot("202_shut_in")
+	get_tree().quit(0)
+
+
+# The puzzle vaults of a field: gifts on an altar in the painted order,
+# two levers, and the door that opens to the dark.
+func _run_puzzles() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var line: String = game.puzzle_line()
+	print("at the start: ", line)
+	for kind in ["offering", "dark", "levers"]:
+		if line.contains(kind + " 0"):
+			return _fail("the field has a vault of every kind: " + kind)
+	# The painting, and the gifts laid wrong and then right.
+	if not game.go_to_puzzle("offering", "painting"):
+		return _fail("the offering puzzle has a painting that can be stood by")
+	_alone()
+	game.deep_line("mourning_shade", true)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	if not game.do_in_reach("Study the painting"):
+		return _fail("the painting can be studied")
+	await _shot("240_painting")
+	if not game.go_to_puzzle("offering", "altar"):
+		return _fail("the altar can be stood by")
+	if not game.lay_gifts(false):
+		return _fail("the gifts lie about the district")
+	if not game.do_in_reach("Make the offering"):
+		return _fail("an offering can be made")
+	line = game.puzzle_line()
+	print("a wrong row: ", line)
+	if not line.contains("open false") or not line.contains("wrong 1"):
+		return _fail("a wrong row opens nothing and is counted")
+	game.dread_line(0)
+	game.lay_gifts(true)
+	game.do_in_reach("Make the offering")
+	line = game.puzzle_line()
+	print("the right row: ", line)
+	if not line.contains("nearest offering; open true; solved true"):
+		return _fail("the painted order opens the vault")
+	await _shot("241_offering")
+	game.go_to_puzzle("offering", "door")
+	await _key(KEY_KP_5)
+	await _shot("242_vault_open")
+	# Two levers: one alone grinds; the other in time lifts the grate.
+	if not game.go_to_puzzle("levers", "lever0"):
+		return _fail("the lever puzzle has a first lever")
+	_alone()
+	game.deep_line("mourning_shade", true)
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	if not game.do_in_reach("Pull the lever"):
+		return _fail("a lever can be pulled")
+	line = game.puzzle_line()
+	print("one lever: ", line)
+	if not line.contains("nearest levers; open false") or not line.contains("pulled true"):
+		return _fail("one lever alone starts the grinding and opens nothing")
+	await _shot("243_lever")
+	game.go_to_puzzle("levers", "lever1")
+	game.do_in_reach("Pull the lever")
+	line = game.puzzle_line()
+	print("both levers: ", line)
+	if not line.contains("open true; solved true"):
+		return _fail("the second lever in time lifts the grate")
+	game.go_to_puzzle("levers", "door")
+	await _key(KEY_KP_5)
+	await _shot("244_grate_up")
+	# The closed eye: shut under a light, open after ten turns of dark.
+	if not game.go_to_puzzle("dark", "door"):
+		return _fail("the dark puzzle has a door")
+	_alone()
+	game.deep_line("mourning_shade", true)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	if not game.has_light():
+		return _fail("there is a light to stand before the door with")
+	for i in 12:
+		await _key(KEY_KP_5)
+	line = game.puzzle_line()
+	print("with a light: ", line)
+	if not line.contains("nearest dark; open false"):
+		return _fail("the door stays shut while a light burns")
+	game.do_in_reach("Read the lintel")
+	await _shot("245_closed_eye")
+	await _key(KEY_L)
+	if game.has_light():
+		return _fail("the light can be put out")
+	for i in 11:
+		game.dread_line(0)
+		await _key(KEY_KP_5)
+	line = game.puzzle_line()
+	print("in the dark: ", line)
+	if not line.contains("open true; solved true"):
+		return _fail("ten turns of dark open the door")
+	game.dread_line(0)
+	await _key(KEY_L)
+	await _key(KEY_KP_5)
+	line = game.puzzle_line()
+	print("with the light back: ", line)
+	if not line.contains("open false"):
+		return _fail("light shuts the door again")
+	await _shot("246_shut_again")
 	get_tree().quit(0)
 
 

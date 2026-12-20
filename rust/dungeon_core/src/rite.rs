@@ -764,6 +764,8 @@ impl World {
                                     StructureKind::BrickedWall
                                         | StructureKind::Capstone
                                         | StructureKind::Portcullis
+                                        | StructureKind::VaultSeal
+                                        | StructureKind::VaultGate
                                 )))
                 })
                 .min_by_key(|(id, _)| id.0)
@@ -1400,6 +1402,7 @@ impl World {
                         format!("The {name} is simply no longer shut. There was no sound."),
                     );
                 }
+                self.vault_forced(seal);
             }
             (RiteId::BlackFire, Target::Foe(foe)) => {
                 let Some(stats) = self.actor(foe).kind.stats() else {

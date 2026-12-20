@@ -164,6 +164,7 @@ man_at_arms (spear thrust, round shield).
 | stash_chest | closed, open |
 | throne | empty |
 | flagstone | in place (found), lifted (the hollow open) |
+| vault_seal | shut with an altar cut on it, shut with a closed eye, standing open |
 
 `structures/pillar.png` is drawn over a floor tile and is never
 highlighted: plain frames intact, broken.

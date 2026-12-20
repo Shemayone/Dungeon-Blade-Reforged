@@ -261,7 +261,19 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     match st.kind {
         StructureKind::Throne => throne(c, at),
         StructureKind::CeilingProp => ceiling_prop(c, at, st.progress().unwrap_or(0.0)),
-        StructureKind::Slab => slab(c, at, open),
+        StructureKind::Slab | StructureKind::VaultSeal => slab(c, at, open),
+        StructureKind::VaultGate => {
+            let iron = rgb(40, 40, 46);
+            let top = if open { 0.2 } else { 0.95 };
+            for n in 0..5 {
+                c.draw_rect(part(at, s, 0.1 + n as f32 * 0.19, 0.0, 0.08, top), iron);
+            }
+        }
+        StructureKind::Lever => {
+            c.draw_rect(part(at, s, 0.36, 0.14, 0.28, 0.56), rgb(92, 92, 98));
+            c.draw_rect(part(at, s, 0.47, 0.22, 0.06, 0.4), rgb(10, 10, 12));
+            c.draw_rect(part(at, s, 0.5, 0.1, 0.24, 0.06), rgb(150, 110, 60));
+        }
         StructureKind::Phylactery => phylactery(c, at, open),
         StructureKind::Flagstone => flagstone(c, at, open),
         StructureKind::SecretDoor => {

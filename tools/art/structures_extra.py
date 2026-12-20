@@ -3,6 +3,8 @@
 structures/pillar.png      plain frames: intact, broken (a tile, never highlighted)
 structures/throne.png      (plain, highlighted): empty
 structures/flagstone.png   (plain, highlighted) pairs: in place, lifted
+structures/vault_seal.png  (plain, highlighted) pairs: shut with an altar cut on it,
+                           shut with a closed eye, standing open
 """
 
 from __future__ import annotations
@@ -156,6 +158,79 @@ FLAGSTONE_LIFTED = """
 """
 
 
+def _grid() -> list[list[str]]:
+    return [["."] * 32 for _ in range(32)]
+
+
+def _text(grid: list[list[str]]) -> str:
+    return "\n" + "\n".join("".join(row) for row in grid) + "\n"
+
+
+def _box(grid, x0, y0, x1, y1, fill, edge="k"):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            rim = x in (x0, x1) or y in (y0, y1)
+            grid[y][x] = edge if rim else fill
+
+
+def _vault_seal(mark: str) -> str:
+    """A door of one stone that fills the doorway, with something cut on it."""
+    g = _grid()
+    _box(g, 3, 2, 28, 30, "7")
+    # Light from above on the top course and the left edge; shade below.
+    for x in range(4, 28):
+        g[3][x] = "8"
+        g[29][x] = "6"
+    for y in range(3, 30):
+        g[y][4] = "8"
+        g[y][27] = "6"
+    # The seam of the frame it sits in.
+    for y in range(5, 28):
+        g[y][6] = "6"
+        g[y][25] = "6"
+    for x in range(6, 26):
+        g[5][x] = "6"
+        g[27][x] = "6"
+    if mark == "altar":
+        # An altar with three gifts in a row.
+        for x in range(10, 22):
+            g[19][x] = "5"
+            g[20][x] = "5"
+        for x in (11, 12, 19, 20):
+            for y in range(21, 25):
+                g[y][x] = "5"
+        for x in (11, 15, 19):
+            g[16][x] = "5"
+            g[17][x] = "5"
+            g[17][x + 1] = "5"
+            g[18][x] = "5"
+            g[18][x + 1] = "5"
+    else:
+        # A closed eye: a lid curving down, with lashes under it.
+        lid = [(9, 15), (10, 16), (11, 17), (12, 17), (13, 18), (14, 18), (15, 18), (16, 18),
+               (17, 18), (18, 18), (19, 17), (20, 17), (21, 16), (22, 15)]
+        for x, y in lid:
+            g[y][x] = "5"
+            g[y - 1][x] = "8"
+        for x in (11, 14, 17, 20):
+            g[20][x] = "5"
+            g[21][x] = "5"
+    return _text(g)
+
+
+def _vault_open() -> str:
+    """The same door swung in: the stone edge-on at one side of the way through."""
+    g = _grid()
+    _box(g, 3, 2, 8, 30, "6")
+    for y in range(3, 30):
+        g[y][4] = "8"
+        g[y][5] = "7"
+    for y in range(3, 30):
+        for x in range(9, 13):
+            g[y][x] = "0"
+    return _text(g)
+
+
 def _tile(text: str) -> Sprite:
     s = Sprite.parse(text)
     return s.on_canvas(32, 32, 0, 0)
@@ -170,4 +245,7 @@ def build() -> dict[str, Image.Image]:
         "structures/pillar.png": strip(pillar),
         "structures/throne.png": strip(throne),
         "structures/flagstone.png": strip(flag),
+        "structures/vault_seal.png": strip(
+            states([_tile(_vault_seal("altar")), _tile(_vault_seal("eye")), _tile(_vault_open())])
+        ),
     }

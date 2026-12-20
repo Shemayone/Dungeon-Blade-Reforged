@@ -47,6 +47,9 @@ pub enum Action {
     /// A quiet step: two turns, and creatures that could see the looter
     /// must first beat their Stealth.
     Sneak(Dir8),
+    /// A running step: half the time, a point of stamina, and heard
+    /// further off.
+    Run(Dir8),
     /// Five turns going over the eight tiles around with Detection.
     Search,
     /// Three turns keeping still to hear what moves nearby.
@@ -123,6 +126,7 @@ pub mod cost {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Gait {
     Walk,
+    Run,
     /// Backing off with the guard up.
     Back,
     Sneak,
@@ -240,6 +244,7 @@ impl World {
             Action::Move(dir) => self.player_step(dir, Gait::Walk, events),
             Action::StepBack(dir) => self.player_step(dir, Gait::Back, events),
             Action::Sneak(dir) => self.player_step(dir, Gait::Sneak, events),
+            Action::Run(dir) => self.player_step(dir, Gait::Run, events),
             Action::Search => self.player_search(events),
             Action::Listen => self.player_listen(events),
             Action::Guard => {
@@ -293,6 +298,16 @@ impl World {
         if self.in_pit() {
             return self.climb_out(dir, events);
         }
+        // Nobody runs on no wind.
+        let run = crate::puzzle::rules().run_stamina;
+        let gait = if gait == Gait::Run && self.player().stamina < run {
+            events.push(Event::Message(
+                "You have no wind left to run on. You walk.".into(),
+            ));
+            Gait::Walk
+        } else {
+            gait
+        };
         let careful = gait == Gait::Back;
         if let Some(right) = dir.faces_right() {
             self.player_mut().facing_right = right;
@@ -436,6 +451,9 @@ impl World {
                 }
             }
         }
+        if gait == Gait::Run {
+            self.player_mut().stamina -= run;
+        }
         let pace = match gait {
             Gait::Sneak
                 if self.player().character.skill(Skill::Stealth) >= check::SUPPORT_RATING =>
@@ -443,6 +461,7 @@ impl World {
                 cost::SNEAK_SOFT
             }
             Gait::Sneak => cost::SNEAK,
+            Gait::Run => cost::STEP / 2,
             _ => cost::STEP,
         };
         let step =
@@ -450,6 +469,10 @@ impl World {
         // Every step is heard, mail most of all.
         let (sound, loudness) = match gait {
             Gait::Sneak => (Sound::SneakStep, loud::SNEAK),
+            Gait::Run => (
+                Sound::Step,
+                loud::WALK + crate::puzzle::rules().run_loudness,
+            ),
             _ => (Sound::Step, loud::WALK),
         };
         let mut loudness = loudness + self.mail_worn();
@@ -569,9 +592,11 @@ impl World {
             }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
                 if !self.read_testament(s, events) {
-                    events.push(Event::Message(
-                        self.structure(s).kind.description().to_string(),
-                    ));
+                    let mut text = self.structure(s).kind.description().to_string();
+                    if let Some(note) = self.puzzle_note(s) {
+                        text = format!("{text} {note}");
+                    }
+                    events.push(Event::Message(text));
                 }
                 cost::FREE
             }
@@ -689,6 +714,9 @@ impl World {
                 self.player_attack(a, blow, events)
             }
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
+            (InteractionTarget::Structure(s), Interaction::Puzzle(act)) => {
+                self.puzzle_act(s, act, events)
+            }
             (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
             (InteractionTarget::Actor(a), Interaction::Question) => self.question(a, events),
             (InteractionTarget::Actor(a), Interaction::SpeakName) => self.speak_name(a, events),
@@ -1171,6 +1199,7 @@ impl World {
         self.suffer(turns, dawns, events);
         self.sorcery_turn(events);
         self.brew_turn(turns, events);
+        self.puzzle_turn(turns, events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }

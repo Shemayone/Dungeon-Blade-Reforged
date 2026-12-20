@@ -81,6 +81,12 @@ pub enum StructureKind {
     Slab,
     /// The vessel that holds the name of a hand of the lich.
     Phylactery,
+    /// The one stone door of a vault that opens to an answer.
+    VaultSeal,
+    /// The iron grate of a vault worked by levers.
+    VaultGate,
+    /// An iron lever in a slot in the wall.
+    Lever,
 }
 
 /// Small things that dress a chamber.
@@ -148,6 +154,9 @@ impl StructureKind {
             Self::CeilingProp => "ceiling prop",
             Self::Slab => "stone slab",
             Self::Phylactery => "black jar",
+            Self::VaultSeal => "vault door",
+            Self::VaultGate => "vault grate",
+            Self::Lever => "lever",
         }
     }
 
@@ -194,6 +203,9 @@ impl StructureKind {
             Self::Phylactery => "A jar of black stone no bigger than a head, sealed with lead, in a hollow under the floor. It is colder than the stone round it, and something is cut into the seal that your eye will not stay on.",
             Self::Slab => "A slab of dressed stone as thick as your arm is long, dropped from a slot in the lintel. It fills the doorway from side to side.",
             Self::CeilingProp => "A black timber post wedged under a cracked lintel by whoever dug here last. The roof above it is held up by this and by nothing else.",
+            Self::VaultSeal => "A door of one stone, fitted so close that a knife would not go in beside it. There is no ring, no latch and no keyhole.",
+            Self::VaultGate => "A grate of black iron bars as thick as a wrist, let down in grooves cut for it. Chains run up from it into the roof.",
+            Self::Lever => "An iron lever as long as a forearm, standing in a slot in the wall. Something heavy hangs on the far end of it.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -239,7 +251,9 @@ impl StructureKind {
             Self::Sarcophagus => Some((6, 3)),
             Self::Coffin => Some((4, 2)),
             Self::Urn | Self::Niche => Some((2, 2)),
-            Self::Altar | Self::OfferingTable => Some((3, 2)),
+            // An altar takes a row of five gifts.
+            Self::Altar => Some((5, 2)),
+            Self::OfferingTable => Some((3, 2)),
             // A statue wears one thing; a plinth shows one.
             Self::Statue => Some((1, 1)),
             Self::Plinth => Some((2, 2)),
@@ -322,6 +336,8 @@ impl Structure {
             | StructureKind::Rubble
             | StructureKind::SecretDoor
             | StructureKind::Slab
+            | StructureKind::VaultSeal
+            | StructureKind::VaultGate
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             StructureKind::MarkerStones => true,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
@@ -342,6 +358,7 @@ impl Structure {
             && !matches!(
                 self.kind,
                 StructureKind::Portcullis
+                    | StructureKind::VaultGate
                     | StructureKind::Shaft
                     | StructureKind::CampFolk(_)
                     | StructureKind::Prop(_)
@@ -362,6 +379,8 @@ impl Structure {
                 | StructureKind::Portcullis
                 | StructureKind::CeilingProp
                 | StructureKind::Slab
+                | StructureKind::VaultSeal
+                | StructureKind::VaultGate
         )
     }
 
