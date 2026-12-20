@@ -140,7 +140,7 @@ impl World {
         piece: Option<(ItemId, GridPos)>,
         events: &mut Vec<Event>,
     ) -> bool {
-        if self.haunt.is_some() || self.at_camp() {
+        if self.haunt.is_some() || self.at_camp() || self.turn() < self.brew.salted_until {
             return false;
         }
         let here = self.player().pos;
@@ -172,7 +172,7 @@ impl World {
         self.whisperer_goes(events);
     }
 
-    fn whisperer_goes(&mut self, events: &mut Vec<Event>) {
+    pub(crate) fn whisperer_goes(&mut self, events: &mut Vec<Event>) {
         if self.haunt.take().is_some() {
             let line = self.line(&text().whispers.leave);
             events.push(Event::Message(line));

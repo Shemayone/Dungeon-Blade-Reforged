@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 20;
+pub const VERSION: u32 = 21;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -55,6 +55,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_hands,
     before_the_rites,
     before_the_brewing,
+    before_the_pots,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -190,6 +191,12 @@ fn before_the_rites(_: &[u8]) -> Result<Vec<u8>, String> {
 /// oil in a lamp. Its worlds are not brought forward.
 fn before_the_brewing(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before anything could be brewed, and cannot be continued".to_string())
+}
+
+/// Version 20 had no fire, smoke, salt or alarm line on the floor and
+/// no venom on a blade. Its worlds are not brought forward.
+fn before_the_pots(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before a pot could be thrown, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

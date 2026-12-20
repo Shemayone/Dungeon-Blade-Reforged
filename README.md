@@ -352,12 +352,25 @@ Milestone 11, second part: gathering, brewing and crafting.
 - Gathering: bog herbs at the edge of the bog (Lore at Easy, 20 turns, each stretch once), the gland of a dead crypt spider (Poisons at Standard, 10 turns; a slip spoils it), a sample of grave mold (Poisons at Hard, 10 turns; a slip bursts the patch), linen from an opened burial or old remains (5 turns and 1 dread, once each). A coffin pried open or a chest broken leaves a plank. Salt, wax and small pots are the outfitter's.
 - A batch is an evening at camp, or 200 turns away from it with a flame burning beside the work; work for the hands (torches, bandages, a probing pole, an alarm line) wants no flame and 20 to 40 turns. What goes in is used at the start. The check comes at the end: failure wastes it, a pair of sixes makes one more, and a pair of ones does what the recipe says (poison for the maker, a scald, a burn, spores, the thing in the jar let out, or sleep). A batch left can be taken up again on the spot.
 - Brews: healing draughts, antidotes, bright oil, fire pot, smoke pot, ghost salt. Poisons: weak venom, strong venom, sleep dust. Crafted: six torches, four bandages (from burial cloth or a linen tunic), an alarm line, a probing pole.
-- In use so far: a healing draught takes one wound point off (a bleeding wound first) or stops the dying; a flask of spirits takes 2 dread off once a day and dulls Wits checks by 1 for 200 turns; bright oil fills a lamp that then lights 2 tiles further until it burns dry; antidotes as before. Throwing the pots, salt and dust and putting venom on a blade come with the next part.
+- In use so far: a healing draught takes one wound point off (a bleeding wound first) or stops the dying; a flask of spirits takes 2 dread off once a day and dulls Wits checks by 1 for 200 turns; bright oil fills a lamp that then lights 2 tiles further until it burns dry; antidotes as before.
 - The witch sells ghost salt and pays full value for herbs, glands and mold. The outfitter sells smoke pots, bright oil, spirits, salt, wax, small pots and probing poles.
 - Saves are version 20.
 
 ![The making list](docs/m11-making.png)
 ![A batch by torchlight](docs/m11-batch.png)
+
+Milestone 11, third part: what the made things do.
+
+- Thrown from the B list at the nearest thing in plain view within 5 tiles (3 for dust), on a Marksmanship check at Standard. A miss by 2 or less still lands; a pair of ones lands it somewhere else.
+- A fire pot burns three tiles across for 30 turns: a blow of 3 each turn to whatever stands in it (twice that to what burns well, half to spirits), light for 3 tiles, and nothing but the risen dead will walk into it. A smoke pot hangs three tiles across for 20 turns: nothing sees through it, what breathes in it only coughs and does not act, and it costs the looter stamina too.
+- Sleep dust puts the living and vermin within a tile of where it falls to sleep for 30 turns unless they roll 2d6 + might of 12 or more.
+- Ghost salt poured from wall to wall stops spirits for 300 turns; thrown at a spirit it does 4 hits, and thrown at a whisperer it sends it off and keeps it off for 300 turns.
+- Venom on the weapon in hand lasts three wounding blows: weak venom adds 1 hit to each, strong venom 2, on the living and vermin only.
+- An alarm line strung across the floor rings once, loudly, when something crosses it. A probing pole in hand adds 2 to finding traps in a search.
+- Saves are version 21.
+
+![A fire pot among the rats](docs/m11-fire.png)
+![Smoke between the looter and the dead](docs/m11-smoke.png)
 
 Petr's barrow chambers and the looter's own look.
 

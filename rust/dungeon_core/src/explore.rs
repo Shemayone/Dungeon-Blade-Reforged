@@ -143,7 +143,15 @@ impl World {
         if success {
             found += self.find_caches(events);
         }
-        found += self.search_for_traps(total, critical, events);
+        // A pole goes ahead of the hand, into every crack of the floor.
+        let pole = self.holds(ItemKind::ProbingPole);
+        let probed = total
+            + if pole {
+                crate::brew::recipes().pole_bonus
+            } else {
+                0
+            };
+        found += self.search_for_traps(probed, critical, events);
         if found == 0 {
             events.push(Event::Message(
                 "You go over the floor and the walls around you and find nothing.".into(),

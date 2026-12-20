@@ -35,6 +35,27 @@
     // How long a fumbled sleep dust lays its maker out.
     asleep_turns: 30,
 
+    // Thrown things: how far, and what they do where they land. A pot
+    // covers the tile it lands on and the eight around it.
+    throw_reach: 5,
+    dust_reach: 3,
+    fire_turns: 30,
+    fire_damage: 3,
+    fire_light: 3,
+    smoke_turns: 20,
+    dust_turns: 30,
+    // A line of ghost salt, and a handful thrown at a spirit.
+    salt_turns: 300,
+    salt_damage: 4,
+    // A vial on a blade lasts three wounding blows against the living.
+    venom_doses: 3,
+    weak_venom_hits: 1,
+    strong_venom_hits: 2,
+    // An alarm line rings this loud, and a probing pole adds this to
+    // finding traps in a search.
+    line_loudness: 5,
+    pole_bonus: 2,
+
     recipes: [
         (id: HealingDraught, name: "healing draughts", skill: Witchcraft, difficulty: Standard,
          needs: [(BogHerbs, 2)], makes: (HealingDraught, 2), fire: true, turns: 200, fumble: Sick),

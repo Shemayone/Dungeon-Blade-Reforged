@@ -11,16 +11,18 @@ use serde::Deserialize;
 
 use crate::action::{cost, Action};
 use crate::actor::{ActorId, ActorKind};
+use crate::ai::State;
 use crate::check::{self, Difficulty, Modifier};
+use crate::combat::Family;
 use crate::entity::{ItemId, ItemKind, ItemLocation, OpenState, StructureId, StructureKind};
-use crate::geom::GridPos;
+use crate::geom::{Dir8, GridPos};
 use crate::loot::Find;
 use crate::noise::Sound;
 use crate::rules::Skill;
 use crate::task::{Job, Task};
 use crate::tile::Tile;
 use crate::world::{Event, World};
-use crate::wound::{Location, Severity};
+use crate::wound::{Hurt, Location, Severity};
 
 /// A recipe, by its row in `data/recipes.ron`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -128,6 +130,22 @@ pub struct BrewData {
     pub bright_radius: i32,
     pub scald: i32,
     pub asleep_turns: u32,
+    /// How far a pot or a handful of salt is thrown, and dust.
+    pub throw_reach: u32,
+    pub dust_reach: u32,
+    pub fire_turns: u64,
+    pub fire_damage: i32,
+    pub fire_light: i32,
+    pub smoke_turns: u64,
+    pub dust_turns: u64,
+    pub salt_turns: u64,
+    pub salt_damage: i32,
+    /// Wounding blows a vial of venom lasts for, and the hits it adds.
+    pub venom_doses: u8,
+    pub weak_venom_hits: u32,
+    pub strong_venom_hits: u32,
+    pub line_loudness: i32,
+    pub pole_bonus: i32,
     pub recipes: Vec<RecipeDef>,
 }
 
@@ -236,6 +254,42 @@ pub struct Brewing {
     pub tipsy_until: u64,
     /// The day a flask of spirits last did any good.
     pub drank_day: Option<u64>,
+    /// Where a fire pot burns: the middle of three tiles by three.
+    pub fires: Vec<Patch>,
+    /// Where a smoke pot hangs, the same size.
+    pub smokes: Vec<Patch>,
+    /// Lines of ghost salt on the floor.
+    pub salt: Vec<Patch>,
+    /// Alarm lines set across the floor.
+    pub lines: Vec<GridPos>,
+    /// What is on the blade.
+    pub venom: Option<Venom>,
+    /// No whisperer comes near before this turn.
+    pub salted_until: u64,
+}
+
+/// Something laid or burning on the floor until a turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Patch {
+    pub pos: GridPos,
+    pub until: u64,
+}
+
+impl Patch {
+    /// Whether a cell is one of the nine it covers.
+    fn covers(&self, pos: GridPos) -> bool {
+        self.pos.level == pos.level
+            && (self.pos.x - pos.x).abs() <= 1
+            && (self.pos.y - pos.y).abs() <= 1
+    }
+}
+
+/// Venom on a weapon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Venom {
+    pub item: ItemId,
+    pub strong: bool,
+    pub doses: u8,
 }
 
 /// A line of the making screen.
@@ -864,6 +918,101 @@ impl World {
                     lamp.is_some(),
                 )
             }
+            kind @ (ItemKind::FirePot | ItemKind::SmokePot | ItemKind::SleepDust) => {
+                let dust = kind == ItemKind::SleepDust;
+                let reach = if dust { d.dust_reach } else { d.throw_reach };
+                let target = self.throw_target(reach, dust);
+                let does = match kind {
+                    ItemKind::FirePot => format!(
+                        "Burns where it lands and the tiles around for {} turns, {} a turn.",
+                        d.fire_turns, d.fire_damage
+                    ),
+                    ItemKind::SmokePot => format!(
+                        "Smoke where it lands and around for {} turns: nothing sees through it, and the living choke in it.",
+                        d.smoke_turns
+                    ),
+                    _ => format!(
+                        "The living where it lands and around sleep {} turns unless they throw it off.",
+                        d.dust_turns
+                    ),
+                };
+                match target {
+                    Some(t) => (
+                        format!("Throw the {} at the {}", kind.name(), self.actor_name(t)),
+                        format!("Marksmanship at Standard. {does}"),
+                        true,
+                    ),
+                    None => (
+                        format!("Throw the {}", kind.name()),
+                        format!(
+                            "There is nothing {}within {reach} tiles to throw it at.",
+                            if dust { "living " } else { "" }
+                        ),
+                        false,
+                    ),
+                }
+            }
+            ItemKind::GhostSalt => match (self.spirit_in_reach(), self.whisperer().is_some()) {
+                (Some(t), _) => (
+                    format!("Throw ghost salt at the {}", self.actor_name(t)),
+                    format!(
+                        "Marksmanship at Standard. {} damage that a spirit feels in full.",
+                        d.salt_damage
+                    ),
+                    true,
+                ),
+                (None, true) => (
+                    "Throw ghost salt at what follows you".to_string(),
+                    format!(
+                        "It goes, and nothing like it comes near for {} turns.",
+                        d.salt_turns
+                    ),
+                    true,
+                ),
+                (None, false) => (
+                    "Throw ghost salt".to_string(),
+                    format!("There is no spirit within {} tiles.", d.throw_reach),
+                    false,
+                ),
+            },
+            kind @ (ItemKind::WeakVenom | ItemKind::StrongVenom) => {
+                let blade = self.wielded().0;
+                match blade {
+                    Some(blade) => (
+                        format!(
+                            "Put the {} on your {}",
+                            kind.name(),
+                            self.item(blade).kind.name()
+                        ),
+                        format!(
+                            "The next {} blows that wound something living do more. It is nothing to the dead.",
+                            d.venom_doses
+                        ),
+                        true,
+                    ),
+                    None => (
+                        format!("Put the {} on a weapon", kind.name()),
+                        "You have no weapon in hand to put it on.".to_string(),
+                        false,
+                    ),
+                }
+            }
+            ItemKind::AlarmLine => {
+                let here = self.player().pos;
+                let free = !self.brew.lines.contains(&here);
+                (
+                    "Set an alarm line across the floor here".to_string(),
+                    if free {
+                        format!(
+                            "What walks over it rings it at loudness {}, and you are told.",
+                            d.line_loudness
+                        )
+                    } else {
+                        "There is one set here already.".to_string()
+                    },
+                    free,
+                )
+            }
             _ => return None,
         })
     }
@@ -1009,13 +1158,601 @@ impl World {
                 self.refresh_sight();
                 return cost::REFILL;
             }
+            ItemKind::FirePot | ItemKind::SmokePot | ItemKind::SleepDust => {
+                return self.throw_pot(id, events);
+            }
+            ItemKind::GhostSalt => return self.throw_salt(id, events),
+            kind @ (ItemKind::WeakVenom | ItemKind::StrongVenom) => {
+                let Some(blade) = self.wielded().0 else {
+                    return cost::FREE;
+                };
+                self.use_up(id);
+                self.brew.venom = Some(Venom {
+                    item: blade,
+                    strong: kind == ItemKind::StrongVenom,
+                    doses: d.venom_doses,
+                });
+                say(
+                    events,
+                    format!(
+                        "You draw the {} down the {} and let it dry to a dull shine.",
+                        kind.name(),
+                        self.item(blade).kind.name()
+                    ),
+                );
+            }
+            ItemKind::AlarmLine => {
+                let here = self.player().pos;
+                self.use_up(id);
+                self.brew.lines.push(here);
+                say(
+                    events,
+                    "You string the line ankle high across the floor and hang its clapper where a touch will set it going.",
+                );
+                return cost::REFILL;
+            }
             _ => return cost::FREE,
         }
         spent
     }
 
+    // ---- thrown and set ----------------------------------------------------
+
+    pub fn fires(&self) -> &[Patch] {
+        &self.brew.fires
+    }
+
+    pub fn smokes(&self) -> &[Patch] {
+        &self.brew.smokes
+    }
+
+    pub fn salt_lines(&self) -> &[Patch] {
+        &self.brew.salt
+    }
+
+    pub fn alarm_lines(&self) -> &[GridPos] {
+        &self.brew.lines
+    }
+
+    pub fn venom(&self) -> Option<Venom> {
+        self.brew.venom
+    }
+
+    /// Whether a fire pot burns on a cell.
+    pub fn burning(&self, pos: GridPos) -> bool {
+        self.brew.fires.iter().any(|f| f.covers(pos))
+    }
+
+    /// Whether a smoke pot's cloud hangs over a cell.
+    pub fn smoky(&self, pos: GridPos) -> bool {
+        !self.brew.smokes.is_empty() && self.brew.smokes.iter().any(|f| f.covers(pos))
+    }
+
+    /// Whether a cell is wall or rock, where neither fire nor smoke is
+    /// drawn.
+    pub fn blocks_way(&self, pos: GridPos) -> bool {
+        !self.levels[pos.level].tile(pos.x, pos.y).is_walkable()
+    }
+
+    /// Whether a line of ghost salt lies on a cell.
+    pub fn salted(&self, pos: GridPos) -> bool {
+        self.brew.salt.iter().any(|s| s.pos == pos)
+    }
+
+    /// The nearest thing worth throwing at within so many tiles, in
+    /// plain view: what hunts the looter first.
+    fn throw_target(&self, reach: u32, living: bool) -> Option<ActorId> {
+        let here = self.player().pos;
+        self.actors()
+            .filter(|(id, a)| {
+                *id != ActorId::PLAYER
+                    && a.alive
+                    && !a.freed
+                    && self.hand_of(*id).is_none()
+                    && self
+                        .gang_of(*id)
+                        .is_none_or(|g| self.gangs[g].standing == crate::faction::Standing::Foes)
+                    && a.pos.level == here.level
+                    && a.pos.distance(here) <= reach
+                    && self.is_visible(a.pos)
+                    && (a.revealed || a.mind.state != State::Dormant)
+                    && self.in_plain_view(here, a.pos)
+                    && a.kind.stats().is_some_and(|s| {
+                        !living || matches!(s.family, Family::Living | Family::Vermin)
+                    })
+            })
+            .min_by_key(|(id, a)| (a.mind.state != State::Hunting, a.pos.distance(here), id.0))
+            .map(|(id, _)| id)
+    }
+
+    fn spirit_in_reach(&self) -> Option<ActorId> {
+        let here = self.player().pos;
+        let reach = recipes().throw_reach;
+        self.actors()
+            .filter(|(id, a)| {
+                *id != ActorId::PLAYER
+                    && a.alive
+                    && a.pos.level == here.level
+                    && a.pos.distance(here) <= reach
+                    && self.is_visible(a.pos)
+                    && a.kind
+                        .stats()
+                        .is_some_and(|s| s.family == Family::Spirit || s.traits.spirit)
+            })
+            .min_by_key(|(id, a)| (a.pos.distance(here), id.0))
+            .map(|(id, _)| id)
+    }
+
+    /// The throw itself: Marksmanship at Standard. A miss by 1 or 2 still
+    /// lands where it was meant to.
+    fn throw_roll(&mut self, events: &mut Vec<Event>) -> (bool, bool) {
+        let character = self.player().character.clone();
+        let mut modifiers: Vec<Modifier> = self.sight_modifier().into_iter().collect();
+        let hurt = self.player().health.penalty();
+        if hurt > 0 {
+            modifiers.push(Modifier::new(self.player().health.penalty_label(), -hurt));
+        }
+        let result = check::check(
+            &mut self.play_rng,
+            &character,
+            Skill::Marksmanship,
+            Difficulty::Standard,
+            modifiers,
+        );
+        let near = !result.fumble && result.total + 2 >= result.target;
+        let hit = result.success;
+        events.push(Event::Check(result));
+        (hit, hit || near)
+    }
+
+    /// Throws a pot or a pinch of dust at the nearest thing in reach.
+    fn throw_pot(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let d = recipes();
+        let kind = self.item(id).kind;
+        let dust = kind == ItemKind::SleepDust;
+        let reach = if dust { d.dust_reach } else { d.throw_reach };
+        let Some(target) = self.throw_target(reach, dust) else {
+            say(
+                events,
+                format!("There is nothing within {reach} tiles to throw it at."),
+            );
+            return cost::FREE;
+        };
+        let aim = self.actor(target).pos;
+        let name = self.actor_name(target);
+        self.use_up(id);
+        let (_, lands) = self.throw_roll(events);
+        let at = if lands {
+            aim
+        } else {
+            let round: Vec<GridPos> = Dir8::ALL
+                .into_iter()
+                .map(|dir| aim.offset(dir.delta().0, dir.delta().1))
+                .filter(|p| self.is_passable(*p))
+                .collect();
+            if round.is_empty() {
+                aim
+            } else {
+                round[self.play_rng.range(0, round.len() as i32 - 1) as usize]
+            }
+        };
+        let wide = if lands {
+            format!("at the {name}'s feet")
+        } else {
+            format!("wide of the {name}")
+        };
+        self.make_noise(
+            at,
+            crate::noise::loud::FIGHT,
+            Sound::PotBreak,
+            ActorId::PLAYER,
+            true,
+            events,
+        );
+        let now = self.turn();
+        match kind {
+            ItemKind::FirePot => {
+                self.brew.fires.push(Patch {
+                    pos: at,
+                    until: now + d.fire_turns,
+                });
+                let patch = Patch { pos: at, until: 0 };
+                let had = self.molds.len();
+                self.molds.retain(|m| !patch.covers(*m));
+                say(
+                    events,
+                    format!(
+                        "The pot bursts {wide} and the oil goes up in a sheet of fire three tiles across.{}",
+                        if self.molds.len() < had {
+                            " The mold there blackens and is gone."
+                        } else {
+                            ""
+                        }
+                    ),
+                );
+            }
+            ItemKind::SmokePot => {
+                self.brew.smokes.push(Patch {
+                    pos: at,
+                    until: now + d.smoke_turns,
+                });
+                say(
+                    events,
+                    format!(
+                        "The pot bursts {wide} and a grey-green smoke rolls out of it, thick as wool."
+                    ),
+                );
+            }
+            _ => {
+                say(
+                    events,
+                    format!("The dust opens {wide} in a pale cloud and hangs a moment."),
+                );
+                self.dust_falls(at, events);
+            }
+        }
+        self.refresh_sight();
+        cost::STEP
+    }
+
+    /// Sleep dust over a tile and the eight around it.
+    fn dust_falls(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        let d = recipes();
+        let patch = Patch { pos: at, until: 0 };
+        let under: Vec<ActorId> = self
+            .actors()
+            .filter(|(id, a)| *id != ActorId::PLAYER && a.alive && patch.covers(a.pos))
+            .map(|(id, _)| id)
+            .collect();
+        for id in under {
+            let Some(stats) = self.actor(id).kind.stats() else {
+                continue;
+            };
+            let name = self.actor_name(id);
+            if !matches!(stats.family, Family::Living | Family::Vermin) {
+                say(
+                    events,
+                    format!("The {name} has no breath to draw it in with."),
+                );
+                continue;
+            }
+            let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6) + stats.might;
+            if roll >= Difficulty::Hard.target() {
+                say(events, format!("The {name} shakes its head clear of it."));
+                if self.actor(id).mind.state.is_unaware() {
+                    self.start_hunting(id, false, events);
+                }
+                continue;
+            }
+            let until = self.time + d.dust_turns * crate::schedule::TURN;
+            let actor = &mut self.actors[id.0 as usize];
+            actor.mind.state = State::Dormant;
+            actor.mind.last_known = None;
+            actor.grabbing = false;
+            actor.next_time = actor.next_time.max(until);
+            say(
+                events,
+                format!(
+                    "The {name} breathes it in, sways, and goes down asleep: {} turns, unless it is hurt.",
+                    d.dust_turns
+                ),
+            );
+        }
+        if patch.covers(self.player().pos) {
+            let character = self.player().character.clone();
+            let result = check::check(
+                &mut self.play_rng,
+                &character,
+                Skill::Brawn,
+                Difficulty::Hard,
+                Vec::new(),
+            );
+            let held = result.success;
+            events.push(Event::Check(result));
+            if held {
+                say(
+                    events,
+                    "Some of it comes your way. You hold your breath until it settles.",
+                );
+            } else {
+                self.player_mut().health.paralysed = d.asleep_turns;
+                say(
+                    events,
+                    format!(
+                        "Some of it comes your way, and that is enough. You sleep where you fall: {}.",
+                        turns_text(d.asleep_turns)
+                    ),
+                );
+            }
+        }
+    }
+
+    /// A handful of ghost salt at a spirit, or at what follows unseen.
+    fn throw_salt(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
+        let d = recipes();
+        if let Some(target) = self.spirit_in_reach() {
+            let name = self.actor_name(target);
+            self.use_up(id);
+            let (hit, _) = self.throw_roll(events);
+            if !hit {
+                say(
+                    events,
+                    format!("The salt scatters across the floor short of the {name}."),
+                );
+                return cost::STEP;
+            }
+            let stats = self.actor(target).kind.stats().expect("spirits have stats");
+            let mut line = format!(
+                "The salt goes through the {name} like shot through smoke: {}. ",
+                d.salt_damage
+            );
+            let hits = match crate::wound::classify(d.salt_damage, stats.threshold) {
+                Hurt::None => {
+                    line += "It does not seem to feel it.";
+                    0
+                }
+                Hurt::Graze(_) | Hurt::Light => {
+                    line += &format!("The {name} tears and thins.");
+                    1
+                }
+                Hurt::Serious => {
+                    line += &format!("The {name} comes half apart.");
+                    2
+                }
+                Hurt::Mortal => {
+                    line += "It is enough.";
+                    stats.hits
+                }
+            };
+            say(events, line);
+            self.hurt_creature(target, hits, events);
+            return cost::STEP;
+        }
+        if self.whisperer().is_some() {
+            self.use_up(id);
+            say(
+                events,
+                "You throw the salt over your shoulder at the place where the dark is thickest.",
+            );
+            self.whisperer_goes(events);
+            self.brew.salted_until = self.turn() + d.salt_turns;
+            return cost::STEP;
+        }
+        say(
+            events,
+            format!("There is no spirit within {} tiles.", d.throw_reach),
+        );
+        cost::FREE
+    }
+
+    /// Lays a line of ghost salt on the tile underfoot.
+    pub(crate) fn lay_salt(&mut self, events: &mut Vec<Event>) -> u32 {
+        let d = recipes();
+        let Some((salt, _)) = self.best_tool(ItemKind::GhostSalt) else {
+            say(events, "You have no ghost salt.");
+            return cost::FREE;
+        };
+        let here = self.player().pos;
+        if self.salted(here) {
+            say(events, "There is a line of it here already.");
+            return cost::FREE;
+        }
+        self.use_up(salt);
+        self.brew.salt.push(Patch {
+            pos: here,
+            until: self.turn() + d.salt_turns,
+        });
+        say(
+            events,
+            format!(
+                "You pour a line of the grey salt across the floor from wall to wall. No spirit will cross it for {} turns.",
+                d.salt_turns
+            ),
+        );
+        cost::REFILL
+    }
+
+    /// Whether a creature will not step onto a cell for the salt or the
+    /// fire on it: salt stops a spirit, and only the mindless dead and
+    /// spirits walk into fire.
+    pub(crate) fn barred(&self, id: ActorId, to: GridPos) -> bool {
+        let Some(stats) = self.actor(id).kind.stats() else {
+            return false;
+        };
+        let spirit = stats.family == Family::Spirit || stats.traits.spirit;
+        if spirit {
+            return self.salted(to);
+        }
+        stats.family != Family::Risen && self.burning(to) && !self.burning(self.actor(id).pos)
+    }
+
+    /// Whether the smoke has a creature coughing where it stands.
+    pub(crate) fn choking(&self, id: ActorId) -> bool {
+        let actor = self.actor(id);
+        self.smoky(actor.pos)
+            && actor
+                .kind
+                .stats()
+                .is_some_and(|s| matches!(s.family, Family::Living | Family::Vermin))
+    }
+
+    /// Something has walked onto a cell: an alarm line there rings.
+    pub(crate) fn trip_line(&mut self, id: ActorId, to: GridPos, events: &mut Vec<Event>) {
+        let Some(n) = self.brew.lines.iter().position(|l| *l == to) else {
+            return;
+        };
+        self.brew.lines.remove(n);
+        self.spawn_item(ItemKind::AlarmLine, ItemLocation::Ground(to));
+        self.make_noise(
+            to,
+            recipes().line_loudness,
+            Sound::TrapSpring,
+            id,
+            false,
+            events,
+        );
+        say(
+            events,
+            "Your alarm line rings: something has walked through it.",
+        );
+    }
+
+    /// Venom on the blade that has just wounded something: the hits it
+    /// adds, if what was wounded is alive to feel it.
+    pub(crate) fn venom_bites(
+        &mut self,
+        target: ActorId,
+        with: Option<ItemId>,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        let d = recipes();
+        let Some(venom) = self.brew.venom else {
+            return 0;
+        };
+        if Some(venom.item) != with {
+            return 0;
+        }
+        let living = self
+            .actor(target)
+            .kind
+            .stats()
+            .is_some_and(|s| matches!(s.family, Family::Living | Family::Vermin));
+        if !living {
+            return 0;
+        }
+        let left = venom.doses.saturating_sub(1);
+        self.brew.venom = (left > 0).then_some(Venom {
+            doses: left,
+            ..venom
+        });
+        let name = self.actor_name(target);
+        say(
+            events,
+            format!(
+                "The venom on the blade is in the {name} now{}.",
+                if left == 0 {
+                    ", and that was the last of it"
+                } else {
+                    ""
+                }
+            ),
+        );
+        if venom.strong {
+            d.strong_venom_hits
+        } else {
+            d.weak_venom_hits
+        }
+    }
+
+    /// Fire and smoke over the turns that have just gone by.
+    fn burn_and_choke(&mut self, turns: u32, events: &mut Vec<Event>) {
+        let d = recipes();
+        let now = self.turn();
+        let here = self.player().pos;
+        let fires = self.brew.fires.clone();
+        for fire in &fires {
+            // The turns of this stretch that the fire was still alight.
+            let gone = now.saturating_sub(fire.until);
+            let ticks = (turns as u64).saturating_sub(gone).min(d.fire_turns) as u32;
+            if ticks == 0 {
+                continue;
+            }
+            let inside: Vec<ActorId> = self
+                .actors()
+                .filter(|(id, a)| *id != ActorId::PLAYER && a.alive && fire.covers(a.pos))
+                .map(|(id, _)| id)
+                .collect();
+            for id in inside {
+                let Some(stats) = self.actor(id).kind.stats() else {
+                    continue;
+                };
+                let name = self.actor_name(id);
+                let spirit = stats.family == Family::Spirit || stats.traits.spirit;
+                let each = if spirit {
+                    d.fire_damage / 2
+                } else if stats.traits.burns {
+                    d.fire_damage * 2
+                } else {
+                    d.fire_damage
+                };
+                let hits = match crate::wound::classify(each, stats.threshold) {
+                    Hurt::None => 0,
+                    Hurt::Graze(_) | Hurt::Light => 1,
+                    Hurt::Serious => 2,
+                    Hurt::Mortal => stats.hits,
+                } * ticks;
+                if hits == 0 {
+                    continue;
+                }
+                if self.is_visible(self.actor(id).pos) {
+                    say(events, format!("The {name} burns."));
+                }
+                self.hurt_creature(id, hits, events);
+            }
+            if fire.covers(here) && self.player().alive {
+                for _ in 0..ticks.min(3) {
+                    if !self.player().alive || self.player().health.is_down() {
+                        break;
+                    }
+                    say(events, "You are standing in the fire.");
+                    self.last_harm = "A fire pot's fire".into();
+                    let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
+                    self.hurt_player_with(
+                        d.fire_damage,
+                        location,
+                        ActorKind::Looter,
+                        false,
+                        events,
+                    );
+                }
+            }
+        }
+        if self
+            .brew
+            .smokes
+            .iter()
+            .any(|s| s.covers(here) && s.until > now)
+        {
+            let p = self.player_mut();
+            if p.stamina > 0 {
+                p.stamina -= 1;
+                say(events, "The smoke has you coughing (1 stamina).");
+            }
+        }
+        let had = (
+            self.brew.fires.len(),
+            self.brew.smokes.len(),
+            self.brew.salt.len(),
+        );
+        self.brew.fires.retain(|f| f.until > now);
+        self.brew.smokes.retain(|f| f.until > now);
+        self.brew.salt.retain(|f| f.until > now);
+        if self.brew.fires.len() < had.0 {
+            say(events, "The fire burns down to a black stain on the stone.");
+        }
+        if self.brew.smokes.len() < had.1 {
+            say(events, "The smoke thins and is gone.");
+        }
+        if self.brew.salt.len() < had.2 {
+            say(
+                events,
+                "A line of ghost salt has gone dull and is only salt now.",
+            );
+        }
+        if had
+            != (
+                self.brew.fires.len(),
+                self.brew.smokes.len(),
+                self.brew.salt.len(),
+            )
+        {
+            self.refresh_sight();
+        }
+    }
+
     /// What wears off with the turns.
-    pub(crate) fn brew_turn(&mut self, events: &mut Vec<Event>) {
+    pub(crate) fn brew_turn(&mut self, turns: u32, events: &mut Vec<Event>) {
+        self.burn_and_choke(turns, events);
         if self.brew.tipsy_until != 0 && self.brew.tipsy_until <= self.turn() {
             self.brew.tipsy_until = 0;
             self.player_mut().character.set_tipsy(false);
@@ -1066,6 +1803,20 @@ impl World {
                     act: Action::UseItem(id),
                 });
             }
+        }
+        if self.carried_count(ItemKind::GhostSalt) > 0 {
+            let here = self.player().pos;
+            rows.push(MakeRow {
+                label: "Lay a line of ghost salt here".to_string(),
+                price: format!("have {}", self.carried_count(ItemKind::GhostSalt)),
+                note: if self.salted(here) {
+                    "There is a line of it here already.".to_string()
+                } else {
+                    format!("No spirit crosses this tile for {} turns.", d.salt_turns)
+                },
+                live: !self.salted(here),
+                act: Action::LaySalt,
+            });
         }
         let camp = self.at_camp();
         for id in RecipeId::ALL {
@@ -1140,7 +1891,7 @@ impl World {
             .map(|(k, n)| format!("{n} {}", k.name()))
             .collect();
         format!(
-            "carried: {}; batch: {}; tipsy: {}; working: {}",
+            "carried: {}; batch: {}; tipsy: {}; working: {}; fires {} smokes {} salt {} lines {} venom {}",
             if have.is_empty() {
                 "nothing".to_string()
             } else {
@@ -1151,7 +1902,12 @@ impl World {
                     "{name} {done}/{total}"
                 )),
             self.brew.tipsy_until != 0,
-            self.task.is_some()
+            self.task.is_some(),
+            self.brew.fires.len(),
+            self.brew.smokes.len(),
+            self.brew.salt.len(),
+            self.brew.lines.len(),
+            self.brew.venom.map_or(0, |v| v.doses)
         )
     }
 }
@@ -1672,6 +2428,269 @@ mod tests {
         ));
         assert_eq!(w.structure(coffin).state, OpenState::Open);
         assert_eq!(planks(&w), 1);
+    }
+
+    fn foe(w: &mut World, kind: ActorKind, x: i32, y: i32) -> ActorId {
+        let id = w.spawn_actor(kind, at(x, y)).expect("a free tile");
+        let a = &mut w.actors[id.0 as usize];
+        a.mind.state = State::Hunting;
+        a.revealed = true;
+        a.met = true;
+        // It stands where it is put until the test is done with it.
+        a.next_time = u64::MAX / 2;
+        w.refresh_sight();
+        id
+    }
+
+    fn one(w: &mut World, kind: ItemKind) -> ItemId {
+        stock(w, kind, 1);
+        w.best_tool(kind).unwrap().0
+    }
+
+    #[test]
+    fn a_fire_pot_burns_three_tiles_across_for_thirty_turns() {
+        let mut w = world();
+        let walker = foe(&mut w, ActorKind::BoneWalker, 5, 1);
+        w.molds.push(at(6, 2));
+        let pot = one(&mut w, ItemKind::FirePot);
+        dice(&mut w, (5, 5));
+        let said = messages(&w.perform(Action::UseItem(pot)));
+        assert!(said.contains("sheet of fire"), "{said}");
+        assert!(said.contains("mold there blackens"), "{said}");
+        assert_eq!(w.carried_count(ItemKind::FirePot), 0);
+        assert_eq!(w.fires().len(), 1);
+        assert_eq!(w.fires()[0].pos, at(5, 1));
+        assert!(w.burning(at(4, 2)) && w.burning(at(6, 2)) && !w.burning(at(3, 1)));
+        assert!(!w.mold_at(at(6, 2)));
+        // What stands in it burns, turn on turn, until it falls.
+        for _ in 0..12 {
+            w.perform(Action::Wait);
+        }
+        assert!(
+            !w.actor(walker).alive,
+            "{} hits",
+            w.actor(walker).hits_taken
+        );
+        // Vermin will not go into it; the mindless dead will.
+        let rats = foe(&mut w, ActorKind::RatPack, 8, 1);
+        let dead = foe(&mut w, ActorKind::Shambler, 8, 3);
+        assert!(w.barred(rats, at(6, 1)));
+        assert!(!w.barred(dead, at(6, 2)));
+        for _ in 0..25 {
+            w.perform(Action::Wait);
+        }
+        assert!(w.fires().is_empty());
+        assert!(!w.barred(rats, at(6, 1)));
+    }
+
+    #[test]
+    fn a_bad_throw_lands_beside_and_a_near_miss_still_lands() {
+        let mut w = world();
+        foe(&mut w, ActorKind::BoneWalker, 5, 2);
+        let pot = one(&mut w, ItemKind::FirePot);
+        dice(&mut w, (1, 1));
+        let said = messages(&w.perform(Action::UseItem(pot)));
+        assert!(said.contains("wide of"), "{said}");
+        let landed = w.fires()[0].pos;
+        assert_eq!(landed.distance(at(5, 2)), 1);
+
+        // With nothing to throw at there is no throw.
+        let mut far = world();
+        let pot = one(&mut far, ItemKind::FirePot);
+        let said = messages(&far.perform(Action::UseItem(pot)));
+        assert!(said.contains("nothing within"), "{said}");
+        assert_eq!(far.carried_count(ItemKind::FirePot), 1);
+    }
+
+    #[test]
+    fn smoke_stops_sight_and_chokes_the_living() {
+        let mut w = world();
+        let rats = foe(&mut w, ActorKind::RatPack, 5, 1);
+        let dead = foe(&mut w, ActorKind::BoneWalker, 8, 1);
+        assert!(w.creature_sees_player(dead));
+        let pot = one(&mut w, ItemKind::SmokePot);
+        dice(&mut w, (5, 5));
+        let said = messages(&w.perform(Action::UseItem(pot)));
+        assert!(said.contains("smoke rolls out"), "{said}");
+        assert!(w.smoky(at(5, 1)) && w.smoky(at(6, 2)) && !w.smoky(at(7, 1)));
+        // The dead beyond it cannot see through, and the looter cannot
+        // see them.
+        assert!(!w.creature_sees_player(dead));
+        assert!(!w.is_visible(at(8, 1)));
+        // The living in it cough; the dead in it do not.
+        assert!(w.choking(rats));
+        w.actors[dead.0 as usize].pos = at(6, 2);
+        assert!(!w.choking(dead));
+        for _ in 0..21 {
+            w.perform(Action::Wait);
+        }
+        assert!(w.smokes().is_empty());
+        assert!(w.is_visible(at(8, 1)));
+    }
+
+    #[test]
+    fn sleep_dust_takes_the_living_and_is_nothing_to_the_dead() {
+        let mut w = world();
+        foe(&mut w, ActorKind::BoneWalker, 3, 1);
+        let dust = one(&mut w, ItemKind::SleepDust);
+        let said = messages(&w.perform(Action::UseItem(dust)));
+        assert!(said.contains("nothing living within"), "{said}");
+        assert_eq!(w.carried_count(ItemKind::SleepDust), 1);
+
+        let mut slept = 0;
+        for seed in 0..30 {
+            let mut w = world();
+            let rats = foe(&mut w, ActorKind::RatPack, 3, 2);
+            let dust = one(&mut w, ItemKind::SleepDust);
+            w.play_rng = crate::rng::Rng::new(seed);
+            w.perform(Action::UseItem(dust));
+            assert_eq!(w.carried_count(ItemKind::SleepDust), 0);
+            if w.actor(rats).mind.state == State::Dormant {
+                slept += 1;
+            }
+        }
+        assert!(slept > 5 && slept < 30, "{slept} of 30 slept");
+    }
+
+    #[test]
+    fn ghost_salt_stops_a_spirit_at_a_line_and_tears_it_when_thrown() {
+        let mut w = world();
+        let salt = one(&mut w, ItemKind::GhostSalt);
+        assert_eq!(w.item(salt).count, 3, "three measures");
+        let shade = foe(&mut w, ActorKind::Wraith, 5, 1);
+        let dead = foe(&mut w, ActorKind::BoneWalker, 5, 3);
+        let said = messages(&w.perform(Action::LaySalt));
+        assert!(said.contains("line of the grey salt"), "{said}");
+        let here = w.player().pos;
+        assert!(w.salted(here));
+        assert!(w.barred(shade, here));
+        assert!(!w.barred(dead, here));
+        assert_eq!(w.item(salt).count, 2);
+        assert!(messages(&w.perform(Action::LaySalt)).contains("already"));
+
+        // Thrown, it is felt.
+        let before = w.actor(shade).hits_taken;
+        dice(&mut w, (6, 5));
+        let said = messages(&w.perform(Action::UseItem(salt)));
+        assert!(said.contains("like shot through smoke"), "{said}");
+        assert!(w.actor(shade).hits_taken > before || !w.actor(shade).alive);
+        assert_eq!(w.item(salt).count, 1);
+
+        // The line goes dull in its time.
+        w.brew.salt[0].until = w.turn() + 1;
+        w.perform(Action::Wait);
+        w.perform(Action::Wait);
+        assert!(!w.salted(here));
+    }
+
+    #[test]
+    fn ghost_salt_sends_a_whisperer_off_for_three_hundred_turns() {
+        let mut w = world();
+        let salt = one(&mut w, ItemKind::GhostSalt);
+        let mut events = Vec::new();
+        assert!(w.whisperer_comes(None, &mut events));
+        assert!(w.whisperer().is_some());
+        w.perform(Action::UseItem(salt));
+        assert!(w.whisperer().is_none());
+        assert_eq!(w.item(salt).count, 2);
+        assert!(
+            !w.whisperer_comes(None, &mut events),
+            "not while the salt holds"
+        );
+        w.brew.salted_until = w.turn();
+        assert!(w.whisperer_comes(None, &mut events));
+    }
+
+    #[test]
+    fn venom_on_a_blade_bites_the_living_three_times_and_not_the_dead() {
+        let mut w = world();
+        let (blade, _) = w.wielded();
+        let blade = blade.expect("a thief has a blade");
+        let vial = one(&mut w, ItemKind::StrongVenom);
+        let said = messages(&w.perform(Action::UseItem(vial)));
+        assert!(said.contains("dull shine"), "{said}");
+        assert_eq!(
+            w.venom(),
+            Some(Venom {
+                item: blade,
+                strong: true,
+                doses: recipes().venom_doses
+            })
+        );
+        let dead = foe(&mut w, ActorKind::Shambler, 2, 2);
+        let mut events = Vec::new();
+        assert_eq!(w.venom_bites(dead, Some(blade), &mut events), 0);
+        assert_eq!(w.venom().unwrap().doses, 3);
+        let rats = foe(&mut w, ActorKind::RatPack, 2, 1);
+        assert_eq!(w.venom_bites(rats, None, &mut events), 0, "not with a fist");
+        for left in [2, 1, 0] {
+            assert_eq!(
+                w.venom_bites(rats, Some(blade), &mut events),
+                recipes().strong_venom_hits
+            );
+            assert_eq!(w.venom().map_or(0, |v| v.doses), left);
+        }
+        assert_eq!(w.venom_bites(rats, Some(blade), &mut events), 0);
+        assert!(messages(&events).contains("the last of it"));
+    }
+
+    #[test]
+    fn an_alarm_line_rings_once_for_what_walks_through_it() {
+        let mut w = world();
+        let line = one(&mut w, ItemKind::AlarmLine);
+        w.player_mut().pos = at(4, 2);
+        w.perform(Action::UseItem(line));
+        assert_eq!(w.alarm_lines(), &[at(4, 2)]);
+        assert_eq!(w.carried_count(ItemKind::AlarmLine), 0);
+        w.player_mut().pos = at(1, 1);
+        let dead = foe(&mut w, ActorKind::BoneWalker, 5, 2);
+        let mut events = Vec::new();
+        w.actors[dead.0 as usize].pos = at(4, 2);
+        w.trip_line(dead, at(4, 2), &mut events);
+        assert!(messages(&events).contains("alarm line rings"));
+        assert!(w.alarm_lines().is_empty());
+        // It lies where it was set, to be taken up and set again.
+        assert!(
+            w.items
+                .iter()
+                .any(|i| i.kind == ItemKind::AlarmLine
+                    && i.location == ItemLocation::Ground(at(4, 2)))
+        );
+        events.clear();
+        w.trip_line(dead, at(4, 2), &mut events);
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn a_probing_pole_finds_more_traps_in_a_search() {
+        let found = |pole: bool| {
+            let mut n = 0;
+            for seed in 0..60 {
+                let mut w = world();
+                if pole {
+                    for slot in [EquipSlot::MainHand, EquipSlot::OffHand] {
+                        if let Some(held) = w.player().equipment[slot.index()] {
+                            if !w.item(held).lit {
+                                w.destroy_item(held);
+                            }
+                        }
+                    }
+                    let id = one(&mut w, ItemKind::ProbingPole);
+                    let free = [EquipSlot::MainHand, EquipSlot::OffHand]
+                        .into_iter()
+                        .find(|s| w.player().equipment[s.index()].is_none())
+                        .expect("a free hand");
+                    assert!(w.equip(id, free));
+                }
+                let trap = w.add_trap(crate::trap::TrapKind::Pit, at(2, 1), 3);
+                w.play_rng = crate::rng::Rng::new(seed);
+                w.perform(Action::Search);
+                n += w.traps[trap].found as u32;
+            }
+            n
+        };
+        let (with, without) = (found(true), found(false));
+        assert!(with > without, "{with} with a pole, {without} without");
     }
 
     #[test]

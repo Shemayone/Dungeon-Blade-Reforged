@@ -87,6 +87,8 @@ pub enum Action {
     Make(crate::brew::RecipeId),
     /// Drink, swallow or pour out a carried thing.
     UseItem(ItemId),
+    /// Pour a line of ghost salt across the tile underfoot.
+    LaySalt,
 }
 
 /// Costs in hundredths of a turn.
@@ -265,6 +267,7 @@ impl World {
             Action::Gather(what) => self.gather(what, events),
             Action::Make(recipe) => self.start_making(recipe, events),
             Action::UseItem(item) => self.use_item(item, events),
+            Action::LaySalt => self.lay_salt(events),
             Action::Parley(approach) => self.player_parley(approach, events),
             Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
@@ -1142,7 +1145,7 @@ impl World {
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
         self.sorcery_turn(events);
-        self.brew_turn(events);
+        self.brew_turn(turns, events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }

@@ -608,6 +608,98 @@ impl INode2D for Game {
                 .done();
         }
 
+        // What the looter has laid on the floor or set burning.
+        let level = self.world.player().pos.level;
+        let on_screen =
+            |p: GridPos| p.level == level && p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1;
+        for salt in self.world.salt_lines() {
+            if !on_screen(salt.pos) || !self.world.is_remembered(salt.pos) {
+                continue;
+            }
+            let at = Vector2::new(salt.pos.x as f32, salt.pos.y as f32) * TILE;
+            let grey = Color::from_rgba(0.86, 0.9, 0.92, 0.9);
+            for n in 0..9 {
+                let x = 3.0 + n as f32 * 3.2;
+                let y = 15.0 + ((n * 7) % 3) as f32;
+                canvas.draw_rect(
+                    Rect2::new(at + Vector2::new(x, y), Vector2::new(2.0, 2.0)),
+                    grey,
+                );
+            }
+        }
+        for line in self.world.alarm_lines() {
+            if !on_screen(*line) || !self.world.is_remembered(*line) {
+                continue;
+            }
+            let at = Vector2::new(line.x as f32, line.y as f32) * TILE;
+            canvas
+                .draw_line_ex(
+                    at + Vector2::new(1.0, 22.0),
+                    at + Vector2::new(TILE - 1.0, 22.0),
+                    Color::from_rgba(0.78, 0.7, 0.5, 0.9),
+                )
+                .width(1.0)
+                .done();
+            canvas.draw_rect(
+                Rect2::new(at + Vector2::new(14.0, 22.0), Vector2::new(3.0, 4.0)),
+                Color::from_rgba(0.85, 0.7, 0.3, 1.0),
+            );
+        }
+        let flicker = (self.anim_time * 9.0) as i32;
+        for (patches, fire) in [(self.world.fires(), true), (self.world.smokes(), false)] {
+            for patch in patches {
+                for dy in -1..=1 {
+                    for dx in -1..=1 {
+                        let p = GridPos::new(patch.pos.level, patch.pos.x + dx, patch.pos.y + dy);
+                        if !on_screen(p) || !self.world.is_visible(p) || self.world.blocks_way(p) {
+                            continue;
+                        }
+                        let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
+                        if fire {
+                            canvas.draw_rect(
+                                Rect2::new(at, Vector2::splat(TILE)),
+                                Color::from_rgba(0.9, 0.35, 0.08, 0.3),
+                            );
+                            for n in 0..4 {
+                                let seed = p.x * 31 + p.y * 17 + n * 7 + flicker;
+                                let x = 3.0 + (n * 7) as f32;
+                                let h = 8.0 + (seed.rem_euclid(9)) as f32;
+                                canvas.draw_rect(
+                                    Rect2::new(
+                                        at + Vector2::new(x, TILE - 4.0 - h),
+                                        Vector2::new(5.0, h),
+                                    ),
+                                    Color::from_rgba(0.98, 0.62, 0.15, 0.85),
+                                );
+                                canvas.draw_rect(
+                                    Rect2::new(
+                                        at + Vector2::new(x + 1.0, TILE - 4.0 - h * 0.55),
+                                        Vector2::new(3.0, h * 0.55),
+                                    ),
+                                    Color::from_rgba(1.0, 0.92, 0.55, 0.9),
+                                );
+                            }
+                        } else {
+                            canvas.draw_rect(
+                                Rect2::new(at, Vector2::splat(TILE)),
+                                Color::from_rgba(0.5, 0.55, 0.5, 0.55),
+                            );
+                            for n in 0..3 {
+                                let seed = p.x * 13 + p.y * 29 + n * 11;
+                                let x = 6.0 + (seed.rem_euclid(20)) as f32;
+                                let y = 6.0 + ((seed / 3).rem_euclid(20)) as f32;
+                                canvas.draw_circle(
+                                    at + Vector2::new(x, y),
+                                    6.0 + ((seed + flicker / 3).rem_euclid(3)) as f32,
+                                    Color::from_rgba(0.66, 0.7, 0.64, 0.5),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // A warded threshold: a line of ash across it, faintly alight.
         for ward in self.world.wards() {
             let (x, y) = (ward.pos.x, ward.pos.y);
@@ -1976,7 +2068,8 @@ impl Game {
                 | Action::AskScout
                 | Action::Gather(_)
                 | Action::Make(_)
-                | Action::UseItem(_))
+                | Action::UseItem(_)
+                | Action::LaySalt)
         ) {
             self.close_camp();
         }

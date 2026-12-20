@@ -595,6 +595,11 @@ impl World {
         if bane.is_some() {
             self.bane_shown(target, events);
         }
+        let hits = if hits > 0 {
+            hits + self.venom_bites(target, item, events)
+        } else {
+            hits
+        };
         self.hurt_creature(target, hits, events);
     }
 
