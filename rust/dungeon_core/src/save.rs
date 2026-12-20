@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 36;
+pub const VERSION: u32 = 37;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -71,6 +71,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_threads,
     before_the_pages,
     before_the_spread,
+    before_the_last_level,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -303,6 +304,12 @@ fn before_the_pages(_: &[u8]) -> Result<Vec<u8>, String> {
 /// of the lich each maze field holds. Its worlds are not brought forward.
 fn before_the_spread(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the spread of the dead, and cannot be continued".to_string())
+}
+
+/// Version 36 had no deep under the deep field. Its worlds are not
+/// brought forward.
+fn before_the_last_level(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the deep was dug, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

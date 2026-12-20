@@ -441,6 +441,19 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.16, 0.36, 0.68, 0.33), rgb(170, 168, 160));
             c.draw_rect(part(at, s, 0.46, 0.4, 0.08, 0.25), rgb(110, 108, 104));
         }
+        StructureKind::DeepSeal => {
+            let stone = if open {
+                rgb(40, 40, 46)
+            } else {
+                rgb(30, 28, 34)
+            };
+            c.draw_rect(part(at, s, 0.08, 0.1, 0.84, 0.8), stone);
+            c.draw_circle(
+                Vector2::new(at.x + s * 0.5, at.y + s * 0.5),
+                s * 0.25,
+                rgb(120, 25, 26),
+            );
+        }
         StructureKind::KeepersSeal => {
             c.draw_circle(
                 Vector2::new(at.x + s * 0.5, at.y + s * 0.5),

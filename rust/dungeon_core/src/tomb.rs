@@ -59,6 +59,9 @@ pub enum Under {
     Any,
     Crypt,
     Maze,
+    /// The deep under the deep field: only the last tomb, cut by the
+    /// deep's own maker and never drawn for an ordinary socket.
+    Deep,
 }
 
 /// What stands on a numbered glyph of a tomb's map.
@@ -236,6 +239,7 @@ impl TombDef {
                 (Under::Any, _) => true,
                 (Under::Crypt, theme) => theme.is_none(),
                 (Under::Maze, theme) => theme.is_some(),
+                (Under::Deep, _) => false,
             }
             && (self.themes.is_empty()
                 || at
@@ -340,6 +344,10 @@ const FILES: &[(&str, &str)] = &[
     (
         "tithe_gate",
         include_str!("../../../data/tombs/tithe_gate.ron"),
+    ),
+    (
+        "last_tomb",
+        include_str!("../../../data/tombs/last_tomb.ron"),
     ),
 ];
 
@@ -565,7 +573,9 @@ fn check_map(tomb: &TombDef) -> Result<(), String> {
         if ch.is_ascii_digit() && tomb.thing(ch).is_none() {
             return Err(format!("nothing stands for '{ch}'"));
         }
-        if !ch.is_ascii_digit() && !matches!(ch, '#' | '.' | ',' | '~' | '=' | 'o' | 'X' | ' ') {
+        if !ch.is_ascii_digit()
+            && !matches!(ch, '#' | '.' | ',' | '~' | '=' | 'o' | 'X' | 'e' | ' ')
+        {
             return Err(format!(
                 "'{ch}' is not used in a tomb: furniture is a numbered thing"
             ));
@@ -583,7 +593,7 @@ fn check_map(tomb: &TombDef) -> Result<(), String> {
     let open = |x: i32, y: i32| {
         let ch = drawn.at(x, y);
         ch.is_ascii_digit() && !tomb.thing(ch).is_some_and(|t| t.in_wall())
-            || matches!(ch, '.' | ',' | '~' | 'X')
+            || matches!(ch, '.' | ',' | '~' | 'X' | 'e')
             || drains && ch == '='
     };
     let Some(start) = drawn.exits().first().map(|e| e.tiles[0]) else {
@@ -1991,7 +2001,7 @@ impl World {
             let door = socket
                 .spots(def)
                 .into_iter()
-                .filter(|(g, _)| *g == 'X')
+                .filter(|(g, _)| matches!(g, 'X' | 'e'))
                 .map(|(_, pos)| pos)
                 .find(|pos| {
                     self.levels[level]

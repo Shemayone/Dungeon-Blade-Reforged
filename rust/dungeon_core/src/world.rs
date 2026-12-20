@@ -307,6 +307,8 @@ pub struct World {
     /// How far the spread has come in this field (13d). It stays with
     /// the field.
     pub(crate) spread: crate::spread::Spread,
+    /// The deep under a deep field (13e), as it was cut.
+    pub(crate) depths: Option<crate::depths::Depths>,
     /// The barrow lords of the field, each with its name and its bane.
     pub(crate) lords: Vec<crate::lord::Lord>,
     /// The chambers that are drawn whole from one picture.
@@ -457,6 +459,7 @@ impl World {
             withdrawn: Vec::new(),
             pages: Vec::new(),
             spread: crate::spread::Spread::default(),
+            depths: None,
             lords: Vec::new(),
             pictures: Vec::new(),
             background: None,

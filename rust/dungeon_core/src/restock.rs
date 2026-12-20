@@ -631,7 +631,10 @@ impl World {
         let mut quiet: Vec<(u8, u32, StructureId)> = self
             .structures()
             .filter(|(_, s)| {
-                !s.gone && !s.hidden && s.pos.level >= CRYPTS && s.state == OpenState::Closed
+                !s.gone
+                    && !s.hidden
+                    && (CRYPTS..=MAZE).contains(&s.pos.level)
+                    && s.state == OpenState::Closed
             })
             .filter_map(|(id, s)| s.burial.map(|b| (b.tier, id)))
             // The dead under a keepers' seal stay down.
@@ -1121,6 +1124,12 @@ impl World {
             // Under a keepers' seal, nothing comes back to fill it.
             let room = &self.rooms[n];
             if room.level as usize == CRYPTS && self.zone_sealed(room.zone) {
+                self.rooms[n].entered = false;
+                continue;
+            }
+            // The deep is the Wyrm's: no gang, digger or wandering dead
+            // from above goes down to fill it again.
+            if room.level as usize > MAZE {
                 self.rooms[n].entered = false;
                 continue;
             }

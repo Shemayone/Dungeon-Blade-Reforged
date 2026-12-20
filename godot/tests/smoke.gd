@@ -92,7 +92,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -145,6 +145,10 @@ func _ready() -> void:
 	if scenario == "hand":
 		game.use_far_field()
 		await _run_hand()
+		return
+	if scenario == "depths":
+		game.use_deep_field()
+		await _run_depths()
 		return
 	if scenario == "hired":
 		await _run_hired()
@@ -932,6 +936,58 @@ func _run_brew() -> void:
 
 # Takes what walks the first barrow, and what wanders into it, off the
 # field.
+# The deep under the deep field (13e): the slab over the stair down, the
+# slab split, the cave at the foot of the stair, the last tomb's hall.
+func _run_depths() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var line: String = game.depths_line("")
+	print("the deep: ", line)
+	if not line.begins_with("level 3 sealed true districts 3"):
+		return _fail("a deep field has its deep, sealed: " + line)
+	if not line.contains("wyrm true"):
+		return _fail("the Wyrm lies in the last tomb: " + line)
+	if game.depths_line("stair").begins_with("could not"):
+		return _fail("the stair down can be stood beside")
+	_alone_deep()
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	await _shot("400_the_sealed_stair")
+	line = game.depths_line("down")
+	if not line.begins_with("could not"):
+		return _fail("the sealed stair cannot be taken: " + line)
+	game.depths_line("open")
+	await _key(KEY_KP_5)
+	await _shot("401_the_slab_splits")
+	_alone_deep()
+	line = game.depths_line("down")
+	print("down: ", line)
+	if not line.contains("sealed false") or not line.contains("visited 1"):
+		return _fail("the stair is taken to the foot of the deep: " + line)
+	await _key(KEY_KP_5)
+	await _shot("402_the_foot_of_the_stair")
+	_alone_deep()
+	line = game.depths_line("hall")
+	print("at the hall: ", line)
+	if line.begins_with("could not"):
+		return _fail("the way into the last tomb can be stood in")
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	await _shot("403_the_way_into_the_last_tomb")
+	get_tree().quit(0)
+
+
+# Banishes every kind of the dead and the living but the Wyrm from the
+# level the looter is on.
+func _alone_deep() -> void:
+	_alone()
+	for what in ["blood_bound", "wraith", "bone_heap", "barrow_lord", "wight", "masked_dead", "stone_warden", "mourning_shade", "bog_dead", "hand_of_the_lich", "tomb_cultist", "urn_swarm", "niche_lurker", "crypt_spider"]:
+		game.deep_line(what, true)
+
+
 func _alone() -> void:
 	for what in ["rat_pack", "bone_walker", "shambler", "grave_beetle", "ghoul"]:
 		game.deep_line(what, true)

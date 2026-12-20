@@ -520,6 +520,12 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     world.found_puzzles();
     world.rng = stage_rng(seed, "snares");
     world.found_snares();
+    // The deep under a deep field, before the tombs: the last of them is
+    // cut in it.
+    if profile.maze.as_ref().is_some_and(|m| m.deep) {
+        world.rng = stage_rng(seed, "depths");
+        world.found_depths();
+    }
     world.rng = stage_rng(seed, "tombs");
     world.found_tombs();
     world.rng = after;

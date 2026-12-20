@@ -1,0 +1,29 @@
+// The words of the deep (data/depths.ron). [terms] name the setting
+// (data/text/names.ron).
+(
+    // The cave at the foot of the stair.
+    arrival: (
+        name: "the foot of the stair",
+        line: "The stair ends in a cave that no one cut. The air is warm, and moves, slowly, in and out, as if the whole dark were breathing.",
+    ),
+    districts: {
+        "root_galleries": (
+            name: "the Root Galleries",
+            line: "Roots as thick as an arm come down through the roof here, from the barrows of the field far above. Some of them have grown round bones and kept them.",
+        ),
+        "black_cistern": (
+            name: "the Black Cistern",
+            line: "The builders cut this to hold water, and the dark filled it. Every pool is still, and every pool is deeper than it looks.",
+        ),
+        "standing_guard": (
+            name: "the Standing Guard",
+            line: "They were buried upright, shoulder to shoulder, facing the way you came. Some of them have stepped out of their niches since.",
+        ),
+    },
+    // The slab over the stair down, in the maze.
+    seal_name: "sealed stair",
+    seal_examine: "A slab of black stone lies over a stair going down. A coiled [wyrm] is cut into it, ringed in old red. It does not move when you lean on it, and it is warm.",
+    seal_open_examine: "The black slab over the stair lies in two halves, shoved back off the steps. The stair goes down into air that is warm and moves.",
+    seal_shut: "The black slab will not move. Whatever holds it shut is not stone.",
+    seal_breaks: "Somewhere in the maze a stone splits with a sound like a bell. The way down is open.",
+)
