@@ -218,6 +218,10 @@ impl std::fmt::Display for SaveError {
         match self {
             Self::Missing => write!(f, "There is no saved game."),
             Self::Io(e) => write!(f, "The save could not be read or written: {e}."),
+            // A save from an older build is whole, only too old.
+            Self::Corrupt(e) if e.starts_with("it was made before") => {
+                write!(f, "The save is too old: {e}.")
+            }
             Self::Corrupt(e) => write!(f, "The save is damaged: {e}."),
             Self::Newer { found, known } => write!(
                 f,

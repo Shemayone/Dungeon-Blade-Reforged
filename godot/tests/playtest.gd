@@ -39,7 +39,7 @@ extends Node
 ## `,` floor not yet seen, `+` a shut door and `'` an open one, `<` `>`
 ## stairs, `s` sarcophagus, `c` chest, `u` urn, `k` coffin, `n` niche,
 ## `S` a secret door, `o` a shaft, `X` something to break or dig through,
-## `&` any other thing, `$` goods on the ground, `~` water. The first
+## `&` any other thing, `$` goods on the ground, `~` water, `"` bog. The first
 ## column of the map is the cell the line above it names.
 
 var out_dir := "user://playtest"

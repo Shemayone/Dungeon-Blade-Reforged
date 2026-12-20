@@ -905,7 +905,15 @@ impl World {
                         format!("{} turns", def.turns)
                     },
                     note: bar.clone().unwrap_or_else(|| {
-                        format!("{} Price: {}.", def.about, self.price_words(def))
+                        let again = if rite == RiteId::CorpseLight && self.corpse_light() {
+                            format!(
+                                " One burns already, with {} turns left in it; another takes its place and its price.",
+                                self.corpse_light_left()
+                            )
+                        } else {
+                            String::new()
+                        };
+                        format!("{} Price: {}.{again}", def.about, self.price_words(def))
                     }),
                     live: bar.is_none(),
                     act: Action::Rite(rite, choice),
@@ -1087,8 +1095,8 @@ impl World {
             ),
         };
         let (success, critical, fumble) = (result.success, result.critical, result.fumble);
-        events.push(Event::Check(result));
         say(events, format!("You begin {}.", def.name));
+        events.push(Event::Check(result));
 
         // The price is taken whatever comes of it.
         for price in &def.prices {

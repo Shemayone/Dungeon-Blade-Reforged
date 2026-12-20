@@ -131,6 +131,8 @@ impl Game {
                     '$'
                 } else if matches!(cell.tile, dungeon_core::Tile::Water { .. }) {
                     '~'
+                } else if matches!(cell.tile, dungeon_core::Tile::Bog { .. }) {
+                    '"'
                 } else if cell.tile.is_walkable() {
                     if self.world.is_remembered(pos) {
                         '.'
