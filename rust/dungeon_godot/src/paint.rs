@@ -459,6 +459,19 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.3, 0.9 - h, 0.4, h), rgb(110, 110, 118));
             c.draw_rect(part(at, s, 0.3, 0.9 - h * 0.6, 0.4, 0.08), rgb(140, 30, 30));
         }
+        StructureKind::Chains => {
+            let iron = if open {
+                rgb(70, 64, 60)
+            } else {
+                rgb(96, 92, 88)
+            };
+            c.draw_circle(
+                Vector2::new(at.x + s * 0.5, at.y + s * 0.15),
+                s * 0.08,
+                iron,
+            );
+            c.draw_rect(part(at, s, 0.48, 0.15, 0.04, 0.3), iron);
+        }
         StructureKind::RiteAnchor => {
             let cord = if open {
                 rgb(30, 28, 30)

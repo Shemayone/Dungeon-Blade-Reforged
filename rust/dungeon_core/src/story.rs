@@ -430,6 +430,8 @@ pub struct Story {
     pub act_two_day: Option<u32>,
     /// How the Wyrm was dealt with, once it was.
     pub wyrm_end: Option<crate::ways::WyrmEnd>,
+    /// How it went with the princess.
+    pub princess: crate::steal::PrincessFate,
 }
 
 impl Story {

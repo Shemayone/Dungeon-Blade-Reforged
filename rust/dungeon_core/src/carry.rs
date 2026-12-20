@@ -104,7 +104,7 @@ impl World {
             .into_iter()
             .map(|(i, _, _)| self.loaded_weight(i))
             .sum();
-        worn + belt
+        worn + belt + self.princess_weight()
     }
 
     /// What the looter carries without penalty, in tenths of a stone:

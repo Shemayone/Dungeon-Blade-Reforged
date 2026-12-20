@@ -603,6 +603,18 @@ Milestone 13, fifth part, third piece, first half: three ways past the Wyrm.
 ![A marked pillar](docs/m13-marked-pillar.png)
 ![An anchor of the rite](docs/m13-rite-anchor.png)
 
+Milestone 13, fifth part, third piece, second half: stealing the princess.
+
+- Her chains are struck off as long work, about 20 turns (Might at Hard, a crowbar helps), and the noise wakes the Wyrm (`steal.rs`, numbers in `data/depths.ron` under `steal`, words in `data/text/depths.ron`).
+- Freed, she wakes and follows the looter at half their pace, up stairs too, or is carried on the back as 12 stones of weight ("Carry", "Set her down").
+- Out of the deep, a Wyrm that still lives climbs after her a level at a time, six turns behind, until the next dawn sends it home for good. Its breath does her half what it does a looter; four such kill her.
+- Brought to the camp, she is home and the Regent's riders take her. The story keeps the day she came out, the day she came home, or that she was lost, for the ending.
+- A stair between two dark levels no longer says the looter is back under the sky.
+- New sprite for her chains. Saves are version 40.
+
+![The chains struck off](docs/m13-chains-struck.png)
+![The Wyrm comes up after her](docs/m13-wyrm-comes-up.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

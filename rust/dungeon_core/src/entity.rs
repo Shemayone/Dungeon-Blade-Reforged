@@ -116,6 +116,8 @@ pub enum StructureKind {
     /// An anchor of the Wyrm's rite: an iron spike in the floor of its
     /// hall, bound in red cord, hidden until found. Broken, it is open.
     RiteAnchor,
+    /// The chains that hold the princess to the rock. Struck off, open.
+    Chains,
 }
 
 /// Small things that dress a chamber.
@@ -198,6 +200,7 @@ impl StructureKind {
             Self::DeepSeal => "sealed stair",
             Self::MarkedPillar => "marked pillar",
             Self::RiteAnchor => "anchor of the rite",
+            Self::Chains => "chains",
         }
     }
 
@@ -259,6 +262,7 @@ impl StructureKind {
             Self::DeepSeal => &crate::depths::words().seal_examine,
             Self::MarkedPillar => &crate::depths::words().ways.pillar_examine,
             Self::RiteAnchor => &crate::depths::words().ways.anchor_examine,
+            Self::Chains => &crate::depths::words().steal.chains_examine,
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -450,6 +454,7 @@ impl Structure {
                 | StructureKind::KeepersSeal
                 | StructureKind::MarkedPillar
                 | StructureKind::RiteAnchor
+                | StructureKind::Chains
         )
     }
 

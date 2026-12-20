@@ -427,6 +427,7 @@ impl Art {
                         staged("structures/marked_pillar", opened as u32)
                     }
                     StructureKind::RiteAnchor => staged("structures/rite_anchor", opened as u32),
+                    StructureKind::Chains => staged("structures/chains", opened as u32),
                     StructureKind::Capstone => {
                         staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
                     }

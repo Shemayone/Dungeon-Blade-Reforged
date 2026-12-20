@@ -112,6 +112,10 @@ pub enum Interaction {
     LayOut,
     /// Copy the name cut beside the door of the buyer's marked mound.
     CopyName,
+    /// Take the freed princess up on the looter's back.
+    Carry,
+    /// Set her down again.
+    SetDown,
 }
 
 impl Interaction {
@@ -158,6 +162,8 @@ impl Interaction {
             Self::CopyName => "Copy the name over the door",
             Self::Question => "Question",
             Self::SpeakName => "Speak the true name of",
+            Self::Carry => "Carry",
+            Self::SetDown => "Set her down",
         }
     }
 }
@@ -1360,6 +1366,9 @@ impl World {
             if near && self.actor(a).masked && self.actor(a).alive {
                 out.push((target, Interaction::TakeMask));
             }
+            if near && self.actor(a).kind == ActorKind::Princess && self.princess_free() {
+                out.push((target, Interaction::Carry));
+            }
             if self.actor(a).kind.stats().is_some() {
                 let bow = self.wielded().1.ranged;
                 if !bow && self.in_melee_reach(a) {
@@ -1377,6 +1386,11 @@ impl World {
                 }
             }
             out.push((target, Interaction::Examine));
+        }
+        if pos == self.player().pos && self.carrying_princess() {
+            if let Some(her) = self.the_princess() {
+                out.push((InteractionTarget::Actor(her), Interaction::SetDown));
+            }
         }
         // Topmost item first.
         for &i in cell.items.iter().rev() {

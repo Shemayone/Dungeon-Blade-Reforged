@@ -92,7 +92,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -153,6 +153,10 @@ func _ready() -> void:
 	if scenario == "ways":
 		game.use_deep_field()
 		await _run_ways()
+		return
+	if scenario == "steal":
+		game.use_deep_field()
+		await _run_steal()
 		return
 	if scenario == "hired":
 		await _run_hired()
@@ -1070,6 +1074,83 @@ func _run_ways() -> void:
 	game.dread_line(0)
 	await _key(KEY_KP_5)
 	await _shot("412_the_roof_comes_down")
+	get_tree().quit(0)
+
+
+# The princess stolen out of the deep: her chains struck off, carried
+# up the stair with the Wyrm coming after, and home to the camp.
+func _run_steal() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	game.depths_line("open")
+	game.depths_line("stair")
+	_alone_deep()
+	if game.depths_line("down").begins_with("could not"):
+		return _fail("the stair down to the deep is taken")
+	_alone_deep()
+	var line: String = game.steal_line("")
+	print("her: ", line)
+	if not line.begins_with("free false awake false carried false"):
+		return _fail("she lies chained and asleep: " + line)
+	game.wyrm_line("her")
+	# Struck while it sleeps in its hall, every blow wakes it and its
+	# breath stops the work: the script waits for it to go hunting.
+	game.steal_line("away")
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	if not game.do_in_reach("Strike off the chains"):
+		return _fail("her chains can be struck off")
+	for i in 600:
+		if game.steal_line("").begins_with("free true"):
+			break
+		await get_tree().process_frame
+	if not game.is_alive():
+		return _fail("the looter lived through striking the chains")
+	line = game.steal_line("")
+	print("struck: ", line)
+	if not line.begins_with("free true awake true"):
+		return _fail("the chains are off and she is awake: " + line)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _shot("413_the_chains_struck_off")
+	if not game.do_in_reach("Carry"):
+		game.steal_line("carry")
+	line = game.steal_line("")
+	if not line.contains("carried true"):
+		return _fail("the looter carries her: " + line)
+	await _key(KEY_KP_5)
+	await _shot("414_carried_out_of_the_hall")
+	game.steal_line("out")
+	_alone_deep()
+	await _key(KEY_LESS)
+	line = game.steal_line("")
+	print("out: ", line)
+	if not line.contains("out true") or not line.contains("abroad true"):
+		return _fail("she is out of the deep and the Wyrm rises after her: " + line)
+	# It comes up behind the stair a few turns later.
+	for i in 12:
+		if game.steal_line("").ends_with("wyrm 2"):
+			break
+		await _key(KEY_KP_5)
+	line = game.steal_line("")
+	if not line.ends_with("wyrm 2"):
+		return _fail("the Wyrm comes up after her: " + line)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _shot("415_the_wyrm_comes_up")
+	# Away before it closes; home by the camp road.
+	game.story_line("camp")
+	await _key(KEY_KP_5)
+	line = game.steal_line("")
+	print("home: ", line)
+	if not line.contains("home true"):
+		return _fail("she is brought home to the camp: " + line)
+	if not game.is_alive():
+		return _fail("the looter got her home alive")
+	await _shot("416_home_with_her")
 	get_tree().quit(0)
 
 

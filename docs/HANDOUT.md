@@ -545,6 +545,18 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
 
+### 13e third piece, second half, 20 December (PR 90, save version 40)
+
+Built: `steal.rs` (`StealRules`, `StealText`, `PrincessFate` {out_day, home_day, lost} kept in `Story.princess`; `chains_struck`, `carry_princess`, `set_princess_down`, `princess_turn`, `breath_on_princess`, `steal_settle` and `wyrm_abroad` run from `depths_settle`), `StructureKind::Chains` (laid on her tile by `chain_the_princess`; sprite `structures/chains.png`), `Job::StrikeChains` (desperate), `Interaction::Carry` and `Interaction::SetDown`, `ActorKind::Princess` moves at speed 50. Hooks `game.steal_line(""|"chains"|"carry"|"down"|"out"|"away")`; smoke `steal` (set b, 42 runs).
+
+- Rescued means brought alive to the camp (carried, or walking on the field when the looter reaches camp). She leaves with the Regent's riders and is gone from the world.
+- She wakes when the chains are off unless `princess_past_waking()` (the doom clock of piece 4; false until then); asleep she must be carried.
+- She follows as hired hands do: on the level by steps, across stairs by `came_by`.
+- The Wyrm that lives, once she is out of the deep, sets `wyrm_end` to Alive and is abroad: `rises_after` (6) turns after each level change of the looter it stands beside where the looter came up, hunting. At the next dawn it goes back to its hall asleep and does not come up again.
+- Its breath does her half its hits (2 of `breath_hits` 4); she dies at 4 hits taken (lost). A breath that catches the looter while carrying her catches her too.
+- The smoke script sends the Wyrm away before the chains (`"away"`): struck while it sleeps in the hall, every blow wakes it and its breath stops the work by bleeding. That is the rule: steal her while it is drawn off, after its name holds its breath, or with a hand to dress the wounds.
+- Level messages: "back under the sky" only when the stair comes out on an open-sky level.
+
 ### 13e third piece, first half, 20 December (PR 89, save version 39)
 
 Built: `ways.rs` (`WyrmEnd` {Slain, Buried, Unbound, Alive, Bound} kept in `Story.wyrm_end`; `pillar_broken`, `roof_settle`, `anchor_search`, `anchors_marked`, `anchor_broken`, `slain_settle`, all run from `depths_settle`), `StructureKind::MarkedPillar` and `RiteAnchor` (glyphs `4` and `5` in `last_tomb.ron`; sprites `structures/marked_pillar.png` and `rite_anchor.png`), `Job::BreakPillar` and `Job::BreakAnchor`, `Job::desperate()` for work that goes on with something hunting the looter. Hooks `game.ways_line(""|"pillars N"|"anchors N"|"roof"|"pillar"|"anchor")`; smoke `ways` (set b, 41 runs).

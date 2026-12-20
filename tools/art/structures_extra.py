@@ -21,6 +21,9 @@ structures/deep_seal.png   (plain, highlighted) pairs: a black slab over the sta
 structures/marked_pillar.png (plain, highlighted) pairs: a pillar of the Wyrm's hall
                            with a red cut ringed round its shaft; the stump left
                            when it is broken
+structures/chains.png      (plain, highlighted) pairs: a ring bolted in the rock with
+                           two chains hanging from it; the chains struck through
+                           and lying on the floor
 structures/rite_anchor.png (plain, highlighted) pairs: an iron spike in the floor
                            bound in red cord, a ring of old blood round it; the
                            spike snapped and the cord burnt black
@@ -548,6 +551,31 @@ def _rite_anchor(broken: bool) -> str:
     return _text(_outline(g))
 
 
+def _chains(struck: bool) -> str:
+    """A ring bolted in the rock with two chains hanging from it to the
+    floor; struck, the chains lie broken on the floor."""
+    g = _grid()
+    for t in range(0, 360, 30):
+        import math
+
+        x = int(round(16 + 2.5 * math.cos(math.radians(t))))
+        y = int(round(4 + 2.5 * math.sin(math.radians(t))))
+        g[y][x] = "6"
+    g[4][16] = "k"
+    if struck:
+        for i, x in enumerate(range(6, 13)):
+            g[27 + (i % 2)][x] = "6" if i % 2 else "5"
+        for i, x in enumerate(range(19, 27)):
+            g[26 + (i % 2)][x] = "6" if i % 2 else "5"
+        g[7][15] = "5"
+        g[8][15] = "6"
+        return _text(_outline(g))
+    for i, y in enumerate(range(7, 26)):
+        g[y][13 - i // 6] = "6" if i % 2 else "5"
+        g[y][18 + i // 6] = "6" if i % 2 else "5"
+    return _text(_outline(g))
+
+
 def _outline_rows(text: str) -> list[list[str]]:
     rows = [list(r) for r in text.strip("\n").split("\n")]
     return _outline(rows)
@@ -596,6 +624,7 @@ def build() -> dict[str, Image.Image]:
         "structures/marked_pillar.png": strip(
             states([_tile(_marked_pillar(False)).with_shadow(2, 1), _tile(_marked_pillar(True)).with_shadow(2, 1)])
         ),
+        "structures/chains.png": strip(states([_tile(_chains(False)), _tile(_chains(True))])),
         "structures/rite_anchor.png": strip(
             states([_tile(_rite_anchor(False)), _tile(_rite_anchor(True))])
         ),
