@@ -294,7 +294,7 @@ impl IControl for InventoryUi {
         text(
             &mut c,
             Vector2::new(PAD, GROUND_TOP + 14.0),
-            "At your feet   Tab next   W equip   B bag   D drop   A take all",
+            "At your feet   Tab next   W equip   B bag   D drop   A take all   N next chest or pack",
             12,
         );
         let shown = ground_cells(size.x);
