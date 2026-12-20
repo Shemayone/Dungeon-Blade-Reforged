@@ -667,8 +667,48 @@ func _run_brew() -> void:
 		if not game.making_line().contains("working: true"):
 			break
 		await get_tree().process_frame
-	print("at the end: ", game.making_line())
+	print("after the bandages: ", game.making_line())
 	await _shot("233_the_pack")
+	# Salt across the floor, venom on the knife, a line by the door.
+	game.hand_item("ghost salt", 1)
+	if not game.do_make("Lay a line of ghost salt"):
+		return _fail("ghost salt can be laid")
+	game.hand_item("weak venom", 1)
+	if not game.do_make("Put the weak venom"):
+		return _fail("venom goes on the blade in hand")
+	await _key(KEY_LEFT)
+	game.hand_item("alarm line", 1)
+	if not game.do_make("Set an alarm line"):
+		return _fail("an alarm line can be set")
+	line = game.making_line()
+	print("laid and set: ", line)
+	if not line.contains("salt 1 lines 1 venom 3"):
+		return _fail("the salt, the line and the venom are where they were put")
+	# Something to throw at: a pot of fire, then one of smoke (smoke hides
+	# what stands behind it, so it goes last).
+	if not game.has_light():
+		game.hand_item("torch", 1)
+		await _key(KEY_L)
+	if game.raise_haunt("rat_pack") == Vector2i(-1, -1):
+		return _fail("there is room for rats")
+	await _key(KEY_KP_5)
+	game.hand_item("smoke pot", 1)
+	game.hand_item("fire pot", 1)
+	if not game.do_make("Throw the fire pot"):
+		return _fail("there is something to throw the fire at")
+	await _shot("234_fire")
+	if not game.making_line().contains("fires 1"):
+		return _fail("the fire burns")
+	if game.raise_haunt("shambler") == Vector2i(-1, -1):
+		return _fail("there is room for a shambler")
+	await _key(KEY_KP_5)
+	if not game.do_make("Throw the smoke pot"):
+		return _fail("there is something to throw the smoke at")
+	await _shot("235_smoke")
+	line = game.making_line()
+	print("at the end: ", line)
+	if not line.contains("smokes 1"):
+		return _fail("the smoke hangs")
 
 
 # Takes what walks the first barrow, and what wanders into it, off the

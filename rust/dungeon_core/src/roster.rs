@@ -218,7 +218,7 @@ impl World {
     }
 
     /// Whether the looter has a kind of thing in a hand.
-    fn holds(&self, kind: ItemKind) -> bool {
+    pub(crate) fn holds(&self, kind: ItemKind) -> bool {
         use crate::entity::EquipSlot;
         [EquipSlot::MainHand, EquipSlot::OffHand]
             .into_iter()

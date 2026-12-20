@@ -685,6 +685,10 @@ impl World {
                 "The air turns sweet and foul. Something rotten is very close.".into(),
             ));
         }
+        // The living do nothing in thick smoke but cough.
+        if self.choking(id) {
+            return cost::WAIT;
+        }
         // What it guards may decide the turn for it, and spirits go by
         // their own rules altogether.
         if let Some(spent) = self.guardian_turn(id, events) {
@@ -920,6 +924,11 @@ impl World {
             self.ward_holds(id, to, events);
             return;
         }
+        // Salt stops a spirit, and what has the wit to fear fire will
+        // not walk into it.
+        if self.barred(id, to) {
+            return;
+        }
         let from = self.actor(id).pos;
         let kind = self.actor(id).kind;
         let actor = &mut self.actors[id.0 as usize];
@@ -934,6 +943,7 @@ impl World {
         });
         let (sound, loudness) = kind.step_sound();
         self.make_noise(to, loudness, sound, id, false, events);
+        self.trip_line(id, to, events);
     }
 
     pub(crate) fn creature_can_enter(&self, pos: GridPos) -> bool {

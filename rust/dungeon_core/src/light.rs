@@ -162,6 +162,7 @@ impl World {
             return true;
         };
         cell.tile.is_opaque()
+            || self.smoky(pos)
             || cell
                 .structures
                 .iter()
@@ -242,6 +243,21 @@ impl World {
             fov::field_of_view((here.x, here.y), reach, opaque, |x, y| {
                 if let Some(i) = index(x, y) {
                     let far = GridPos::new(here.level, x, y).distance(here) as i32;
+                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
+                    light[i] = light[i].max(level);
+                }
+            });
+        }
+        // A fire pot's fire, while it lasts.
+        for fire in self.fires() {
+            let pos = fire.pos;
+            if pos.level != here.level {
+                continue;
+            }
+            let reach = crate::brew::recipes().fire_light + DIM_RING;
+            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
+                if let Some(i) = index(x, y) {
+                    let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
                     let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
                     light[i] = light[i].max(level);
                 }
