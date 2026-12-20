@@ -4,6 +4,28 @@
 // customer, greeting one who bears a sorcerer's mark, idle talk, and
 // farewell. {name} is the player's looter, {item} an item being traded.
 (
+    fittings: (
+        "A clay-stained blanket. Someone has stitched a name into the hem.",
+        "A digger’s sack. Two worn handles poke out of the top.",
+        "A small chest bound in iron. It belongs to the people sleeping here.",
+        "Dry clay clings to the teeth of the picks.",
+        "A rough trestle. One leg stands on a folded scrap of hide.",
+        "Your bedroll. The blue strip on the canvas is easy to spot from the road.",
+    ),
+    work_news: (
+        "Fresh boards cover the mud beneath the red awning.",
+        "The carpenters have raised a frame over the alehouse.",
+        "Smoke climbs from the smithy’s new chimney.",
+        "The alehouse has a roof. Bruna has kept the red awning.",
+        "Callum is tending the sick under a solid roof.",
+        "Dodd has walls around his shop at last.",
+        "The bunkhouses are ready. There are still tents around every fire.",
+    ),
+    bench: (
+        "You take the end of the bench. A hand looks up from his broth. ‘Taking a crew out? Names go on the board by the south gate.’",
+        "{crew} have marked the table in chalk. ‘{haul} silver so far, and the mud came free.’",
+        "Someone has wiped the chalk away. Only a heel of bread remains.",
+    ),
     arrival: [
         "[camp_cap] smells of woodsmoke, wet canvas and too many people. Somebody is singing badly. Somebody is always singing badly.",
         "You come back into [camp] with the light going. The cook-fires are lit and nobody looks up, which is how you know you are welcome.",

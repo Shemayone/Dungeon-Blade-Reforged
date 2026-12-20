@@ -423,6 +423,7 @@ pub struct World {
     pub(crate) camp: crate::camp::CampState,
     /// Where a new looter wakes in camp.
     pub(crate) camp_bed: Option<GridPos>,
+    pub(crate) settlement: crate::settlement::Settlement,
 }
 
 impl World {
@@ -523,6 +524,7 @@ impl World {
             belt_drawn: None,
             camp: crate::camp::CampState::default(),
             camp_bed: None,
+            settlement: Default::default(),
         }
     }
 
@@ -1168,6 +1170,7 @@ impl World {
             return false;
         };
         cell.tile.is_walkable()
+            && self.camp_tile(pos) != Some('x')
             && !cell
                 .structures
                 .iter()
@@ -1207,7 +1210,10 @@ impl World {
             return out;
         };
         // Nothing can be done with what cannot be seen.
-        if !self.is_visible(pos) {
+        if !self.is_visible(pos)
+            || self.covered(pos)
+            || (self.player().pos.is_adjacent(pos) && !self.camp_edge(self.player().pos, pos))
+        {
             return out;
         }
         let near = self.player().pos.is_adjacent(pos);
@@ -1223,10 +1229,11 @@ impl World {
                 continue;
             }
             if near
-                && matches!(
-                    st.kind,
-                    StructureKind::CampFolk(_) | StructureKind::OldHand(_)
-                )
+                && (self.table_talk(pos)
+                    || matches!(
+                        st.kind,
+                        StructureKind::CampFolk(_) | StructureKind::OldHand(_)
+                    ))
             {
                 out.push((target, Interaction::Talk));
             }
@@ -1503,7 +1510,10 @@ impl World {
         let ItemLocation::Ground(pos) = self.item(id).location else {
             return fail("That is not lying on the ground.".into());
         };
-        if !self.player().pos.is_adjacent(pos) {
+        if !self.player().pos.is_adjacent(pos)
+            || !self.camp_edge(self.player().pos, pos)
+            || self.covered(pos)
+        {
             return fail("You can't reach that.".into());
         }
         let storages = self.carried_storages();

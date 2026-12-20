@@ -20,6 +20,7 @@ mod midi;
 mod paint;
 mod qa;
 mod region_ui;
+mod settlement;
 
 struct DungeonBlade;
 

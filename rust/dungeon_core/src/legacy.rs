@@ -299,6 +299,7 @@ impl World {
 
         self.take_the_tent(name, character, background);
 
+        self.settlement.memorial_visit = Some(self.camp.visit);
         // The camp knows where the last one went down.
         let whereabouts = match self.mound_over(at) {
             Some(mound) => format!("under {mound}"),
@@ -351,6 +352,7 @@ impl World {
         self.camp.lessons.clear();
         self.camp.legend = false;
         self.camp.visit += 1;
+        self.settlement.seated = false;
         self.camp.haggled.clear();
         self.camp.sold.clear();
         self.camp.bought.clear();
@@ -432,8 +434,7 @@ impl World {
         events
     }
 
-    /// Stands each of the camp's retired by the rumour table, where
-    /// one is not standing there already.
+    /// Seat the newest witnesses first. The diggers still list every name.
     pub(crate) fn seat_old_hands(&mut self) {
         let Some(level) = self.camp.level else {
             return;
@@ -448,7 +449,18 @@ impl World {
         else {
             return;
         };
-        for n in 0..self.camp.retired.len().min(u8::MAX as usize) {
+        let n_retired = self.camp.retired.len().min(u8::MAX as usize);
+        // A long campaign can outgrow the three places on the bench.
+        // Reuse the oldest stool, keeping its structure ID and position.
+        for st in &mut self.structures {
+            if let StructureKind::OldHand(n) = st.kind {
+                if st.pos.level == level && !st.gone && n_retired > n as usize + 3 {
+                    let n = n as usize;
+                    st.kind = StructureKind::OldHand((n + 3 * ((n_retired - 1 - n) / 3)) as u8);
+                }
+            }
+        }
+        for n in (n_retired.saturating_sub(3)..n_retired).rev() {
             let kind = StructureKind::OldHand(n as u8);
             if self
                 .structures()
@@ -464,11 +476,11 @@ impl World {
                         .cell(p.x, p.y)
                         .is_some_and(|c| c.structures.is_empty())
             };
-            // The nearest bare ground to the table, rings outward.
-            let spot = (1..=4)
-                .flat_map(|r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (r, dx, dy))))
-                .filter(|(r, dx, dy)| dx.abs().max(dy.abs()) == *r)
-                .map(|(_, dx, dy)| table.offset(dx, dy))
+            // Reserve the short bench only. Everyone can still be
+            // reached through the diggers' list once the bench is full.
+            let spot = [-1, -2, -3]
+                .into_iter()
+                .map(|dx| table.offset(dx, 1))
                 .find(|p| bare(self, *p));
             if let Some(spot) = spot {
                 self.spawn_structure(kind, spot);

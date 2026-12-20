@@ -550,9 +550,12 @@ impl INode2D for Game {
         let x1 = (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width);
         let y1 = (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height);
 
-        // Buildings stand over four cells, so they go down after the ground.
-        let mut buildings = Vec::new();
         let beat = (self.anim_time * 4.0) as u32;
+        let camp = self.world.at_camp();
+        if camp {
+            self.art
+                .camp_plots(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
+        }
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = level.cell(x, y) else {
@@ -564,6 +567,19 @@ impl INode2D for Game {
                     continue;
                 }
                 let visible = self.world.is_visible(pos);
+                if camp && self.world.covered(pos) {
+                    let darkness = (6. - self.world.sight().brightness(pos).min(6) as f32) * 0.065;
+                    if darkness > 0. {
+                        canvas.draw_rect(
+                            Rect2::new(
+                                Vector2::new(x as f32, y as f32) * TILE,
+                                Vector2::splat(TILE),
+                            ),
+                            Color::from_rgba(0.06, 0.04, 0.14, darkness),
+                        );
+                    }
+                    continue;
+                }
                 let at = Vector2::new(x as f32, y as f32) * TILE;
                 let hovered = self.hover == Some((x, y));
                 // The ground itself is already there, drawn by its chunk.
@@ -580,14 +596,29 @@ impl INode2D for Game {
                         .container
                         .is_some_and(|c| !self.world.container(c).is_empty())
                         || st.burial.is_some();
-                    if let StructureKind::Building(building) = st.kind {
-                        let shade = if visible {
-                            (6.0 - self.world.sight().brightness(pos).min(6) as f32) * 0.09
-                        } else {
-                            0.7
-                        };
-                        buildings.push((building, shade, at));
+                    if camp
+                        && self.world.camp_tile(pos) == Some('x')
+                        && st.state == OpenState::Closed
+                    {
+                        self.art
+                            .blit_sheet(&mut canvas, "camp/fittings", 2, at, false);
+                        continue;
                     }
+                    if camp
+                        && matches!(
+                            st.kind,
+                            StructureKind::Building(_)
+                                | StructureKind::BuildingPart
+                                | StructureKind::CampFolk(dungeon_core::Trader::Diggers)
+                        )
+                    {
+                        continue;
+                    }
+                    let at = if st.kind == StructureKind::CampFolk(dungeon_core::Trader::Keeper) {
+                        at - Vector2::new(0., TILE * 0.68)
+                    } else {
+                        at
+                    };
                     if let StructureKind::OldHand(n) = st.kind {
                         let look = self
                             .world
@@ -684,7 +715,10 @@ impl INode2D for Game {
                 // Darkness: remembered cells are a dim blue-grey, cells in
                 // view fade with the light that reaches them.
                 let shade = if visible {
-                    let b = self.world.sight().brightness(pos).min(6) as f32;
+                    let mut b = self.world.sight().brightness(pos).min(6) as f32;
+                    if camp && self.world.camp_plot(pos).is_some() {
+                        b = b.max(4.)
+                    }
                     Color::from_rgba(0.02, 0.01, 0.0, (6.0 - b) * 0.09)
                 } else {
                     Color::from_rgba(0.03, 0.03, 0.07, 0.7)
@@ -695,15 +729,10 @@ impl INode2D for Game {
             }
         }
 
-        for (building, shade, at) in buildings {
-            if !self.art.building(&mut canvas, building, shade, at) {
-                canvas.draw_rect(
-                    Rect2::new(at, Vector2::splat(TILE * 2.0)),
-                    Color::from_rgba8(126, 96, 62, 255),
-                );
-            }
+        if camp {
+            self.art
+                .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
-
         if let Some((x, y)) = self.hover {
             let rect = Rect2::new(
                 Vector2::new(x as f32, y as f32) * TILE,
@@ -718,8 +747,14 @@ impl INode2D for Game {
 
         // What the looter has laid on the floor or set burning.
         let level = self.world.player().pos.level;
-        let on_screen =
-            |p: GridPos| p.level == level && p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1;
+        let on_screen = |p: GridPos| {
+            p.level == level
+                && p.x >= x0
+                && p.x < x1
+                && p.y >= y0
+                && p.y < y1
+                && !self.world.covered(p)
+        };
         for salt in self.world.salt_lines() {
             if !on_screen(salt.pos) || !self.world.is_remembered(salt.pos) {
                 continue;
@@ -1009,6 +1044,18 @@ impl INode2D for Game {
         } else {
             Pose::Idle
         };
+        if self.world.seated() && self.world.death().is_none() {
+            let name = look.as_deref().unwrap_or("wanderer");
+            if self.art.blit_sheet(
+                &mut canvas,
+                &format!("camp/seated_{name}"),
+                (beat / 3) % 2,
+                at,
+                !facing_right,
+            ) {
+                return;
+            }
+        }
         if !self.art.player(
             &mut canvas,
             at,
@@ -2573,6 +2620,33 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// Test script checkpoints for the different roof and crowd states.
+    #[func]
+    fn camp_checkpoint(&mut self, x: i32, y: i32, silver: i32, days: i32, dusk: bool) -> GString {
+        if !self.world.at_camp() {
+            return GString::new();
+        }
+        let pos = GridPos::new(self.world.player().pos.level, x, y);
+        if !self.world.is_passable(pos) {
+            return GString::new();
+        }
+        self.world.player_mut().pos = pos;
+        self.world
+            .qa_camp_advance(silver.max(0) as u32, days.max(0) as u32, dusk);
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
+        use dungeon_core::settlement::Site::*;
+        [Inn, Smith, Healer, Shop, Lodge]
+            .map(|s| self.world.construction(s).to_string())
+            .join("")
+            .as_str()
+            .into()
+    }
+
     /// For the test scripts: what the camp has told and how it takes to
     /// the looter, as one line. "rich" leaves a thousand silver with the
     /// fence; "old" walks the looter into the first old hand.
@@ -3195,6 +3269,11 @@ impl Game {
                     continue;
                 }
                 let at = Vector2::new(x as f32, y as f32) * TILE;
+                if Some(level) == self.world.camp().level
+                    && self.art.camp_ground(canvas, &self.world, pos, at)
+                {
+                    continue;
+                }
                 let look = self.ground_look(pos, cell);
                 // A chamber drawn whole from one picture: its cell goes
                 // over the tile wherever the tile is still what the
@@ -3717,7 +3796,7 @@ impl Game {
             self.log(&format!(
                 "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
             ));
-            self.log("Walk into someone to deal with them. The trail to the barrows begins at the signpost on the south side of camp.");
+            self.log("Leave through the south flap. Follow the road north for the red alehouse or south for the trail. Click a tent to walk inside.");
         }
         self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
         self.refresh_ui();
@@ -3857,7 +3936,10 @@ impl Game {
         let feet = self.player_pixel_center();
         self.audio.set_torch(burning, feet);
         let place = if self.world.at_camp() {
-            format!("The looters' {}", self.world.camp_stage().name())
+            self.world.camp_plot(p).map_or_else(
+                || format!("The looters' {}", self.world.camp_stage().name()),
+                |plot| self.world.plot_name(plot),
+            )
         } else if p.level == 0 {
             "Surface".to_string()
         } else {
@@ -4112,7 +4194,11 @@ impl Game {
             self.open_storage = self
                 .world
                 .structures()
-                .filter(|(_, s)| s.state == OpenState::Open && s.pos.is_adjacent(here))
+                .filter(|(_, s)| {
+                    s.state == OpenState::Open
+                        && s.pos.is_adjacent(here)
+                        && self.world.camp_edge(here, s.pos)
+                })
                 .filter_map(|(_, s)| Some((s.container?, s.pos)))
                 .filter(|(c, _)| self.world.storage_in_reach(*c))
                 .min_by_key(|(_, pos)| pos.distance(here));
@@ -5250,11 +5336,7 @@ impl Game {
         let Some(trader) = self.dealing() else {
             return;
         };
-        let here = self.world.player().pos;
-        let near = self
-            .world
-            .camp_folk()
-            .any(|(id, t)| t == trader && self.world.structure(id).pos.is_adjacent(here));
+        let near = self.world.person_in_reach(trader);
         if !near || !self.playing || self.world.death().is_some() {
             self.close_camp();
             return;
@@ -5892,6 +5974,14 @@ impl Game {
             return;
         };
         if button == MouseButton::LEFT {
+            if self.world.covered(pos) {
+                if let Some(plot) = self.world.camp_plot(pos) {
+                    self.log(&self.world.plot_name(plot));
+                    let (x, y) = plot.outside();
+                    self.act(Action::Travel(x, y - 1));
+                }
+                return;
+            }
             // A click on a creature marks it and goes for it.
             let creature = self
                 .world
@@ -5914,9 +6004,17 @@ impl Game {
                         action
                     };
                 self.perform(target, action);
+            } else if self.world.at_camp() && self.world.is_passable(pos) {
+                self.act(Action::Travel(pos.x, pos.y));
             }
         } else if button == MouseButton::RIGHT {
             self.menu_actions = self.world.interactions_at(pos);
+            if self.world.covered(pos) {
+                if let Some(plot) = self.world.camp_plot(pos) {
+                    self.log(&self.world.plot_name(plot));
+                }
+                return;
+            }
             let labels: Vec<String> = self
                 .menu_actions
                 .iter()
@@ -6161,6 +6259,17 @@ impl Game {
                 dungeon_core::data::data().camp.trail_turns
             ),
             InteractionTarget::Structure(s) if action == Interaction::Talk => {
+                match self.world.camp_tile(self.world.structure(s).pos) {
+                    Some('=' | '!') => {
+                        return format!("Talk to {}", dungeon_core::Trader::Keeper.person().name)
+                    }
+                    Some('?' | 'R') => {
+                        return format!("Talk to {}", dungeon_core::Trader::Diggers.person().name)
+                    }
+                    Some('~') => return "Listen at the chalked table".into(),
+                    Some('%') => return "Ask about work".into(),
+                    _ => {}
+                }
                 match self.world.structure(s).kind {
                     StructureKind::CampFolk(trader) => {
                         format!("Talk to {}", trader.person().name)

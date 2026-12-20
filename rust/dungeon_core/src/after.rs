@@ -163,9 +163,9 @@ impl World {
             (s.kind == StructureKind::Building(crate::camp::Building::GreyTent)
                 && !s.gone
                 && s.pos.level == level)
-                .then_some((id, s.pos))
+                .then_some(id)
         });
-        let Some((tent, at)) = tent else {
+        let Some(tent) = tent else {
             return false;
         };
         let mut gone = vec![tent];
@@ -174,9 +174,7 @@ impl World {
                 continue;
             }
             let part = s.kind == StructureKind::BuildingPart
-                && (s.pos.x - at.x, s.pos.y - at.y) != (0, 0)
-                && (0..=1).contains(&(s.pos.x - at.x))
-                && (0..=1).contains(&(s.pos.y - at.y));
+                && crate::camp::keepers_tile(s.pos.x, s.pos.y);
             if part || s.kind == StructureKind::CampFolk(Trader::Keepers) {
                 gone.push(id);
             }
@@ -410,6 +408,17 @@ mod tests {
             .collect();
         assert!(!said.is_empty());
         assert!(!w.keepers_here());
+        let pitch = crate::data::data()
+            .camp
+            .plots
+            .iter()
+            .find(|p| p.site == crate::settlement::Site::Keepers)
+            .unwrap();
+        assert!(!w.plot_present(pitch));
+        assert!(!w.structures().any(|(_, s)| !s.gone
+            && Some(s.pos.level) == w.camp.level
+            && crate::camp::keepers_tile(s.pos.x, s.pos.y)
+            && s.kind == StructureKind::BuildingPart));
         assert!(!w
             .structures()
             .any(|(_, s)| !s.gone && s.kind == StructureKind::CampFolk(Trader::Keepers)));
@@ -426,6 +435,7 @@ mod tests {
         assert_eq!(w.camp_stage(), crate::camp::Stage::Camp);
         w.qa_after("last_of_the_line").unwrap();
         assert_eq!(w.camp_stage(), crate::camp::Stage::Town);
+        assert!(w.work_status().into_iter().all(|built| built));
         // And the gangs double.
         let mut events = Vec::new();
         w.rivals_turn(&[], &mut events);

@@ -963,6 +963,7 @@ impl World {
 
     pub(crate) fn creature_can_enter(&self, pos: GridPos) -> bool {
         self.is_passable(pos)
+            && !self.reserved_entrance(pos)
             && self.actor_at(pos).is_none()
             && self.levels[pos.level]
                 .tile(pos.x, pos.y)

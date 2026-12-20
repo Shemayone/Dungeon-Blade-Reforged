@@ -9,8 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{
-    Building, Dressing, EquipSlot, Item, ItemKind, OpenState, Prop, Scenery, Structure,
-    StructureKind, Tile, Trader, Trap, TrapKind,
+    Dressing, EquipSlot, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind, Tile,
+    Trader, Trap, TrapKind,
 };
 use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
@@ -121,7 +121,7 @@ impl Art {
         self.sheet(&format!("endings/{key}"))
     }
 
-    fn sheet(&self, path: &str) -> Option<Gd<Texture2D>> {
+    pub(crate) fn sheet(&self, path: &str) -> Option<Gd<Texture2D>> {
         if let Some(known) = self.sheets.borrow().get(path) {
             return known.clone();
         }
@@ -139,7 +139,7 @@ impl Art {
 
     /// One square frame of a generated strip over a cell, mirrored when
     /// the thing faces left.
-    fn blit_sheet(
+    pub(crate) fn blit_sheet(
         &self,
         c: &mut Gd<CanvasItem>,
         path: &str,
@@ -222,7 +222,7 @@ impl Art {
     pub fn old_hand(&self, c: &mut Gd<CanvasItem>, at: Vector2, look: Option<&str>) -> bool {
         let look = look.unwrap_or("wanderer");
         let faded = Color::from_rgba(0.86, 0.84, 0.80, 1.0);
-        self.blit_sheet_tinted(c, &format!("player/{look}_a"), 0, at, false, faded)
+        self.blit_sheet_tinted(c, &format!("camp/seated_{look}"), 0, at, false, faded)
     }
 
     /// A creature from the generated set: two idle frames, one striking,
@@ -593,47 +593,6 @@ impl Art {
             StructureKind::Building(_) | StructureKind::BuildingPart => true,
             _ => return None,
         })
-    }
-
-    /// A building of the camp over the two-by-two cells from `at`,
-    /// darkened by `shade` (0 full day, 1 black).
-    pub fn building(
-        &self,
-        c: &mut Gd<CanvasItem>,
-        building: Building,
-        shade: f32,
-        at: Vector2,
-    ) -> bool {
-        let Some(texture) = self.sheet("camp/buildings") else {
-            return false;
-        };
-        let n = match building {
-            Building::FenceWagon => 0,
-            Building::Smithy => 1,
-            Building::OutfitterStall => 2,
-            Building::Alehouse => 3,
-            Building::RumourTable => 4,
-            Building::HealerTent => 5,
-            Building::WitchHut => 6,
-            Building::HiringPost => 7,
-            Building::PlayerTent | Building::RedTent | Building::GreyTent => 8,
-        };
-        let side = texture.get_height() as f32;
-        let src = Rect2::new(Vector2::new(n as f32 * side, 0.0), Vector2::splat(side));
-        let lit = 1.0 - shade.clamp(0.0, 0.85);
-        // The veiled buyer's tent is the looter's own, dyed.
-        let tint = if building == Building::RedTent {
-            Color::from_rgba(lit, lit * 0.45, lit * 0.42, 1.0)
-        } else if building == Building::GreyTent {
-            // The keepers' is undyed, and the rain has had it.
-            Color::from_rgba(lit * 0.72, lit * 0.74, lit * 0.8, 1.0)
-        } else {
-            Color::from_rgba(lit, lit, lit, 1.0)
-        };
-        c.draw_texture_rect_region_ex(&texture, Rect2::new(at, Vector2::splat(TILE * 2.0)), src)
-            .modulate(tint)
-            .done();
-        true
     }
 
     /// A trap the looter has found, as it stands: set, sprung or open.
