@@ -325,6 +325,7 @@ pub struct Traveller {
     hands: Vec<(usize, Actor, Option<u32>)>,
     hire: Hire,
     camp: CampState,
+    settlement: crate::settlement::Settlement,
     time: u64,
     play_rng: Rng,
     region: Region,
@@ -687,6 +688,7 @@ impl World {
             hands,
             hire,
             camp: camp_state,
+            settlement: self.settlement,
             time: self.time,
             play_rng: self.play_rng.clone(),
             region,
@@ -789,6 +791,7 @@ impl World {
 
         // What the camp knows, on this world's ground.
         let rumours = std::mem::take(&mut self.camp.rumours);
+        self.settlement = t.settlement;
         self.camp = CampState {
             level: self.camp.level,
             gate: self.camp.gate,
@@ -1072,6 +1075,7 @@ mod tests {
         let mut w = start(7);
         to_camp(&mut w);
         w.learn_field(2);
+        w.settlement.palisade = Some(0);
         // A sword in hand, a ring in the bag, a torc on the camp's
         // ground and a brooch in the camp's chest.
         let bag = w.player_bag().expect("a bag");
@@ -1132,6 +1136,8 @@ mod tests {
             .map(|(i, _, _)| w.item(*i).kind)
             .collect();
         assert_eq!(held, vec![ItemKind::Brooch]);
+        assert_eq!(w.settlement.palisade, Some(0));
+        w.settlement.town = Some(0);
         // The pack still works: the ring comes out and goes on the
         // ground.
         let ring = w
@@ -1160,6 +1166,7 @@ mod tests {
         assert_eq!(w.mounds().len(), first_mounds);
         assert_eq!(w.player().name, name);
         assert_eq!(w.carried_items().len(), carried - 1);
+        assert_eq!(w.settlement.town, Some(0));
         assert!(w.player().equipment[EquipSlot::Bag.index()].is_some());
     }
 

@@ -217,6 +217,9 @@ pub struct Carousing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CampText {
+    pub fittings: [String; 6],
+    pub work_news: [String; 7],
+    pub bench: [String; 3],
     pub arrival: Vec<String>,
     pub people: Vec<Person>,
     pub carousing: Carousing,

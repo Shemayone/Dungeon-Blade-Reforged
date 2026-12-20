@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 42;
+pub const VERSION: u32 = 43;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -77,7 +77,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_princess,
     before_the_gathering,
     before_the_ending,
+    before_the_grubstake,
 ];
+
+// Version 42 left the bones format intact. Only world payloads have
+// a trailing Settlement record and require the new camp geometry.
+fn before_the_grubstake(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 /// Version 1 was the build without a camp, which no one outside played.
 /// Its worlds have no camp to come home to and are not brought forward.
@@ -467,9 +474,13 @@ impl Replay {
 }
 
 fn encode<T: Serialize>(header: &Header, body: &T) -> Result<Vec<u8>, SaveError> {
-    let head = postcard::to_allocvec(header).map_err(|e| SaveError::Io(e.to_string()))?;
     let raw = postcard::to_allocvec(body).map_err(|e| SaveError::Io(e.to_string()))?;
-    let packed = miniz_oxide::deflate::compress_to_vec(&raw, 6);
+    pack(header, &raw)
+}
+
+fn pack(header: &Header, raw: &[u8]) -> Result<Vec<u8>, SaveError> {
+    let head = postcard::to_allocvec(header).map_err(|e| SaveError::Io(e.to_string()))?;
+    let packed = miniz_oxide::deflate::compress_to_vec(raw, 6);
     let mut out = Vec::with_capacity(packed.len() + head.len() + 16);
     out.extend_from_slice(&MAGIC);
     out.extend_from_slice(&header.version.to_le_bytes());
@@ -513,11 +524,34 @@ fn upgrade(mut body: Vec<u8>, from: u32, steps: &[Migration]) -> Result<Vec<u8>,
     Ok(body)
 }
 
-fn decode<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<(Header, T), SaveError> {
+fn unpack(bytes: &[u8]) -> Result<(Header, Vec<u8>), SaveError> {
     let (header, packed) = split(bytes)?;
     let raw = miniz_oxide::inflate::decompress_to_vec(packed)
         .map_err(|_| SaveError::Corrupt("the body cannot be unpacked".to_string()))?;
     let raw = upgrade(raw, header.version, MIGRATIONS)?;
+    Ok((header, raw))
+}
+
+fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
+    let (header, mut raw) = unpack(bytes)?;
+    if header.version == 42 {
+        // Postcard serializes structs in declaration order. The rest
+        // of the version 42 World is byte-for-byte unchanged.
+        raw.extend(
+            postcard::to_allocvec(&crate::settlement::Settlement::default())
+                .map_err(|e| SaveError::Corrupt(e.to_string()))?,
+        );
+    }
+    let mut world: World = postcard::from_bytes(&raw)
+        .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
+    if header.version == 42 {
+        world.expand_camp().map_err(SaveError::Corrupt)?
+    }
+    Ok(world)
+}
+
+fn decode<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<(Header, T), SaveError> {
+    let (header, raw) = unpack(bytes)?;
     let body = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the body cannot be read".to_string()))?;
     Ok((header, body))
@@ -549,8 +583,7 @@ pub fn save(dir: &Path, world: &World) -> Result<(), SaveError> {
 /// Loads the world saved in the folder.
 pub fn load(dir: &Path) -> Result<World, SaveError> {
     let bytes = fs::read(dir.join(WORLD_FILE))?;
-    let (_, world) = decode::<World>(&bytes)?;
-    Ok(world)
+    decode_world(&bytes)
 }
 
 /// Reads only what the save says about itself.
@@ -654,9 +687,7 @@ impl crate::region::Shelf for FieldShelf {
 
     fn take(&mut self, slot: usize) -> Result<Option<World>, String> {
         match fs::read(field_file(&self.dir, slot)) {
-            Ok(bytes) => decode::<World>(&bytes)
-                .map(|(_, w)| Some(w))
-                .map_err(|e| e.to_string()),
+            Ok(bytes) => decode_world(&bytes).map(Some).map_err(|e| e.to_string()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(SaveError::from(e).to_string()),
         }
@@ -671,6 +702,11 @@ pub fn save_replay(dir: &Path, replay: &Replay) -> Result<(), SaveError> {
 
 pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
     let bytes = fs::read(dir.join(REPLAY_FILE))?;
+    if split(&bytes)?.0.version == 42 {
+        return Err(SaveError::Corrupt(
+            "this replay walks the old camp layout".into(),
+        ));
+    }
     decode::<Replay>(&bytes).map(|(_, r)| r)
 }
 
@@ -710,6 +746,61 @@ mod tests {
             taken.push(action);
         }
         (world, taken)
+    }
+
+    #[test]
+    fn the_previous_camp_keeps_its_chest_and_loose_gear() {
+        use crate::{GridPos, ItemKind, ItemLocation, StructureKind};
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let level = old.player().pos.level;
+        let bed = GridPos::new(level, 13, 15);
+        old.player_mut().pos = bed;
+        old.camp_bed = Some(bed);
+        let stash = old
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Chest && s.pos.level == level)
+            .unwrap()
+            .1
+            .container
+            .unwrap();
+        old.spawn_item(ItemKind::Brooch, ItemLocation::Container(stash))
+            .unwrap();
+        old.spawn_item(ItemKind::Torc, ItemLocation::Ground(bed))
+            .unwrap();
+
+        // Version 42 ended at camp_bed. Recreate that payload without
+        // storing a compressed save in the source tree.
+        let mut header = Header::of(&old);
+        header.version = 42;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let tail = postcard::to_allocvec(&old.settlement).unwrap();
+        let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
+        let w = decode_world(&bytes).unwrap();
+        let p = w.player().pos;
+        assert_eq!((p.x, p.y, w.purse()), (41, 50, 300));
+        assert_eq!(w.camp_folk().count(), 9);
+        assert!(w.route_to(48, 58).is_some());
+        let chest = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Chest && s.pos.level == p.level)
+            .unwrap()
+            .1;
+        assert_eq!(chest.pos, p.offset(1, 0));
+        assert!(w
+            .container(chest.container.unwrap())
+            .items()
+            .iter()
+            .any(|(i, _, _)| w.item(*i).kind == ItemKind::Brooch));
+        assert!(w
+            .current_level()
+            .cell(p.x, p.y)
+            .unwrap()
+            .items
+            .iter()
+            .any(|i| w.item(*i).kind == ItemKind::Torc));
+        let next = encode(&Header::of(&w), &w).unwrap();
+        assert_eq!(decode_world(&next).unwrap(), w);
     }
 
     #[test]

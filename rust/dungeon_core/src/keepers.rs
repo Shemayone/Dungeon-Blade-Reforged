@@ -183,23 +183,34 @@ impl World {
         {
             return;
         }
-        let Some(((tx, ty), (px, py))) = crate::camp::keepers_places() else {
+        let Some(plot) = crate::data::data()
+            .camp
+            .plots
+            .iter()
+            .find(|p| p.site == crate::settlement::Site::Keepers)
+        else {
             return;
         };
-        self.spawn_structure(
-            StructureKind::Building(crate::camp::Building::GreyTent),
-            GridPos::new(level, tx, ty),
-        );
-        for (dx, dy) in [(1, 0), (0, 1), (1, 1)] {
-            self.spawn_structure(
-                StructureKind::BuildingPart,
-                GridPos::new(level, tx + dx, ty + dy),
-            );
+        // A story beat can fire with the player on the pitch. Wait until
+        // the next clear turn, so canvas never closes around an occupant.
+        let here = self.player().pos;
+        if here.level == level && crate::camp::keepers_tile(here.x, here.y) {
+            return;
         }
-        self.spawn_structure(
-            StructureKind::CampFolk(Trader::Keepers),
-            GridPos::new(level, px, py),
-        );
+        for (dy, row) in plot.plan().rows.iter().enumerate() {
+            for (dx, ch) in row.chars().enumerate() {
+                let kind = match ch {
+                    'G' => StructureKind::Building(crate::camp::Building::GreyTent),
+                    'g' => StructureKind::CampFolk(Trader::Keepers),
+                    '.' => continue,
+                    _ => StructureKind::BuildingPart,
+                };
+                self.spawn_structure(
+                    kind,
+                    GridPos::new(level, plot.x + dx as i32, plot.y + dy as i32),
+                );
+            }
+        }
     }
 
     /// Their trust, worked out again from what the looter has done.
@@ -676,6 +687,32 @@ mod tests {
         assert!(w
             .structures()
             .any(|(_, s)| s.kind == StructureKind::Building(crate::camp::Building::GreyTent)));
+    }
+
+    #[test]
+    fn the_grey_tent_has_one_flap_and_waits_for_a_clear_pitch() {
+        let bg = crate::background::Background::Gravedigger;
+        let mut w = World::new_practice(7, "Tess", bg.character(), Some(bg));
+        let level = w.camp().level.unwrap();
+        let plot = crate::data::data()
+            .camp
+            .plots
+            .iter()
+            .find(|p| p.site == crate::settlement::Site::Keepers)
+            .unwrap();
+        let (x, y) = plot.outside();
+        let outside = GridPos::new(level, x, y);
+        let door = outside.offset(0, -1);
+        w.player_mut().pos = door;
+        let mut w = keepers_come(w);
+        assert!(w.camp_plot(door).is_none());
+        w.perform(Action::Move(crate::geom::Dir8::S));
+        assert_eq!(w.player().pos, outside);
+        assert!(w.covered(door));
+        assert!(!w.camp_edge(outside.offset(1, 0), door));
+        w.perform(Action::Move(crate::geom::Dir8::N));
+        assert_eq!(w.player().pos, door);
+        assert!(w.person_in_reach(Trader::Keepers));
     }
 
     #[test]

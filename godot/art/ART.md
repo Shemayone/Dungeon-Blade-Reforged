@@ -12,6 +12,21 @@ The build is deterministic, so a rebuild that changes nothing leaves git
 clean. All strips are laid out left to right, one frame after another,
 like the GameMaker exports. Use nearest filtering (the project default).
 
+## The Grubstake
+
+The overhead camp uses the same 32-pixel grid as the moor. The ground
+strips in `camp/` are turf and clay. Four bits in the clay frame join
+paths to the north, east, south and west. The canvas strips pair a closed
+roof with the exposed floor for each dye. The inn, forge, infirmary and
+bunkhouses use the same pairs for each building stage. Furnishings are
+placed from the floor plans in `data/camp.ron`.
+
+The two-frame seated poses use the heads, coats and gear from the
+64-pixel character strips. Each has a stool, bent legs and new boots.
+Rebuild with `tools/art/build.py` after changing those strips. To rebuild
+just the camp from existing characters, set the environment variable
+`ONLY` to `grubstake` and run `python3 tools/art/build.py --extra`.
+
 ## Opening screens
 
 Run `python3 tools/art/opening.py` to rebuild the lossless WebP files in

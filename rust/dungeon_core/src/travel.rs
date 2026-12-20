@@ -59,6 +59,15 @@ pub fn route(
     goal: (i32, i32),
     open: impl Fn(i32, i32) -> bool,
 ) -> Option<Vec<(i32, i32)>> {
+    route_edges(from, goal, open, |_, _| true)
+}
+
+fn route_edges(
+    from: (i32, i32),
+    goal: (i32, i32),
+    open: impl Fn(i32, i32) -> bool,
+    edge: impl Fn((i32, i32), (i32, i32)) -> bool,
+) -> Option<Vec<(i32, i32)>> {
     if from == goal {
         return Some(Vec::new());
     }
@@ -88,7 +97,7 @@ pub fn route(
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let next = (cell.0 + dx, cell.1 + dy);
-                if next == cell || !open(next.0, next.1) {
+                if next == cell || !open(next.0, next.1) || !edge(cell, next) {
                     continue;
                 }
                 // A straight step is a little shorter than a slant, so
@@ -123,7 +132,8 @@ impl World {
         let Some(cell) = self.levels[pos.level].cell(pos.x, pos.y) else {
             return false;
         };
-        if !self.is_remembered(pos) || !cell.tile.is_walkable() {
+        if self.camp_tile(pos) == Some('x') || !self.is_remembered(pos) || !cell.tile.is_walkable()
+        {
             return false;
         }
         cell.structures.iter().all(|s| {
@@ -142,9 +152,13 @@ impl World {
         if !self.known_way(goal) {
             return None;
         }
-        route((here.x, here.y), (x, y), |x, y| {
-            self.known_way(GridPos::new(here.level, x, y))
-        })
+        let at = |(x, y)| GridPos::new(here.level, x, y);
+        route_edges(
+            (here.x, here.y),
+            (x, y),
+            |x, y| self.known_way(at((x, y))),
+            |a, b| self.camp_edge(at(a), at(b)),
+        )
     }
 
     /// Sets out for a remembered cell and takes the first step.
