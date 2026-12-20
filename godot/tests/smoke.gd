@@ -1110,6 +1110,22 @@ func _run_restock() -> void:
 	if gangs < 2 or gangs > 4:
 		return _fail("two to four gangs work the field")
 	var opened := _restock_number(line, "opened")
+	# A gang digs on about one trip in three: go out and come home
+	# until one of them has.
+	for trip in 12:
+		if opened >= 1:
+			break
+		game.restock_line("post")
+		if not game.do_in_reach("Take the trail"):
+			return _fail("the trail leads out again")
+		game.restock_line("post")
+		for i in 12:
+			if game.do_in_reach("Take the trail") and game.silver_line().contains("camp true"):
+				break
+			await _key(KEY_KP_5)
+		line = game.restock_line("")
+		print("home again: ", line)
+		opened = _restock_number(line, "opened")
 	if opened < 1 or _restock_number(line, "plundered") != before + opened:
 		return _fail("each gang opens mounds while the looter is away")
 	if _restock_number(line, "haul") <= 0 or _restock_number(line, "marks") < opened:
