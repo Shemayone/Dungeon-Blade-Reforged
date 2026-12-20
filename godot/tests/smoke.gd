@@ -36,6 +36,9 @@ extends Node
 ## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
 ## goes down it and walks through the district below and into the next.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
+## `--scenario=codex` opens the encyclopedia on F2, types a search,
+## follows links through a creature, a skill, an item and a page, steps
+## back and closes it again.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -160,6 +163,8 @@ func _ready() -> void:
 		await _run_snares()
 	elif scenario == "heir":
 		await _run_heir()
+	elif scenario == "codex":
+		await _run_codex()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -1182,6 +1187,37 @@ func _run_camp() -> void:
 	print("silver ", game.silver_line())
 	print("state ", game.state_line())
 	get_tree().quit(0)
+
+# The encyclopedia on F2: the front page, a search typed as a player
+# types it, an article picked from the list with Enter, links followed by
+# id and Backspace back, then Escape to close.
+func _run_codex() -> void:
+	await _key(KEY_ENTER)
+	if game.codex_line("") != "closed":
+		return _fail("the encyclopedia is shut at the start")
+	await _key(KEY_F2)
+	if game.codex_line("") != "open encyclopedia":
+		return _fail("F2 opens the front page: " + game.codex_line(""))
+	await _shot("400_codex_front")
+	await _type("ghoul")
+	await _key(KEY_ENTER)
+	if game.codex_line("") != "open ghoul":
+		return _fail("a search for ghoul shows the ghoul: " + game.codex_line(""))
+	await _shot("401_codex_ghoul")
+	for id in ["melee", "sword", "bestiary", "brewing", "barrow_lord", "strength"]:
+		if game.codex_line("article " + id) != "open " + id:
+			return _fail("article " + id + ": " + game.codex_line(""))
+		await _shot("40%d_codex_%s" % [2 + ["melee", "sword", "bestiary", "brewing", "barrow_lord", "strength"].find(id), id])
+	game.codex_line("search ")
+	await _key(KEY_BACKSPACE)
+	if game.codex_line("") != "open barrow_lord":
+		return _fail("Backspace goes back a page: " + game.codex_line(""))
+	await _key(KEY_ESCAPE)
+	if game.codex_line("") != "closed":
+		return _fail("Escape closes the encyclopedia")
+	# Escape shut the book and nothing else: no menu came up behind it.
+	await _key(KEY_D)
+	await _shot("409_codex_closed")
 
 func _type(text: String) -> void:
 	# Letters as a keyboard sends them: a key with its character.

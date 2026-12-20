@@ -1,0 +1,2170 @@
+// The encyclopedia, opened in play with F2.
+//
+// Each article is written here by hand. Its stat box and any table it
+// names are built by the game from the data files (rust/dungeon_core/
+// src/codex.rs), so the numbers never need writing twice.
+//
+// id:        an article about a creature, attribute, skill or item has
+//            the id of the thing in snake case: ghoul, melee, strength,
+//            two_handed_sword. Other pages choose their own.
+// kind:      Page, Creature, Attribute, Skill or Item.
+// title:     needed for pages; the rest take the thing's own name.
+// group:     where it is listed in the index; worked out if left out.
+// quote:     the game's own words for the thing. Left out, the examine
+//            line from data/text/items.ron or creatures.ron is used.
+// lead:      the opening paragraphs.
+// sections:  heading, text, list, table (built from data), after.
+// notes:     short points, listed under Notes.
+// see_also:  ids.
+//
+// [[id]] links to an article, [[id|words]] with other words. [term]
+// names come from data/text/names.ron.
+//
+// The house style is the plain voice of a players' wiki. Say what a
+// thing is and what it does, give the number, and stop. No sales talk,
+// no summing up, no dashes standing in for commas. codex.rs has a test
+// that fails on the commonest machine-prose tics.
+(
+    contents: [
+        ("General", ["Pages"]),
+        ("Bestiary", ["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Tier 5"]),
+        ("Attributes", ["Attributes"]),
+        ("Skills", ["Strength", "Agility", "Endurance", "Wisdom", "Wits", "Willpower"]),
+        ("Items", ["Weapons", "Armour and clothing", "Tools", "Light", "Supplies", "Brews and pots", "Ingredients", "Containers", "Grave goods"]),
+    ],
+    articles: [
+        // ================================================================
+        // Pages
+        (
+            id: "encyclopedia",
+            kind: Page,
+            title: "Encyclopedia",
+            group: "Pages",
+            lead: [
+                "This is the looter's reference to the barrows of [region]: the things that live and do not live under the mounds, the six attributes and eighteen skills that make up a looter, and every item that can be bought at [camp] or carried out of a tomb.",
+                "Every number in the stat boxes and tables is read from the game's own data, so it is always current. Words in gold are links. Click one to open the article, and use Backspace to go back.",
+            ],
+            sections: [
+                (
+                    heading: "Where to start",
+                    list: [
+                        "[[bestiary|Bestiary]]: every creature by tier, with what each one is weak to.",
+                        "[[checks|Checks]]: how a roll works, which every other article assumes.",
+                        "[[attributes|Attributes]] and [[skills|Skills]]: what each rating does and what it costs to raise.",
+                        "[[weapons|Weapons]], [[armour|Armour and clothing]], [[tools|Tools and supplies]] and [[brewing|Brewing]].",
+                        "[[grave_goods|Grave goods]] and [[metals_and_condition|Metals and condition]]: what a find is worth.",
+                    ],
+                ),
+                (
+                    heading: "Using this screen",
+                    list: [
+                        "F2 opens and closes the encyclopedia. Escape closes it too.",
+                        "Type to search. Titles that match come first, then every article that mentions the words.",
+                        "Up and Down move through the list, and Enter opens the article picked.",
+                        "Backspace with an empty search box goes back to the last article read.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "checks",
+            kind: Page,
+            title: "Checks",
+            group: "Pages",
+            lead: [
+                "A check is the roll that settles anything a looter tries when the outcome is in doubt. Roll two six-sided dice, add the [[attributes|attribute]] and the [[skills|skill]] that fit the task and any modifiers, and compare the total with a target number. Meeting or beating the target is a success.",
+            ],
+            sections: [
+                (
+                    heading: "Target numbers",
+                    text: ["Each task has a difficulty. Obstacles and traps take theirs from the danger tier of the district: Standard in tiers 1 and 2, Hard in tier 3, Severe in tier 4 and Heroic in tier 5, unless the article says otherwise."],
+                    table: "difficulties",
+                ),
+                (
+                    heading: "Modifiers",
+                    text: ["Modifiers add together, and the log names every one that counted. The common ones:"],
+                    list: [
+                        "The quality of the tool or weapon: its metal and its condition, from -3 to +5. See [[metals_and_condition]].",
+                        "A careful attempt outside a fight: +2, and it takes twice as long. A hasty one: -2, in half the time.",
+                        "-1 for each light wound and -2 for each untreated serious wound.",
+                        "-1 in dim light and -3 in darkness, for anything done by sight.",
+                        "-2 to Agility checks when burdened, -4 when overloaded.",
+                        "+1 from a supporting skill rated 4 or more. [[packing|Packing]] supports [[bargain|Bargain]], and [[poisons|Poisons]] supports [[healing|Healing]] and [[witchcraft|Witchcraft]].",
+                        "+2 from knowledge: a rumour, lore fragment or testament that names the answer.",
+                    ],
+                ),
+                (
+                    heading: "Criticals, fumbles and degrees",
+                    text: [
+                        "Double six always succeeds. Double one always fails, and the failure comes with a setback that suits the task: a snapped pick, a dropped torch, a slip on the stair.",
+                        "Every full 3 points over the target is a degree of success. In a fight each degree adds 2 to the damage of a blow.",
+                    ],
+                ),
+                (
+                    heading: "Pushing a roll",
+                    text: ["After a failed check the looter may push it once with P: pay 3 stamina and roll the lower die again. A new 1 turns the failure into a fumble. A fumble cannot be pushed, and neither can a check of [[lore|Lore]] or [[witchcraft|Witchcraft]], nor any check made with no stamina left."],
+                ),
+                (
+                    heading: "Opposed checks",
+                    text: ["When two people work against each other, one rolls and the other sets the target at 7 plus their own attribute and skill, or 5 plus them if they are asleep or unaware. [[stealth|Stealth]] meets [[detection|Detection]] this way, [[bargain|Bargain]] meets a trader's haggling, and [[might|Might]] meets Might in a grapple."],
+                ),
+                (
+                    heading: "Trying again",
+                    text: ["A task that failed can be tried again at full cost in time, stamina and noise. A check to know or notice something cannot: a failed Lore, Detection or Empathy roll stands until something changes, such as better light, a new clue or a higher rating."],
+                ),
+            ],
+            see_also: ["attributes", "skills"],
+        ),
+        (
+            id: "bestiary",
+            kind: Page,
+            title: "Bestiary",
+            group: "Pages",
+            lead: [
+                "The bestiary lists every creature met under the mounds and on the moor around them, sorted by danger tier. The tier of a district sets which creatures are placed there, how hard its obstacles are, and how much dread the first sight of its dead costs a looter.",
+                "Most of what is down there can be beaten with the right tool more easily than with a better sword. Each article gives the creature's weakness under Tactics.",
+            ],
+            sections: [
+                (
+                    heading: "Reading a stat box",
+                    list: [
+                        "Attack is added to 2d6 and must reach the looter's Defence to hit.",
+                        "Defence is what the looter's attack roll must reach.",
+                        "Damage is dealt on every hit, plus 2 for each degree of success.",
+                        "Armour is taken off the damage of every blow that lands on it.",
+                        "Wound threshold: damage above it is a serious wound and costs the creature 2 Hits. Anything less that gets through costs 1.",
+                        "Hits are the wounds it can take before it falls.",
+                        "Pace is turns per step. A looter walks at 1, so a pace of 1.5 can be outwalked.",
+                        "Morale is rolled on 2d6 when it is badly hurt, loses its leader or is outnumbered. A roll above it breaks the creature. The dead never break.",
+                        "Dread on sight is what the first sight of it adds to the looter's dread, unless a [[guts|Guts]] check succeeds.",
+                    ],
+                ),
+                (
+                    heading: "Families",
+                    list: [
+                        "Vermin follow smells as well as sounds, and fire close by makes them check morale.",
+                        "Risen dead never flee and rarely leave their district. Most lie dormant until their tomb is disturbed.",
+                        "Spirits pass through walls and doors and cannot be harmed by plain steel. Fire does half damage to them, and weapons of magical alloy, ghost salt and rites do full damage.",
+                        "Constructs guard a hall or threshold and do not leave it.",
+                        "The living carry light, can be talked to before a fight, pick up loot, and remember the looter between expeditions.",
+                    ],
+                ),
+                (
+                    heading: "Behaviour",
+                    text: [
+                        "A creature is at rest, investigating, hunting, fleeing or returning to its post. Noise moves it between these: a creature that hears something walks to the sound, not to the looter, so a thrown urn or a slammed door is a working distraction. It hunts only what it has seen, and gives up after some turns without sight of it.",
+                        "Creatures placed together share what they know. When one starts hunting, the others in earshot come to look.",
+                    ],
+                ),
+                (
+                    heading: "All creatures",
+                    table: "creatures",
+                ),
+            ],
+        ),
+        (
+            id: "attributes",
+            kind: Page,
+            title: "Attributes",
+            group: "Pages",
+            lead: [
+                "A looter has six attributes, each rated from 1 to 6. An attribute is added to every [[checks|check]] made with one of the three [[skills|skills]] it governs, and most of them also set a number on the character sheet, such as the stamina pool or the carry limit.",
+                "Every attribute starts at 2. At creation a looter has 40 points to spend on attributes and skills together, and no rating may start above 5. Lowering an attribute to 1 gives 2 points back. Later steps cost development points; see [[skills|Skills]] for how they are earned.",
+            ],
+            sections: [
+                (
+                    heading: "The six attributes",
+                    table: "attributes",
+                ),
+            ],
+            see_also: ["skills", "checks"],
+        ),
+        (
+            id: "skills",
+            kind: Page,
+            title: "Skills",
+            group: "Pages",
+            lead: [
+                "There are eighteen skills, three under each [[attributes|attribute]]. A check adds the skill's rating to its attribute's. Skills start at 1 and go up to 6. Each step costs more than the one before it: 2 points for rating 2, then 4, 6, 8 and 10.",
+                "Several skills change what a looter can do once they reach 4 or 6, beyond making the rolls easier. These are listed in each article under Perks.",
+            ],
+            sections: [
+                (
+                    heading: "All skills",
+                    table: "skills",
+                ),
+                (
+                    heading: "Raising a rating",
+                    text: [
+                        "Development points are earned at the alehouse in [camp]. Every 100 silver spent on a night out there buys one point, and a night that becomes a legend adds one more. The keeper raises a rating one step for its cost in points, at most one skill and one attribute each visit.",
+                        "A critical success on a skill check made away from camp is a lesson: the next step in that skill costs 2 points less.",
+                    ],
+                ),
+                (
+                    heading: "What the ratings are called",
+                    text: ["The character sheet names each rating in words."],
+                    table: "ratings",
+                ),
+            ],
+            see_also: ["attributes", "checks"],
+        ),
+        (
+            id: "weapons",
+            kind: Page,
+            title: "Weapons",
+            group: "Pages",
+            lead: [
+                "A weapon adds its damage to the wielder's [[strength|Strength]] on every hit. Weapons are bought from the smith in iron, and found in tombs in every metal from copper to the magical alloy of the old smiths. Metal and condition add to the attack roll; see [[metals_and_condition]].",
+            ],
+            sections: [
+                (
+                    heading: "Edged, pointed and blunt",
+                    list: [
+                        "Blunt weapons ignore 1 point of armour, and break bone at full damage.",
+                        "Edged and pointed weapons do half damage to anything made of bone, such as the [[bone_walker]] and the [[bone_heap]].",
+                        "Against stone, as with the [[stone_warden]], edges and points lose 3 more damage. A [[pickaxe]] does not.",
+                    ],
+                ),
+                (
+                    heading: "Blows",
+                    list: [
+                        "F strikes, for 1 stamina.",
+                        "H is a heavy blow: 3 more damage, for 3 stamina with a one-handed weapon or 2 with a two-handed one. It leaves the looter off balance.",
+                        "A dagger or knife does 2 more damage to a target that never saw the looter coming.",
+                        "Fighting bare-handed uses [[might|Might]] in place of [[melee|Melee]], for 1 damage.",
+                    ],
+                ),
+                (
+                    heading: "Every weapon",
+                    table: "weapons",
+                    after: ["Tools that can be swung, such as the pickaxe, shovel and crowbar, are listed too. They strike at -1."],
+                ),
+            ],
+        ),
+        (
+            id: "armour",
+            kind: Page,
+            title: "Armour and clothing",
+            group: "Pages",
+            lead: [
+                "Armour is taken off the damage of a blow that lands where it covers. Where a blow lands is rolled: head on 1, body on 2 to 4 and legs on 5 or 6. Each slot holds one piece, and an empty slot has armour 0. Boots and wraps cover nothing, and are worn for what else they do.",
+                "Mail is the best protection that can be bought and the heaviest. A full suit of coif, coat and legs weighs 21 stones, which a strong looter can wear and still carry home a fair haul, and a weak one cannot.",
+            ],
+            sections: [
+                (
+                    heading: "Every piece",
+                    table: "armour",
+                ),
+            ],
+            see_also: ["weapons", "metals_and_condition"],
+        ),
+        (
+            id: "tools",
+            kind: Page,
+            title: "Tools and supplies",
+            group: "Pages",
+            lead: [
+                "Every tool answers at least one obstacle, and no pack holds them all, so choosing what to leave at [camp] is the first decision of an expedition. Light is the second: a looter in the dark fights at -3 and cannot read, search or bandage well.",
+            ],
+            sections: [
+                (heading: "Tools", table: "tools"),
+                (heading: "Light", table: "light"),
+                (heading: "Supplies", table: "supplies"),
+                (heading: "Containers", table: "containers"),
+            ],
+            see_also: ["brewing"],
+        ),
+        (
+            id: "brewing",
+            kind: Page,
+            title: "Brewing",
+            group: "Pages",
+            lead: [
+                "Brews, pots and poisons are made from what the barrows hold. B opens the making list. At [camp] a batch takes an evening; away from it, it takes the turns given in the recipe, and most need a flame burning beside the work. [[witchcraft|Witchcraft]] brews, [[poisons|Poisons]] distils and [[crafting|Crafting]] builds.",
+                "A failed check wastes what went in. Double six makes one more than the recipe gives. Double one wastes the batch and brings a mishap that fits it: a scald, a burn, a lungful of spores, or whatever was kept in the jar getting out.",
+            ],
+            sections: [
+                (heading: "Recipes", table: "recipes"),
+                (
+                    heading: "Gathering",
+                    text: ["Bog herbs are picked on the bog of the moor. Spider glands are cut from a dead [[crypt_spider]], and grave mold is scraped from a patch with a [[poisons|Poisons]] check. Burial cloth is torn from the dead themselves, which costs a little dread."],
+                ),
+                (heading: "Brews and pots", table: "brews"),
+                (heading: "Ingredients", table: "ingredients"),
+            ],
+        ),
+        (
+            id: "grave_goods",
+            kind: Page,
+            title: "Grave goods",
+            group: "Pages",
+            lead: [
+                "Grave goods are the reason to go down. Most are worth what they are made of: the same goblet fetches 5 silver in clay and 150 in gold. The fence pays half of what a piece is worth, less for unidentified finds; see [[bargain|Bargain]].",
+                "When the pack is full, two numbers decide what stays behind: silver per cell and silver per stone. Small gold beats large bronze on both.",
+            ],
+            sections: [
+                (heading: "Every good", table: "goods", after: ["Pieces with only a first value are not graded by metal."]),
+                (heading: "Coins", table: "coins"),
+                (heading: "Gems", table: "gems"),
+            ],
+            see_also: ["metals_and_condition"],
+        ),
+        (
+            id: "metals_and_condition",
+            kind: Page,
+            title: "Metals and condition",
+            group: "Pages",
+            lead: [
+                "Every weapon, tool and piece of mail has a metal and a condition. Both add to checks made with it, and both set its price. Armour gets half of the total, rounded toward zero, added to its armour value: a pristine steel coat has armour 4, and a rusted iron coif armour 2.",
+            ],
+            sections: [
+                (heading: "Metals", table: "metals"),
+                (
+                    heading: "Condition",
+                    table: "conditions",
+                    after: ["A serious wound through a piece of armour takes a step off its condition, and a rusted piece that loses one falls apart. A rusted weapon snaps on a fumbled attack. The smith repairs one step at a time."],
+                ),
+            ],
+            see_also: ["weapons", "armour"],
+        ),
+
+        // ================================================================
+        // Bestiary, tier 1
+        (
+            id: "rat_pack",
+            kind: Creature,
+            lead: [
+                "A rat pack is a swarm of eight or so barrow rats that moves and fights as one creature. Packs nest in ossuaries and plundered rooms, one or two to a place, and are among the first things a new looter meets.",
+                "Rats leave a healthy looter alone. A pack goes for blood: it hunts anyone carrying a wound who comes within 6 tiles, and otherwise drifts about its rooms.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["Because a pack is many small bodies, shields and parries do nothing against it. The looter's Defence against a pack comes from [[dodge|Dodge]] alone. Each Hit it takes stands for a third of the rats running off or dying."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Treat wounds before going near a nest. An unwounded looter can walk past a pack.",
+                        "Fire close by makes vermin check morale, and a pack with morale 6 breaks easily.",
+                        "Any weapon will do. A pack has no armour and only 3 Hits.",
+                    ],
+                ),
+            ],
+            notes: ["Droppings along the foot of a wall and gnawed candle ends mean a nest is near."],
+            see_also: ["grave_beetle"],
+        ),
+        (
+            id: "grave_beetle",
+            kind: Creature,
+            lead: [
+                "The grave beetle is a large black beetle that lives in barrows in groups of two to five. Beetles are blind to anything but light. They walk toward any flame they can see and take no notice of a looter in the dark.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["The shell gives a beetle armour 2, of which blunt weapons ignore 1, as they do with any armour. A beetle bites for little damage, but there are always several."],
+                ),
+                (
+                    heading: "Chewing",
+                    text: ["Beetles eat leather and hemp. A beetle standing beside a tied [[rope]] has a 1 in 6 chance each turn of gnawing through it, which can leave a looter stranded at the bottom of a shaft."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Leave a light burning in a side room and work in the dark. The beetles go to the light.",
+                        "Guard the rope out, or carry a second one.",
+                        "A [[mace]] or club does a point more against the shell than a blade.",
+                    ],
+                ),
+            ],
+            notes: ["Clicking near lamps and straps chewed to rags are the signs of beetles."],
+        ),
+        (
+            id: "bone_walker",
+            kind: Creature,
+            lead: [
+                "The bone-walker is the commonest of the risen dead: a skeleton that stands up when its tomb is disturbed. Until it moves it looks like any other heap of bones, and the log calls it one.",
+                "A bone-walker lies dormant until something of its tomb is moved or a loud enough noise reaches it. Whoever wakes it gets no surprise on it.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["Bone turns edges and points: swords, axes, daggers, spears and arrows do half damage after armour. Blunt weapons break it in full. With 3 Hits and a Defence of 9 it is an easy kill with a [[mace]] and a slow one with a [[sword]]."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Carry something blunt. Even a [[pickaxe]] or [[shovel]] does better than a blade.",
+                        "Take grave goods quietly and from the far side of the room if the bones lie near the door.",
+                        "Barrow lords keep bone-walkers in mail as a guard. These have 2 more Hits.",
+                    ],
+                ),
+            ],
+            notes: ["Bones laid out too neatly, as if they lay down on purpose, are a bone-walker waiting."],
+            see_also: ["barrow_lord", "tomb_cultist"],
+        ),
+        (
+            id: "shambler",
+            kind: Creature,
+            lead: [
+                "A shambler is a bloated corpse, slow and strong. It is the slowest of the tier 1 dead, taking one and a half turns to cover a step, and the hardest to put down, with 5 Hits and a wound threshold of 6.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: [
+                        "A shambler's first hit takes hold of its victim in place of wounding. From then on it crushes the held looter every turn without needing to roll, until they break free with [[might|Might]] or it is destroyed.",
+                        "Shamblers are dry inside and burn readily. A burning weapon such as a lit [[torch]] does double damage to one.",
+                    ],
+                ),
+                (
+                    heading: "Senses",
+                    text: ["The smell of a shambler carries further than the sight of it. The log warns of a sweet, foul air when one is within a few tiles and out of sight."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Walk away. Anyone unburdened outpaces it.",
+                        "Strike it with fire, or throw a [[fire_pot]] where it will walk through.",
+                        "Do not let it close in a dead end.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "whisperer",
+            kind: Creature,
+            title: "Whisperer",
+            group: "Tier 1",
+            quote: "A grey shape at the edge of the light. When you look straight at it, it is not there.",
+            lead: [
+                "A whisperer is a ghost that cannot be fought and has no stat block. It attaches itself to a looter, follows at the edge of the light, comes close in the dark, and talks.",
+                "One may attach on a wandering result underground, or to whoever carries off a piece that its dead owner wants back.",
+            ],
+            sections: [
+                (
+                    heading: "Whispers",
+                    text: ["About once in a hundred turns, and more often as the looter's dread grows, it says something. It may be a true thing about the district, a false one, the name of a tomb's owner, something about looters who died in this field before, or nothing. Dread rises for as long as it follows. Whispers appear in the log in their own colour."],
+                ),
+                (
+                    heading: "Getting rid of one",
+                    list: [
+                        "Lay the wanted piece back in its tomb.",
+                        "Leave the district it haunts.",
+                        "Go back to [camp]. One in six follows even there, and waits at the edge of the firelight.",
+                    ],
+                ),
+            ],
+            notes: [
+                "A looter with [[empathy|Empathy]] or [[lore|Lore]] can try to tell a true whisper from a false one.",
+                "Cold breath on the back of the neck is the only warning.",
+            ],
+        ),
+        (
+            id: "scavenger",
+            kind: Creature,
+            lead: [
+                "A scavenger is a lone looter too poor or too frightened to dig for themselves. They keep out of the light, come up behind other looters, take one small thing out of the pack and run.",
+            ],
+            sections: [
+                (
+                    heading: "Theft",
+                    text: ["A scavenger that reaches the looter unnoticed makes a [[stealth|Stealth]] check against the looter's [[detection|Detection]]. On a success it takes one small item and runs at once."],
+                ),
+                (
+                    heading: "Caught",
+                    text: ["Scavengers break at the first sign of a real fight, with morale 5. Caught, one usually gives up, and is worth more alive: it hands back what it took, and for 5 silver it tells something true about the field. With [[empathy|Empathy]] at Hard a caught scavenger hires on as a porter for half the wage of one from [camp], though now and then one runs off with the load."],
+                ),
+            ],
+            notes: ["Fresh boot prints and an emptied coffin with its lid left off mean a scavenger has been through."],
+            see_also: ["rival_looter"],
+        ),
+
+        // ================================================================
+        // Bestiary, tier 2
+        (
+            id: "ghoul",
+            kind: Creature,
+            lead: [
+                "Ghouls are lean grey dead that eat corpses and prefer the dying. They hunt in packs of two to four and are the first of the dead to fight with any cunning.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    list: [
+                        "Numbing touch. Every wound a ghoul deals takes 2 off the target's [[agility|Agility]] for 60 turns. At Agility 0 the target is paralysed for 10 turns.",
+                        "Flanking. Ghouls work round the target to attack from sides no other ghoul holds, so the -2 Defence for each extra attacker always counts.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Fight in a doorway or a corridor one tile wide, so only one can reach.",
+                        "A [[brawn|Brawn]] check at Standard resists the numbing.",
+                        "Kill them one at a time. With 4 Hits and Defence 10 a ghoul goes down quickly once it is alone.",
+                    ],
+                ),
+            ],
+            notes: ["Cracked bones with the marrow sucked out are the sign of a ghoul lair."],
+        ),
+        (
+            id: "bog_dead",
+            kind: Creature,
+            lead: [
+                "The bog-dead are bodies kept by the peat, found in flooded rooms underground and in the bog of the moor. One lies hidden under the water until someone wades close, then rises beside them.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: [
+                        "A bog-dead's hit takes hold, as a [[shambler]]'s does. Out of the water it is slow, and it will not go more than 6 tiles from it.",
+                        "Coming beside a hidden one gives the looter a single [[detection|Detection]] roll at Hard. A success shows the bubbles; a failure lets it strike first.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Keep to causeways and dry stone where there is a choice.",
+                        "Lure it out of the water and walk away from it.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "crypt_spider",
+            kind: Creature,
+            lead: [
+                "The crypt spider is a pale spider as long as an arm that waits flat on ceilings and lintels. It drops on the first creature to pass under it, with surprise unless a [[detection|Detection]] roll at Hard spotted it first.",
+            ],
+            sections: [
+                (
+                    heading: "Venom",
+                    text: ["Any wound from a crypt spider carries weak poison, and from tier 3 districts onward strong poison. Poison drains the looter over time until it runs its course or an [[antidote]] ends it."],
+                ),
+                (
+                    heading: "Uses",
+                    text: ["A dead spider yields a [[spider_gland]], which [[poisons|Poisons]] turns into venom and antidotes. The witch at [camp] buys glands at full value."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Look up at doorways. Walking carefully gives the Detection roll its best chance.",
+                        "Carry an antidote below the first tier.",
+                        "It is fragile: 3 Hits, morale 7, and it breaks when hurt.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "grave_mold_patch",
+            kind: Creature,
+            title: "Grave mold patch",
+            group: "Tier 2",
+            quote: "A bloom of bright green and copper-orange mold furring the goods, pretty as verdigris.",
+            lead: [
+                "Grave mold is a hazard, not a creature. It grows in bright patches over grave goods and remains, and it is always in plain sight. The goods under a patch are often worth having, once the mold has been dealt with.",
+            ],
+            sections: [
+                (
+                    heading: "Spores",
+                    text: ["Touching the goods or striking the patch bursts it, filling the air within 2 tiles with spores. Everyone inside checks [[brawn|Brawn]] at Hard or catches spore lung, which shrinks the stamina pool until it is treated at [camp]."],
+                ),
+                (
+                    heading: "Removal",
+                    list: [
+                        "Hold a lit torch to it for 3 turns. The fire also burns any linen, scroll or wood under it.",
+                        "A [[fire_pot]] burns it away at once.",
+                        "A [[poisons|Poisons]] check takes a sample of [[grave_mold]] for brewing without bursting it.",
+                    ],
+                ),
+            ],
+            notes: ["A sweet smell like rotting fruit is the sign of mold nearby."],
+        ),
+        (
+            id: "niche_lurker",
+            kind: Creature,
+            lead: [
+                "A niche lurker is a corpse that lies among the bones of a niche wall and waits for a hand. It does not stir until someone searches its niche, and then it grabs.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["The lurker strikes whoever reaches into its niche, with surprise unless a [[detection|Detection]] roll at Hard noticed that its niche has no dust. Its hit takes hold, and it must be broken off with [[might|Might]]."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Look at a niche before searching it. A clean one is a bad sign.",
+                        "Its Defence is low, 8, so once it is in the open it falls quickly.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "rival_looter",
+            kind: Creature,
+            quote: "Three to five rivals with picks, lanterns and the look of people who have done this before and done worse.",
+            lead: [
+                "Rival looters are the living competition: people from [camp] or beyond, working the same mounds in gangs of three to five, one of them a [[gang_leader]]. They carry light, can be talked to, and remember what was done to them.",
+            ],
+            sections: [
+                (
+                    heading: "Meeting a gang",
+                    text: ["A gang's mood is rolled when it first sees the looter, and shifted by how earlier gangs were treated. A gang may be wary, greedy, friendly, hostile or desperate. It can be talked to with [[empathy|Empathy]], paid or haggled with by [[bargain|Bargain]], threatened, helped, fought or left alone. Y yields to a gang that has the upper hand."],
+                ),
+                (
+                    heading: "Between expeditions",
+                    text: ["Gangs dig while the looter is away. Each restock, a gang has about a one in three chance of robbing a mound in the field, and what it sells at the fence lowers prices there for a while."],
+                ),
+                (
+                    heading: "Combat",
+                    text: ["A rival looter is about as dangerous as a tier 2 dead and has morale 6. A gang retreats in order when it breaks, carrying its wounded, and its leader holds its nerve."],
+                ),
+            ],
+            notes: ["Torchlight ahead, voices and a rope that is not yours mean a gang is digging."],
+            see_also: ["gang_leader", "scavenger"],
+        ),
+        (
+            id: "gang_leader",
+            kind: Creature,
+            lead: [
+                "The gang leader heads a band of [[rival_looter|rival looters]] and does the talking. A leader is a little tougher than the rest, with 4 Hits and morale 8, and holds the gang's nerve: if the leader falls, the others must check morale at once.",
+            ],
+            sections: [
+                (
+                    heading: "Parley",
+                    text: ["The leader opens with words that fit the gang's mood. A looter with [[empathy|Empathy]] 4 or more reads the gang's mood and morale at a glance; anyone else rolls Empathy to judge them."],
+                ),
+            ],
+            see_also: ["rival_looter"],
+        ),
+        (
+            id: "risen_looter",
+            kind: Creature,
+            group: "Tier 2",
+            lead: [
+                "A risen looter is a looter of [camp] who died under the barrows and got up again. It wears the gear it died in and walks the way its owner walked. When a looter dies, the next one may meet them like this.",
+            ],
+            sections: [
+                (
+                    heading: "Rising",
+                    text: ["A body left where it fell may be stripped by other gangs, or rise at a restock with everything still on it. Heaping stones over the body lays it to rest for good, and leaves a grave marker."],
+                ),
+                (
+                    heading: "Combat",
+                    text: ["It fights as well as a good tier 2 dead, with the dead looter's weapon in hand, and like all dry corpses it burns: fire does double damage."],
+                ),
+            ],
+            notes: ["Destroying one leaves its body, and its gear, to be taken home."],
+        ),
+
+        // ================================================================
+        // Bestiary, tier 3
+        (
+            id: "wight",
+            kind: Creature,
+            lead: [
+                "A wight is a noble or warrior that guards its own tomb and its own goods, and knows who has them. It is the first of the dead that will follow a looter out of the room.",
+            ],
+            sections: [
+                (
+                    heading: "Pursuit",
+                    text: ["A wight hunts whoever carries anything taken from its tomb, wherever they go on its level. Dropping the goods ends the hunt: it picks them up and carries them home."],
+                ),
+                (
+                    heading: "Combat",
+                    text: ["Every wound a wight deals also drains 2 stamina and makes the victim's stamina pool a point smaller until a night at [camp]. Seeing one costs 3 dread unless a [[guts|Guts]] check at Hard holds."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Clear the way out before taking anything from a wight's tomb.",
+                        "Its tomb is colder than the corridor outside, and the log says so.",
+                        "If the fight is going badly, drop the goods and walk away.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "mourning_shade",
+            kind: Creature,
+            lead: [
+                "The mourning shade is a spirit of grief that hates light. It drifts through walls and doors, and strikes only at those standing in darkness.",
+            ],
+            sections: [
+                (
+                    heading: "Snuffing light",
+                    text: ["Within 3 tiles of a shade, torches go out at once and lamps have an even chance of going out each turn. Flames within 8 tiles lean with no draught, which is the warning."],
+                ),
+                (
+                    heading: "Combat",
+                    text: ["A shade's blows pass through armour, and each one that lands adds 2 dread. As a spirit it cannot be hurt by plain steel. Fire does half damage, and a weapon of magical alloy, [[ghost_salt]] and rites do full damage."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Carry a second light, and keep it lit away from the first.",
+                        "Stand in burning oil from a [[fire_pot]]. Fire is light, and a shade will not strike someone standing in light.",
+                        "Throw ghost salt.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "stone_warden",
+            kind: Creature,
+            lead: [
+                "A stone warden is a statue that wakes when someone crosses the threshold of the hall it guards. It never leaves that hall, and goes back to its plinth when the hall is empty.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["Wardens have armour 5, and edged and pointed weapons lose 3 more damage against them. A [[pickaxe]] and blunt weapons do not lose the extra 3. A warden hits harder than anything else in tier 3, for 9, but it is slow, taking 1.4 turns to a step."],
+                ),
+                (
+                    heading: "Reward",
+                    text: ["A broken warden leaves its eyes behind: two gems, worth more in deeper districts."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Bring a pickaxe or a mace, not a sword.",
+                        "Anyone unburdened can outrun one. Step back out of the hall and it stops.",
+                    ],
+                ),
+            ],
+            notes: ["A statue with clean feet in a dusty room is a warden."],
+        ),
+        (
+            id: "masked_dead",
+            kind: Creature,
+            lead: [
+                "The masked dead is a body of rank buried under a [[burial_mask]] of bronze, silver or gold. While the mask is on its face nothing wakes it, neither noise nor the looting of the rest of its tomb.",
+            ],
+            sections: [
+                (
+                    heading: "The mask",
+                    text: ["Taking the mask wakes it at once, and it attacks the taker before anyone else. From then on it hunts the mask as a [[wight]] hunts its goods. A mask is worth from 60 silver in copper to 1,200 in gold, and takes 2 by 2 cells in the pack."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Take everything else first, then the mask, with the way out already clear.",
+                        "Dropping the mask stops the hunt.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "tomb_cultist",
+            kind: Creature,
+            lead: [
+                "Tomb cultists are living worshippers of [faction_cult] who keep their rites by candlelight deep in the maze, in cells of three to six. How a cell treats the looter depends on the looter's standing with the cult.",
+            ],
+            sections: [
+                (
+                    heading: "Rites",
+                    text: ["One cultist in three knows a rite. An adept can raise a fresh corpse within 4 tiles as a [[bone_walker]] in 3 turns, and casts black fire at a target 2 to 6 tiles away for 5 damage. Anything a cell kills, it raises, hired hands included."],
+                ),
+                (
+                    heading: "Trade",
+                    text: ["A cell that is willing to let the looter be will also buy grave goods and sell what the living need underground. Standing rises with gifts and fair dealing and falls with blood."],
+                ),
+            ],
+            notes: ["Chanting, and fresh candles where nobody should be, mean a cell is close."],
+            see_also: ["blood_bound"],
+        ),
+        (
+            id: "urn_swarm",
+            kind: Creature,
+            lead: [
+                "An urn swarm is a cloud of small hungry spirits kept in an [[organ_jar]] and let out when the jar breaks. It fills a 3 by 3 area and moves as one.",
+            ],
+            sections: [
+                (
+                    heading: "Effect",
+                    text: ["A swarm makes no attack roll. Every living thing inside it loses 2 stamina and gains 1 dread each turn. It harms nothing else, and after 60 turns it fades away by itself."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Do not break organ jars. Carry them at a walk; they break when dropped, thrown or fumbled.",
+                        "Step out of the cloud and keep moving. It is quick but not clever.",
+                        "As a spirit it takes no harm from steel. A [[fire_pot]] or [[ghost_salt]] deals with it.",
+                    ],
+                ),
+            ],
+            notes: ["A jar that rattles when lifted holds a swarm."],
+        ),
+
+        // ================================================================
+        // Bestiary, tiers 4 and 5
+        (
+            id: "barrow_lord",
+            kind: Creature,
+            lead: [
+                "A barrow lord is the master of a great tomb. Each one is generated with its own name, a guard of [[bone_walker|bone-walkers]] in mail, and a weakness called its bane.",
+            ],
+            sections: [
+                (
+                    heading: "The bane",
+                    text: ["A lord's bane is bronze, its own sword buried apart from it, its true name spoken aloud, or running water it will not cross. Met with its bane, a lord is 3 easier to hit and takes double damage. The bane is always written on a testament stone near its hall, which is true, and is talked about at [camp], which may not be."],
+                ),
+                (
+                    heading: "The hall",
+                    text: ["When the fight starts, a stone slab drops across the doorway behind the looter. Iron [[spikes]] driven into the threshold beforehand keep it up. A lord's name is carved over every lintel in the rooms around its hall."],
+                ),
+                (
+                    heading: "Reward",
+                    text: ["Destroying a lord takes 5 off the looter's dread. Its hoard holds goods of noble or royal rank and one notable piece."],
+                ),
+            ],
+            see_also: ["testament"],
+        ),
+        (
+            id: "wraith",
+            kind: Creature,
+            lead: [
+                "A wraith is a spirit of the old dead that walks through stone. It is the hardest spirit to pin down: wounded, it goes back into the wall and comes out again 20 turns later from another side.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["A wraith's blows pass through armour, and each serious wound it deals takes a point of [[endurance|Endurance]] until a night at [camp]. It is untouched by plain steel, as every spirit is."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Lay a line of [[ghost_salt]] across the doorways of one room. A wraith cannot cross it.",
+                        "Fight it there with fire, magical alloy and rites.",
+                    ],
+                ),
+            ],
+            notes: ["Frost on the stone is the sign of a wraith."],
+        ),
+        (
+            id: "bone_heap",
+            kind: Creature,
+            lead: [
+                "A bone heap is a mass of fused dead that fills a passage from wall to wall. It cannot be passed, only destroyed or avoided. It moves at half a looter's pace and changes the map as it goes.",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    text: ["The heap strikes everything beside it each turn, and a hit knocks the target down. It grows by 2 Hits for every corpse and set of remains it rolls over. Bone halves edges and points, and fire does double damage."],
+                ),
+                (
+                    heading: "Bringing the roof down",
+                    text: ["Where a heap lairs there is a ceiling prop in a passage not far off. Breaking it with [[toil|Toil]] takes 20 turns and drops the roof on whatever is under it, destroying the heap and closing that passage for good."],
+                ),
+            ],
+            notes: ["A corridor swept clean of bones means a heap has passed."],
+        ),
+        (
+            id: "blood_bound",
+            kind: Creature,
+            lead: [
+                "The blood-bound are living thralls of [sorceress], tied to her by a red thread at the wrist. They have no morale and feel no fear, and they heal a Hit each time they draw blood.",
+            ],
+            sections: [
+                (
+                    heading: "The thread",
+                    text: ["An aimed blow with an edge at the wrist that lands cuts the thread. The thrall drops, alive and itself again, and can be questioned about what it saw."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Aim for the wrist with a blade, not for the kill.",
+                        "Do not trade blows. Each hit it lands mends it.",
+                    ],
+                ),
+            ],
+            see_also: ["tomb_cultist"],
+        ),
+        (
+            id: "hand_of_the_lich",
+            kind: Creature,
+            lead: [
+                "A hand of the lich is one of three dead lieutenants of [wyrm], one to each maze field that goes deep enough. Each commands every dead thing in its districts.",
+            ],
+            sections: [
+                (
+                    heading: "The three hands",
+                    list: [
+                        "The marshal, once a war leader, keeps a guard of six armoured dead and holds the doors of its hall.",
+                        "The hierophant, once a high priest, casts black fire for 8 damage at 2 to 8 tiles and puts out lights within 8.",
+                        "The seneschal, once keeper of the royal hoard, pays living gangs 20 to 40 silver to hunt the looter.",
+                    ],
+                ),
+                (
+                    heading: "Command",
+                    text: ["While a hand stands, the dead of its districts strike at +1, and what one of them sees the others come to look at. At each restock one to three quiet tombs in nearby districts turn restless."],
+                ),
+                (
+                    heading: "Its vessel",
+                    text: ["A destroyed hand stands again after three restocks, unless the vessel that holds its name has been found and broken. The vessel lies in a hidden tomb in one of its districts, found by searching and broken by smashing it. Destroying a hand takes 5 off the looter's dread."],
+                ),
+            ],
+            see_also: ["lich_dragon"],
+        ),
+        (
+            id: "lich_dragon",
+            kind: Creature,
+            lead: [
+                "The lich-dragon is [wyrm], the power under the barrows that the [[hand_of_the_lich|hands]] serve. It lies in a pillared cavern beneath the last field of [region]. Its numbers are the highest in the bestiary by a wide margin, and no looter is expected to win a straight fight with it.",
+                "What is known of it comes from lore fragments and testaments. It is said that its true name makes it listen, and that nothing else does.",
+            ],
+            notes: ["Frost and silence, and every dead thing kneeling, are said to be the signs of its presence."],
+            see_also: ["hand_of_the_lich"],
+        ),
+
+        // ================================================================
+        // Attributes
+        (
+            id: "strength",
+            kind: Attribute,
+            lead: [
+                "Strength is a looter's raw physical power. It is the attribute of fighters and diggers, and the one that decides how much a looter can carry home.",
+            ],
+            sections: [
+                (
+                    heading: "Effects",
+                    list: [
+                        "Added to the damage of every blow the looter lands, with any weapon or none.",
+                        "Raises the carry limit by 4 stones a point. The limit is 16 stones, plus 4 for each point of Strength and of [[packing|Packing]].",
+                        "Part of the parry: a looter holding a weapon or shield defends with Strength plus [[melee|Melee]] plus the weapon's parry bonus, where that beats their dodge.",
+                    ],
+                ),
+            ],
+            see_also: ["agility", "attributes"],
+        ),
+        (
+            id: "agility",
+            kind: Attribute,
+            lead: [
+                "Agility is speed and balance: getting out of the way, moving without being heard, and shooting straight. It is the attribute of thieves and rangers.",
+            ],
+            sections: [
+                (
+                    heading: "Effects",
+                    list: [
+                        "Part of the dodge: a looter defends with Agility plus [[dodge|Dodge]] when that beats their parry, or when they have nothing to parry with.",
+                        "Added to [[wits|Wits]] for initiative, which decides who acts first when a fight starts.",
+                        "Agility checks take -2 when the looter is burdened and -4 when overloaded.",
+                    ],
+                ),
+            ],
+            notes: ["A [[ghoul]]'s touch takes 2 Agility for 60 turns. At 0 the looter is paralysed."],
+            see_also: ["strength", "attributes"],
+        ),
+        (
+            id: "endurance",
+            kind: Attribute,
+            lead: [
+                "Endurance is how much punishment and labour a looter can take. It sets the size of the stamina pool, which pays for blows, digging, running and pushed rolls, and how hard a blow must be to cause a serious wound.",
+            ],
+            sections: [
+                (
+                    heading: "Effects",
+                    list: [
+                        "Stamina pool: 6, plus 2 for each point of Endurance and of the [[stamina|Stamina]] skill.",
+                        "Wound threshold: 4, plus Endurance, plus [[brawn|Brawn]]. Damage above the threshold in one blow is a serious wound.",
+                    ],
+                ),
+            ],
+            notes: ["A [[wraith]] takes a point of Endurance with each serious wound it deals, until a night at [camp]."],
+            see_also: ["willpower", "attributes"],
+        ),
+        (
+            id: "wisdom",
+            kind: Attribute,
+            lead: [
+                "Wisdom is learning and craft: reading the old writing, knowing what a find is, making things with the hands and working the rites. It is the attribute of mages.",
+            ],
+            sections: [
+                (
+                    heading: "Effects",
+                    list: [
+                        "The number of rites a looter can hold at once is Wisdom plus [[witchcraft|Witchcraft]].",
+                    ],
+                ),
+            ],
+            see_also: ["wits", "attributes"],
+        ),
+        (
+            id: "wits",
+            kind: Attribute,
+            lead: [
+                "Wits is quickness of eye and mind: spotting a trap, binding a wound in the dark, telling one poison from another. A looter with poor Wits finds things the hard way.",
+            ],
+            sections: [
+                (
+                    heading: "Effects",
+                    list: [
+                        "Added to [[agility|Agility]] for initiative.",
+                    ],
+                ),
+            ],
+            see_also: ["wisdom", "attributes"],
+        ),
+        (
+            id: "willpower",
+            kind: Attribute,
+            lead: [
+                "Willpower is nerve and presence. It sets how much dread a looter can hold before they break, and it is the attribute of every dealing with people: traders, gangs, cultists and the whispering dead.",
+            ],
+            sections: [
+                (
+                    heading: "Effects",
+                    list: [
+                        "Nerve: 6, plus 2 for each point of Willpower and of [[guts|Guts]].",
+                        "At half of Nerve a looter is shaken, which is -1 to Willpower checks. At three quarters they are haunted, -1 to every check. At full Nerve they panic, drop what they hold and run.",
+                    ],
+                ),
+                (
+                    heading: "Dread",
+                    text: ["Dread rises underground: at the first sight of each group of the dead, in darkness, from signs, traps and spirits. It falls in daylight and at [camp], where a meal, a bath or a night at the alehouse each take some off."],
+                ),
+            ],
+            see_also: ["endurance", "attributes"],
+        ),
+
+        // ================================================================
+        // Skills: Strength
+        (
+            id: "might",
+            kind: Skill,
+            brief: "Forcing doors, breaking holds, fighting bare-handed.",
+            lead: [
+                "Might is the skill of force without finesse: shouldering doors, prying lids, wrestling free of a grip, and fighting with bare hands.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Forcing a stuck door. With a [[crowbar]] the bar's quality is added; bare-handed the check takes -4.",
+                        "Breaking free of a creature that has hold of the looter, such as a [[shambler]] or a [[bog_dead|bog-dead]].",
+                        "Attacking unarmed, for 1 damage plus [[strength|Strength]].",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 4, brute entry: no -4 for forcing doors with bare hands."],
+                ),
+            ],
+        ),
+        (
+            id: "melee",
+            kind: Skill,
+            brief: "Attacking and parrying with hand weapons.",
+            lead: [
+                "Melee is fighting with hand weapons, including tools swung as weapons. It is added to [[strength|Strength]] for every attack made with a held weapon.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Attack: 2d6, plus Strength, plus Melee, plus the weapon's quality, against the target's Defence.",
+                        "Parry: a looter holding a weapon or shield defends with 6 plus Strength, plus Melee, plus the weapon's parry bonus, where that beats their dodge. A shield adds its bonus on top.",
+                    ],
+                ),
+            ],
+            notes: ["Shots use [[marksmanship|Marksmanship]], and bare hands use [[might|Might]], in place of Melee."],
+            see_also: ["weapons"],
+        ),
+        (
+            id: "toil",
+            kind: Skill,
+            brief: "Breaking stone, clearing rubble, digging.",
+            lead: [
+                "Toil is heavy labour with tools: breaking capstones and bricked walls, clearing rubble, and digging out buried entrances. Toil jobs are long tasks. They take many turns, cost stamina, and are loud.",
+            ],
+            sections: [
+                (
+                    heading: "Long tasks",
+                    text: ["The check is made once when the work starts, and the result sets how fast it goes. Work can be left and taken up again."],
+                    list: [
+                        "Breaking a capstone: 120 turns, Standard, with a [[pickaxe]].",
+                        "Breaking a bricked wall: 180 turns, Standard.",
+                        "Clearing rubble: 240 turns, Hard.",
+                        "Digging out a buried mound: 900 turns, Standard, with a [[shovel]].",
+                        "Breaking a ceiling prop: 20 turns, Standard.",
+                    ],
+                ),
+            ],
+            notes: [
+                "A hired digger working beside the looter helps with any Toil job.",
+                "The [[stamina|Stamina]] skill lowers what long tasks cost in stamina.",
+            ],
+        ),
+
+        // Skills: Agility
+        (
+            id: "stealth",
+            kind: Skill,
+            brief: "Sneaking past the dead and the living.",
+            lead: [
+                "Stealth is moving without being noticed. S switches sneaking on and off. A sneaking looter takes 2 turns to a step and makes little noise. Each creature that might notice them is rolled against with Stealth.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Slipping past a creature: Stealth against its alertness.",
+                        "Staying hidden, at Hard, from a creature that heard something but does not know where the looter is.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 4, soft step: sneaking costs 1.5 turns a step, not 2."],
+                ),
+            ],
+            notes: ["Light gives a looter away long before noise does. Most of the dead see a carried light from 20 tiles."],
+        ),
+        (
+            id: "marksmanship",
+            kind: Skill,
+            brief: "Shooting the bow, throwing pots and salt.",
+            lead: [
+                "Marksmanship is shooting and throwing. It is added to [[agility|Agility]] for shots with the [[bow]] and for throwing pots, dust and salt.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Shooting a bow. Each shot spends an [[arrows|arrow]], which can sometimes be picked up again. Turning the bow on one enemy gives any others beside the looter a free strike.",
+                        "Throwing a [[fire_pot]], [[smoke_pot]], [[sleep_dust]] or [[ghost_salt]] at a tile up to 5 away.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "dodge",
+            kind: Skill,
+            brief: "Defence without a parry, leaping clear of traps.",
+            lead: [
+                "Dodge is getting out of the way: of blows, of falling blades, and of the floor opening underfoot.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Defence without a parry: 6, plus [[agility|Agility]], plus Dodge. A looter uses whichever of dodge and parry is better. Dodge is always used against a [[rat_pack]] and other swarms.",
+                        "Leaping clear of a sprung trap: a pit at Standard, blades at Hard, rising water at Heroic.",
+                        "Keeping hold of breakable things when taking everything from a pile at once: Easy, one check for each fragile piece.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 4, sidestep: stepping back with the guard up (Shift and a direction) costs no stamina."],
+                ),
+            ],
+            notes: ["A burdened looter's dodge takes the burden penalty. A parry does not."],
+        ),
+
+        // Skills: Endurance
+        (
+            id: "packing",
+            kind: Skill,
+            brief: "Carrying more without being slowed.",
+            lead: [
+                "Packing is the art of carrying a lot without being slowed. It has no rolls of its own. Each point raises the carry limit by 4 stones.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Carry limit: 16 stones, plus 4 for each point of [[strength|Strength]] and of Packing. Past the limit a looter is burdened, and well past it overloaded.",
+                        "Supports [[bargain|Bargain]]: at 4 or more it adds +1 to Bargain checks.",
+                        "At 3 or more a looter can judge the weight of a thing by eye to the tenth of a stone, which matters at a weight plinth.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "brawn",
+            kind: Skill,
+            brief: "Wound threshold, resisting poison, gas and spores.",
+            lead: [
+                "Brawn is toughness: shrugging off poison, gas, spores and the ghoul's numbing touch, and holding on when the wounds are mortal.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Wound threshold: 4, plus [[endurance|Endurance]], plus Brawn.",
+                        "Resisting choking gas (Standard), sleeping gas (Hard), grave mold spores (Hard), venom and numbing.",
+                        "A looter who goes down has 5 turns for each point of Brawn before they die, unless the bleeding is stopped.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "stamina",
+            kind: Skill,
+            brief: "A bigger stamina pool, cheaper long tasks.",
+            lead: [
+                "Stamina is staying power. It has no rolls of its own. Each point adds 2 to the stamina pool and makes long tasks cheaper.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Stamina pool: 6, plus 2 for each point of [[endurance|Endurance]] and of Stamina.",
+                        "Each point above 1 takes a tenth off the stamina cost of long tasks such as digging and breaking stone.",
+                    ],
+                ),
+                (
+                    heading: "Recovering stamina",
+                    text: ["Stamina comes back a point every 5 turns of rest (R) or every 30 turns of walking. A night at [camp] restores it according to where the looter sleeps."],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 6, tireless: rest gives back a point every 2 turns."],
+                ),
+            ],
+        ),
+
+        // Skills: Wisdom
+        (
+            id: "lore",
+            kind: Skill,
+            brief: "Identifying finds, reading the old writing, learning rites.",
+            lead: [
+                "Lore is knowledge of the old world: its writing, its rites, its burial customs and the things that walk in its tombs. Lore checks cannot be pushed.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Identifying a find (Standard). Unidentified goods sell for less.",
+                        "Reading inscriptions, frescoes and testament stones.",
+                        "Judging a [[testament|sealed testament]] before breaking the seal (Hard), which shows whether the omen is good or bad.",
+                        "Learning a rite from a [[scroll]].",
+                        "Telling a true whisper from a false one, if Lore is the better of Lore and [[empathy|Empathy]].",
+                        "Finding [[bog_herbs]] on the moor (Easy).",
+                    ],
+                ),
+            ],
+            notes: ["A hired lore-reader standing close lends their Lore where it is better than the looter's."],
+        ),
+        (
+            id: "crafting",
+            kind: Skill,
+            brief: "Traps, locks, and making things by hand.",
+            lead: [
+                "Crafting is work with the hands: making tools and supplies, picking locks, disarming traps, and setting traps of one's own.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Disarming a found trap. It takes 10 turns, and failing by 3 or more springs it.",
+                        "Picking a lock with [[lockpicks]] (Standard).",
+                        "Working the mechanisms of puzzle vaults.",
+                        "Making [[torch|torches]], [[bandage|bandages]], an [[alarm_line]], a [[probing_pole]] and [[bright_oil]]; see [[brewing]].",
+                        "Setting a salvaged [[crossbow_works|crossbow mechanism]] or a deadfall as a trap.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 6, trap-smith: a disarmed trap can be reset so that it fires on the next creature to pass."],
+                ),
+            ],
+        ),
+        (
+            id: "witchcraft",
+            kind: Skill,
+            brief: "Working rites, brewing draughts and salt.",
+            lead: [
+                "Witchcraft is the working of rites and the brewing of anything with more than herbs in it. Rites have a price, paid in blood or nerve, and each one worked leaves a mark that the living can see. Witchcraft checks cannot be pushed.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Working a rite. Z opens the list of rites known. A looter holds at most [[wisdom|Wisdom]] plus Witchcraft rites.",
+                        "Brewing [[healing_draught|healing draughts]] and [[fire_pot|fire pots]] (Standard) and [[ghost_salt]] (Hard).",
+                    ],
+                ),
+                (
+                    heading: "Marks",
+                    text: ["Every rite adds to the sorcerer's mark. The more marks a looter bears, the less the camp wants to deal with them: prices rise, and at the highest marks the sun itself becomes hard to bear."],
+                ),
+            ],
+            see_also: ["brewing"],
+        ),
+
+        // Skills: Wits
+        (
+            id: "detection",
+            kind: Skill,
+            brief: "Finding traps, hidden doors and things lying in wait.",
+            lead: [
+                "Detection is noticing what is hidden: traps, secret doors, caches, and things lying in wait.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Passive Detection: when a hidden thing first comes within 2 tiles the game rolls for the looter at -2, and says so only on a success.",
+                        "Searching (E): a full check against the district's difficulty, for traps and hidden doors nearby.",
+                        "Spotting a lurker, such as a [[crypt_spider]] or [[niche_lurker]], at Hard as the looter comes beside it.",
+                        "Noticing a [[scavenger]] before it reaches the pack.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 4, eye for stone: passive Detection loses its -2."],
+                ),
+            ],
+            notes: ["A [[probing_pole]] adds 2 to finding traps in the tile ahead."],
+        ),
+        (
+            id: "healing",
+            kind: Skill,
+            brief: "Binding wounds and saving the dying.",
+            lead: [
+                "Healing is binding wounds and keeping the dying alive. T treats the worst untreated wound, using [[bandage|bandages]].",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Bandaging a light wound: Standard, one bandage.",
+                        "Treating a serious wound: Hard, two bandages.",
+                        "Stopping the dying: Severe, and -2 when treating oneself.",
+                        "Each point above 1 takes 5% off the bonesetter's fees at [camp], to at most 25%.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, field surgeon: serious wounds are treated at Standard.",
+                        "At 6, stitch the dying: stopping the dying is Hard, with no penalty on oneself.",
+                    ],
+                ),
+            ],
+            notes: ["Treating by feel in the dark takes the darkness penalty."],
+        ),
+        (
+            id: "poisons",
+            kind: Skill,
+            brief: "Venom, mold and gas: taking, making and surviving them.",
+            lead: [
+                "Poisons is the knowledge of venoms, molds and gases: how to take them, how to make them, and how to live through them.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Cutting a [[spider_gland]] from a dead crypt spider (Standard).",
+                        "Scraping a sample of [[grave_mold]] without bursting it (Hard).",
+                        "Distilling [[antidote|antidotes]], [[weak_venom]], [[strong_venom]], [[smoke_pot|smoke pots]] and [[sleep_dust]]; see [[brewing]].",
+                        "Supports [[healing|Healing]] and [[witchcraft|Witchcraft]]: at 4 or more it adds +1 to their checks.",
+                    ],
+                ),
+            ],
+        ),
+
+        // Skills: Willpower
+        (
+            id: "bargain",
+            kind: Skill,
+            brief: "Prices at camp and shares with gangs.",
+            lead: [
+                "Bargain is haggling. Every price at [camp] that is not fixed is settled with a Bargain check against the trader's own skill at it.",
+            ],
+            sections: [
+                (
+                    heading: "Selling to the fence",
+                    text: ["The fence starts at half of what a piece is worth. A good roll moves the price up 5% at a time, to at most 65%; a bad one moves it down, to 40% at worst. Goods the camp is already full of fetch less for a while."],
+                ),
+                (
+                    heading: "Other uses",
+                    list: [
+                        "Buying from the smith, outfitter and witch.",
+                        "Settling a share with a gang underground, Bargain against the leader's.",
+                    ],
+                ),
+            ],
+            notes: ["[[packing|Packing]] at 4 or more adds +1."],
+        ),
+        (
+            id: "guts",
+            kind: Skill,
+            brief: "Resisting dread and panic.",
+            lead: [
+                "Guts is courage in the face of horror. It decides whether the first sight of the dead costs a looter dread, and how well they hold together once it does.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Resisting dread on the first sight of each group of the dead. The difficulty grows with the creature's tier.",
+                        "Resisting panic gas and wards (Hard).",
+                        "Nerve: 6, plus 2 for each point of [[willpower|Willpower]] and of Guts.",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: [
+                        "At 4, steady: no dread from merely seeing tier 1 and 2 creatures.",
+                        "At 6, unbroken: panic is a single frozen turn, with nothing dropped.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "empathy",
+            kind: Skill,
+            brief: "Reading and talking to people, keeping hired hands.",
+            lead: [
+                "Empathy is reading people and being read well by them: judging a stranger's mood, talking a gang down, and finding hands willing to follow a looter underground.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Judging a gang's mood when it is first met (Standard).",
+                        "Talking, calming and threatening in a parley.",
+                        "Hired hands: a looter can keep half their Empathy in hire, rounded up.",
+                        "Taking on a caught [[scavenger]] as a porter (Hard).",
+                        "Telling a true whisper from a false one, if Empathy is the better of Empathy and [[lore|Lore]].",
+                    ],
+                ),
+                (
+                    heading: "Perks",
+                    list: ["At 4, read the room: a gang's mood is known at a glance, with no roll."],
+                ),
+            ],
+        ),
+
+        // ================================================================
+        // Weapons
+        (
+            id: "sword",
+            kind: Item,
+            lead: [
+                "The sword is the best all-round weapon the smith sells and the dearest one-handed one. It hits as hard as an axe and adds 1 to the wielder's Defence when parrying, which makes it the usual choice of a looter who fights in a doorway with a shield or torch in the other hand.",
+            ],
+            notes: [
+                "As an edged weapon it does half damage to bone. Against a [[bone_walker]] a [[mace]] is better.",
+                "Steel swords are sold once [camp] has a palisade.",
+            ],
+            see_also: ["two_handed_sword", "weapons"],
+        ),
+        (
+            id: "dagger",
+            kind: Item,
+            lead: [
+                "The dagger is a short pointed blade that strikes in half a turn. It does 2 more damage to a target that never saw the looter coming, which makes it the weapon of thieves who mean to strike first and once.",
+            ],
+            notes: ["Light and small enough to carry as a second weapon in any pack."],
+            see_also: ["knife", "weapons"],
+        ),
+        (
+            id: "knife",
+            kind: Item,
+            lead: [
+                "A knife is a working blade for bread and rope. It strikes in half a turn and gets the same 2 extra damage as a [[dagger]] against an unaware target, but its own damage is the lowest of any weapon.",
+            ],
+            see_also: ["dagger"],
+        ),
+        (
+            id: "spear",
+            kind: Item,
+            lead: [
+                "The spear is the only weapon with reach. It strikes 2 tiles away, so its wielder can strike over a [[shield]]-bearer's shoulder or at something stepping toward them before it arrives.",
+            ],
+            notes: [
+                "Cheap for what it does, at 20 silver.",
+                "Pointed, so it does half damage to bone.",
+                "At 4 cells long it is awkward in a small pack.",
+            ],
+            see_also: ["weapons"],
+        ),
+        (
+            id: "axe",
+            kind: Item,
+            lead: [
+                "The axe does the same damage as a [[sword]] for less than half the price, but gives nothing to a parry.",
+            ],
+            see_also: ["two_handed_axe", "handaxe"],
+        ),
+        (
+            id: "two_handed_sword",
+            kind: Item,
+            lead: [
+                "The two-handed sword is the dearest weapon at the smithy. It hits for 5 and takes one and a half turns to swing, and it needs both hands, so the looter cannot hold a light or shield with it.",
+            ],
+            notes: ["A heavy blow with any two-handed weapon costs 2 stamina, not 3."],
+            see_also: ["sword"],
+        ),
+        (
+            id: "two_handed_axe",
+            kind: Item,
+            lead: [
+                "The two-handed axe hits harder than any other weapon that can be bought, for 6, at the cost of both hands and one and a half turns a swing. It is 2 cells wide and 4 tall in the pack.",
+            ],
+            see_also: ["axe", "two_handed_mace"],
+        ),
+        (
+            id: "mace",
+            kind: Item,
+            lead: [
+                "The mace is the cheapest blunt weapon the smith sells. It ignores 1 point of armour and breaks bone at full damage, which makes it the best answer in the shop to the [[bone_walker]], the [[grave_beetle]] and most of the barrows' other dead.",
+            ],
+            see_also: ["two_handed_mace", "weapons"],
+        ),
+        (
+            id: "two_handed_mace",
+            kind: Item,
+            lead: [
+                "The two-handed mace does 5 blunt damage, ignores a point of armour, and is the heaviest weapon in the game at 8 stones.",
+            ],
+            notes: ["Blunt, so a [[stone_warden]] does not turn the extra 3 points it turns from blades."],
+            see_also: ["mace"],
+        ),
+        (
+            id: "bow",
+            kind: Item,
+            lead: [
+                "The bow is the only weapon that shoots. It uses [[marksmanship|Marksmanship]] and spends an [[arrows|arrow]] each shot. It needs both hands, so the looter needs a light that does not have to be held, or a companion carrying one.",
+            ],
+            notes: [
+                "Shooting with enemies adjacent gives each of them a free strike.",
+                "Sold by the outfitter, not the smith.",
+            ],
+            see_also: ["arrows", "marksmanship"],
+        ),
+        (
+            id: "shield",
+            kind: Item,
+            lead: [
+                "The shield is held in the off hand and adds 2 to Defence whether the looter is parrying or dodging. It competes for that hand with the [[torch]] and the [[sack]].",
+            ],
+            notes: ["A shield does nothing against swarms such as a [[rat_pack]]."],
+            see_also: ["armour"],
+        ),
+
+        // ================================================================
+        // Armour and clothing
+        (
+            id: "chainmail_coat",
+            kind: Item,
+            lead: [
+                "The chainmail coat covers the body, which takes half of all blows, with armour 3. It is the most expensive thing the smith sells and weighs 12 stones, more than most hauls of loot.",
+            ],
+            see_also: ["chainmail_coif", "chainmail_legs", "armour"],
+        ),
+        (
+            id: "chainmail_coif",
+            kind: Item,
+            lead: [
+                "A hood of mail giving armour 3 to the head, which is struck on a roll of 1 in 6. It is the lightest of the three pieces of mail.",
+            ],
+            see_also: ["chainmail_coat", "leather_cap"],
+        ),
+        (
+            id: "chainmail_legs",
+            kind: Item,
+            lead: [
+                "Mail leggings giving armour 3 to the legs, which are struck on a 5 or 6.",
+            ],
+            see_also: ["chainmail_coat", "leather_legs"],
+        ),
+        (
+            id: "leather_cap",
+            kind: Item,
+            lead: [
+                "The leather cap gives armour 1 on the head for 10 silver and almost no weight.",
+            ],
+            see_also: ["chainmail_coif"],
+        ),
+        (
+            id: "leather_coat",
+            kind: Item,
+            lead: [
+                "The leather coat gives armour 1 on the body. It costs a tenth of a mail coat and weighs a third as much.",
+            ],
+            see_also: ["chainmail_coat"],
+        ),
+        (
+            id: "leather_legs",
+            kind: Item,
+            lead: [
+                "Leather legs give armour 1 on the legs, at a tenth of the price of mail.",
+            ],
+            see_also: ["chainmail_legs"],
+        ),
+        (
+            id: "leather_boots",
+            kind: Item,
+            lead: [
+                "Leather boots are the dearest footwear the outfitter sells. Like all footwear they give no armour.",
+            ],
+            see_also: ["linen_boots", "sandals"],
+        ),
+        (
+            id: "linen_boots",
+            kind: Item,
+            lead: [
+                "Linen boots are the cheapest footwear after [[sandals]]. They give no armour, and being cloth they burn.",
+            ],
+            see_also: ["leather_boots"],
+        ),
+        (
+            id: "sandals",
+            kind: Item,
+            lead: [
+                "Sandals are the footwear every new looter starts in. They give no armour.",
+            ],
+            see_also: ["leather_boots"],
+        ),
+        (
+            id: "linen_tunic",
+            kind: Item,
+            lead: [
+                "The linen tunic is worn on the body and gives no armour. With [[crafting|Crafting]] it can be torn into four [[bandage|bandages]].",
+            ],
+        ),
+
+        // ================================================================
+        // Tools
+        (
+            id: "pickaxe",
+            kind: Item,
+            lead: [
+                "The pickaxe is the looter's key to sealed tombs. It breaks capstones, bricked walls and rubble with [[toil|Toil]], and it is the loudest thing a looter can do underground.",
+            ],
+            sections: [
+                (
+                    heading: "As a weapon",
+                    text: ["Swung in a fight it is blunt, at -1 to hit. It is the one weapon that does not lose 3 damage to the stone of a [[stone_warden]]."],
+                ),
+            ],
+            see_also: ["shovel", "crowbar", "toil"],
+        ),
+        (
+            id: "shovel",
+            kind: Item,
+            lead: [
+                "The shovel is the only way into a buried mound, which takes 900 turns of [[toil|Toil]] to dig out, and it is quiet next to a [[pickaxe]].",
+            ],
+            notes: ["Usable as a blunt weapon at -1 to hit, for 2 damage."],
+        ),
+        (
+            id: "crowbar",
+            kind: Item,
+            lead: [
+                "The crowbar adds its quality to [[might|Might]] when forcing doors and prying lids, and saves the looter the -4 for doing it bare-handed.",
+            ],
+            notes: ["Usable as a blunt weapon at -1 to hit."],
+        ),
+        (
+            id: "handaxe",
+            kind: Item,
+            lead: [
+                "The handaxe is sold as a tool, but in a fight it hits as hard as an [[axe]], for half the price and two thirds of the weight.",
+            ],
+        ),
+        (
+            id: "rope",
+            kind: Item,
+            lead: [
+                "Rope is needed to go down a shaft or a fallen-in mound and, more importantly, to get back up. A tied rope stays where it is until the looter takes it back.",
+            ],
+            notes: ["[[grave_beetle|Grave beetles]] chew through rope they stand beside."],
+        ),
+        (
+            id: "chalk",
+            kind: Item,
+            lead: [
+                "K marks the wall with chalk where the looter stands, and the mark appears on the map with a short note if one is written. A stick makes 20 marks.",
+            ],
+            notes: ["Gangs chalk their own marks on walls, and these can be read."],
+        ),
+        (
+            id: "spikes",
+            kind: Item,
+            lead: [
+                "Iron spikes are sold six to a bundle. A spike driven under a closed door holds it shut against anything on the other side, and can be knocked out again. A spike in the threshold of a barrow lord's hall keeps its slab from dropping.",
+            ],
+            notes: ["Driving a spike is loud."],
+            see_also: ["barrow_lord"],
+        ),
+        (
+            id: "lockpicks",
+            kind: Item,
+            lead: [
+                "Lockpicks open locks without the key. Picking a lock takes five turns and a [[crafting|Crafting]] check at Standard, and makes little noise. A fumble breaks the picks.",
+            ],
+            see_also: ["key"],
+        ),
+        (
+            id: "key",
+            kind: Item,
+            lead: [
+                "A key opens one lock, the one it was made for. Keys are found on the dead and in containers, usually not far from what they open.",
+            ],
+            see_also: ["lockpicks"],
+        ),
+        (
+            id: "alarm_line",
+            kind: Item,
+            lead: [
+                "An alarm line is stretched across a doorway while the looter works or rests. Anything that crosses it sets the bells ringing loud enough to be heard some way off.",
+            ],
+            notes: ["It stops nothing. It only gives warning."],
+        ),
+        (
+            id: "crossbow_works",
+            kind: Item,
+            quote: "A short heavy bow on a stock with no butt, a trigger meant for a cord and not a finger, and one bolt. The builders set it in a niche; it will sit as well between two stones.",
+            lead: [
+                "A crossbow mechanism is salvaged from a disarmed crossbow trap. With [[crafting|Crafting]] it can be set again as a trap of the looter's own, aimed down a passage to fire on the next creature that comes along.",
+            ],
+        ),
+        (
+            id: "probing_pole",
+            kind: Item,
+            lead: [
+                "The probing pole is used to tap the floor ahead. It adds 2 to finding traps in the tiles in front of the looter. It can be made from a [[plank]] with [[crafting|Crafting]], or bought for 2 silver.",
+            ],
+            notes: ["As a weapon it does 1 blunt damage at -1 to hit."],
+        ),
+        (
+            id: "scroll",
+            kind: Item,
+            lead: [
+                "A scroll holds a rite. A looter can learn the rite with [[lore|Lore]], if they have room among the rites they hold. Scrolls are found in tombs, and the witch sells them once [camp] has a palisade.",
+            ],
+            see_also: ["witchcraft"],
+        ),
+
+        // ================================================================
+        // Light
+        (
+            id: "torch",
+            kind: Item,
+            lead: [
+                "The torch is the cheapest light. It lights 5 tiles around the looter and burns for 360 turns. L lights or puts out the light in hand.",
+            ],
+            sections: [
+                (
+                    heading: "As a weapon",
+                    text: ["A lit torch does 1 blunt damage at -1 to hit, but it is fire. Against anything that burns, such as a [[shambler]] or [[bone_heap]], the damage is doubled, and it does half damage to spirits that steel cannot touch at all."],
+                ),
+            ],
+            notes: [
+                "Six torches can be made from two planks, two lengths of burial cloth and a flask of oil.",
+                "Torchlight can be seen from far off, and much of what lives underground comes to look.",
+            ],
+            see_also: ["oil_lamp"],
+        ),
+        (
+            id: "oil_lamp",
+            kind: Item,
+            lead: [
+                "The oil lamp lights 4 tiles, one less than a [[torch]], but burns 1,440 turns on a fill, four times as long. Each refill takes an [[oil_flask]].",
+            ],
+            notes: ["Filled with [[bright_oil]] it lights further, until that oil burns out."],
+        ),
+        (
+            id: "oil_flask",
+            kind: Item,
+            lead: [
+                "An oil flask refills an [[oil_lamp]], and is the base of [[bright_oil]], [[fire_pot|fire pots]] and [[torch|torches]].",
+            ],
+        ),
+
+        // ================================================================
+        // Supplies
+        (
+            id: "bandage",
+            kind: Item,
+            quote: "Clean linen strips and a pot of honey salve, for binding wounds before they bind you.",
+            lead: [
+                "Bandages are used by [[healing|Healing]]: one to bind a light wound, two to treat a serious one. They weigh nothing and cost 1 silver.",
+            ],
+            notes: ["Four can be made from two lengths of [[burial_cloth]] or a [[linen_tunic]]."],
+        ),
+        (
+            id: "arrows",
+            kind: Item,
+            lead: [
+                "Arrows for the [[bow]], sold in bundles of 20 that share one cell. Each shot spends one. An arrow that misses or kills may be lying on the ground to pick up again.",
+            ],
+        ),
+        (
+            id: "rations",
+            kind: Item,
+            lead: [
+                "Hard bread, hard cheese and dried meat, a day's food for one. The outfitter sells them for 1 silver.",
+            ],
+        ),
+        (
+            id: "waterskin",
+            kind: Item,
+            lead: [
+                "A leather skin holding a day's water. The outfitter sells them for 2 silver.",
+            ],
+        ),
+
+        // ================================================================
+        // Brews and pots
+        (
+            id: "healing_draught",
+            kind: Item,
+            lead: [
+                "Drinking a healing draught takes a wound point off, a bleeding wound first, and stops a looter who is down from dying.",
+            ],
+            notes: ["The witch sells them. A looter with [[witchcraft|Witchcraft]] can brew two from two bunches of [[bog_herbs]]."],
+        ),
+        (
+            id: "antidote",
+            kind: Item,
+            lead: [
+                "An antidote ends one poison. T takes it when the looter is poisoned and has one to hand, before treating any wound.",
+            ],
+            notes: ["Made with [[poisons|Poisons]] from a [[spider_gland]] and a bunch of [[bog_herbs]]."],
+            see_also: ["crypt_spider"],
+        ),
+        (
+            id: "fire_pot",
+            kind: Item,
+            lead: [
+                "A fire pot is thrown up to 5 tiles with [[marksmanship|Marksmanship]], it sets the tile it lands on and the eight around it burning for 30 turns, at 3 damage a turn to whatever stands there.",
+            ],
+            notes: [
+                "Fire burns away [[grave_mold_patch|grave mold]] and spirits fear it. Things that burn take double.",
+                "The fire gives light while it lasts.",
+            ],
+        ),
+        (
+            id: "smoke_pot",
+            kind: Item,
+            lead: [
+                "A pot of smouldering mold. Thrown, it fills the tile it lands on and the eight around with smoke for 20 turns. Nothing sees through the smoke, and the living inside it can do nothing but cough.",
+            ],
+            notes: ["Smoke blocks the looter's own sight and shots as well."],
+        ),
+        (
+            id: "sleep_dust",
+            kind: Item,
+            lead: [
+                "A twist of dust brewed from mold and herbs. Thrown at the living up to 3 tiles away, it puts those where it lands to sleep for 30 turns unless they are strong enough to throw it off. Hurting a sleeper wakes it.",
+            ],
+            notes: ["The dead and spirits do not breathe, and it does nothing to them."],
+        ),
+        (
+            id: "ghost_salt",
+            kind: Item,
+            lead: [
+                "Salt worked with what was kept in an [[organ_jar]]. It is the main weapon against spirits for a looter without rites, and the witch sells it in threes.",
+            ],
+            sections: [
+                (
+                    heading: "Uses",
+                    list: [
+                        "Thrown at a spirit with [[marksmanship|Marksmanship]], it deals 4 damage that the spirit feels in full.",
+                        "Thrown at a [[whisperer]], it drives it off for 300 turns.",
+                        "Laid in a line across a doorway, it bars spirits for 300 turns. A [[wraith]] cannot cross it.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "bright_oil",
+            kind: Item,
+            lead: [
+                "Bright oil is lamp oil cut with wax. A lamp filled with it lights 2 tiles further than usual until it burns dry.",
+            ],
+        ),
+        (
+            id: "flask_of_spirits",
+            kind: Item,
+            lead: [
+                "A flask of strong drink. One a day takes 2 off the looter's dread, at the cost of -1 to [[wits|Wits]] checks for 200 turns. A second the same day only dulls.",
+            ],
+        ),
+        (
+            id: "weak_venom",
+            kind: Item,
+            lead: [
+                "A vial of venom for coating a blade. A coated weapon is good for three wounding blows against the living, and each one costs the target an extra Hit.",
+            ],
+            notes: ["Distilled from one [[spider_gland]] with [[poisons|Poisons]] at Easy."],
+            see_also: ["strong_venom"],
+        ),
+        (
+            id: "strong_venom",
+            kind: Item,
+            lead: [
+                "The stronger venom, cut with grave mold. A coated weapon is good for three wounding blows against the living, and each one costs the target 2 extra Hits.",
+            ],
+            notes: ["The dead have no blood for it to work in."],
+            see_also: ["weak_venom"],
+        ),
+
+        // ================================================================
+        // Ingredients
+        (
+            id: "bog_herbs",
+            kind: Item,
+            lead: [
+                "Herbs picked on the bog of the moor, a [[lore|Lore]] check at Easy and 20 turns' work. They go into healing draughts, antidotes and sleep dust. The witch buys them at full value.",
+            ],
+        ),
+        (
+            id: "spider_gland",
+            kind: Item,
+            lead: [
+                "The venom gland of a [[crypt_spider]], cut from its body with [[poisons|Poisons]] at Standard. It is the base of venoms and antidotes. The witch buys them at full value.",
+            ],
+        ),
+        (
+            id: "grave_mold",
+            kind: Item,
+            lead: [
+                "A sample of grave mold, taken from a live patch with [[poisons|Poisons]] at Hard. A failure bursts the patch. It goes into smoke pots, sleep dust and strong venom, and the witch buys it at full value.",
+            ],
+            see_also: ["grave_mold_patch"],
+        ),
+        (
+            id: "burial_cloth",
+            kind: Item,
+            lead: [
+                "Linen wrappings torn from the dead. Taking them costs a point of dread. Cloth makes bandages, torches, fire pots and alarm lines.",
+            ],
+        ),
+        (
+            id: "plank",
+            kind: Item,
+            lead: [
+                "A coffin board or broken shelf. Planks make torches and probing poles.",
+            ],
+        ),
+        (
+            id: "salt",
+            kind: Item,
+            lead: [
+                "Plain salt from the outfitter. With an [[organ_jar]] and [[witchcraft|Witchcraft]] it becomes [[ghost_salt]].",
+            ],
+        ),
+        (
+            id: "wax",
+            kind: Item,
+            lead: [
+                "Candle ends and seal wax. Mixed with an [[oil_flask]] it makes [[bright_oil]].",
+            ],
+        ),
+        (
+            id: "small_pot",
+            kind: Item,
+            lead: [
+                "A small clay pot with a lid, the body of a [[fire_pot]] or [[smoke_pot]].",
+            ],
+        ),
+
+        // ================================================================
+        // Containers
+        (
+            id: "bag",
+            kind: Item,
+            quote: "A canvas pack with leather straps. Every cell in it is a choice between what keeps you alive and what makes you rich.",
+            lead: [
+                "The bag is the pack every looter starts with. It is worn in the bag slot and holds 6 by 5 cells.",
+            ],
+            see_also: ["pack", "sack"],
+        ),
+        (
+            id: "pack",
+            kind: Item,
+            quote: "A big framed pack for long hauls. It holds a great deal and makes you walk like a mule.",
+            lead: [
+                "The pack holds 7 by 6 cells, twelve more than a [[bag]], and is worn in the bag slot in its place. What it holds still counts against the carry limit.",
+            ],
+            see_also: ["bag", "packing"],
+        ),
+        (
+            id: "sack",
+            kind: Item,
+            lead: [
+                "The sack holds 4 by 4 cells and is carried in the off hand. It takes the hand a [[torch]] or [[shield]] would use.",
+            ],
+        ),
+        (
+            id: "urn",
+            kind: Item,
+            lead: [
+                "Urns stand in tomb niches and hold grave goods in 2 by 2 cells, and can be opened and looked into or carried away whole.",
+            ],
+            notes: ["An urn smashed open is quick and loud. A dropped one breaks."],
+            see_also: ["organ_jar"],
+        ),
+
+        // ================================================================
+        // Grave goods
+        (
+            id: "coins",
+            kind: Item,
+            quote: "A rotted purse of old coins stamped with faces nobody alive could name. The fence weighs them and does not care.",
+            lead: [
+                "Old coin, found loose or in purses, a hundred to a cell. A coin's worth depends on its metal. Coin needs no identifying.",
+            ],
+            sections: [(heading: "Worth", table: "coins")],
+        ),
+        (
+            id: "gem",
+            kind: Item,
+            lead: [
+                "Gems are the best loot for their size: ten share one cell and they weigh nothing. Each kind has a set worth.",
+            ],
+            sections: [(heading: "Worth", table: "gems")],
+            notes: ["A broken [[stone_warden]] leaves two gems."],
+        ),
+        (
+            id: "chalice",
+            kind: Item,
+            lead: [
+                "The chalice is small and light, and worth 5 in copper and 150 in gold.",
+            ],
+            see_also: ["goblet", "grave_goods"],
+        ),
+        (
+            id: "goblet",
+            kind: Item,
+            lead: [
+                "The goblet is worth the same as a [[chalice]] by metal but taking two cells.",
+            ],
+        ),
+        (
+            id: "drinking_horn",
+            kind: Item,
+            lead: [
+                "The drinking horn is worth what its rim and tip are made of, from 4 silver in copper to 120 in gold.",
+            ],
+        ),
+        (
+            id: "plate",
+            kind: Item,
+            lead: [
+                "The plate is one of the commonest grave goods, worth from 4 silver in clay to 120 in gold.",
+            ],
+        ),
+        (
+            id: "bowl",
+            kind: Item,
+            lead: [
+                "The bowl is always clay. It takes four cells, is worth 4 silver, and breaks if dropped, which makes it one of the worst finds for the pack space.",
+            ],
+        ),
+        (
+            id: "amphora",
+            kind: Item,
+            lead: [
+                "The amphora is worth 15 silver whole, weighs 6 stones, and breaks if dropped or thrown.",
+            ],
+        ),
+        (
+            id: "necklace",
+            kind: Item,
+            lead: [
+                "The necklace is worth its metal, from 4 silver in copper to 120 in gold. It can be worn in the trinket slot.",
+            ],
+            see_also: ["gem_necklace"],
+        ),
+        (
+            id: "gem_necklace",
+            kind: Item,
+            lead: [
+                "A [[necklace]] with a stone hung from it. It can be worn in the trinket slot.",
+            ],
+        ),
+        (
+            id: "ring",
+            kind: Item,
+            lead: [
+                "Rings are the smallest of grave goods and weigh nothing. Any small piece of metal such as a ring goes into an [[alarm_line]].",
+            ],
+            see_also: ["gem_ring"],
+        ),
+        (
+            id: "gem_ring",
+            kind: Item,
+            lead: [
+                "A [[ring]] set with a stone. It can be worn in the trinket slot.",
+            ],
+        ),
+        (
+            id: "torc",
+            kind: Item,
+            lead: [
+                "The torc is the richest of the small ornaments, worth 250 silver in gold.",
+            ],
+        ),
+        (
+            id: "brooch",
+            kind: Item,
+            lead: [
+                "The brooch is a cloak pin, light and small, worth from 2 silver in copper to 60 in gold.",
+            ],
+        ),
+        (
+            id: "arm_ring",
+            kind: Item,
+            lead: [
+                "The arm ring is worth its metal, from 4 silver in copper to 120 in gold, and can be worn in the trinket slot. Any small piece of metal such as an arm ring goes into an [[alarm_line]].",
+            ],
+        ),
+        (
+            id: "figurine",
+            kind: Item,
+            lead: [
+                "Figurines are placed in tombs to serve the dead. Most are clay; the rare few in gold fetch 150 silver.",
+            ],
+        ),
+        (
+            id: "burial_mask",
+            kind: Item,
+            lead: [
+                "The burial mask is the richest single find most looters ever make, from 60 silver in copper to 1,200 in gold, and it takes four cells.",
+            ],
+            notes: ["Masks lie on the faces of the [[masked_dead]], who wake when one is taken."],
+        ),
+        (
+            id: "organ_jar",
+            kind: Item,
+            lead: [
+                "Organ jars hold what the embalmers took out of a body, and some hold more than that: a broken jar may let out an [[urn_swarm]].",
+            ],
+            notes: [
+                "The witch buys organ jars at full value.",
+                "With salt and [[witchcraft|Witchcraft]] a jar becomes [[ghost_salt]].",
+                "A jar breaks if dropped or thrown.",
+            ],
+        ),
+        (
+            id: "testament",
+            kind: Item,
+            quote: "A clay tablet folded around its own writing and sealed with a stamp. Breaking it open is a gamble. Reading the seal first takes Lore.",
+            lead: [
+                "A sealed testament is a clay tablet sealed by its maker. Breaking the seal and reading it is a gamble on a d20: it may hold a curse, a passing affliction, the stirring of the district's dead, nothing but dust, a lore fragment, a map with its secret doors, the name or weakness of a tomb's master, a blessing, or a lesson worth a skill point.",
+            ],
+            sections: [
+                (
+                    heading: "Judging it",
+                    text: ["A [[lore|Lore]] check at Hard before breaking the seal shows whether the omen is good or bad, and shifts the odds."],
+                ),
+                (
+                    heading: "Selling it",
+                    text: ["A read testament sells for half. The veiled buyer at [camp] pays full price for one still sealed."],
+                ),
+            ],
+            see_also: ["barrow_lord"],
+        ),
+    ],
+)

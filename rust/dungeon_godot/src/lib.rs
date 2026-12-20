@@ -9,6 +9,7 @@ mod art;
 mod audio;
 mod camp_ui;
 mod chunk;
+mod codex_ui;
 mod creation_ui;
 mod front;
 mod game;

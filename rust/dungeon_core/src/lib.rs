@@ -18,6 +18,7 @@ pub mod brew;
 pub mod camp;
 pub mod carry;
 pub mod check;
+pub mod codex;
 pub mod combat;
 pub mod container;
 pub mod data;
