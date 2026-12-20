@@ -38,6 +38,26 @@
         flames_out: "Every flame in the hall goes out.",
         renews: "The wounds in [wyrm]'s side close over, a little, as the chained girl at the end of the hall shudders.",
     ),
+    // The ways to win worked in the hall.
+    ways: (
+        pillar_examine: "One of the great pillars of the hall, as thick as an old oak, with a red line cut round it twice. The keepers' mark: the roof leans on this one, and on three others like it.",
+        pillar_breaks: "The pillar cracks through and comes down in pieces, and the roof above it settles with a sound like a held breath let go.",
+        // After a pillar breaks, by how many still stand: one, two, three.
+        pillars_left: ["One marked pillar still stands.", "Two marked pillars still stand.", "Three marked pillars still stand."],
+        roof_groans: "The last marked pillar goes. Far up in the dark the roof of the hall begins to groan, and dust comes down like rain. It will not hold long. Get out.",
+        roof_creaks: "Stones are falling from the roof of the hall now, one and then three and then many.",
+        roof_falls: "The roof of the hall comes down. For a long while there is nothing but the roar of it, and then nothing at all.",
+        roof_buries: "The Wyrm is under it, and under it it will stay.",
+        crushed: "the roof of the Wyrm's hall",
+        anchor_examine: "An iron spike as long as an arm, driven into the floor and bound in red cord, in a ring of old blood. The Wyrm's rite is tied to it, and the rite runs from it into the dark.",
+        anchor_found: "Your eye goes back to a place on the floor where the cracks run the wrong way. There: an iron spike driven into the rock, bound in red, one of the anchors of the rite.",
+        anchor_breaks: "The cord burns black in your hands and the spike snaps off at the floor. Somewhere in the hall [wyrm] shudders.",
+        // After an anchor breaks, by how many still hold: one, two.
+        anchors_left: ["One anchor of the rite still holds.", "Two anchors of the rite still hold."],
+        anchors_marked: "The keepers told you where to look. Three spikes bound in red, set round the hall where the rite was tied.",
+        unbound: "The last anchor breaks. The rite that held [wyrm] together for a thousand years lets go all at once, and all those years come to collect. Its hide goes grey, then white. Its bones show through, then crumble. It falls in on itself, and the dust of it settles over the floor of its hall.",
+        slain: "[wyrm] is dead. The silence it leaves is enormous.",
+    ),
     // The princess, chained at the far end of the hall.
     princess: (
         name: "princess",

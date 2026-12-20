@@ -18,6 +18,12 @@ structures/keepers_seal.png (plain, highlighted) pairs: half set in the mouth, s
 structures/deep_seal.png   (plain, highlighted) pairs: a black slab over the stair
                            down, cut with a coiled wyrm and a red ring; the same
                            slab split and pushed back off the stair
+structures/marked_pillar.png (plain, highlighted) pairs: a pillar of the Wyrm's hall
+                           with a red cut ringed round its shaft; the stump left
+                           when it is broken
+structures/rite_anchor.png (plain, highlighted) pairs: an iron spike in the floor
+                           bound in red cord, a ring of old blood round it; the
+                           spike snapped and the cord burnt black
 """
 
 from __future__ import annotations
@@ -502,6 +508,46 @@ def _deep_seal(broken: bool) -> str:
     return _text(_outline(g))
 
 
+def _marked_pillar(broken: bool) -> str:
+    """A pillar of the hall with the keepers' red cut ringed round it; or
+    the stump of it, rubble at its foot."""
+    rows = [list(r.ljust(32, ".")) for r in (PILLAR_BROKEN if broken else PILLAR).strip("\n").split("\n")]
+    marks = (17, 18, 19) if broken else (12, 13, 19, 20)
+    for y in marks:
+        for x in range(11, 21):
+            if rows[y][x] in "5678":
+                rows[y][x] = "r"
+    if broken:
+        # Stones of it lying about.
+        for x, y in ((4, 27), (5, 27), (25, 25), (26, 25), (27, 28)):
+            rows[y][x] = "6"
+    return _text(rows)
+
+
+def _rite_anchor(broken: bool) -> str:
+    """An iron spike driven into the floor and bound in red cord, in a
+    ring of old blood; broken, the spike is snapped and the cord black."""
+    import math
+
+    g = _grid()
+    for t in range(0, 360, 8):
+        x = int(round(16 + 11 * math.cos(math.radians(t))))
+        y = int(round(20 + 6 * math.sin(math.radians(t))))
+        g[y][x] = "k" if broken else "r"
+    top = 14 if broken else 5
+    _box(g, 14, top, 17, 22, "5", edge="k")
+    for y in range(top + 1, 22):
+        g[y][15] = "6"
+    if broken:
+        # The snapped head lies beside it.
+        _box(g, 20, 17, 25, 19, "5", edge="k")
+    cord = "k" if broken else "r"
+    for y in range(top + 3, 21, 3):
+        for x in range(14, 18):
+            g[y][x] = cord
+    return _text(_outline(g))
+
+
 def _outline_rows(text: str) -> list[list[str]]:
     rows = [list(r) for r in text.strip("\n").split("\n")]
     return _outline(rows)
@@ -546,5 +592,11 @@ def build() -> dict[str, Image.Image]:
         ),
         "structures/deep_seal.png": strip(
             states([_tile(_deep_seal(False)), _tile(_deep_seal(True))])
+        ),
+        "structures/marked_pillar.png": strip(
+            states([_tile(_marked_pillar(False)).with_shadow(2, 1), _tile(_marked_pillar(True)).with_shadow(2, 1)])
+        ),
+        "structures/rite_anchor.png": strip(
+            states([_tile(_rite_anchor(False)), _tile(_rite_anchor(True))])
         ),
     }

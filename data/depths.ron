@@ -64,4 +64,19 @@
     ),
     // The princess, chained in the far end of the hall.
     princess_hits: 4,
+    // The ways to win that are worked in the hall.
+    ways: (
+        // Each of the four marked pillars: turns of pickaxe work (Toil at
+        // Standard) and the stamina it costs.
+        pillar_turns: 60,
+        pillar_stamina: 8,
+        // From the fourth pillar broken to the roof coming down on the
+        // whole hall.
+        roof_turns: 25,
+        // Each of the three anchors of the rite: found by a search within
+        // this many tiles (Lore at Hard), broken in these turns
+        // (Witchcraft at Severe).
+        anchor_reach: 4,
+        anchor_turns: 10,
+    ),
 )

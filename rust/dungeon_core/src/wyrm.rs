@@ -70,7 +70,7 @@ pub struct PrincessText {
 
 /// The setting's terms filled in, and the first letter made a capital,
 /// for words that open with a term such as "the Pale Wyrm".
-fn sentence(s: &str) -> String {
+pub(crate) fn sentence(s: &str) -> String {
     let mut s = crate::text::fill(s);
     if let Some(first) = s.get_mut(0..1) {
         first.make_ascii_uppercase();
@@ -123,11 +123,15 @@ pub struct WyrmState {
     pub breaths: u32,
     pub wingbeats: u32,
     pub renewed: u32,
+    /// The four marked pillars are down: the turn the roof of the hall
+    /// comes down, and whether it has been heard to creak.
+    pub roof_falls_at: Option<u64>,
+    pub roof_creaked: bool,
 }
 
 impl World {
     /// The princess laid in the hall by the last tomb's map is chained
-    /// there, and the Wyrm holds her.
+    /// there, and the Wyrm holds her; the anchors of its rite are hidden.
     pub(crate) fn chain_the_princess(&mut self) {
         let Some(level) = self.depths.as_ref().map(|d| d.level as usize) else {
             return;
@@ -144,6 +148,22 @@ impl World {
             let actor = &mut self.actors[id.0 as usize];
             actor.mind.state = State::Guarding;
             actor.revealed = true;
+        }
+        // The anchors of the rite are not to be seen until found.
+        let Some(zone) = self.depths.as_ref().map(|d| d.hall_zone()) else {
+            return;
+        };
+        let anchors: Vec<usize> = self
+            .structures()
+            .filter(|(_, s)| {
+                s.kind == crate::entity::StructureKind::RiteAnchor
+                    && s.pos.level == level
+                    && self.zone_at(s.pos) == zone
+            })
+            .map(|(id, _)| id.0 as usize)
+            .collect();
+        for i in anchors {
+            self.structures[i].hidden = true;
         }
     }
 

@@ -46,6 +46,10 @@ pub enum Job {
     LiftVault,
     /// Seat a Sealkeepers' stone in a mound's mouth.
     SetSeal,
+    /// Break one of the marked pillars of the Wyrm's hall.
+    BreakPillar,
+    /// Break an anchor of the Wyrm's rite.
+    BreakAnchor,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -72,7 +76,18 @@ impl Job {
             Self::LiftSlab => "Heave up",
             Self::Make => "Make",
             Self::SetSeal => "Seat the stone",
+            Self::BreakPillar => "Break the pillar",
+            Self::BreakAnchor => "Break the rite",
         }
+    }
+
+    /// Work that goes on with something coming for the looter: there is
+    /// no waiting for a quiet moment to do it.
+    pub fn desperate(self) -> bool {
+        matches!(
+            self,
+            Self::BreakProp | Self::BreakPillar | Self::BreakAnchor
+        )
     }
 
     /// The work as the log names it: "prying at the lid".
@@ -91,6 +106,8 @@ impl Job {
             Self::LiftSlab => "heaving at the slab",
             Self::Make => "making",
             Self::SetSeal => "seating the keepers' stone",
+            Self::BreakPillar => "breaking the pillar",
+            Self::BreakAnchor => "unpicking the rite",
         }
     }
 
@@ -116,6 +133,19 @@ impl Job {
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
             Self::LiftVault => row(20, Skill::Might, Difficulty::Severe, 6),
+            Self::BreakPillar => {
+                let r = &crate::depths::rules().ways;
+                row(
+                    r.pillar_turns,
+                    Skill::Toil,
+                    Difficulty::Standard,
+                    r.pillar_stamina,
+                )
+            }
+            Self::BreakAnchor => {
+                let r = &crate::depths::rules().ways;
+                row(r.anchor_turns, Skill::Witchcraft, Difficulty::Severe, 2)
+            }
             Self::SetSeal => {
                 let r = crate::keepers::rules();
                 row(
@@ -144,6 +174,8 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::VaultGate => &[Job::LiftVault],
         // Seated while it is being set; broken like a capstone once it is.
         StructureKind::KeepersSeal => &[Job::SetSeal, Job::BreakCapstone, Job::PryCapstone],
+        StructureKind::MarkedPillar => &[Job::BreakPillar],
+        StructureKind::RiteAnchor => &[Job::BreakAnchor],
         _ => &[],
     }
 }
@@ -348,6 +380,10 @@ impl World {
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
             Job::Rest | Job::Make => Ok(bare(0)),
             Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
+            Job::BreakAnchor => Ok(bare(0)),
+            Job::BreakPillar => pickaxe()
+                .or_else(improvised)
+                .ok_or_else(|| "That is work for a pickaxe.".to_string()),
             Job::BreakProp => pickaxe()
                 .or_else(|| with(ItemKind::Crowbar, 0, din::CROWBAR, Sound::CrowbarPry))
                 .or_else(improvised)
@@ -387,6 +423,9 @@ impl World {
                 "A door of one stone shuts a vault here. It has no latch and no keyhole."
             }
             StructureKind::VaultGate => "A grate of black iron shuts a vault here.",
+            StructureKind::MarkedPillar => {
+                "A great pillar, marked in red: one of the four the roof leans on."
+            }
             StructureKind::Shaft if st.rope.is_some() => {
                 return "A rope hangs down the shaft. Climb it to go down.".into()
             }
@@ -484,7 +523,7 @@ impl World {
         if self.player().stamina <= 0 {
             return fail("You are too spent to begin. Rest first.".into());
         }
-        if let Some(near) = self.hunter_in_view().filter(|_| job != Job::BreakProp) {
+        if let Some(near) = self.hunter_in_view().filter(|_| !job.desperate()) {
             return fail(format!(
                 "Not with the {} coming for you.",
                 self.actor_name(near)
@@ -718,7 +757,7 @@ impl World {
         });
         // Nobody knocks a prop out for the quiet of it: that work goes
         // on until the blows land.
-        let desperate = self.task.is_some_and(|t| t.job == Job::BreakProp);
+        let desperate = self.task.is_some_and(|t| t.job.desperate());
         let why = why.filter(|w| !desperate || *w == "You are attacked.");
         let why = why.or_else(|| {
             self.hunter_in_view()
@@ -744,6 +783,12 @@ impl World {
         }
         if job == Job::SetSeal {
             return self.seal_finished(id, events);
+        }
+        if job == Job::BreakPillar {
+            return self.pillar_broken(id, events);
+        }
+        if job == Job::BreakAnchor {
+            return self.anchor_broken(id, events);
         }
         let at = self.structure(id).pos;
         self.structures[id.0 as usize].state = OpenState::Open;
@@ -798,7 +843,12 @@ impl World {
                 din::SHOVEL,
                 "Your shovel rings on stone: the lintel. The way in is open.",
             ),
-            Job::Rest | Job::BreakProp | Job::Make | Job::SetSeal => return,
+            Job::Rest
+            | Job::BreakProp
+            | Job::Make
+            | Job::SetSeal
+            | Job::BreakPillar
+            | Job::BreakAnchor => return,
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));

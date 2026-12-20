@@ -422,6 +422,11 @@ impl Art {
                     }
                     // Split and shoved off the stair once the way down opens.
                     StructureKind::DeepSeal => staged("structures/deep_seal", opened as u32),
+                    // Whole, or a stump; the anchor bound, or snapped.
+                    StructureKind::MarkedPillar => {
+                        staged("structures/marked_pillar", opened as u32)
+                    }
+                    StructureKind::RiteAnchor => staged("structures/rite_anchor", opened as u32),
                     StructureKind::Capstone => {
                         staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
                     }
