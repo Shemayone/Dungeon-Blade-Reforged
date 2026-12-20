@@ -16,9 +16,111 @@ use crate::paint::TILE;
 const MANIFEST: &str = include_str!("../../../godot/audio/sounds.json");
 const SPOTS: usize = 12;
 const FLATS: usize = 6;
-/// Seconds for one ambient bed to give way to the next.
 const CROSSFADE: f32 = 2.0;
 const SILENT_DB: f32 = -60.0;
+const VICTORY: &str = "mus_bronze";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Menu,
+    Camp,
+    Field,
+    Crypt,
+    Maze,
+    Deep,
+    Dead,
+}
+
+/// Keep the choice stable across turns, UI redraws and the end of a fanfare.
+/// This belongs to playback and never touches the world's random stream.
+#[derive(Default)]
+struct Score {
+    place: Option<Place>,
+    ashes: bool,
+}
+
+impl Score {
+    fn enter(&mut self, place: Place) -> bool {
+        if self.place == Some(place) {
+            return false;
+        }
+        // Alternate on the way out, so the first entry plays Keep the Door.
+        if self.place == Some(Place::Crypt) {
+            self.ashes = !self.ashes;
+        }
+        self.place = Some(place);
+        true
+    }
+
+    fn theme(&self) -> Option<&'static str> {
+        match self.place? {
+            Place::Menu => Some("mus_crown"),
+            Place::Camp => Some("mus_riders"),
+            Place::Field => Some("mus_surface"),
+            Place::Crypt if self.ashes => Some("mus_ashes"),
+            Place::Crypt => Some("mus_crypt"),
+            Place::Maze | Place::Deep | Place::Dead => None,
+        }
+    }
+}
+
+/// Independent pairs let a day/night change replace the wind without
+/// restarting the music, and a victory replace the music without muting the room.
+#[derive(Default)]
+struct Layer {
+    players: Vec<Gd<AudioStreamPlayer>>,
+    levels: [f32; 2],
+    volumes: [f32; 2],
+    now: usize,
+    id: Option<&'static str>,
+}
+
+impl Layer {
+    fn new() -> Self {
+        Self {
+            players: (0..2).map(|_| AudioStreamPlayer::new_alloc()).collect(),
+            ..Default::default()
+        }
+    }
+
+    fn start(&mut self, id: &'static str, stream: Gd<AudioStream>, bus: &str, volume: f32) {
+        let first = self.id.is_none() && self.levels == [0.0; 2];
+        self.now = 1 - self.now;
+        self.id = Some(id);
+        self.volumes[self.now] = volume;
+        // A fast second transition can reuse a player that is still fading out.
+        self.levels[self.now] = if first { 1.0 } else { 0.0 };
+        let player = &mut self.players[self.now];
+        player.set_volume_db(if first { volume } else { SILENT_DB });
+        player.set_bus(&StringName::from(bus));
+        player.set_stream(&stream);
+        player.play();
+    }
+
+    fn tick(&mut self, delta: f32) {
+        let step = delta
+            / if self.id == Some(VICTORY) {
+                0.35
+            } else {
+                CROSSFADE
+            };
+        for (i, player) in self.players.iter_mut().enumerate() {
+            let level = &mut self.levels[i];
+            if i == self.now && self.id.is_some() {
+                *level = (*level + step).min(1.0);
+            } else if *level > 0.0 {
+                *level = (*level - step).max(0.0);
+            }
+            if *level == 0.0 {
+                if player.is_playing() && (i != self.now || self.id.is_none()) {
+                    player.stop();
+                }
+            } else {
+                player.set_volume_db(self.volumes[i] + 20.0 * level.log10().max(-3.0));
+            }
+        }
+    }
+}
 
 struct Entry {
     files: Vec<String>,
@@ -33,12 +135,9 @@ pub struct Audio {
     entries: HashMap<String, Entry>,
     spots: Vec<Gd<AudioStreamPlayer2D>>,
     flats: Vec<Gd<AudioStreamPlayer>>,
-    /// Two beds, so one can fade out under the other.
-    beds: Vec<Gd<AudioStreamPlayer>>,
-    bed_levels: [f32; 2],
-    bed_volumes: [f32; 2],
-    bed_now: usize,
-    bed_id: String,
+    ambience: Layer,
+    music: Layer,
+    score: Score,
     torch: Option<Gd<AudioStreamPlayer2D>>,
     next_spot: usize,
     next_flat: usize,
@@ -99,19 +198,12 @@ impl Audio {
             player.set_attenuation(1.4);
             player
         };
-        let beds: Vec<Gd<AudioStreamPlayer>> = (0..2)
-            .map(|_| {
-                let mut bed = AudioStreamPlayer::new_alloc();
-                bed.set_bus("Ambience");
-                bed.set_volume_db(SILENT_DB);
-                bed
-            })
-            .collect();
         Self {
             entries,
             spots: (0..SPOTS).map(|_| spot()).collect(),
             flats: (0..FLATS).map(|_| AudioStreamPlayer::new_alloc()).collect(),
-            beds,
+            ambience: Layer::new(),
+            music: Layer::new(),
             torch: Some(spot()),
             dice: 0x9e37_79b9,
             ..Default::default()
@@ -122,7 +214,9 @@ impl Audio {
         let mut out: Vec<Gd<Node>> = Vec::new();
         out.extend(self.spots.iter().map(|p| p.clone().upcast()));
         out.extend(self.flats.iter().map(|p| p.clone().upcast()));
-        out.extend(self.beds.iter().map(|p| p.clone().upcast()));
+        for layer in [&self.ambience, &self.music] {
+            out.extend(layer.players.iter().map(|p| p.clone().upcast()));
+        }
         out.extend(self.torch.iter().map(|p| p.clone().upcast()));
         out
     }
@@ -218,22 +312,45 @@ impl Audio {
         }
     }
 
-    /// The bed for the place the looter is in.
-    pub fn set_bed(&mut self, id: &str) {
-        if self.bed_id == id {
-            return;
-        }
-        self.bed_id = id.to_string();
-        let Some((stream, _, volume, _)) = self.take(id) else {
-            return;
+    pub fn set_place(&mut self, place: Place, night: bool) {
+        let bed = match place {
+            Place::Menu | Place::Dead => None,
+            Place::Camp => Some("amb_camp"),
+            Place::Field if night => Some("amb_surface_night"),
+            Place::Field => Some("amb_surface_day"),
+            Place::Crypt => Some("amb_crypt"),
+            Place::Maze => Some("amb_maze"),
+            Place::Deep => Some("amb_deep"),
         };
-        self.bed_now = 1 - self.bed_now;
-        let now = self.bed_now;
-        self.bed_volumes[now] = volume;
-        if let Some(bed) = self.beds.get_mut(now) {
-            bed.set_stream(&stream);
-            bed.play();
+        if self.ambience.id != bed {
+            if let Some(id) = bed {
+                if let Some((stream, bus, volume, _)) = self.take(id) {
+                    self.ambience.start(id, stream, &bus, volume);
+                }
+            } else {
+                self.ambience.id = None;
+            }
         }
+        if self.score.enter(place) {
+            self.set_music(self.score.theme());
+        }
+    }
+
+    fn set_music(&mut self, cue: Option<&'static str>) {
+        if self.music.id == cue {
+            return;
+        }
+        if let Some(id) = cue {
+            if let Some((stream, bus, volume, _)) = self.take(id) {
+                self.music.start(id, stream, &bus, volume);
+            }
+        } else {
+            self.music.id = None;
+        }
+    }
+
+    pub fn victory(&mut self) {
+        self.set_music(Some(VICTORY));
     }
 
     /// The hiss of a held flame, at the looter's feet.
@@ -259,33 +376,12 @@ impl Audio {
         }
     }
 
-    /// Moves the crossfade along.
     pub fn tick(&mut self, delta: f32) {
-        for n in 0..self.beds.len().min(2) {
-            let goal = if n == self.bed_now && !self.bed_id.is_empty() {
-                1.0
-            } else {
-                0.0
-            };
-            let level = &mut self.bed_levels[n];
-            let step = delta / CROSSFADE;
-            *level = if *level < goal {
-                (*level + step).min(goal)
-            } else {
-                (*level - step).max(goal)
-            };
-            let level = *level;
-            let bed = &mut self.beds[n];
-            if level <= 0.0 {
-                if bed.is_playing() && n != self.bed_now {
-                    bed.stop();
-                }
-                bed.set_volume_db(SILENT_DB);
-            } else {
-                // Equal steps of loudness, not of power.
-                bed.set_volume_db(self.bed_volumes[n] + 20.0 * level.log10().max(-3.0));
-            }
+        if self.music.id == Some(VICTORY) && !self.music.players[self.music.now].is_playing() {
+            self.set_music(self.score.theme());
         }
+        self.music.tick(delta);
+        self.ambience.tick(delta);
     }
 }
 
@@ -346,5 +442,33 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::GasHiss => "gas_hiss",
         Sound::CurseToll => "curse_toll",
         Sound::SpikeDriven => "pick_strike",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Place, Score};
+
+    #[test]
+    fn music_follows_the_looter() {
+        let mut score = Score::default();
+        for (place, cue) in [
+            (Place::Menu, Some("mus_crown")),
+            (Place::Camp, Some("mus_riders")),
+            (Place::Field, Some("mus_surface")),
+            (Place::Crypt, Some("mus_crypt")),
+            (Place::Field, Some("mus_surface")),
+            (Place::Crypt, Some("mus_ashes")),
+            (Place::Maze, None),
+            (Place::Deep, None),
+            (Place::Crypt, Some("mus_crypt")),
+            (Place::Dead, None),
+            (Place::Menu, Some("mus_crown")),
+        ] {
+            assert!(score.enter(place));
+            assert_eq!(score.theme(), cue);
+            assert!(!score.enter(place));
+            assert_eq!(score.theme(), cue);
+        }
     }
 }

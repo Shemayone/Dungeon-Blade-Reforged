@@ -12,10 +12,20 @@ The build is deterministic, so a rebuild that changes nothing leaves git
 clean. All strips are laid out left to right, one frame after another,
 like the GameMaker exports. Use nearest filtering (the project default).
 
-The vault, moor and title lettering in `../front/` were made with OpenAI
-image generation and reduced to a limited colour palette for the opening screens.
-The 1280×720 layout shows the vault and lettering at 3× and the moor at
-2×. The interface uses [Jacquard 24](https://github.com/google/fonts/tree/main/ofl/jacquard24)
+## Opening screens
+
+Run `python3 tools/art/opening.py` to rebuild the lossless WebP files in
+`../front/`. The vault and moor share a palette of 26 colours. The source
+combines pixel patterns for the faces, hands and props with filled shapes
+for the larger silhouettes. The lettering has its own cut outlines.
+
+| File | Native size per frame | Frames | Scale at 1280×720 |
+| --- | --- | --- | --- |
+| `vault.webp` | 174×174 | 4, sword glint and embers | 4× |
+| `moor.webp` | 320×124 | 4, torch and barrow lights | 4× |
+| `title.webp` | 166×64 | 1, silver and gold title | 3× |
+
+The interface uses [Jacquard 24](https://github.com/google/fonts/tree/main/ofl/jacquard24)
 for headings and [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jersey10)
 for smaller text. Both are distributed under the SIL Open Font License
 ([Jacquard](../front/Jacquard24-OFL.txt), [Jersey](../front/Jersey10-OFL.txt)).
@@ -96,7 +106,7 @@ sealed vial, unlike the round healing draught.
 
 `creatures/<slug>.png`, the slug made from `ActorKind::name()` the same
 way as items ("bone-walker" -> `bone_walker`, "rat pack" -> `rat_pack`):
-4 frames of 32x32 (the lich-dragon 64x64), facing right:
+4 frames of 32×32 (the lich-dragon and camp folk use 64×64), facing right:
 
 | Frame | Use |
 | --- | --- |
@@ -115,8 +125,11 @@ lich_dragon (64x64).
 
 Story: blood_sorceress, princess.
 
-Camp folk (frame 2 is a gesture, not an attack): fence, smith, outfitter,
-alehouse_keeper, old_digger, bonesetter, hedge_witch, hireling.
+The [camp folk](../../docs/camp-folk.png) use the looters' 64×64 figure
+and palette. From left to right they are the fence, smith, outfitter,
+alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
+buyer. Frame 2 shows a trade gesture. The buyer remains still while her
+candles flicker. Rebuild the strips with `python3 tools/art/build.py --creatures`.
 
 Hired help (frame 2 is a real strike): torchbearer (swings the torch),
 porter (pack and cudgel), digger (spade), lore_reader (staff jab),

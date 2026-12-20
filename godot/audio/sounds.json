@@ -1,5 +1,5 @@
 {
- "about": "Every sound in Dungeon Blade, synthesized by tools/audio/build_audio.py. Pick one of `files` at random for each play. Positional sounds are mono for AudioStreamPlayer2D; others play unpositioned.",
+ "about": "Dungeon Blade sound effects, ambience and music. Pick one of `files` at random for each play. Positional sounds are mono for AudioStreamPlayer2D; others play unpositioned.",
  "buses": [
   "Music",
   "Ambience",
@@ -1221,6 +1221,78 @@
     "res://audio/music/sting_home.ogg"
    ],
    "use": "Back at camp with the haul: arrival sting"
+  },
+  {
+   "id": "mus_crown",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -5,
+   "files": [
+    "res://audio/music/mus_crown.ogg"
+   ],
+   "use": "The Crown Beneath the Hill, main menu and character creation"
+  },
+  {
+   "id": "mus_riders",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -11,
+   "files": [
+    "res://audio/music/mus_riders.ogg"
+   ],
+   "use": "Riders of the Hollowmoor, camp"
+  },
+  {
+   "id": "mus_surface",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -11,
+   "files": [
+    "res://audio/music/mus_surface.ogg"
+   ],
+   "use": "Across the Hollowmoor, the barrow field, by day and night"
+  },
+  {
+   "id": "mus_crypt",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -10,
+   "files": [
+    "res://audio/music/mus_crypt.ogg"
+   ],
+   "use": "Keep the Door, first barrow interior"
+  },
+  {
+   "id": "mus_ashes",
+   "kind": "music",
+   "bus": "Music",
+   "loop": true,
+   "positional": false,
+   "volume_db": -13,
+   "files": [
+    "res://audio/music/mus_ashes.ogg"
+   ],
+   "use": "Ashes of the First King, alternate barrow interior"
+  },
+  {
+   "id": "mus_bronze",
+   "kind": "music",
+   "bus": "Music",
+   "loop": false,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/music/mus_bronze.ogg"
+   ],
+   "use": "The Bronze Standard, played once after a boss falls"
   }
  ]
 }

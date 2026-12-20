@@ -121,7 +121,7 @@ impl Art {
         texture
     }
 
-    /// One 32px frame of a generated strip over a cell, mirrored when
+    /// One square frame of a generated strip over a cell, mirrored when
     /// the thing faces left.
     fn blit_sheet(
         &self,
@@ -442,7 +442,7 @@ impl Art {
                     Trader::Bonesetter => "creatures/bonesetter",
                     Trader::Witch => "creatures/hedge_witch",
                     Trader::Hiring => "creatures/hireling",
-                    Trader::Patron => "creatures/tomb_cultist",
+                    Trader::Patron => "creatures/veiled_buyer",
                 };
                 // Each keeps their own time, and now and then makes
                 // the gesture of their trade.

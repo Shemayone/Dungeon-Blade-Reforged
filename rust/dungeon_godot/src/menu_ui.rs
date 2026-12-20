@@ -32,6 +32,7 @@ const STORY: [&str; 3] = [
     "By spring, the dead were asking for their gold.",
 ];
 const BEAT: f32 = 4.0;
+const SCENE_FRAMES: f32 = 4.0;
 
 enum Screen {
     Title,
@@ -50,6 +51,7 @@ pub struct MenuUi {
     trouble: String,
     selected: Entry,
     screen: Screen,
+    scene_time: f32,
     vault: OnReady<Gd<Texture2D>>,
     moor: OnReady<Gd<Texture2D>>,
     logo: OnReady<Gd<Texture2D>>,
@@ -67,6 +69,7 @@ impl IControl for MenuUi {
             trouble: String::new(),
             selected: Entry::NewLooter,
             screen: Screen::Title,
+            scene_time: 0.0,
             vault: OnReady::from_loaded("res://front/vault.webp"),
             moor: OnReady::from_loaded("res://front/moor.webp"),
             logo: OnReady::from_loaded("res://front/title.webp"),
@@ -75,11 +78,23 @@ impl IControl for MenuUi {
     }
 
     fn process(&mut self, delta: f64) {
+        if !self.base().is_visible_in_tree() || matches!(self.screen, Screen::Fallen) {
+            return;
+        }
+        let frame_time = if matches!(self.screen, Screen::Title) {
+            0.28
+        } else {
+            0.15
+        };
+        let old_frame = self.scene_time.floor();
+        self.scene_time = (self.scene_time + delta as f32 / frame_time) % SCENE_FRAMES;
         if let Screen::Prologue(t) = &mut self.screen {
             *t += delta as f32;
             if *t >= BEAT * STORY.len() as f32 {
                 self.screen = Screen::Title;
             }
+            self.base_mut().queue_redraw();
+        } else if old_frame != self.scene_time.floor() {
             self.base_mut().queue_redraw();
         }
     }
@@ -87,7 +102,7 @@ impl IControl for MenuUi {
     fn draw(&mut self) {
         let mut p = Page::new(self.to_gd().upcast());
         if matches!(self.screen, Screen::Trail(..) | Screen::Prologue(_)) {
-            p.c.draw_texture_rect(&*self.moor, rect(0., 0., 1280., 496.), false);
+            self.scene(&mut p, &self.moor, rect(0., 0., 1280., 496.));
             p.window(rect(16., 496., 1248., 208.));
         }
         match &self.screen {
@@ -265,13 +280,22 @@ impl MenuUi {
         self.base_mut().queue_redraw();
     }
 
+    // Both scene strips use four frames at 4x on the 1280x720 page.
+    fn scene(&self, p: &mut Page, strip: &Gd<Texture2D>, dest: Rect2) {
+        let width = strip.get_width() as f32 / SCENE_FRAMES;
+        let src = rect(
+            self.scene_time.floor() * width,
+            0.,
+            width,
+            strip.get_height() as f32,
+        );
+        p.c.draw_texture_rect_region(strip, dest, src);
+    }
+
     fn title(&self, p: &mut Page) {
-        // A 166 by 64 logotype at 3x, with the vault on the same grid.
         p.window(PAGE);
-        p.c.draw_texture_rect(&*self.vault, rect(572., 12., 696., 696.), false);
-        p.c.draw_texture_rect_ex(&*self.logo, rect(42., 74., 498., 192.), false)
-            .modulate(Color::from_rgba(1.28, 1.28, 1.28, 1.))
-            .done();
+        self.scene(p, &self.vault, rect(572., 12., 696., 696.));
+        p.c.draw_texture_rect(&*self.logo, rect(42., 74., 498., 192.), false);
         p.window(rect(76., 308., 428., 342.));
         for (i, &(entry, label)) in self.entries().iter().enumerate() {
             let row = self.row(i);

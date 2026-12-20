@@ -13,7 +13,7 @@ use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
 use crate::art::{Art, Pose};
-use crate::audio::{sound_id, Audio};
+use crate::audio::{sound_id, Audio, Place};
 use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
 use crate::creation_ui::CreationUi;
@@ -2325,6 +2325,7 @@ impl Game {
         self.close_camp();
         self.in_menu = true;
         self.playing = false;
+        self.audio.set_place(Place::Menu, false);
         self.set_inventory_visible(false);
         if let Some(creation) = &mut self.creation {
             creation.set_visible(false);
@@ -2658,20 +2659,17 @@ impl Game {
     pub(crate) fn refresh_ui(&mut self) {
         self.ground_stale = true;
         let p = self.world.player().pos;
-        if self.playing {
-            let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
-            let camp = self.world.at_camp();
-            self.audio.set_bed(match p.level {
-                _ if camp => "amb_camp",
-                0 if night => "amb_surface_night",
-                0 => "amb_surface_day",
-                1 => "amb_crypt",
-                2 => "amb_maze",
-                _ => "amb_deep",
-            });
-        } else {
-            self.audio.set_bed("mus_title");
-        }
+        let place = match p.level {
+            _ if !self.playing => Place::Menu,
+            _ if self.world.death().is_some() => Place::Dead,
+            _ if self.world.at_camp() => Place::Camp,
+            0 => Place::Field,
+            1 => Place::Crypt,
+            2 => Place::Maze,
+            _ => Place::Deep,
+        };
+        let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
+        self.audio.set_place(place, night);
         let burning = self.playing && self.world.carried_light().is_some();
         let feet = self.player_pixel_center();
         self.audio.set_torch(burning, feet);
@@ -3416,16 +3414,13 @@ impl Game {
                     self.audio.play("ui_open");
                     self.open_camp(trader);
                 }
-                Event::Travelled { to_camp } => {
+                Event::Travelled { .. } => {
                     save_due = true;
                     self.close_camp();
                     let target = self.player_pixel_center();
                     if let Some(camera) = &mut self.camera {
                         camera.set_position(target);
                         camera.reset_smoothing();
-                    }
-                    if to_camp {
-                        self.audio.play("sting_home");
                     }
                 }
                 Event::Paid => self.audio.play("trade_coins"),
@@ -3495,6 +3490,15 @@ impl Game {
                     }
                 }
                 Event::ActorDied(actor) => {
+                    let fallen = self.world.actor(actor);
+                    if matches!(
+                        fallen.kind,
+                        ActorKind::BarrowLord | ActorKind::HandOfTheLich | ActorKind::LichDragon
+                    ) && fallen.pos.level == self.world.player().pos.level
+                        && self.world.death().is_none()
+                    {
+                        self.audio.victory();
+                    }
                     if self.target == Some(actor) {
                         self.target = None;
                     }
