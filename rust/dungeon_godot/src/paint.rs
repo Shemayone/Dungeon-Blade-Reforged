@@ -443,6 +443,13 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
                 c.draw_rect(part(at, s, 0.5, 0.56, 0.26, 0.2), rgb(120, 84, 50));
             }
         }
+        StructureKind::Grave => {
+            let stone = rgb(130, 130, 135);
+            c.draw_rect(part(at, s, 0.18, 0.2, 0.18, 0.4), stone);
+            for (x, w) in [(0.1, 0.3), (0.38, 0.28), (0.62, 0.28)] {
+                c.draw_rect(part(at, s, x, 0.55, w, 0.16), stone);
+            }
+        }
         StructureKind::Door => {
             let wood = rgb(120, 74, 36);
             if open {

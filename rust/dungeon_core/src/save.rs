@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 26;
+pub const VERSION: u32 = 27;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -61,6 +61,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_testaments,
     before_the_snares,
     before_the_region,
+    before_the_heirs,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -236,6 +237,12 @@ fn before_the_region(_: &[u8]) -> Result<Vec<u8>, String> {
         "it was made before there were other fields to walk to, and cannot be continued"
             .to_string(),
     )
+}
+
+/// Version 26 ended with its looter. Its worlds are not brought
+/// forward.
+fn before_the_heirs(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before one looter could follow another, and cannot be continued".to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

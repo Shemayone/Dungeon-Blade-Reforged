@@ -196,6 +196,10 @@ impl World {
                 continue;
             }
             let (kind, at) = (self.actor(id).kind, self.actor(id).pos);
+            // One of the camp's own, up and walking, is known on sight.
+            if let Some(line) = self.risen_sight(id) {
+                events.push(Event::Message(line));
+            }
             // The whole group is met at once.
             for other in &mut self.actors {
                 if other.kind == kind && other.pos.level == at.level {

@@ -339,5 +339,17 @@
             heard: ["Something vast breathes {dir}.", "The ground shivers as something {dir} shifts its weight."],
             death: "[wyrm_cap] says its own name once, in a voice like falling stone, and stops.",
         ),
+        (
+            id: "risen_looter",
+            name: "risen looter",
+            plural: "risen looters",
+            family: RisenDead,
+            tier: 2,
+            examine: "A looter's coat, a looter's pack, a looter's boots, and nothing looking out of the face. It walks the way they walked.",
+            tell: "Boots on stone where no gang is digging, and a pack's buckles knocking.",
+            lore: "A looter left under the barrows is not left alone. Lay them out under stones and they stay down; leave them, and one day they come looking for the way home.",
+            heard: ["Boots scuff slowly {dir}, and a buckle knocks.", "Someone {dir} drags a pack across stone."],
+            death: "The risen looter folds at the knees like someone very tired, and is only a body again.",
+        ),
     ],
 )

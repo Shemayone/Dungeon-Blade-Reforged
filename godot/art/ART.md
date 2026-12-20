@@ -169,6 +169,8 @@ man_at_arms (spear thrust, round shield).
 | vault_seal | shut with an altar cut on it, shut with a closed eye, standing open, shut with three rings, shut and plain |
 | mosaic | its line unfollowed, followed |
 
+`structures/grave.png` (plain, highlighted) is stones heaped over a looter of the camp, the flattest set upright at the head; it replaces `dead_looter` once the body is laid out. A risen looter has no sheet of its own: it is the dead looter's own `player/` figure drawn pale.
+
 `structures/pillar.png` is drawn over a floor tile and is never
 highlighted: plain frames intact, broken.
 

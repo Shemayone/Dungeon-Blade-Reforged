@@ -1,0 +1,20 @@
+// What a death leaves behind, as "Persistence, death and progression" in
+// the game design document has it: the body and all it carried stay where
+// the looter fell, and the next looter wakes in the same camp.
+(
+    // Restock passes a body lies untouched before anything is rolled
+    // for it. After that, each pass: it rises (under the earth only),
+    // or the other gangs strip it, or it lies another while.
+    rest_passes: 2,
+    rise: 40,
+    strip: 30,
+    // Sorcerer's marks at which the dead looter always rises, and as a
+    // wight.
+    marked: 3,
+    // Creation points a later looter gets for each ring beyond the near
+    // one that a looter of this camp has walked.
+    ring_bonus: 3,
+    // Laying a body out under stones: turns, and the dread it takes off.
+    lay_turns: 20,
+    lay_dread: 2,
+)

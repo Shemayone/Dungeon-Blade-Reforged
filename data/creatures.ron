@@ -153,4 +153,10 @@
         description: "What the kings of the barrows made of themselves at the end. It is not to be fought; it is to be outlived, undone or bargained past.",
         stats: (tier: 5, attack: 14, defence: 18, damage: 14, armour: 6, threshold: 18, hits: 30, pace_x100: 100, initiative: 12, might: 20, sight: 16, sight_of_light: 40, dread: 6),
     ),
+    (
+        id: RisenLooter,
+        name: "risen looter",
+        description: "A looter of your own camp who died under the barrows and got up again, in their own coat, with their own steel.",
+        stats: (tier: 2, attack: 6, defence: 10, damage: 6, armour: 1, threshold: 7, hits: 5, pace_x100: 110, initiative: 6, might: 7, sight: 8, sight_of_light: 20, dread: 3, traits: (burns: true)),
+    ),
 ]

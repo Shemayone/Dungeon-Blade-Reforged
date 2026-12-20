@@ -35,6 +35,7 @@ pub mod guardian;
 pub mod hand;
 pub mod haunt;
 pub mod hire;
+pub mod legacy;
 pub mod light;
 pub mod loot;
 pub mod lord;

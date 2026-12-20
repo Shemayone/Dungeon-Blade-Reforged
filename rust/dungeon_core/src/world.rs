@@ -106,6 +106,8 @@ pub enum Interaction {
     Reset,
     /// Take a made-safe crossbow out of its niche.
     Salvage,
+    /// Lay out the body of a looter of this camp, under stones.
+    LayOut,
 }
 
 impl Interaction {
@@ -147,6 +149,7 @@ impl Interaction {
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
+            Self::LayOut => "Heap stones over",
             Self::Question => "Question",
             Self::SpeakName => "Speak the true name of",
         }
@@ -307,6 +310,8 @@ pub struct World {
     /// The fields round the camp, and which one this is. None on a
     /// field that stands alone, as the practice field does.
     pub(crate) region: Option<crate::region::Region>,
+    /// The looters of this camp who died in this field.
+    pub(crate) legacy: crate::legacy::Legacy,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -435,6 +440,7 @@ impl World {
             lore: Default::default(),
             snares: Default::default(),
             region: None,
+            legacy: crate::legacy::Legacy::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -564,7 +570,12 @@ impl World {
     }
 
     /// Makes the looter who they are and hands them their kit.
-    fn outfit(&mut self, name: &str, character: Character, background: Option<Background>) {
+    pub(crate) fn outfit(
+        &mut self,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) {
         let w = self;
         w.player_mut().name = name.to_string();
         w.player_mut().set_character(character);
@@ -1176,6 +1187,9 @@ impl World {
             }
             if near && self.can_read_stone(s) {
                 out.push((target, Interaction::Read));
+            }
+            if near && self.can_lay_out(s) {
+                out.push((target, Interaction::LayOut));
             }
             if (near || self.player().pos == pos) && self.slab_lever(s).is_some() {
                 out.push((target, Interaction::Pull));
