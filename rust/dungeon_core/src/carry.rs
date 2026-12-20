@@ -559,7 +559,16 @@ impl World {
         let (kind, at, storage) = (st.kind, st.pos, st.container);
         // A lid already off, or a chest left open, is looked into the
         // same way as what lies on an altar.
-        let lidless = kind.is_openable() && st.state == OpenState::Open && storage.is_some();
+        let lidless = (kind.is_openable() || kind == StructureKind::Reliquary)
+            && st.state == OpenState::Open
+            && storage.is_some();
+        if kind == StructureKind::Reliquary && !lidless {
+            let line = self
+                .reliquary_shut(id)
+                .unwrap_or_else(|| "It will not open.".into());
+            events.push(Event::Message(line));
+            return cost::FREE;
+        }
         if !(kind.is_surface() || lidless)
             || st.hidden
             || st.gone

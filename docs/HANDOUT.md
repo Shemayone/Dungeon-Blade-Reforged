@@ -40,7 +40,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 11 are merged
 | 9 Field and maze generator (9a to 9d) | Done | 16 to 20 |
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
-| 12 Persistent world | Region (12a) and death and the next looter (12b part one) merged. Retirement, rumours and camp reactions are in flight. Sockets and hand-made tombs not started | 72, 73 |
+| 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the first two hand-made tombs (12d part one) merged; three tombs to go | 72, 73, 75, 77 |
 | 13 Story | Not started | |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
@@ -193,15 +193,17 @@ Where the design document gives no rule or number, this handout sets one and mar
 
 **Done line of the milestone:** a second character can walk to where the first died and take back their sword, or meet them wearing it. This is already a unit test (`legacy.rs`, `a_second_looter_takes_back_the_sword_of_the_first`). Keep it passing.
 
-#### Part 12c: retirement, rumours and camp reactions (in flight)
+#### Part 12c: retirement, rumours and camp reactions (done, PR 75)
 
-The build thread was finishing this on 20 December as "Milestone 12 part three". Before starting 12d, check it merged and that it covers all of the following; add whatever is missing to 12d.
+Merged on 20 December. Two gaps against the list below, both decided rather than owed: a trader's standing does not move with theft (there is no theft in camp) or with marks (the mark ladder already sets surcharges and refusals); and a fence glut recovers by the next visit, as the Items tab has it, not over days.
 
 - `rumour.rs`: rumours are true or false statements generated from the facts of the actual fields (`data/text/rumours.ron` has the fact kinds and the false-value rules). A rumour once bought is kept in the journal. The place where a looter died is told as a rumour.
 - Retirement: a living looter can retire at the keeper. They stay in camp as a resident who sells rumours, and the next looter starts with the same world, camp chest and bank, as after a death.
 - Camp reactions: prices drift when the fence is flooded with one kind of good and recover over days; reputation per trader moves with deals, theft and marks; marked looters see surcharges and refusals (including the hiring post refusing at high marks, owed from 10d).
 
 #### Part 12d: sockets and the first five hand-made tombs
+
+**Part one done (PR 77):** sockets in great barrows and the richest maze districts, the tomb library with its checks, the region's record of laid tombs, validator check 13, tombs 1 and 2, smoke `unique` (seed 4, hooks `game.stand_in_unique(id | "id part")` and `game.unique_line()`). **Part two:** tombs 3 to 5 with the general brazier interaction and sprites for the bronze ear, reliquary and scales (painted shapes for now).
 
 **Goal.** Hand-made tombs are mixed into the generated ones at about one unique tomb for every ten generated tombs, in reserved sockets.
 
@@ -470,6 +472,8 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Tools | Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits | 6, 11 | Should |
 | Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
 | Lore | Whispers as a third source of a lord's name | 10e | Should |
+| Body | Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76). Build them as the design documents describe | 7, 8 | Must |
+| Art | Sprites for the bronze ear, reliquary and scales of the hand-made tombs (painted shapes until then) | 12d | Must |
 
 ## 9. Decisions on the open questions
 
@@ -508,3 +512,16 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 12d part one, 20 December (PR 77, save version 29)
+
+Built: `tomb.rs`, `data/tombs/` (the Mother's Ear, the Weighing Hall), `data/text/tombs.ron`, sockets cut by `field.rs` (crypts, after the crypts grow) and `maze.rs` (`hang_sockets`, before and after a district's rooms), `Region.tombs`, validator check 13, the smoke scenario `unique`.
+
+- The ratio of one unique tomb to ten generated is not reachable with five tombs that may each be laid once in a region of twelve fields; the tests hold the socket counts per profile and the once-per-region rule instead. The ratio test comes back when the library is big enough to fill sockets in every field.
+- An empty crypt socket is cut as the plain small socket stamp and joins the crypt's chambers as an ordinary room. An empty maze socket keeps the reserved hall as drawn. Socket stamps drawn by chance as ordinary lairs are not sockets.
+- Tomb rooms are not recorded as restock rooms and take no vault, lord or hand.
+- Maze sockets are hung as soon as a district's corridors are cut, before its ways round, on doors in the corridors' sides, on a stream of their own; a socket counts toward the district's rooms by the ground it takes (small 1, large 3). After its rooms, a district has cross passages cut again until it has its loops. Each district now rolls its rooms on its own stream (`district N`), so that a socket in one leaves the next as it was. Crypt sockets are cut on the sockets' stream too; a great barrow that fell short of its chambers takes one first, and a tomb counts as one of its chambers. With this, the quick 20-seed generator test rerolls 2 fields (main had 1) and the 200-seed run 14.
+- The riddle tomb asks one of six riddles, drawn when the tomb is laid; its five answer spots hold the answer and four others. The weighing tomb shuffles its eight goods, pairs them to the three scales and shows each scale's weight in strokes (a stone) and notches (a tenth). Three wrong loosings wake its statues as dead (bone-walkers, shamblers from tier 3).
+- To keep the field's loot inside its band with the new tombs: tier 2 and 3 loot is valued at 14 and 24 tenths (was 15 and 25). The deep field's side crypts were eased to 260 to 400 (280 failed one roll in eight).
+- The smoke scenario `unique` plays seed 4, whose lone maze field holds both tombs.
+

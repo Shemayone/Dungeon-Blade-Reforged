@@ -82,7 +82,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -119,6 +119,9 @@ func _ready() -> void:
 		await _run_deep()
 	if scenario == "chambers":
 		await _run_chambers()
+		return
+	if scenario == "unique":
+		await _run_unique()
 		return
 	if scenario == "lord":
 		await _run_lord()
@@ -1032,11 +1035,12 @@ func _run_rumours() -> void:
 		return _fail("the old hand sits by the rumour table, and the camp's prices have moved: " + line)
 	game.rumour_line("old")
 	await _shot("354_asking_the_old_hand")
+	var held := int(line.get_slice(" ", 1))
 	if not game.deal_with("diggers", "Ask "):
 		return _fail("the old hand can be asked")
 	line = game.rumour_line("")
 	print("asked: ", line)
-	if not line.begins_with("rumours 4 ("):
+	if int(line.get_slice(" ", 1)) != held + 1:
 		return _fail("the old hand told something: " + line)
 	await _key(KEY_ESCAPE)
 	# Out to the menu and back: the old hand is still there.
@@ -2222,7 +2226,9 @@ func _run_puzzles() -> void:
 		return _fail("the door stays shut while a light burns")
 	game.do_in_reach("Read the lintel")
 	await _shot("245_closed_eye")
-	await _key(KEY_L)
+	# A draught may have taken the torch already; L would light it again.
+	if game.has_light():
+		await _key(KEY_L)
 	if game.has_light():
 		return _fail("the light can be put out")
 	for i in 11:
@@ -2432,6 +2438,10 @@ func _run_hand() -> void:
 	# The jar is under a flagstone until a search finds it; then it breaks.
 	if not game.go_to_hand("vessel"):
 		return _fail("the vessel can be stood by")
+	# What the hand has sent after the looter is not this test's.
+	_alone()
+	for what in ["mourning_shade", "urn_swarm", "wight", "stone_warden"]:
+		game.deep_line(what, true)
 	game.dread_line(0)
 	game.smash_vessel()
 	if not game.hand_line().contains("broken false"):
@@ -2451,6 +2461,40 @@ func _run_hand() -> void:
 
 
 # The chambers drawn whole from Petr's own pictures.
+func _run_unique() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	print("tombs: ", game.unique_line())
+	var n := 0
+	for id in ["mothers_ear", "weighing_hall"]:
+		if not game.stand_in_unique(id):
+			return _fail("the field has the tomb " + id)
+		game.dread_line(0)
+		if not game.has_light():
+			await _key(KEY_L)
+		await _key(KEY_KP_5)
+		if not game.unique_line().contains(id + " entered true"):
+			return _fail("standing in it is entering " + id + ": " + game.unique_line())
+		await _shot("36%d_%s" % [n, id])
+		n += 1
+	# The ear asks its riddle.
+	if not game.stand_in_unique("mothers_ear ear"):
+		return _fail("there is room beside the ear")
+	if not game.do_in_reach("Listen at the ear"):
+		return _fail("the ear can be listened at")
+	await _shot("362_the_ear_asks")
+	# The scales are loosed empty: every pan kicks up.
+	if not game.stand_in_unique("weighing_hall scale"):
+		return _fail("there is room beside a scale")
+	game.dread_line(0)
+	if not game.do_in_reach("Knock the pins"):
+		return _fail("a scale can be loosed")
+	if not game.unique_line().contains("weighing_hall entered true solved false wrong 1"):
+		return _fail("an empty pan is a wrong weighing: " + game.unique_line())
+	await _shot("363_the_pans_kick_up")
+	get_tree().quit(0)
+
 func _run_chambers() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)

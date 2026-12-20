@@ -33,6 +33,9 @@ pub struct FieldParams {
     pub profile: String,
     /// A ring of the same file.
     pub ring: String,
+    /// Hand-made tombs laid already elsewhere in the region, which this
+    /// field must not lay again.
+    pub tombs_taken: Vec<String>,
 }
 
 impl Default for FieldParams {
@@ -40,6 +43,7 @@ impl Default for FieldParams {
         Self {
             profile: "maze_field".to_string(),
             ring: "near".to_string(),
+            tombs_taken: Vec::new(),
         }
     }
 }
@@ -216,6 +220,9 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
         .maze
         .as_ref()
         .map(|m| maze::plan(&mut world.rng, m, (w, h), ring_tiers, w / 2));
+
+    // The sockets kept for tombs made by hand, before anything is cut.
+    let mut sockets = crate::tomb::SocketPlan::new(seed, params, profile, maze_plan.as_ref());
 
     // What mounds there are to be, largest first.
     watch("Raising the mounds");
@@ -462,6 +469,31 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
             grow_crypt(&mut world, &mut taken, &mut mound.crypt, &plans[*i], wants);
         }
     }
+    // Sockets under great barrows, each with the tomb that fits it, on
+    // what exits the grown crypts have left.
+    if sockets.in_crypts > 0 {
+        let mut great: Vec<usize> = (0..raised.len())
+            .filter(|&k| raised[k].1.crypt.great && !raised[k].1.crypt.chambers.is_empty())
+            .collect();
+        for i in (1..great.len()).rev() {
+            let j = sockets.rng.below_incl(i as u32) as usize;
+            great.swap(i, j);
+        }
+        // A great barrow that could not grow to the chambers its size
+        // promises takes a socket first: the socket is one of them.
+        great.sort_by_key(|&k| {
+            let crypt = &raised[k].1.crypt;
+            crypt.chambers.len() >= crypt.least
+        });
+        for k in great {
+            if sockets.in_crypts == 0 {
+                break;
+            }
+            if cut_crypt_socket(&mut world, &mut taken, &mut raised[k].1.crypt, &mut sockets) {
+                sockets.in_crypts -= 1;
+            }
+        }
+    }
     raised.sort_by_key(|(i, _)| *i);
     for (i, mound) in raised {
         let (mound, info) = finish_mound(&mut world, &plans[i], mound);
@@ -470,7 +502,7 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     }
     dress_walls(&mut world, CRYPTS);
     if let Some(plan) = &maze_plan {
-        maze::build(&mut world, plan, &stairs, seed, watch);
+        maze::build(&mut world, plan, &stairs, &sockets.in_maze, seed, watch);
     }
     world.rng = stage_rng(seed, "scenery");
     scatter_scenery(&mut world, &plans, margin, on_trail);
@@ -484,6 +516,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     world.found_puzzles();
     world.rng = stage_rng(seed, "snares");
     world.found_snares();
+    world.rng = stage_rng(seed, "tombs");
+    world.found_tombs();
     world.rng = after;
 
     world.build_camp(trailhead);
@@ -567,6 +601,7 @@ fn finish_mound(
         rank,
         crypt,
     } = raised;
+    let tombs = crypt.tombs;
     let crypt = crypt.chambers;
 
     match state {
@@ -588,7 +623,7 @@ fn finish_mound(
         MoundState::Open | MoundState::Plundered => {}
     }
 
-    let chambers = crypt.len() as u8;
+    let chambers = (crypt.len() + tombs) as u8;
     populate(world, &crypt, &crypt_fill(plan, tier, rank));
     let info = MoundInfo {
         size: plan.size as u8,
@@ -669,13 +704,20 @@ pub(crate) fn carve(
     oy: i32,
     shaft: bool,
 ) -> (Chamber, Vec<Opening>) {
-    if stamp.role != Role::Passage {
+    // A tomb made by hand is left out of the rooms that are restocked,
+    // shut as vaults or given lords: it is furnished as it was drawn.
+    if stamp.role != Role::Passage && !stamp.has_tag("authored_tomb") {
         world.record_room(
             site.level,
             (ox, oy, grid.w, grid.h),
             site.zone,
             stamp.role == Role::Lair,
         );
+    }
+    // A socket kept for a tomb made by hand: where it lies, and how it
+    // was turned to lie there.
+    if stamp.has_tag(crate::tomb::KEPT) {
+        world.note_socket(site, stamp, grid, ox, oy);
     }
     // A chamber drawn from one picture, where it lies as the picture does.
     if let Some(art) = stamp.tags.iter().find_map(|t| ChamberArt::of_tag(t)) {
@@ -839,6 +881,9 @@ struct Crypt {
     lair_owed: bool,
     crossings: u32,
     chambers: Vec<Chamber>,
+    /// Hand-made tombs cut on it: chambers of the crypt that are not
+    /// filled as the others are.
+    tombs: usize,
     open: Vec<Opening>,
     /// Where its stair to the maze stands, if it has one.
     descent: Option<GridPos>,
@@ -974,6 +1019,7 @@ fn begin_crypt(
         lair_owed: lair && !alone,
         crossings: 0,
         chambers,
+        tombs: 0,
         open,
         descent: None,
     }
@@ -1089,6 +1135,81 @@ fn force_chamber(
         if !turned {
             break;
         }
+    }
+    false
+}
+
+/// Cuts a socket into a great barrow's crypt, on any of its free exits:
+/// a tomb made by hand where one fits, a large one first, and otherwise
+/// the small reserved hall as an ordinary chamber. True when one was cut.
+fn cut_crypt_socket(
+    world: &mut World,
+    taken: &mut [u16],
+    crypt: &mut Crypt,
+    plan: &mut crate::tomb::SocketPlan,
+) -> bool {
+    use crate::tomb::{Fit, SocketSize};
+    let mut tries: Vec<(SocketSize, Option<String>)> = Vec::new();
+    for size in [SocketSize::Large, SocketSize::Small] {
+        let fit = Fit {
+            size,
+            profile: plan.profile.clone(),
+            ring: plan.ring.clone(),
+            tier: crypt.tier,
+            theme: None,
+        };
+        if let Some(id) = plan.choose(&fit) {
+            tries.push((size, Some(id)));
+        }
+    }
+    tries.push((SocketSize::Small, None));
+    // The socket is cut on the sockets' own stream, so that the field
+    // after it rolls as it would have without it.
+    std::mem::swap(&mut world.rng, &mut plan.rng);
+    let cut = hang_socket(world, taken, crypt, plan, tries);
+    std::mem::swap(&mut world.rng, &mut plan.rng);
+    cut
+}
+
+fn hang_socket(
+    world: &mut World,
+    taken: &mut [u16],
+    crypt: &mut Crypt,
+    plan: &mut crate::tomb::SocketPlan,
+    tries: Vec<(crate::tomb::SocketSize, Option<String>)>,
+) -> bool {
+    let reach: Vec<i32> = (0..=6).collect();
+    for (_, id) in tries {
+        let stamp = match id.as_deref().and_then(crate::tomb::tomb) {
+            Some(def) => def.stamp(),
+            None => crate::tomb::plain_small_socket(),
+        };
+        let before = world.tombs.sockets.len();
+        let hung = (0..crypt.open.len()).find_map(|from| {
+            hang(
+                world,
+                taken,
+                crypt.site,
+                &mut crypt.open,
+                from,
+                &stamp,
+                &reach,
+            )
+        });
+        let Some(chamber) = hung else {
+            continue;
+        };
+        if let Some(socket) = world.tombs.sockets.get_mut(before) {
+            socket.tier = crypt.tier;
+        }
+        match id {
+            Some(id) => {
+                plan.taken.push(id);
+                crypt.tombs += 1;
+            }
+            None => crypt.chambers.push(chamber),
+        }
+        return true;
     }
     false
 }

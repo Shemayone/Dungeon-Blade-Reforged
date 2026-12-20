@@ -466,6 +466,18 @@ Milestone 12, third part: rumours, retirement and a camp that remembers.
 ![Three things told at the rumour table](docs/m12-rumours.png)
 ![A retired looter sits with the old diggers](docs/m12-old-hand.png)
 
+Milestone 12, fourth part: sockets and the first hand-made tombs.
+
+- A barrow field keeps one to three rooms as sockets, a maze field four to six and a deep field six to eight, in its great barrows' crypts and in the richest districts of its maze. Each is filled by a tomb from `data/tombs/` that fits its size, field, ring, tier and theme, and no tomb is laid twice in one region; the region remembers which field holds which. A socket nothing fits is an ordinary chamber (`tomb.rs`, legend in `data/tombs/README.md`, words in `data/text/tombs.ron`).
+- The Mother's Ear, a small shrine under the near barrows. A bronze ear in the wall breathes a riddle; the answer is one of five things lying on the floor. Laid in its bowl and asked, the right thing opens the reliquary and the Listener's Torc; a wrong one brings dread and the whisperer.
+- The Weighing Hall, a long hall of three chained scales. Each wants a weight cut on its beam in strokes and notches, made by two of the eight goods lying in the hall. Knocking the pins out tells which pans sink and which kick up; level all three and the grate of the inner room lifts on a noble's coffin and the Assayer's Chain. The third wrong loosing wakes the two stone weighers at the corners.
+- Pieces from a hand-made tomb have their own names and histories, shown when they are looked at.
+- The validator's thirteenth check holds every laid tomb to its socket, its puzzle and its reach from the field's entrances.
+- Saves are version 29.
+
+![The bronze ear asks its riddle](docs/m12-mothers-ear.png)
+![The scales of the Weighing Hall loosed wrong](docs/m12-weighing-hall.png)
+
 Petr's barrow chambers and the looter's own look.
 
 - Three chambers are drawn whole from Petr's own barrow tilesets (`godot/art/chambers`): the eight-sided grave under a small mound, the eight-sided tomb with a passage through it, and the long hall of the dead. They are stamps like any other (`data/stamps/crypts.ron`, tags `art_octagon`, `art_octagon_passage`, `art_hall`) that are never turned or mirrored, so the walls and floor lie as the picture does.

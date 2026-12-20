@@ -778,6 +778,7 @@ mod tests {
         let params = FieldParams {
             profile: "maze_field".to_string(),
             ring: "far".to_string(),
+            tombs_taken: Vec::new(),
         };
         let mut w = crate::field::roll(seed, &params);
         w.no_wandering = true;

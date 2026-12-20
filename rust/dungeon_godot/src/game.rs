@@ -1718,6 +1718,36 @@ impl Game {
         true
     }
 
+    /// Stands the looter just inside the way into a hand-made tomb of
+    /// this field, by its id, or beside a part of it ("mothers_ear ear"):
+    /// for the test scripts. False where the field has no such tomb.
+    #[func]
+    fn stand_in_unique(&mut self, id: GString) -> bool {
+        let id = id.to_string();
+        let spot = match id.split_once(' ') {
+            Some((tomb, part)) => self.world.tomb_part_spot(tomb, part),
+            None => self.world.tomb_door(&id),
+        };
+        let Some(at) = spot else {
+            return false;
+        };
+        self.world.player_mut().pos = at;
+        self.world.refresh_sight();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// How the hand-made tombs of the field stand: for the test scripts.
+    #[func]
+    fn unique_line(&self) -> GString {
+        GString::from(self.world.tomb_line().as_str())
+    }
+
     /// Stands a ceiling prop beside the looter and puts a pickaxe in
     /// their pack: for the test scripts. `(-1, -1)` with no room.
     #[func]

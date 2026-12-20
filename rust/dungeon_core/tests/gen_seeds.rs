@@ -122,6 +122,7 @@ fn every_kind_of_field_in_every_ring_is_sound() {
         let params = FieldParams {
             profile: profile.to_string(),
             ring: ring.to_string(),
+            tombs_taken: Vec::new(),
         };
         for seed in 1..=seeds {
             let began = Instant::now();
@@ -152,6 +153,7 @@ fn a_field_put_away_is_small_and_quick_to_take_out_again() {
     let params = FieldParams {
         profile: "maze_field".to_string(),
         ring: "middle".to_string(),
+        tombs_taken: Vec::new(),
     };
     let world = generate(3, &params);
     let mut shelf = dungeon_core::save::FieldShelf::new(&dir);

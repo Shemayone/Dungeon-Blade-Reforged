@@ -142,6 +142,7 @@ impl Slot {
         FieldParams {
             profile: self.profile.clone(),
             ring: rules().rings[self.ring as usize].id.clone(),
+            tombs_taken: Vec::new(),
         }
     }
 
@@ -165,6 +166,9 @@ pub struct Region {
     pub seed: u64,
     pub slots: Vec<Slot>,
     pub here: usize,
+    /// The hand-made tombs laid in its fields, and the field of each: no
+    /// field made later lays one of them again.
+    pub tombs: Vec<(String, u8)>,
 }
 
 impl Region {
@@ -206,7 +210,23 @@ impl Region {
             seed,
             slots,
             here: 0,
+            tombs: Vec::new(),
         }
+    }
+
+    /// What to make a field of the region with: its slot's profile and
+    /// ring, and the tombs laid already elsewhere.
+    pub fn params(&self, slot: usize) -> FieldParams {
+        FieldParams {
+            tombs_taken: self.tombs.iter().map(|(id, _)| id.clone()).collect(),
+            ..self.slots[slot].params()
+        }
+    }
+
+    /// Notes the tombs a newly made field laid.
+    pub fn note_tombs(&mut self, slot: usize, laid: Vec<String>) {
+        self.tombs
+            .extend(laid.into_iter().map(|id| (id, slot as u8)));
     }
 
     pub fn current(&self) -> &Slot {
@@ -383,16 +403,17 @@ impl World {
         background: Option<crate::background::Background>,
         watch: &mut dyn FnMut(&'static str),
     ) -> World {
-        let region = Region::new(seed);
+        let mut region = Region::new(seed);
         let slot = region.current().clone();
         let mut w = World::new_game_in(
             slot.seed,
             name,
             character,
             background,
-            &slot.params(),
+            &region.params(region.here),
             watch,
         );
+        region.note_tombs(region.here, w.tombs_laid());
         w.region = Some(region);
         w
     }
@@ -792,14 +813,24 @@ pub fn move_field(
     let here = world.region.as_ref().expect("a region").here;
     let slot = world.region.as_ref().expect("a region").slots[to].clone();
     // The next field first: if it cannot be had, nobody has left.
-    let mut next = match shelf.take(to)? {
-        Some(kept) => kept,
-        None => crate::field::generate_watched(slot.seed, &slot.params(), watch),
+    let params = world.region.as_ref().expect("a region").params(to);
+    let (mut next, fresh) = match shelf.take(to)? {
+        Some(kept) => (kept, false),
+        None => (
+            crate::field::generate_watched(slot.seed, &params, watch),
+            true,
+        ),
     };
     let mut left = world.clone();
     let traveller = left.depart();
     shelf.put(here, &left)?;
     next.set_down(traveller, to);
+    if fresh {
+        let laid = next.tombs_laid();
+        if let Some(region) = next.region.as_mut() {
+            region.note_tombs(to, laid);
+        }
+    }
     *world = next;
     let mut events = vec![Event::Message(format!(
         "You take the way to {}.",

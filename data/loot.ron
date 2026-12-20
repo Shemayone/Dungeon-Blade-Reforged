@@ -37,8 +37,8 @@
     coin: (pays: 50, more: 2, change: (25, 50)),
     tiers: [
         (value_x10: 10, metals: (35, 40, 25, 0, 0, 0)),
-        (value_x10: 15, metals: (15, 35, 40, 10, 0, 0)),
-        (value_x10: 25, metals: (5, 20, 40, 30, 5, 0)),
+        (value_x10: 14, metals: (15, 35, 40, 10, 0, 0)),
+        (value_x10: 24, metals: (5, 20, 40, 30, 5, 0)),
         (value_x10: 50, metals: (0, 10, 30, 40, 17, 3)),
         (value_x10: 125, metals: (0, 0, 20, 40, 30, 10)),
     ],

@@ -1,0 +1,69 @@
+// The words of the hand-made tombs of data/tombs, by tomb id.
+//
+// name:    what the journal and rumours call it.
+// enter:   said once, the first time the looter stands inside.
+// lines:   everything else it says, by key. The keys each kind of puzzle
+//          needs are listed in data/tombs/README.md. {thing}, {weight},
+//          {report} are filled in by the game.
+// riddles: for a riddle tomb, what the voice asks and the thing that
+//          answers it. The answer must be an item kind that can lie on a
+//          floor.
+// pieces:  the named pieces laid in the tomb: their name and history.
+{
+    "mothers_ear": (
+        name: "the Mother's Ear",
+        enter: "A small round room, warmer than it should be. A bronze ear the size of a shield is set in the far wall at the height of a kneeling woman's mouth, and somebody's offerings lie about the floor as if they were dropped in a hurry.",
+        lines: {
+            "ear": "A bronze ear the size of a shield, set into the wall. Below it a shallow bowl is cut in the stone. The metal is warm to the touch, and green only where hands have not worn it.",
+            "listen": "You put your head to the bronze. Breath, slow and wet, and then a woman's voice that is not quite in the room: \"{riddle}\" A pause. \"Lay the answer in my bowl, and ask me.\"",
+            "listen_again": "The voice in the bronze says it again, patient as a mother with a slow child: \"{riddle}\"",
+            "listen_done": "Nothing in the bronze now but the sound of your own blood.",
+            "empty": "The bowl under the ear is empty. The ear waits.",
+            "handful": "\"One answer,\" says the bronze. \"Not a handful.\"",
+            "deaf": "You ask, and the bronze gives back nothing. Perhaps it wants to be listened to first.",
+            "right": "A low laugh in the bronze, a mother's laugh. \"The {thing}. Yes.\" Behind you something clicks, and the lid of the reliquary lifts on its hinge.",
+            "wrong": "\"The {thing}?\" A hiss in the bronze, and then nothing. Something cold steps out of the wall and comes to stand at your back.",
+            "done": "The ear has said all it means to say.",
+            "reliquary": "A box of black wood bound in bronze, as long as a forearm. There is no lock that you can see. A woman's face is worked on the lid with a finger laid on her lips.",
+            "reliquary_open": "The reliquary stands open.",
+            "shut": "The lid will not move. There is no lock to pick and no seam to get a blade into.",
+        },
+        riddles: [
+            (says: "I have teeth and never bite. I sleep in a hole in a door, and when I wake, the door wakes too. What am I?", answer: Key),
+            (says: "Round I run and never arrive. Given once at a doorway, I bind two lives. What am I?", answer: Ring),
+            (says: "I grew on a brow in the pasture, and now I go to the lips at the feast. What am I?", answer: DrinkingHorn),
+            (says: "The sea made me and the sun took me out of it. I keep meat from the grave, and every tear tastes of me. What am I?", answer: Salt),
+            (says: "The bee made me for her children. The scribe takes me to shut his words in. What am I?", answer: Wax),
+            (says: "Empty, I am worth having. Full, I am forgotten for what I hold. What am I?", answer: Bowl),
+        ],
+        pieces: {
+            "listeners_torc": (
+                name: "the Listener's Torc",
+                history: "A silver torc whose ends are cupped hands. The women who kept the Low Mother's shrines wore torcs like it to hear what the dead asked for, and this one was shut in the reliquary by the last of them, so that the ear would have something to guard.",
+            ),
+        },
+    ),
+    "weighing_hall": (
+        name: "the Weighing Hall",
+        enter: "A long hall of pillars. Three great scales stand across it with their beams chained up and their pans hanging empty, and at the far end an iron grate shuts a smaller room. Two stone figures watch from the corners, each holding a balance.",
+        lines: {
+            "scale": "A bronze beam as long as a spear, on a post of stone. A pan hangs from one end. From the other hangs a bronze weight cut with {weight}. A pin through a chain holds the beam still.",
+            "level": "Every pan level. The hall's law is kept.",
+            "loose_right": "You knock the pins out of the chains. The three beams swing, dip and come to rest level, every one. Behind the grate a counterweight drops somewhere in the dark, and the grate goes up into the roof.",
+            "loose_wrong": "You knock the pins out of the chains. {report}. The chains draw back taut on their own, loud in the hall.",
+            "sinks": "the {nth} pan sinks to the floor",
+            "rises": "the {nth} pan kicks up",
+            "holds": "the {nth} beam hangs level",
+            "wake": "With a grinding of stone, the weighers in the corners lower their balances and step down.",
+            "done": "The beams are free and the grate is up. The hall has nothing more to weigh.",
+            "waker": "A stone figure in a long robe, holding a balance out in both hands. Its eyes are cut to look at the scales.",
+        },
+        riddles: [],
+        pieces: {
+            "assayers_chain": (
+                name: "the Assayer's Chain",
+                history: "A chain of flat gold links, each stamped with the mark of a true weight. It was worn by whoever kept the scales of the hall, and buried with the last of them when the hall was shut, so that nobody after could say the weights had been false.",
+            ),
+        },
+    ),
+}

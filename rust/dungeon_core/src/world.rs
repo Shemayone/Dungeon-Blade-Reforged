@@ -100,6 +100,8 @@ pub enum Interaction {
     TakeMask,
     /// Work a part of a puzzle: a lever, an altar, a painted wall.
     Puzzle(crate::puzzle::PuzzleAct),
+    /// Work a part of a hand-made tomb: an ear, a scale.
+    Tomb(crate::tomb::TombAct),
     /// Pull the lever that lifts a fallen slab.
     Pull,
     /// Set a made-safe trap again, for whatever walks next.
@@ -146,6 +148,7 @@ impl Interaction {
             Self::BurnMold => "Burn the mold off",
             Self::TakeMask => "Take the mask from",
             Self::Puzzle(act) => act.label(),
+            Self::Tomb(act) => act.label(),
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -317,6 +320,8 @@ pub struct World {
     pub(crate) legacy: crate::legacy::Legacy,
     /// What rumour has done for the looter in this field.
     pub(crate) heard: crate::rumour::Heard,
+    /// The sockets kept for tombs made by hand, and what is in them.
+    pub(crate) tombs: crate::tomb::Tombs,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -447,6 +452,7 @@ impl World {
             region: None,
             legacy: crate::legacy::Legacy::default(),
             heard: crate::rumour::Heard::default(),
+            tombs: crate::tomb::Tombs::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1255,6 +1261,18 @@ impl World {
                         .into_iter()
                         .map(|act| (target, Interaction::Puzzle(act))),
                 );
+                out.extend(
+                    self.tomb_acts(s)
+                        .into_iter()
+                        .map(|act| (target, Interaction::Tomb(act))),
+                );
+            }
+            if near
+                && st.kind == StructureKind::Reliquary
+                && st.state == OpenState::Open
+                && st.container.is_some()
+            {
+                out.push((target, Interaction::Rummage));
             }
             if near && st.kind == StructureKind::Phylactery {
                 out.push((target, Interaction::Smash));
