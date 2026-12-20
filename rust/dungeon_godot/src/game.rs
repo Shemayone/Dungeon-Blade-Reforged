@@ -16,6 +16,7 @@ use crate::art::{Art, Pose};
 use crate::audio::{sound_id, Audio, Place};
 use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
+use crate::codex_ui::CodexUi;
 use crate::creation_ui::CreationUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
@@ -107,6 +108,8 @@ pub struct Game {
     target: Option<ActorId>,
     death_panel: Option<Gd<godot::classes::PanelContainer>>,
     help_panel: Option<Gd<godot::classes::PanelContainer>>,
+    /// The encyclopedia, on F2.
+    codex: Option<Gd<CodexUi>>,
     death_label: Option<Gd<Label>>,
     audio: Audio,
     /// Moves are careful steps while this is on.
@@ -160,7 +163,8 @@ A: take everything out of what stands open, or up off the ground.
 N: look into the next thing in reach, a chest or a hired hand's pack, even with a thing held.
 Right click turns what you hold. Shift and a click halves a stack.
 
-Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu.   F1 or ? : this list.";
+Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu.   F1 or ? : this list.
+F2: the encyclopedia of creatures, skills and items.";
 
 #[godot_api]
 impl INode2D for Game {
@@ -212,6 +216,7 @@ impl INode2D for Game {
             target: None,
             death_panel: None,
             help_panel: None,
+            codex: None,
             death_label: None,
             audio: Audio::default(),
             sneaking: false,
@@ -420,6 +425,19 @@ impl INode2D for Game {
         main_menu.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
         front.add_child(&main_menu);
         self.main_menu = Some(main_menu);
+
+        // The encyclopedia lies over everything, the opening screens
+        // included, so that a skill can be looked up while choosing it.
+        let mut shelf = CanvasLayer::new_alloc();
+        shelf.set_layer(20);
+        self.base_mut().add_child(&shelf);
+        let mut codex = CodexUi::new_alloc();
+        codex.set_theme(&theme);
+        codex.set_visible(false);
+        codex.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        shelf.add_child(&codex);
+        self.codex = Some(codex);
+
         self.open_menu(String::new());
         if let Some(menu) = &mut self.main_menu {
             menu.bind_mut().intro();
@@ -858,9 +876,7 @@ impl INode2D for Game {
             } else {
                 Pose::Shift
             };
-            // The gang's leader is one of the gang to look at.
             let look = match actor.kind {
-                ActorKind::GangLeader => ActorKind::RivalLooter.name(),
                 ActorKind::Torchbearer => "torchbearer",
                 ActorKind::Porter => "porter",
                 ActorKind::Digger => "digger",
@@ -962,6 +978,17 @@ impl INode2D for Game {
         if self.making.is_some() {
             // Nothing to do on the trail but walk it.
             return;
+        }
+        // F2 opens the encyclopedia from anywhere; while it is open it
+        // takes every key itself.
+        if self.codex_open() {
+            return;
+        }
+        if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
+            if key.is_pressed() && !key.is_echo() && key.get_keycode() == Key::F2 {
+                self.open_codex();
+                return;
+            }
         }
         if self.in_menu {
             self.menu_input(event);
@@ -1068,6 +1095,27 @@ impl Game {
     #[func]
     fn use_lone_field(&mut self) {
         self.lone = true;
+    }
+
+    /// How the encyclopedia stands: "closed", or "open" and the article
+    /// on show. "search <words>" types into its search box and
+    /// "article <id>" opens one as a link would. For the test scripts.
+    #[func]
+    fn codex_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if let Some(codex) = &mut self.codex {
+            if let Some(words) = what.strip_prefix("search ") {
+                codex.bind_mut().type_search(words.into());
+            } else if let Some(id) = what.strip_prefix("article ") {
+                codex.bind_mut().open_article(id.into());
+            }
+        }
+        match &self.codex {
+            Some(c) if c.is_visible() => {
+                GString::from(format!("open {}", c.bind().shown()).as_str())
+            }
+            _ => "closed".into(),
+        }
     }
 
     /// How the region stands: the field in hand, how many are known and
@@ -4695,6 +4743,16 @@ impl Game {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn codex_open(&self) -> bool {
+        self.codex.as_ref().is_some_and(|c| c.is_visible())
+    }
+
+    fn open_codex(&mut self) {
+        if let Some(codex) = &mut self.codex {
+            codex.bind_mut().open();
         }
     }
 
