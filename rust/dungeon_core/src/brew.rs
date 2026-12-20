@@ -277,6 +277,16 @@ impl World {
             .sum()
     }
 
+    /// How many of a kind the looter carries that are not worn or in hand.
+    fn loose_count(&self, kind: ItemKind) -> u32 {
+        self.carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).kind == kind)
+            .filter(|i| !matches!(self.item(*i).location, ItemLocation::Equipped(_)))
+            .map(|i| self.item(i).count.max(1))
+            .sum()
+    }
+
     /// Uses up one of a thing: one off the stack, or the thing itself.
     pub(crate) fn use_up(&mut self, id: ItemId) {
         let item = &mut self.items[id.0 as usize];
@@ -1093,6 +1103,21 @@ impl World {
                 continue;
             }
             let wants = self.recipe_wants(id);
+            // What is worn goes last, and the looter is told when it goes.
+            let worn: Vec<&str> = def
+                .needs
+                .iter()
+                .filter(|(kind, n)| self.carried_count(*kind) >= *n && self.loose_count(*kind) < *n)
+                .map(|(kind, _)| kind.name())
+                .collect();
+            let off_the_back = if wants.is_none() && !worn.is_empty() {
+                format!(
+                    " It will take the {} you are wearing.",
+                    worn.join(" and the ")
+                )
+            } else {
+                String::new()
+            };
             rows.push(MakeRow {
                 label: format!("Make {}", def.name),
                 price: if camp {
@@ -1101,7 +1126,7 @@ impl World {
                     turns_text(def.turns)
                 },
                 note: format!(
-                    "{check}. Takes {}.{}",
+                    "{check}. Takes {}.{}{off_the_back}",
                     needs.join(", "),
                     wants.as_ref().map_or(String::new(), |w| format!(" {w}"))
                 ),

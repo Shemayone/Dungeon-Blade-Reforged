@@ -3658,7 +3658,7 @@ impl Game {
         }
         let marks = self.world.sorcerer_marks();
         let means = format!(
-            "{} of {} rites known. {}. Every rite takes its price whether it works or not.",
+            "{} rites known, room for {}. {}. Each takes its price whether it works or not.",
             self.world.sorcery().known.len(),
             self.world.rite_limit(),
             match marks {
