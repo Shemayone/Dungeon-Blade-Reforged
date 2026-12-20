@@ -110,6 +110,10 @@
         (trader: Smith, item: Pickaxe, metal: Steel, stage: Palisade),
         (trader: Smith, item: Crowbar, metal: Steel, stage: Palisade),
 
+        // The keepers sell only after the quiet moor, when they stay on.
+        (trader: Keepers, item: SealStone, stage: Camp),
+        (trader: Keepers, item: GhostSalt, stage: Camp),
+
         (trader: Outfitter, item: Torch, stage: Camp),
         (trader: Outfitter, item: OilLamp, stage: Camp),
         (trader: Outfitter, item: OilFlask, stage: Camp),

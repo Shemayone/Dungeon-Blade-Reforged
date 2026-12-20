@@ -230,9 +230,26 @@
             "bound": "[wyrm] lies still in its hall with [sorceress]'s blood dried on its skull, and does what she tells it.",
             "held": "[wyrm] lies still in its hall and waits for you. You can feel it waiting at the back of your skull, wherever you go, however far.",
         },
-        numbers: "{days} days under the barrows. {lost} looters lost. {silver} silver brought home to the fence. {opened} coffins and tombs prised open.",
+        // {days}, {lost} and {opened} come counted: "1 day", "3 days".
+        numbers: "{days} under the barrows. {lost} lost. {silver} silver brought home to the fence. {opened} prised open.",
         fallen: "The fallen: {names}.",
         no_fallen: "No looter of the camp died under the barrows.",
         go_on: "Press Enter. The camp is still there in the morning, and so are the barrows.",
+    ),
+
+    // The world after the ending.
+    after: (
+        // The ending screen's last paragraph: what the barrow country is
+        // like from now on.
+        world: {
+            "rescued_opposed": "Afterwards the moor is quieter. Fewer things walk under it, the traders of [camp] drop their prices for want of anything to fear, and [faction_wardens] stay on in their grey tent, selling what they used to give away.",
+            "lost_opposed": "Afterwards [camp] is a town in all but charter, with a smith who works steel and a fence who keeps a ledger. Twice the gangs come to it, and twice the mounds are dug.",
+            "rescued_aided": "Afterwards nobody at [camp] counts your marks against you, and her blood-bound walk the near fields at night like shepherds. They let you pass.",
+            "lost_aided": "Afterwards the barrows do not rest. Every five days the dead of some field get up, maze or mound, hand or no hand, and the fields the old diggers find past the far ring lie deeper than any before them.",
+        },
+        keepers_go: "In the night the grey tent is struck. [faction_wardens_cap] leave nothing behind them but a square of flattened grass.",
+        mound_woke: "Something under {mound} has stopped sleeping.",
+        beyond_note: "Ground past the far ring, where nobody you know has dug.",
+        beyond_sold: "The old diggers take {silver} silver and are a long time scratching the way in the dirt: {name}, a {kind} past the far ring. \"Further than we ever went. Further than the maps.\"",
     ),
 )

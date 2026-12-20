@@ -83,7 +83,13 @@ impl World {
             .theme_rules_at(self.player().pos)
             .filter(|_| self.player().pos.level == level)
             .map_or(BASE_CHANCE, |r| r.wander_base);
-        (base + (tier - 1) + self.alarm_x100[level] / 200).min(CHANCE_CEILING)
+        let chance = (base + (tier - 1) + self.alarm_x100[level] / 200).min(CHANCE_CEILING);
+        // After the quiet moor, less walks under it.
+        if self.after_is(crate::after::After::QuietMoor) {
+            (chance * crate::story::rules().after.quiet_wander / 100).max(1)
+        } else {
+            chance
+        }
     }
 
     /// The turn hooks for noise: alarm rises with loud turns and falls

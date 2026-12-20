@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a to 13e merged; 13f next). Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a to 13e merged; 13f first half in PR 93, second half next). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged | 81 to 92 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending and the lands beyond (13f first half) | 81 to 93 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -544,6 +544,18 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13f first half, 20 December (PR 93, save version 43)
+
+Built: `after.rs` (`After` by ending id, `AfterRules` in `data/story.ron` `after`, `AfterText` in `data/text/story.ron` `after`, `after_begins` from `ending_settle`, `after_arrives` from region `set_down`), the lands beyond: ring `beyond` in `data/region.ron` with no fields, rings `beyond` (tiers 3 to 5, crypts one higher) and `beyond_dark` (4 to 5, two higher) in `data/fields/profiles.ron`, `Region::add_beyond`, `Slot.dark`, `beyond_names` in `names.ron`. The ending screen gains a paragraph on the world after. Hooks `game.after_line(""|ending key|"learn"|"keepers"|"rich"|"meet")`; smoke `after` (set b, 45 runs).
+
+- "Night table halved" is the wandering chance underground, halved (at least 1 in 100). Prices fall 10% on everything the camp sells.
+- The keepers stay only for the quiet moor; in the other three endings their tent is struck when the ending comes and whenever the looter comes into a field afterwards. Staying, they sell seal-stones and ghost salt at list price (they do not haggle).
+- The town is `camp_stage` reporting Town whatever silver was fenced; the palisade goes up with it. Gangs double: the camp's range of gangs, 2 to 4, becomes 4 to 8.
+- Her patrol is three blood-bound on the surface of a near field (ring 0), coming in at least 16 tiles from the looter, topped up on each arrival; they leave the looter be until struck or hunting, as kin to her do.
+- The new serpent: a spread round whose day falls on or after the ending day wakes even with the hand down; in a field with no maze it wakes the crypt of one mound (its shut burials restless, two dead up). Rounds before the ending still need a standing hand, so the same days give the same field loaded or not.
+- The lands beyond: once an ending is reached and all twelve fields are known, the old diggers sell the next field past the far ring for 400 silver. Its kind is drawn from the profiles' weights on the region's seed and its number; no deep field and no hand of the lich there. After the new serpent each new one lies in `beyond_dark`. Ten seeds of each kind in each ring pass the validator (`gen_seeds`).
+- Left for the second half: four ending pictures, the region map's look after the ending, music cues for the unveiling, act 3 and each ending.
 
 ### 13e last piece, 20 December (PR 92, save version 42)
 

@@ -405,6 +405,10 @@ impl World {
 
     /// Percent worse that camp prices are for the marked.
     pub fn mark_surcharge(&self) -> u32 {
+        // Under the two queens nobody counts marks against a looter.
+        if self.after_is(crate::after::After::TwoQueens) {
+            return 0;
+        }
         self.mark_rung().map_or(0, |r| r.prices)
     }
 
@@ -427,6 +431,10 @@ impl World {
     /// them. It ends when the thing is struck or its goods are touched.
     pub(crate) fn dead_ignore(&self, id: ActorId) -> bool {
         let actor = self.actor(id);
+        // Under the two queens her patrols let the looter pass.
+        if self.her_patrol_ignores(id) {
+            return true;
+        }
         // Her thralls know one who serves her, until it strikes them.
         if actor.kind == ActorKind::BloodBound
             && self.kin_to_her()

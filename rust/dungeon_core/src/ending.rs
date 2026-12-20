@@ -31,7 +31,8 @@ pub struct EndingText {
     /// A closing paragraph for each way the Wyrm was dealt with, by
     /// `WyrmEnd::key`; "alive" also when nothing was done to it.
     pub closings: BTreeMap<String, String>,
-    /// The campaign's numbers: {days}, {lost}, {silver}, {opened}.
+    /// The campaign's numbers: {days}, {lost} and {opened} counted with
+    /// their nouns ("1 day"), {silver} bare.
     pub numbers: String,
     /// The fallen: {names}; or none.
     pub fallen: String,
@@ -64,6 +65,8 @@ pub struct EndingSheet {
     pub wyrm: String,
     pub numbers: String,
     pub fallen: String,
+    /// What the barrow country is like from now on.
+    pub after: String,
     pub go_on: String,
 }
 
@@ -136,6 +139,7 @@ impl World {
         self.story.ending = Some(self.ending_id());
         self.story.ended_day = Some(self.today() as u32);
         events.push(Event::Ending);
+        self.after_begins(events);
     }
 
     /// The ending reached, as the screen shows it.
@@ -150,20 +154,25 @@ impl World {
         let wyrm = self.story.wyrm_end.map_or("alive", |e| e.key()).to_string();
         let closing = w.closings.get(&wyrm).cloned().unwrap_or_default();
         let lost = &self.story.lost_looters;
+        let counted = |n: u32, one: &str, many: &str| {
+            format!("{n} {}", if n == 1 { one } else { many })
+        };
+        let days = self.story.ended_day.unwrap_or(self.today() as u32) + 1;
         let numbers = w
             .numbers
-            .replace(
-                "{days}",
-                &(self.story.ended_day.unwrap_or(self.today() as u32) + 1).to_string(),
-            )
-            .replace("{lost}", &lost.len().to_string())
+            .replace("{days}", &counted(days, "day", "days"))
+            .replace("{lost}", &counted(lost.len() as u32, "looter", "looters"))
             .replace("{silver}", &(self.camp().fenced / 10).to_string())
-            .replace("{opened}", &self.story.opened.to_string());
+            .replace(
+                "{opened}",
+                &counted(self.story.opened, "coffin or tomb", "coffins and tombs"),
+            );
         let fallen = if lost.is_empty() {
             w.no_fallen.clone()
         } else {
             w.fallen.replace("{names}", &lost.join(", "))
         };
+        let after = words().after.world.get(&id).cloned().unwrap_or_default();
         Some(EndingSheet {
             id,
             title: row.title.clone(),
@@ -174,6 +183,7 @@ impl World {
             wyrm,
             numbers,
             fallen,
+            after,
             go_on: w.go_on.clone(),
         })
     }
