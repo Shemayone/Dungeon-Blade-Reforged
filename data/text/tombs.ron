@@ -42,7 +42,7 @@
         pieces: {
             "listeners_torc": (
                 name: "the Listener's Torc",
-                history: "A silver torc whose ends are cupped hands. The women who kept the Low Mother's shrines wore torcs like it to hear what the dead asked for, and this one was shut in the reliquary by the last of them, so that the ear would have something to guard.",
+                history: "A silver torc whose ends are cupped hands. The women who kept [death_goddess]'s shrines wore torcs like it to hear what the dead asked for, and this one was shut in the reliquary by the last of them, so that the ear would have something to guard.",
             ),
         },
     ),
@@ -125,6 +125,26 @@
             "smith_kings_hammer": (
                 name: "the Smith-King's Hammer",
                 history: "A bronze hammer with a long haft, the head worn bright on both faces. The Smith-King was a smith before he was a king, and kept his forge burning in the hall of his house all his reign. He was buried with the hammer he made his own crown with, and the six fires were put out the day he died.",
+            ),
+        },
+    ),
+    "tithe_gate": (
+        name: "the Tithe Gate",
+        enter: "A long hall of dressed stone with a wall of riveted iron across its far end, and in the wall a gate. Before it a wide bronze bowl stands on a stem as tall as a man's waist, worn smooth inside by everything that has been poured into it. Two stone clerks with tally-sticks in their hands stand by the gate as if waiting to count you.",
+        lines: {
+            "bowl": "A bronze bowl on a stem, wide enough to bathe a child in. Round its lip, in small hard letters: WHAT IS GIVEN IS KEPT.",
+            "verse": "Cut over the gate, in the same small hard letters: \"[faction_lich_cap] asks of all who pass a tenth of all they bear, no less. What is given is kept. Lay it in the bowl and ask the gate.\"",
+            "empty": "The bowl is empty. The gate does not stir.",
+            "paid": "The bowl tilts on its stem and pours its gift into a slot in the iron with a long rattle. Somewhere behind the wall a beam is counted off its rest, and the gate goes up.",
+            "short": "The bowl tilts on its stem and pours its gift into the iron. Nothing else moves. In the quiet, the tally-sticks of the stone clerks seem to have a new notch cut in them.",
+            "wake": "The stone clerks put down their tally-sticks and step off their plinths to collect what is owed.",
+            "done": "The gate stands open. The tithe has been paid.",
+            "waker": "A stone clerk in a long coat, a tally-stick in one hand and a knife for notching it in the other. Its eyes are on whatever you carry.",
+        },
+        pieces: {
+            "reckoners_seal": (
+                name: "the Reckoner's Seal",
+                history: "A heavy gold ring with a flat bezel cut with a hand holding a balance. The reckoners of [faction_lich] stamped every receipt of the tithe with rings like it. This one belonged to the last of them, who was shut in the vault with the counted wealth and with the thing he kept it for.",
             ),
         },
     ),

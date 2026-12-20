@@ -17,7 +17,7 @@ Tomb(
     rows: [ ... ],              // the map, exactly the socket's size
     places: [ ('1', Ear), ... ],// what stands on each digit
     pieces: [ (id: "listeners_torc", kind: Torc, make: Silver) ],
-    puzzle: Riddle,             // optional: Riddle, Scales(goods: [...]), Drain or Kindle
+    puzzle: Riddle,             // optional: Riddle, Scales(goods: [...]), Drain, Kindle or Tithe
 )
 ```
 
@@ -41,18 +41,21 @@ The map is drawn on the socket's own footprint, `common_socket_small` (13 by 9) 
 | `Verse` | Words cut in a wall: in a `Drain` tomb the line of the hymn that names the right lever's sign, in a `Kindle` tomb the order of the braziers |
 | `Brazier` | A cold brazier with a sign on its bowl, in a `Kindle` tomb. Lit in the order of the verse they lift the gate; one out of turn, or a lit one put out, puts them all out |
 | `Offering(Rank)` | A chest of grave goods of that rank, with no named piece |
+| `Bowl` | The bowl of a `Tithe` tomb. "Ask the gate" weighs what lies in it against everything the looter carries: a tenth or more lifts the gate. What is laid in it is kept either way |
+| `Vessel` | Where the jar of the field's hand of the lich stands, moved here from the hidden room it was given. Bare floor where the field has no hand |
 | `Structure(kind)` | Any structure of the game, as dressing. A `Door` stands open until something shuts it |
 | `Creature(kind)` | A creature that stands there from the start |
 
 ## Text
 
-Every line of a tomb is in `data/text/tombs.ron` under its id: its name, the line on entering, the puzzle's lines and the riddles, and each piece's name and history. The loader says which line is missing. A riddle tomb needs at least as many riddles as answer spots, with no two riddles sharing an answer. A `Drain` or `Kindle` tomb needs a `signs` list with at least as many signs as it has levers (two or more) or braziers (three or more), no two alike, and exactly one `Verse`; each is laid with signs dealt by chance, so the answer changes from game to game. A `Kindle` tomb needs one `Gate`.
+Every line of a tomb is in `data/text/tombs.ron` under its id: its name, the line on entering, the puzzle's lines and the riddles, and each piece's name and history. The loader says which line is missing. A riddle tomb needs at least as many riddles as answer spots, with no two riddles sharing an answer. A `Drain` or `Kindle` tomb needs a `signs` list with at least as many signs as it has levers (two or more) or braziers (three or more), no two alike, and exactly one `Verse`; each is laid with signs dealt by chance, so the answer changes from game to game. A `Kindle` tomb needs one `Gate`. A `Tithe` tomb needs one `Bowl`, one `Gate` and one `Verse`. Words may name the setting with `[terms]` from `data/text/names.ron`.
 
 The lines each kind of puzzle needs, besides `name` and `enter`:
 
 - `Riddle`: `ear`, `listen`, `listen_again`, `listen_done`, `empty`, `handful`, `deaf`, `right`, `wrong`, `done`, `reliquary`, `reliquary_open`, `shut`.
 - `Scales`: `scale` (with `{weight}`), `level`, `loose_right`, `loose_wrong` (with `{report}`), `sinks`, `rises`, `holds` (with `{nth}`), `wake`, `done`, `waker`.
 - `Drain`: `lever` (with `{sign}`), `hymn` (with `{verse}`), `pull_right`, `pull_wrong`, `pull_held` (the door could not shut), `pull_flooding`, `pull_done`.
+- `Tithe`: `bowl`, `verse`, `empty`, `paid`, `short`, `wake`, `done`, `waker`.
 - `Kindle`: `brazier` (with `{sign}`), `order` (with `{verses}`), `order_first`, `order_then`, `order_last` (each with `{verse}`), `kindle_right`, `kindle_wrong`, `kindle_done`, `snuffed`, `wake`, `done`, `waker`.
 
 ## Checks

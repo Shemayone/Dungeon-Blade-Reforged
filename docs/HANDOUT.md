@@ -40,7 +40,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 11 are merged
 | 9 Field and maze generator (9a to 9d) | Done | 16 to 20 |
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
-| 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and four of the five hand-made tombs (12d part one, part two first half) merged; the Tithe Gate to go | 72, 73, 75, 77, 79 |
+| 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Not started | |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
@@ -203,7 +203,7 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 
 #### Part 12d: sockets and the first five hand-made tombs
 
-**Part one done (PR 77):** sockets in great barrows and the richest maze districts, the tomb library with its checks, the region's record of laid tombs, validator check 13, tombs 1 and 2, smoke `unique` (seed 4, hooks `game.stand_in_unique(id | "id part")` and `game.unique_line()`). **Part two, first half done (PR 79):** tombs 3 and 4 (the Drowned Choir, the Smith-King's Forge), lighting and putting out any brazier, sprites for the bronze ear, reliquary and scales, smoke `unique_deep` (seed 4, a far field). **Still to do:** tomb 5, the Tithe Gate.
+**Part one done (PR 77):** sockets in great barrows and the richest maze districts, the tomb library with its checks, the region's record of laid tombs, validator check 13, tombs 1 and 2, smoke `unique` (seed 4, hooks `game.stand_in_unique(id | "id part")` and `game.unique_line()`). **Part two done (PRs 79 and 80):** tombs 3 to 5 (the Drowned Choir, the Smith-King's Forge, the Tithe Gate), lighting and putting out any brazier, sprites for the bronze ear, reliquary and scales; smoke `unique` (seed 6: ear, hall, choir) and `unique_deep` (seed 4, a far field: forge, tithe gate). Milestone 12 is done.
 
 **Goal.** Hand-made tombs are mixed into the generated ones at about one unique tomb for every ten generated tombs, in reserved sockets.
 
@@ -536,6 +536,17 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 12d part two, second half, 20 December (PR 80, save version 30)
+
+Built: `data/tombs/tithe_gate.ron`, the things `Bowl` and `Vessel` and the puzzle `Tithe` in `tomb.rs`, `World::borne_worth`, the test-script hook `game.lay_tithe()`, `[terms]` filled in every tomb's words (the Mother's Ear spelled a setting name).
+
+- The Tithe Gate is a large socket in maze and deep fields of the middle and far rings at tiers 4 and 5. The tithe is a tenth of the true worth (stones named) of the gift plus everything the looter carries, worn and packed. What is laid in the bowl is destroyed whether it is enough or not; the third short tithe wakes the two stone clerks (shamblers). Coming in with little and paying little is a fair answer, and the words over the gate say "no less".
+- Where the field has a hand of the lich, its jar is moved into the vault, unhidden, and the hand's `vessel_district` follows it. Where it has none, the spot stays bare floor. The hand's tests now tell the field the gate lies elsewhere so they keep the hidden jar.
+- The vault's coffin is a priest's (the reckoner), not a king's: with a royal coffin, tier 5 districts went over their band (median 27,544 against 12,000 to 24,000); with a priest's the median is 20,370.
+- The snare test that looks for flooding rooms in far fields reads four seeds (3, 7, 11, 15) instead of two: the far fields of seeds 3 and 7 lost their flooding rooms when the gate changed which sockets they cut.
+- The smoke scenario `hand` (seed 7, far) now finds its jar in the Tithe Gate's vault: it pays the tithe with `game.lay_tithe()` and breaks the jar there; a field with no gate keeps the old search for the hidden jar.
+- Milestone 12's done line (a second looter takes back the first one's sword) has stood since PR 73. Milestone 12 is done.
 
 ### Hunger and thirst, 20 December (PR 78, save version 30)
 

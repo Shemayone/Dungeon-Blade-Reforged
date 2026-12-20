@@ -774,11 +774,13 @@ mod tests {
     use crate::field::FieldParams;
     use crate::world::{Interaction, InteractionTarget};
 
+    /// A far field. The Tithe Gate is said to lie in another field of the
+    /// region, so the hand's jar is hidden in a room of its own.
     fn far(seed: u64) -> World {
         let params = FieldParams {
             profile: "maze_field".to_string(),
             ring: "far".to_string(),
-            tombs_taken: Vec::new(),
+            tombs_taken: vec!["tithe_gate".to_string()],
         };
         let mut w = crate::field::roll(seed, &params);
         w.no_wandering = true;

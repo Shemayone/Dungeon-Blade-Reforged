@@ -42,10 +42,10 @@ extends Node
 ## `--scenario=codex` opens the encyclopedia on F2, types a search,
 ## follows links through a creature, a skill, an item and a page, steps
 ## back and closes it again.
-## `--scenario=unique` (seed 6) stands in the Mother's Ear and the Weighing
-## Hall; `--scenario=unique_deep` (seed 4, a far field) stands in the
-## Drowned Choir and the Smith-King's Forge, drains the one and lights the
-## other's braziers in order.
+## `--scenario=unique` (seed 6) stands in the Mother's Ear, the Weighing
+## Hall and the Drowned Choir and drains the choir; `--scenario=unique_deep`
+## (seed 4, a far field) lights the Smith-King's Forge in order and pays
+## the Tithe Gate.
 ## Exits with code 0 when every step ran.
 
 var out_dir := "user://smoke"
@@ -2456,20 +2456,35 @@ func _run_hand() -> void:
 	for what in ["mourning_shade", "urn_swarm", "wight", "stone_warden", "blood_bound", "wraith", "bone_heap"]:
 		game.deep_line(what, true)
 	game.dread_line(0)
-	game.smash_vessel()
-	if not game.hand_line().contains("broken false"):
-		return _fail("a jar nobody has found cannot be smashed")
-	# Searching wants a light, and a wounded looter may need many goes.
-	if not game.has_light():
-		await _key(KEY_L)
-	for i in 64:
-		await _key(KEY_E)
-		if i % 8 == 7:
-			if not game.smash_vessel():
-				return _fail("the vessel is there to smash")
-			if game.hand_line().contains("broken true"):
-				break
-	await _shot("212_the_jar")
+	if game.unique_line().contains("tithe_gate"):
+		# The jar stands in the vault of the Tithe Gate, behind a gate
+		# that lifts for a tithe.
+		if not game.stand_in_unique("tithe_gate bowl"):
+			return _fail("there is room by the bowl")
+		if not game.lay_tithe() or not game.do_in_reach("Ask the gate"):
+			return _fail("the tithe is paid")
+		if not game.go_to_hand("vessel"):
+			return _fail("the vessel can be stood by in the vault")
+		if not game.has_light():
+			await _key(KEY_L)
+		await _shot("212_the_jar")
+		if not game.smash_vessel():
+			return _fail("the vessel is there to smash")
+	else:
+		game.smash_vessel()
+		if not game.hand_line().contains("broken false"):
+			return _fail("a jar nobody has found cannot be smashed")
+		# Searching wants a light, and a wounded looter may need many goes.
+		if not game.has_light():
+			await _key(KEY_L)
+		for i in 64:
+			await _key(KEY_E)
+			if i % 8 == 7:
+				if not game.smash_vessel():
+					return _fail("the vessel is there to smash")
+				if game.hand_line().contains("broken true"):
+					break
+		await _shot("212_the_jar")
 	await _key(KEY_KP_5)
 	line = game.hand_line()
 	print("after the jar: ", line, " | ", game.state_line())
@@ -2479,8 +2494,9 @@ func _run_hand() -> void:
 	get_tree().quit(0)
 
 
-# The two tombs a near field holds: the Mother's Ear asks its riddle, and
-# the Weighing Hall's scales are loosed empty.
+# The tombs a near field holds: the Mother's Ear asks its riddle, the
+# Weighing Hall's scales are loosed empty, and the Drowned Choir is
+# drained.
 func _run_unique() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)
@@ -2513,19 +2529,37 @@ func _run_unique() -> void:
 	if not game.unique_line().contains("weighing_hall entered true solved false wrong 1"):
 		return _fail("an empty pan is a wrong weighing: " + game.unique_line())
 	await _shot("363_the_pans_kick_up")
+	# The drowned chapel: the lever under the sign the hymn names lets
+	# the water out.
+	if not game.stand_in_unique("drowned_choir"):
+		return _fail("the field has the drowned choir")
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	await _shot("364_drowned_choir")
+	if not game.stand_in_unique("drowned_choir lever"):
+		return _fail("there is room beside the lever")
+	game.dread_line(0)
+	if not game.do_in_reach("Pull the lever"):
+		return _fail("the lever can be pulled")
+	if not game.unique_line().contains("drowned_choir entered true solved true wrong 0"):
+		return _fail("the right lever drains the chapel: " + game.unique_line())
+	await _key(KEY_KP_5)
+	await _shot("366_the_choir_drained")
 	get_tree().quit(0)
 
-# The two tombs of the deep maze, in a far field: the drowned chapel
-# drained by the lever its hymn names, and the forge's six braziers lit in
-# the order cut on its wall.
+# The tombs of a far maze field: the forge's six braziers lit in the
+# order cut on its wall, and the tithe gate paid a tenth of all the
+# looter carries, with the hand's jar in the vault behind it.
 func _run_unique_deep() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)
 	await _key(KEY_ENTER)
 	print("tombs: ", game.unique_line())
 	_alone()
-	var n := 4
-	for id in ["drowned_choir", "smith_kings_forge"]:
+	var n := 5
+	for id in ["smith_kings_forge", "tithe_gate"]:
 		if not game.stand_in_unique(id):
 			return _fail("the field has the tomb " + id)
 		game.dread_line(0)
@@ -2536,16 +2570,6 @@ func _run_unique_deep() -> void:
 			return _fail("standing in it is entering " + id + ": " + game.unique_line())
 		await _shot("36%d_%s" % [n, id])
 		n += 1
-	# The lever under the sign the hymn names lets the water out.
-	if not game.stand_in_unique("drowned_choir lever"):
-		return _fail("there is room beside the lever")
-	game.dread_line(0)
-	if not game.do_in_reach("Pull the lever"):
-		return _fail("the lever can be pulled")
-	if not game.unique_line().contains("drowned_choir entered true solved true wrong 0"):
-		return _fail("the right lever drains the chapel: " + game.unique_line())
-	await _key(KEY_KP_5)
-	await _shot("366_the_choir_drained")
 	# The braziers lit one by one in the order of the verse.
 	for k in 6:
 		if not game.stand_in_unique("smith_kings_forge brazier"):
@@ -2559,6 +2583,20 @@ func _run_unique_deep() -> void:
 		return _fail("there is room by the grate")
 	await _key(KEY_KP_5)
 	await _shot("367_the_forge_burns")
+	# The tithe: a tenth of all the looter bears, laid in the bowl.
+	if not game.stand_in_unique("tithe_gate bowl"):
+		return _fail("there is room by the bowl")
+	game.dread_line(0)
+	if not game.lay_tithe():
+		return _fail("the looter carries enough for a tithe")
+	if not game.do_in_reach("Ask the gate"):
+		return _fail("the gate can be asked")
+	if not game.unique_line().contains("tithe_gate entered true solved true wrong 0"):
+		return _fail("a tithe lifts the gate: " + game.unique_line())
+	if not game.stand_in_unique("tithe_gate vessel"):
+		return _fail("the hand's jar stands in the vault")
+	await _key(KEY_KP_5)
+	await _shot("368_the_tithe_paid")
 	get_tree().quit(0)
 
 # The chambers drawn whole from Petr's own pictures.

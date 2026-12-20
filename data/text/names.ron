@@ -51,6 +51,7 @@
 
         // Factions in the maze
         "faction_lich": "the Wyrm's Tithe",
+        "faction_lich_cap": "The Wyrm's Tithe",
         "faction_cult": "the Red Thread",
         "faction_cult_cap": "The Red Thread",
         "faction_wardens": "the Sealkeepers",

@@ -1253,7 +1253,7 @@ mod tests {
             tombs_taken: Vec::new(),
         };
         let (mut water, mut levers) = (0, 0);
-        for seed in [3, 7] {
+        for seed in [3, 7, 11, 15] {
             let w = crate::field::roll(seed, &params);
             assert_eq!(w.snare_problems(), Vec::<String>::new(), "seed {seed}");
             water += w
@@ -1269,7 +1269,7 @@ mod tests {
                 .count();
             assert!(w.snares().levers.len() <= slabs);
         }
-        println!("two far fields: {water} rooms that flood, {levers} slab levers");
+        println!("four far fields: {water} rooms that flood, {levers} slab levers");
         assert!(water > 0, "the deep districts have rooms that flood");
         assert!(levers > 0, "slabs have levers");
     }

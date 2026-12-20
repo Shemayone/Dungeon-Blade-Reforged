@@ -88,6 +88,11 @@ pub enum Thing {
     Brazier,
     /// A chest of grave goods of a rank, with no named piece.
     Offering(Rank),
+    /// The bowl a tithe is laid in.
+    Bowl,
+    /// Where the jar of the field's hand of the lich stands, if the
+    /// field has a hand.
+    Vessel,
     /// Plain furniture.
     Structure(StructureKind),
     /// One of the dead, standing where it is drawn.
@@ -122,6 +127,9 @@ pub enum Asks {
     Drain,
     /// Braziers marked with signs, to be lit in the order of the verse.
     Kindle,
+    /// A bowl that wants a tenth of the worth of all the looter carries
+    /// before the gate lifts.
+    Tithe,
 }
 
 /// One tomb of the library, as its file has it.
@@ -265,6 +273,25 @@ pub struct TombText {
 }
 
 impl TombText {
+    /// Puts the setting's names in place of `[keys]` everywhere.
+    fn fill(&mut self) {
+        let f = |s: &mut String| *s = crate::text::fill(s);
+        f(&mut self.name);
+        f(&mut self.enter);
+        self.lines.values_mut().for_each(f);
+        for r in &mut self.riddles {
+            f(&mut r.says);
+        }
+        for sign in &mut self.signs {
+            f(&mut sign.name);
+            f(&mut sign.verse);
+        }
+        for p in self.pieces.values_mut() {
+            f(&mut p.name);
+            f(&mut p.history);
+        }
+    }
+
     pub fn line(&self, key: &str) -> &str {
         self.lines.get(key).map_or("", |s| s.as_str())
     }
@@ -309,6 +336,10 @@ const FILES: &[(&str, &str)] = &[
     (
         "smith_kings_forge",
         include_str!("../../../data/tombs/smith_kings_forge.ron"),
+    ),
+    (
+        "tithe_gate",
+        include_str!("../../../data/tombs/tithe_gate.ron"),
     ),
 ];
 
@@ -364,6 +395,9 @@ fn lines_needed(asks: Option<&Asks>) -> &'static [&'static str] {
             "wake",
             "done",
             "waker",
+        ],
+        Some(Asks::Tithe) => &[
+            "bowl", "verse", "empty", "paid", "short", "wake", "done", "waker",
         ],
         None => &[],
     }
@@ -474,6 +508,13 @@ pub fn parse(
             if tomb.puzzle == Some(Asks::Kindle) && count(&Thing::Gate) != 1 {
                 return Err(format!("{file}: braziers lift one gate"));
             }
+        }
+        if tomb.puzzle == Some(Asks::Tithe)
+            && (count(&Thing::Bowl) != 1 || count(&Thing::Gate) != 1 || count(&Thing::Verse) != 1)
+        {
+            return Err(format!(
+                "{file}: a tithe wants one bowl, one gate and one verse"
+            ));
         }
         for (_, thing) in &tomb.places {
             let id = match thing {
@@ -597,7 +638,12 @@ fn library() -> &'static (Vec<TombDef>, HashMap<String, TombText>) {
         } else {
             built_in.to_string()
         };
-        parse(&files, &words).unwrap_or_else(|e| panic!("The game's data does not load. {e}"))
+        let (tombs, mut texts) =
+            parse(&files, &words).unwrap_or_else(|e| panic!("The game's data does not load. {e}"));
+        for t in texts.values_mut() {
+            t.fill();
+        }
+        (tombs, texts)
     })
 }
 
@@ -868,6 +914,14 @@ pub enum Laid {
         wakers: Vec<StructureId>,
         verse: StructureId,
     },
+    Tithe {
+        bowl: StructureId,
+        gate: StructureId,
+        wakers: Vec<StructureId>,
+        verse: StructureId,
+        /// The jar of the field's hand, moved here from its hidden room.
+        vessel: Option<StructureId>,
+    },
     Plain,
 }
 
@@ -903,6 +957,7 @@ pub enum TombAct {
     Answer,
     Loose,
     Pull,
+    Tithe,
 }
 
 impl TombAct {
@@ -912,6 +967,7 @@ impl TombAct {
             Self::Answer => "Ask the ear",
             Self::Loose => "Knock the pins out of the chains",
             Self::Pull => "Pull the lever",
+            Self::Tithe => "Ask the gate",
         }
     }
 }
@@ -994,6 +1050,8 @@ impl World {
         let mut levers = Vec::new();
         let mut braziers = Vec::new();
         let mut verse = None;
+        let mut bowl = None;
+        let mut vessel_at = None;
         for (glyph, pos) in spots {
             let Some(thing) = def.thing(glyph) else {
                 continue;
@@ -1020,6 +1078,8 @@ impl World {
                 Thing::Brazier => {
                     braziers.push(self.spawn_structure(StructureKind::Brazier, pos));
                 }
+                Thing::Bowl => bowl = Some(self.spawn_structure(StructureKind::Altar, pos)),
+                Thing::Vessel => vessel_at = Some(pos),
                 Thing::Offering(rank) => {
                     let id = self.spawn_structure(StructureKind::Chest, pos);
                     self.bury(id, Burial::new(*rank, tier, TombState::SealedDry));
@@ -1141,6 +1201,31 @@ impl World {
                     verse,
                 }
             }
+            Some(Asks::Tithe) => {
+                let (Some(bowl), Some(gate), Some(verse)) = (bowl, gate, verse) else {
+                    return Laid::Plain;
+                };
+                // The jar of the field's hand stands in the vault, in
+                // place of the hidden room it was given.
+                let vessel = vessel_at.and_then(|at| {
+                    let i = self.hands.iter().position(|h| h.vessel.is_some())?;
+                    let old = self.hands[i].vessel?;
+                    self.remove_structure(old);
+                    let jar = self.spawn_structure(StructureKind::Phylactery, at);
+                    self.hands[i].vessel = Some(jar);
+                    if let Some(d) = (self.zone_at(at) as usize).checked_sub(1) {
+                        self.hands[i].vessel_district = d as u8;
+                    }
+                    Some(jar)
+                });
+                Laid::Tithe {
+                    bowl,
+                    gate,
+                    wakers,
+                    verse,
+                    vessel,
+                }
+            }
             None => Laid::Plain,
         }
     }
@@ -1186,6 +1271,7 @@ impl World {
             Laid::Scales { scales, .. } => scales.iter().any(|(s, _)| *s == id),
             Laid::Drain { levers, .. } => levers.iter().any(|(l, _)| *l == id),
             Laid::Forge { braziers, .. } => braziers.iter().any(|(b, _)| *b == id),
+            Laid::Tithe { bowl, .. } => *bowl == id,
             Laid::Plain => false,
         })
     }
@@ -1200,6 +1286,7 @@ impl World {
             Laid::Riddle { .. } => vec![TombAct::Listen, TombAct::Answer],
             Laid::Scales { .. } if !p.solved => vec![TombAct::Loose],
             Laid::Drain { .. } => vec![TombAct::Pull],
+            Laid::Tithe { .. } => vec![TombAct::Tithe],
             _ => Vec::new(),
         }
     }
@@ -1224,7 +1311,114 @@ impl World {
             TombAct::Answer => self.answer_ear(n, events),
             TombAct::Loose => self.loose_beams(n, events),
             TombAct::Pull => self.pull_tomb_lever(n, id, events),
+            TombAct::Tithe => self.ask_the_gate(n, events),
         }
+    }
+
+    /// Lays in the bowl of the field's tithe gate, from what the looter
+    /// carries, the dearest things first until they make a tithe. The
+    /// looter must stand by the bowl. For the test scripts.
+    pub fn lay_tithe(&mut self) -> bool {
+        let Some(bowl) = self.tombs.placed.iter().find_map(|p| match p.laid {
+            Laid::Tithe { bowl, .. } => Some(bowl),
+            _ => None,
+        }) else {
+            return false;
+        };
+        let Some(storage) = self.structure(bowl).container else {
+            return false;
+        };
+        if !self.player().pos.is_adjacent(self.structure(bowl).pos) {
+            return false;
+        }
+        let mut gift: Vec<ItemId> = self
+            .carried_items()
+            .into_iter()
+            .filter(|i| self.item(*i).container.is_none())
+            .collect();
+        gift.sort_by_key(|i| std::cmp::Reverse(self.true_value(*i)));
+        let whole = self.borne_worth();
+        let mut given = 0;
+        for item in gift {
+            if given * 10 >= whole {
+                break;
+            }
+            self.perform(crate::action::Action::MoveItem(
+                item,
+                crate::action::ItemDest::Container(storage, None),
+            ));
+            if matches!(self.item(item).location, ItemLocation::Container(c) if c == storage) {
+                given += self.true_value(item);
+            }
+        }
+        given * 10 >= whole
+    }
+
+    /// What the looter has on them, worn and packed, at its true worth
+    /// in tenths of a silver piece.
+    pub fn borne_worth(&self) -> u32 {
+        self.carried_items()
+            .into_iter()
+            .map(|i| self.true_value(i))
+            .sum()
+    }
+
+    /// The gate weighs what lies in its bowl against a tenth of all the
+    /// looter bears, the bowl's gift with it. What is given is kept,
+    /// enough or not.
+    fn ask_the_gate(&mut self, n: usize, events: &mut Vec<Event>) -> u32 {
+        let p = &self.tombs.placed[n];
+        let Laid::Tithe {
+            bowl, gate, wakers, ..
+        } = p.laid.clone()
+        else {
+            return cost::FREE;
+        };
+        let Some(def) = tomb(&p.id) else {
+            return cost::FREE;
+        };
+        let words = def.text();
+        if p.solved {
+            say(events, words.line("done"));
+            return cost::FREE;
+        }
+        let given: Vec<ItemId> = self
+            .structure(bowl)
+            .container
+            .map(|c| {
+                self.container(c)
+                    .items()
+                    .into_iter()
+                    .map(|(i, _, _)| i)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if given.is_empty() {
+            say(events, words.line("empty"));
+            return cost::FREE;
+        }
+        let gift: u32 = given.iter().map(|i| self.true_value(*i)).sum();
+        let whole = gift + self.borne_worth();
+        for item in given {
+            self.destroy_item(item);
+        }
+        let at = self.structure(bowl).pos;
+        self.make_noise(at, CHAINS, Sound::GateLift, ActorId::PLAYER, true, events);
+        if gift > 0 && gift * 10 >= whole {
+            self.tombs.placed[n].solved = true;
+            self.structures[gate.0 as usize].state = OpenState::Open;
+            say(events, words.line("paid"));
+            return cost::OPEN_CLOSE;
+        }
+        say(events, words.line("short"));
+        self.tombs.placed[n].wrong += 1;
+        self.add_dread(WRONG_DREAD, events);
+        if self.tombs.placed[n].wrong == WAKE_ON {
+            let tier = self.tombs.sockets[self.tombs.placed[n].socket].tier;
+            self.wake_weighers(&wakers, tier, events);
+            say(events, words.line("wake"));
+        }
+        cost::OPEN_CLOSE
     }
 
     /// A lever of the drowned chapel: the one the hymn names lets the
@@ -1626,6 +1820,22 @@ impl World {
                         return Some(words.line("waker").to_string());
                     }
                 }
+                Laid::Tithe {
+                    bowl,
+                    wakers,
+                    verse,
+                    ..
+                } => {
+                    if *bowl == id {
+                        return Some(words.line("bowl").to_string());
+                    }
+                    if *verse == id {
+                        return Some(words.line("verse").to_string());
+                    }
+                    if wakers.contains(&id) {
+                        return Some(words.line("waker").to_string());
+                    }
+                }
                 Laid::Plain => {}
             }
         }
@@ -1697,7 +1907,10 @@ impl World {
             (Laid::Drain { levers, right, .. }, "wrong") => {
                 levers.iter().find(|(l, _)| l != right)?.0
             }
-            (Laid::Drain { verse, .. } | Laid::Forge { verse, .. }, "verse") => *verse,
+            (
+                Laid::Drain { verse, .. } | Laid::Forge { verse, .. } | Laid::Tithe { verse, .. },
+                "verse",
+            ) => *verse,
             (Laid::Forge { braziers, lit, .. }, "brazier") => {
                 braziers.get(*lit as usize).or(braziers.last())?.0
             }
@@ -1709,7 +1922,9 @@ impl World {
                     .1
                      .0
             }
-            (Laid::Forge { gate, .. }, "gate") => *gate,
+            (Laid::Forge { gate, .. } | Laid::Tithe { gate, .. }, "gate") => *gate,
+            (Laid::Tithe { bowl, .. }, "bowl") => *bowl,
+            (Laid::Tithe { vessel, .. }, "vessel") => (*vessel)?,
             _ => return None,
         };
         let at = self.structure(thing).pos;
@@ -1833,6 +2048,9 @@ impl World {
                     v.extend([*gate, *verse]);
                     v
                 }
+                Laid::Tithe {
+                    bowl, gate, verse, ..
+                } => vec![*bowl, *gate, *verse],
                 Laid::Plain => Vec::new(),
             };
             for part in parts {
@@ -1886,6 +2104,16 @@ impl World {
                     signs.dedup();
                     if signs.len() != braziers.len() || braziers.len() < 3 {
                         out.push(format!("{what}: its braziers are not told apart"));
+                    }
+                }
+                // The jar in the vault is the hand's, and the only one.
+                Laid::Tithe { vessel, .. } => {
+                    if let Some(jar) = vessel {
+                        if !self.hands.iter().any(|h| h.vessel == Some(*jar))
+                            || !socket.holds(self.structure(*jar).pos)
+                        {
+                            out.push(format!("{what}: its jar is no hand's"));
+                        }
                     }
                 }
                 Laid::Plain => {}
@@ -2422,6 +2650,109 @@ mod tests {
             .any(|(i, _, _)| w.item(i).display_name() == "the Smith-King's Hammer"));
     }
 
+    /// Lays something the looter carries in a tomb's bowl.
+    fn lay_in(w: &mut World, item: ItemId, bowl: StructureId) {
+        let at = w.structure(bowl).pos;
+        beside(w, at);
+        let storage = w.structure(bowl).container.expect("a bowl holds things");
+        w.perform(Action::MoveItem(item, ItemDest::Container(storage, None)));
+        assert!(
+            matches!(w.item(item).location, ItemLocation::Container(c) if c == storage),
+            "{:?} did not go in",
+            w.item(item).kind
+        );
+    }
+
+    #[test]
+    fn the_tithe_gate_takes_a_tenth_of_all_the_looter_bears_and_keeps_the_hands_jar() {
+        let b = crate::background::Background::Warrior;
+        let mut w = World::new_game_in(
+            0,
+            "Ansa",
+            b.character(),
+            Some(b),
+            &FieldParams {
+                profile: "maze_field".into(),
+                ring: "far".into(),
+                ..Default::default()
+            },
+            &mut |_| {},
+        );
+        w.no_wandering = true;
+        assert!(w.tomb_problems().is_empty(), "{:?}", w.tomb_problems());
+        let n = placed(&w, "tithe_gate");
+        let Laid::Tithe {
+            bowl,
+            gate,
+            verse,
+            vessel,
+            ..
+        } = w.tombs.placed[n].laid.clone()
+        else {
+            panic!("not a tithe");
+        };
+        // The hand's jar stands in the vault, in plain sight, and no
+        // other jar is left in the field.
+        let jar = vessel.expect("a far maze field has a hand");
+        assert_eq!(w.hands()[0].vessel, Some(jar));
+        assert!(!w.structure(jar).hidden);
+        let socket = w.tombs.sockets[w.tombs.placed[n].socket].clone();
+        assert!(socket.holds(w.structure(jar).pos));
+        assert_eq!(
+            w.structures()
+                .filter(|(_, s)| s.kind == StructureKind::Phylactery && !s.gone)
+                .count(),
+            1
+        );
+        // The law over the gate, with the setting's name filled in.
+        let law = examine(&mut w, verse);
+        assert!(law.contains("a tenth of all they bear"), "{law}");
+        assert!(
+            law.contains(crate::text::text().term("faction_lich_cap")),
+            "{law}"
+        );
+        assert!(!law.contains('['), "{law}");
+        assert!(w.structure(gate).blocks_movement());
+        assert!(act(&mut w, bowl, TombAct::Tithe).contains("empty"));
+
+        // Too little: it is kept all the same, and the gate stays down.
+        let cheap = w
+            .carried_items()
+            .into_iter()
+            .filter(|i| w.item(*i).kind != ItemKind::Coins && w.item(*i).container.is_none())
+            .filter(|i| {
+                let v = w.true_value(*i);
+                v > 0 && v * 10 < w.borne_worth()
+            })
+            .min_by_key(|i| w.true_value(*i))
+            .expect("something cheap in the pack");
+        let mut short = w.clone();
+        lay_in(&mut short, cheap, bowl);
+        let out = act(&mut short, bowl, TombAct::Tithe);
+        assert!(out.contains("Nothing else moves"), "{out}");
+        assert_eq!(short.item(cheap).location, ItemLocation::Gone);
+        assert_eq!(short.tombs.placed[n].wrong, 1);
+        assert!(short.structure(gate).blocks_movement());
+
+        // A tenth of everything borne, the gift counted in.
+        let at = w.structure(bowl).pos;
+        beside(&mut w, at);
+        assert!(w.lay_tithe());
+        let out = act(&mut w, bowl, TombAct::Tithe);
+        assert!(out.contains("gate goes up"), "{out}");
+        assert!(w.tombs.placed[n].solved);
+        assert!(!w.structure(gate).blocks_movement());
+        assert!(act(&mut w, bowl, TombAct::Tithe).contains("has been paid"));
+        // Behind it, the jar breaks as any other does.
+        let at = w.structure(jar).pos;
+        beside(&mut w, at);
+        w.perform(Action::Interact(
+            InteractionTarget::Structure(jar),
+            Interaction::Smash,
+        ));
+        assert!(w.hands()[0].broken);
+    }
+
     #[test]
     fn a_tomb_is_laid_once_and_a_field_told_of_it_lays_another_or_none() {
         let w = barrows(0, &[]);
@@ -2509,9 +2840,10 @@ mod tests {
                     },
                 );
                 println!(
-                    "{profile} {ring} {seed}: {:?} {:?}",
+                    "{profile} {ring} {seed}: {:?} {:?} hands {}",
                     w.tombs_laid(),
-                    w.tomb_problems()
+                    w.tomb_problems(),
+                    w.hands().len()
                 );
             }
         }

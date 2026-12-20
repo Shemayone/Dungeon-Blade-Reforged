@@ -1,0 +1,43 @@
+#![enable(implicit_some)]
+// The Tithe Gate: the counting-house of the lich's servants. A gate in
+// a wall of iron opens to whoever lays a tenth of all they carry in its
+// bowl; the vault behind keeps the jar of the field's hand of the lich,
+// where the field has one, and the coffin of the last reckoner. Legend:
+// data/tombs/README.md.
+Tomb(
+    id: "tithe_gate",
+    socket: Large,
+    profiles: ["maze_field", "deep_field"],
+    rings: ["middle", "far"],
+    tiers: (4, 5),
+    under: Maze,
+    rows: [
+        "#########################",
+        "#########.......#########",
+        "#########.o.8.o.#########",
+        "#########...4...#########",
+        "#########.......#########",
+        "############9############",
+        "#.......................#",
+        "#..o.....7.....7.....o..#",
+        "#.......................#",
+        "#...........1...........#",
+        "#.......................#",
+        "3..o.................o..#",
+        "#.......................#",
+        "#.......................#",
+        "###########XXX###########",
+    ],
+    places: [
+        ('1', Bowl),
+        ('3', Verse),
+        ('4', Coffin(Priest, "reckoners_seal")),
+        ('7', Waker),
+        ('8', Vessel),
+        ('9', Gate),
+    ],
+    pieces: [
+        (id: "reckoners_seal", kind: Ring, make: Gold),
+    ],
+    puzzle: Tithe,
+)
