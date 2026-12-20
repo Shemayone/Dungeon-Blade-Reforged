@@ -556,6 +556,11 @@ impl INode2D for Game {
             self.art
                 .camp_plots(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
+        use dungeon_core::road::Weather;
+        let weather = self.world.weather_here().filter(|_| !camp);
+        let here = self.world.player().pos;
+        let fog_reach = self.world.sight_reach(here.level).max(1) as f32;
+        let turn = self.world.turn();
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = level.cell(x, y) else {
@@ -725,6 +730,44 @@ impl INode2D for Game {
                 };
                 if shade.a > 0.0 {
                     canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
+                }
+                // The sky's weather over the open ground.
+                match weather {
+                    Some(Weather::Fog) => {
+                        // A pale veil, thickening outward to a white wall.
+                        let far = pos.distance(here) as f32 / fog_reach;
+                        let veil = if visible {
+                            (far * far * 0.55).min(0.55)
+                        } else {
+                            0.82
+                        };
+                        canvas.draw_rect(
+                            Rect2::new(at, Vector2::splat(TILE)),
+                            Color::from_rgba(0.70, 0.73, 0.74, veil),
+                        );
+                    }
+                    Some(Weather::Rain) if visible => {
+                        // A few slanting streaks a cell, falling with the turns.
+                        let seed = (x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663)) as u32;
+                        for n in 0..3u32 {
+                            let h = seed
+                                .wrapping_add((turn as u32).wrapping_mul(2_654_435_761))
+                                .wrapping_add(n * 40_503);
+                            let h = h ^ (h >> 13);
+                            let dx = (h % 56) as f32 + 4.0;
+                            let dy = ((h >> 8) % 44) as f32 + 4.0;
+                            let from = at + Vector2::new(dx, dy);
+                            canvas
+                                .draw_line_ex(
+                                    from,
+                                    from + Vector2::new(-4.0, 14.0),
+                                    Color::from_rgba(0.72, 0.78, 0.86, 0.35),
+                                )
+                                .width(1.0)
+                                .done();
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -2055,6 +2098,23 @@ impl Game {
             self.refresh_ui();
         }
         GString::from(self.world.provisions_line().as_str())
+    }
+
+    /// The road and the sky, for the test scripts: "" reads them, the
+    /// rest as `World::qa_road` has them.
+    #[func]
+    fn road_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            for event in self.world.qa_road(&what) {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        GString::from(self.world.road_line().as_str())
     }
 
     /// Lays a tithe in the bowl of the tithe gate from what the looter
@@ -4068,6 +4128,11 @@ impl Game {
             )
         } else {
             "Night".to_string()
+        };
+        // The sky's weather, where there is a sky.
+        let day = match self.world.weather_here() {
+            Some(w) if w != dungeon_core::road::Weather::Clear => format!("{day}, {}", w.name()),
+            _ => day,
         };
         let light = match self.world.carried_light() {
             Some(item) => {

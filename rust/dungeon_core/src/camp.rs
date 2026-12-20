@@ -1284,7 +1284,7 @@ impl World {
             return 0;
         }
         let to_camp = !self.at_camp();
-        let turns = self.trail_turns();
+        let mut turns = self.trail_turns();
         let trail = text().term("trail").to_string();
         self.task = None;
         for light in self.lit_carried() {
@@ -1292,6 +1292,7 @@ impl World {
         }
         self.player_mut().pos = if to_camp { gate } else { trailhead };
         self.set_on_trail(true);
+        self.trail_trouble(&mut turns, events);
         self.skip(turns, events);
         self.set_on_trail(false);
         if self.over.is_some() {

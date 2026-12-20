@@ -985,6 +985,8 @@ impl World {
         } else {
             stats.sight
         };
+        // Fog blinds the dead and the living alike.
+        let range = range.min(self.sight_reach(to.level));
         from.distance(to) as i32 <= range
             && path::line_clear((from.x, from.y), (to.x, to.y), |x, y| {
                 self.blocks_sight(GridPos::new(from.level, x, y))

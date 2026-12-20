@@ -493,9 +493,16 @@ impl World {
 
     /// Base turns of a job on a given structure.
     pub fn task_base_turns(&self, job: Job, id: StructureId) -> u32 {
-        match self.structure(id).base_turns {
+        let base = match self.structure(id).base_turns {
             0 => job.spec().base_turns,
             own => own,
+        };
+        // Rain makes mud of the earth on the open sky.
+        let earth = matches!(job, Job::DigOut | Job::ClearRubble);
+        if earth && self.weather_at(self.structure(id).pos, crate::road::Weather::Rain) {
+            base * crate::road::rules().rain_dig_percent / 100
+        } else {
+            base
         }
     }
 

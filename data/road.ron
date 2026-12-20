@@ -1,0 +1,41 @@
+// The road and the day (Design tab, "The road and the day"): the
+// weather rolled at dawn, the trail's one encounter each way, and the
+// harder table the surface uses after dark. Words are in
+// data/text/road.ron.
+(
+    // Weather, in sixths: clear 3, rain 1, fog 1, wind 1. The first day
+    // of a game is always clear.
+    weather: (clear: 3, rain: 1, fog: 1, wind: 1),
+    // Fog: how far the looter sees on the surface, by day or by night.
+    fog_sight: 6,
+    // How much further or less far a sound on the surface carries.
+    rain_noise: -1,
+    wind_noise: 1,
+    // Rain: digging earth on the surface takes this much of the time,
+    // in percent, and wading the crypts' shallows this much of a step.
+    rain_dig_percent: 150,
+    rain_wade_percent: 200,
+    // Wind: a torch in the open burns at this rate, in percent.
+    wind_torch_percent: 200,
+    // Fog: what is met starts this many steps away at the least, and
+    // every check on the trail takes this.
+    fog_close: 3,
+    fog_trail: -2,
+    // The trail: an encounter in this many sixths each way by day, and
+    // by night. Lost costs this share of the trip again, in percent.
+    trail_day: 1,
+    trail_night: 2,
+    lost_day: 25,
+    lost_night: 50,
+    // Footpads take this share of the coin carried, in percent.
+    toll: 10,
+    // A purse dropped on the road holds a d6 times this many tenths of
+    // a silver.
+    dropped_coins: 10,
+    // Dread the walking dead and a corpse-light give on a failed Guts.
+    dead_dread: 2,
+    light_dread: 1,
+    // After dark on the surface: a check every fifty turns, at this
+    // chance in percent before alarm.
+    night_base: 8,
+)

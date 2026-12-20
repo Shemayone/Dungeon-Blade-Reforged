@@ -528,6 +528,12 @@ impl World {
         };
         let step =
             pace * self.player().health.move_cost_percent() / 100 * burden.step_percent() / 100;
+        // On a day of rain the crypts' shallows rise and drag at the legs.
+        let step = if self.rain_in_the_shallows(target) {
+            step * crate::road::rules().rain_wade_percent / 100
+        } else {
+            step
+        };
         // Every step is heard, mail most of all.
         let (sound, loudness) = match gait {
             Gait::Sneak => (Sound::SneakStep, loud::SNEAK),

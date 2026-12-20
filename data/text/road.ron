@@ -1,0 +1,58 @@
+// Words for the road and the day (rust/dungeon_core/src/road.rs).
+// {silver} is a sum, {turns} a count of turns.
+(
+    dawn: (
+        clear: ["The day comes up clear.", "A clear dawn, and the barrows stand sharp against it."],
+        rain: ["Dawn comes grey, and the rain with it. Earth will dig heavy today, and the low places will fill.", "It is raining at first light, steady and cold. The wet eats sound."],
+        fog: ["Fog at dawn, white and close. You will see six paces today, and so will everything else.", "The moor is gone under a fog. Mounds come out of it when you are already on them."],
+        wind: ["A hard wind at dawn. It carries every sound, and it will eat a torch.", "Wind comes off the moor all morning. A flame in the open will not last."],
+    ),
+    // The weather's own word, for the status line.
+    names: (clear: "clear", rain: "rain", fog: "fog", wind: "wind"),
+    trail: (
+        footpads: (
+            meet: "Men step out of the reeds onto the causeway, and one of them has a cudgel.",
+            pass: "You look them over the way they look you over. They decide you are more trouble than you are worth.",
+            toll: "They take a tenth of your coin, {silver} silver, and let you by.",
+            beaten: "You have nothing they want, and they take it out of you: a light wound.",
+        ),
+        lost: (
+            meet: "The causeway forks where it should not, and the markers are down.",
+            pass: "You read the ground and find the way again.",
+            fail: "You walk an hour the wrong way before you know it: {turns} turns more.",
+        ),
+        fellow: (
+            meet: "A digger from another camp is sitting by the road with a broken spade.",
+            pass: "You stop and talk. When you go on, there is a ration in your pack that was in theirs.",
+            fail: "They do not want company, and say so.",
+        ),
+        dogs: (
+            meet: "Dogs, half wild, come off the moor at a run.",
+            pass: "You get a stone between you and them, and they think better of it.",
+            fail: "One gets your leg before they scatter: a light wound.",
+        ),
+        dropped: (
+            meet: "There is a purse in the ruts, dropped by someone in a hurry: {silver} silver.",
+        ),
+        dead: (
+            meet: "Something is walking the causeway ahead of you in the dark, and it does not walk like the living.",
+            pass: "You leave the road and lie in the reeds until it has gone by.",
+            fail: "It turns. You run, and something catches you on the way: a light wound.",
+            fled: "It turns. You run, and you are quicker, but not by much.",
+        ),
+        light: (
+            meet: "A light moves over the bog, at the height of a hand held up, and keeps pace with you.",
+            pass: "You keep your eyes on the road until it goes out.",
+            fail: "You cannot stop looking at it, and it knows.",
+        ),
+    ),
+    // What the surface gives the looter after dark, when nothing comes.
+    night_signs: [
+        "Somewhere across the field a slab grates on stone, and stops.",
+        "A dog howls toward the barrows and does not finish.",
+        "Footsteps, a long way off, in no hurry. Then none.",
+        "A mound's mouth breathes out cold air as you pass it.",
+        "Lights on the far side of the field: lanterns, or not.",
+        "Something laughs in the reeds. A bird, most likely.",
+    ],
+)

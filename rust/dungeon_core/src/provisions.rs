@@ -175,6 +175,7 @@ impl World {
             return;
         };
         let at_table = self.at_camp() && !self.larder.on_trail;
+        let dawned = reckoned < today;
         while reckoned < today {
             if self.over.is_some() {
                 return;
@@ -187,6 +188,9 @@ impl World {
         self.larder.reckoned = Some(today);
         if at_table {
             self.camp_table();
+        }
+        if dawned {
+            self.dawn_weather(events);
         }
     }
 
