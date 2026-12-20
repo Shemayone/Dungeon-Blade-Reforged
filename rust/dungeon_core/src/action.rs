@@ -94,6 +94,8 @@ pub enum Action {
     Judge(ItemId),
     /// Break a testament open and read it.
     ReadTestament(ItemId),
+    /// Set a trap of the looter's own on the floor underfoot.
+    SetSnare(crate::snare::Snare),
     /// Pour a line of ghost salt across the tile underfoot.
     LaySalt,
 }
@@ -277,6 +279,7 @@ impl World {
             Action::Make(recipe) => self.start_making(recipe, events),
             Action::UseItem(item) => self.use_item(item, events),
             Action::Judge(item) => self.judge_testament(item, events),
+            Action::SetSnare(snare) => self.set_snare(snare, events),
             Action::ReadTestament(item) => self.read_testament_item(item, events),
             Action::LaySalt => self.lay_salt(events),
             Action::Parley(approach) => self.player_parley(approach, events),
@@ -647,6 +650,9 @@ impl World {
                 cost::FREE
             }
             (InteractionTarget::Trap(t), Interaction::Disarm) => self.disarm(t as usize, events),
+            (InteractionTarget::Trap(t), Interaction::Reset) => self.reset_trap(t as usize, events),
+            (InteractionTarget::Trap(t), Interaction::Salvage) => self.salvage(t as usize, events),
+            (InteractionTarget::Structure(s), Interaction::Pull) => self.pull_slab_lever(s, events),
             (InteractionTarget::Structure(s), Interaction::Unlock) => self.unlock(s, events),
             (InteractionTarget::Structure(s), Interaction::Spike) => self.spike_door(s, events),
             (InteractionTarget::Structure(s), Interaction::Lift) => self.lift_urn(s, events),
@@ -1215,6 +1221,7 @@ impl World {
         self.brew_turn(turns, events);
         self.puzzle_turn(turns, events);
         self.lore_turn(events);
+        self.flood_turn(turns, events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
     }

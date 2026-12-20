@@ -1,0 +1,26 @@
+// The last of the builders' traps, and what a trap-smith makes of them:
+// the room that floods, the lever that lifts a fallen slab, a made-safe
+// trap set again for whatever walks next, a crossbow taken out of its
+// niche and a deadfall rigged from rope, spikes and loose stone.
+(
+    // Turns from the door shutting to the room being full.
+    flood_turns: 60,
+    // Stamina a turn in a full room. With none left, the next turn in the
+    // water is the last.
+    flood_stamina: 2,
+    // The most floor a room may have and still flood. A bigger one, or
+    // one with a way out that is not a door, gets choking gas instead.
+    room_most: 120,
+    // How near a slab's lever stands, in steps, at the least and most.
+    lever_reach: (5, 14),
+    // Turns to set a made-safe trap again (Crafting 6, at the trap's own
+    // difficulty), to take a crossbow out of its niche (Crafting at
+    // Hard), to set it down again, and to rig a deadfall (Crafting 6, at
+    // Hard).
+    reset_turns: 10,
+    salvage_turns: 10,
+    set_turns: 5,
+    deadfall_turns: 40,
+    // What a deadfall takes besides loose stone within reach.
+    deadfall_spikes: 2,
+)

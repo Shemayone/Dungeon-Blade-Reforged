@@ -53,6 +53,7 @@ pub mod rules;
 pub mod save;
 pub mod schedule;
 pub mod sim;
+pub mod snare;
 pub mod spirit;
 pub mod stamp;
 pub mod task;

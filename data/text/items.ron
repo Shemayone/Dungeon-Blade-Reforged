@@ -56,6 +56,8 @@
          examine: "A stick of white chalk, for marking walls. A mark you leave today is a way home tomorrow."),
         (id: "alarm_line", name: "alarm line", plural: "alarm lines", noun: "Line",
          examine: "A length of gut strung with tin bells, to stretch across a doorway while you work. It will not stop anything, only tell you it is coming."),
+        (id: "crossbow_mechanism", name: "crossbow mechanism", plural: "crossbow mechanisms", noun: "Crossbow",
+         examine: "A short heavy bow on a stock with no butt, a trigger meant for a cord and not a finger, and one bolt. The builders set it in a niche; it will sit as well between two stones."),
         (id: "spikes", name: "iron spikes", plural: "bundles of iron spikes", noun: "Spikes",
          examine: "A bundle of iron wedges, for jamming a door open or, better, shut."),
 

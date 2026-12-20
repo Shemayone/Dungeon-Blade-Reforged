@@ -70,7 +70,17 @@ pub const CHECKS: &[Check] = &[
         name: "puzzles can be answered",
         run: puzzles_can_be_answered,
     },
+    Check {
+        name: "traps that shut the looter in can be left",
+        run: snares_can_be_left,
+    },
 ];
+
+/// A room that floods has doors to force and no slab to seal them, and
+/// every lever stands by the slab it lifts.
+pub fn snares_can_be_left(world: &World, _: &FieldProfile) -> Vec<String> {
+    world.snare_problems()
+}
 
 /// Every puzzle vault is shut, and every part of its answer can be
 /// walked to without opening it or any other: the painting, the altar

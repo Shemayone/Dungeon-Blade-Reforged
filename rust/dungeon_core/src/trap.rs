@@ -36,10 +36,12 @@ pub enum TrapKind {
     Slab,
     /// A seal with a word on it. Found with Lore, not Detection.
     Ward,
+    /// A stone that shuts the room's doors and lets the water in.
+    Water,
 }
 
 impl TrapKind {
-    pub const ALL: [TrapKind; 13] = [
+    pub const ALL: [TrapKind; 14] = [
         Self::Pit,
         Self::SpikedPit,
         Self::LiddedPit,
@@ -53,6 +55,7 @@ impl TrapKind {
         Self::PanicGas,
         Self::Slab,
         Self::Ward,
+        Self::Water,
     ];
 
     pub fn name(self) -> &'static str {
@@ -70,6 +73,7 @@ impl TrapKind {
             Self::PanicGas => "panic gas",
             Self::Slab => "falling slab",
             Self::Ward => "warded seal",
+            Self::Water => "rising water",
         }
     }
 
@@ -100,6 +104,9 @@ impl TrapKind {
             Self::Ward => {
                 "A word is cut into the seal and filled with something dark. Breaking it will be answered."
             }
+            Self::Water => {
+                "One flagstone stands a finger proud of the rest, and the foot of every wall is pierced with holes the width of a thumb, stained green below. Tread here and the room shuts and fills."
+            }
         }
     }
 
@@ -113,6 +120,7 @@ impl TrapKind {
             Self::LiddedPit | Self::Block | Self::SleepingGas | Self::PanicGas | Self::Slab => {
                 (3, 5)
             }
+            Self::Water => (4, 5),
         }
     }
 
@@ -129,6 +137,8 @@ impl TrapKind {
             Self::SleepingGas => (Skill::Brawn, Difficulty::Hard),
             Self::PanicGas => (Skill::Guts, Difficulty::Hard),
             Self::Ward => (Skill::Guts, Difficulty::Hard),
+            // Nothing gets out of the way of a room.
+            Self::Water => (Skill::Dodge, Difficulty::Heroic),
         }
     }
 
@@ -141,6 +151,7 @@ impl TrapKind {
             Self::Darts | Self::Crossbow => 3,
             Self::ChokingGas | Self::SleepingGas | Self::PanicGas => 1,
             Self::Ward => 0,
+            Self::Water => 4,
         }
     }
 
@@ -164,6 +175,7 @@ impl TrapKind {
             Self::Darts | Self::Crossbow => Sound::DartTrap,
             k if k.is_gas() => Sound::GasHiss,
             Self::Ward => Sound::CurseToll,
+            Self::Water => Sound::TrapSpring,
             _ => Sound::RubbleFall,
         }
     }
@@ -196,6 +208,9 @@ pub struct Trap {
     pub on: Option<StructureId>,
     /// A pit's lid has swung shut over whoever is in it.
     pub lid_shut: bool,
+    /// Made safe and set again by the looter: it goes off under the
+    /// next creature to cross it, and not under them.
+    pub reset: bool,
 }
 
 impl Trap {
@@ -241,6 +256,7 @@ impl World {
             glanced: false,
             on: None,
             lid_shut: false,
+            reset: false,
         });
         self.traps.len() - 1
     }
@@ -758,6 +774,7 @@ impl World {
                     self.spawn_structure(StructureKind::Portcullis, trap.pos);
                 }
             }
+            TrapKind::Water => self.start_flood(id, events),
             TrapKind::Ward => {
                 say(
                     events,

@@ -145,6 +145,8 @@ func _ready() -> void:
 		await _run_brew()
 	elif scenario == "lore":
 		await _run_lore()
+	elif scenario == "snares":
+		await _run_snares()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -651,6 +653,107 @@ func _run_lore() -> void:
 	if not game.is_alive():
 		return _fail("the looter lives through the reading")
 	await _shot("243_after_reading")
+
+
+# A trap set again for the dead, a crossbow out of its niche, and a
+# room that fills with water.
+func _run_snares() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	if not game.lay_snare("smith"):
+		return _fail("a looter can be made a trap-smith")
+	if not game.lay_snare("spears"):
+		return _fail("a made-safe trap can be laid")
+	print("at the start: ", game.snare_line())
+	var line := ""
+	for i in 8:
+		if not game.do_in_reach("Set it again"):
+			return _fail("a trap-smith can set a made-safe trap again")
+		for n in 40:
+			await get_tree().process_frame
+		line = game.snare_line()
+		if line.begins_with("set 1"):
+			break
+	print("after setting it: ", line)
+	if not line.begins_with("set 1"):
+		return _fail("the trap is set within eight tries")
+	await _shot("250_trap_set_again")
+	# Something dead comes for the looter, and walks over it.
+	if not game.lay_snare("walker"):
+		return _fail("a bone-walker can be stood nearby")
+	for i in 12:
+		await _key(KEY_KP_5)
+		if game.snare_line().begins_with("set 0"):
+			break
+	line = game.snare_line()
+	print("after the walker: ", line)
+	if not line.begins_with("set 0"):
+		return _fail("the trap goes off under the walker")
+	await _shot("251_trap_sprung")
+	_alone()
+	# A crossbow in the lid of a chest, cut out and set down.
+	await _keys(KEY_DOWN, 2)
+	if not game.lay_snare("bow"):
+		return _fail("a chest with a made-safe crossbow can be laid")
+	for i in 12:
+		if not game.do_in_reach("Take the crossbow out"):
+			break
+		for n in 40:
+			await get_tree().process_frame
+		if game.snare_line().contains("crossbows 1"):
+			break
+	line = game.snare_line()
+	print("after the niche: ", line)
+	if not line.contains("crossbows 1"):
+		return _fail("the crossbow comes out of its niche")
+	await _key(KEY_B)
+	await _shot("252_snare_rows")
+	await _key(KEY_ESCAPE)
+	if not game.do_make("Set the crossbow"):
+		return _fail("a carried crossbow can be set down")
+	for n in 40:
+		await get_tree().process_frame
+	line = game.snare_line()
+	print("after setting the bow: ", line)
+	if not (line.begins_with("set 1") and line.contains("crossbows 0")):
+		return _fail("the crossbow is set at the looter's feet")
+	# Down the barrow, into a room with a door, and onto the stone.
+	await _keys(KEY_DOWN, 7)
+	await _keys(KEY_RIGHT, 5)
+	await _keys(KEY_UP, 2)
+	_alone()
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	print("in the barrow: ", game.state_line())
+	if not game.lay_snare("water"):
+		return _fail("the room can be shut by its doors")
+	await _key(KEY_RIGHT)
+	line = game.snare_line()
+	print("on the stone: ", line)
+	if not line.contains("flood rising"):
+		return _fail("the water starts")
+	await _shot("253_door_shut")
+	for i in 70:
+		await _key(KEY_KP_5)
+		if game.snare_line().contains("flood full"):
+			break
+	line = game.snare_line()
+	print("sixty turns on: ", line)
+	if not line.contains("flood full"):
+		return _fail("the room fills")
+	await _shot("254_flooded")
+	if not game.lay_snare("drain"):
+		return _fail("a door can be opened")
+	await _key(KEY_KP_5)
+	line = game.snare_line()
+	print("the door open: ", line)
+	if not line.contains("flood none"):
+		return _fail("the water goes out by an open door")
+	if not game.is_alive():
+		return _fail("the looter lives through it")
+	await _shot("255_drained")
 
 
 # Gathering, a batch by torchlight, and what comes of it.

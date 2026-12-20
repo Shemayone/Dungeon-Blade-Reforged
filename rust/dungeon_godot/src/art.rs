@@ -555,7 +555,8 @@ impl Art {
             TrapKind::Blade => ("obstacles/traps", 2),
             TrapKind::Spears => ("obstacles/traps", 4 + gone_off),
             TrapKind::Darts | TrapKind::Crossbow => ("obstacles/traps", 6 + gone_off),
-            TrapKind::ChokingGas | TrapKind::SleepingGas | TrapKind::PanicGas => {
+            // A flagstone that gives underfoot, whatever it lets loose.
+            TrapKind::ChokingGas | TrapKind::SleepingGas | TrapKind::PanicGas | TrapKind::Water => {
                 ("obstacles/traps", 8 + gone_off)
             }
             TrapKind::Slab => ("obstacles/traps", 10 + gone_off),

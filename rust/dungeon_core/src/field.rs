@@ -482,6 +482,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     // back, so that what is made after them is as it was before them.
     let after = std::mem::replace(&mut world.rng, stage_rng(seed, "puzzles"));
     world.found_puzzles();
+    world.rng = stage_rng(seed, "snares");
+    world.found_snares();
     world.rng = after;
 
     world.build_camp(trailhead);
@@ -1591,7 +1593,7 @@ pub(crate) fn free_beside(world: &World, pos: GridPos) -> Option<GridPos> {
 /// What a tomb's builders set in a floor, by how grand the tomb is.
 pub(crate) fn trap_table(tier: u8) -> Vec<(TrapKind, u32)> {
     let deep = tier as u32;
-    vec![
+    let mut table = vec![
         (TrapKind::Pit, 22),
         (TrapKind::LiddedPit, 6),
         (TrapKind::SpikedPit, 4 + 4 * deep),
@@ -1602,7 +1604,12 @@ pub(crate) fn trap_table(tier: u8) -> Vec<(TrapKind, u32)> {
         (TrapKind::SleepingGas, 5),
         (TrapKind::PanicGas, 5),
         (TrapKind::Slab, 2 * deep),
-    ]
+    ];
+    // Only the deepest builders had the water to spend.
+    if tier >= 4 {
+        table.push((TrapKind::Water, 6));
+    }
+    table
 }
 
 impl World {
