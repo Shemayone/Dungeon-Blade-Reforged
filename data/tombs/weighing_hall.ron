@@ -1,0 +1,38 @@
+#![enable(implicit_some)]
+// The Weighing Hall: three scales that must be brought level with grave
+// goods before the grate of the inner room lifts. Legend:
+// data/tombs/README.md.
+Tomb(
+    id: "weighing_hall",
+    socket: Large,
+    profiles: ["barrow_field", "maze_field"],
+    tiers: (2, 3),
+    rows: [
+        "#########################",
+        "#######...........#######",
+        "#######.o...4...o.#######",
+        "#######...........#######",
+        "#######...........#######",
+        "############9############",
+        "#7.....................7#",
+        "#.....1.....1.....1.....#",
+        "#.......................#",
+        "#..o.....o.....o.....o..#",
+        "#.......................#",
+        "#..6....6.......6....6..#",
+        "#.......................#",
+        "#....6.............6....#",
+        "###########XXX###########",
+    ],
+    places: [
+        ('1', Scale),
+        ('4', Coffin(Noble, "assayers_chain")),
+        ('6', Goods),
+        ('7', Waker),
+        ('9', Gate),
+    ],
+    pieces: [
+        (id: "assayers_chain", kind: Necklace, make: Gold),
+    ],
+    puzzle: Scales(goods: [Amphora, Bowl, Bowl, Goblet, Plate, DrinkingHorn, Chalice, Figurine]),
+)

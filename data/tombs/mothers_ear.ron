@@ -1,0 +1,32 @@
+#![enable(implicit_some)]
+// The Mother's Ear: a shrine of the Low Mother where a whisperer is bound
+// to a bronze ear in the wall. Legend: data/tombs/README.md.
+Tomb(
+    id: "mothers_ear",
+    socket: Small,
+    profiles: ["barrow_field", "maze_field"],
+    rings: ["near"],
+    tiers: (1, 2),
+    under: Crypt,
+    rows: [
+        "######1######",
+        "#4.........4#",
+        "#...........#",
+        "#.3...2...3.#",
+        "#...........#",
+        "#.3.......3.#",
+        "#...........#",
+        "#4....3....4#",
+        "######X######",
+    ],
+    places: [
+        ('1', Ear),
+        ('2', Reliquary("listeners_torc")),
+        ('3', Answer),
+        ('4', Structure(Dressing(Candles))),
+    ],
+    pieces: [
+        (id: "listeners_torc", kind: Torc, make: Silver),
+    ],
+    puzzle: Riddle,
+)

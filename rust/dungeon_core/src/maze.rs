@@ -920,6 +920,7 @@ pub(crate) fn build(
     world: &mut World,
     plan: &MazePlan,
     stairs: &[(usize, GridPos)],
+    sockets: &[(usize, crate::tomb::SocketSize, Option<String>)],
     seed: u64,
     watch: &mut dyn FnMut(&'static str),
 ) {
@@ -1234,6 +1235,33 @@ pub(crate) fn build(
             }
             _ => placed_rooms += 1,
         };
+        // The sockets kept in this district go in first, while there is
+        // ground for them: a tomb made by hand, or the reserved hall as
+        // drawn where none was found for it. One that finds no room waits
+        // until the district's rooms are hung, and then has side passages
+        // cut for it.
+        let mut owed: Vec<(crate::tomb::SocketSize, Option<String>)> = sockets
+            .iter()
+            .filter(|(d, _, _)| *d == n)
+            .map(|(_, size, id)| (*size, id.clone()))
+            .collect();
+        owed = hang_sockets(
+            world,
+            &mut cutter,
+            site,
+            &mut open[n],
+            &walks,
+            theme,
+            cell.tier,
+            owed,
+            &mut |chamber| {
+                count(&chamber);
+                rooms[n].push(Room {
+                    chamber,
+                    landing: false,
+                });
+            },
+        );
         for role in wanted {
             match hang_room(
                 world,
@@ -1245,6 +1273,7 @@ pub(crate) fn build(
                 cell.tier,
                 role,
                 false,
+                None,
             ) {
                 Some(chamber) => {
                     count(&chamber);
@@ -1291,6 +1320,7 @@ pub(crate) fn build(
                     cell.tier,
                     role,
                     true,
+                    None,
                 ) {
                     Some(chamber) => {
                         count(&chamber);
@@ -1302,6 +1332,42 @@ pub(crate) fn build(
                     None => missed.push(role),
                 }
             }
+        }
+
+        for _ in 0..SPUR_ROUNDS {
+            if owed.is_empty() {
+                break;
+            }
+            let cut = spurs(
+                world,
+                &mut cutter,
+                site.zone,
+                &walks,
+                earth,
+                SPURS_A_ROUND,
+                false,
+            );
+            if cut == 0 {
+                break;
+            }
+            walks = cutter.walks(cell.rect);
+            owed = hang_sockets(
+                world,
+                &mut cutter,
+                site,
+                &mut open[n],
+                &walks,
+                theme,
+                cell.tier,
+                owed,
+                &mut |chamber| {
+                    count(&chamber);
+                    rooms[n].push(Room {
+                        chamber,
+                        landing: false,
+                    });
+                },
+            );
         }
 
         let adjective = &theme.names.adjectives[world
@@ -1380,6 +1446,53 @@ pub(crate) fn build(
     world.gates = gates;
 }
 
+/// Hangs the sockets kept in a district, each where there is room for
+/// it; returns those that found none. An empty socket is a room of the
+/// district and is handed to `room`; a tomb is not.
+#[allow(clippy::too_many_arguments)]
+fn hang_sockets(
+    world: &mut World,
+    cutter: &mut Cutter,
+    site: Site,
+    open: &mut Vec<Opening>,
+    walks: &[(i32, i32)],
+    theme: &DistrictTheme,
+    tier: u8,
+    owed: Vec<(crate::tomb::SocketSize, Option<String>)>,
+    room: &mut dyn FnMut(Chamber),
+) -> Vec<(crate::tomb::SocketSize, Option<String>)> {
+    let mut left = Vec::new();
+    for (size, id) in owed {
+        let stamp = crate::tomb::SocketPlan::stamp_for(size, id.as_deref());
+        let before = world.tombs.sockets.len();
+        let hung = [false, true].into_iter().find_map(|far| {
+            hang_room(
+                world,
+                cutter,
+                site,
+                open,
+                walks,
+                theme,
+                tier,
+                Role::Lair,
+                far,
+                Some(&stamp),
+            )
+        });
+        let Some(chamber) = hung else {
+            left.push((size, id));
+            continue;
+        };
+        if let Some(socket) = world.tombs.sockets.get_mut(before) {
+            socket.tier = tier;
+        }
+        if id.is_none() {
+            room(chamber);
+        }
+    }
+    left
+}
+
 /// How often side passages are cut for rooms that found no place, and
 /// how many at a time.
 const SPUR_ROUNDS: usize = 14;
@@ -1398,8 +1511,12 @@ fn hang_room(
     tier: u8,
     role: Role,
     far: bool,
+    only: Option<&Stamp>,
 ) -> Option<Chamber> {
-    let table = stamps_for(theme, role, tier);
+    let table: Vec<(&Stamp, u32)> = match only {
+        Some(stamp) => vec![(stamp, 1)],
+        None => stamps_for(theme, role, tier),
+    };
     if table.is_empty() || walks.is_empty() {
         return None;
     }
@@ -2440,10 +2557,19 @@ mod tests {
             w.spawn_item(ItemKind::Rope, ItemLocation::Container(bag));
         }
         let target = InteractionTarget::Structure(pit);
-        w.perform(Action::Interact(target, Interaction::TieRope));
-        w.perform(Action::Interact(target, Interaction::Climb));
+        // Whatever of the dead stands under the hole is not this test's.
+        let below = GridPos::new(MAZE, top.x, top.y);
+        if let Some(a) = w.actor_at(below) {
+            w.actors[a.0 as usize].alive = false;
+        }
+        let tied = w.perform(Action::Interact(target, Interaction::TieRope));
+        let climbed = w.perform(Action::Interact(target, Interaction::Climb));
         let here = w.player().pos;
-        assert_eq!((here.level, here.x, here.y), (MAZE, top.x, top.y));
+        assert_eq!(
+            (here.level, here.x, here.y),
+            (MAZE, top.x, top.y),
+            "{tied:?} {climbed:?}"
+        );
         assert!(w.district_at(here).is_some());
         let foot = w.levels[MAZE].cell(here.x, here.y).unwrap().structures[0];
         w.perform(Action::Interact(

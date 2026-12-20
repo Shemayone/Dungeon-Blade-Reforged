@@ -274,6 +274,66 @@ pub fn gaze(c: &mut Gd<CanvasItem>, way: u8, at: Vector2) {
     c.draw_rect(part(at, s, x, y, 0.12, 0.12), rgb(250, 215, 100));
 }
 
+/// A bronze ear the size of a shield in the wall, a bowl under it.
+fn bronze_ear(c: &mut Gd<CanvasItem>, at: Vector2) {
+    let s = TILE;
+    let bronze = rgb(160, 112, 52);
+    let dark = rgb(84, 56, 26);
+    let green = rgb(80, 130, 104);
+    // The rim of the ear, then its hollow and the fold inside.
+    c.draw_rect(part(at, s, 0.3, 0.08, 0.42, 0.62), dark);
+    c.draw_rect(part(at, s, 0.33, 0.1, 0.36, 0.56), bronze);
+    c.draw_rect(part(at, s, 0.42, 0.2, 0.2, 0.34), dark);
+    c.draw_rect(part(at, s, 0.48, 0.26, 0.1, 0.18), rgb(196, 150, 76));
+    c.draw_rect(part(at, s, 0.36, 0.56, 0.12, 0.1), green);
+    c.draw_rect(part(at, s, 0.6, 0.12, 0.08, 0.08), green);
+    // The bowl cut under it.
+    c.draw_rect(part(at, s, 0.24, 0.76, 0.52, 0.12), rgb(60, 58, 64));
+    c.draw_rect(part(at, s, 0.3, 0.78, 0.4, 0.06), rgb(28, 26, 30));
+}
+
+/// A box of black wood bound in bronze; its lid stands up once open.
+fn reliquary(c: &mut Gd<CanvasItem>, at: Vector2, open: bool) {
+    let s = TILE;
+    let wood = rgb(34, 28, 26);
+    let bronze = rgb(160, 112, 52);
+    c.draw_rect(part(at, s, 0.12, 0.42, 0.76, 0.42), wood);
+    c.draw_rect(part(at, s, 0.12, 0.5, 0.76, 0.05), bronze);
+    c.draw_rect(part(at, s, 0.12, 0.74, 0.76, 0.05), bronze);
+    c.draw_rect(part(at, s, 0.2, 0.42, 0.06, 0.42), bronze);
+    c.draw_rect(part(at, s, 0.74, 0.42, 0.06, 0.42), bronze);
+    if open {
+        c.draw_rect(part(at, s, 0.12, 0.12, 0.76, 0.3), rgb(54, 44, 40));
+        c.draw_rect(part(at, s, 0.18, 0.44, 0.64, 0.12), rgb(14, 12, 12));
+    } else {
+        c.draw_rect(part(at, s, 0.1, 0.34, 0.8, 0.1), rgb(46, 38, 34));
+        // The face on the lid, a finger to its lips.
+        c.draw_rect(part(at, s, 0.44, 0.58, 0.12, 0.12), rgb(196, 150, 76));
+        c.draw_rect(part(at, s, 0.49, 0.6, 0.02, 0.1), dark_line());
+    }
+}
+
+fn dark_line() -> Color {
+    rgb(30, 22, 14)
+}
+
+/// A beam on a post with a pan: level once the hall is answered.
+fn scales(c: &mut Gd<CanvasItem>, at: Vector2, level: bool) {
+    let s = TILE;
+    let bronze = rgb(160, 112, 52);
+    let stone = rgb(110, 108, 116);
+    c.draw_rect(part(at, s, 0.42, 0.3, 0.16, 0.6), stone);
+    c.draw_rect(part(at, s, 0.3, 0.84, 0.4, 0.1), rgb(80, 78, 86));
+    let (left, right) = if level { (0.22, 0.22) } else { (0.3, 0.14) };
+    c.draw_rect(part(at, s, 0.06, left, 0.44, 0.05), bronze);
+    c.draw_rect(part(at, s, 0.5, right, 0.44, 0.05), bronze);
+    // The pan on the left on its chains, the weight on the right.
+    c.draw_rect(part(at, s, 0.1, left, 0.02, 0.24), rgb(70, 70, 76));
+    c.draw_rect(part(at, s, 0.4, left, 0.02, 0.24), rgb(70, 70, 76));
+    c.draw_rect(part(at, s, 0.04, left + 0.24, 0.44, 0.07), bronze);
+    c.draw_rect(part(at, s, 0.8, right + 0.05, 0.1, 0.16), rgb(120, 84, 40));
+}
+
 pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
     let s = TILE;
     let open = st.state == OpenState::Open;
@@ -310,6 +370,9 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.36, 0.3, 0.28, 0.3), rgb(40, 40, 46));
         }
         StructureKind::Phylactery => phylactery(c, at, open),
+        StructureKind::BronzeEar => bronze_ear(c, at),
+        StructureKind::Reliquary => reliquary(c, at, open),
+        StructureKind::Scales => scales(c, at, open),
         StructureKind::Flagstone => flagstone(c, at, open),
         StructureKind::SecretDoor => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(52, 50, 58));

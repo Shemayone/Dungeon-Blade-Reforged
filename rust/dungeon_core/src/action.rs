@@ -611,7 +611,10 @@ impl World {
             }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
                 if !self.read_testament(s, events) {
-                    let mut text = self.structure(s).kind.description().to_string();
+                    let mut text = match self.tomb_note(s) {
+                        Some(note) => note,
+                        None => self.structure(s).kind.description().to_string(),
+                    };
                     if let Some(note) = self.puzzle_note(s) {
                         text = format!("{text} {note}");
                     }
@@ -624,6 +627,14 @@ impl World {
                     "You see: {}.",
                     self.item(i).display_name()
                 )));
+                let history = self
+                    .item(i)
+                    .piece
+                    .as_deref()
+                    .and_then(crate::tomb::piece_text);
+                if let Some(p) = history {
+                    events.push(Event::Message(p.history.clone()));
+                }
                 cost::FREE
             }
             (InteractionTarget::Actor(a), Interaction::Examine) => {
@@ -740,6 +751,9 @@ impl World {
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
             (InteractionTarget::Structure(s), Interaction::Puzzle(act)) => {
                 self.puzzle_act(s, act, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {
+                self.tomb_act(s, act, events)
             }
             (InteractionTarget::Actor(a), Interaction::TakeMask) => self.take_mask(a, events),
             (InteractionTarget::Actor(a), Interaction::Question) => self.question(a, events),
@@ -1229,6 +1243,7 @@ impl World {
         self.sorcery_turn(events);
         self.brew_turn(turns, events);
         self.puzzle_turn(turns, events);
+        self.tomb_turn(events);
         self.lore_turn(events);
         self.flood_turn(turns, events);
         self.breathe(turns, events);

@@ -2562,7 +2562,15 @@ impl World {
             .puzzles
             .iter()
             .filter(|p| p.level as usize == here.level)
-            .min_by_key(|p| self.structure(p.seal).pos.distance(here));
+            .min_by_key(|p| {
+                // By the nearest of its parts: a statue of a gaze puzzle
+                // may stand nearer another vault's door than its own.
+                p.structures()
+                    .into_iter()
+                    .map(|s| self.structure(s).pos.distance(here))
+                    .min()
+                    .unwrap_or(u32::MAX)
+            });
         let kinds = Template::ALL
             .iter()
             .map(|t| {

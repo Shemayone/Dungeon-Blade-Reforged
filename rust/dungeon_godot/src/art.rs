@@ -489,7 +489,10 @@ impl Art {
                     // Drawn by hand: a post under a cracked lintel.
                     StructureKind::CeilingProp
                     | StructureKind::Slab
-                    | StructureKind::Phylactery => return false,
+                    | StructureKind::Phylactery
+                    | StructureKind::BronzeEar
+                    | StructureKind::Reliquary
+                    | StructureKind::Scales => return false,
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.

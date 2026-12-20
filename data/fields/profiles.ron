@@ -112,7 +112,9 @@ FieldProfiles(
                 extra_links: (30, 40),
                 secret_links: (10, 16),
                 rooms: (380, 450),
-                side_crypts: (280, 400),
+                // The far ring's rooms are large and two sockets are kept
+                // in its maze: 280 was met in one roll in eight.
+                side_crypts: (260, 400),
                 min_loops: 36,
                 safe_radius: 120,
                 deep: true,

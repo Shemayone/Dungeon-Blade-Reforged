@@ -74,7 +74,18 @@ pub const CHECKS: &[Check] = &[
         name: "traps that shut the looter in can be left",
         run: snares_can_be_left,
     },
+    Check {
+        name: "hand-made tombs fit and can be answered",
+        run: tombs_can_be_answered,
+    },
 ];
+
+/// Every hand-made tomb sits in a socket of its size, can be walked
+/// into from the rest of its level with tools, and has what answers it
+/// lying inside it.
+pub fn tombs_can_be_answered(world: &World, _: &FieldProfile) -> Vec<String> {
+    world.tomb_problems()
+}
 
 /// A room that floods has doors to force and no slab to seal them, and
 /// every lever stands by the slab it lifts.

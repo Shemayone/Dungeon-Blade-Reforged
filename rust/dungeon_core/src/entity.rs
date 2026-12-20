@@ -98,6 +98,13 @@ pub enum StructureKind {
     Mosaic,
     /// A name-sign cut in a wall.
     Carving,
+    /// A bronze ear in a wall, with a bowl under it, that a ghost speaks
+    /// through.
+    BronzeEar,
+    /// A bound box that opens to an answer.
+    Reliquary,
+    /// A beam on a post with a pan to be brought level.
+    Scales,
 }
 
 /// Small things that dress a chamber.
@@ -173,6 +180,9 @@ impl StructureKind {
             Self::PivotStatue => "statue",
             Self::Mosaic => "mosaic",
             Self::Carving => "carving",
+            Self::BronzeEar => "bronze ear",
+            Self::Reliquary => "reliquary",
+            Self::Scales => "scales",
         }
     }
 
@@ -227,6 +237,9 @@ impl StructureKind {
             Self::PivotStatue => "A robed figure of grey stone, a little over life size, standing on a drum set in a ring of worn stone. The drum turns.",
             Self::Mosaic => "A floor of small stones, black, white and red, in a pattern of knots. One line of darker stones runs straight through all of it.",
             Self::Carving => "A sign cut deep in the wall inside a ring, the way the old people wrote a name.",
+            Self::BronzeEar => "A bronze ear the size of a shield, set into the wall, with a bowl cut in the stone under it.",
+            Self::Reliquary => "A box of black wood bound in bronze, with no lock that you can see.",
+            Self::Scales => "A bronze beam on a post of stone, with a pan hanging from one end.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -253,6 +266,8 @@ impl StructureKind {
                 | Self::DeadLooter
                 | Self::Flagstone
                 | Self::Dressing(Dressing::OrganJars)
+                | Self::BronzeEar
+                | Self::Scales
         )
     }
 
@@ -281,6 +296,11 @@ impl StructureKind {
             Self::Remains => Some((3, 2)),
             Self::DeadLooter => Some((6, 5)),
             Self::Flagstone | Self::Dressing(Dressing::OrganJars) => Some((2, 2)),
+            // The bowl under an ear takes one thing; a pan takes two
+            // bowls side by side.
+            Self::BronzeEar => Some((2, 2)),
+            Self::Reliquary => Some((4, 3)),
+            Self::Scales => Some((4, 3)),
             _ => None,
         }
     }
@@ -915,6 +935,9 @@ pub struct Item {
     pub bright: bool,
     /// A testament whose seal is broken: read, and worth half.
     pub read: bool,
+    /// A named piece of a hand-made tomb, by its id in
+    /// `data/text/tombs.ron`.
+    pub piece: Option<String>,
 }
 
 impl Item {
@@ -939,13 +962,21 @@ impl Item {
             rite: None,
             bright: false,
             read: false,
+            piece: None,
         }
     }
 
     /// Name as shown to the player, with "storied" before a piece of
     /// note.
     pub fn display_name(&self) -> String {
-        if let Some(rite) = self.rite {
+        if let Some(name) = self
+            .piece
+            .as_deref()
+            .and_then(crate::tomb::piece_text)
+            .map(|p| p.name.clone())
+        {
+            name
+        } else if let Some(rite) = self.rite {
             format!("scroll of {}", rite.name())
         } else if self.read {
             "testament, read".to_string()

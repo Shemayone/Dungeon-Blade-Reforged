@@ -1213,6 +1213,7 @@ mod tests {
         let params = crate::field::FieldParams {
             profile: "maze_field".to_string(),
             ring: "far".to_string(),
+            tombs_taken: Vec::new(),
         };
         let (mut water, mut levers) = (0, 0);
         for seed in [3, 7] {

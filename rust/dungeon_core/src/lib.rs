@@ -63,6 +63,7 @@ pub mod task;
 pub mod testament;
 pub mod text;
 pub mod tile;
+pub mod tomb;
 pub mod trap;
 pub mod travel;
 pub mod validate;
