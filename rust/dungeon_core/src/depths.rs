@@ -54,6 +54,8 @@ pub struct DepthsRules {
     pub districts: Vec<DistrictRow>,
     pub coffin_ranks: Vec<Rank>,
     pub mailed: Vec<ActorKind>,
+    pub wyrm: crate::wyrm::WyrmRules,
+    pub princess_hits: u32,
 }
 
 /// A place of the deep in words.
@@ -75,6 +77,8 @@ pub struct DepthsText {
     pub seal_open_examine: String,
     pub seal_shut: String,
     pub seal_breaks: String,
+    pub wyrm: crate::wyrm::WyrmText,
+    pub princess: crate::wyrm::PrincessText,
 }
 
 impl DepthsText {
@@ -92,6 +96,8 @@ impl DepthsText {
         fix(&mut self.seal_open_examine);
         fix(&mut self.seal_shut);
         fix(&mut self.seal_breaks);
+        self.wyrm.fill();
+        self.princess.fill();
     }
 }
 
@@ -172,6 +178,8 @@ pub struct Depths {
     pub hall: (i32, i32, i32, i32),
     /// The zones the looter has set foot in.
     pub visited: Vec<u16>,
+    /// The Wyrm in its hall and the one it holds.
+    pub wyrm: crate::wyrm::WyrmState,
 }
 
 impl Depths {
@@ -459,6 +467,7 @@ impl World {
             districts: keys,
             hall,
             visited: Vec::new(),
+            wyrm: crate::wyrm::WyrmState::default(),
         });
         self.rng = rng;
     }

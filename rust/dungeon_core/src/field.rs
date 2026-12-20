@@ -528,6 +528,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     }
     world.rng = stage_rng(seed, "tombs");
     world.found_tombs();
+    // The princess is laid by the last tomb's map: the Wyrm holds her.
+    world.chain_the_princess();
     world.rng = after;
 
     world.build_camp(trailhead);

@@ -580,6 +580,18 @@ Milestone 13, fifth part, first piece: the deep.
 ![The sealed stair](docs/m13-sealed-stair.png)
 ![The foot of the stair](docs/m13-deep.png)
 
+Milestone 13, fifth part, second piece: the Wyrm and the princess.
+
+- The Wyrm sleeps in its hall until the looter comes in, or hurts it from outside (`wyrm.rs`, numbers in `data/depths.ron` under `wyrm`, words in `data/text/depths.ron`).
+- Grave breath: at most once in 5 turns, a cone 6 tiles long and a quarter turn wide aimed at the looter. Dodge at Severe throws the looter flat; otherwise a serious wound and 4 dread. Hired hands and other living in the cone are caught too. Its spoken true name holds the breath.
+- Wingbeat: as it wakes, and every 30 turns while a flame burns in the hall, every flame in the hall goes out.
+- Renewal: while the princess lies chained at the far end of the hall, a Hit of its wounds closes every 10 turns.
+- The princess is laid by the last tomb's map, chained and asleep. Freeing and carrying her come with the ways to win.
+- Saves are version 38.
+
+![Grave breath](docs/m13-grave-breath.png)
+![The princess in chains](docs/m13-princess.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

@@ -42,4 +42,26 @@
     coffin_ranks: [Noble, Noble, Royal],
     // The guard of the deep wears mail, as the marshal's does.
     mailed: [BoneWalker],
+    // The Wyrm in its hall (the lich-dragon of data/creatures.ron). Turns
+    // are the looter's turns.
+    wyrm: (
+        // Grave breath: a cone this many tiles long, at most once in this
+        // many turns, Dodge at Severe or a serious wound and this much
+        // dread. The cone is as wide as its length on each side, so a
+        // looter beside the line is caught as well as one on it.
+        breath_every: 5,
+        breath_reach: 6,
+        breath_dread: 4,
+        // What the breath does to the living in its way that are not the
+        // looter (hired hands, gangs): Hits, unarmoured.
+        breath_hits: 4,
+        // The beat of its wings puts out every flame in the hall: once as
+        // it wakes, then this often while the looter is in the hall.
+        wing_every: 30,
+        // While the princess is bound, a Hit of its wounds closes this
+        // often.
+        renew_every: 10,
+    ),
+    // The princess, chained in the far end of the hall.
+    princess_hits: 4,
 )

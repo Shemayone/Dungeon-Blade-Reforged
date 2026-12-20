@@ -339,6 +339,9 @@ impl World {
             if self.hail(other, events) {
                 return cost::FREE;
             }
+            if self.meet_princess(other, events) {
+                return cost::FREE;
+            }
             // Walking into a creature strikes at it.
             if self.actor(other).kind.stats().is_some() && !self.player().health.is_down() {
                 return self.player_attack(other, Blow::Strike, events);
