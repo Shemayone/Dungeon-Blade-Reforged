@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 44;
+pub const VERSION: u32 = 45;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -79,7 +79,15 @@ const MIGRATIONS: &[Migration] = &[
     before_the_ending,
     before_the_lands_beyond,
     before_the_grubstake,
+    before_the_perks,
 ];
+
+// Version 44 had no record of what the perks count. Like the
+// settlement before it, the record is added at the end of a world as it
+// is decoded, so that bones and replays are left as they were.
+fn before_the_perks(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Version 43 left the bones format intact. Only world payloads have
 // a trailing Settlement record and require the new camp geometry.
@@ -549,6 +557,13 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
                 .map_err(|e| SaveError::Corrupt(e.to_string()))?,
         );
     }
+    if header.version <= 44 {
+        // The perks' record ends the world from version 45 on.
+        raw.extend(
+            postcard::to_allocvec(&crate::perk::PerkState::default())
+                .map_err(|e| SaveError::Corrupt(e.to_string()))?,
+        );
+    }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
@@ -709,10 +724,18 @@ pub fn save_replay(dir: &Path, replay: &Replay) -> Result<(), SaveError> {
 
 pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
     let bytes = fs::read(dir.join(REPLAY_FILE))?;
-    if split(&bytes)?.0.version == 43 {
-        return Err(SaveError::Corrupt(
-            "this replay walks the old camp layout".into(),
-        ));
+    match split(&bytes)?.0.version {
+        43 => {
+            return Err(SaveError::Corrupt(
+                "this replay walks the old camp layout".into(),
+            ))
+        }
+        44 => {
+            return Err(SaveError::Corrupt(
+                "this replay was made before the perks were counted".into(),
+            ))
+        }
+        _ => {}
     }
     decode::<Replay>(&bytes).map(|(_, r)| r)
 }
@@ -756,6 +779,18 @@ mod tests {
     }
 
     #[test]
+    fn a_world_from_before_the_perks_loads_with_nothing_counted() {
+        let (mut old, _) = played(7, 20);
+        old.perks = crate::perk::PerkState::default();
+        let mut header = Header::of(&old);
+        header.version = 44;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let tail = postcard::to_allocvec(&old.perks).unwrap();
+        let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
+        assert_eq!(decode_world(&bytes).unwrap(), old);
+    }
+
+    #[test]
     fn the_previous_camp_keeps_its_chest_and_loose_gear() {
         use crate::{GridPos, ItemKind, ItemLocation, StructureKind};
         let (mut old, _) = played(7, 0);
@@ -781,7 +816,8 @@ mod tests {
         let mut header = Header::of(&old);
         header.version = 43;
         let raw = postcard::to_allocvec(&old).unwrap();
-        let tail = postcard::to_allocvec(&old.settlement).unwrap();
+        let mut tail = postcard::to_allocvec(&old.settlement).unwrap();
+        tail.extend(postcard::to_allocvec(&old.perks).unwrap());
         let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;

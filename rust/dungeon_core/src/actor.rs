@@ -287,8 +287,7 @@ impl Actor {
     /// step: one point every 5 turns of rest or every 30 of walking. With
     /// Stamina at 6 (Tireless), rest gives a point every 2 turns.
     pub fn recover(&mut self, turns: u32, resting: bool) {
-        use crate::rules::Skill;
-        let rate = match (resting, self.character.skill(Skill::Stamina) >= 6) {
+        let rate = match (resting, self.character.has(crate::perk::Perk::Tireless)) {
             (true, true) => 15,
             (true, false) => 6,
             (false, _) => 1,

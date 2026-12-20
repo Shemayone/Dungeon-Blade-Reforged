@@ -408,13 +408,21 @@ impl CreationUi {
             }
             Some(Hit::SkillName(s) | Hit::Skill(s, _)) => (
                 s.name(),
-                s.purpose(),
+                {
+                    let [first, second] = dungeon_core::perk::Perk::of(s);
+                    format!(
+                        "{} Perks: {} at 4, {} at 6.",
+                        s.purpose(),
+                        first.name(),
+                        second.name()
+                    )
+                },
                 self.character.skill_raise_cost(s),
                 self.character.skill(s),
             ),
             Some(Hit::Attribute(a, _)) => (
                 a.name(),
-                "Lowering an attribute to 1 refunds 2 points.",
+                "Lowering an attribute to 1 refunds 2 points.".to_string(),
                 self.character.attribute_raise_cost(a),
                 self.character.attribute(a),
             ),
@@ -448,7 +456,7 @@ impl CreationUi {
             16,
             GOLD,
         );
-        p.paragraph(rect(235., 669., 685., 36.), desc, 14, INK);
+        p.paragraph(rect(235., 669., 685., 36.), &desc, 14, INK);
     }
 
     fn layout(&self) -> Vec<(Rect2, Hit)> {

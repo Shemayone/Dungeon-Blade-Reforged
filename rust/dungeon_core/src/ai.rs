@@ -375,9 +375,14 @@ impl World {
         if !alerts {
             return;
         }
+        // Ghost: the dormant dead do not wake to the looter's feet alone.
+        let ghost = own
+            && matches!(sound, Sound::Step | Sound::SneakStep)
+            && self.perk(crate::perk::Perk::Ghost);
         let listeners: Vec<(ActorId, i32)> = self
             .actors()
             .filter(|(id, a)| *id != by && *id != ActorId::PLAYER && a.alive)
+            .filter(|(_, a)| !(ghost && a.mind.state == State::Dormant))
             .map(|(id, a)| (id, Self::loudness_at(&maps, a.pos)))
             .filter(|(_, left)| *left > 0)
             .collect();

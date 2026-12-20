@@ -297,6 +297,24 @@ impl World {
         })
     }
 
+    /// Nose for it: a gas trap not yet found, where the looter is about
+    /// to step, is smelled and found. Returns whether it was.
+    pub(crate) fn smell_gas(&mut self, pos: GridPos, dir: Dir8, events: &mut Vec<Event>) -> bool {
+        let Some(id) = self.floor_trap_at(pos) else {
+            return false;
+        };
+        let t = &self.traps[id];
+        if t.found || !t.is_armed() || !t.kind.is_gas() || !self.perk(crate::perk::Perk::NoseForIt)
+        {
+            return false;
+        }
+        self.traps[id].found = true;
+        events.push(Event::Message(
+            crate::perk::words().say("nose_for_it", &[("side", dir.name())]),
+        ));
+        true
+    }
+
     /// A step onto a cell the looter knows is trapped is refused unless
     /// they are picking their way (sneaking).
     pub(crate) fn known_trap_ahead(&self, pos: GridPos) -> Option<&'static str> {
@@ -347,7 +365,7 @@ impl World {
             self.traps[id].glanced = true;
             let character = self.player().character.clone();
             let mut modifiers = self.find_modifiers();
-            if character.skill(Skill::Detection) < check::SUPPORT_RATING {
+            if !character.has(crate::perk::Perk::EyeForStone) {
                 modifiers.push(Modifier::new("in passing", -2));
             }
             if probing && !self.traps[id].kind.is_attached() {
@@ -557,7 +575,7 @@ impl World {
         ok
     }
 
-    fn trap_harm(
+    pub(crate) fn trap_harm(
         &mut self,
         kind: TrapKind,
         damage: i32,
@@ -566,6 +584,14 @@ impl World {
         events: &mut Vec<Event>,
     ) {
         self.last_harm = format!("a {}", kind.name());
+        // Catlike: whatever a trap does to one who failed to dodge it, it
+        // does by half.
+        let damage = if kind.avoid().0 == Skill::Dodge && self.perk(crate::perk::Perk::Catlike) {
+            events.push(Event::Message(crate::perk::words().say("catlike", &[])));
+            damage / 2
+        } else {
+            damage
+        };
         self.hurt_player_with(damage, location, ActorKind::Looter, armoured, events);
     }
 
@@ -1177,6 +1203,26 @@ mod tests {
             Event::Check(c) if c.skill == Skill::Dodge => Some(c.success),
             _ => None,
         })
+    }
+
+    #[test]
+    fn a_nose_for_it_smells_the_gas_before_the_foot_comes_down() {
+        for (poisons, smelled) in [(6, true), (5, false)] {
+            let mut w = hall(Background::Thief, 3);
+            while w.player().character.skill(Skill::Poisons) < poisons {
+                w.player_mut().character.raise_skill(Skill::Poisons);
+            }
+            let (id, events) = walk_onto(&mut w, TrapKind::ChokingGas);
+            assert_eq!(w.traps[id].sprung, !smelled, "{events:?}");
+            let line = events
+                .iter()
+                .any(|e| matches!(e, Event::Message(m) if m.contains("Gas, waiting")));
+            assert_eq!(line, smelled);
+            if smelled {
+                assert!(w.traps[id].found);
+                assert_ne!(w.player().pos, TRAP);
+            }
+        }
     }
 
     #[test]

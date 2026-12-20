@@ -368,6 +368,11 @@ impl World {
 
     /// Venom: weak, or strong. Strong takes the place of weak.
     pub(crate) fn poison(&mut self, strong: bool, events: &mut Vec<Event>) {
+        // The weak venoms of the upper tiers do not take an iron gut.
+        if !strong && self.perk(crate::perk::Perk::IronGut) {
+            events.push(Event::Message(crate::perk::words().say("iron_gut", &[])));
+            return;
+        }
         let health = &mut self.player_mut().health;
         if health.poison.is_some_and(|p| p.strong || !strong) {
             // More of the same only keeps it going.

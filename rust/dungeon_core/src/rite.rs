@@ -108,6 +108,9 @@ pub enum Hardness {
     Defence,
 }
 
+/// The dread that Second price pays in place of a light wound.
+pub const BLOOD_AS_NERVE: i32 = 2;
+
 /// One of the six prices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub enum Price {
@@ -1135,9 +1138,31 @@ impl World {
 
     // ---- paying --------------------------------------------------------
 
+    /// Second price: blood paid as nerve while the nerve will bear it,
+    /// and nerve paid as blood when it would not and the body will.
+    fn second_price(&self, price: Price, events: &mut Vec<Event>) -> Price {
+        if !self.perk(crate::perk::Perk::SecondPrice) {
+            return price;
+        }
+        let (dread, nerve) = (self.player().dread, self.nerve());
+        let hale = self.player().health.wound_points() + 2 < crate::wound::DOWN_AT;
+        match price {
+            Price::Blood if dread + BLOOD_AS_NERVE < nerve => {
+                say(events, crate::perk::words().say("second_price_blood", &[]));
+                Price::Nerve(BLOOD_AS_NERVE)
+            }
+            Price::Nerve(n) if dread + n >= nerve && hale => {
+                say(events, crate::perk::words().say("second_price_nerve", &[]));
+                Price::Blood
+            }
+            other => other,
+        }
+    }
+
     /// Takes one price. `half` is a critical's mercy, where the price
     /// can be halved.
     fn pay_price(&mut self, price: Price, half: bool, choice: RiteChoice, events: &mut Vec<Event>) {
+        let price = self.second_price(price, events);
         match price {
             Price::Blood => {
                 say(
@@ -1281,9 +1306,16 @@ impl World {
         say(events, format!("You begin {}.", def.name));
         events.push(Event::Check(result));
 
-        // The price is taken whatever comes of it.
-        for price in &def.prices {
-            self.pay_price(*price, critical, choice, events);
+        // The price is taken whatever comes of it, but from a steady
+        // hand a Standard rite that only fails takes nothing.
+        let standard = matches!(def.hardness, Hardness::Fixed(Difficulty::Standard));
+        let spared = !success && !fumble && standard && self.perk(crate::perk::Perk::SteadyRite);
+        if spared {
+            say(events, crate::perk::words().say("steady_rite", &[]));
+        } else {
+            for price in &def.prices {
+                self.pay_price(*price, critical, choice, events);
+            }
         }
         if self.over.is_some() {
             return def.turns * 100;
@@ -1293,6 +1325,8 @@ impl World {
         } else if fumble {
             let roll = self.play_rng.range(1, 6) as u32;
             self.miscast(Miscast::from_d6(roll), rite, target, choice, events);
+        } else if spared {
+            say(events, "Nothing answers. The rite has failed.");
         } else {
             say(
                 events,
@@ -2149,6 +2183,40 @@ mod tests {
         rite(&mut w, RiteId::CorpseLight, RiteChoice::None, (6, 6));
         assert_eq!(w.player().dread, 1);
         assert!(w.corpse_light());
+    }
+
+    #[test]
+    fn a_steady_rite_that_fails_takes_nothing_and_a_second_price_trades() {
+        let skilled = |rating: u8| {
+            let mut w = world(Background::Thief);
+            while w.player().character.skill(Skill::Witchcraft) < rating {
+                w.player_mut().character.raise_skill(Skill::Witchcraft);
+            }
+            w
+        };
+        // Standard and failed: nothing taken from the steady.
+        let mut w = skilled(4);
+        let said = rite(&mut w, RiteId::CorpseLight, RiteChoice::None, (1, 2));
+        assert!(said.contains("Nothing answers"), "{said}");
+        assert_eq!(w.player().dread, 0);
+        // A fumble still costs.
+        let mut w = skilled(4);
+        rite(&mut w, RiteId::CorpseLight, RiteChoice::None, (1, 1));
+        assert!(w.player().dread > 0);
+
+        // Second price: blood as nerve while the nerve holds, nerve as
+        // blood when it would not.
+        let mut w = skilled(6);
+        let mut events = Vec::new();
+        assert_eq!(
+            w.second_price(Price::Blood, &mut events),
+            Price::Nerve(BLOOD_AS_NERVE)
+        );
+        w.player_mut().dread = w.nerve() - 1;
+        assert_eq!(w.second_price(Price::Nerve(2), &mut events), Price::Blood);
+        assert_eq!(w.second_price(Price::Blood, &mut events), Price::Blood);
+        let w = skilled(5);
+        assert_eq!(w.second_price(Price::Blood, &mut events), Price::Blood);
     }
 
     #[test]

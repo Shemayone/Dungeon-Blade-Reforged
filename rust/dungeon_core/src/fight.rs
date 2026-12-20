@@ -11,6 +11,7 @@ use crate::geom::GridPos;
 use crate::light::DIM_LIGHT;
 use crate::noise::{loud, Sound};
 use crate::path;
+use crate::perk::{self, Perk};
 use crate::rules::{Attribute, Skill};
 use crate::schedule::TURN;
 use crate::world::{Event, World};
@@ -29,6 +30,9 @@ pub enum Blow {
     Shot,
     /// A spear's free strike at something stepping up: no stamina.
     Reach,
+    /// A free strike through an opening (the Riposte and Cleave perks):
+    /// no stamina and no time, and not to be pushed.
+    Opening,
 }
 
 /// A failed roll the looter may still push: 3 stamina to roll the lower
@@ -265,7 +269,7 @@ impl World {
             Blow::Heavy if weapon.two_handed => 2,
             Blow::Heavy => 3,
             Blow::Aimed(_) => 2,
-            Blow::Reach => 0,
+            Blow::Reach | Blow::Opening => 0,
         }
     }
 
@@ -359,7 +363,7 @@ impl World {
         // Something that has not noticed the looter has a flat Defence
         // of 6 and takes the blow a degree harder.
         let state = self.actor(target).mind.state;
-        let unaware = state.is_unaware() && blow != Blow::Reach;
+        let unaware = state.is_unaware() && !matches!(blow, Blow::Reach | Blow::Opening);
         let defence = if unaware { 6 } else { stats.defence };
         // A blow at one of a gang is a blow at all of them.
         self.gang_struck(target, events);
@@ -374,6 +378,7 @@ impl World {
             Blow::Aimed(l) => format!("You aim for the {name}'s {}", l.name()),
             Blow::Shot => format!("You shoot at the {name}"),
             Blow::Reach => format!("Your spear meets the {name}"),
+            Blow::Opening => format!("You strike at the {name}"),
         };
         let parts = self.attack_parts(target, blow);
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
@@ -401,6 +406,9 @@ impl World {
         }
         if blow == Blow::Shot {
             self.spend_arrow(target, events);
+            if self.perk(Perk::QuickNock) {
+                self.perks.nocked = true;
+            }
             // Turning a bow on one enemy leaves the others an opening.
             for enemy in self.adjacent_enemies() {
                 self.creature_attack(enemy, true, events);
@@ -408,6 +416,7 @@ impl World {
         }
         if roll.hit {
             self.land_blow(target, blow, &roll, unaware, events);
+            self.after_the_blow(target, blow, &roll, events);
         } else {
             let at = self.actor(target).pos;
             self.make_noise(at, 0, Sound::Miss, ActorId::PLAYER, false, events);
@@ -426,7 +435,7 @@ impl World {
                     self.destroy_item(item);
                     events.push(Event::Message(format!("Your {what} snaps.")));
                 }
-            } else if blow != Blow::Reach {
+            } else if !matches!(blow, Blow::Reach | Blow::Opening) {
                 self.pending = Some(Pending::Attack {
                     target,
                     blow,
@@ -436,11 +445,66 @@ impl World {
             }
         }
         match blow {
-            Blow::Reach => cost::FREE,
+            Blow::Reach | Blow::Opening => cost::FREE,
             Blow::Shot => cost::STEP,
             // A heavy blow with a one-handed weapon takes no longer.
             _ => weapon.turns_x100,
         }
+    }
+
+    /// What the perks make of a blow that landed: a pinned leg, or a
+    /// stroke carried on into the next enemy.
+    fn after_the_blow(
+        &mut self,
+        target: ActorId,
+        blow: Blow,
+        roll: &AttackRoll,
+        events: &mut Vec<Event>,
+    ) {
+        let alive = self.actor(target).alive;
+        if blow == Blow::Shot && alive && roll.degrees >= 1 && self.perk(Perk::Pin) {
+            let name = self.actor(target).kind.name();
+            self.actors[target.0 as usize].next_time += TURN;
+            self.actors[target.0 as usize].grabbing = false;
+            events.push(Event::Message(perk::words().say("pin", &[("name", name)])));
+        }
+        let swung = matches!(blow, Blow::Strike | Blow::Heavy | Blow::Aimed(_));
+        if alive || !swung || !self.perk(Perk::Cleave) || self.over.is_some() {
+            return;
+        }
+        let next = self
+            .adjacent_enemies()
+            .into_iter()
+            .find(|e| *e != target && self.hand_of(*e).is_none());
+        if let Some(next) = next {
+            let name = self.actor(next).kind.name();
+            events.push(Event::Message(
+                perk::words().say("cleave", &[("name", name)]),
+            ));
+            self.player_attack(next, Blow::Opening, events);
+        }
+    }
+
+    /// Riposte: an enemy beside the looter fumbled, and the looter is
+    /// inside its guard.
+    fn riposte(&mut self, id: ActorId, events: &mut Vec<Event>) {
+        let health = &self.player().health;
+        let ready = self.perk(Perk::Riposte)
+            && !health.is_down()
+            && !health.stabilised
+            && self.held_by().is_none()
+            && !self.wielded().1.ranged
+            && self.actor(id).alive
+            && self.in_melee_reach(id)
+            && self.over.is_none();
+        if !ready {
+            return;
+        }
+        let name = self.actor(id).kind.name();
+        events.push(Event::Message(
+            perk::words().say("riposte", &[("name", name)]),
+        ));
+        self.player_attack(id, Blow::Opening, events);
     }
 
     fn spend_arrow(&mut self, target: ActorId, events: &mut Vec<Event>) {
@@ -757,7 +821,22 @@ impl World {
         let beyond = there.offset(there.x - here.x, there.y - here.y);
         let was_held = self.actor(target).grabbing;
         self.actors[target.0 as usize].grabbing = false;
-        if self.is_passable(beyond) && self.actor_at(beyond).is_none() {
+        let open = |w: &Self, c: GridPos| w.is_passable(c) && w.actor_at(c).is_none();
+        if self.perk(Perk::Heave) && open(self, beyond) && !was_held {
+            // Two paces back if the ground allows, and down either way.
+            let further = beyond.offset(there.x - here.x, there.y - here.y);
+            let to = if open(self, further) { further } else { beyond };
+            self.actors[target.0 as usize].pos = to;
+            self.actors[target.0 as usize].next_time += TURN;
+            events.push(Event::ActorMoved {
+                actor: target,
+                from: there,
+                to,
+            });
+            events.push(Event::Message(
+                perk::words().say("heave", &[("name", name)]),
+            ));
+        } else if open(self, beyond) {
             self.actors[target.0 as usize].pos = beyond;
             events.push(Event::ActorMoved {
                 actor: target,
@@ -962,6 +1041,9 @@ impl World {
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
         events.push(Event::Attack(roll.clone()));
         if !roll.hit {
+            if roll.fumble {
+                self.riposte(id, events);
+            }
             return;
         }
         if stats.grabs {
@@ -1098,6 +1180,10 @@ impl World {
             && !self.player().health.diseased
             && self.play_rng.range(1, 6) == 1
         {
+            if self.perk(Perk::IronGut) {
+                events.push(Event::Message(perk::words().say("iron_gut", &[])));
+                return;
+            }
             self.player_mut().health.diseased = true;
             events.push(Event::Message(
                 "The bite burns. Rat bites carry sickness: you will be weaker each dawn until it is treated.".into(),
@@ -1170,6 +1256,20 @@ impl World {
             }
             if !self.player().health.is_bleeding() {
                 self.player_mut().health.bleed_clock = 0;
+                self.perks.bled = 0;
+                continue;
+            }
+            self.perks.bled += 1;
+            if self.perks.bled >= perk::THICK_BLOOD_TURNS && self.perk(Perk::ThickBlood) {
+                // It clots of itself: as good as a dressing.
+                self.perks.bled = 0;
+                for w in &mut self.player_mut().health.wounds {
+                    if w.location == Location::Body && w.severity == Severity::Serious {
+                        w.treated = true;
+                    }
+                }
+                self.player_mut().health.bleed_clock = 0;
+                events.push(Event::Message(perk::words().say("thick_blood", &[])));
                 continue;
             }
             let p = self.player_mut();
