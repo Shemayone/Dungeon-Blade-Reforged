@@ -131,6 +131,7 @@ func _ready() -> void:
 		return
 	if scenario == "deep":
 		await _run_deep()
+		return
 	if scenario == "chambers":
 		await _run_chambers()
 		return
@@ -143,6 +144,7 @@ func _ready() -> void:
 		return
 	if scenario == "lord":
 		await _run_lord()
+		return
 	if scenario == "puzzles":
 		await _run_puzzles()
 		return
@@ -268,44 +270,102 @@ func _run() -> void:
 	await _shot("02_creation_barbarian")
 	await _key(KEY_ENTER)
 	await _shot("03_start")
+	if not game.state_line().contains(" at 0,") or not game.is_alive():
+		return _fail("the barbarian stands on the field")
 	# Stand still: only the rats move.
+	var before: String = game.state_line()
 	await _keys(KEY_KP_5, 12)
+	if game.state_line() == before:
+		return _fail("twelve turns pass")
 	await _shot("04_after_waiting")
 	# Round the first mound and go down its stairs.
 	await _keys(KEY_DOWN, 9)
 	await _keys(KEY_RIGHT, 5)
 	await _keys(KEY_UP, 2)
+	if not game.state_line().contains(" at 1,"):
+		return _fail("the barbarian goes down into the first barrow")
+	if game.has_light():
+		return _fail("the barbarian goes down without a light")
 	await _shot("05_barrow_in_the_dark")
 	# Light a torch from the pack and look around.
 	await _key(KEY_L)
+	if not game.has_light():
+		return _fail("a torch from the pack is lit")
 	await _shot("06_barrow_by_torchlight")
-	# Force the stuck door in the west wall. The crash carries: the
+	# Force the stuck door of the side room. The crash carries: the
 	# bone-walker behind it is heard, comes to look, and finds the looter.
-	await _key(KEY_LEFT)
-	await _keys(KEY_LEFT, 2)
+	var door: PackedStringArray = game.door_line().split(" ")
+	if door[0] == "none":
+		return _fail("the barrow has a door")
+	var at := Vector2i(int(door[0]), int(door[1]))
+	await _walk_to(at, 30)
+	for i in 12:
+		if not game.door_line().contains("Closed"):
+			break
+		await _step_toward(at)
+	if game.door_line().contains("Closed"):
+		return _fail("the stuck door is forced: " + game.door_line())
 	await _shot("07_forced_door_is_heard")
-	await _keys(KEY_LEFT, 2)
-	await _shot("08_fight_at_the_door")
-	await _key(KEY_UP)
-	for row in 3:
-		await _keys(KEY_LEFT, 4)
-		await _key(KEY_UP)
+	for i in 20:
+		if game.in_view("bone-walker") > 0:
+			break
+		await _key(KEY_KP_5)
+	if game.in_view("bone-walker") == 0:
+		return _fail("what was behind the door comes to look")
+	await _shot("08_the_dead_at_the_door")
+	# Strike at whatever is nearest until nothing is left standing.
+	for i in 40:
+		if game.in_view("bone-walker") == 0 or not game.is_alive():
+			break
+		await _key(KEY_F)
+		if i == 2:
+			await _shot("08b_fight_at_the_door")
+	if not game.is_alive() or game.in_view("bone-walker") > 0:
+		return _fail("the barbarian wins the fight at the door")
 	await _shot("09_after_the_fight")
 	await _key(KEY_T)
 	await _key(KEY_C)
+	if game.screen_line() != "sheet":
+		return _fail("C opens the character sheet")
 	await _shot("10_character_sheet")
 	await _key(KEY_C)
 	# Put the torch out: what was seen stays on the map, dimmed.
 	await _key(KEY_L)
+	if game.has_light():
+		return _fail("the torch is put out")
 	await _shot("11_torch_out_remembered")
 	await _key(KEY_L)
 	await _key(KEY_I)
+	if game.screen_line() != "pack":
+		return _fail("I opens the pack")
 	await _shot("12_inventory")
 	await _key(KEY_I)
 	# Stand and listen, then search the room.
+	before = game.state_line()
 	await _key(KEY_Q)
 	await _key(KEY_E)
+	if game.state_line() == before:
+		return _fail("listening and searching take time")
 	await _shot("13_listen_and_search")
+
+# One step toward a cell next to the looter, by the arrow keys and the
+# diagonals of the number pad.
+func _step_toward(cell: Vector2i) -> void:
+	var here := _here()
+	var d := Vector2i(signi(cell.x - here.x), signi(cell.y - here.y))
+	var keys := {
+		Vector2i(-1, -1): KEY_KP_7, Vector2i(0, -1): KEY_UP, Vector2i(1, -1): KEY_KP_9,
+		Vector2i(-1, 0): KEY_LEFT, Vector2i(1, 0): KEY_RIGHT,
+		Vector2i(-1, 1): KEY_KP_1, Vector2i(0, 1): KEY_DOWN, Vector2i(1, 1): KEY_KP_3,
+	}
+	if keys.has(d):
+		await _key(keys[d])
+
+# Where the looter stands on their level, from the state line.
+func _here() -> Vector2i:
+	var at: String = game.state_line().split(" at ")[1].split(" ")[0]
+	var parts := at.split(",")
+	return Vector2i(int(parts[1]), int(parts[2]))
 
 func _run_death() -> void:
 	# A mage, alone, into the barrow where three bone-walkers stand watch.
@@ -349,14 +409,22 @@ func _run_quiet() -> void:
 	await _key(KEY_UP)
 	if not game.state_line().contains(" at 1,"):
 		return _fail("the thief goes down into the largest barrow")
+	if game.has_light() or game.in_view("") > 0:
+		return _fail("the thief stands unseen in the dark")
 	await _shot("30_sneaking_in_the_dark")
 	for i in 3:
 		await _key(KEY_Q)
+	if game.in_view("") > 0 or not game.is_alive():
+		return _fail("listening in the dark shows nothing and harms no one")
 	await _shot("31_listening")
 	# A light shows the room, and shows the looter to what walks in it.
 	await _key(KEY_L)
+	if not game.has_light() or game.in_view("bone-walker") == 0:
+		return _fail("the torch shows the bone-walkers")
 	await _shot("32_light")
-	await _key(KEY_E)
+	await _key(KEY_KP_5)
+	if not game.is_alive():
+		return _fail("the thief lives a turn longer")
 	await _shot("33_seen")
 
 func _run_tools() -> void:
@@ -371,14 +439,28 @@ func _run_tools() -> void:
 	await _key(KEY_UP)
 	for i in 4:
 		await get_tree().process_frame
+	if not game.body_line().contains("task true"):
+		return _fail("walking into the capstone sets the gravedigger to work")
 	await _snap("41_breaking_the_capstone")
 	await _shot("42_capstone_broken")
+	if game.body_line().contains("task true"):
+		return _fail("the work on the capstone is done")
 	await _key(KEY_UP)
 	await _key(KEY_L)
+	if not game.state_line().contains(" at 1,") or not game.has_light():
+		return _fail("the gravedigger goes down with a torch")
 	await _shot("43_inside_the_sealed_mound")
 	# Worn out by it: sit and rest, taking care over what comes next.
+	var tired: String = game.body_line()
 	await _key(KEY_V)
 	await _key(KEY_R)
+	for i in 600:
+		if not game.body_line().contains("task true"):
+			break
+		await get_tree().process_frame
+	var body: PackedStringArray = game.body_line().split(" ")
+	if tired == game.body_line() or body[1] != body[3]:
+		return _fail("resting brings the stamina back: " + game.body_line())
 	await _shot("44_rested")
 
 func _run_rope() -> void:
@@ -388,9 +470,13 @@ func _run_rope() -> void:
 	await _keys(KEY_RIGHT, 58)
 	await _shot("50_collapsed_mound")
 	await _key(KEY_UP)
+	if not game.log_markup().contains("rope"):
+		return _fail("the thief ties the rope at the shaft")
 	await _shot("51_rope_tied")
 	await _key(KEY_UP)
 	await _key(KEY_L)
+	if not game.state_line().contains(" at 1,") or not game.has_light():
+		return _fail("the thief goes down the rope with a torch")
 	await _shot("52_down_the_shaft")
 
 func _run_loot() -> void:
@@ -445,19 +531,47 @@ func _run_traps() -> void:
 	await _key(KEY_UP)
 	await _key(KEY_L)
 	await _key(KEY_UP)
-	# Search until the seam in the floor shows.
-	for i in 6:
-		await _key(KEY_E)
-	await _shot("70_pit_found")
-	# Walking onto it is refused; the Use key offers to make it safe.
+	# Up to the edge of the pit, then search until the seam in the floor
+	# shows.
+	var body: PackedStringArray = game.body_line().split(" ")
+	var pit := Vector2i(int(body[11]), int(body[12]))
+	# The pit lies two steps inside the door: one more step brings it
+	# within reach of a search.
+	if _here() != pit + Vector2i(0, 2):
+		return _fail("the thief stands two steps short of the pit")
 	await _key(KEY_UP)
+	for i in 3:
+		await get_tree().process_frame
+	if _here() != pit + Vector2i(0, 1):
+		return _fail("the thief steps up to the edge of the pit")
+	for i in 12:
+		if not game.body_line().contains("traps_found 0"):
+			break
+		await _key(KEY_E)
+	if game.body_line().contains("traps_found 0"):
+		return _fail("searching shows the pit: " + game.body_line())
+	await _shot("70_pit_found")
+	# Walking onto it is refused; the Use key makes it safe.
+	await _key(KEY_UP)
+	for i in 3:
+		await get_tree().process_frame
+	if _here() != pit + Vector2i(0, 1):
+		return _fail("walking onto a known pit is refused")
 	await _key(KEY_X)
-	await _shot("71_disarm_or_go_round")
-	# Sneak onto it anyway and trust to luck.
+	if not game.log_markup().contains("wedge the lid of the pit"):
+		return _fail("the thief wedges the lid of the pit")
+	await _shot("71_pit_wedged")
+	# Across it on soft feet: the wedged lid bears the weight.
 	await _key(KEY_S)
-	await _keys(KEY_UP, 2)
-	await _shot("72_the_pit")
+	await _key(KEY_UP)
+	for i in 3:
+		await get_tree().process_frame
+	if _here() != pit or game.body_line().contains("pit true"):
+		return _fail("the thief stands on the wedged lid: " + game.body_line())
+	await _shot("72_on_the_wedged_pit")
 	await _key(KEY_I)
+	if game.screen_line() != "pack":
+		return _fail("I opens the pack")
 	await _shot("73_belt_and_pack")
 
 func _click(x: float, y: float) -> void:
@@ -552,8 +666,12 @@ func _run_save() -> void:
 	await _key(KEY_ENTER)
 	# The thief is first on the list.
 	await _key(KEY_ENTER)
+	var start: String = game.state_line()
 	await _keys(KEY_RIGHT, 6)
 	await _keys(KEY_DOWN, 3)
+	if game.state_line() == start or not game.state_line().contains("playing true"):
+		_fail("the thief walks before the save")
+		return
 	await _shot("s2_walked")
 	var f := FileAccess.open(out_dir.path_join("save_state.txt"), FileAccess.WRITE)
 	f.store_string(game.state_line())

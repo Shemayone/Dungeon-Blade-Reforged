@@ -2,6 +2,42 @@
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// A quick hash for grid cells: the search looks up a cell for every
+/// neighbour it tries, and the standard hash, made to resist crafted
+/// keys, took most of its time.
+#[derive(Default)]
+pub(crate) struct CellHasher(u64);
+
+impl CellHasher {
+    fn add(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl Hasher for CellHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.add(*b as u64);
+        }
+    }
+
+    fn write_i32(&mut self, n: i32) {
+        self.add(n as u32 as u64);
+    }
+}
+
+/// A set of grid cells with the quick hash.
+pub(crate) type CellSet = std::collections::HashSet<(i32, i32), BuildHasherDefault<CellHasher>>;
+
+/// What the search knows of each cell it has reached: the cell it came
+/// from and the steps taken to get there.
+type Reached = HashMap<(i32, i32), ((i32, i32), i32), BuildHasherDefault<CellHasher>>;
 
 /// Cells on the straight line from `a` to `b`, both ends left out.
 pub fn line_between(a: (i32, i32), b: (i32, i32)) -> Vec<(i32, i32)> {
@@ -51,21 +87,21 @@ pub fn first_step(
         return None;
     }
     let mut frontier = BinaryHeap::new();
-    let mut came: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
-    let mut cost: HashMap<(i32, i32), i32> = HashMap::new();
+    let mut reached = Reached::default();
+    reached.reserve(limit.min(4096) * 2);
     frontier.push(Reverse((chebyshev(from, goal), 0, 0, from)));
-    cost.insert(from, 0);
+    reached.insert(from, (from, 0));
     let mut explored = 0;
     while let Some(Reverse((_, _, so_far, cell))) = frontier.pop() {
         if chebyshev(cell, goal) <= 1 {
             // Walk back to the step after the start.
             let mut step = cell;
-            while came.get(&step).is_some_and(|prev| *prev != from) {
-                step = came[&step];
+            while reached[&step].0 != from {
+                step = reached[&step].0;
             }
             return Some(step);
         }
-        if so_far > cost[&cell] {
+        if so_far > reached[&cell].1 {
             continue;
         }
         explored += 1;
@@ -79,9 +115,8 @@ pub fn first_step(
                     continue;
                 }
                 let next_cost = so_far + 1;
-                if cost.get(&next).is_none_or(|c| next_cost < *c) {
-                    cost.insert(next, next_cost);
-                    came.insert(next, cell);
+                if reached.get(&next).is_none_or(|(_, c)| next_cost < *c) {
+                    reached.insert(next, (cell, next_cost));
                     // Among equally short ways, prefer the one that heads
                     // straight for the goal.
                     let crow = (next.0 - goal.0).pow(2) + (next.1 - goal.1).pow(2);

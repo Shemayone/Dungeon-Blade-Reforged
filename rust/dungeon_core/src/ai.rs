@@ -1001,10 +1001,24 @@ impl World {
             return None;
         }
         let hands = self.actor(id).kind.opens_doors();
+        // Who stands where on this level, gathered once: the search asks
+        // of thousands of cells, and asking the actors one by one each
+        // time was most of a crowded turn.
+        let taken: path::CellSet = self
+            .actors
+            .iter()
+            .filter(|a| a.alive && a.pos.level == from.level)
+            .map(|a| (a.pos.x, a.pos.y))
+            .collect();
         let open = |x: i32, y: i32| {
             let cell = GridPos::new(from.level, x, y);
-            self.creature_can_enter(cell)
-                || (hands && self.door_to_open(cell).is_some() && self.actor_at(cell).is_none())
+            if taken.contains(&(x, y)) {
+                return false;
+            }
+            (self.is_passable(cell)
+                && !self.reserved_entrance(cell)
+                && self.levels[from.level].tile(x, y).level_change().is_none())
+                || (hands && self.door_to_open(cell).is_some())
         };
         // The path stops beside its goal, as it must for a foe; a free
         // cell next door is simply stepped onto.
