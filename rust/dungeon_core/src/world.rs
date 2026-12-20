@@ -981,6 +981,11 @@ impl World {
         &self.actors[id.0 as usize]
     }
 
+    /// One actor to change by hand, as tests and measures set a scene.
+    pub fn actor_mut(&mut self, id: ActorId) -> &mut Actor {
+        &mut self.actors[id.0 as usize]
+    }
+
     /// Every actor with its id, the player first.
     pub fn actors(&self) -> impl Iterator<Item = (ActorId, &Actor)> {
         self.actors

@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is merged and complete (13a to 13f). Milestone 14 is next. Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is merged and complete (13a to 13f). Milestone 14 is under way: 14a (housekeeping) is merged.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -42,15 +42,15 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending, the lands beyond, the ending pictures and music (13f) merged | 81 to 95 |
-| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a) merged. The rest to come | 96 |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
 What is missing, in short:
 
 - **Milestone 12:** done.
-- **Milestone 13:** the spine is in (acts, beats, the buyer's first three errands, the dead that follows). Still to come: her act 2 errands and rites, the Sealkeepers, lore threads and the creature journal, the spread, the deep level, the lich-dragon fight and the endings. The prose for much of it already exists in `data/text`, and the sprites for the sorceress, the princess and the lich-dragon are drawn.
-- **Milestone 14:** options and key rebinding, forgiving mode, the minimap and hand bar, a first expedition that teaches, perks, weather and trail encounters, the campaign-length balance run, the performance budget test, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub.
+- **Milestone 13:** done.
+- **Milestone 14:** options and key rebinding, forgiving mode, the minimap and hand bar, a first expedition that teaches, perks, weather and trail encounters, the campaign-length balance run, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub. The performance budget test and the smoke runner are in (14a).
 
 Open pull requests that are not ours: Petr's own art redraws, PR 59 (ranger and mage portraits) and PR 64 (hirelings and Princess Maelis at 64 by 64). Leave his branches alone and expect `godot/art` to change under you when he merges them.
 
@@ -90,7 +90,7 @@ If you cannot open the Claude Docs, this handout restates what each remaining pa
 rustup update stable                      # CI uses the newest stable; its clippy has newer lints
 cargo build                               # debug: the Godot editor loads the debug library
 cargo test -p dungeon_core                # about 1 minute; 518 tests pass, 1 ignored
-cargo test -p dungeon_core --release --test gen_seeds --test economy   # 200 fields and the loot bands (CI runs this)
+cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets   # 200 fields, the loot bands, the time budgets (CI runs this)
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 ```
@@ -120,9 +120,15 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn
     /tmp/shots/<scenario> --seed=7 --scenario=<scenario> --save=/tmp/save/<scenario>
 ```
 
-The scenarios are listed at the top of `godot/tests/smoke.gd` (33 today: bands, brew, camp, chambers, continue, death, deep, dread, field, gang, hand, haunt, heir, hired, loot, lord, lore, map, maze, music, opening, puzzles, quiet, region, restock, rites, rope, roster, save, snares, tools, traps, plus the default). Always pass a fresh `--save` folder, or a save from an earlier run is continued. `continue` follows `save` or `camp` and must use the same `--save` and output folders. All 33 take longer than ten minutes in a row on a small cloud machine, so run them in two halves.
+`tools/smoke_all.sh` runs every scenario in the right order and stops at the first that fails, printing the end of its log:
 
-A first housekeeping task (part 14a) is to commit a `tools/smoke_all.sh` that runs every scenario, in the right pairs, and fails on the first scenario that exits non-zero.
+```sh
+GODOT=/path/to/godot tools/smoke_all.sh        # all 48, in about fifteen minutes on a small cloud machine
+GODOT=/path/to/godot tools/smoke_all.sh a      # the first half (19), or b for the second (29)
+GODOT=/path/to/godot tools/smoke_all.sh maze   # only the scenarios named
+```
+
+Screenshots go to `$OUT/<scenario>/` (default `/tmp/smoke`) and logs to `$OUT/<scenario>.log`. The script refuses to run if `smoke.gd` has a scenario it does not list, so a new scenario goes on one of its two lists. Every scenario checks what it shows with the game's test hooks (`state_line`, `body_line`, `screen_line`, `door_line`, `in_view` and the per-system lines) and exits with code 1 when a step does not do what its picture is named for. `continue` follows `save` and `camp` and is run after each in the same folder.
 
 ### Playing by script (the QA driver)
 
@@ -376,6 +382,8 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 
 #### Part 14a: housekeeping
 
+Done in PR 96.
+
 - Commit `tools/smoke_all.sh` (see section 4) and give every smoke scenario assertions: most still only take pictures. Frames of the default scenario whose names no longer match what they show are fixed or dropped.
 - A performance budget test (`tests/budgets.rs`, release only, run in CI) that measures each budget and fails if one is over by more than half:
 
@@ -386,7 +394,7 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 | Light map around the player | 0.5 ms |
 | One noise flood at loudness 12 | 0.1 ms |
 | One A* search at its node limit | 0.3 ms |
-| Shared distance map, radius 40 | 0.5 ms |
+| Shared distance map, radius 40 (dropped, see section 12) | 0.5 ms |
 | A rest or travel order of 500 turns | 300 ms |
 | Generate a standard field | 5 s |
 | Save a field | 200 ms |
@@ -520,6 +528,14 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14a, 20 December (PR 96, no save change)
+
+- **Budgets.** `rust/dungeon_core/tests/budgets.rs` measures the budgets of part 14a on the standard field of seed 7 in a release build and fails when one is over by more than half; CI runs it beside `gen_seeds` and `economy` and prints the table. Measured on the cloud machine: perform with 150 awake 0.8 ms, field of view 0.001 ms, light map 0.03 ms, noise flood 0.05 ms, A* at its limit 0.23 ms, 500 turns of rest 55 ms, generation 0.29 s, save 53 ms, load 15 ms, memory 26 MB.
+- **Two speed-ups the budgets asked for.** A creature's A* search asked `actor_at` (a walk over every actor in the field) for each cell it tried, which put a crowded turn at 3.2 ms; `step_toward` now gathers the occupied cells of the level once per search. The search itself keeps one map of cells with a quick hash in place of two maps with the standard one (0.54 ms to 0.23 ms at its 2,000-cell limit). Behaviour is unchanged.
+- **The shared distance map is dropped.** The technical specification budgets one at radius 40, but the game never needed it: each creature finds its own way with the A* search held to `ai::PATH_LIMIT`, and that is what is measured. The 1080p frame time stays a hand measure in a release build (part 14g).
+- **Smoke assertions.** Every scenario now fails with exit code 1 when a step does not do what its frame is named for. New hooks: `body_line()` (stamina, long task, pit, traps found, nearest trap), `screen_line()` (which panel is open), `door_line()` (the nearest door and how it stands), `in_view(kind)`. The default scenario now walks to the stuck door by `door_line()` and forces it instead of counting steps; its frames 07 and 08 showed the looter standing still, because the barrow had shifted since the script was written, and 08 is now the dead at the door with 08b the fight. The trap scenario's frames 70 and 71 claimed a pit found and a choice offered when the search was out of reach; the thief now steps to the pit's edge, finds it, wedges its lid and crosses (71 `pit_wedged`, 72 `on_the_wedged_pit`). The quiet scenario's last frame showed the thief's death under the name `seen`; it is now taken a turn after the light shows the walkers.
+
 
 ### 12d part one, 20 December (PR 77, save version 29)
 

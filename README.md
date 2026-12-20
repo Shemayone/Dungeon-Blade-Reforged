@@ -707,8 +707,10 @@ cargo build                    # builds the extension into target/debug
 godot --path godot --import    # first time only: lets Godot import the art
 godot --path godot             # or open godot/project.godot in the editor and press F5
 cargo test -p dungeon_core
-cargo test -p dungeon_core --release --test gen_seeds --test economy   # 200 fields, two minutes
+cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets   # 200 fields and the time budgets, two minutes
 ```
+
+`tools/smoke_all.sh` plays every scripted scenario below in turn and stops at the first that fails (set `GODOT` to the Godot binary; pass `a` or `b` for one half, or scenario names). Each scenario checks what it does, not only takes pictures.
 
 A scripted smoke test plays a short session and saves screenshots:
 

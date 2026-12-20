@@ -2974,6 +2974,95 @@ impl Game {
         self.world.carried_light().is_some()
     }
 
+    /// The looter's body and work, for the test scripts: "stamina X of
+    /// Y task B pit B traps_found N trap_near X Y", the last the nearest
+    /// trap on the level, found or not.
+    #[func]
+    fn body_line(&self) -> GString {
+        let p = self.world.player();
+        let here = self
+            .world
+            .traps()
+            .iter()
+            .filter(|t| t.pos.level == p.pos.level);
+        let found = here.clone().filter(|t| t.found).count();
+        let near = here
+            .min_by_key(|t| t.pos.distance(p.pos))
+            .map_or((-1, -1), |t| (t.pos.x, t.pos.y));
+        GString::from(
+            format!(
+                "stamina {} of {} task {} pit {} traps_found {} trap_near {} {}",
+                p.stamina,
+                p.stamina_max(),
+                self.world.task().is_some(),
+                self.world.in_pit(),
+                found,
+                near.0,
+                near.1
+            )
+            .as_str(),
+        )
+    }
+
+    /// What stands open over the field, for the test scripts: "sheet",
+    /// "pack", "help", "death", "ending" or "none".
+    #[func]
+    fn screen_line(&self) -> GString {
+        let shown = |p: &Option<Gd<godot::classes::PanelContainer>>| {
+            p.as_ref().is_some_and(|p| p.is_visible())
+        };
+        let name = if shown(&self.sheet_panel) {
+            "sheet"
+        } else if self.inventory_visible() {
+            "pack"
+        } else if shown(&self.help_panel) {
+            "help"
+        } else if shown(&self.death_panel) {
+            "death"
+        } else if shown(&self.ending_panel) {
+            "ending"
+        } else {
+            "none"
+        };
+        GString::from(name)
+    }
+
+    /// The nearest door on the looter's level, as "x y state stuck
+    /// broken", or "none": for the test scripts.
+    #[func]
+    fn door_line(&self) -> GString {
+        let here = self.world.player().pos;
+        let door = self
+            .world
+            .structures()
+            .map(|(_, s)| s)
+            .filter(|s| s.kind == StructureKind::Door && s.pos.level == here.level)
+            .min_by_key(|s| s.pos.distance(here));
+        GString::from(
+            match door {
+                Some(d) => format!(
+                    "{} {} {:?} {:?} {}",
+                    d.pos.x, d.pos.y, d.state, d.stuck, d.broken
+                ),
+                None => "none".to_string(),
+            }
+            .as_str(),
+        )
+    }
+
+    /// How many living creatures of a kind ("" for any) the looter can
+    /// see: for the test scripts.
+    #[func]
+    fn in_view(&self, kind: GString) -> i32 {
+        let kind = kind.to_string();
+        self.world
+            .actors()
+            .skip(1)
+            .filter(|(_, a)| a.alive && self.world.is_visible(a.pos))
+            .filter(|(_, a)| kind.is_empty() || a.kind.name() == kind)
+            .count() as i32
+    }
+
     /// What ails the looter, for the test scripts.
     #[func]
     fn ailments_line(&self) -> GString {
