@@ -427,7 +427,8 @@ impl GameData {
             ));
         }
 
-        let camp: crate::camp::CampData = parse(FILES[5], sources[5])?;
+        let mut camp: crate::camp::CampData = parse(FILES[5], sources[5])?;
+        camp.layout()?;
         camp.check(FILES[5], &items)?;
 
         Ok(GameData {

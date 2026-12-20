@@ -149,6 +149,8 @@ impl World {
         if self.over.is_some() {
             return events;
         }
+        let before_day = self.day();
+        let before_pos = self.player().pos;
         self.loudest = 0;
         self.resting = false;
         self.toiling = false;
@@ -213,8 +215,16 @@ impl World {
                 self.player_mut().recover(spent.div_ceil(100), resting);
             }
             self.pass_time(spent, &mut events);
+            self.finish_work(before_day);
             self.interrupt_task(&mut events);
             self.interrupt_travel(&mut events);
+        }
+        if before_pos != self.player().pos {
+            self.settlement.seated = false;
+        }
+        if self.at_camp() && (self.day() != before_day || self.camp.level != Some(before_pos.level))
+        {
+            self.announce_works(&mut events);
         }
         let lessons = self.learn_from(&events);
         events.extend(lessons);
@@ -332,6 +342,13 @@ impl World {
         let (dx, dy) = dir.delta();
         let from = self.player().pos;
         let target = from.offset(dx, dy);
+        if !self.camp_edge(from, target) {
+            events.push(Event::Blocked);
+            return cost::FREE;
+        }
+        if self.table_talk(target) {
+            return self.speak_at_table(target, events);
+        }
         if let Some(other) = self.actor_at(target) {
             // Walking up to one of a gang that is not at war is talk.
             if let Some(spent) = self.swap_with_hand(other, events) {
@@ -590,6 +607,17 @@ impl World {
         interaction: Interaction,
         events: &mut Vec<Event>,
     ) -> u32 {
+        if let InteractionTarget::Structure(s) = target {
+            let p = self.structure(s).pos;
+            let here = self.player().pos;
+            if self.covered(p) || (here.is_adjacent(p) && !self.camp_edge(here, p)) {
+                events.push(Event::Blocked);
+                return cost::FREE;
+            }
+            if interaction == Interaction::Talk && here.is_adjacent(p) && self.table_talk(p) {
+                return self.speak_at_table(p, events);
+            }
+        }
         match (target, interaction) {
             (InteractionTarget::Structure(s), Interaction::Talk) => {
                 let st = self.structure(s);
@@ -616,7 +644,9 @@ impl World {
                 }
             }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
-                if !self.read_testament(s, events) {
+                if let Some(note) = self.camp_fitting(self.structure(s).pos) {
+                    events.push(Event::Message(note));
+                } else if !self.read_testament(s, events) {
                     let kind = self.structure(s).kind;
                     let mut text = match self.tomb_note(s) {
                         Some(note) => note,
@@ -841,7 +871,12 @@ impl World {
         if let Some(st) = self.structures.iter().find(|s| s.container == Some(id)) {
             let open = st.state == OpenState::Open
                 || (st.kind.is_surface() && st.kind != StructureKind::Niche);
-            return open && !st.hidden && !st.gone && self.player().pos.is_adjacent(st.pos);
+            return open
+                && !st.hidden
+                && !st.gone
+                && self.player().pos.is_adjacent(st.pos)
+                && self.camp_edge(self.player().pos, st.pos)
+                && !self.covered(st.pos);
         }
         self.items
             .iter()
@@ -877,7 +912,11 @@ impl World {
     /// True if the player can lay hands on an item where it is now.
     pub fn item_in_reach(&self, id: ItemId) -> bool {
         match self.item(id).location {
-            ItemLocation::Ground(pos) => self.player().pos.is_adjacent(pos),
+            ItemLocation::Ground(pos) => {
+                self.player().pos.is_adjacent(pos)
+                    && self.camp_edge(self.player().pos, pos)
+                    && !self.covered(pos)
+            }
             ItemLocation::Equipped(_) => true,
             ItemLocation::Container(c) => self.storage_in_reach(c),
             ItemLocation::Gone => false,

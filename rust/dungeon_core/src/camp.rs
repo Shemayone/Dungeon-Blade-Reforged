@@ -424,6 +424,11 @@ pub struct RumourRow {
 #[serde(deny_unknown_fields)]
 pub struct CampData {
     pub map: Vec<String>,
+    pub works: crate::settlement::Schedule,
+    pub plans: std::collections::HashMap<crate::settlement::Site, crate::settlement::Plan>,
+    pub plots: Vec<crate::settlement::Plot>,
+    #[serde(skip)]
+    pub(crate) plot_index: Vec<Option<usize>>,
     pub trail_turns: u64,
     pub deal_turns: u64,
     pub stages: Vec<(Stage, u32)>,
@@ -489,38 +494,6 @@ fn building_of(ch: char) -> Option<Building> {
     })
 }
 
-/// Whether a tile of the camp's map is the keepers' tent or where they
-/// stand: grass until they come.
-pub(crate) fn keepers_tile(x: i32, y: i32) -> bool {
-    let rows = &data().camp.map;
-    let cell = |x: i32, y: i32| -> char {
-        if x < 0 || y < 0 {
-            return ' ';
-        }
-        rows.get(y as usize)
-            .and_then(|r| r.chars().nth(x as usize))
-            .unwrap_or(' ')
-    };
-    cell(x, y) == 'g'
-        || [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-            .iter()
-            .any(|(dx, dy)| cell(x + dx, y + dy) == 'G')
-}
-
-/// Where the keepers' tent and the keepers go on the camp's map: the
-/// tent's corner and their own place.
-pub(crate) fn keepers_places() -> Option<((i32, i32), (i32, i32))> {
-    let rows = &data().camp.map;
-    let find = |want: char| {
-        rows.iter().enumerate().find_map(|(y, r)| {
-            r.chars()
-                .position(|c| c == want)
-                .map(|x| (x as i32, y as i32))
-        })
-    };
-    Some((find('G')?, find('g')?))
-}
-
 fn prop_of(ch: char) -> Option<Prop> {
     Some(match ch {
         'n' => Prop::Anvil,
@@ -534,6 +507,15 @@ fn prop_of(ch: char) -> Option<Prop> {
         '*' => Prop::Campfire,
         _ => return None,
     })
+}
+
+/// The story reserves this plot at generation, but the tent and its
+/// furniture appear together only after the Sealkeepers arrive.
+pub(crate) fn keepers_tile(x: i32, y: i32) -> bool {
+    data()
+        .camp
+        .plot(x, y)
+        .is_some_and(|p| p.site == crate::settlement::Site::Keepers)
 }
 
 impl CampData {
@@ -557,27 +539,13 @@ impl CampData {
             if row.chars().count() != width {
                 return bad(format!("map row {} is not {width} wide", y + 1));
             }
-            for (x, ch) in row.chars().enumerate() {
-                let known = ".,#>@x+".contains(ch)
+            for ch in row.chars() {
+                let known = ".,#>@x+12345=?!~%".contains(ch)
                     || PEOPLE.contains(ch)
                     || BUILDINGS.contains(ch)
                     || PROPS.contains(ch);
                 if !known {
                     return bad(format!("map row {}: '{ch}' is not in the legend", y + 1));
-                }
-                if BUILDINGS.contains(ch) {
-                    let at = |dx: usize, dy: usize| {
-                        self.map
-                            .get(y + dy)
-                            .and_then(|r| r.chars().nth(x + dx))
-                            .unwrap_or(' ')
-                    };
-                    if at(1, 0) != '+' || at(0, 1) != '+' || at(1, 1) != '+' {
-                        return bad(format!(
-                            "map row {}: the building '{ch}' needs three + tiles",
-                            y + 1
-                        ));
-                    }
                 }
             }
         }
@@ -856,7 +824,10 @@ impl World {
         let Some(level) = self.camp.level else {
             return;
         };
-        if self.camp_stage() < Stage::Palisade {
+        if self.camp_stage() < Stage::Palisade
+            && self.settlement.palisade.is_none()
+            && self.settlement.inherited == 0
+        {
             return;
         }
         let rows = &data().camp.map;
@@ -914,7 +885,14 @@ impl World {
         self.levels.push(Level::new(w, h));
         self.alarm_x100.push(0);
         self.camp.level = Some(level);
+        self.populate_camp(level);
+        self.spawn_structure(StructureKind::Signpost, trailhead);
+        self.camp.trailhead = Some(trailhead);
+    }
 
+    fn populate_camp(&mut self, level: usize) {
+        let rows = &data().camp.map;
+        let (w, h) = (rows[0].len() as i32, rows.len() as i32);
         let cell = |x: i32, y: i32| -> char {
             if x < 0 || y < 0 {
                 return ' ';
@@ -939,7 +917,7 @@ impl World {
                     // The fence comes when the camp has earned it, the
                     // keepers' tent when they come.
                     None
-                } else if ch == '+' {
+                } else if "+12345=?!~%".contains(ch) {
                     Some(StructureKind::BuildingPart)
                 } else if ch == '>' {
                     Some(StructureKind::Signpost)
@@ -964,10 +942,138 @@ impl World {
                 }
             }
         }
-        self.spawn_structure(StructureKind::Signpost, trailhead);
-        self.camp.trailhead = Some(trailhead);
         // A camp the looters before this one built up keeps its fence.
         self.raise_palisade();
+    }
+
+    /// Upgrade one active world or one shelved field. Keep IDs outside
+    /// the camp unchanged, including any graves belonging to earlier lives.
+    pub(crate) fn expand_camp(&mut self) -> Result<(), String> {
+        let Some(level) = self.camp.level else {
+            return Ok(());
+        };
+        let old_gate = self.camp.gate;
+        let old_bed = self.camp_bed;
+        let rows = &data().camp.map;
+        let (w, h) = (rows[0].len() as i32, rows.len() as i32);
+        *self.levels.get_mut(level).ok_or("missing camp")? = Level::new(w, h);
+        let mut chest = None;
+        let mut extras = Vec::new();
+        for (i, s) in self.structures.iter_mut().enumerate() {
+            if s.pos.level != level {
+                continue;
+            }
+            match s.kind {
+                StructureKind::Chest => chest = Some((i, s.clone())),
+                StructureKind::CampFolk(_)
+                | StructureKind::Building(_)
+                | StructureKind::BuildingPart
+                | StructureKind::Prop(_)
+                | StructureKind::OldHand(_)
+                | StructureKind::Signpost => {}
+                _ => {
+                    if !s.gone {
+                        extras.push(i)
+                    }
+                    continue;
+                }
+            }
+            s.gone = true;
+            s.kind = StructureKind::BuildingPart;
+        }
+        let start = self.structures.len();
+        self.populate_camp(level);
+        if let Some((old, mut stash)) = chest {
+            let i = (start..self.structures.len())
+                .find(|&i| self.structures[i].kind == StructureKind::Chest)
+                .ok_or("missing tent chest")?;
+            stash.pos = self.structures[i].pos;
+            let tile = self.levels[level]
+                .cell_mut(stash.pos.x, stash.pos.y)
+                .ok_or("missing tent floor")?;
+            tile.structures.retain(|id| id.0 as usize != i);
+            tile.structures.push(StructureId(old as u32));
+            self.structures[old] = stash;
+            self.structures[i].gone = true;
+            self.structures[i].kind = StructureKind::BuildingPart;
+        }
+        self.settlement.inherited = self.camp_stage() as u8;
+        self.settlement.reported = self.work_status();
+        let bed = self.camp_bed.ok_or("missing bed")?;
+        let gate = self.camp.gate.ok_or("missing gate")?;
+        let remap = |p: GridPos| {
+            if Some(p) == old_gate {
+                return gate;
+            }
+            if Some(p) == old_bed {
+                return bed;
+            }
+            let base = old_bed.unwrap_or(p);
+            bed.offset(p.x - base.x, p.y - base.y)
+        };
+        let clear = |world: &World, at: GridPos, person: bool| {
+            (0..w.max(h))
+                .flat_map(|r| {
+                    (-r..=r).flat_map(move |dy| {
+                        (-r..=r)
+                            .filter(move |dx| dx.abs().max(dy.abs()) == r)
+                            .map(move |dx| at.offset(dx, dy))
+                    })
+                })
+                .find(|&p| {
+                    world.is_passable(p)
+                        && !world.reserved_entrance(p)
+                        && (!person || world.actor_at(p).is_none())
+                })
+                .unwrap_or(gate)
+        };
+        for i in extras {
+            let p = clear(self, remap(self.structures[i].pos), true);
+            self.structures[i].pos = p;
+            self.levels[level]
+                .cell_mut(p.x, p.y)
+                .unwrap()
+                .structures
+                .push(StructureId(i as u32));
+        }
+        self.seat_old_hands();
+        for i in 0..self.actors.len() {
+            let at = self.actors[i].pos;
+            if at.level != level {
+                continue;
+            }
+            let target = remap(at);
+            self.actors[i].pos = if i == 0 && (target == bed || target == gate) {
+                target
+            } else {
+                clear(self, target, true)
+            };
+        }
+        for i in 0..self.items.len() {
+            if let ItemLocation::Ground(p) = self.items[i].location {
+                if p.level == level {
+                    let at = if Some(p) == old_bed {
+                        bed
+                    } else {
+                        clear(self, remap(p), false)
+                    };
+                    self.reattach(ItemId(i as u32), ItemLocation::Ground(at), None);
+                }
+            }
+        }
+        for m in &mut self.marks {
+            if m.pos.level == level {
+                m.pos = remap(m.pos)
+            }
+        }
+        if self.at_camp() {
+            self.travel = None;
+            self.task = None;
+            self.pending = None
+        }
+        self.pitch_keepers_tent();
+        self.refresh_sight();
+        Ok(())
     }
 
     /// Puts a new looter in camp at dawn with their purse.
@@ -981,13 +1087,21 @@ impl World {
         self.refresh_sight();
     }
 
-    fn person_in_reach(&self, trader: Trader) -> bool {
+    pub fn person_in_reach(&self, trader: Trader) -> bool {
         let here = self.player().pos;
+        if (-1..=1).any(|dy| {
+            (-1..=1).any(|dx| {
+                let p = here.offset(dx, dy);
+                self.table_service(p) == Some(trader) && self.camp_edge(here, p)
+            })
+        }) {
+            return true;
+        }
         self.structures().any(|(_, s)| {
             // One who sits with the old diggers speaks at their table.
             let theirs = s.kind == StructureKind::CampFolk(trader)
                 || (trader == Trader::Diggers && matches!(s.kind, StructureKind::OldHand(_)));
-            theirs && s.pos.is_adjacent(here) && !s.gone
+            theirs && s.pos.is_adjacent(here) && self.camp_edge(here, s.pos) && !s.gone
         })
     }
 
@@ -1118,6 +1232,7 @@ impl World {
         let dawns = ((before + turns) / whole - before / whole) as u32;
         self.suffer(turns.min(u32::MAX as u64) as u32, dawns, events);
         self.provisions_turn(events);
+        self.finish_work((before / whole) as u32);
     }
 
     /// Turns until the next dawn.
@@ -3970,7 +4085,9 @@ mod tests {
     fn a_bad_camp_file_is_refused() {
         let d = &data().camp;
         let mut bad = d.clone();
-        bad.map[3] = bad.map[3].replace('a', ".");
+        for row in &mut bad.map {
+            *row = row.replace('a', ".");
+        }
         assert!(bad
             .check("camp.ron", &data().items)
             .unwrap_err()

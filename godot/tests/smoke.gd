@@ -89,6 +89,10 @@ func _ready() -> void:
 	# it is begun: the nearest field of a region of twelve.
 	if scenario not in ["region", "save", "continue", "story", "threads", "after"]:
 		game.use_lone_field()
+	if scenario == "settlement":
+		game.use_practice_field()
+		await _run_settlement()
+		return
 	if scenario == "region":
 		await _run_region()
 		return
@@ -1498,9 +1502,9 @@ func _run_region() -> void:
 	print("at the start: ", line)
 	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 300"):
 		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
-	# Up the middle path to the old diggers.
-	await _keys(KEY_RIGHT, 4)
-	await _keys(KEY_UP, 11)
+	# Cross the awning and approach the diggers from the aisle.
+	await _to_lane()
+	await _keys(KEY_UP, 18)
 	await _keys(KEY_LEFT, 3)
 	await _key(KEY_UP)
 	await _shot("330_diggers_sell_the_way")
@@ -1525,8 +1529,7 @@ func _run_region() -> void:
 	await _key(KEY_ESCAPE)
 	# Down to the gate. The signpost asks which field.
 	await _keys(KEY_RIGHT, 3)
-	await _keys(KEY_DOWN, 12)
-	await _key(KEY_RIGHT)
+	await _keys(KEY_DOWN, 24)
 	await _key(KEY_X)
 	await _shot("333_signpost_asks_which")
 	line = game.region_line("")
@@ -1602,6 +1605,64 @@ func _run_region() -> void:
 		return _fail("the first field is as it was: " + game.field_line() + " / " + before)
 	get_tree().quit(1 if failed else 0)
 
+func _run_settlement() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	if game.camp_checkpoint(38, 55, 0, 0, false) != "00000":
+		return _fail("first pitch")
+	await _key(KEY_UP)
+	await _shot("01_single_fly")
+	await _key(KEY_KP_3)
+	if not game.state_line().contains(",38,54 "):
+		return _fail("the canvas blocks the diagonal")
+	await _key(KEY_DOWN)
+	if not game.state_line().contains(",38,55 "):
+		return _fail("walk back through the same flap")
+	game.camp_checkpoint(61, 56, 0, 0, false)
+	await _key(KEY_UP)
+	await _shot("02_paired_tent")
+	game.camp_checkpoint(52, 22, 0, 0, false)
+	await _key(KEY_UP)
+	await _shot("03_crew_tent")
+	if game.camp_checkpoint(48, 41, 0, 1, false) != "10000":
+		return _fail("a floor after one dawn")
+	await _keys(KEY_MINUS, 4)
+	await _shot("04_boards")
+	if game.camp_checkpoint(48, 41, 0, 2, false) != "20000":
+		return _fail("no roof before funding")
+	await _shot("05_frame")
+	if game.camp_checkpoint(65, 36, 2000, 1, false) != "22000":
+		return _fail("smithy after the first funded dawn")
+	await _shot("06_smithy")
+	if game.camp_checkpoint(48, 41, 2000, 1, false) != "32000":
+		return _fail("shingles after the second funded dawn")
+	await _shot("07_shingles")
+	if game.camp_checkpoint(34, 45, 10000, 1, false) != "32211":
+		return _fail("infirmary first")
+	await _shot("08_infirmary")
+	if game.camp_checkpoint(62, 45, 10000, 1, false) != "32221":
+		return _fail("trading lane second")
+	await _shot("09_shop")
+	if game.camp_checkpoint(46, 11, 10000, 1, false) != "32222":
+		return _fail("the bunkhouses are last")
+	await _shot("10_bunkhouses")
+	await _keys(KEY_EQUAL, 4)
+	game.camp_checkpoint(48, 34, 10000, 0, true)
+	await _shot("11_supper")
+	game.camp_checkpoint(47, 36, 10000, 0, false)
+	await _key(KEY_LEFT)
+	if not game.silver_line().contains("dealing true"):
+		return _fail("the dice table reaches Bruna")
+	await _key(KEY_ESCAPE)
+	game.camp_checkpoint(41, 53, 10000, 0, false)
+	await _shot("12_home")
+	get_tree().quit(0)
+
+func _to_lane() -> void:
+	# Leave by the south flap. Only the middle square is an exit.
+	await _keys(KEY_DOWN, 2)
+	await _keys(KEY_RIGHT, 7)
+
 func _run_camp() -> void:
 	await _key(KEY_ENTER)
 	# The thief is first on the list, and wakes by their tent.
@@ -1609,11 +1670,13 @@ func _run_camp() -> void:
 	await _shot("80_camp_at_dawn")
 	if _silver("purse") != 300 or not game.silver_line().contains("camp true"):
 		return _fail("a thief wakes in camp with 30 silver")
-	# Up the middle path and along to the smithy.
-	await _keys(KEY_RIGHT, 4)
+	await _to_lane()
 	await _keys(KEY_UP, 11)
 	await _shot("81_camp_middle")
-	await _keys(KEY_RIGHT, 13)
+	await _keys(KEY_RIGHT, 10)
+	await _keys(KEY_UP, 4)
+	await _keys(KEY_RIGHT, 7)
+	await _keys(KEY_UP, 4)
 	# Walking into the smith is talking to him.
 	await _key(KEY_UP)
 	await _shot("82_smith_list")
@@ -1632,9 +1695,11 @@ func _run_camp() -> void:
 	await _shot("85_pickaxe_in_the_pack")
 	await _key(KEY_I)
 	# Back down to the gate and out by the signpost.
-	await _keys(KEY_LEFT, 13)
-	await _keys(KEY_DOWN, 12)
-	await _key(KEY_RIGHT)
+	await _keys(KEY_DOWN, 4)
+	await _keys(KEY_LEFT, 7)
+	await _keys(KEY_DOWN, 4)
+	await _keys(KEY_LEFT, 10)
+	await _keys(KEY_DOWN, 17)
 	await _key(KEY_X)
 	await _shot("86_the_field")
 	if not game.silver_line().contains("camp false"):
@@ -1652,10 +1717,9 @@ func _run_camp() -> void:
 	await _shot("88_home")
 	if not game.silver_line().contains("visit 2 camp true"):
 		return _fail("the trail leads home, a second visit")
-	# The fence's wagon is across the camp from the gate.
-	await _keys(KEY_UP, 7)
-	await _keys(KEY_RIGHT, 12)
-	await _keys(KEY_DOWN, 2)
+	# The wagon is east of the gate.
+	await _keys(KEY_UP, 6)
+	await _keys(KEY_RIGHT, 6)
 	await _shot("89_fence_list")
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the fence's list is open")
@@ -1668,13 +1732,12 @@ func _run_camp() -> void:
 	await _shot("91_sword_sold")
 	if _silver("purse") < after_smith + 300:
 		return _fail("the fence paid for the sword")
-	# Across the camp to the alehouse, by the paths.
+	# Up the centre of the red awning to the bar.
 	await _key(KEY_ESCAPE)
-	await _key(KEY_UP)
-	await _keys(KEY_LEFT, 19)
-	await _keys(KEY_UP, 4)
 	await _keys(KEY_LEFT, 5)
-	await _keys(KEY_UP, 2)
+	await _keys(KEY_UP, 18)
+	await _shot("91a_common_room")
+	await _keys(KEY_UP, 3)
 	await _shot("92_alehouse_list")
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the keeper's list is open")
@@ -1820,10 +1883,8 @@ func _run_field() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	# Out by the gate and the signpost.
-	await _keys(KEY_RIGHT, 4)
-	await _keys(KEY_UP, 11)
-	await _keys(KEY_DOWN, 12)
-	await _key(KEY_RIGHT)
+	await _to_lane()
+	await _keys(KEY_DOWN, 6)
 	await _key(KEY_X)
 	await _shot("100_trailhead")
 	if not game.silver_line().contains("camp false"):
