@@ -11,6 +11,7 @@ use dungeon_core::{Distance, Heard, Sound};
 use godot::classes::{AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, Json, Node};
 use godot::prelude::*;
 
+use crate::midi::{Cue, Music};
 use crate::paint::TILE;
 
 const MANIFEST: &str = include_str!("../../../godot/audio/sounds.json");
@@ -18,7 +19,6 @@ const SPOTS: usize = 12;
 const FLATS: usize = 6;
 const CROSSFADE: f32 = 2.0;
 const SILENT_DB: f32 = -60.0;
-const VICTORY: &str = "mus_bronze";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Place {
@@ -52,22 +52,21 @@ impl Score {
         true
     }
 
-    fn theme(&self) -> Option<&'static str> {
+    fn theme(&self) -> Option<Cue> {
         match self.place? {
-            Place::Menu => Some("mus_crown"),
-            Place::Camp => Some("mus_riders"),
-            Place::Field => Some("mus_surface"),
-            Place::Crypt if self.ashes => Some("mus_ashes"),
-            Place::Crypt => Some("mus_crypt"),
+            Place::Menu => Some(Cue::Title),
+            Place::Camp => Some(Cue::Riders),
+            Place::Field => Some(Cue::Surface),
+            Place::Crypt if self.ashes => Some(Cue::Ashes),
+            Place::Crypt => Some(Cue::Crypt),
             Place::Maze | Place::Deep | Place::Dead => None,
         }
     }
 }
 
-/// Independent pairs let a day/night change replace the wind without
-/// restarting the music, and a victory replace the music without muting the room.
+/// Only ambient beds crossfade. The Music bus has one MIDI player.
 #[derive(Default)]
-struct Layer {
+struct Ambience {
     players: Vec<Gd<AudioStreamPlayer>>,
     levels: [f32; 2],
     volumes: [f32; 2],
@@ -75,7 +74,7 @@ struct Layer {
     id: Option<&'static str>,
 }
 
-impl Layer {
+impl Ambience {
     fn new() -> Self {
         Self {
             players: (0..2).map(|_| AudioStreamPlayer::new_alloc()).collect(),
@@ -98,12 +97,7 @@ impl Layer {
     }
 
     fn tick(&mut self, delta: f32) {
-        let step = delta
-            / if self.id == Some(VICTORY) {
-                0.35
-            } else {
-                CROSSFADE
-            };
+        let step = delta / CROSSFADE;
         for (i, player) in self.players.iter_mut().enumerate() {
             let level = &mut self.levels[i];
             if i == self.now && self.id.is_some() {
@@ -135,8 +129,8 @@ pub struct Audio {
     entries: HashMap<String, Entry>,
     spots: Vec<Gd<AudioStreamPlayer2D>>,
     flats: Vec<Gd<AudioStreamPlayer>>,
-    ambience: Layer,
-    music: Layer,
+    ambience: Ambience,
+    music: Option<Music>,
     score: Score,
     torch: Option<Gd<AudioStreamPlayer2D>>,
     next_spot: usize,
@@ -167,6 +161,10 @@ impl Audio {
                     .map(|s| s.to_string())
                     .unwrap_or_default()
             };
+            // A stale manifest must never send a recorded song to an effects player.
+            if text("bus") == "Music" {
+                continue;
+            }
             let files: Vec<String> = entry
                 .get("files")
                 .and_then(|f| f.try_to::<VarArray>().ok())
@@ -202,8 +200,8 @@ impl Audio {
             entries,
             spots: (0..SPOTS).map(|_| spot()).collect(),
             flats: (0..FLATS).map(|_| AudioStreamPlayer::new_alloc()).collect(),
-            ambience: Layer::new(),
-            music: Layer::new(),
+            ambience: Ambience::new(),
+            music: Some(Music::new()),
             torch: Some(spot()),
             dice: 0x9e37_79b9,
             ..Default::default()
@@ -214,8 +212,9 @@ impl Audio {
         let mut out: Vec<Gd<Node>> = Vec::new();
         out.extend(self.spots.iter().map(|p| p.clone().upcast()));
         out.extend(self.flats.iter().map(|p| p.clone().upcast()));
-        for layer in [&self.ambience, &self.music] {
-            out.extend(layer.players.iter().map(|p| p.clone().upcast()));
+        out.extend(self.ambience.players.iter().map(|p| p.clone().upcast()));
+        if let Some(music) = &self.music {
+            out.push(music.player.clone().upcast());
         }
         out.extend(self.torch.iter().map(|p| p.clone().upcast()));
         out
@@ -332,25 +331,16 @@ impl Audio {
             }
         }
         if self.score.enter(place) {
-            self.set_music(self.score.theme());
-        }
-    }
-
-    fn set_music(&mut self, cue: Option<&'static str>) {
-        if self.music.id == cue {
-            return;
-        }
-        if let Some(id) = cue {
-            if let Some((stream, bus, volume, _)) = self.take(id) {
-                self.music.start(id, stream, &bus, volume);
+            if let Some(music) = &mut self.music {
+                music.select(self.score.theme());
             }
-        } else {
-            self.music.id = None;
         }
     }
 
     pub fn victory(&mut self) {
-        self.set_music(Some(VICTORY));
+        if let Some(music) = &mut self.music {
+            music.select(Some(Cue::Bronze));
+        }
     }
 
     /// The hiss of a held flame, at the looter's feet.
@@ -377,10 +367,9 @@ impl Audio {
     }
 
     pub fn tick(&mut self, delta: f32) {
-        if self.music.id == Some(VICTORY) && !self.music.players[self.music.now].is_playing() {
-            self.set_music(self.score.theme());
+        if let Some(music) = &mut self.music {
+            music.tick(self.score.theme());
         }
-        self.music.tick(delta);
         self.ambience.tick(delta);
     }
 }
@@ -447,23 +436,23 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{Place, Score};
+    use super::{Cue, Place, Score};
 
     #[test]
     fn music_follows_the_looter() {
         let mut score = Score::default();
         for (place, cue) in [
-            (Place::Menu, Some("mus_crown")),
-            (Place::Camp, Some("mus_riders")),
-            (Place::Field, Some("mus_surface")),
-            (Place::Crypt, Some("mus_crypt")),
-            (Place::Field, Some("mus_surface")),
-            (Place::Crypt, Some("mus_ashes")),
+            (Place::Menu, Some(Cue::Title)),
+            (Place::Camp, Some(Cue::Riders)),
+            (Place::Field, Some(Cue::Surface)),
+            (Place::Crypt, Some(Cue::Crypt)),
+            (Place::Field, Some(Cue::Surface)),
+            (Place::Crypt, Some(Cue::Ashes)),
             (Place::Maze, None),
             (Place::Deep, None),
-            (Place::Crypt, Some("mus_crypt")),
+            (Place::Crypt, Some(Cue::Crypt)),
             (Place::Dead, None),
-            (Place::Menu, Some("mus_crown")),
+            (Place::Menu, Some(Cue::Title)),
         ] {
             assert!(score.enter(place));
             assert_eq!(score.theme(), cue);

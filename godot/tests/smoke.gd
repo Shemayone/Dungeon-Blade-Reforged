@@ -4,6 +4,8 @@ extends Node
 ## Run from the repository root, after `cargo build`:
 ##   godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- <output dir> --seed=7
 ## (under `xvfb-run -a` on a machine without a display).
+## Use --scenario=music with an empty --save=<folder> for a headless
+## check of the MIDI player through creation, camp and return to menu.
 ## Add `--scenario=opening` to play the prologue, build a looter with
 ## the mouse and check both confirmations and the route back to a save.
 ## Add `--scenario=death` for the second script: a mage walks into the
@@ -59,6 +61,9 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario == "music":
+		await _run_music()
+		return
 	if scenario == "opening":
 		await _run_opening()
 		return
@@ -392,6 +397,45 @@ func _click(x: float, y: float) -> void:
 		Input.parse_input_event(event)
 		await get_tree().process_frame
 	await get_tree().process_frame
+
+func _midi_playback(song: String) -> AudioStreamPlayback:
+	var players := game.get_children().filter(func(node):
+		return node is AudioStreamPlayer and node.bus == &"Music")
+	if players.size() != 1:
+		return null
+	var player: AudioStreamPlayer = players[0]
+	if not player.playing or player.max_polyphony != 1 or not player.stream is AudioStreamGenerator:
+		return null
+	if player.stream.resource_name != song:
+		return null
+	return player.get_stream_playback()
+
+func _run_music() -> void:
+	game.use_practice_field()
+	var title := _midi_playback("mus_title.mid")
+	if title == null:
+		return _fail("expected one title MIDI player")
+	game.skip_intro()
+	await _key(KEY_ENTER)
+	if _midi_playback("mus_title.mid") != title:
+		return _fail("character creation restarted the title theme")
+	await _key(KEY_ENTER)
+	if _midi_playback("mus_riders.mid") == null or title.is_playing():
+		return _fail("camp did not replace the title theme")
+	var camp := _midi_playback("mus_riders.mid")
+	await _key(KEY_ESCAPE)
+	# Check immediately, while the former two-second crossfade would still run.
+	if _midi_playback("mus_title.mid") == null or camp.is_playing():
+		return _fail("camp and menu music overlap")
+	# Release the playback references before the audio thread shuts down.
+	title = null
+	camp = null
+	game.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	OS.delay_msec(300)
+	print("MIDI check passed through creation, camp and return to menu")
+	get_tree().quit(0)
 
 func _run_opening() -> void:
 	game.use_practice_field()
