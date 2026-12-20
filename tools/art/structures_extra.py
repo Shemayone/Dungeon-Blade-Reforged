@@ -15,6 +15,9 @@ structures/reliquary.png   (plain, highlighted) pairs: shut, open
 structures/scales.png      (plain, highlighted) pairs: hanging uneven, level
 structures/keepers_seal.png (plain, highlighted) pairs: half set in the mouth, set
                            hard with its closed eye facing out
+structures/deep_seal.png   (plain, highlighted) pairs: a black slab over the stair
+                           down, cut with a coiled wyrm and a red ring; the same
+                           slab split and pushed back off the stair
 """
 
 from __future__ import annotations
@@ -458,6 +461,47 @@ def _keepers_seal(set_: bool) -> str:
     return _text(_outline(g))
 
 
+def _deep_seal(broken: bool) -> str:
+    """The slab over the stair to the deep: black stone, a coiled wyrm cut
+    in it and a ring of old red. Broken, it lies in two halves off the dark
+    of the stair."""
+    g = _grid()
+    # The stair under it: dark steps going down.
+    for i, y in enumerate(range(6, 27, 4)):
+        _box(g, 6 + i, y, 25 - i, y + 3, "0" if i % 2 else "5")
+    if broken:
+        # Two halves shoved apart, each tipped on the steps' edge.
+        _box(g, 1, 4, 11, 27, "1")
+        _box(g, 20, 5, 30, 28, "1")
+        for y in range(6, 26):
+            g[y][11] = "k"
+            g[y + 1][20] = "k"
+        for y in (9, 15, 21):
+            g[y][4] = "r"
+            g[y][26] = "r"
+        return _text(_outline(g))
+    _box(g, 3, 4, 28, 27, "1")
+    _box(g, 4, 5, 27, 26, "0", edge="5")
+    # A ring of old red round the cut.
+    for t in range(0, 360, 6):
+        import math
+
+        x = int(round(16 + 10 * math.cos(math.radians(t))))
+        y = int(round(15.5 + 9 * math.sin(math.radians(t))))
+        g[y][x] = "r"
+    # The wyrm, coiled: a body in a spiral with a head at its heart.
+    for t in range(0, 600, 12):
+        import math
+
+        rad = 7.5 - t / 100
+        x = int(round(16 + rad * math.cos(math.radians(t))))
+        y = int(round(15.5 + rad * 0.9 * math.sin(math.radians(t))))
+        g[y][x] = "6"
+    g[15][16] = "p"
+    g[15][17] = "p"
+    return _text(_outline(g))
+
+
 def _outline_rows(text: str) -> list[list[str]]:
     rows = [list(r) for r in text.strip("\n").split("\n")]
     return _outline(rows)
@@ -499,5 +543,8 @@ def build() -> dict[str, Image.Image]:
         "structures/mosaic.png": strip(states([_tile(_mosaic(False)), _tile(_mosaic(True))])),
         "structures/keepers_seal.png": strip(
             states([_tile(_keepers_seal(False)), _tile(_keepers_seal(True))])
+        ),
+        "structures/deep_seal.png": strip(
+            states([_tile(_deep_seal(False)), _tile(_deep_seal(True))])
         ),
     }

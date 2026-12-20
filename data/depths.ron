@@ -1,0 +1,45 @@
+// The deep: the fourth level, under the farthest districts of the deep
+// field's maze. Its stair is sealed until "the way down" opens (act 3).
+//
+// It is cut on the maze's own grid, so the stair down and the stair up
+// stand on the same tile, in a block `size` tiles across that runs away
+// from the stair: a cave at the foot of the stair, three districts one
+// after another, and the last tomb (data/tombs/last_tomb.ron) at the far
+// end in the final socket.
+(
+    size: (120, 80),
+    // Every district of the deep is of the fifth tier.
+    tier: 5,
+    // Each district's rooms: how many, and how large across and down.
+    room_size: ((5, 9), (5, 8)),
+    districts: [
+        // Where the roots of the barrows above come through the roof.
+        (
+            key: "root_galleries",
+            rooms: (5, 6),
+            roster: [(BoneWalker, 3, 5), (MaskedDead, 1, 2), (Wight, 1, 1)],
+            coffins: (1, 2),
+            pools: false,
+        ),
+        // A cistern the builders cut and the dark filled.
+        (
+            key: "black_cistern",
+            rooms: (4, 5),
+            roster: [(BogDead, 2, 3), (Wraith, 1, 2), (MourningShade, 1, 1)],
+            coffins: (1, 2),
+            pools: true,
+        ),
+        // The guard that was buried standing, to keep the hall.
+        (
+            key: "standing_guard",
+            rooms: (4, 6),
+            roster: [(BoneWalker, 2, 4), (StoneWarden, 1, 2), (BoneHeap, 1, 1), (BarrowLord, 0, 1)],
+            coffins: (2, 3),
+            pools: false,
+        ),
+    ],
+    // The burials of the deep, by chance.
+    coffin_ranks: [Noble, Noble, Royal],
+    // The guard of the deep wears mail, as the marshal's does.
+    mailed: [BoneWalker],
+)

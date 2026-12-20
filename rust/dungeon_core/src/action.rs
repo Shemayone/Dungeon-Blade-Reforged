@@ -230,6 +230,7 @@ impl World {
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
         self.story_settle(&mut events);
+        self.depths_settle(&mut events);
         events
     }
 
@@ -620,6 +621,11 @@ impl World {
                                 if kind == StructureKind::CampFolk(crate::camp::Trader::Patron) =>
                             {
                                 face
+                            }
+                            _ if kind == StructureKind::DeepSeal
+                                && self.structure(s).state == crate::entity::OpenState::Open =>
+                            {
+                                crate::depths::words().seal_open_examine.clone()
                             }
                             _ => kind.description().to_string(),
                         },

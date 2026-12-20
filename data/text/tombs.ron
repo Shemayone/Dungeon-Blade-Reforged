@@ -148,4 +148,9 @@
             ),
         },
     ),
+    "last_tomb": (
+        name: "the hall of [wyrm]",
+        enter: "The passage opens and the dark goes up and up. Pillars as thick as old oaks hold a roof you cannot see, and between them, coiled on a floor worn smooth by its own weight, lies something you have heard about all your life and never believed in. Its ribs rise. Its ribs fall. Somewhere far above, a little grey light leaks down a shaft of fallen earth.",
+        lines: {},
+    ),
 }

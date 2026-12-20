@@ -568,6 +568,18 @@ Milestone 13, fourth part: the hands in the story and the spread.
 
 ![Two districts of a maze field wake](docs/m13-spread.png)
 
+Milestone 13, fifth part, first piece: the deep.
+
+- The deep field (the farthest of the region) now has a fourth level under its maze (`depths.rs`, numbers in `data/depths.ron`, words in `data/text/depths.ron`). Its stair goes down from a room of the maze's farthest, deepest district.
+- A slab cut with the Wyrm's seal lies over that stair. Nothing moves it; it splits on its own once the way down opens in the story.
+- The deep is as wide as the maze: a cave at the foot of the stair, then three tier 5 districts one after another (the Root Galleries, the Black Cistern, the Standing Guard), with kings' and nobles' coffins and the oldest dead in mail.
+- At the far end is the last tomb, hand-made in `data/tombs/last_tomb.ron`: the Wyrm's hall in the great socket kept for it, with the Wyrm in it and an old shaft going up. Its fight is the next piece.
+- The top line names the district of the deep the looter is in. The encyclopedia has a page on the deep.
+- Saves are version 37.
+
+![The sealed stair](docs/m13-sealed-stair.png)
+![The foot of the stair](docs/m13-deep.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

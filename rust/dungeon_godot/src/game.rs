@@ -90,6 +90,8 @@ pub struct Game {
     retiring: bool,
     /// The ring of the region the next field is made in.
     ring: String,
+    /// The kind of field a lone game is made as.
+    profile: String,
     /// The main menu is up.
     in_menu: bool,
     /// Where the game is saved.
@@ -195,6 +197,7 @@ impl INode2D for Game {
             heir: false,
             retiring: false,
             ring: "near".to_string(),
+            profile: "maze_field".to_string(),
             map: None,
             region_map: None,
             chalking: None,
@@ -1100,6 +1103,39 @@ impl Game {
     fn use_far_field(&mut self) {
         self.ring = "far".to_string();
         self.lone = true;
+    }
+
+    /// The next game is the deep field alone, with the deep under it. For
+    /// the test scripts.
+    #[func]
+    fn use_deep_field(&mut self) {
+        self.ring = "far".to_string();
+        self.profile = "deep_field".to_string();
+        self.lone = true;
+    }
+
+    /// How the deep stands (13e), after "open", "stair", "down" or "hall"
+    /// if one is given: for the test scripts.
+    #[func]
+    fn depths_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_depths(&what) else {
+                return GString::from(format!("could not {what}").as_str());
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.depths_line().as_str())
     }
 
     /// The next game is one maze field with no region round it, as the
@@ -3323,6 +3359,7 @@ impl Game {
         let (seed, who, sheet) = (self.seed, name.to_string(), character.clone());
         let params = dungeon_core::FieldParams {
             ring: self.ring.clone(),
+            profile: self.profile.clone(),
             ..dungeon_core::FieldParams::default()
         };
         let handle = std::thread::spawn(move || {
@@ -3636,7 +3673,16 @@ impl Game {
                     }
                     format!("{name}, depth {}", district.tier)
                 }
-                None => format!("Underground, depth {}", p.level),
+                None => match self.world.deep_place(p) {
+                    Some(place) => {
+                        let mut name = place;
+                        if let Some(first) = name.get_mut(0..1) {
+                            first.make_ascii_uppercase();
+                        }
+                        format!("{name}, the deep")
+                    }
+                    None => format!("Underground, depth {}", p.level),
+                },
             }
         };
         let turn = self.world.turn();

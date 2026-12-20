@@ -420,6 +420,8 @@ impl Art {
                     StructureKind::KeepersSeal => {
                         staged("structures/keepers_seal", (st.work_total == 0) as u32)
                     }
+                    // Split and shoved off the stair once the way down opens.
+                    StructureKind::DeepSeal => staged("structures/deep_seal", opened as u32),
                     StructureKind::Capstone => {
                         staged("obstacles/capstone", if opened { 2 } else { begun as u32 })
                     }

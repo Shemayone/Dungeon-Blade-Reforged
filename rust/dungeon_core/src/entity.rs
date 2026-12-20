@@ -107,6 +107,9 @@ pub enum StructureKind {
     Scales,
     /// A Sealkeepers' stone set in a mound's mouth, or being set.
     KeepersSeal,
+    /// The black slab over the stair down to the deep, until the way down
+    /// opens and it splits.
+    DeepSeal,
 }
 
 /// Small things that dress a chamber.
@@ -186,6 +189,7 @@ impl StructureKind {
             Self::Reliquary => "reliquary",
             Self::Scales => "scales",
             Self::KeepersSeal => "keepers' seal",
+            Self::DeepSeal => "sealed stair",
         }
     }
 
@@ -244,6 +248,7 @@ impl StructureKind {
             Self::Reliquary => "A box of black wood bound in bronze, with no lock that you can see.",
             Self::Scales => "A bronze beam on a post of stone, with a pan hanging from one end.",
             Self::KeepersSeal => &crate::keepers::words().seal_examine,
+            Self::DeepSeal => &crate::depths::words().seal_examine,
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }
@@ -384,6 +389,7 @@ impl Structure {
             | StructureKind::VaultSeal
             | StructureKind::VaultGate
             | StructureKind::KeepersSeal
+            | StructureKind::DeepSeal
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             StructureKind::MarkerStones => true,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
@@ -407,6 +413,7 @@ impl Structure {
                 StructureKind::Portcullis
                     | StructureKind::VaultGate
                     | StructureKind::Shaft
+                    | StructureKind::DeepSeal
                     | StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
                     | StructureKind::Prop(_)

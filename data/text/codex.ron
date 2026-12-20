@@ -54,6 +54,7 @@
                         "[[weapons|Weapons]], [[armour|Armour and clothing]], [[tools|Tools and supplies]] and [[brewing|Brewing]].",
                         "[[grave_goods|Grave goods]] and [[metals_and_condition|Metals and condition]]: what a find is worth.",
                         "[[lore_threads|Threads of lore]]: what the pieces of the story in the journal add up to.",
+                        "[[the_deep|The deep]]: what lies under the farthest field.",
                     ],
                 ),
                 (
@@ -347,6 +348,34 @@
                 ),
             ],
             see_also: ["testament", "letter"],
+        ),
+        (
+            id: "the_deep",
+            kind: Page,
+            title: "The deep",
+            group: "Pages",
+            lead: [
+                "Under the maze of the farthest field, below its deepest district, a stair goes down a fourth time. A slab of black stone is set over it, cut with the Wyrm's seal, and no pick or lever moves it. It splits on its own on the night the way down is opened in the story.",
+                "The deep is one level, as wide as the maze above it, and everything in it is of the fifth tier: the oldest dead, in mail, and coffins of nobles and kings.",
+            ],
+            sections: [
+                (
+                    heading: "Its three districts",
+                    list: [
+                        "The Root Galleries, nearest the stair: the roots of the barrows far above come down through the roof here, and some have grown round bones.",
+                        "The Black Cistern: cut by the builders to hold water. Every pool is still and deeper than it looks.",
+                        "The Standing Guard: the last ranks before the hall, buried upright and facing the stair. Some have stepped out of their niches.",
+                    ],
+                ),
+                (
+                    heading: "The hall at the end",
+                    list: [
+                        "Past the guard is the hall of the Wyrm, and in it the Wyrm and the one it holds.",
+                        "There is no way out of the deep but the stair it was entered by.",
+                    ],
+                ),
+            ],
+            see_also: ["lore_threads", "hand_of_the_lich", "lich_dragon"],
         ),
         (
             id: "grave_goods",
