@@ -21,6 +21,7 @@ use crate::inventory_ui::{self, InventoryUi};
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
 use crate::paint::{self, TILE};
+use crate::region_ui::{Ground, RegionData, RegionUi, Spot};
 
 const LOG_LINES: usize = 9;
 
@@ -56,6 +57,8 @@ pub struct Game {
     pub(crate) camp: Option<Gd<CampUi>>,
     /// The map of the level, over everything while it is open.
     map: Option<Gd<MapUi>>,
+    /// The map of the barrow country at the camp's signpost.
+    region_map: Option<Gd<RegionUi>>,
     /// Words being chosen for a chalk mark.
     chalking: Option<String>,
     /// The list on the screen is what can be told to the hired hands.
@@ -76,6 +79,9 @@ pub struct Game {
     field_start: bool,
     /// The trail leads to the practice field.
     practice: bool,
+    /// The game is one field alone, of the scripts' choosing, with no
+    /// region round it.
+    lone: bool,
     /// The ring of the region the next field is made in.
     ring: String,
     /// The main menu is up.
@@ -130,7 +136,7 @@ const KEY_HELP: &str = "\
 MOVING
 Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
 5 or . : wait a turn.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
-< or > : take the stair you stand on.   M: the map. Click a place on it to walk there.
+< or > : take the stair you stand on.   M: the map (in camp, of the country). Click to walk there.
 
 FIGHTING
 Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
@@ -176,8 +182,10 @@ impl INode2D for Game {
             camp: None,
             field_start: false,
             practice: false,
+            lone: false,
             ring: "near".to_string(),
             map: None,
+            region_map: None,
             chalking: None,
             ordering: false,
             riting: false,
@@ -325,6 +333,14 @@ impl INode2D for Game {
         map.set_visible(false);
         hud.add_child(&map);
         self.map = Some(map);
+
+        let mut region = RegionUi::new_alloc();
+        region.set_theme(&theme);
+        region.bind_mut().game = Some(self.to_gd());
+        region.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        region.set_visible(false);
+        hud.add_child(&region);
+        self.region_map = Some(region);
 
         let mut menu = PopupMenu::new_alloc();
         menu.set_theme(&theme);
@@ -933,7 +949,9 @@ impl INode2D for Game {
             return;
         }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
-            if key.is_pressed() && (self.map_open() || self.chalking.is_some()) {
+            if key.is_pressed() && self.region_open() {
+                self.region_key(key.get_keycode(), key.is_echo());
+            } else if key.is_pressed() && (self.map_open() || self.chalking.is_some()) {
                 self.map_key(
                     key.get_keycode(),
                     key.get_unicode(),
@@ -1007,6 +1025,73 @@ impl Game {
     #[func]
     fn use_far_field(&mut self) {
         self.ring = "far".to_string();
+        self.lone = true;
+    }
+
+    /// The next game is one maze field with no region round it, as the
+    /// test scripts written before the region knew it.
+    #[func]
+    fn use_lone_field(&mut self) {
+        self.lone = true;
+    }
+
+    /// How the region stands: the field in hand, how many are known and
+    /// walked, the files of the fields left behind, and what the map
+    /// shows if it is open. With "learn" the way to the next field is
+    /// known first; with "map" the map is opened as at the signpost.
+    /// For the test scripts.
+    #[func]
+    fn region_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if what == "learn" {
+            self.world.learn_next_field();
+        }
+        if what == "map" {
+            self.open_region();
+        }
+        let Some(region) = self.world.region() else {
+            return GString::from("no region");
+        };
+        let here = region.current();
+        let files = dungeon_core::save::FieldShelf::new(self.save_dir()).sizes();
+        let shown = match &self.region_map {
+            Some(map) if map.is_visible() => format!("open {}", map.bind().line()),
+            _ => "shut".to_string(),
+        };
+        let line = format!(
+            "here {} {} ({}, {}) known {} walked {} files {} trail {} map {shown}",
+            region.here,
+            here.name,
+            here.kind(),
+            here.ring_name(),
+            region.slots.iter().filter(|s| s.known).count(),
+            region.slots.iter().filter(|s| s.visited).count(),
+            files.len(),
+            self.world.trail_turns(),
+        );
+        GString::from(line.as_str())
+    }
+
+    /// Enter on the map of the region, or a second click on a field.
+    #[func]
+    fn region_walk(&mut self) {
+        let Some((slot, here)) = self.region_map.as_ref().and_then(|m| m.bind().chosen()) else {
+            return;
+        };
+        if !self.world.at_camp() || !self.world.by_signpost() {
+            self.log("The ways start at the signpost on the south side of camp.");
+            self.refresh_ui();
+            return;
+        }
+        if !here {
+            if let Some(why) = self.world.cannot_leave(slot) {
+                self.log(&why);
+                self.refresh_ui();
+                return;
+            }
+        }
+        self.close_region();
+        self.act(Action::TakeWay(slot as u8));
     }
 
     /// How the hand of the lich in this field stands. For the test
@@ -2718,6 +2803,7 @@ impl Game {
             self.arrive(world, name, background);
             return;
         }
+        let lone = self.lone;
         let stage = std::sync::Arc::new(std::sync::Mutex::new("Setting out"));
         let told = stage.clone();
         let (seed, who, sheet) = (self.seed, name.to_string(), character.clone());
@@ -2726,11 +2812,16 @@ impl Game {
             ..dungeon_core::FieldParams::default()
         };
         let handle = std::thread::spawn(move || {
-            World::new_game_in(seed, &who, sheet, background, &params, &mut |now| {
+            let mut watch = |now: &'static str| {
                 if let Ok(mut stage) = told.lock() {
                     *stage = now;
                 }
-            })
+            };
+            if lone {
+                World::new_game_in(seed, &who, sheet, background, &params, &mut watch)
+            } else {
+                World::new_region_game(seed, &who, sheet, background, &mut watch)
+            }
         });
         self.making = Some(Making {
             handle,
@@ -2762,12 +2853,22 @@ impl Game {
             // The thread died of something. Made here it either works
             // or says what is wrong where it can be seen.
             godot_error!("the field could not be made on its own thread; making it again");
-            World::new_game(
-                self.seed,
-                &making.name,
-                making.character.clone(),
-                making.background,
-            )
+            if self.lone {
+                World::new_game(
+                    self.seed,
+                    &making.name,
+                    making.character.clone(),
+                    making.background,
+                )
+            } else {
+                World::new_region_game(
+                    self.seed,
+                    &making.name,
+                    making.character.clone(),
+                    making.background,
+                    &mut |_| {},
+                )
+            }
         });
         self.arrive(world, &making.name, making.background);
     }
@@ -2775,6 +2876,8 @@ impl Game {
     /// Puts a new looter into their world and hands over the keys.
     fn arrive(&mut self, world: World, name: &str, background: Option<Background>) {
         self.world = world;
+        // The fields of whoever was here before go with their save.
+        let _ = dungeon_core::save::forget(self.save_dir());
         self.clear_the_ground();
         let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
         if self.field_start {
@@ -3584,7 +3687,13 @@ impl Game {
             Key::R => self.act(Action::Rest),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
-            Key::M if !echo => self.open_map(),
+            Key::M if !echo => {
+                if self.world.at_camp() && self.world.region().is_some() {
+                    self.open_region();
+                } else {
+                    self.open_map();
+                }
+            }
             Key::O if !echo => self.open_orders(),
             Key::Z if !echo => self.open_rites(),
             Key::B if !echo => self.open_making(),
@@ -3640,6 +3749,21 @@ impl Game {
 
     /// Sends one player action to the world and plays back what happened.
     pub(crate) fn act(&mut self, action: Action) {
+        // From the camp's signpost a looter who knows of more than one
+        // field is shown the map and asked which.
+        if matches!(action, Action::Interact(_, Interaction::Travel))
+            && self.world.at_camp()
+            && self.world.field_rows().len() > 1
+        {
+            self.open_region();
+            return;
+        }
+        if let Action::TakeWay(n) = action {
+            if self.world.region().is_some_and(|r| r.here != n as usize) {
+                self.walk_to_field(n as usize);
+                return;
+            }
+        }
         if let Some(replay) = &mut self.replay {
             replay.actions.push(action);
         }
@@ -4238,6 +4362,166 @@ impl Game {
             }
             _ => {}
         }
+    }
+
+    fn region_open(&self) -> bool {
+        self.region_map.as_ref().is_some_and(|m| m.is_visible())
+    }
+
+    /// What the map of the region shows.
+    fn region_data(&self) -> RegionData {
+        let Some(region) = self.world.region() else {
+            return RegionData::default();
+        };
+        let rules = dungeon_core::region::rules();
+        let mut spots = Vec::new();
+        for (n, slot) in region.slots.iter().enumerate() {
+            let ring = slot.ring as usize;
+            let before = region.slots[..n]
+                .iter()
+                .filter(|s| s.ring == slot.ring)
+                .count();
+            let of = region.slots.iter().filter(|s| s.ring == slot.ring).count();
+            let here = n == region.here;
+            let turns = self.world.trail_turns_of(n);
+            spots.push(Spot {
+                slot: n,
+                name: slot.name.clone(),
+                ground: match slot.profile.as_str() {
+                    "cairn_scatter" => Ground::Cairns,
+                    "barrow_field" => Ground::Barrows,
+                    "deep_field" => Ground::Deep,
+                    _ => Ground::Maze,
+                },
+                ring,
+                nth: before,
+                of,
+                known: slot.known,
+                visited: slot.visited,
+                here,
+                walk: format!(
+                    "{}, in the {}. {turns} turns on the trail.",
+                    slot.kind(),
+                    slot.ring_name()
+                ),
+                note: if here {
+                    "The camp's trail leads there now, and what you left there is as you left it.".to_string()
+                } else if slot.visited {
+                    "You have dug there. The dead and the other gangs have had it to themselves since.".to_string()
+                } else {
+                    "Nobody you know has been there. The ground will be new to you.".to_string()
+                },
+            });
+        }
+        let held = if !self.world.at_camp() {
+            "The ways start at the camp.".to_string()
+        } else if !self.world.by_signpost() {
+            "Set out from the signpost on the south side of camp.".to_string()
+        } else {
+            String::new()
+        };
+        RegionData {
+            seed: region.seed,
+            rings: rules
+                .rings
+                .iter()
+                .enumerate()
+                .map(|(r, _)| {
+                    region
+                        .slots
+                        .iter()
+                        .find(|s| s.ring as usize == r)
+                        .map_or(String::new(), |s| s.ring_name().to_string())
+                })
+                .collect(),
+            spots,
+            held,
+        }
+    }
+
+    /// Unrolls the map of the barrow country.
+    fn open_region(&mut self) {
+        if self.world.region().is_none() {
+            return;
+        }
+        self.set_inventory_visible(false);
+        self.close_camp();
+        self.close_map();
+        let data = self.region_data();
+        if let Some(map) = &mut self.region_map {
+            map.bind_mut().show(data);
+            map.set_visible(true);
+        }
+        self.audio.play("ui_open");
+    }
+
+    fn close_region(&mut self) {
+        if let Some(map) = &mut self.region_map {
+            if map.is_visible() {
+                map.set_visible(false);
+                self.audio.play("ui_close");
+            }
+        }
+    }
+
+    fn region_key(&mut self, key: Key, echo: bool) {
+        let Some(mut map) = self.region_map.clone() else {
+            return;
+        };
+        match key {
+            Key::RIGHT | Key::DOWN | Key::KP_6 | Key::KP_2 | Key::TAB => map.bind_mut().cycle(1),
+            Key::LEFT | Key::UP | Key::KP_4 | Key::KP_8 => map.bind_mut().cycle(-1),
+            Key::ENTER | Key::KP_ENTER if !echo => self.region_walk(),
+            Key::M | Key::ESCAPE if !echo => self.close_region(),
+            _ => {}
+        }
+    }
+
+    /// Walks from the camp to another field of the region: the field
+    /// left goes into a file of its own, the next is read from its file
+    /// or made, and the looter is set down at its trailhead.
+    fn walk_to_field(&mut self, to: usize) {
+        let why = self.world.cannot_leave(to).or_else(|| {
+            (!self.world.by_signpost()).then(|| "The ways start at the signpost.".to_string())
+        });
+        if let Some(why) = why {
+            self.log(&why);
+            self.refresh_ui();
+            return;
+        }
+        // What is on disk is the camp as it stands, should the walk fail.
+        self.save_now();
+        let mut shelf = dungeon_core::save::FieldShelf::new(self.save_dir());
+        let moved = dungeon_core::region::move_field(&mut self.world, to, &mut shelf, &mut |_| {});
+        let events = match moved {
+            Ok(events) => events,
+            Err(why) => {
+                self.log(&format!("You turn back: {why}"));
+                self.refresh_ui();
+                return;
+            }
+        };
+        self.clear_the_ground();
+        self.target = None;
+        self.open_storage = None;
+        self.choices.clear();
+        self.choice_groups.clear();
+        self.messages.clear();
+        // A record of the session starts again from the new field.
+        self.replay = cfg!(debug_assertions).then(|| dungeon_core::save::Replay::new(&self.world));
+        for event in events {
+            if let Event::Message(text) = event {
+                self.log(&text);
+            }
+        }
+        self.save_now();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.audio.play("ui_close");
+        self.refresh_ui();
     }
 
     fn map_open(&self) -> bool {

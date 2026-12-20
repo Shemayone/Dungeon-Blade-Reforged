@@ -478,6 +478,13 @@ impl World {
                 let line = self.line_of(&t.map).to_string();
                 say(events, line);
                 self.keepers_plan(events);
+                // The keepers drew their neighbours' ground in the margin.
+                if let Some(name) = self.learn_next_field() {
+                    say(
+                        events,
+                        format!("In the margin is a road and a second burial ground at the end of it: {name}. You could find it from the camp now."),
+                    );
+                }
             }
             Fate::Secret => {
                 if !self.lord_secret(events) && !self.find_fragment(false, events) {

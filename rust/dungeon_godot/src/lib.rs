@@ -18,6 +18,7 @@ mod menu_ui;
 mod midi;
 mod paint;
 mod qa;
+mod region_ui;
 
 struct DungeonBlade;
 

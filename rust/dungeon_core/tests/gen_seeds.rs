@@ -100,3 +100,74 @@ fn the_same_seed_gives_the_same_field() {
     assert!(generate(77, &params) == generate(77, &params));
     assert!(generate(77, &params) != generate(78, &params));
 }
+
+/// The region has every kind of field in every ring it is allowed in:
+/// each must come out sound, the far ones too, where there are fewer
+/// themes than districts.
+#[test]
+fn every_kind_of_field_in_every_ring_is_sound() {
+    let release = !cfg!(debug_assertions);
+    let seeds: u64 = if release { 6 } else { 1 };
+    let mut slowest = Duration::ZERO;
+    for (profile, ring) in [
+        ("cairn_scatter", "near"),
+        ("barrow_field", "near"),
+        ("cairn_scatter", "middle"),
+        ("barrow_field", "middle"),
+        ("maze_field", "middle"),
+        ("barrow_field", "far"),
+        ("maze_field", "far"),
+        ("deep_field", "far"),
+    ] {
+        let params = FieldParams {
+            profile: profile.to_string(),
+            ring: ring.to_string(),
+        };
+        for seed in 1..=seeds {
+            let began = Instant::now();
+            let world = generate(seed, &params);
+            let took = began.elapsed();
+            slowest = slowest.max(took);
+            assert_eq!(
+                validate(&world, &params),
+                Vec::<String>::new(),
+                "{profile} in the {ring} ring, seed {seed}"
+            );
+            if release {
+                assert!(took < BUDGET, "{profile} {ring} seed {seed} took {took:?}");
+            }
+        }
+    }
+    println!("every kind of field: slowest {slowest:?}");
+}
+
+/// A field the looter has left is a file of its own. The biggest kind,
+/// a maze field, has to stay small and quick to put away and take out,
+/// for the walk between fields waits on it.
+#[test]
+fn a_field_put_away_is_small_and_quick_to_take_out_again() {
+    use dungeon_core::region::Shelf;
+    let dir = std::env::temp_dir().join(format!("dungeon-blade-shelf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let params = FieldParams {
+        profile: "maze_field".to_string(),
+        ring: "middle".to_string(),
+    };
+    let world = generate(3, &params);
+    let mut shelf = dungeon_core::save::FieldShelf::new(&dir);
+    let began = Instant::now();
+    shelf.put(8, &world).unwrap();
+    let put = began.elapsed();
+    let began = Instant::now();
+    let back = shelf.take(8).unwrap().expect("the field that was put away");
+    let took = began.elapsed();
+    let size = shelf.sizes()[0].1;
+    println!("maze field put away: {size} bytes, written in {put:?}, read in {took:?}");
+    assert!(back == world, "the field comes back as it went");
+    assert!(size < 1_000_000, "{size} bytes");
+    if !cfg!(debug_assertions) {
+        assert!(put < Duration::from_secs(1), "{put:?}");
+        assert!(took < Duration::from_secs(1), "{took:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

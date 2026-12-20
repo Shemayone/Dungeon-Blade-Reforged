@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 25;
+pub const VERSION: u32 = 26;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -60,6 +60,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_names,
     before_the_testaments,
     before_the_snares,
+    before_the_region,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -226,6 +227,15 @@ fn before_the_testaments(_: &[u8]) -> Result<Vec<u8>, String> {
 /// worlds are not brought forward.
 fn before_the_snares(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the last of the traps were built, and cannot be continued".to_string())
+}
+
+/// Version 25 had one field and no others to walk to. Its worlds are
+/// not brought forward.
+fn before_the_region(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err(
+        "it was made before there were other fields to walk to, and cannot be continued"
+            .to_string(),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -481,12 +491,64 @@ pub fn record_death(dir: &Path, world: &World) -> Result<(), SaveError> {
     write_atomic(&dir.join(BONES_FILE), &bytes)
 }
 
-/// Removes the saved world, keeping the bones.
+/// Removes the saved world and the fields kept beside it, keeping the
+/// bones.
 pub fn forget(dir: &Path) -> Result<(), SaveError> {
-    match fs::remove_file(dir.join(WORLD_FILE)) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.into()),
+    let mut files = vec![dir.join(WORLD_FILE)];
+    files.extend((0..crate::region::rules().fields()).map(|n| field_file(dir, n)));
+    for file in files {
+        match fs::remove_file(file) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+
+fn field_file(dir: &Path, slot: usize) -> PathBuf {
+    dir.join(format!("field_{slot:02}.sav"))
+}
+
+/// The fields the looter is not in, each in a file of its own beside
+/// the save. The field they stand in is `world.sav`.
+pub struct FieldShelf {
+    pub dir: PathBuf,
+}
+
+impl FieldShelf {
+    pub fn new(dir: &Path) -> FieldShelf {
+        FieldShelf {
+            dir: dir.to_path_buf(),
+        }
+    }
+
+    /// The size of each kept field's file, by slot.
+    pub fn sizes(&self) -> Vec<(usize, u64)> {
+        (0..crate::region::rules().fields())
+            .filter_map(|n| {
+                fs::metadata(field_file(&self.dir, n))
+                    .ok()
+                    .map(|m| (n, m.len()))
+            })
+            .collect()
+    }
+}
+
+impl crate::region::Shelf for FieldShelf {
+    fn put(&mut self, slot: usize, world: &World) -> Result<(), String> {
+        let bytes = encode(&Header::of(world), world).map_err(|e| e.to_string())?;
+        write_atomic(&field_file(&self.dir, slot), &bytes).map_err(|e| e.to_string())
+    }
+
+    fn take(&mut self, slot: usize) -> Result<Option<World>, String> {
+        match fs::read(field_file(&self.dir, slot)) {
+            Ok(bytes) => decode::<World>(&bytes)
+                .map(|(_, w)| Some(w))
+                .map_err(|e| e.to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(SaveError::from(e).to_string()),
+        }
     }
 }
 
@@ -537,6 +599,40 @@ mod tests {
             taken.push(action);
         }
         (world, taken)
+    }
+
+    #[test]
+    fn every_field_has_a_file_of_its_own_and_a_new_start_clears_them() {
+        use crate::region::{move_field, Shelf};
+        let dir = scratch("fields");
+        let mut world = World::new_region_game(
+            7,
+            "Ansa",
+            Background::Thief.character(),
+            Some(Background::Thief),
+            &mut |_| {},
+        );
+        world.learn_field(1);
+        if !world.at_camp() {
+            world.travel(&mut Vec::new());
+        }
+        let first = world.mounds().len();
+        let mut shelf = FieldShelf::new(&dir);
+        move_field(&mut world, 1, &mut shelf, &mut |_| {}).unwrap();
+        save(&dir, &world).unwrap();
+        assert_eq!(shelf.sizes().len(), 1, "the field that was left");
+        assert_eq!(shelf.sizes()[0].0, 0);
+        // The field left is whole on disk, and the one stood in loads.
+        let kept = shelf.take(0).unwrap().expect("the first field");
+        assert_eq!(kept.mounds().len(), first);
+        let loaded = load(&dir).unwrap();
+        assert_eq!(loaded, world);
+        assert_eq!(loaded.region().unwrap().here, 1);
+        assert!(shelf.take(5).unwrap().is_none(), "never walked to");
+        // A new looter's start leaves none of it behind.
+        forget(&dir).unwrap();
+        assert!(shelf.sizes().is_empty());
+        assert_eq!(peek(&dir), Err(SaveError::Missing));
     }
 
     #[test]

@@ -1,0 +1,21 @@
+// The region round the looters' camp: twelve fields in three rings, as
+// "Many fields" in the game design document has them. The first field of
+// the near ring is where every looter starts, and is always a cairn
+// scatter. A field is made the first time someone walks to it.
+(
+    rings: [
+        // trail: how many times the camp's own trail a walk there is.
+        // word: silver the old diggers ask for the way to a field of the
+        // ring.
+        (id: "near", trail: 1, word: 20,
+         fields: ["cairn_scatter", "cairn_scatter", "barrow_field", "barrow_field"]),
+        (id: "middle", trail: 4, word: 80,
+         fields: ["cairn_scatter", "barrow_field", "cairn_scatter", "barrow_field", "maze_field"]),
+        (id: "far", trail: 10, word: 250,
+         fields: ["barrow_field", "maze_field", "deep_field"]),
+    ],
+    // A field nobody is in goes on without them: one restock for every so
+    // many days away, and never more than a few at once.
+    restock_days: 2,
+    restock_most: 4,
+)

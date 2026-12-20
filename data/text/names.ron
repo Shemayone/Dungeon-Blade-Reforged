@@ -64,7 +64,8 @@
     // [wyrm_true_name].
     wyrm_name_parts: ["Vas", "karul", "Oth", "Meneth"],
 
-    // Barrow fields of the regional map, nearest first.
+    // Barrow fields of the regional map, nearest first: one for each of
+    // the twelve fields of data/region.ron.
     field_names: [
         "Thornbarrow",
         "the Weeping Heath",
@@ -76,6 +77,8 @@
         "Lantern Fen",
         "Kingsdown",
         "the Hungry Hills",
+        "Marrow Common",
+        "the Low Kings",
     ],
 
     // Names of the Heskish dead, for tombs, inscriptions, barrow lords and

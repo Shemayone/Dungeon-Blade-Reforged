@@ -24,6 +24,8 @@ struct Names {
     gang_names: Vec<String>,
     #[serde(default)]
     wyrm_name_parts: Vec<String>,
+    #[serde(default)]
+    field_names: Vec<String>,
 }
 
 /// A gang's first words, by its mood.
@@ -450,6 +452,8 @@ pub struct Text {
     pub lore: LoreText,
     /// The pieces of the Wyrm's true name, in order.
     pub wyrm_name_parts: Vec<String>,
+    /// The fields of the region, nearest first.
+    pub field_names: Vec<String>,
 }
 
 /// Puts the setting's names in place of `[keys]`. An unknown key stays
@@ -753,6 +757,7 @@ fn load() -> Result<Text, String> {
         hired,
         lore,
         wyrm_name_parts: names.wyrm_name_parts,
+        field_names: names.field_names,
     })
 }
 

@@ -262,6 +262,8 @@ pub enum Deal {
     Hire(crate::hire::Trade),
     /// Pay what is owed at the hiring post.
     Settle,
+    /// Pay the old diggers for the way to a field nobody here knows.
+    FieldWord,
 }
 
 impl Deal {
@@ -278,7 +280,7 @@ impl Deal {
             Self::Repair(_) => Trader::Smith,
             Self::Heal => Trader::Bonesetter,
             Self::Lodge(_) | Self::Meal | Self::Revel(..) | Self::Raise(_) => Trader::Keeper,
-            Self::Rumour(_) => Trader::Diggers,
+            Self::Rumour(_) | Self::FieldWord => Trader::Diggers,
             Self::Cleanse | Self::LiftCurse => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
         }
@@ -1059,7 +1061,7 @@ impl World {
             return 0;
         }
         let to_camp = !self.at_camp();
-        let turns = data().camp.trail_turns;
+        let turns = self.trail_turns();
         let trail = text().term("trail").to_string();
         self.task = None;
         for light in self.lit_carried() {
@@ -1715,6 +1717,20 @@ impl World {
                         },
                     });
                 }
+                if let Some((n, price)) = self.field_word() {
+                    let ring = self.region().map_or("", |r| r.slots[n].ring_name());
+                    out.push(Offer {
+                        label: "The way to another field".into(),
+                        price: Some(price),
+                        deal: Deal::FieldWord,
+                        live: price <= funds,
+                        note: if price > funds {
+                            afford(price)
+                        } else {
+                            format!("Where the next ground lies, in the {ring}.")
+                        },
+                    });
+                }
             }
             Trader::Witch => {
                 let price = d.cleansing * 10;
@@ -2157,6 +2173,12 @@ impl World {
                 }
             }
             Deal::Settle => self.settle_hire(events),
+            Deal::FieldWord => {
+                if !self.buy_field_word(events) {
+                    return 0;
+                }
+                events.push(Event::Paid);
+            }
         }
         turns
     }

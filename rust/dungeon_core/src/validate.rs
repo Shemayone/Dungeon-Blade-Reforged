@@ -318,7 +318,30 @@ pub fn districts_in_range(world: &World, profile: &FieldProfile) -> Vec<String> 
             .filter(|d| d.theme as usize == i)
             .count();
         if used > theme.max_per_field as usize {
-            wrong.push(format!("{used} districts of {}", theme.id));
+            // The deep rings have fewer themes than districts. A theme
+            // comes round again where every theme cut for a district's
+            // tier is already at its limit, and that is no fault.
+            let count = |n: usize| {
+                world
+                    .districts()
+                    .iter()
+                    .filter(|d| d.theme as usize == n)
+                    .count()
+            };
+            let forced = world
+                .districts()
+                .iter()
+                .filter(|d| d.theme as usize == i)
+                .any(|d| {
+                    c.themes.iter().enumerate().all(|(n, t)| {
+                        t.tiers.0 > d.tier
+                            || d.tier > t.tiers.1
+                            || count(n) >= t.max_per_field as usize
+                    })
+                });
+            if !forced {
+                wrong.push(format!("{used} districts of {}", theme.id));
+            }
         }
     }
     for (i, d) in world.districts().iter().enumerate() {

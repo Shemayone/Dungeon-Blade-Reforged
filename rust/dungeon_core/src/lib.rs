@@ -45,6 +45,7 @@ pub mod noise;
 pub mod path;
 pub mod picture;
 pub mod puzzle;
+pub mod region;
 pub mod restock;
 pub mod rite;
 pub mod rng;

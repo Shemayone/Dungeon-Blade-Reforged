@@ -304,6 +304,9 @@ pub struct World {
     pub(crate) lore: crate::testament::Lore,
     /// Rooms filling with water, and the levers that lift fallen slabs.
     pub(crate) snares: crate::snare::Snares,
+    /// The fields round the camp, and which one this is. None on a
+    /// field that stands alone, as the practice field does.
+    pub(crate) region: Option<crate::region::Region>,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -431,6 +434,7 @@ impl World {
             puzzles: Vec::new(),
             lore: Default::default(),
             snares: Default::default(),
+            region: None,
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
