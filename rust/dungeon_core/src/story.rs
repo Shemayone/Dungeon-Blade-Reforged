@@ -590,6 +590,7 @@ impl World {
 
     fn fire(&mut self, beat: &Beat, events: &mut Vec<Event>) {
         self.story.fired.push(beat.id.clone());
+        events.push(Event::Beat(beat.id.clone()));
         if let Some(act) = beat.opens {
             self.story.act = self.story.act.max(act);
             if act == 2 && self.story.act_two_day.is_none() {

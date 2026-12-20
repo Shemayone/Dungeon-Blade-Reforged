@@ -116,6 +116,11 @@ impl Art {
         Some(still.upcast())
     }
 
+    /// The picture of the world after an ending, by its key.
+    pub fn ending_picture(&self, key: &str) -> Option<Gd<Texture2D>> {
+        self.sheet(&format!("endings/{key}"))
+    }
+
     pub(crate) fn sheet(&self, path: &str) -> Option<Gd<Texture2D>> {
         if let Some(known) = self.sheets.borrow().get(path) {
             return known.clone();

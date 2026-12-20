@@ -648,6 +648,14 @@ Milestone 13, sixth part, first half: the world after the end (`after.rs`).
 ![Her patrol lets the looter pass](docs/m13-her-patrol.png)
 ![The lands beyond on the map of the country](docs/m13-lands-beyond.png)
 
+Milestone 13, sixth part, second half: pictures and music for the end.
+
+- Each ending has its own picture on the ending screen (`godot/art/endings`, drawn by `tools/art/endings.py`).
+- The map of the country changes with the ending: a rising sun and warmer moor after the quiet moor, the camp walled as a town, a red moon over two queens, and a red eye open over the deep field after the new serpent. Its title says which ending it is after.
+- Six short pieces join the music, each on the suite's horn call (`tools/music/stings.py`): one when the veiled buyer unveils herself, one when the way down opens and the rite's clock starts, and one for each ending. Each plays once, then the place's own music comes back.
+
+![The map after two queens](docs/m13-map-two-queens.png)
+
 ![A whole page on the bone-walker](docs/m13-creature-page.png)
 
 Petr's barrow chambers and the looter's own look.

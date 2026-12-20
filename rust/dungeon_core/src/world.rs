@@ -230,6 +230,9 @@ pub enum Event {
     Retiring,
     /// The story has reached its ending: show it (`World::ending_sheet`).
     Ending,
+    /// A beat of the story has fired, by its id in `data/story.ron`: for
+    /// the music that marks the great ones.
+    Beat(String),
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

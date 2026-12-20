@@ -1348,7 +1348,11 @@ impl Game {
             }
             self.refresh_ui();
         }
-        GString::from(self.world.after_line().as_str())
+        let music = self
+            .audio
+            .playing()
+            .map_or("none".to_string(), |c| format!("{c:?}"));
+        GString::from(format!("{} music {music}", self.world.after_line()).as_str())
     }
 
     /// The doom clock and the ending, for the test scripts: "" reports;
@@ -4495,9 +4499,24 @@ impl Game {
             stills.push(("blood sorceress", Color::WHITE));
         }
         stills.push(("lich dragon", if wyrm_lives { Color::WHITE } else { dim }));
+        // The ending's own picture, where there is one; else who is left.
+        let scene = dungeon_core::after::After::of(&sheet.id)
+            .and_then(|a| self.art.ending_picture(a.key()));
         if let Some(picture) = &mut self.ending_picture {
             for mut child in picture.get_children().iter_shared() {
                 child.queue_free();
+            }
+            if let Some(scene) = scene {
+                let mut frame = godot::classes::TextureRect::new_alloc();
+                frame.set_texture(&scene);
+                frame.set_custom_minimum_size(Vector2::new(480.0, 160.0));
+                frame.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
+                frame.set_stretch_mode(
+                    godot::classes::texture_rect::StretchMode::KEEP_ASPECT_CENTERED,
+                );
+                frame.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+                picture.add_child(&frame);
+                stills.clear();
             }
             for (name, tint) in stills {
                 let Some(still) = self.art.creature_still(name) else {
@@ -4837,7 +4856,21 @@ impl Game {
                     });
                 }
                 Event::Retiring => self.make_heir_of_living(),
-                Event::Ending => self.show_ending(),
+                Event::Ending => {
+                    self.show_ending();
+                    if let Some(cue) = self
+                        .world
+                        .after()
+                        .and_then(|a| crate::midi::Cue::ending(a.key()))
+                    {
+                        self.audio.sting(cue);
+                    }
+                }
+                Event::Beat(id) => match id.as_str() {
+                    "buyer_unveils" => self.audio.sting(crate::midi::Cue::Unveiled),
+                    "way_down" => self.audio.sting(crate::midi::Cue::ActThree),
+                    _ => {}
+                },
                 Event::Trade(trader) => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");
@@ -5490,6 +5523,8 @@ impl Game {
                 .collect(),
             spots,
             held,
+            after: self.world.after().map(|a| a.key()),
+            after_title: self.world.ending_sheet().map_or(String::new(), |s| s.title),
         }
     }
 

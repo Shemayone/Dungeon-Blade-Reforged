@@ -54,6 +54,9 @@ pub(crate) struct RegionData {
     pub spots: Vec<Spot>,
     /// Why nobody can set out now, if they cannot.
     pub held: String,
+    /// The world after the ending, by its key, and the ending's title.
+    pub after: Option<&'static str>,
+    pub after_title: String,
 }
 
 #[derive(GodotClass)]
@@ -120,10 +123,7 @@ impl IControl for RegionUi {
         for r in (0..rings).rev() {
             let radius = reach * edge_of(r, rings);
             let points = oval(middle, radius, 72);
-            c.draw_colored_polygon(
-                &points,
-                Color::from_rgba(0.12 + 0.03 * (rings - r) as f32, 0.2, 0.17, 0.5),
-            );
+            c.draw_colored_polygon(&points, ring_colour(self.data.after, rings - r));
             let mut edge = points.clone();
             edge.push(points.get(0).unwrap_or(middle));
             c.draw_polyline_ex(&edge, LINE).width(1.0).done();
@@ -183,11 +183,42 @@ impl IControl for RegionUi {
             let col = if spot.here { GOLD } else { FAINT };
             trail(&mut c, middle, at, col, spot.visited);
         }
+        // After the ending the sky over the country says which.
+        match self.data.after {
+            Some("quiet_moor") => {
+                let sun = Vector2::new(ground.position.x + 70.0, ground.position.y + 60.0);
+                c.draw_circle(sun, 30.0, Color::from_rgba(1.0, 0.85, 0.47, 0.25));
+                c.draw_circle(sun, 18.0, Color::from_rgba(1.0, 0.94, 0.68, 0.8));
+            }
+            Some("two_queens") => {
+                let moon = Vector2::new(ground.end().x - 80.0, ground.position.y + 64.0);
+                c.draw_circle(moon, 32.0, Color::from_rgba(0.47, 0.13, 0.2, 0.5));
+                c.draw_circle(moon, 22.0, Color::from_rgba(0.7, 0.2, 0.19, 0.9));
+            }
+            Some("new_serpent") => {
+                // One red eye open over the deep field.
+                if let Some(deep) = self.data.spots.iter().find(|s| s.ground == Ground::Deep) {
+                    let eye = self.place(deep, middle, reach) - Vector2::new(0.0, 44.0);
+                    let beat = 0.8 + 0.2 * (self.glow * 2.0).sin() as f32;
+                    c.draw_colored_polygon(
+                        &oval(eye, Vector2::new(26.0, 9.0) * beat, 24),
+                        Color::from_rgba(0.87, 0.34, 0.19, 0.9),
+                    );
+                    c.draw_circle(eye, 4.5 * beat, Color::from_rgba(1.0, 0.95, 0.69, 1.0));
+                }
+            }
+            _ => {}
+        }
+        let town = self.data.after == Some("last_of_the_line");
+        if town {
+            town_walls(&mut c, middle);
+        }
         camp(&mut c, middle, self.glow);
+        let camp_name = if town { "The town" } else { "The camp" };
         text(
             &mut c,
-            middle + Vector2::new(-width("The camp", 13) / 2.0, 34.0),
-            "The camp",
+            middle + Vector2::new(-width(camp_name, 13) / 2.0, 34.0),
+            camp_name,
             13,
             INK,
         );
@@ -222,6 +253,10 @@ impl IControl for RegionUi {
             20,
             GOLD,
         );
+        if !self.data.after_title.is_empty() {
+            let after = format!("after {}", self.data.after_title.to_lowercase());
+            text(&mut c, Vector2::new(240.0, 34.0), &after, 14, FAINT);
+        }
         let known = self.data.spots.iter().filter(|s| s.known).count();
         let tally = format!("{known} of {} burial grounds known", self.data.spots.len());
         text(
@@ -408,6 +443,41 @@ fn trail(c: &mut Gd<CanvasItem>, from: Vector2, to: Vector2, col: Color, walked:
         c.draw_line_ex(a, b, Color::from_rgba(col.r, col.g, col.b, 0.75))
             .width(2.0)
             .done();
+    }
+}
+
+/// The rings' colour, nearest lightest, as the world after the ending
+/// has it.
+fn ring_colour(after: Option<&str>, out: usize) -> Color {
+    let light = 0.03 * out as f32;
+    match after {
+        Some("quiet_moor") => Color::from_rgba(0.17 + light, 0.22, 0.14, 0.5),
+        Some("two_queens") => Color::from_rgba(0.2 + light, 0.12, 0.14, 0.5),
+        Some("new_serpent") => Color::from_rgba(0.08 + light * 0.7, 0.1, 0.16, 0.55),
+        _ => Color::from_rgba(0.12 + light, 0.2, 0.17, 0.5),
+    }
+}
+
+/// The town the camp became: a stone wall round it and roofs within.
+fn town_walls(c: &mut Gd<CanvasItem>, at: Vector2) {
+    let wall = oval(at, Vector2::new(46.0, 30.0), 48);
+    let mut edge = wall.clone();
+    edge.push(wall.get(0).unwrap_or(at));
+    c.draw_polyline_ex(&edge, Color::from_rgba8(150, 140, 120, 255))
+        .width(4.0)
+        .done();
+    for (dx, dy) in [(-30.0, -8.0), (28.0, -10.0), (-22.0, 14.0), (24.0, 12.0)] {
+        let p = at + Vector2::new(dx, dy);
+        let roof = PackedVector2Array::from(&[
+            p + Vector2::new(-6.0, 3.0),
+            p + Vector2::new(0.0, -5.0),
+            p + Vector2::new(6.0, 3.0),
+        ]);
+        c.draw_colored_polygon(&roof, Color::from_rgba8(122, 72, 52, 255));
+        c.draw_rect(
+            Rect2::new(p + Vector2::new(-1.0, 0.0), Vector2::new(2.0, 2.0)),
+            FIRE,
+        );
     }
 }
 

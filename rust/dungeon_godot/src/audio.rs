@@ -338,9 +338,19 @@ impl Audio {
     }
 
     pub fn victory(&mut self) {
+        self.sting(Cue::Bronze);
+    }
+
+    /// A piece that plays once, then the place's own music comes back.
+    pub fn sting(&mut self, cue: Cue) {
         if let Some(music) = &mut self.music {
-            music.select(Some(Cue::Bronze));
+            music.select(Some(cue));
         }
+    }
+
+    /// The piece playing now, for the test scripts.
+    pub fn playing(&self) -> Option<Cue> {
+        self.music.as_ref().and_then(|m| m.current())
     }
 
     /// The hiss of a held flame, at the looter's feet.
