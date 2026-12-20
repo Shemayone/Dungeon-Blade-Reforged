@@ -8,7 +8,7 @@
 // common_kit, and replaces common gear in the same slot. silver is the
 // purse a new looter reaches camp with.
 (
-    common_kit: [(Bag, Worn(Bag)), (LinenTunic, Worn(Body)), (Sandals, Worn(Feet)), (Torch, Pack), (Torch, Pack), (Bandage, Pack), (Bandage, Pack), (Bandage, Pack)],
+    common_kit: [(Bag, Worn(Bag)), (LinenTunic, Worn(Body)), (Sandals, Worn(Feet)), (Torch, Pack), (Torch, Pack), (Bandage, Pack), (Bandage, Pack), (Bandage, Pack), (Rations, Pack), (Waterskin, Pack)],
     backgrounds: [
         (
             id: Thief,

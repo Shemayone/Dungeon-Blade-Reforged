@@ -1802,14 +1802,18 @@
             id: "rations",
             kind: Item,
             lead: [
-                "Hard bread, hard cheese and dried meat, a day's food for one. The outfitter sells them for 1 silver.",
+                "Hard bread, hard cheese and dried meat, a day's food for one. The outfitter sells them for 1 silver, and every looter sets out with one.",
+                "Eaten by choice (on the making list, B), a ration gives back 4 stamina at once and keeps hunger off until the next dawn, once a day. At a dawn away from camp, a looter who has not eaten that day eats one from the pack if there is one, for no stamina. In camp the looter eats at the fire and needs none.",
+                "A looter with nothing to eat wakes hungry: the stamina pool is halved until a ration is eaten. After the third hungry dawn, each one more is a light wound.",
             ],
         ),
         (
             id: "waterskin",
             kind: Item,
             lead: [
-                "A leather skin holding a day's water. The outfitter sells them for 2 silver.",
+                "A leather skin holding four days' water. The outfitter sells them for 2 silver, and every looter sets out with one.",
+                "At a dawn away from camp, a looter who has not drunk that day drinks a day's water from it. It can be drunk from by choice too (B), and filled at any standing water or bog by standing at it. The camp's well fills it to the top on every visit.",
+                "A looter with no water wakes thirsty: 1 off every check for each dry dawn, to 3, until they drink. After the second dry dawn, each one more is a light wound.",
             ],
         ),
 

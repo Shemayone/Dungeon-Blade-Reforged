@@ -46,6 +46,7 @@ pub mod names;
 pub mod noise;
 pub mod path;
 pub mod picture;
+pub mod provisions;
 pub mod puzzle;
 pub mod region;
 pub mod restock;

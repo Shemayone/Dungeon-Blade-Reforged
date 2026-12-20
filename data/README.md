@@ -19,6 +19,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `rumours.ron` | What the camp tells and how it takes to a looter: rumours held a visit by the camp's stage, what each kind of teller talks about and how often, how often a teller believes what they say, what a true tell or warning is worth, how soon a sold secret reaches a gang, standing with each trader, buying a stall out, and how dear and cheap the two goods of a visit are |
 | `region.ron` | The region: which kinds of field lie in each ring, how many times the trail a ring's fields are from camp, what the old diggers ask for the way to one, and how fast a field left alone is restocked |
 | `tombs/*.ron` | The hand-made tombs: socket, where each may lie, its map, what stands in it, its named pieces and its puzzle (legend in `tombs/README.md`) |
+| `provisions.ron` | Food and water: what a ration gives back, how many days a waterskin holds, how many hungry or dry dawns before they wound, and how long eating, drinking and filling a skin take |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

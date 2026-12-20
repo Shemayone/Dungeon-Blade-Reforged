@@ -1742,6 +1742,23 @@ impl Game {
         true
     }
 
+    /// Food and water: for the test scripts. "" tells how they stand;
+    /// "dawn", "empty" and "water" as `World::qa_provisions` has them.
+    #[func]
+    fn provisions_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            for event in self.world.qa_provisions(&what) {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        GString::from(self.world.provisions_line().as_str())
+    }
+
     /// How the hand-made tombs of the field stand: for the test scripts.
     #[func]
     fn unique_line(&self) -> GString {
@@ -3554,6 +3571,12 @@ impl Game {
         }
         if self.world.panicking() > 0 {
             fight += "   PANIC";
+        }
+        if player.health.hungry {
+            fight += "   HUNGRY";
+        }
+        if player.character.thirst() > 0 {
+            fight += &format!("   THIRSTY (-{})", player.character.thirst());
         }
         match self.world.sorcerer_marks() {
             0 => {}

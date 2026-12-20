@@ -36,6 +36,9 @@ extends Node
 ## `--scenario=maze` sets a barbarian down by a crypt's stair to the maze,
 ## goes down it and walks through the district below and into the next.
 ## The barrow scripts start in the field; `save` and `camp` start in camp.
+## `--scenario=provisions` lets days pass in the field: the pack's ration
+## and water are taken at a dawn, then the looter goes hungry and thirsty,
+## eats by choice, fills the skin at a pool and drinks.
 ## `--scenario=codex` opens the encyclopedia on F2, types a search,
 ## follows links through a creature, a skill, an item and a page, steps
 ## back and closes it again.
@@ -160,6 +163,8 @@ func _ready() -> void:
 		await _run_rites()
 	elif scenario == "brew":
 		await _run_brew()
+	elif scenario == "provisions":
+		await _run_provisions()
 	elif scenario == "lore":
 		await _run_lore()
 	elif scenario == "snares":
@@ -2512,3 +2517,50 @@ func _run_chambers() -> void:
 		await _shot("21%d_%s" % [n, picture])
 		n += 1
 	get_tree().quit(0)
+
+
+# Food and water: a dawn takes the day's ration and water from the pack;
+# with none the looter goes hungry, then thirsty; a ration eaten, a skin
+# filled at a pool and drunk from put it right.
+func _run_provisions() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	var line: String = game.provisions_line("")
+	print("at the start: ", line)
+	if not line.contains("rations 1") or not line.contains("water 4"):
+		return _fail("a looter sets out with a ration and a full skin: " + line)
+	game.provisions_line("dawn")
+	line = game.provisions_line("dawn")
+	print("two dawns on: ", line)
+	if not line.contains("hunger 0 thirst 0") or not line.contains("water 3 rations 0"):
+		return _fail("the second dawn takes the pack's ration and a day's water: " + line)
+	line = game.provisions_line("dawn")
+	print("a dawn with no food: ", line)
+	if not line.contains("hunger 1 thirst 0"):
+		return _fail("a dawn with nothing to eat is a hungry one: " + line)
+	await _key(KEY_KP_5)
+	await _shot("370_hungry")
+	game.provisions_line("empty")
+	line = game.provisions_line("dawn")
+	print("a dry dawn: ", line)
+	if not line.contains("hunger 2 thirst 1"):
+		return _fail("a dawn with nothing to drink is a thirsty one: " + line)
+	game.dread_line(0)
+	await _key(KEY_KP_5)
+	await _shot("371_hungry_and_thirsty")
+	if not game.hand_item("rations", 1):
+		return _fail("a ration can be handed over")
+	if not game.do_make("Eat a ration"):
+		return _fail("a ration can be eaten")
+	game.provisions_line("water")
+	if not game.do_make("Fill the waterskin"):
+		return _fail("the skin can be filled at the pool")
+	if not game.do_make("Drink from the waterskin"):
+		return _fail("the skin can be drunk from")
+	line = game.provisions_line("")
+	print("fed and watered: ", line)
+	if not line.contains("hunger 0 thirst 0 ate true drank true water 3"):
+		return _fail("eating and drinking end hunger and thirst: " + line)
+	await _key(KEY_KP_5)
+	await _shot("372_fed_and_watered")

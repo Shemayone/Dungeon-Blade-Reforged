@@ -322,6 +322,8 @@ pub struct World {
     pub(crate) heard: crate::rumour::Heard,
     /// The sockets kept for tombs made by hand, and what is in them.
     pub(crate) tombs: crate::tomb::Tombs,
+    /// What the looter has eaten and drunk.
+    pub(crate) larder: crate::provisions::Larder,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -453,6 +455,7 @@ impl World {
             legacy: crate::legacy::Legacy::default(),
             heard: crate::rumour::Heard::default(),
             tombs: crate::tomb::Tombs::default(),
+            larder: crate::provisions::Larder::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,

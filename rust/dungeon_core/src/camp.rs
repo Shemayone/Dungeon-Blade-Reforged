@@ -1039,6 +1039,8 @@ impl World {
     /// Lets a stretch of time go by with the looter out of the field:
     /// nothing there takes its turns, and takes them all at once later.
     pub(crate) fn skip(&mut self, turns: u64, events: &mut Vec<Event>) {
+        // The day the skip begins on is the one the larder counts from.
+        self.provisions_turn(events);
         let before = self.turn();
         self.player_mut().next_time += turns * schedule::TURN;
         self.time = self.player().next_time;
@@ -1054,6 +1056,7 @@ impl World {
         let whole = light::DAY_TURNS + light::NIGHT_TURNS;
         let dawns = ((before + turns) / whole - before / whole) as u32;
         self.suffer(turns.min(u32::MAX as u64) as u32, dawns, events);
+        self.provisions_turn(events);
     }
 
     /// Turns until the next dawn.
@@ -1108,7 +1111,9 @@ impl World {
             self.items[light.0 as usize].lit = false;
         }
         self.player_mut().pos = if to_camp { gate } else { trailhead };
+        self.set_on_trail(true);
         self.skip(turns, events);
+        self.set_on_trail(false);
         if self.over.is_some() {
             return 0;
         }
