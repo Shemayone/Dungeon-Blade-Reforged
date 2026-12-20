@@ -2,6 +2,8 @@
 
 A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-project), a top-down barrow-looting roguelike first prototyped in GameMaker Studio 2, now written in Rust on Godot 4.
 
+What is left to build, in order, and how to work on the code: [the implementation handout](docs/HANDOUT.md).
+
 ![A looter facing the crowned dead on the title screen](docs/title.webp)
 
 ## Starting a looter
@@ -449,6 +451,20 @@ Milestone 12, second part: one looter after another.
 - Saves are version 27.
 
 ![The body of the last looter, where it fell](docs/m12-body.png)
+
+Milestone 12, third part: rumours, retirement and a camp that remembers.
+
+- Rumours are statements about the field as it was made and as it now stands, settled true or false when they are told and never marked as either (`rumour.rs`, numbers in `data/rumours.ron`, words in `data/text/rumours.ron`). They cover how a mound stands, which mound has a way down to the maze, which was raised for somebody who mattered, what keeps a mound, what kind of place a district of the maze is, how a kind of trap gives itself away, where a gang means to dig next, a door that passes for wall, a hollow under a floor, where a piece of note lies, the answer to a sealed vault, a piece of the old story, and plain talk.
+- The old diggers hold three a visit (four at the palisade, five in the town) at three prices: tavern talk for 10 silver, true seven times in ten; a digger's word for 30, true seventeen in twenty; a sold secret for 100, always true and about a way in, a piece of note or a vault. Most rumours pin the map, the false ones too.
+- A true tell is +1 to Detection against that kind of trap in that field; a true warning takes a point off the dread of the first sight. A secret about a piece is sold twice: within three days a gang goes straight for that mound.
+- Empathy at Standard while a rumour is told shows whether the teller believes it, which is not the same as its being so. The journal says so beside it.
+- The old diggers say where any looter of the camp went down, for nothing, and pin it.
+- A living looter can give the barrows up at the alehouse ("Give up the barrows"). The next looter is made as after a death (Escape thinks better of it); what the old one carried goes into the tent's chest or beside the bed, and the old one sits by the rumour table in every field's camp from then on. Asking them costs 20 silver, once a visit, and they are right nineteen times in twenty.
+- The camp reacts. Each visit one thing on sale is dear (+20 in the hundred) and one is cheap (-15), and the gate says which. A stall bought out costs 5 in the hundred more for each one after the third, to 30 more. Every 200 silver of business with a trader is a step of standing with them, to 3, and each step is +1 on the Bargain roll against them; the keeper thinks a step less of a looter for each visit a debt stands past the second. The traders greet the marked with their own words.
+- Saves are version 28.
+
+![Three things told at the rumour table](docs/m12-rumours.png)
+![A retired looter sits with the old diggers](docs/m12-old-hand.png)
 
 Petr's barrow chambers and the looter's own look.
 

@@ -82,7 +82,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -165,6 +165,8 @@ func _ready() -> void:
 		await _run_heir()
 	elif scenario == "codex":
 		await _run_codex()
+	elif scenario == "rumours":
+		await _run_rumours()
 	else:
 		await _run()
 	get_tree().quit(1 if failed else 0)
@@ -983,6 +985,65 @@ func _run_heir() -> void:
 	print("risen: ", line)
 	if not line.contains(" Risen at ") or not line.contains(" Buried at "):
 		return _fail("the second looter walks and the first does not: " + line)
+
+# The rumour table: three things told a visit, true or false, at three
+# prices and pinned on the map; then the looter gives the barrows up,
+# thinks better of it, gives them up again, and the next looter asks the
+# old hand what they know.
+func _run_rumours() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	game.rumour_line("rich")
+	var first: String = game.state_line().get_slice(" turn ", 0)
+	for row in ["Tavern talk", "A digger's word", "A sold secret"]:
+		if not game.deal_with("diggers", row):
+			return _fail("the old diggers sell " + row)
+	await _shot("350_three_things_told")
+	var line: String = game.rumour_line("")
+	print("told: ", line)
+	if not line.begins_with("rumours 3 (") or not line.contains("told 3;"):
+		return _fail("three rumours, the three of a visit: " + line)
+	await _key(KEY_ESCAPE)
+	game.deal_with("diggers", "Tavern talk")
+	line = game.rumour_line("")
+	if not line.begins_with("rumours 3 ("):
+		return _fail("no more than three a visit: " + line)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_M)
+	await _shot("351_pinned_on_the_map")
+	await _key(KEY_ESCAPE)
+	# Giving it up opens the making of the next looter; Escape there
+	# thinks better of it.
+	if not game.deal_with("keeper", "Give up the barrows"):
+		return _fail("the keeper's list has giving up")
+	await _shot("352_who_takes_the_tent")
+	await _key(KEY_ESCAPE)
+	if game.state_line().get_slice(" turn ", 0) != first or game.rumour_line("").contains("retired 1"):
+		return _fail("Escape leaves the looter as they were")
+	game.deal_with("keeper", "Give up the barrows")
+	await _keys(KEY_DOWN, 2)
+	await _key(KEY_ENTER)
+	await _shot("353_the_tent_changes_hands")
+	line = game.rumour_line("")
+	print("retired: ", line, " / ", game.state_line())
+	if game.state_line().get_slice(" turn ", 0) == first or not game.is_alive():
+		return _fail("another looter has the tent")
+	if not line.contains("retired 1") or not line.contains("old hands standing 1") or line.contains("dear None"):
+		return _fail("the old hand sits by the rumour table, and the camp's prices have moved: " + line)
+	game.rumour_line("old")
+	await _shot("354_asking_the_old_hand")
+	if not game.deal_with("diggers", "Ask "):
+		return _fail("the old hand can be asked")
+	line = game.rumour_line("")
+	print("asked: ", line)
+	if not line.begins_with("rumours 4 ("):
+		return _fail("the old hand told something: " + line)
+	await _key(KEY_ESCAPE)
+	# Out to the menu and back: the old hand is still there.
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	if not game.rumour_line("").contains("old hands standing 1"):
+		return _fail("continued with the old hand in camp: " + game.rumour_line(""))
 
 # The region: a new looter's first field is a cairn scatter, the old
 # diggers sell the way to a second, the signpost shows the map, and

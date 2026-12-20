@@ -210,6 +210,9 @@ pub enum Event {
     Paid,
     /// A rating went up.
     Advanced,
+    /// The looter means to give the barrows up: whoever comes next is
+    /// to be made, and then [`World::retire`] called.
+    Retiring,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -312,6 +315,8 @@ pub struct World {
     pub(crate) region: Option<crate::region::Region>,
     /// The looters of this camp who died in this field.
     pub(crate) legacy: crate::legacy::Legacy,
+    /// What rumour has done for the looter in this field.
+    pub(crate) heard: crate::rumour::Heard,
     /// The chambers of the field as they were cut, for restocking.
     pub(crate) rooms: Vec<crate::restock::Room>,
     /// The other gangs that work this field out of the camp.
@@ -441,6 +446,7 @@ impl World {
             snares: Default::default(),
             region: None,
             legacy: crate::legacy::Legacy::default(),
+            heard: crate::rumour::Heard::default(),
             rooms: Vec::new(),
             rivals: Vec::new(),
             restocks: 0,
@@ -1176,7 +1182,12 @@ impl World {
             if st.hidden {
                 continue;
             }
-            if near && matches!(st.kind, StructureKind::CampFolk(_)) {
+            if near
+                && matches!(
+                    st.kind,
+                    StructureKind::CampFolk(_) | StructureKind::OldHand(_)
+                )
+            {
                 out.push((target, Interaction::Talk));
             }
             if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {

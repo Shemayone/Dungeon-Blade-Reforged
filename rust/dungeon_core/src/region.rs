@@ -740,6 +740,7 @@ impl World {
             ..t.camp
         };
         self.raise_palisade();
+        self.seat_old_hands();
         let stones = std::mem::take(&mut self.lore.stones);
         self.lore = t.lore;
         self.lore.stones = stones;

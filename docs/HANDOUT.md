@@ -1,0 +1,510 @@
+# Dungeon Blade: implementation handout to finish the game
+
+This handout is everything an implementer needs to take Dungeon Blade Reforged from where it stands to a finished game with no placeholders. It is written for whoever picks the work up next, whether a Claude thread, another coding agent or a person, and it does not assume access to anything outside this repository except where it says so.
+
+Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
+
+As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass (1 ignored), 33 scripted Godot runs, CI green.
+
+## Contents
+
+1. [Where the game stands](#1-where-the-game-stands)
+2. [Sources of truth](#2-sources-of-truth)
+3. [Standing rules for the work](#3-standing-rules-for-the-work)
+4. [Setting up a machine](#4-setting-up-a-machine)
+5. [How the code is laid out, and how a feature goes in](#5-how-the-code-is-laid-out-and-how-a-feature-goes-in)
+6. [Pitfalls that have cost time before](#6-pitfalls-that-have-cost-time-before)
+7. [The remaining work, part by part](#7-the-remaining-work-part-by-part)
+8. [The owed backlog](#8-the-owed-backlog)
+9. [Decisions on the open questions](#9-decisions-on-the-open-questions)
+10. [Definition of done for the whole game](#10-definition-of-done-for-the-whole-game)
+11. [What only Petr can do](#11-what-only-petr-can-do)
+12. [Decisions made while finishing](#12-decisions-made-while-finishing)
+
+---
+
+## 1. Where the game stands
+
+The design plan has 14 milestones in three phases. Milestones 1 to 11 are merged and complete. Milestone 12 is half done. Milestones 13 and 14 have not started.
+
+| Milestone | State | Pull requests |
+| --- | --- | --- |
+| 1 Clock and actors | Done | 1 |
+| 2 Sight and light | Done | 2 |
+| 3 Checks and character creation | Done | 4 |
+| 4 Combat and first enemies | Done | 6 |
+| 5 Noise and behaviour | Done | 9 |
+| 6 Tools and obstacles | Done | 10 |
+| 7 Items, containers, traps, locks | Done | 12, 13 |
+| 8 Save, data files, the camp | Done | 14, 15 |
+| 9 Field and maze generator (9a to 9d) | Done | 16 to 20 |
+| 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
+| 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
+| 12 Persistent world | Region (12a) and death and the next looter (12b part one) merged. Retirement, rumours and camp reactions are in flight. Sockets and hand-made tombs not started | 72, 73 |
+| 13 Story | Not started | |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
+
+What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
+
+What is missing, in short:
+
+- **Milestone 12:** the authored-tomb sockets and the first five hand-made tombs. Retirement, true and false rumours and camp reactions should land with the build thread's next PR (check before starting, see 7.1).
+- **Milestone 13:** the whole story layer. There is no `story.rs`, no acts, no errands, no Sealkeepers at camp, no deep level, no lich-dragon fight, no endings. The prose for much of it already exists in `data/text` (28 lore fragments, the four endings, story rumours by act), and the sprites for the sorceress, the princess and the lich-dragon are drawn.
+- **Milestone 14:** options and key rebinding, forgiving mode, the minimap and hand bar, a first expedition that teaches, perks, weather and trail encounters, the campaign-length balance run, the performance budget test, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub.
+
+Open pull requests that are not ours: Petr's own art redraws, PR 59 (ranger and mage portraits) and PR 64 (hirelings and Princess Maelis at 64 by 64). Leave his branches alone and expect `godot/art` to change under you when he merges them.
+
+## 2. Sources of truth
+
+| Source | What it settles | Where |
+| --- | --- | --- |
+| Game design document (five tabs: Design, Rules reference, Bestiary, Items and economy, Technical specification) | Every rule, number, stat block, price, and the milestone plan. Its Design tab ends with the Implementation log, where every decision taken while building is recorded | https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc (a Claude Doc) |
+| Generated barrow mazes design document | The field and maze generator, district themes, burial ranks, sealed testaments | https://claude.ai/artifact/6mu24UVhvAN71rXx97uSoj (a Claude Doc) |
+| `data/` and its READMEs | The numbers the game actually uses. Tests read them | this repository |
+| This handout | The order of the remaining work, what each part must do, and the decisions in section 9 | `docs/HANDOUT.md` |
+
+When they disagree: a number in the Rules reference beats an older choice in code, unless the Implementation log records a decision to differ; this handout's section 9 settles questions the documents left open; and the code and data, once a test asserts them, are what the game is. Record every new decision (see 3.6).
+
+If you cannot open the Claude Docs, this handout restates what each remaining part needs. Append your decisions to section 12 of this file instead, and a Claude thread will copy them into the design document's log.
+
+**Barrowmaze is inspiration only.** The design was read against a published dungeon (Barrowmaze) for scale and feel. Never copy its names, maps or text, never commit the book or any part of it, and keep every name, tomb and line of prose original.
+
+## 3. Standing rules for the work
+
+1. **Hands-off.** Petr made this project hands-off. Implement, test, open a pull request, and merge it yourself once CI passes. No approval is needed. After each merged milestone part, report in a few lines what changed and what comes next.
+2. **Rules first, then the front end.** Every rule lives in `rust/dungeon_core` with unit tests, and only then gets a screen or a key in `rust/dungeon_godot`.
+3. **Numbers in data, words in text.** Numbers go in `data/*.ron`; player-facing prose goes in `data/text/*.ron`. Prose never spells a proper name: it writes a `[term]` key resolved from `data/text/names.ron`, and `{slot}` for run-time values (see `data/text/README.md`).
+4. **One way in, one way out.** The front end only sends `Action`s to `World::perform` and plays back the `Event`s it returns. Nothing in Godot changes the world directly. Test hooks for scripted runs live in `rust/dungeon_godot/src/game.rs` and `qa.rs`.
+5. **Determinism.** A recorded list of actions on the same seed must replay to the same world. Every random roll comes from the world's streams in `rng.rs`; a new generator stage gets its own named stream so that it does not shift older stages.
+6. **Record decisions.** Every rule the documents did not settle, and every place where you chose to differ, goes into the design document's Implementation log as an entry for the part (Claude threads: append at the end of the Design tab), or into section 12 here.
+7. **Save versions.** Any change to what is saved bumps `save::VERSION` (now 27). Before release this becomes a migration (see 7.3, part 14f).
+8. **Original assets only.** New sprites are drawn in code under `tools/art` and new sounds synthesised under `tools/audio`, so that they can be rebuilt. No downloaded or generated-by-service art or sound.
+9. **One pull request at a time per branch.** Restart the branch from `main` after each squash merge.
+10. **Licence.** PolyForm Noncommercial 1.0.0 (`LICENSE`). Fonts in `godot/front` carry their OFL texts.
+
+## 4. Setting up a machine
+
+### Build and test the rules
+
+```sh
+rustup update stable                      # CI uses the newest stable; its clippy has newer lints
+cargo build                               # debug: the Godot editor loads the debug library
+cargo test -p dungeon_core                # about 1 minute; 518 tests pass, 1 ignored
+cargo test -p dungeon_core --release --test gen_seeds --test economy   # 200 fields and the loot bands (CI runs this)
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+```
+
+CI (`.github/workflows/test.yml`, check name `core`) runs all of the above on every pull request and takes about eight minutes. Wait for it before merging.
+
+The barrow content (stamps, district themes, field profiles) has its own checker:
+
+```sh
+cargo run --manifest-path tools/barrow_data/Cargo.toml -- check
+```
+
+### Run the game
+
+Godot 4.8 stable is needed. On Linux, download `Godot_v4.8-stable_linux.x86_64.zip` from github.com/godotengine/godot/releases. On Windows, `build.bat` at the repository root builds and starts the game.
+
+```sh
+cargo build
+cd godot && godot --headless --import && cd ..      # after every pull that brings new art or sound
+godot --path godot                                  # play
+```
+
+### Scripted runs with screenshots (the smoke test)
+
+```sh
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- \
+    /tmp/shots/<scenario> --seed=7 --scenario=<scenario> --save=/tmp/save/<scenario>
+```
+
+The scenarios are listed at the top of `godot/tests/smoke.gd` (33 today: bands, brew, camp, chambers, continue, death, deep, dread, field, gang, hand, haunt, heir, hired, loot, lord, lore, map, maze, music, opening, puzzles, quiet, region, restock, rites, rope, roster, save, snares, tools, traps, plus the default). Always pass a fresh `--save` folder, or a save from an earlier run is continued. `continue` follows `save` or `camp` and must use the same `--save` and output folders. All 33 take longer than ten minutes in a row on a small cloud machine, so run them in two halves.
+
+A first housekeeping task (part 14a) is to commit a `tools/smoke_all.sh` that runs every scenario, in the right pairs, and fails on the first scenario that exits non-zero.
+
+### Playing by script (the QA driver)
+
+`godot/tests/playtest.tscn` plays a text script of key presses, clicks and walks and prints the log after each line:
+
+```sh
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/playtest.tscn -- \
+    /abs/path/script.txt /tmp/out --seed=11 --save=/tmp/pt
+```
+
+Script lines: `key ENTER`, `keys DOWN 3`, `click X Y`, `drag X1 Y1 X2 Y2`, `shot name`, `walk X Y`, `bump X Y`, `tomound sealed|collapsed|buried`, `map 14`, `dump 14`, `stairs`, `rows`, `pick <label>`, `save`, `wait N` (frames), `fuzz N seed`. Zoom is 2, a tile is 64 pixels on screen and the looter stands at (640, 360). Wait a turn with `key KP_5`. Pass the script as an absolute path. The hooks are in `rust/dungeon_godot/src/qa.rs`.
+
+### Art and sound
+
+- Sprites: `python3 tools/art/build.py` redraws everything deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player>/`. `ONLY=<slugs> python3 tools/art/build.py` (add `--extra` for the extra sets) redraws a few. The manifest with every sheet's frame order is `godot/art/ART.md`. A sprite's file name is the slug of `ItemKind::name()` or `ActorKind::name()` with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickables come in (plain, highlighted) pairs; inventory art is 16 pixels a cell. Before adding item icons, check new ones against `items/*_inv.png` for near-duplicates.
+- Sound: `tools/audio/build_audio.py` (numpy, scipy, soundfile, ffmpeg) writes `godot/audio`; the manifest `godot/audio/sounds.json` gives each sound's bus, loop, positional flag, volume and the event it plays on. Usage notes are in `godot/audio/README.md`. Music is MIDI in `music/`, played by `rust/dungeon_godot/src/midi.rs`.
+
+## 5. How the code is laid out, and how a feature goes in
+
+`rust/dungeon_core` (about 60 modules) holds every rule and has no Godot dependency. `rust/dungeon_godot` is the GDExtension that draws, plays sound and takes input. `godot/` is the Godot project. `data/` holds the numbers and `data/text` the prose.
+
+Core modules by area:
+
+| Area | Modules |
+| --- | --- |
+| World, clock, actions | `world.rs` (`World`, `Event`), `action.rs` (`Action`, `perform`), `schedule.rs`, `actor.rs`, `entity.rs` (items, structures), `map.rs`, `tile.rs` |
+| Rules | `rules.rs`, `check.rs`, `background.rs`, `combat.rs`, `fight.rs`, `wound.rs`, `dread.rs`, `carry.rs`, `task.rs` (long jobs), `trap.rs`, `snare.rs` |
+| Senses and minds | `fov.rs`, `light.rs`, `noise.rs`, `path.rs`, `ai.rs`, `explore.rs`, `wander.rs`, `sim.rs` |
+| Generation | `gen.rs`, `stamp.rs`, `field.rs`, `maze.rs`, `validate.rs`, `picture.rs`, `loot.rs` |
+| Creatures and people | `roster.rs`, `spirit.rs`, `guardian.rs`, `haunt.rs`, `deep.rs`, `lord.rs`, `hand.rs`, `faction.rs`, `band.rs`, `hire.rs`, `restock.rs` |
+| Sorcery and lore | `rite.rs`, `brew.rs`, `puzzle.rs`, `testament.rs` |
+| Camp, world and saving | `camp.rs`, `travel.rs`, `region.rs`, `legacy.rs`, `save.rs`, `data.rs`, `text.rs`, `names.rs` |
+
+Front-end files: `game.rs` (the game node: input, drawing, the HUD, test hooks; 5,400 lines), `art.rs` and `paint.rs` (sprites and the painted fallbacks), `inventory_ui.rs`, `camp_ui.rs` (also used for parley, rites, making and orders lists), `creation_ui.rs`, `menu_ui.rs`, `map_ui.rs`, `region_ui.rs`, `audio.rs`, `midi.rs`, `chunk.rs`, `qa.rs`.
+
+**The path a feature takes**, which every part in section 7 follows:
+
+1. Add the rule to a core module, with its numbers in a `data/*.ron` row read through `data.rs` and its words in `data/text`.
+2. Expose it as an `Action` (or an `Interaction` offered by the Use key, or a `Deal` at a trader) and make `perform` return `Event`s for what happened.
+3. Unit-test it next to the code. Use the test helpers already there (for example `dice(w, (a, b))` in the rites tests forces the next 2d6).
+4. Bump `save::VERSION` if the saved world changed.
+5. Wire the key, menu row or screen in `dungeon_godot`, the sprite in `art.rs`, the sound in `godot/audio/sounds.json`.
+6. Add a scripted scenario to `godot/tests/smoke.gd` (with assertions that call `_fail`) and a hook in `game.rs` if the scenario needs one.
+7. Add the keys to `KEY_HELP` in `game.rs`, and a player-facing paragraph to `README.md`.
+8. Record decisions, open the pull request with screenshots, wait for CI, merge, report.
+
+## 6. Pitfalls that have cost time before
+
+- Run `godot --headless --import` after pulling new art or sound; without it sprites fall back to painted shapes and the game can panic on `res://front/retro.tres`.
+- Never print unfiltered `cargo test` output: a failed world-equality assertion dumps megabytes. Pipe through `grep -E "^test result|FAILED|panicked"`.
+- Tests that move the looter by hand and then call `interactions_at` need `w.refresh_sight()` first.
+- Tests that run long in the dark must reset dread or mark creatures as already met, or the looter panics.
+- Smoke scripts with long actions should banish wanderers first (`_alone()` in `smoke.gd`). Older scenarios call `game.use_lone_field()` so that they play one maze field without a region.
+- `playing` stays true in a smoke run when the looter is dead; check `game.is_alive()`.
+- Dropping an item costs no time, so per-turn hooks do not see it.
+- Near-ring fields stop at tier 2. Tier 4 and 5 creatures only generate on middle and far fields (`World::new_game_in` with `FieldParams`, or `game.use_far_field()` in a script).
+- The economy test (`tests/economy.rs`) holds a field's loot to 40,000 to 60,000 silver and each district to its tier's band, and forbids camp stock that one buyer takes at full value. Anything that adds goods (a vault, an authored tomb, an errand reward) must stay inside it. Read its printed figures after every change to loot, themes, stamps or the generator.
+- `tests/balance.rs` measures every creature row by tier against the starting builds, so a new creature must sit inside its tier's blows band.
+- A save version bump makes every old checkpoint unusable. Keep that in mind when a QA script depends on a saved state.
+
+## 7. The remaining work, part by part
+
+Each part lists: **Goal**, **Build**, **Tests**, and **Done when**. Parts are sized for one pull request each unless they say otherwise. Keep the order: the story needs the sockets, and the finish needs the story.
+
+Where the design document gives no rule or number, this handout sets one and marks it **(handout)**. Treat those as decided but tunable, and record any change.
+
+### 7.1 Milestone 12: the persistent world (finish)
+
+**Done line of the milestone:** a second character can walk to where the first died and take back their sword, or meet them wearing it. This is already a unit test (`legacy.rs`, `a_second_looter_takes_back_the_sword_of_the_first`). Keep it passing.
+
+#### Part 12c: retirement, rumours and camp reactions (in flight)
+
+The build thread was finishing this on 20 December as "Milestone 12 part three". Before starting 12d, check it merged and that it covers all of the following; add whatever is missing to 12d.
+
+- `rumour.rs`: rumours are true or false statements generated from the facts of the actual fields (`data/text/rumours.ron` has the fact kinds and the false-value rules). A rumour once bought is kept in the journal. The place where a looter died is told as a rumour.
+- Retirement: a living looter can retire at the keeper. They stay in camp as a resident who sells rumours, and the next looter starts with the same world, camp chest and bank, as after a death.
+- Camp reactions: prices drift when the fence is flooded with one kind of good and recover over days; reputation per trader moves with deals, theft and marks; marked looters see surcharges and refusals (including the hiring post refusing at high marks, owed from 10d).
+
+#### Part 12d: sockets and the first five hand-made tombs
+
+**Goal.** Hand-made tombs are mixed into the generated ones at about one unique tomb for every ten generated tombs, in reserved sockets.
+
+**Build.**
+
+- `tomb.rs` and `data/tombs/<id>.ron`, one file per authored tomb. A tomb file holds: its socket size (`small`, `large` or `final`, matching the three reserved stamps `common_socket_small`, `common_socket_large` and `common_socket_final` in `data/stamps/common.ron`); a glyph map using the stamp glyph set of `data/stamps/README.md`; where it may appear (field kinds, rings, tiers, and an optional story flag that must be set); the things placed (structures, creatures with fixed stats or a roster id, items with fixed kinds, metals, conditions and notable names); an optional puzzle using a `puzzle.rs` template with fixed parameters; and keys into a new `data/text/tombs.ron` for every line of its text.
+- The field generator reserves `authored_sockets` per profile (`data/fields/profiles.ron`: cairn scatter 0, barrow field 1 to 3, maze field 4 to 6, deep field 6 to 8) in great barrows and in the richest district of each maze, as `data/fields/README.md` describes, and fills each socket from the library by fit. Use a generation stream of its own. An empty socket (no tomb fits) is carved as an ordinary generated room.
+- Each authored tomb appears at most once in a region. The region records which tomb sits in which field (`World.region`), so that a field generated later never repeats one.
+- Validator check 13 (`validate.rs`): every placed authored tomb fits its socket, is reachable from the field's entrances with basic tools, and any puzzle in it can be answered from inside its own district.
+- Its loot counts toward the economy bands. Notable pieces in authored tombs are fixed, named, and get their own history text.
+- **The five tombs (handout).** Design and build these five. Refine them freely, but keep them original and record what you built.
+    1. **The Mother's Ear** (small socket, near ring, tier 1 to 2). A shrine of the Low Mother with a whisperer bound to a bronze ear in the wall. It asks a riddle (the "whisperer's riddle as a puzzle" owed since 10c). The answer is an object in the room. A right answer opens the reliquary; a wrong one sets the whisperer on the looter. This is the first unique tomb a new looter can meet.
+    2. **The Weighing Hall** (large socket, barrow or maze field, tier 2 to 3). A long hall of scale-pans: every pan must be balanced with grave goods of the right weight before the inner door lifts. Builds on the weight plinth of `puzzle.rs`.
+    3. **The Drowned Choir** (small socket, maze field, a drowned halls district, tier 3). A flooded chapel where masked dead stand in the water. The rising-water snare guards the choir loft; draining it by the slab levers of `snare.rs` lets the choir's offerings be reached.
+    4. **The Smith-King's Forge** (large socket, maze field, kings' row, tier 3 to 4). Six cold braziers that must be lit in the order the carvings give, guarded by two stone wardens. Lighting a brazier is owed from 9d and is built here as a general interaction.
+    5. **The Tithe Gate** (large socket, middle or far maze field, tier 4). The vault of one hand of the lich's phylactery jar, a set piece in place of the generated hidden room for that one hand.
+- Smoke scenario `unique`, with a hook `game.stand_in_unique(id)` that places the looter at a tomb's door on a fixed seed.
+
+**Tests.** Socket counts per profile over many seeds; every tomb file loads and passes validation on every socket size it claims; no tomb repeats within a region; the unique-to-generated ratio is between 1 in 8 and 1 in 12 over a region; the economy bands still hold; each tomb's puzzle can be solved by a scripted sequence of actions.
+
+**Done when** all five tombs appear in play at the target rate and the `unique` scenario stands in each.
+
+### 7.2 Milestone 13: the story
+
+**Done line of the milestone:** all four endings are reachable from one save file by different choices.
+
+**What the story is.** A dragon that made itself a lich (the Pale Wyrm, working name) holds the realm's princess (Maelis) in the deepest tomb. A blood sorceress of royal blood (Ysveth, the princess's elder sister) is digging through the same barrows for the lore of everlasting life. The player can stop her or help her. The story never takes control away and is never told in cutscenes: it arrives through lore fragments, sealed testaments, whisperers, rumours at camp, inscriptions and conversations. A player who ignores it still has a complete game. Names come from `data/text/names.ron` (see decision 9.1).
+
+**The three acts.**
+
+1. **A looter among looters.** Tier 1 and 2 fields. The story is only fragments, rumours of a missing princess and a reward, and a well-paying veiled buyer who wants odd things.
+2. **The dead are organised.** Tier 3 and 4. A hand of the lich commands each maze field and restless tombs spread. The buyer is revealed as the sorceress. The Sealkeepers arrive at camp with a counter-offer.
+3. **The deep.** Tier 5. The way down opens by the true name of the Wyrm or by the sorceress's blood rite. The last tomb is hand-made.
+
+#### Part 13a: the story spine (`story.rs`)
+
+**Build.**
+
+- `World.story`: the act (1 to 3), the set of beats fired, the sorceress's strength (0 to 6), the keepers' trust (0 to 6), the errands state, the doom clock (part 13e), and the ending once reached. It goes along with the looter between fields like the bank and the lore.
+- `data/story.ron`: one row per beat, each a condition and an effect. Beats are checked in the turn hooks after `perform` and on arrival in camp, and each fires once. A fired beat writes a journal entry and a log line and may change the camp.
+- The beats (from the design document):
+
+| Act | Beat | Fires when | What changes |
+| --- | --- | --- | --- |
+| 1 | The proclamation | A new world starts | Journal entry: the crown's reward for the princess (the `proclamation` fragment in `lore.ron`) |
+| 1 | The veiled buyer | 200 silver has been fenced | The buyer at camp offers the first errand: double pay for one burial mask |
+| 1 | Second errand | The first is done | Three organ jars, paid in silver and a scroll |
+| 1 | Third errand | The second is done | Copy the name over a marked tomb's door. Gives the first part of the true name |
+| 1 | The first whisperer | Dread first reaches half of Nerve underground | A whisperer follows the looter from then on |
+| 2 | Act 2 begins | The first maze district of tier 3 is entered, or the camp gains its palisade | Restless tombs start to spread. The Sealkeepers arrive at camp |
+| 2 | The buyer unveils | Three errands done and a hand of the lich seen | She is the sorceress. She offers rites no scroll teaches, for marks and errands |
+| 2 | The keepers' counter-offer | The buyer has unveiled | The keepers ask for three breached tombs sealed again and for her letters |
+| 2 | The three hands | One per maze field | Each holds a district. Its fall stops the spread in that field and gives a part of the name |
+| 2 | The spread | Every five days in act 2 | One quiet district in each maze field turns restless, unless that field's hand is dead |
+| 3 | The way down | The true name is whole, or the sorceress has had four errands and is asked for her blood rite | The stair to the deep opens in the deep field |
+| 3 | The last tomb | The deep is entered | The hand-made last tomb (part 13e) |
+
+- Act progression drives: the story rumours by act in `rumours.ron`; the act a testament fragment is drawn from (already by tier); and the next looter's starting bonus (decision 9.6).
+- The veiled buyer (`Trader::Patron` in `camp.rs`) stops being a stub from this part on: she greets by act and has something to say or offer every visit.
+
+**Tests.** Each beat fires on its condition and only once; a save and load between a condition and its beat fires it exactly once; the acts advance on their triggers; a replay of a scripted run reaches the same story state.
+
+**Done when** a scripted run on a fixed seed fires every act 1 beat.
+
+#### Part 13b: the patron, her errands and the keepers
+
+**Build.**
+
+- **Six errands for the sorceress** (strength is the number done; errands 4 to 6, her rites, the strength and trust effects and sealing are **(handout)**). Act 1, as the veiled buyer: (1) one burial mask, (2) three organ jars, (3) copy the name over a marked tomb's door (an interaction on a tomb door the generator marks in a near field). Act 2, unveiled: (4) bring a hand of the lich's phylactery jar unbroken instead of smashing it, (5) bring a barrow lord's notable piece, (6) open a sealed puzzle vault in a shrine district and leave its treasure for her blood-bound to carry off. Each pays silver; 3 and 4 also teach one of her rites. Errand items are fixed, flagged and cannot be sold to anyone else while the errand is open.
+- **Her rites**, taught only by her, as new rows in `data/rites.ron` with prices from the Rules reference's six prices: Bind the Risen (a risen creature of tier up to Witchcraft follows the looter for a day; this is the owed "blood-bound as allies of one who serves her"), Red Sight (see the living and the risen through walls within 10 tiles for 50 turns), and the Blood Rite (asked for after four errands; opens the way down and binds the caster to her: aided ending path). Each costs marks.
+- **Strength effects:** at 2 and above her blood-bound walk the fields (wandering table); at 4 cult cells treat the looter as kin; at 5 and above she comes to the last tomb herself (part 13e).
+- **The Sealkeepers** arrive with act 2: a new camp person with a tent, a sprite, greetings and lines in `data/text/keepers.ron`. Trust is the number of breached tombs sealed (up to three) plus her letters handed over (up to three).
+- **Sealing a tomb:** a new long task at the mouth of a breached mound or an unsealed vault door, using a keepers' seal-stone they hand out (three per visit), 60 turns, Crafting at Standard. A sealed tomb never restocks, cannot be robbed by gangs and stops spreading. Breaking a sealed tomb again costs 3 trust.
+- **Her letters** are the four `sorceress_letter` fragments and the letters of her thread (part 13c). Handing one to the keepers costs 1 strength if her errands are open.
+- **Trust effects:** at 2 the keepers mark false tombs on the map; at 4 they name the three anchors of the Wyrm's rite (part 13e); at 6 two keepers come to the deep and hold the doorway.
+- **Text** for all of it is new and original: greetings, offers, refusals, the unveiling, and each errand's handing-over, in `data/text/patron.ron` and `data/text/keepers.ron`.
+
+**Tests.** The errand chain in order; unveiling needs both conditions; strength and trust move only by their actions and stay in 0 to 6; errand items cannot be fenced while open; a sealed tomb is skipped by restocking and gangs.
+
+**Done when** a scripted run can raise either counter to 6.
+
+#### Part 13c: lore threads, the true name and the creature journal
+
+**Build.**
+
+- Add a `thread` field to each fragment in `data/text/lore.ron`: builders, goddess, wyrm, letters. Tag the 28 there and write new, original fragments until each thread has six.
+- Each thread pays out twice:
+
+| Thread | Found in | At three fragments | At six |
+| --- | --- | --- | --- |
+| The barrow builders | Inscriptions in tier 1 and 2 tombs | +1 to Lore for reading the old tongue | False tombs are marked on the map on entering their district |
+| The death goddess and her rites | Shrines and priests' tombs | Cleansing at the witch costs half | One rite is learned without a teacher or a mark |
+| The Wyrm and its true name | Kings' tombs and the three hands | The Wyrm's first weakness is written in the journal | The whole true name, even if parts are missing |
+| The sorceress's letters | Her errands, rival gangs, the keepers | New things to say to her and about her | The choice to break her rite or bind it to the looter (in the last tomb) |
+
+- **The true name** has four parts (`wyrm_name_parts` in `names.ron`; decision 9.3). Each part comes from one of the four fragments marked `name_part`. Guaranteed sources: the third errand leads to part 0, and each hand of the lich, when destroyed, leaves the fragment of one unread part. The journal on U shows what is known.
+- **Speaking the name** in the last tomb: Lore at Severe (14), one action. Success takes 5 off the Wyrm's Defence and stops its breath for 20 turns. A failure costs 3 dread and can be tried again **(handout)**.
+- **The creature journal** (knowledge as progression): a page per creature kind, starting with its name and what was seen. Each tell noticed, counter used, Lore check passed or rumour bought fills in a line. A complete page shows the stat block. Pages belong to the world and survive the looter's death.
+- The unused `name_clues` in `lore.ron` and a fragment naming a statue puzzle's target (both owed from 11) are wired here.
+
+**Tests.** Each payout applies exactly at three and at six; name parts are kept across death; the guaranteed sources each give an unread part; a creature page fills by each of its four routes and survives a death.
+
+#### Part 13d: the hands in the story and the spread
+
+**Build.**
+
+- The spread: every five days in act 2, one quiet district in each maze field turns restless, unless that field's hand is destroyed. The coarse advance for fields that are not loaded (`region::move_field`) applies it deterministically.
+- A hand's fall stops the spread in its field and leaves a name fragment (13c).
+- Owed from 10e: the marshal's flanking order beyond shared sight, cultists paid by the seneschal as well as gangs, and the hands that still stand at the end joining the last fight (13e).
+
+**Tests.** The spread advances the same way loaded and unloaded; a destroyed hand stops it; the hands still standing are listed for the last fight.
+
+#### Part 13e: the deep and the last tomb
+
+**Build.**
+
+- **The deep level** under the deep field (slot 11 of the region): a fourth level below the maze, about 120 by 80 tiles **(handout)**, with three tier 5 districts and the final hall in the reserved 41 by 38 socket `common_socket_final`. Its stair stays sealed until "The way down" fires.
+- **The last tomb** is hand-made in `data/tombs/last_tomb.ron`: a pillared cavern with four marked pillars, three rite anchors, the princess chained at the far end, and a second way out (a collapsed shaft to the surface that can be climbed with a rope).
+- **The lich-dragon** already has an `ActorKind::LichDragon`, a row in `data/creatures.ron` with the Bestiary's numbers (Attack +14, Defence 18, Damage 14, Armour 6, Threshold 18, Hits 30, dread 6) and a 64-pixel sprite. Build its powers. Grave breath: a cone 6 tiles long every 5 turns, Dodge at Severe or a serious wound and 4 dread. Wingbeat: puts out every flame in the hall. Renewal: while the princess is bound it regains 1 Hit every 10 turns.
+- **The princess** needs an `ActorKind` (the sprite `creatures/princess.png` exists): 4 Hits, no attack **(handout)**. Freed, she follows like a hired hand at half pace and can be carried as 12 stones **(handout)**.
+- **Five ways to win**, each its own path through the fight:
+
+| Way | Leans on | What it takes |
+| --- | --- | --- |
+| Slay it | Melee, Guts, the name | The name spoken, magical alloy or rites, the hands already destroyed |
+| Bring the roof down | Toil | Four marked pillars broken with a pickaxe, 60 turns each, while it hunts (reuse `CeilingProp` and `Job::BreakProp` from `deep.rs`) |
+| Steal the princess | Stealth, Might, Stamina | Free her chains in 20 turns and carry her out. The Wyrm lives and follows to the surface until the next dawn, when it must go back down |
+| Unbind it | Lore, Witchcraft | Break the rite at its three anchors around the hall (Lore at Hard to find each, Witchcraft at Severe to break, 10 turns: handout). It ages a thousand years in a moment and falls to dust |
+| The sorceress's bargain | Marks | She binds it with blood and takes its place. This is the aided path |
+
+- **Allies and enemies at the end (handout):** every hand of the lich still standing comes to the hall with half its retinue; at strength 5 or more the sorceress comes herself with blood-bound and tries the bargain unless the looter stops her (an Empathy parley at Severe, or a fight); at trust 6 two keepers hold the doorway.
+- **The doom clock (handout):** from the day act 3 begins, the Wyrm's rite completes after ten days. After that the princess does not wake (she is lost) though she can still be carried out.
+- **The ending is chosen** by two questions **(handout)**, as the design document's "strength, trust and whether the princess leaves alive" made concrete. Aided: was the deep opened by her blood rite, or was the bargain taken, or did she take it herself at the end? Otherwise opposed. Rescued: did the princess leave the deep alive before the doom clock ran out? Otherwise lost. The four endings are the four rows of `endings` in `lore.ron`. Add a closing paragraph for each way the Wyrm was dealt with (slain, buried, unbound, alive, bound by her) so the text fits the path taken.
+- **The ending screen:** the ending's picture and text, then the campaign's numbers (days, looters lost, silver brought home, tombs opened, the names of the fallen). Then the game continues (13f).
+
+**Tests.** Each way to win as a scripted fight on a fixed seed; the doom clock; the ending selection table; the done line as a test that copies one save at the door of the deep and plays four branches to the four endings.
+
+**Done when** the done line passes as a test and as a smoke scenario `endings`.
+
+#### Part 13f: after the end, and the names
+
+**Build.**
+
+- The world after each ending changes the camp, the prices and what walks at night **(handout)**:
+
+| Ending | Camp and world afterwards |
+| --- | --- |
+| Rescued, opposed ("The quiet moor") | The night table is halved and prices fall 10%. The keepers stay as traders |
+| Lost, opposed ("The last of the line") | The camp becomes the town stage with its traders. Rival gangs double |
+| Rescued, aided ("Two queens") | Marks bring no surcharge. Blood-bound patrol the near fields and leave the looter alone |
+| Lost, aided ("The new serpent") | The spread continues every five days in every field. New fields are one tier higher |
+
+- The region keeps opening: after an ending the old diggers sell the way to new fields beyond the far ring (slots 12 and up, tier 3 to 5), generated as before.
+- Ending pictures (four), the region map's after-ending look, and music cues for the unveiling, act 3 and each ending.
+- Names: see decision 9.1.
+
+**Done when** each ending's after-state is visible in a smoke run and a new field can be bought after the end.
+
+### 7.3 Milestone 14: finish
+
+**Done line of the milestone:** someone who has never seen the game can finish a first expedition without help. This needs an outside player (section 11). Everything else here can be built and checked by script.
+
+#### Part 14a: housekeeping
+
+- Commit `tools/smoke_all.sh` (see section 4) and give every smoke scenario assertions: most still only take pictures. Frames of the default scenario whose names no longer match what they show are fixed or dropped.
+- A performance budget test (`tests/budgets.rs`, release only, run in CI) that measures each budget and fails if one is over by more than half:
+
+| Operation | Budget |
+| --- | --- |
+| One `perform` with 150 awake actors | 2 ms |
+| Field of view, radius 24 | 0.2 ms |
+| Light map around the player | 0.5 ms |
+| One noise flood at loudness 12 | 0.1 ms |
+| One A* search at its node limit | 0.3 ms |
+| Shared distance map, radius 40 | 0.5 ms |
+| A rest or travel order of 500 turns | 300 ms |
+| Generate a standard field | 5 s |
+| Save a field | 200 ms |
+| Load a field | 500 ms |
+| Memory with one field loaded | 300 MB |
+| Frame time at 1080p (measured by hand in a release build) | 16 ms |
+
+#### Part 14b: the owed rules
+
+Work through section 8. The "must" rows are systems a player can see are missing; the "should" rows deepen something that already works. Split into several pull requests by area (perks; the road and the weather; the dead; the living; tools).
+
+#### Part 14c: the interface the design asks for
+
+- **Minimap** in a corner: the explored part of the current level with chalk marks and known traps.
+- **Hand bar:** what is in each hand and on the belt, with keys that use the belt items. The design asks for 1 to 4; those keys also pick from the Use list, so give the belt its own keys or only take 1 to 4 for the belt when no list is open.
+- **Status strip** with stamina, wounds by location, Nerve and dread, light remaining, carried weight and time of day, laid out as one strip rather than lines of text.
+- **Trade screen** with the trader's goods and the player's pack as two grids side by side, the same drag and drop as containers, and a running total that a Bargain check adjusts. Today trading is a list.
+- **Long task progress:** a bar showing turns left, stamina cost and noise, with the log running beside it, and a stop when something stirs or the light goes out (finding 30: a job went on in the dark).
+- **Dread at the edges:** dread distorts the edges of the screen and the reliability of the log, never the controls.
+- **The looter shows what they wear and hold** (finding 21): armour class (none, leather, mail, plate) and the held weapon, torch or shield drawn over the background's sprite.
+- Small items still open from the playtest report: sarcophagi and other furniture are walked onto (finding 12); the camp map shows buildings as blank squares (20); mounds read as walled yards rather than hills (23); "Mend" should read "Hone" or "Work over" for new goods (25); the shaft of a collapsed mound looks like an open mound's door (42); coin stacks of one kind lie separately in a sarcophagus (43); "1 bog herbs" (64); the menu notice sits tight under Quit.
+
+#### Part 14d: options, rebinding and the forgiving mode
+
+- An options screen from the main menu and the in-game menu, saved to `user://settings.cfg`: key rebinding for every action in `KEY_HELP` (through Godot's `InputMap`), text size of the log and panels (three sizes), a high-contrast colour set (the whisper colour must stay distinct), volume per bus (master, music, effects, ambience), window or full screen, UI scale, and hints on or off.
+- The forgiving mode, chosen when a new world starts and shown on the menu: see decision 9.5.
+
+#### Part 14e: a first expedition that teaches by doing
+
+- No separate tutorial. The nearest field is always a cairn scatter. Place a short trail of the old diggers' chalk marks there, each a sign with one tip (light, sneaking, a sealed cairn and the pickaxe, a trap's tell, the load, getting home before dark). Each tip shows once per world.
+- Contextual hints in the log the first time something happens (first dark, first sealed mound, first fight, first heavy load, first trap found, first wound, first night falling while out). Off in options.
+- A quick start on the creation screen: one of the eight backgrounds picked at random with a generated name, for players who do not want to build.
+
+#### Part 14f: balance with a whole campaign, and saves that last
+
+- A scripted greedy looter in the core (no Godot) plays a whole campaign on a fixed seed: picks the nearest unopened mound by rumour, breaks in, loots until the pack is full or the light is low, goes home, sells, buys points and kit, and moves to the next ring when the haul flattens. Run it over many seeds in release and compare with the targets:
+
+| Tier | Haul per expedition (silver) | Running costs | Left over | Development points if half goes on entertainment | Expeditions spent in the tier |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 150 to 400 | 60 | 90 to 340 | 0.5 to 2 | 7 to 9 |
+| 2 | 400 to 1,000 | 120 | 280 to 880 | 1.5 to 4.5 | 9 to 11 |
+| 3 | 1,000 to 2,500 | 250 | 750 to 2,250 | 4 to 11 | 9 to 11 |
+| 4 | 2,500 to 6,000 | 500 | 2,000 to 5,500 | 10 to 27 | 6 to 8 |
+| 5 | 6,000 and up | 1,000 | 5,000 and up | 25 and up | 4 to 6 |
+
+A full campaign is 35 to 45 expeditions for a looter who survives. Tune with the levers in order of reach: `data/loot.ron` (`ranks`, `coin`, the tier multipliers), the `ranks` and `tomb_states` of `data/districts/*.ron`, prices in `data/camp.ron`, `restock::DIGS` (how often gangs dig) and `rules::CARRY_BASE`. Record each change.
+
+- Open balance findings from the playtests: clearing rubble takes a full stamina pool for a pile and a half (finding 39); a thief's 12 stamina is spent by the first mound before any fight (45); restocking keeps about 45 rooms in 100 and changes 20 when a whole field is walked (a note from 10d).
+- **Saves that last.** From the first release on, saves must load in later builds. Replace "too old" with a chain of migrations, one function per version step from the release version on, each with a test that loads a stored save of the older version.
+
+#### Part 14g: release builds
+
+- `godot/export_presets.cfg` with Windows Desktop and Linux presets, and the GDExtension's release library paths (already in `godot/dungeon_blade.gdextension`).
+- A release workflow (`.github/workflows/release.yml`) on a version tag: build the Rust library in release on `windows-latest` and `ubuntu-latest`, download Godot 4.8 and its export templates, run `godot --headless --export-release`, zip each build with the licence and a short player README, run the smoke test on the Linux build under xvfb, and attach both zips to a GitHub release.
+- Version 1.0.0 shown on the menu.
+
+#### Part 14h: the last sweep for placeholders
+
+Before calling the game finished, check each of these and fix what fails:
+
+- Every `ItemKind`, `ActorKind`, `StructureKind`, tile and trap draws from a sprite, not a `paint.rs` fallback shape. Write a test or a smoke scenario that lists every kind whose sprite is missing and fails if the list is not empty. Petr's wall ends, upright stones and facing stones (PR 40) are placed; the floorless octagon and hall are used in the maze districts or removed.
+- Every event that should be heard has a sound in `godot/audio/sounds.json`, and each area has its ambient bed (field by day, field by night, crypt, each maze district theme, the deep, camp).
+- Every trader, person and creature has text for every situation it can be in. No "nothing to offer" for anyone who stands in camp.
+- No working name that is a placeholder in tone (decision 9.1). No debug line in the log.
+- The README describes the finished game for a player, with current screenshots.
+
+## 8. The owed backlog
+
+Smaller rules that earlier milestones left for later. "Must" means a player can see the gap. Build them in part 14b unless a part in section 7 already takes them.
+
+| Area | Item | Owed from | Priority |
+| --- | --- | --- | --- |
+| Character | Perks at ratings 4 and 6 for every skill (the Rules reference lists 36; only Trap-smith exists, as a bare rating check) | 3 | Must |
+| Character | Healer's wariness of the marked; tier 3 parley with the dead and rising as a wight at six marks | 11 | Should |
+| Sorcery | The Steady rite perk, the later rites, a teacher at camp | 11 | Must |
+| Sorcery | Ghost salt against the wraith; Sever the thread at range; salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
+| Road and day | Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table) | 9, 10 | Must |
+| Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
+| Field | Lighting an unlit brazier (built with the Smith-King's Forge in 12d) | 9 | Must |
+| Field | Deep water as a crossing; a ragged pit sprite | 9 | Should |
+| The dead | Creatures using stairs; a wight following to another level and to the surface at night; parley with a wight | 9, 10b | Must |
+| The dead | Bone-walkers standing again at a restock unless the skull was smashed | 10d | Should |
+| The dead | Ghoul dragging; the niche lurker holding the searching arm; spider webs that hold; distracting rats with rations; beetles going to a light left on the ground | 10a | Should |
+| The dead | False shapes at the edge of sight for the haunted; the local names district themes give creatures | 10b, 10c | Should |
+| The dead | The out-of-tier bonus: +1 Attack, Defence and Hit per tier above the creature's own, at most 2 | 10e | Must |
+| The dead | Jars breaking in a fall; burning oil underfoot | 10b | Should |
+| The living | Looters, whisperers, cultists and scavengers on the wandering table; ambush by creatures | 10 | Must |
+| The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; gangs and the dead fighting each other; tracking a gang by its marks | 10d | Should |
+| The living | A gang waiting outside a fresh dig; gangs selling rumours; a dead hired hand raised by the cult; cult cells raising what they kill; the bone heap striking gangs | 10d, 10e | Should |
+| Hired help | Hands harmed by gas and traps | 10d | Must |
+| Tools | Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits | 6, 11 | Should |
+| Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
+| Lore | Whispers as a third source of a lord's name | 10e | Should |
+
+## 9. Decisions on the open questions
+
+The design document's "Open questions" section listed defaults to follow until Petr said otherwise. He made the project hands-off and asked for open questions to be decided and recorded. These are decided:
+
+1. **Names.** Petr's setting file never arrived. The working names in `data/text/names.ron` (the realm Corvanne, House Daran, the Grubstake camp, the Hollowmoor, the Hesk builders, the Low Mother, the silver stag, the Pale Wyrm, Maelis, Ysveth the Red Princess, the Wyrm's Tithe, the Red Thread, the Sealkeepers, the hollow folk, the Carrion Court) are the release names. If the setting file arrives later, renaming is one edit to `names.ron`, because no prose spells a name.
+2. **The sisters and the villain.** The sorceress is the captive princess's elder sister, and the villain is a dragon that made itself a lich. Both as the design proposed.
+3. **The true name has four parts**, as `names.ron` and the four `name_part` fragments already have it. The Bestiary's "seven lore fragments" is replaced by this. The Wyrm thread's sixth fragment gives the whole name as a fallback.
+4. **Dice, points, attributes:** 2d6 plus attribute plus skill, 40 creation points with no rating above 5, Willpower as the attribute and Empathy as its skill, support pairs Packing to Bargain and Poisons to Healing and Witchcraft. All as built.
+5. **Death and the forgiving mode.** Death is permanent and the world persists, as built. The forgiving mode is an option chosen when a world starts and kept for that world: at death the looter wakes in camp at the next dawn with one serious wound and none of what they carried, which lies where they fell as a body that never rises. Ratings, rites and marks are kept. The menu and the list of the fallen mark a forgiving world.
+6. **The next looter's bonus** is 3 creation points per act reached beyond the first, or the current 3 per ring walked beyond the near ring, whichever is larger, at most 6.
+7. **One looter**, with hired hands (five trades) as built. No party.
+8. **The region** is twelve fields on a regional map, as built, not one continuous map. After an ending, fields beyond the far ring open (13f).
+9. **Item sizes:** each size of spear, bow, shield and two-handed weapon is its own item, as built.
+10. **Trail length:** 300 turns each way to the near ring, 1,200 to the middle and 3,000 to the far, as built in 12a (the design's table said 300, 700 and 1,200; the longer trail was chosen so that far fields mean camping out).
+
+## 10. Definition of done for the whole game
+
+- [ ] Milestones 12, 13 and 14 merged, each part with its Implementation log entry.
+- [ ] All four endings reachable from one save (test and smoke scenario).
+- [ ] A greedy scripted campaign lands inside the economy targets over many seeds.
+- [ ] Every performance budget holds in CI.
+- [ ] No fallback shapes: the missing-sprite check passes. Every event has its sound and every area its ambience.
+- [ ] No stub systems: every trader, every person in camp and every key in the help does what it says.
+- [ ] Options with rebinding, text size, colour, volume and the forgiving mode.
+- [ ] Saves from 1.0 load in later builds.
+- [ ] Windows and Linux release builds made by CI from a tag, with the smoke test run on the Linux build.
+- [ ] Someone who has never seen the game finishes a first expedition without help.
+
+## 11. What only Petr can do
+
+- **An outside player** for the done line of milestone 14, and ideally a few for balance. The build can be handed over as the release zip from part 14g.
+- **A Windows check** of the release build. CI builds it, but nobody on the build side has run the game on Windows yet.
+- **The setting file**, if he still wants his own names in place of the working ones (optional, see 9.1).
+
+## 12. Decisions made while finishing
+
+Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.

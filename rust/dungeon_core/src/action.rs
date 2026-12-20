@@ -372,7 +372,7 @@ impl World {
             // into the signpost a setting out.
             if let Some(door) = door {
                 match self.structure(door).kind {
-                    StructureKind::CampFolk(_) => {
+                    StructureKind::CampFolk(_) | StructureKind::OldHand(_) => {
                         return self.player_interact(
                             InteractionTarget::Structure(door),
                             Interaction::Talk,
@@ -590,6 +590,9 @@ impl World {
                 match st.kind {
                     StructureKind::CampFolk(trader) if self.player().pos.is_adjacent(st.pos) => {
                         self.talk(trader, events)
+                    }
+                    StructureKind::OldHand(n) if self.player().pos.is_adjacent(st.pos) => {
+                        self.talk_old_hand(n as usize, events)
                     }
                     _ => {
                         events.push(Event::Message("There is nobody there to talk to.".into()));
