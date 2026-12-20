@@ -228,6 +228,8 @@ pub enum Event {
     /// The looter means to give the barrows up: whoever comes next is
     /// to be made, and then [`World::retire`] called.
     Retiring,
+    /// The story has reached its ending: show it (`World::ending_sheet`).
+    Ending,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

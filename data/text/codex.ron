@@ -394,6 +394,15 @@
                         "If the keepers trust the looter fully, two of them come into the hall with the looter and hold its mouth against what follows.",
                     ],
                 ),
+                (
+                    heading: "The end",
+                    list: [
+                        "From the day the way down opens, the rite on the princess closes in ten days; the days left show on the status line. After that she does not wake, though she can still be carried out.",
+                        "The story ends the first time the looter is in camp once her fate is settled: brought home, lost, or the rite closed with her still below.",
+                        "Rescued: she left the deep before the rite closed and came home alive. Aided: the blood rite was said, or the Wyrm was bound with blood. The two questions choose one of four endings, closed by a word on how the Wyrm was dealt with.",
+                        "After the ending the game goes on: the camp is still there in the morning, and so are the barrows.",
+                    ],
+                ),
             ],
             see_also: ["lore_threads", "hand_of_the_lich", "lich_dragon"],
         ),

@@ -369,22 +369,22 @@
         (
             id: "rescued_opposed",
             title: "The quiet moor",
-            text: "You speak the name, and the Wyrm is as small as you for as long as it takes. It is long enough. [princess_short] walks up out of the dark beside you, blinking at a sky she had stopped believing in. [sorceress] is not found. The tombs go quiet, one by one, the way a house goes quiet after a fever. You are rich. You buy a farm you never visit. Sometimes, at night, you still hear digging.",
+            text: "[princess_short] comes up out of the dark with you, blinking at a sky she had stopped believing in. [sorceress] is not found. The tombs go quiet, one by one, the way a house goes quiet after a fever. You are rich. You buy a farm you never visit. Sometimes, at night, you still hear digging.",
         ),
         (
             id: "lost_opposed",
             title: "The last of the line",
-            text: "The Wyrm dies with its name in its ears, but the rite had already begun, and [princess_short] does not wake. [sorceress] is gone. With no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
+            text: "The rite had already closed on her, and [princess_short] does not wake. [sorceress] is gone. With no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
         ),
         (
             id: "rescued_aided",
             title: "Two queens",
-            text: "[sorceress] finishes the rite the Wyrm began, and turns it. [princess_short] wakes. So does something in her sister's eyes that will not close again. They ride into [crown_city] together, and the bells ring, and nobody asks why the queens do not age. You are their champion and you carry their mark. The dead of the moor bow when you pass.",
+            text: "The rite the Wyrm began is finished in blood, and turned. [princess_short] wakes. So does something in her sister's eyes that will not close again. They ride into [crown_city] together, and the bells ring, and nobody asks why the queens do not age. You are their champion and you carry their mark. The dead of the moor bow when you pass.",
         ),
         (
             id: "lost_aided",
             title: "The new serpent",
-            text: "[sorceress] drinks what the Wyrm meant to drink, and keeps it down. Her sister does not wake, and she weeps for a long time, and then she stops. The Wyrm is gone. There is a new keeper under the hill, and she is hungrier, and she is not asleep. The barrows will never be empty again. Neither will [camp].",
+            text: "What the Wyrm meant to drink is drunk by another, and kept down. [princess_short] does not wake. Her sister weeps for a long time, and then she stops. There is a new keeper under the hill, and she is hungrier, and she is not asleep. The barrows will never be empty again. Neither will [camp].",
         ),
     ],
 )

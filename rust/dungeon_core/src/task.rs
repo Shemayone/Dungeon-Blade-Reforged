@@ -884,6 +884,7 @@ impl World {
         self.spring_attached(id, events);
         self.vault_forced(id);
         if job == Job::PryLid {
+            self.story.opened += 1;
             self.unseal(id, events, true);
             if let Some(storage) = self.structure(id).container {
                 events.push(Event::ContainerOpened(storage));

@@ -25,7 +25,7 @@ As of 20 December 2026: `main` is at PR 73, save version 27, 518 core tests pass
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a to 13d merged, 13e in pieces). Milestone 14 has not started.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is under way (13a to 13e merged; 13f next). Milestone 14 has not started.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 10 Roster, rivals and haunting (10a to 10e) | Done | 21 to 27, 30, 36, 50 |
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
-| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep level and the last tomb's hall (13e, first piece); the Wyrm's powers and the princess (13e, second piece); slay, roof and unbind (13e, third piece, first half) | 81 to 86 |
+| 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged | 81 to 92 |
 | 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. The rest not started | |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
@@ -544,6 +544,16 @@ Built: `data/tombs/drowned_choir.ron`, `data/tombs/smith_kings_forge.ron`, their
 - No save version change: the new puzzle parts are new variants at the end of `Laid`, and nothing else was added to the saved world.
 - The release generator run (200 fields) rerolls 8; the quick 20-seed run 1; the field median is 56,194 silver.
 - Smoke scripts the reshuffled maze broke: `deep` now accepts a looter who goes down before the thread is cut (new hook `game.is_standing()`), `hand` banishes the deep dead and keeps a light while searching for the jar, `unique` plays seed 6.
+
+### 13e last piece, 20 December (PR 92, save version 42)
+
+Built: `ending.rs` (`EndingText`, `EndingSheet`, `doom_starts` on the third act, `ending_settle` after `depths_settle`, `ending_sheet` for the screen), `Story.doom` (now the day the rite closes, 0 before the third act), `doom_told`, `ended_day`, `lost_looters` (filled by `next_looter`), `opened` (every lid prised), `Event::Ending`, `doom_days` in `data/story.ron`, `ending` in `data/text/story.ron`, the four ending texts in `lore.ron` rewritten to leave the Wyrm's fate to the closing. Front end: the ending panel (pictures from `Art::creature_still`), the rite's days on the status line. Hooks `game.ending_line(""|"act3"|"doom"|"lost"|"home"|"blood")`; smoke `endings` (set b, 44 runs); the done-line test `ending::tests::one_save_at_the_door_of_the_deep_ends_four_ways`.
+
+- The clock starts when a beat opens act 3 (`way_down`). `princess_past_waking` is the clock run out: chains struck after it leave her asleep.
+- Rescued needs `out_day` before the doom day, a home day, and not lost. Settled is: home, lost, or the clock run out before she left the deep. The ending comes once, in camp, only in a region game.
+- Aided is `Story.blood_rite` or the Wyrm `Bound` or `Held`. The closing is by the Wyrm's end key, and "alive" when nothing was done to it.
+- The campaign's numbers are the story's (it travels with the looter): the day of the ending counted from 1, the looters lost by name, the fence's whole payout (`CampState.fenced`), lids prised.
+- 13f picks up from here: what the world is after the ending.
 
 ### 13e third piece, last part, 20 December (PR 91, save version 41)
 

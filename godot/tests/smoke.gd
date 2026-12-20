@@ -92,7 +92,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -161,6 +161,10 @@ func _ready() -> void:
 	if scenario == "end":
 		game.use_deep_field()
 		await _run_end()
+		return
+	if scenario == "endings":
+		game.use_deep_field()
+		await _run_endings()
 		return
 	if scenario == "hired":
 		await _run_hired()
@@ -1211,6 +1215,48 @@ func _run_end() -> void:
 		return _fail("the looter lived to take it")
 	game.dread_line(0)
 	await _shot("420_the_wyrm_is_yours")
+	get_tree().quit(0)
+
+
+# The end of the story: in the third act, with the doom clock running,
+# the princess is stolen out of the deep and brought home, and the
+# ending's screen comes up in camp; Enter goes on playing.
+func _run_endings() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	game.gathering_line("region")
+	var line: String = game.ending_line("act3")
+	print("act three: ", line)
+	if not line.contains("left 10"):
+		return _fail("ten days on the doom clock: " + line)
+	game.depths_line("open")
+	game.depths_line("stair")
+	_alone_deep()
+	if game.depths_line("down").begins_with("could not"):
+		return _fail("the stair down to the deep is taken")
+	_alone_deep()
+	game.wyrm_line("her")
+	game.steal_line("away")
+	game.steal_line("chains")
+	game.steal_line("carry")
+	game.steal_line("out")
+	_alone_deep()
+	await _key(KEY_LESS)
+	game.story_line("camp")
+	await _key(KEY_KP_5)
+	line = game.ending_line("")
+	print("the end: ", line)
+	if not line.contains("ending rescued_opposed screen true"):
+		return _fail("she is home before the clock ran out, and nobody's blood was in it: " + line)
+	await _shot("421_the_quiet_moor")
+	await _key(KEY_ENTER)
+	line = game.ending_line("")
+	if not line.ends_with("screen false"):
+		return _fail("Enter goes on playing: " + line)
+	if not game.is_alive():
+		return _fail("the looter lives on after the end")
+	await _shot("422_the_morning_after")
 	get_tree().quit(0)
 
 

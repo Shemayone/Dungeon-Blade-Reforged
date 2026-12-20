@@ -275,6 +275,7 @@ impl World {
             self.legacy.fallen[n].name.clone(),
             self.legacy.fallen[n].pos,
         );
+        self.story.lost_looters.push(dead.clone());
 
         // Hired hands who were along make their own way and do not
         // hire on again; what they carried for the looter lies where

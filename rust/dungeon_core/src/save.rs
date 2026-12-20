@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 41;
+pub const VERSION: u32 = 42;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -76,6 +76,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_ways,
     before_the_princess,
     before_the_gathering,
+    before_the_ending,
 ];
 
 /// Version 1 was the build without a camp, which no one outside played.
@@ -326,6 +327,12 @@ fn before_the_wyrm(_: &[u8]) -> Result<Vec<u8>, String> {
 /// kept no end of the Wyrm. Its worlds are not brought forward.
 fn before_the_ways(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("it was made before the ways past the Wyrm, and cannot be continued".to_string())
+}
+
+/// Version 41 had no doom clock and no ending. Its worlds are not
+/// brought forward.
+fn before_the_ending(_: &[u8]) -> Result<Vec<u8>, String> {
+    Err("it was made before the story could end, and cannot be continued".to_string())
 }
 
 /// Version 40 had no one come to the end: no hands of the lich from the
