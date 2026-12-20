@@ -1187,6 +1187,30 @@ impl Game {
         GString::from(self.world.ways_line().as_str())
     }
 
+    /// How it goes with the princess; "chains", "carry", "down" or
+    /// "out" first, for the test scripts (see `World::qa_steal`).
+    #[func]
+    fn steal_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_steal(&what) else {
+                return GString::from(format!("could not {what}").as_str());
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.steal_line().as_str())
+    }
+
     /// The next game is one maze field with no region round it, as the
     /// test scripts written before the region knew it.
     #[func]
@@ -4515,10 +4539,17 @@ impl Game {
                         camera.set_position(target);
                         camera.reset_smoothing();
                     }
-                    self.log(if down {
+                    // Only a stair that comes out on the field reaches the
+                    // sky; the others go between depths of the dark.
+                    let level = self.world.player().pos.level;
+                    self.log(if self.world.is_open_sky(level) {
+                        "You are back under the sky."
+                    } else if !down {
+                        "You climb toward the light, still under the earth."
+                    } else if level == 1 {
                         "You are under the earth."
                     } else {
-                        "You are back under the sky."
+                        "You go deeper under the earth."
                     });
                 }
                 Event::Retiring => self.make_heir_of_living(),

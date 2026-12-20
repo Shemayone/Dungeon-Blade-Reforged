@@ -142,18 +142,20 @@ impl World {
             .count()
     }
 
-    /// The Wyrm of the deep, alive or not.
+    /// The Wyrm of the deep, alive or not, on whatever level it has come
+    /// up to.
     pub(crate) fn the_wyrm(&self) -> Option<ActorId> {
-        let level = self.depths.as_ref()?.level as usize;
+        self.depths.as_ref()?;
         self.actors()
-            .find(|(_, a)| a.kind == ActorKind::LichDragon && a.pos.level == level)
+            .find(|(_, a)| a.kind == ActorKind::LichDragon)
             .map(|(id, _)| id)
     }
 
     /// The Wyrm is done with, one way: it is no more, and the story keeps
     /// how.
     fn wyrm_ends(&mut self, end: WyrmEnd, events: &mut Vec<Event>) {
-        if self.story.wyrm_end.is_some() {
+        // A Wyrm left alive can still be killed after.
+        if self.story.wyrm_end.is_some_and(|e| e != WyrmEnd::Alive) {
             return;
         }
         self.story.wyrm_end = Some(end);
@@ -384,7 +386,7 @@ impl World {
 
     /// After every action: the Wyrm fallen in the fight is slain.
     pub(crate) fn slain_settle(&mut self, events: &mut Vec<Event>) {
-        if self.story.wyrm_end.is_some() {
+        if self.story.wyrm_end.is_some_and(|e| e != WyrmEnd::Alive) {
             return;
         }
         let Some(wyrm) = self.the_wyrm() else {

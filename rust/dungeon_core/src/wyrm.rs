@@ -127,6 +127,18 @@ pub struct WyrmState {
     /// comes down, and whether it has been heard to creak.
     pub roof_falls_at: Option<u64>,
     pub roof_creaked: bool,
+    /// Her chains are struck off; she woke when they were; she is on the
+    /// looter's back; the Wyrm's breath has hurt her this much.
+    pub chains_off: bool,
+    pub awake: bool,
+    pub carried: bool,
+    pub princess_hurt: u32,
+    /// The Wyrm has come up out of the deep after her, until dawn; where
+    /// it lay in its hall; the clock time it last came up a level, or
+    /// the looter last stood on its level.
+    pub abroad: bool,
+    pub home: Option<GridPos>,
+    pub came_up_at: u64,
 }
 
 impl World {
@@ -148,6 +160,15 @@ impl World {
             let actor = &mut self.actors[id.0 as usize];
             actor.mind.state = State::Guarding;
             actor.revealed = true;
+            let at = actor.pos;
+            self.spawn_structure(crate::entity::StructureKind::Chains, at);
+        }
+        let home = self
+            .actors()
+            .find(|(_, a)| a.kind == ActorKind::LichDragon && a.pos.level == level)
+            .map(|(_, a)| a.pos);
+        if let Some(d) = self.depths.as_mut() {
+            d.wyrm.home = home;
         }
         // The anchors of the rite are not to be seen until found.
         let Some(zone) = self.depths.as_ref().map(|d| d.hall_zone()) else {
@@ -338,6 +359,11 @@ impl World {
             })
             .map(|(other, _)| other)
             .collect();
+        let her = self
+            .the_princess()
+            .filter(|_| !self.carrying_princess())
+            .is_some_and(|h| self.in_breath(from, aim, self.actor(h).pos));
+        self.breath_on_princess(her, events);
         for other in caught {
             if self.is_visible(self.actor(other).pos) {
                 let who = self.actor_name(other);
@@ -371,6 +397,8 @@ impl World {
             return;
         }
         events.push(Event::Message(words().wyrm.breath_hits.clone()));
+        let carried = self.carrying_princess();
+        self.breath_on_princess(carried, events);
         self.last_harm = "the grave breath".to_string();
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
         self.add_dread(r.breath_dread, events);

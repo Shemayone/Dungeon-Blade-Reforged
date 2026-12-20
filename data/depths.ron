@@ -79,4 +79,17 @@
         anchor_reach: 4,
         anchor_turns: 10,
     ),
+    // Stealing the princess.
+    steal: (
+        // Striking off her chains: turns of work (Might at Hard; a
+        // crowbar helps) and the stamina it costs.
+        chain_turns: 20,
+        chain_stamina: 4,
+        // Her weight on the looter's back, in tenths of a stone.
+        weight: 120,
+        // With her gone from its hall the Wyrm comes up after her: this
+        // many turns after the looter reaches a level, it is there too.
+        // At the next dawn it goes back down.
+        rises_after: 6,
+    ),
 )

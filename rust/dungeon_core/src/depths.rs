@@ -57,6 +57,7 @@ pub struct DepthsRules {
     pub wyrm: crate::wyrm::WyrmRules,
     pub princess_hits: u32,
     pub ways: crate::ways::WaysRules,
+    pub steal: crate::steal::StealRules,
 }
 
 /// A place of the deep in words.
@@ -81,6 +82,7 @@ pub struct DepthsText {
     pub wyrm: crate::wyrm::WyrmText,
     pub princess: crate::wyrm::PrincessText,
     pub ways: crate::ways::WaysText,
+    pub steal: crate::steal::StealText,
 }
 
 impl DepthsText {
@@ -101,6 +103,7 @@ impl DepthsText {
         self.wyrm.fill();
         self.princess.fill();
         self.ways.fill();
+        self.steal.fill();
     }
 }
 
@@ -574,6 +577,7 @@ impl World {
         }
         self.slain_settle(events);
         self.roof_settle(events);
+        self.steal_settle(events);
         let Some(d) = self.depths.as_ref() else {
             return;
         };

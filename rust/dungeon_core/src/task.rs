@@ -50,6 +50,8 @@ pub enum Job {
     BreakPillar,
     /// Break an anchor of the Wyrm's rite.
     BreakAnchor,
+    /// Strike the princess's chains off the rock.
+    StrikeChains,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -78,6 +80,7 @@ impl Job {
             Self::SetSeal => "Seat the stone",
             Self::BreakPillar => "Break the pillar",
             Self::BreakAnchor => "Break the rite",
+            Self::StrikeChains => "Strike off the chains",
         }
     }
 
@@ -86,7 +89,7 @@ impl Job {
     pub fn desperate(self) -> bool {
         matches!(
             self,
-            Self::BreakProp | Self::BreakPillar | Self::BreakAnchor
+            Self::BreakProp | Self::BreakPillar | Self::BreakAnchor | Self::StrikeChains
         )
     }
 
@@ -108,6 +111,7 @@ impl Job {
             Self::SetSeal => "seating the keepers' stone",
             Self::BreakPillar => "breaking the pillar",
             Self::BreakAnchor => "unpicking the rite",
+            Self::StrikeChains => "striking at her chains",
         }
     }
 
@@ -146,6 +150,15 @@ impl Job {
                 let r = &crate::depths::rules().ways;
                 row(r.anchor_turns, Skill::Witchcraft, Difficulty::Severe, 2)
             }
+            Self::StrikeChains => {
+                let r = &crate::depths::rules().steal;
+                row(
+                    r.chain_turns,
+                    Skill::Might,
+                    Difficulty::Hard,
+                    r.chain_stamina,
+                )
+            }
             Self::SetSeal => {
                 let r = crate::keepers::rules();
                 row(
@@ -176,6 +189,7 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::KeepersSeal => &[Job::SetSeal, Job::BreakCapstone, Job::PryCapstone],
         StructureKind::MarkedPillar => &[Job::BreakPillar],
         StructureKind::RiteAnchor => &[Job::BreakAnchor],
+        StructureKind::Chains => &[Job::StrikeChains],
         _ => &[],
     }
 }
@@ -381,6 +395,11 @@ impl World {
             Job::Rest | Job::Make => Ok(bare(0)),
             Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
             Job::BreakAnchor => Ok(bare(0)),
+            Job::StrikeChains => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
+                .unwrap_or(Kit {
+                    sound: Sound::PickStrike,
+                    ..bare(din::CROWBAR)
+                })),
             Job::BreakPillar => pickaxe()
                 .or_else(improvised)
                 .ok_or_else(|| "That is work for a pickaxe.".to_string()),
@@ -790,6 +809,9 @@ impl World {
         if job == Job::BreakAnchor {
             return self.anchor_broken(id, events);
         }
+        if job == Job::StrikeChains {
+            return self.chains_struck(id, events);
+        }
         let at = self.structure(id).pos;
         self.structures[id.0 as usize].state = OpenState::Open;
         let (sound, loudness, text) = match job {
@@ -848,7 +870,8 @@ impl World {
             | Job::Make
             | Job::SetSeal
             | Job::BreakPillar
-            | Job::BreakAnchor => return,
+            | Job::BreakAnchor
+            | Job::StrikeChains => return,
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));

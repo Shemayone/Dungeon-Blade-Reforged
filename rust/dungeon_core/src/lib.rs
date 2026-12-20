@@ -65,6 +65,7 @@ pub mod snare;
 pub mod spirit;
 pub mod spread;
 pub mod stamp;
+pub mod steal;
 pub mod story;
 pub mod task;
 pub mod testament;

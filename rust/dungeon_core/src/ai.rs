@@ -666,6 +666,9 @@ impl World {
     /// of what it did.
     pub(crate) fn creature_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
         let kind = self.actor(id).kind;
+        if kind == ActorKind::Princess {
+            return self.princess_turn(id, events);
+        }
         let Some(stats) = kind.stats() else {
             return cost::WAIT;
         };

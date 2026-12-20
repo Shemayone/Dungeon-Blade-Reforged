@@ -144,6 +144,10 @@ impl ActorKind {
     /// Speed in percent of a looter's pace. An action that costs one turn
     /// takes `100 / speed` turns for this kind.
     pub fn speed(self) -> u32 {
+        // She walks at half a looter's pace, barefoot, after a long sleep.
+        if self == Self::Princess {
+            return 50;
+        }
         match self.stats() {
             Some(stats) => 10_000 / stats.pace_x100,
             None => 100,
