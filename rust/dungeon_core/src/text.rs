@@ -222,6 +222,15 @@ pub struct CampText {
     pub carousing: Carousing,
     pub epitaphs: Vec<String>,
     pub hireling: Hireling,
+    pub old_hand: OldHand,
+}
+
+/// What is said of and by a looter who gave the barrows up.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OldHand {
+    pub greetings: Vec<String>,
+    pub leaving: Vec<String>,
 }
 
 /// What a hired hand says underground.
@@ -338,6 +347,9 @@ pub enum FactKind {
     Cache,
     Trap,
     SecretDoor,
+    Danger,
+    Piece,
+    Answer,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -349,6 +361,15 @@ struct Fact {
 #[derive(Debug, Clone, Deserialize)]
 struct Rumours {
     facts: Vec<Fact>,
+    idle: Vec<String>,
+    story: Vec<StoryTalk>,
+}
+
+/// Talk that belongs to an act of the story.
+#[derive(Debug, Clone, Deserialize)]
+struct StoryTalk {
+    act: u8,
+    text: String,
 }
 
 /// What a piece of lore is found written on.
@@ -435,6 +456,12 @@ pub struct Text {
     /// `{weakness}` to fill.
     pub lord_names: Vec<String>,
     pub lord_weaknesses: Vec<String>,
+    /// Every line the camp has about the field, by what it is about.
+    pub rumour_facts: Vec<(FactKind, String)>,
+    /// Talk that says nothing about the field, and talk of the story
+    /// with the act it belongs to.
+    pub rumour_idle: Vec<String>,
+    pub rumour_story: Vec<(u8, String)>,
     pub whispers: Whispers,
     /// Given names and epithets of the buried.
     pub dead_given: Vec<String>,
@@ -657,6 +684,11 @@ fn load() -> Result<Text, String> {
         lines.iter_mut().for_each(fix);
     }
     camp.arrival.iter_mut().for_each(fix);
+    if camp.old_hand.greetings.is_empty() || camp.old_hand.leaving.is_empty() {
+        return Err("data/text/camp.ron: the old hand has nothing to say".into());
+    }
+    camp.old_hand.greetings.iter_mut().for_each(fix);
+    camp.old_hand.leaving.iter_mut().for_each(fix);
     camp.epitaphs.iter_mut().for_each(fix);
     for lines in [
         &mut camp.carousing.modest,
@@ -694,6 +726,20 @@ fn load() -> Result<Text, String> {
     }
     if mound_rumours.is_empty() {
         return Err("data/text/rumours.ron: no rumour about the state of a mound".into());
+    }
+    let rumour_facts: Vec<(FactKind, String)> = rumours
+        .facts
+        .iter()
+        .map(|f| (f.fact, fill_with(&terms, &f.text)))
+        .collect();
+    let rumour_idle: Vec<String> = rumours.idle.iter().map(|t| fill_with(&terms, t)).collect();
+    let rumour_story: Vec<(u8, String)> = rumours
+        .story
+        .iter()
+        .map(|t| (t.act, fill_with(&terms, &t.text)))
+        .collect();
+    if rumour_idle.is_empty() {
+        return Err("data/text/rumours.ron: no idle talk".into());
     }
     let mut lore: LoreText = ron::from_str(include_str!("../../../data/text/lore.ron"))
         .map_err(|e| spot("lore.ron", e))?;
@@ -744,6 +790,9 @@ fn load() -> Result<Text, String> {
         mound_rumours,
         lord_names,
         lord_weaknesses,
+        rumour_facts,
+        rumour_idle,
+        rumour_story,
         whispers,
         dead_given: names.dead_given,
         dead_epithets: names.dead_epithets,

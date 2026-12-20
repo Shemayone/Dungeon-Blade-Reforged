@@ -85,6 +85,8 @@ pub struct Game {
     /// The looter being made follows one who died: they wake in the
     /// same camp, in the world as it stands.
     heir: bool,
+    /// The heir being made takes the tent of a looter who retired.
+    retiring: bool,
     /// The ring of the region the next field is made in.
     ring: String,
     /// The main menu is up.
@@ -187,6 +189,7 @@ impl INode2D for Game {
             practice: false,
             lone: false,
             heir: false,
+            retiring: false,
             ring: "near".to_string(),
             map: None,
             region_map: None,
@@ -531,6 +534,17 @@ impl INode2D for Game {
                             0.7
                         };
                         buildings.push((building, shade, at));
+                    }
+                    if let StructureKind::OldHand(n) = st.kind {
+                        let look = self
+                            .world
+                            .old_hand(n)
+                            .and_then(|r| r.background)
+                            .map(crate::art::background_slug);
+                        if !self.art.old_hand(&mut canvas, at, look.as_deref()) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
                     }
                     if let Some(done) = self.art.camp_thing(&mut canvas, st.kind, beat, at) {
                         if !done {
@@ -2035,6 +2049,100 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// For the test scripts: what the camp has told and how it takes to
+    /// the looter, as one line. "rich" leaves a thousand silver with the
+    /// fence; "old" walks the looter into the first old hand.
+    #[func]
+    fn rumour_line(&mut self, what: GString) -> GString {
+        match what.to_string().as_str() {
+            "rich" => self.world.qa_bank(10_000),
+            "old" => {
+                let at = self
+                    .world
+                    .structures()
+                    .find(|(_, s)| s.kind == StructureKind::OldHand(0))
+                    .map(|(_, s)| s.pos);
+                if let Some(at) = at {
+                    let beside = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+                        .into_iter()
+                        .map(|(dx, dy)| at.offset(dx, dy))
+                        .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+                    if let Some(beside) = beside {
+                        self.world.player_mut().pos = beside;
+                        self.world.refresh_sight();
+                        let dir = dungeon_core::geom::Dir8::ALL
+                            .into_iter()
+                            .find(|d| beside.offset(d.delta().0, d.delta().1) == at);
+                        if let Some(dir) = dir {
+                            self.act(Action::Move(dir));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        let stands = self
+            .world
+            .structures()
+            .filter(|(_, s)| matches!(s.kind, StructureKind::OldHand(_)))
+            .count();
+        let esteem: Vec<String> = [Trader::Smith, Trader::Outfitter, Trader::Keeper]
+            .into_iter()
+            .map(|t| format!("{} {}", t.name(), self.world.esteem(t)))
+            .collect();
+        GString::from(
+            format!(
+                "{}; standing {}; dear {:?} cheap {:?}; old hands standing {}",
+                self.world.rumour_line_of_state(),
+                esteem.join(", "),
+                self.world.camp().dear,
+                self.world.camp().cheap,
+                stands
+            )
+            .as_str(),
+        )
+    }
+
+    /// For the test scripts: stands the looter by one of the camp's
+    /// people and makes the deal on their list whose label begins so.
+    #[func]
+    fn deal_with(&mut self, who: GString, label: GString) -> bool {
+        let trader = match who.to_string().as_str() {
+            "diggers" => Trader::Diggers,
+            "keeper" => Trader::Keeper,
+            "smith" => Trader::Smith,
+            "outfitter" => Trader::Outfitter,
+            "fence" => Trader::Fence,
+            _ => return false,
+        };
+        let at = self
+            .world
+            .camp_folk()
+            .find(|(_, t)| *t == trader)
+            .map(|(id, _)| self.world.structure(id).pos);
+        let Some(at) = at.filter(|_| self.world.at_camp()) else {
+            return false;
+        };
+        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+            .into_iter()
+            .map(|(dx, dy)| at.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(free) = free else {
+            return false;
+        };
+        self.world.player_mut().pos = free;
+        self.world.refresh_sight();
+        self.open_camp(trader);
+        let found = self
+            .camp
+            .as_mut()
+            .is_some_and(|c| c.bind_mut().choose(&label.to_string()));
+        if found {
+            self.camp_deal_now();
+        }
+        found
+    }
+
     /// Stands the looter by the hiring post and takes the row of its
     /// list whose label begins with `label`, as walking up and pressing
     /// Enter on it would. For the test scripts.
@@ -2763,6 +2871,17 @@ impl Game {
     }
 
     pub(crate) fn cancel_creation(&mut self) {
+        // A looter who thought of giving it up thinks better of it.
+        if self.retiring {
+            self.retiring = false;
+            self.heir = false;
+            self.playing = true;
+            if let Some(creation) = &mut self.creation {
+                creation.set_visible(false);
+            }
+            self.log("You think better of it. The barrows can have you a while longer.");
+            return;
+        }
         if !self.in_menu && !self.playing && self.making.is_none() {
             self.open_menu(String::new());
         }
@@ -2891,7 +3010,11 @@ impl Game {
         // takes long enough to make that it is made on another thread.
         if self.heir {
             self.heir = false;
-            self.succeed(name, character, background);
+            if std::mem::take(&mut self.retiring) {
+                self.take_over(name, character, background);
+            } else {
+                self.succeed(name, character, background);
+            }
             return;
         }
         if self.field_start || self.practice {
@@ -2989,6 +3112,48 @@ impl Game {
         self.refresh_ui();
     }
 
+    /// The looter in hand gives the barrows up: the creation screen
+    /// opens for whoever takes the tent, and Escape there leaves things
+    /// as they were.
+    fn make_heir_of_living(&mut self) {
+        if self.world.cannot_retire().is_some() {
+            return;
+        }
+        self.retiring = true;
+        self.close_camp();
+        self.close_map();
+        self.close_region();
+        self.playing = false;
+        self.sneaking = false;
+        self.running = false;
+        self.target = None;
+        // Another face, another name, whoever it turns out to be.
+        self.seed = self
+            .seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.make_heir();
+    }
+
+    /// The new looter takes the tent of one who retired.
+    fn take_over(&mut self, name: &str, character: Character, background: Option<Background>) {
+        let events = self.world.retire(name, character, background);
+        self.clear_the_ground();
+        self.enter_play();
+        self.save_now();
+        let what = background.map_or("looter".to_string(), |b| b.name().to_lowercase());
+        let silver = background.unwrap_or(Background::Thief).silver();
+        self.log(&format!(
+            "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver, in a tent that was someone else's."
+        ));
+        for event in events {
+            if let Event::Message(text) = event {
+                self.log(&text);
+            }
+        }
+        self.refresh_ui();
+    }
+
     /// Opens the creation screen for the looter who follows the dead
     /// one of the world in hand.
     fn make_heir(&mut self) {
@@ -3074,12 +3239,21 @@ impl Game {
         }
         out += "  \n";
         if !camp.rumours.is_empty() {
-            out += "\n  What the old diggers said:\n";
+            out += "\n  What the camp said:\n";
             // The newest last, and no more than fit.
             let from = camp.rumours.len().saturating_sub(6);
             for r in &camp.rumours[from..] {
-                out += &format!("  Day {}: {}  \n", r.day, r.text);
+                let face = match r.believed {
+                    Some(true) => " (the teller believed it)",
+                    Some(false) => " (the teller did not believe it)",
+                    None => "",
+                };
+                out += &format!("  Day {}: {}{face}  \n", r.day, r.text);
             }
+        }
+        if !camp.retired.is_empty() {
+            let names: Vec<&str> = camp.retired.iter().map(|r| r.name.as_str()).collect();
+            out += &format!("\n  Retired to the rumour table: {}  \n", names.join(", "));
         }
         out
     }
@@ -3951,6 +4125,7 @@ impl Game {
                         "You are back under the sky."
                     });
                 }
+                Event::Retiring => self.make_heir_of_living(),
                 Event::Trade(trader) => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");

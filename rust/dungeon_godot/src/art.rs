@@ -201,6 +201,14 @@ impl Art {
         )
     }
 
+    /// A looter who gave the barrows up: their own sheet, standing, the
+    /// colour gone a little out of them.
+    pub fn old_hand(&self, c: &mut Gd<CanvasItem>, at: Vector2, look: Option<&str>) -> bool {
+        let look = look.unwrap_or("wanderer");
+        let faded = Color::from_rgba(0.86, 0.84, 0.80, 1.0);
+        self.blit_sheet_tinted(c, &format!("player/{look}_a"), 0, at, false, faded)
+    }
+
     /// A creature from the generated set: two idle frames, one striking,
     /// one fallen. `name` is `ActorKind::name()`.
     pub fn creature(

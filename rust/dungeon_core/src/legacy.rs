@@ -64,6 +64,17 @@ pub fn rules() -> &'static LegacyRules {
     })
 }
 
+/// A looter of this camp who gave the barrows up and stayed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Retired {
+    pub name: String,
+    pub background: Option<Background>,
+    /// The day they hung the pack up.
+    pub day: u32,
+    /// The visit on which they last told what they know.
+    pub told: u32,
+}
+
 /// How a looter who fell lies now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Rest {
@@ -160,28 +171,9 @@ impl World {
         }
     }
 
-    /// The dead looter becomes a body on the floor with what they had.
-    fn lay_body(&mut self) -> usize {
-        let at = self.player().pos;
-        // On the cell itself if nothing stands there, else beside it.
-        let bare = |w: &World, p: GridPos| {
-            w.is_passable(p)
-                && w.levels[p.level]
-                    .cell(p.x, p.y)
-                    .is_some_and(|c| c.structures.is_empty())
-        };
-        let spot = std::iter::once(at)
-            .chain(
-                Dir8::ALL
-                    .into_iter()
-                    .map(|d| at.offset(d.delta().0, d.delta().1)),
-            )
-            .find(|p| bare(self, *p))
-            .unwrap_or(at);
-        let body = self.spawn_structure(StructureKind::DeadLooter, spot);
-        let pack = self.structure(body).container;
-
-        let wielded = self.player().equipment[EquipSlot::MainHand.index()];
+    /// Everything the looter has on them goes into `pack`, and what
+    /// does not fit there onto the ground at `spot`.
+    fn unload_looter(&mut self, pack: Option<ContainerId>, spot: GridPos) {
         // What was worn and held first, then what the bag and the belt
         // held, then the bag.
         let worn: Vec<ItemId> = self.player().equipment.iter().flatten().copied().collect();
@@ -210,6 +202,31 @@ impl World {
         for slot in self.player_mut().equipment.iter_mut() {
             *slot = None;
         }
+    }
+
+    /// The dead looter becomes a body on the floor with what they had.
+    fn lay_body(&mut self) -> usize {
+        let at = self.player().pos;
+        // On the cell itself if nothing stands there, else beside it.
+        let bare = |w: &World, p: GridPos| {
+            w.is_passable(p)
+                && w.levels[p.level]
+                    .cell(p.x, p.y)
+                    .is_some_and(|c| c.structures.is_empty())
+        };
+        let spot = std::iter::once(at)
+            .chain(
+                Dir8::ALL
+                    .into_iter()
+                    .map(|d| at.offset(d.delta().0, d.delta().1)),
+            )
+            .find(|p| bare(self, *p))
+            .unwrap_or(at);
+        let body = self.spawn_structure(StructureKind::DeadLooter, spot);
+        let pack = self.structure(body).container;
+
+        let wielded = self.player().equipment[EquipSlot::MainHand.index()];
+        self.unload_looter(pack, spot);
 
         let day = (self.turn() / (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS)) as u32 + 1;
         let cause = self
@@ -273,6 +290,34 @@ impl World {
         }
         self.hire.owed = 0;
 
+        self.take_the_tent(name, character, background);
+
+        // The camp knows where the last one went down.
+        let whereabouts = match self.mound_over(at) {
+            Some(mound) => format!("under {mound}"),
+            None if at.level == 0 => "out among the mounds".to_string(),
+            None => "under the barrows".to_string(),
+        };
+        self.marks.push(crate::travel::Mark {
+            pos: at,
+            chalk: false,
+            text: format!("{dead} fell here"),
+        });
+        say(
+            &mut events,
+            format!(
+                "The camp is still talking of {dead}, who went down {whereabouts} and did not come up. Someone has marked the place on your map. What {dead} carried is there yet, unless the dead or the other gangs have it."
+            ),
+        );
+        self.camp_stirs(&mut events);
+        self.refresh_sight();
+        events
+    }
+
+    /// Another looter wakes in the camp's tent in place of the one who
+    /// had it: new ratings and a new kit, the same camp. The field has
+    /// until the next dawn to itself.
+    fn take_the_tent(&mut self, name: &str, character: Character, background: Option<Background>) {
         // The new looter, in the bed the last one left.
         let bed = self.camp_bed.unwrap_or(self.player().pos);
         let mut looter = Actor::new(ActorKind::Looter, bed, self.time);
@@ -299,6 +344,12 @@ impl World {
         self.camp.lessons.clear();
         self.camp.legend = false;
         self.camp.visit += 1;
+        self.camp.haggled.clear();
+        self.camp.sold.clear();
+        self.camp.bought.clear();
+        self.camp.told = 0;
+        self.camp.raised_skill = false;
+        self.camp.raised_attribute = false;
         let silver = background.unwrap_or(Background::Thief).silver();
         self.earn(silver * 10, &mut Vec::new());
 
@@ -308,26 +359,132 @@ impl World {
             - crate::light::turn_of_day(self.turn());
         self.skip(turns, &mut Vec::new());
         self.restock(&mut Vec::new());
+    }
 
-        // The camp knows where the last one went down.
-        let whereabouts = match self.mound_over(at) {
-            Some(mound) => format!("under {mound}"),
-            None if at.level == 0 => "out among the mounds".to_string(),
-            None => "under the barrows".to_string(),
-        };
-        self.marks.push(crate::travel::Mark {
-            pos: at,
-            chalk: false,
-            text: format!("{dead} fell here"),
+    /// Why the looter cannot give the barrows up just now, if they
+    /// cannot.
+    pub fn cannot_retire(&self) -> Option<String> {
+        if self.over.is_some() {
+            return Some("It is late for that.".into());
+        }
+        if !self.at_camp() {
+            return Some("That is done in camp, not out here.".into());
+        }
+        if !self.hands_out().is_empty() || self.hire.owed > 0 {
+            return Some("Pay off your hired hands first.".into());
+        }
+        if self.camp.debt > 0 {
+            return Some("The keeper wants what she is owed first.".into());
+        }
+        None
+    }
+
+    /// The living looter gives the barrows up and stays in camp, where
+    /// they sit with the old diggers and tell what they know; another
+    /// takes the tent. What they carried goes into the tent's chest,
+    /// and what will not fit lies beside the bed. Does nothing where
+    /// [`World::cannot_retire`] says no.
+    pub fn retire(
+        &mut self,
+        name: &str,
+        character: Character,
+        background: Option<Background>,
+    ) -> Vec<Event> {
+        let mut events = Vec::new();
+        if self.cannot_retire().is_some() {
+            return events;
+        }
+        let old = self.player().name.clone();
+        let bed = self.camp_bed.unwrap_or(self.player().pos);
+        let chest = self
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Chest && Some(s.pos.level) == self.camp.level)
+            .and_then(|(_, s)| s.container);
+        self.unload_looter(chest, bed);
+        let day = self.day();
+        self.camp.retired.push(Retired {
+            name: old.clone(),
+            background: self.background,
+            day,
+            told: 0,
         });
+        self.take_the_tent(name, character, background);
+        let lines = &crate::text::text().camp.old_hand.leaving;
+        let line = lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize]
+            .replace("{name}", &old)
+            .replace("{next}", name);
+        say(&mut events, line);
         say(
             &mut events,
             format!(
-                "The camp is still talking of {dead}, who went down {whereabouts} and did not come up. Someone has marked the place on your map. What {dead} carried is there yet, unless the dead or the other gangs have it."
+                "What {old} carried is in the tent, in the chest and beside the bed. {old} will tell what they know of the field to whoever asks at the rumour table."
             ),
         );
+        self.camp_stirs(&mut events);
         self.refresh_sight();
         events
+    }
+
+    /// Stands each of the camp's retired by the rumour table, where
+    /// one is not standing there already.
+    pub(crate) fn seat_old_hands(&mut self) {
+        let Some(level) = self.camp.level else {
+            return;
+        };
+        let Some(table) = self
+            .structures()
+            .find(|(_, s)| {
+                s.kind == StructureKind::CampFolk(crate::camp::Trader::Diggers)
+                    && s.pos.level == level
+            })
+            .map(|(_, s)| s.pos)
+        else {
+            return;
+        };
+        for n in 0..self.camp.retired.len().min(u8::MAX as usize) {
+            let kind = StructureKind::OldHand(n as u8);
+            if self
+                .structures()
+                .any(|(_, s)| s.kind == kind && s.pos.level == level && !s.gone)
+            {
+                continue;
+            }
+            let bare = |w: &World, p: GridPos| {
+                w.is_passable(p)
+                    && p != w.player().pos
+                    && Some(p) != w.camp_bed
+                    && w.levels[p.level]
+                        .cell(p.x, p.y)
+                        .is_some_and(|c| c.structures.is_empty())
+            };
+            // The nearest bare ground to the table, rings outward.
+            let spot = (1..=4)
+                .flat_map(|r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (r, dx, dy))))
+                .filter(|(r, dx, dy)| dx.abs().max(dy.abs()) == *r)
+                .map(|(_, dx, dy)| table.offset(dx, dy))
+                .find(|p| bare(self, *p));
+            if let Some(spot) = spot {
+                self.spawn_structure(kind, spot);
+            }
+        }
+    }
+
+    /// A word with one who gave the barrows up: a greeting, and the
+    /// old diggers' table opens.
+    pub(crate) fn talk_old_hand(&mut self, n: usize, events: &mut Vec<Event>) -> u32 {
+        let Some(name) = self.camp.retired.get(n).map(|r| r.name.clone()) else {
+            return cost::FREE;
+        };
+        let lines = &crate::text::text().camp.old_hand.greetings;
+        let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
+        say(events, format!("{name}: \"{line}\""));
+        events.push(Event::Trade(crate::camp::Trader::Diggers));
+        cost::FREE
+    }
+
+    /// The name of one who stands in camp retired, for whoever looks.
+    pub fn old_hand(&self, n: u8) -> Option<&Retired> {
+        self.camp.retired.get(n as usize)
     }
 
     /// The name of the mound a place lies under or on, if the camp has
@@ -861,5 +1018,204 @@ mod tests {
         heir(&mut w);
         assert_eq!(w.field_rows().len(), 2);
         assert!(w.region().unwrap().slots[10].visited);
+    }
+
+    /// A living warrior in camp, with a sword in the hand.
+    fn living_in_camp() -> World {
+        let mut w = World::new_practice(
+            7,
+            "Ansa",
+            Background::Warrior.character(),
+            Some(Background::Warrior),
+        );
+        w.start_at_camp(30);
+        w
+    }
+
+    #[test]
+    fn a_living_looter_gives_the_barrows_up_and_sits_with_the_old_diggers() {
+        use crate::camp::{Deal, RumourTier, Trader};
+        let mut w = living_in_camp();
+        let level = w.camp.level.unwrap();
+        let had = w.carried_items();
+        assert!(!had.is_empty());
+        let visit = w.camp.visit;
+        assert_eq!(w.cannot_retire(), None);
+
+        // Asked of the keeper, it changes nothing by itself.
+        let keeper = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::CampFolk(Trader::Keeper))
+            .map(|(_, s)| s.pos)
+            .unwrap();
+        stand_by(&mut w, keeper);
+        let events = w.perform(Action::Deal(Deal::Retire));
+        assert!(events.contains(&Event::Retiring));
+        assert!(w.camp.retired.is_empty() && w.player().name == "Ansa");
+
+        let said = messages(&w.retire(
+            "Bera",
+            Background::Thief.character(),
+            Some(Background::Thief),
+        ));
+        assert!(
+            said.contains("Ansa") && said.contains("rumour table"),
+            "{said}"
+        );
+        assert!(w.death().is_none() && w.legacy.fallen.is_empty());
+        assert_eq!(w.player().name, "Bera");
+        assert_eq!(w.player().pos, w.camp_bed.unwrap());
+        assert_eq!(w.camp.visit, visit + 1);
+        assert_eq!(w.camp.retired.len(), 1);
+        assert_eq!(w.camp.retired[0].name, "Ansa");
+        assert_eq!(w.camp.retired[0].background, Some(Background::Warrior));
+        // Nothing of the old looter's is on the new one, and all of it
+        // is in the tent: in the chest, or on the ground by the bed.
+        let chest = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Chest && s.pos.level == level)
+            .and_then(|(_, s)| s.container)
+            .unwrap();
+        let carried = w.carried_items();
+        for item in &had {
+            assert!(!carried.contains(item));
+            match w.item(*item).location {
+                ItemLocation::Container(c) => assert_eq!(c, chest),
+                ItemLocation::Ground(p) => assert_eq!(p, w.camp_bed.unwrap()),
+                other => panic!("{other:?}"),
+            }
+        }
+        assert!(!carried.is_empty(), "the new looter has a kit of their own");
+
+        // The old hand stands by the rumour table, once, however often
+        // the camp is looked over.
+        w.seat_old_hands();
+        let table = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::CampFolk(Trader::Diggers))
+            .map(|(_, s)| s.pos)
+            .unwrap();
+        let stands: Vec<GridPos> = w
+            .structures()
+            .filter(|(_, s)| s.kind == StructureKind::OldHand(0))
+            .map(|(_, s)| s.pos)
+            .collect();
+        assert_eq!(stands.len(), 1);
+        assert!(stands[0].distance(table) <= 4 && stands[0].level == level);
+        assert_eq!(w.old_hand(0).map(|r| r.name.as_str()), Some("Ansa"));
+
+        // Walking into them is a greeting, and the diggers' list has a
+        // row for them: once a visit, for twenty.
+        stand_by(&mut w, stands[0]);
+        let old = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::OldHand(0))
+            .map(|(id, _)| id)
+            .unwrap();
+        let events = w.perform(Action::Interact(
+            InteractionTarget::Structure(old),
+            Interaction::Talk,
+        ));
+        assert!(messages(&events).contains("Ansa: \""));
+        assert!(events.contains(&Event::Trade(Trader::Diggers)));
+        let row = w
+            .offers(Trader::Diggers)
+            .into_iter()
+            .find(|o| o.deal == Deal::AskOldHand(0))
+            .expect("a row for the old hand");
+        assert!(row.label.contains("Ansa") && row.live && row.price == Some(200));
+        let purse = w.funds();
+        let events = w.perform(Action::Deal(Deal::AskOldHand(0)));
+        assert!(
+            messages(&events).contains("Ansa: \""),
+            "{}",
+            messages(&events)
+        );
+        assert_eq!(w.funds(), purse - 200);
+        let told = w.camp.rumours.last().expect("something told");
+        assert_eq!(told.tier, RumourTier::OldHand);
+        // Not twice on one visit, and not against the diggers' three.
+        assert_eq!(w.camp.told, 0);
+        let events = w.perform(Action::Deal(Deal::AskOldHand(0)));
+        assert!(messages(&events).contains("said their piece"));
+        assert_eq!(w.funds(), purse - 200);
+        w.camp.visit += 1;
+        w.camp.banked = 10_000;
+        assert!(w
+            .offers(Trader::Diggers)
+            .iter()
+            .any(|o| o.deal == Deal::AskOldHand(0) && o.live));
+    }
+
+    #[test]
+    fn nobody_retires_owing_or_out_in_the_field() {
+        let mut w = living_in_camp();
+        w.camp.debt = 3;
+        assert!(w.cannot_retire().unwrap().contains("keeper"));
+        assert!(w
+            .retire("Bera", Background::Thief.character(), None)
+            .is_empty());
+        assert_eq!(w.player().name, "Ansa");
+        w.camp.debt = 0;
+        w.hire.owed = 4;
+        assert!(w.cannot_retire().unwrap().contains("hired"));
+        w.hire.owed = 0;
+        let field = GridPos::new(0, 5, 5);
+        w.player_mut().pos = field;
+        assert!(w.cannot_retire().unwrap().contains("camp"));
+        // The dead do not retire.
+        let (dead, _, _) = dead_under_the_barrow();
+        assert!(dead.cannot_retire().is_some());
+    }
+
+    #[test]
+    fn the_retired_are_known_in_every_field_of_the_region() {
+        let mut w = World::new_region_game(
+            3,
+            "Ansa",
+            Background::Warrior.character(),
+            Some(Background::Warrior),
+            &mut |_| {},
+        );
+        w.no_wandering = true;
+        w.travel(&mut Vec::new());
+        assert_eq!(w.cannot_retire(), None);
+        w.retire(
+            "Bera",
+            Background::Thief.character(),
+            Some(Background::Thief),
+        );
+        assert_eq!(w.camp.retired.len(), 1);
+        let dir =
+            std::env::temp_dir().join(format!("dungeon-blade-retired-{}", std::process::id()));
+        crate::save::save(&dir, &w).expect("saves");
+        let back = crate::save::load(&dir).expect("loads");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(back.camp.retired, w.camp.retired);
+        // In another field's camp the same old hand has a seat.
+        w.learn_field(2);
+        let to = w
+            .region()
+            .unwrap()
+            .slots
+            .iter()
+            .position(|s| s.known && !s.visited)
+            .expect("a field to walk to");
+        let post = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Signpost)
+            .map(|(_, s)| s.pos)
+            .unwrap();
+        stand_by(&mut w, post);
+        let mut shelf = crate::region::MemoryShelf::default();
+        crate::region::move_field(&mut w, to, &mut shelf, &mut |_| {}).expect("walks");
+        assert_eq!(w.camp.retired.len(), 1);
+        let level = w.camp.level.unwrap();
+        assert_eq!(
+            w.structures()
+                .filter(|(_, s)| s.kind == StructureKind::OldHand(0) && s.pos.level == level)
+                .count(),
+            1
+        );
     }
 }

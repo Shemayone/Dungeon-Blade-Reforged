@@ -1023,7 +1023,17 @@ impl World {
                 self.rivals[r].members += 1;
             }
             let members = self.rivals[r].members;
-            if !self.districts.is_empty() && members >= 3 && self.play_rng.percent(GOES_UNDER) {
+            // A secret sold to the looter was sold to somebody else
+            // as well: a gang goes straight for that mound.
+            let sold = self
+                .mounds_sold()
+                .into_iter()
+                .find(|m| !worked.contains(m) && self.zone_at(self.mounds[*m].0) != 0);
+            if sold.is_none()
+                && !self.districts.is_empty()
+                && members >= 3
+                && self.play_rng.percent(GOES_UNDER)
+            {
                 if self.play_rng.percent(DIES_UNDER) {
                     self.rival_dies_below(r);
                     say(self, events, &camp.lost, r);
@@ -1034,15 +1044,18 @@ impl World {
                 }
                 continue;
             }
-            if !self.play_rng.percent(DIGS) {
+            if sold.is_none() && !self.play_rng.percent(DIGS) {
                 continue;
             }
-            let targets: Vec<usize> = self
-                .rival_targets(r)
-                .into_iter()
-                .filter(|m| !worked.contains(m))
-                .take(1)
-                .collect();
+            let targets: Vec<usize> = match sold {
+                Some(m) => vec![m],
+                None => self
+                    .rival_targets(r)
+                    .into_iter()
+                    .filter(|m| !worked.contains(m))
+                    .take(1)
+                    .collect(),
+            };
             let Some(&shown) = targets.first() else {
                 continue;
             };

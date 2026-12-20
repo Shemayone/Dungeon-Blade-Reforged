@@ -185,6 +185,10 @@
     rumours: [
         (id: TavernTalk, price: 10, truth: 14),
         (id: DiggersWord, price: 30, truth: 17),
+        // A way into the maze, a piece of note, the answer to a vault.
+        (id: SoldSecret, price: 100, truth: 20),
+        // From a looter of this camp who retired to it.
+        (id: OldHand, price: 20, truth: 19),
     ],
 
     // The witch's services.

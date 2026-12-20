@@ -50,6 +50,9 @@ pub enum StructureKind {
     Grave,
     /// One of the camp's people, standing at their place.
     CampFolk(crate::camp::Trader),
+    /// A looter who gave the barrows up, by their place among the
+    /// camp's retired.
+    OldHand(u8),
     /// A tent, stall or wagon of the camp: its top left corner.
     Building(crate::camp::Building),
     /// The rest of a building's footprint.
@@ -140,6 +143,7 @@ impl StructureKind {
             Self::DeadLooter => "dead looter",
             Self::Grave => "grave",
             Self::CampFolk(trader) => trader.name(),
+            Self::OldHand(_) => "old hand",
             Self::Building(building) => building.name(),
             Self::BuildingPart => "wall",
             Self::Prop(prop) => prop.name(),
@@ -195,6 +199,7 @@ impl StructureKind {
             Self::DeadLooter => "A looter, some seasons dead, still wearing a pack.",
             Self::Grave => "Stones heaped the length of a body, the flattest set upright at the head. Somebody took the time.",
             Self::CampFolk(trader) => &trader.person().examine,
+            Self::OldHand(_) => "A looter who gave the barrows up and stayed. The pack is gone and the squint is not. They sit with the old diggers now and talk for their drink.",
             Self::Building(_) | Self::BuildingPart => "Canvas, rope and green timber. Nothing in this camp was built to last longer than the barrows do.",
             Self::Prop(_) => "It belongs to the camp.",
             Self::Signpost => "A post with a board nailed to it, where the trail begins. One way lie the barrows, the other way a fire and a bed.",
@@ -360,6 +365,7 @@ impl Structure {
             // Nobody walks onto a hole.
             StructureKind::Shaft => true,
             StructureKind::CampFolk(_)
+            | StructureKind::OldHand(_)
             | StructureKind::Building(_)
             | StructureKind::BuildingPart
             | StructureKind::Prop(_)
@@ -377,6 +383,7 @@ impl Structure {
                     | StructureKind::VaultGate
                     | StructureKind::Shaft
                     | StructureKind::CampFolk(_)
+                    | StructureKind::OldHand(_)
                     | StructureKind::Prop(_)
                     | StructureKind::Signpost
                     | StructureKind::Scenery(_)
