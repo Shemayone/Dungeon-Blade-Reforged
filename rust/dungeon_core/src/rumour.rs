@@ -503,6 +503,9 @@ impl World {
                 if named && truth && !self.heard.warned.contains(&kind) {
                     self.heard.warned.push(kind);
                 }
+                if named {
+                    self.page_told(kind, events);
+                }
                 let name = kind.name();
                 let article = if name.starts_with(['a', 'e', 'i', 'o', 'u']) {
                     "an"
@@ -1244,6 +1247,8 @@ mod tests {
             .expect("it is kept");
         assert!(told.text.contains(kind.name()), "{}", told.text);
         assert_eq!(w.heard.warned, vec![kind]);
+        // And it goes in the creature journal.
+        assert!(w.page(kind).is_some_and(|p| p.tell));
         // Told false, nothing is noted.
         let mut other = field(7);
         let lie = other

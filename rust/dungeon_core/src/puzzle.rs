@@ -1639,10 +1639,16 @@ impl World {
         let place = if c.lie { c.other } else { ring.right };
         let sign = &d.signs[ring.signs[place as usize] as usize];
         let text = match (result.success, c.lie) {
-            (true, false) => format!(
-                "Cut deep in the wall, in the old manner: {sign}. It is a part of a name, and by the border round it the {} part. You copy it down.",
-                nth(c.ring as usize)
-            ),
+            (true, false) => {
+                let clues = &crate::text::text().lore.name_clues;
+                let clue = clues[id.0 as usize % clues.len()]
+                    .replace("{part}", sign)
+                    .replace("{ordinal}", nth(c.ring as usize));
+                format!(
+                    "Cut deep in the wall, in the old manner: \"{clue}\" By the border round it, it is the {} part. You copy it down.",
+                    nth(c.ring as usize)
+                )
+            }
             (true, true) => format!(
                 "Cut in the wall: {sign}. But the edges are sharp and the border is wrong for its age. A later hand put this here for people like you. You strike it from your notes."
             ),
@@ -1689,6 +1695,41 @@ impl World {
             );
         }
         cost::OPEN_CLOSE
+    }
+
+    /// A stone read in a district whose statues guard a sliding door, and
+    /// that carries no piece of the story, is a mourning verse that says
+    /// where the statues are meant to look. False when there is no such
+    /// puzzle unanswered here.
+    pub(crate) fn gaze_told_by_stone(&mut self, stone: GridPos, events: &mut Vec<Event>) -> bool {
+        let zone = self.zone_at(stone);
+        let Some(n) = (0..self.puzzles.len()).find(|n| {
+            let p = &self.puzzles[*n];
+            p.level as usize == stone.level
+                && p.zone == zone
+                && !p.solved
+                && !p.forced
+                && !p.known
+                && matches!(p.parts, Parts::Gaze { .. })
+        }) else {
+            return false;
+        };
+        let Parts::Gaze { mosaic, .. } = &self.puzzles[n].parts else {
+            return false;
+        };
+        let (from, to) = (
+            self.structure(*mosaic).pos,
+            self.structure(self.puzzles[n].seal).pos,
+        );
+        self.puzzles[n].known = true;
+        say(
+            events,
+            format!(
+                "It is a mourning verse, cut small: \"They stand and they watch the {} wall, where the sleeper went in and will not come out.\" The statues of this place are meant to look that way.",
+                WAYS[way(from, to) as usize]
+            ),
+        );
+        true
     }
 
     /// The dead know the names of the dead: every sign of a name near
@@ -3083,6 +3124,29 @@ pub(crate) mod tests {
         let said = work(&mut w, levers[1], PuzzleAct::Pull);
         assert!(said.contains("goes up into its slot"), "{said}");
         assert!(is_open(&w));
+    }
+
+    #[test]
+    fn a_verse_on_a_stone_nearby_says_where_the_statues_look() {
+        let mut w = halls(Template::Gaze);
+        let Parts::Gaze { mosaic, .. } = w.puzzles[0].parts.clone() else {
+            panic!("a gaze puzzle");
+        };
+        assert!(!w.puzzles[0].known);
+        let seal = w.puzzles[0].seal;
+        let stone = w.structure(seal).pos;
+        let mut events = Vec::new();
+        assert!(w.gaze_told_by_stone(stone, &mut events));
+        let want = WAYS[way(w.structure(mosaic).pos, w.structure(seal).pos) as usize];
+        assert!(w.puzzles[0].known);
+        assert!(
+            events.iter().any(
+                |e| matches!(e, Event::Message(m) if m.contains(&format!("watch the {want} wall")))
+            ),
+            "{events:?}"
+        );
+        // Once known, a second stone tells nothing more.
+        assert!(!w.gaze_told_by_stone(stone, &mut Vec::new()));
     }
 
     #[test]

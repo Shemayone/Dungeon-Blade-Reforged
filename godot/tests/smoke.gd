@@ -2717,13 +2717,25 @@ func _run_threads() -> void:
 	game.show_journal()
 	await _shot("393_the_journal_with_the_whole_name")
 	await _key(KEY_ESCAPE)
+	# The creature journal: a page filled by each of its four routes.
+	for route in ["heard", "told", "seen", "fallen"]:
+		line = game.pages_line("bone_walker", route)
+	game.pages_line("ghoul", "told")
+	print("creature pages: ", line)
+	if not line.contains("bone_walker 4 whole") or not game.pages_line("", "").contains("ghoul 1"):
+		return _fail("a page fills by its four routes: " + line)
+	game.show_journal()
+	await _key(KEY_UP)
+	await _key(KEY_UP)
+	await _shot("394_a_whole_page_on_the_bone_walker")
+	await _key(KEY_ESCAPE)
 	line = game.threads_line("wyrm")
 	if line.begins_with("could not"):
 		return _fail("the Wyrm stands where its name can reach it")
 	# Lore at Severe: whether it holds is the dice's business; the unit
 	# tests force both ways.
 	print("the name said: ", line)
-	await _shot("394_the_name_said_to_its_face")
+	await _shot("395_the_name_said_to_its_face")
 
 
 func _run_story() -> void:

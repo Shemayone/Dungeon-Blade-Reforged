@@ -640,6 +640,9 @@ impl World {
                 _ => Sound::BodyFall,
             };
             self.make_noise(at, 0, fall, ActorId::PLAYER, false, events);
+            if self.is_visible(at) {
+                self.page_fallen(kind, events);
+            }
             events.push(Event::Message(match kind {
                 ActorKind::RatPack => "The last of the rats scatter into the cracks.".into(),
                 ActorKind::BoneWalker => {
