@@ -1,424 +1,519 @@
-"""People of the looters' camp: the fence, the smith, the outfitter, the
-alehouse keeper, the old digger, the bonesetter, the hedge witch and the
-hireling. They do not fight, so their "attack" frame is a small gesture
-(tipping the scales, raising the hammer or lantern, a toast, ...). The dead
-frame is the standard derived one.
+"""The people in data/text/camp.ron, in the looters' 64-pixel scale.
 
-Drawing helpers are shared with creatures_living.
+Feet and hems stay put on the second idle beat. The third frame is each
+person's trade gesture. The buyer keeps her hands still even then.
 """
 
-from creatures_living import FLICKER, bob, clear, keep, lift, patch, recolor, rows, txt
+from players import (CLOAK, COAT, FACE, FANGS, FAR, FIST, HOOD, JERKIN, LEGS,
+                     NEAR, ROBE, Figure)
 
+DYES = {
+    "fence": dict(b="w", B="u", a="R", A="p", f="w", d="o", D="d", H="D"),
+    "smith": dict(b="w", B="W", a="l", A="L"),
+    "outfitter": dict(b="q", B="Q", a="h", A="j"),
+    "alehouse_keeper": dict(b="r", B="R", a="p", A="L", v="2", V="3"),
+    "old_digger": dict(b="W", B="l", a="L", A="I"),
+    "bonesetter": dict(b="q", B="2", a="3", A="4"),
+    "hedge_witch": dict(b="q", B="Q", a="h", A="j", d="i", D="I", H="F"),
+    "hireling": dict(b="w", B="o", a="O", A="G", f="K", d="f", D="d", H="D"),
+    "veiled_buyer": dict(b="r", B="R", a="p", A="P"),
+}
 
-# --------------------------------------------------------------------- fence
-# A shrewd trader in a wine-red coat and broad hat: brass scales in hand and
-# a fat coin purse at the belt.
-
-FENCE = """
-...........kkkkk
-..........kwwwwwk
-..........kwOOOwk
-........kkwwwwwwwkk
-.......kwwwwwwwwwwwk
-........kkkkdDDDkkk
-..........kwdDkDDk
-..........kwddDDDDk
-..........kwdwwwdk
-...........kkdddk
-.........kknnnnnnkk...kkk
-........kTnnnnnnnnTk.kdDk
-........kTTtnnnnTTTkkkdDk
-........kTtkTTOTTTkTTkkk
-........kTtkTTTTTTkkkkOkkkkkk
-........kTtkTTOTTTk.kOOOOOOOk
-........kTtkTTTTTTk.kO.k.k.Ok
-........kddklllllllk.kO.....Ok
-........kddkTkOGkTTk.kO.....Ok
-.........kkkTkGOkTTkkOOOk.kOOOk
-...........kTtkkTTTkkkkk..kkkk
-...........kTtTTTTTTk
-...........kTtTTTTTTk
-...........kkkKKkKKkk
-............kKKk.kKk
-............kKKk.kKk
-............kllk.klk
-............klllk.kllk
-............kkkkk.kkkk
+BOOTS = LEGS.translate(str.maketrans("fdDH", "K1Wl"))
+SLEEVE = NEAR.translate(str.maketrans("fdDH", "bBaA"))
+GIRDLE = """
+...wWWwwwwWwwwwwww
+..wWllWWwwWwOGGOWWW
+.wLLlWWWWwWwGkOGOWw
+.wWWwwwwwOwwOGGowww
+wwwwwkkwwwkkwwwwwww
+"""
+BAG = """
+..WlllllW
+.WlLLllllw
+wLllllllWWw
+wllllllWWww
+wWWwOOwwwWw
+wlWWGOwWllw
+wWlWwwWllWw
+.wWllllWWw
+..wwwwwww
+"""
+APRON = """
+......aaaaaa
+.....aaAAAAaaB
+....BaAaaaaaaBB
+....BaaBaaaaBaB
+...BaaBBaaBBBaBB
+...BaBBBaaaaBBaB
+...BaBaaaaaaBBaB
+...BaaaaaBBaaBaBB
+..BaaaBBBBaaaaBBb
+..BBaaaaaBaBBaaBb
+..BBaaaBBaaaaBaBB
+..BaBBBaaaaaaBBaBb
+.BaaBaaaaaaBBBaaBb
+.BaBaaaaaBBBBaaBaB
+.BaBaaBBBBBaaaBBaBb
+.BaBBBBaaaaaBBBaBBB
+BaaBBaaaaaBBBBaBBaB
+BaaBaaaBBBBaaBaBBaBb
+BaaBaBBBBBaaaBaBBaBb
+BaBaBBBBaaaaBaaBBaBB
+aBaBBaaaaBBaBBaBBaBb
+BaBaaaBBBBaBBaaBBaBb
+aBaBBBBBBaBBaaBBBaBB
+BBBBBBBaaBBaaBBBaaBb
+BBaaaaaaBBaaBBBBaBBb
+aaaaaaBBBBaaBBBaaBBb
+BBBBBBBBBBBBBBBBBbbb
+bbbbbbbbbbbbbbbbb
+"""
+PACK = """
+....wwwwwwwwww
+..wWGGGGOOOOLWww
+.wGRppRRRRRRRoGWw
+wGRRRrrrRrrrrOGWw
+wOrRRRrrrrrrroOWw
+.wooooooooooooow
+.wWWlllllllllWww
+wwlllllWWWWWWlllWw
+wllWllWwllllWwllWw
+wllWlWwlllWWwWllWw
+wlWWwWWWWWWWwWllWw
+wWWwWwwOGGOOwwWWww
+wwwwWWwOwwGOwwwwww
+wlWwWWwoOOoowWwWlw
+wWlwWwwwwwwwWWwllw
+wWlwWWWWWWWWWWwllw
+wWlwWWllllllWWwllw
+wWWwWlllllWWWWwWWw
+wWwwoOOOOOOOoowwWw
+.wWwwwwwwwwwwwWWw
+..wwwwwwwwwwwwww
+"""
+CUP = """
+....4..44
+..444444444
+.4FF4444FF44
+.232F32222F21
+1311F11F11F1211
+23llFllFlWFw3121
+23lWlWlWWWWw3..2
+23lWlWlWWWWw3..3
+23lWlWlWWWWw3121
+13111111111111
+.23333333332
+"""
+LANTERN = """
+...222
+..3...2
+.32...22
+.2.....2
+..2...2
+..GGGOO
+.OGOOOOo
+oOOOOoooo
+.kJGDGOk
+.kGGDGOk
+.kGJJGOk
+.kJJJGGk
+.kGJJGOk
+.kGGDGOk
+oGOOOOOoo
+.ooooooo
+"""
+SHOVEL = """
+..232
+..332
+..332
+3433332
+3443332
+3433322
+2333221
+2333221
+.23321
+..231
+...2
+"""
+FIRE = """
+..p
+..pp...p
+.ppR..pp
+.pRp..Rp
+pRppppRp
+pDpDpRRRp
+pDDGpppRp
+pDGGGDppp
+.pGJGGDp
+.pGJJGDp
+..DGGDp
+...pRp
+"""
+BRAID = """
+...vvV
+..vVVv
+..VVvv
+.vvVV
+.VVvv
+.vvVv
+..VVv
+..vVVv
+...vVV
+...VVv
+..vVVv
+..VVv
+..vVv
+...GO
+...vv
+..vVVv
+..vVv
+..vv
 """
 
-# Weighs a coin: one glints between his raised fingers.
-FENCE_ATTACK = patch(FENCE, 24, 9, """
-.kk..H
-kGOk.
-kOok
-.kk
-""")
+
+def fence(put, y, lift):
+    # Garrow Pell's feather, glass and chained ledger.
+    put(20, y+1, """
+        .JJ
+        JGJ
+        JG
+        .GO....RRpRRRR
+        .OG..RpRpppRRRRr
+        ..G.RpRrrrrRRRRRr
+        ..GRRRrrrRppRRRrr
+        ..OGGGGGGGGOOOOOo
+        ...oOOOOOOOoooooo
+        wwwwwwwwwwwwwwwwwwwww
+    """)
+    put(29, y+12, "G....OGGo\nO....GX4G\n.w..woGGo\n.wwww...O\n...ww..w\n....www\n.....w")
+    put(17, 33, "..G.....G\n...G.O.O\n..WWOOOOW\n.WLlllllWw\nWOllllllWw\nWOllllllWw\nWOlllGOOw\nWOllllllw\nWOwwwwwww\n.IIIIIIIi")
+    put(42, y+24-lift, "..OGG\n.GJJGO\n.GOGGO\n..OOO")
+    if lift:
+        put(42, y+16, "..J\n.JJJ\n..J")
 
 
-# --------------------------------------------------------------------- smith
-# Burly, bald and black-bearded, bare arms, a heavy leather apron and a
-# forging hammer.
-
-SMITH = """
-...........kkkkkk
-..........kdDDDDDk
-.........kdddDDDDk
-.........kddddDkDk
-.........kdddDDDDDk
-.........kwdwwwDDk
-.........kwwwwwwwk
-..........kwwwwwk
-........kkkkwwwkkkk
-......kkdDDkdddkDDdkk
-.....kddDDDklmlkDDDDdk
-.....kddDDklmmmlkDDDddk
-.....kdDDkklmmmmlkkDDdk
-.....kdDDk.lmmmml.kDDdk
-.....kdDDk.lmmmml.kdDdk..kkkk
-.....kddDkklmmmmlkkddDk.k1222k
-......kdddklmmmmlkddddkkk1223k
-......kdDDklmmmmlkdDDDWWWW1222k
-.......kkklmmOmmlkkddkkkk1222k
-.........klmmmmmmlk.kk...kkkk
-.........klmmmmmmlk
-.........klmmmmmmlk
-.........klmmmmmmlk
-..........kllllllk
-..........kKKkkKKk
-..........kKKk.kKKk
-..........klmk.klmk
-..........klmmk.klmmk
-..........kkkkk.kkkkk
-"""
-
-# Hammer up for the next blow.
-SMITH_ATTACK = patch(patch(clear(SMITH, 23, 15, 31, 21), 22, 19, "k"), 18, 9, """
-.kkkkkk
-k122223k
-k122223k
-.kkWkkk
-...Wk
-...Wk
-...Wk
-...Wk
-..kWk
-kddWk
-dDDWk
-kkkk
-""")
+def smith(put, y, lift):
+    # Hild Ironmouth, hair tied up out of the sparks.
+    put(23, y+3, """
+        ...ooo
+        ..oOOOo.oooooo
+        .oOoooOoOLOOOOo
+        .ooowwoOOOooooow
+        ..woooOooowwwww
+        ...wwoooow
+        ..oowooww
+        ..oOwow
+        ..wooo
+        ..oOo
+        ..woo
+        ..oOo
+        ..woo
+    """)
+    put(33, y+11, "dDDDD\nd4kD")
+    put(17, y+23, "fdff\n.dd\n...df\n.ffd")
+    put(47, y+18-lift, "wLw\n"*22)
+    put(40, y+14-lift, """
+        33344433443333333
+        44333223322333332
+        33222212211222221
+        32211112111111111
+        32211112111111111
+        21111111111111111
+        1111...11....1111
+    """)
+    put(14, y+38, "21..21\n.21.21\n..211\n..32\n..12\n.21.21\n.2...2")
 
 
-# ----------------------------------------------------------------- outfitter
-# Pack trader: a stuffed rucksack with a coil of rope on top, a blue cap,
-# and a shuttered lantern swinging from one hand.
-
-OUTFITTER = """
-...kkk......kkkkk
-..kLWLk....kBBBBBk
-.kWkkkLk..kBBvBBBBk
-.kLk.kWk..kBBBBBBBk
-.kWkkkLk.kwwdDDDDk
-..kLWLkkkkwwddkDk
-..kkkkkmmkwdddDDDDk
-..kmmmmmmkkkddddk
-.kmlllllmkkkkddkkk
-.kmmmmmmmmkCnnnnCkk
-kmmmmOmmmkCC==CCCk
-kmlmmmmmmkcC==CCCk
-kmlmmmmmmkcC==kCCk
-kmlmmmmmmkcC==kCCk
-kmlmmmmmmkcck=kdDk
-.kllllllkkkkk=kddk
-..kkkkkkk.k====kkk..kk
-.........kWWWWWWk..kOOk
-.........keeEeeeEkk1kk1k
-.........keeEkeeEkk1HA1k
-..........keEkeeEkk1AH1k
-..........keEk.keEk1111k
-..........keEk.keEkkkkk
-..........klmk.klmk
-..........kllmk.kllmk
-..........kkkkk.kkkkk
-"""
-
-# Lifts the lantern to show the way.
-OUTFITTER_ATTACK = patch(clear(clear(OUTFITTER, 14, 16, 24, 20), 19, 21, 24, 27), 14, 12, """
-.....kOOk
-....k1kk1k
-....k1HA1k
-....k1AH1k
-kCCkk1111k
-kCCkkdDkkk
-kcckddk
-kccddk
-kkkkk
-""")
+def outfitter(put, y, lift):
+    # Dodd Tallow carries rope by the fathom.
+    put(24, y+4, """
+        ....BBaaaaaa
+        ...BaaBBaBBBB
+        ..BaaBBBBBBBbb
+        .BaBBBbbbbbbbbb
+        .BbooOOOOOOOOOoo
+        .bOOOOOOooooooo
+        .b
+    """)
+    put(28, y+13, "ooo..ooo\noOOooooOOoo\n.ooOowwwow\n..woooooow\n...woooow")
+    put(7, y+15, """
+        ...OGGGGGOO
+        .OGOOooOOOoo
+        .GO..OGGGOOGo
+        Go..Go...oOGo
+        Go.Go.....oGo
+        Go.Go.....oGo
+        Go.Go.....oGo
+        Go.Go.....oGo
+        Go..Go...oGOo
+        .GO..OOOOOOo
+        .OGGGOooooo
+        ...ooooooo
+    """)
+    put(41, y+32-lift, LANTERN)
 
 
-# ---------------------------------------------------------- alehouse keeper
-# Stout and red-cheeked, ginger-bearded, sleeves of blue, a great white apron
-# and a foaming tankard.
-
-ALEHOUSE_KEEPER = """
-............kkkkk
-...........kCCCCCk
-..........kCCcDDDDk
-..........kCcDDDkDk
-..........kCDDDpDDDk
-..........kCDDDDDDk
-..........kccccccck
-...........kkcccck
-.........kkkbkddkbkkk
-........kbbbbbkkbbbbbk
-.......kbbBbkFFFFkbBBbk
-.......kbBBkFFFFFFkbBBbk
-......kbbBbkFFFFFFkkbBBbk
-......kbbBkFFFFFFFFkkbBbk..kkkk
-......kbBBkFFFFFFFFFkkdDkkkFFFFk
-......kddDkFFFFFFFFFkkddDDkWkWWk
-......kddkkFFFFFFFFFFkkkddkWkWWk
-.......kk.kEFFFFFFFFFk..kkkWWWWk
-..........kEFFFFFFFFFk....kWWWk
-..........kEEFFFFFFFEk.....kkk
-...........kEEEEEEEEk
-...........kkbbkkbbkk
-............kbbk.kbbk
-............kbbk.kbbk
-............klmk.klmk
-............kllmk.kllmk
-............kkkkk.kkkkk
-"""
-
-# Raises the tankard in a toast; the foam slops over.
-ALEHOUSE_KEEPER_ATTACK = patch(clear(ALEHOUSE_KEEPER, 21, 13, 31, 23), 17, 5, """
-.......F.F..
-......kkkkkk
-.....kFFFFFFk
-.....kWWkWWWk.F
-.....kWWkWWWkk
-.....kWWkWWWkWk
-.....kWWkWWWkWk
-....kdDkWWWWkk
-...kdDk.kkkk
-..kbBk
-.kbBk
-.kbBk
-.kbbk
-kbbk
-kkk
-""")
+def keeper(put, y, lift):
+    # Bruna's grey plait and sleeves rolled up to the elbow.
+    put(21, y+2, """
+        ....2222
+        ...233332
+        ..2332232..2222
+        ..232322212333332
+        ...222221233322222
+        .....11123221111222
+        .....1222211
+        .....21221
+        .....2211
+        .....1111
+    """)
+    put(19, y+10, BRAID)
+    put(13, y+26, ".IFFFFI\nIFIIIii\nIIIIii\n.iiii")
+    put(32, y+15, "..RR\n.Ddd")
+    put(43, y+24-lift, CUP)
 
 
-# -------------------------------------------------------------- old digger
-# A grizzled old barrow-digger, white-bearded and bent, leaning on his
-# shovel; he sells rumours to anyone who stands him a drink.
-
-OLD_DIGGER = """
-.........................kk
-...........kkkk.........kTTk
-..........kdDDDk........kWk
-.........kJdDDDDk.......kWk
-.........kJddDkDk.......kWk
-.........kJJdDDDDk......kWk
-.........kJJJJJJk.......kWk
-.........kJIJJJJJk......kWk
-..........kJIJJJk.......kWk
-........kkkkJIJkkk......kWk
-.......k66kkkJkkk6k.....kWk
-......k6665k666kk66kk...kWk
-......k665k66#66kk66kk..kWk
-......k66k666666k.k66kkdDk
-......k65k66#666k..kk6kdDk
-......kddk666666k....kkWWk
-......kddkllllllk.....kWk
-.......kkk666#66k.....kWk
-..........k6666k......kWk
-..........kmmkmmk.....kWk
-..........kmmkmmk....k232k
-..........kmmkmmk....k343k
-..........kmmkmmk....k343k
-..........kllkllk....k232k
-..........klllkllk....kk
-..........kkkkkkkk
-"""
-
-# Lifts the shovel and taps it down: "I've a tale for you..."
-OLD_DIGGER_ATTACK = lift(OLD_DIGGER, 21, 4, 27, 29, 3, 1)
-OLD_DIGGER_ATTACK = patch(OLD_DIGGER_ATTACK, 21, 15, """
-kdDk
-kddk
-""")
+def digger(put, y, lift):
+    put(23, y+7, """
+        .....WWWWWWWW
+        ..WWllllLLllllw
+        .WWlllWWWWWWWWWw
+        wWWWWWWwwwwwwwwww
+        wwwwwwwwwwwwwwwwww
+        .w22ww
+        ..33
+        ..23
+    """)
+    put(30, y+15, """
+        21....1
+        23...3333
+        332223111
+        323333333
+        233233322
+        .32332332
+        .2332232
+        ..23323
+        ...232
+        ...22
+        ...2
+    """)
+    put(46, 16-lift, "wLw\n"*38)
+    put(44, 12-lift, ".33333\n32...32\n2.....2\n.2...2\n..232")
+    put(44, 50-lift, SHOVEL)
 
 
-# --------------------------------------------------------------- bonesetter
-# Healer in a sage robe and a linen head-wrap, forearms wound with spare
-# bandages, a satchel of salves on a strap.
-
-BONESETTER = """
-............kkkkk
-...........kEEEEEk
-..........kEEEEEEEk
-..........kEEeDDDDk
-..........kEEDDDkDk
-..........kEeDDDDDDk
-..........kEeeDDDDk
-..........kEEkkfdk
-.........kkkSSkkkSkk
-........k9SSmSSSSSS9k
-.......k9SSSkmSSSSkS9k
-.......k9SSkSSmSSSkSSk
-.......k9SSkSSSmSSkFFk
-.......kFFFkSSSSmSkEFk
-.......kEFFkSSSSkmkFFk
-.......kFEFkSSSSkmmkFkkkk
-.......kdDkkSSSkmmmmkdDkFk
-.......kddkkSSSkmmnnmkddFEk
-........kkkSSSSkmnOnmkkkkk
-..........kSSSSSkmmmmk
-..........kSSSSSSkkkk
-..........k9SSSSS9k
-..........k9SSkSS9k
-..........k9SSkSS9k
-..........klmk.klmk
-..........kllmk.kllmk
-..........kkkkk.kkkkk
-"""
-
-# Holds out a roll of clean bandage.
-BONESETTER_ATTACK = patch(clear(BONESETTER, 19, 15, 31, 22), 19, 15, """
-kSk
-k9Sk
-kSSk
-kFFkkkk
-kEFFkdDkkk
-.kFEkddkFFk
-..kkkkkkEFEk
-........kkFk
-..........k
-""")
+def bonesetter(put, y, lift):
+    # Callum's tonsure, wrapped wrist and bone saw.
+    put(27, y+7, """
+        ...ddDDDDD
+        ..dDDHHHHHD
+        .WddDDDDDDd
+        .WllWWWWWWww
+        .WWWWwww
+        .Www
+    """)
+    put(35, y+13, ".dfDD\n..Dd")
+    put(12, y+29, ".IIIIFi\nIFFIIii\nIIiiiIF\niIFFFFi\nIIIIiIi\n.iiiiii")
+    put(16, 34, BAG)
+    put(43, y+29-lift, """
+        .WllWW
+        .W..Ww
+        .WllWW233333333332
+        .wwwww344444333332
+        ......333333332222
+        ......232323232321
+        ......2.2.2.2.2.2
+    """)
 
 
-# --------------------------------------------------------------- hedge witch
-# Wild copper hair, a green shawl hung with bone charms, a patched skirt,
-# and a staff topped with a small skull and tied herbs.
-
-HEDGE_WITCH = """
-...........kk.kk.k........kk
-.........kkCckCckCk......kJJk
-........kCcCcCCcCcCk....kJkJk
-.......kCcCCcCCdDDDk.....kJJk
-.......kcCCcCCdDkDDk....khkWkhk
-......kCcCcCCcdDDDDDk...kkhWhk
-.......kcCcCCcddDDDk.....kWWk
-......kCcCcCCckddk.......kWk
-.......kckcCkkqQQqkkk....kWk
-.......kk.kQqqQJQqqQQk...kWk
-.........kQQqqkJkqqQQQk..kWk
-........kQQqqkIJIkqqkQQk.kWk
-........kQqqkkkJkkqqkQdkkkWk
-........kQqqkllllllkkkddddWk
-........kddkllllllllk.kkkkWk
-........kddkKlllllllk....kWk
-.........kkkKllllllmk....kWk
-..........kKlllTTTlmk....kWk
-..........kKlllTkTlmk....kWk
-.........kKllllTTTllmk...kWk
-.........kKlllllllllmk...kWk
-.........kKlQQQlllllmk...kWk
-........kKllQkQllllllmk..kWk
-........kKllQQQlllllllmk.kWk
-........kKKlKlllKllKllKk.kwk
-........kkkkkkkkkkkkkkkk.kkk
-...........klmk.kllmk
-...........kkkk.kkkkk
-"""
-
-# Raises the staff; green sparks gather round the little skull.
-HEDGE_WITCH_ATTACK = lift(HEDGE_WITCH, 21, 0, 31, 28, 3)
-HEDGE_WITCH_ATTACK = patch(HEDGE_WITCH_ATTACK, 22, 0, """
-g.....h.
-...g.....
-.......g
-h.......
-........h
-""")
-HEDGE_WITCH_ATTACK = patch(HEDGE_WITCH_ATTACK, 20, 13, """
-kQdk
-kddk
-.kk
-""")
+def witch(put, y, lift):
+    put(24, y+4, HOOD)
+    put(29, y+9, "33..22222\n23..Iiii\n.3.iwwww\n.2.iijki\n..i...iFF\n......iiIF")
+    put(27, y+15, BRAID.translate(str.maketrans("vV", "23")))
+    put(25, y+21, FANGS)
+    put(48, 19-lift, "wll\n"*41)
+    put(44, 9-lift, """
+        ...iIIIIi
+        ..IFFFIIFi
+        .iFFFIFFFFi
+        .IFIiIIIIii
+        .IikkIIkkIi
+        .IikXIIkXii
+        .iIIIkiIIii
+        ..wiIkkiiw
+        ...IIFIIF
+        ...IiIiIi
+        ..oooOoOoo
+        .QhhQw.QhQ
+        QhQhQ...QhQ
+        hQ.hQ....Qh
+        Q..Q
+    """)
+    if lift:
+        put(40, 3, "..X..............X\n.XYX............XYX\n..X..............X\n..........X")
+    put(12, y+36, ".QhhQ\n.QhhhhhQ\n.QhQhQQ\n..QQQQ")
 
 
-# ----------------------------------------------------------------- hireling
-# A young torchbearer and porter: blue tunic, a towering pack with a red
-# bedroll and a cooking pot, and a torch held up ahead.
+def hireling(put, y, lift):
+    put(23, y+5, HOOD)
+    put(46, y+23-lift, "wLw\n"*20)
+    put(43, y+13-lift, FIRE)
+    put(44, y+24-lift, "3333333\n1222221\n.11111")
+    put(8, y+32, ".2333332\n.2....12\n333333333\n233222222\n232222112\n.2221111\n..11111")
+    if lift:
+        put(40, y+4, "p\n..........G\n...D\n..............p")
 
-HIRELING = """
-.....................kk
-....................kHAk
-...kkkkkkk.........kAHHAk
-..kRrRrRrRk.........kaAk
-.kWRRRRRRRWkkkkkk....kWk
-.kWkkkkkkkWkOOOOOk...kWk
-.kWmmmmmmmWOOOdDDk..kdDk
-.kWlllllllWOOddkDk..kddk
-.kWmmmOmmmWkOdddDDDkkBk
-.kWmmmmmmmWkkdddDDkkBBk
-.kWmmmmmmmWkkkdddkkBBk
-.kWlmmmmmlWkBBkkkBBBk
-.kWlmmmmmlWkbBBBBBBk
-kk2kmmmmmkWkbBBBBkk
-k212kmmmmkWkbBBBBk
-k222kmmmmkWkbBBBBk
-.kkkkkkkkkWklllllk
-..........kkBBBBBk
-..........kBBkBBk
-..........keekeek
-..........keekeek
-..........klmklmk
-..........kllmkllmk
-..........kkkkkkkkk
-"""
 
-# Thrusts the torch higher to light the way.
-HIRELING_ATTACK = lift(HIRELING, 19, 6, 24, 17, 3, 1)
-HIRELING_ATTACK = patch(HIRELING_ATTACK, 19, 13, """
-.kBBk
-.kBBk
-kBBk
-""")
+def buyer(put, y, lift):
+    # The patron sits in the red tent. Only the candle flames move.
+    for x in (11, 48):
+        put(x, 13, ".OGo\nOGJGo\n.OGO\n.woo\n.OGo\n" + ".wOw\n"*36)
+    put(12, 46, "O" * 40 + "\n" + "w" * 40)
+    put(15, 18, CLOAK)
+    put(22, 14, ROBE)
+    put(26, 19, "G.........G\n.O.......O\n..OG...GO\n....OGO\n....GRG\n.....G")
+    put(21, 28, """
+        ....rrRRRRRRRRRRrr
+        ...rRRRppRRRRRRRRRr
+        ..rRRppRRRRrrrrrRRRr
+        .rRRpRRRRrrrRpppRRRRr
+        rRRpRRrrrRRppRRRppRRRr
+        rRRrrrRRRRRRRrrrRRpRRr
+        rrRRRRppRRRrrRRrrRRpRRr
+        .rrRppRRRRrRppRRrrRpRRr
+        ..rRRRRRrrRpRRppRrRpRRr
+    """)
+    put(17, 34, """
+        ......rRRRRRRRRRRRRRRrr
+        .....rRRppRRrrrRpppRRRRrr
+        ....rRRpRRRRrrrRppppRRRRrr
+        ...rRRpRRrrrRrrrRppRRRRRrr
+        ...rRRpRRrRRRrrrRppRRrRRrr
+        ..rRRpRRrRRRrkrRRpRRRrRRRrr
+        ..rRRpRRrRRrrkrRRpRRrRRRRrr
+        ..rRRpRrRRRrkkrrRpRRrRRRRRr
+        .rRRpRRrRRRrkkrrRpRRrrRRRRr
+        .rRRpRRrRRrrkkrrRpRRrrRRRRrr
+        .rRppRrrRRrrkkrrRpRRRrrRRRRr
+        rRRpRRrrRRrrkkrrRRpRRrrRRRRr
+        rRRpRRrrRRrrkkrrRRpRRrrRRRRr
+        rRRpRRrRRRrrkkrrRRpRRrrRRRRr
+        rRpRRrrRRRrrkkrrRRpRRrrrRRRrr
+        rRpRRrrRRRrrkkrrRRpRRrrrRRRRr
+        rRpRRrRRRRrrkkrrRRpRRrrrRRRRr
+        rRpRRrRRRRrrkkrrRRpRRrrrRRRRr
+        rRRRrrRRRRrrkkrrRRRRRRrrrRRRrr
+        rRRRrrRRRrrrkkrrRRRRRRrrrRRRRr
+        oOGGOOOOooorrrrooOOGGOOOOooooo
+        rrRRRRrrrrrrrrrrrrrRRRRrrrrrrr
+        ...wwwww............wwwww
+        ...wGGGGOO..........wGGGGOO
+        ...wwwwwww..........wwwwwww
+    """)
+    put(20, 15, SLEEVE)
+    put(18, 30, "bBaBBbbbb\n.BaBBBBBBbbbbb\n..BBaaaBBBBBBbbb\n....bbbbbbbbbOGGO..4\n............OJGGO44444\n.............bbI4444IIi\n...............iIiIiIi")
+    put(20, 35, "bbbbbbbbb\nbBBBBBBBBbbb\n.bBaBBBBBBBBbbbb\n..bbbBBBBBBBBbbbb\n....bbbbbbbbbbbb")
+    put(22, 4, """
+        .......rRRRRRrr
+        .....rRRpppRRRRr
+        ....rRppRRRRRppRr
+        ...rRpRRrrrRrrRpRr
+        ..rRpRrrOOOOGGOOoRr
+        ..rRRroGkkkkkkkkkOo
+        .rRpRoGkkkkkkkkkkro
+        .rRRrokkkkkkkkkkkro
+        .rRroorrkrrrkkkrrro
+        .rRroorrrrrrrrrrrro
+        .rRroorrRrrrrrrrro
+        rRprooRrrRrRrrrro
+        rRprooRrrRrrRrro
+        rRproorrRrrRrro
+        rRRroo.orrRrro
+        rRrooo..orRro
+        rRrOo....oro
+        rRrGo.....o
+        rRro
+        rrr
+    """)
+    for x, h in ((9, 41), (48, 45), (54, 38)):
+        put(x, h, "IFi\n" * (57-h) + "OGO")
+        put(x-1, h-6, "...p\n..pp\n.ppD\npDGDp\npGJGp\n.DG" if lift or (y and x == 54) else
+            "..p\n.pD\npDDp\npDGp\npGJGp\n.DG")
+
+
+TRADES = {
+    "fence": fence, "smith": smith, "outfitter": outfitter,
+    "alehouse_keeper": keeper, "old_digger": digger, "bonesetter": bonesetter,
+    "hedge_witch": witch, "hireling": hireling, "veiled_buyer": buyer,
+}
+
+
+def pose(name, beat):
+    figure = Figure(name, DYES)
+    put = figure.stamp
+    y = int(beat == 1)
+    lift = 5 if beat == 2 else 0
+    trade = TRADES[name]
+    if trade == buyer:
+        trade(put, y, lift)
+        return figure.sprite()
+
+    if trade in (fence, witch, hireling):
+        put(7, 17+y, CLOAK)
+    if trade in (outfitter, hireling):
+        put(6, y+10, PACK)
+    put(14, 37, BOOTS)
+    if trade in (fence, bonesetter, witch, keeper):
+        put(17, 35, COAT)
+    if lift:
+        put(36, 18, """
+            ddddd
+            dDDDdd
+            ddDHDdf
+            .ddDDDdf
+            .fddDddf
+            ..ffdddff
+            ..ffdDDdf
+            ...fdDDDDdd
+            ...fdddddff
+            ....wwooOOG
+            ....wWlWww
+        """)
+    else:
+        put(36, 18+y, FAR)
+    reach = {smith: 4, hireling: 4, digger: 3, witch: 5}.get(trade, 0)
+    if reach:
+        put(39, 29+y-lift, "..dddddd\nfdDDDDDDdd\nfdDDDDddff\n.ffddddff\n..ffff")
+    put(19, 16+y, ROBE if trade in (bonesetter, witch, keeper) else JERKIN)
+    if trade in (smith, keeper):
+        apron = APRON
+        if trade == keeper:
+            apron = apron.translate(str.maketrans("bBaA", "WiIF"))
+        put(20, y+19, apron)
+    if trade == outfitter:
+        put(21, 23+y, """
+            ...WllllllllllW
+            ..WllLLLlllllllW
+            .WllLLlllllWWlllW
+            wlllllllllWWWWlllW
+            wlWllllllWWWWWWllW
+            wWWWWWWWWWWWWWWWWw
+            wwWWWWWWWWWWWWWWww
+            .wwwwwwwwwwwwwwww
+        """)
+    put(20, 30, GIRDLE)
+    if trade in (hireling, digger, outfitter):
+        put(21, 34, BAG)
+    put(11, 17+y, NEAR if trade in (smith, keeper, digger) else SLEEVE)
+    put(29 if trade in (witch, digger) else 27, y+(9 if trade == digger else 7), FACE)
+    trade(put, y, lift)
+    grip = FIST if trade != witch else FIST.translate(str.maketrans("fdDH", "qQhj"))
+    put(41+reach, 30+y-lift, grip)
+    return figure.sprite()
 
 
 CREATURES = {
-    "fence": {"idle": FENCE, "idle2": bob(FENCE, 23), "attack": FENCE_ATTACK},
-    "smith": {"idle": SMITH, "idle2": bob(SMITH, 22), "attack": SMITH_ATTACK},
-    "outfitter": {
-        "idle": OUTFITTER,
-        # The body breathes and the lantern flame flickers.
-        "idle2": recolor(bob(OUTFITTER, 27), 19, 21, 24, 28, {"H": "A", "A": "H"}),
-        "attack": OUTFITTER_ATTACK,
-    },
-    "alehouse_keeper": {
-        "idle": ALEHOUSE_KEEPER,
-        "idle2": bob(ALEHOUSE_KEEPER, 24),
-        "attack": ALEHOUSE_KEEPER_ATTACK,
-    },
-    "old_digger": {
-        "idle": OLD_DIGGER,
-        "idle2": keep(bob(OLD_DIGGER, 23), OLD_DIGGER, 22, 31),
-        "attack": OLD_DIGGER_ATTACK,
-    },
-    "bonesetter": {"idle": BONESETTER, "idle2": bob(BONESETTER, 23), "attack": BONESETTER_ATTACK},
-    "hedge_witch": {
-        "idle": HEDGE_WITCH,
-        "idle2": keep(bob(HEDGE_WITCH, 18), HEDGE_WITCH, 24, 31),
-        "attack": HEDGE_WITCH_ATTACK,
-    },
-    "hireling": {
-        "idle": HIRELING,
-        "idle2": recolor(bob(HIRELING, 23), 18, 0, 26, 12, FLICKER),
-        "attack": recolor(HIRELING_ATTACK, 18, 0, 26, 12, FLICKER),
-    },
+    name: dict(size=64, idle=pose(name, 0), idle2=pose(name, 1), attack=pose(name, 2))
+    for name in TRADES
 }
-
-CREATURES = {slug: {k: txt(rows(v)) for k, v in e.items()} for slug, e in CREATURES.items()}
