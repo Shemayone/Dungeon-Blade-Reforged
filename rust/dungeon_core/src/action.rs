@@ -96,6 +96,10 @@ pub enum Action {
     ReadTestament(ItemId),
     /// Set a trap of the looter's own on the floor underfoot.
     SetSnare(crate::snare::Snare),
+    /// Take the trail to a field of the region from the camp's signpost.
+    /// The world can only walk to the field it holds: the game moves
+    /// the looter to another with [`crate::region::move_field`].
+    TakeWay(u8),
     /// Pour a line of ghost salt across the tile underfoot.
     LaySalt,
 }
@@ -280,6 +284,7 @@ impl World {
             Action::UseItem(item) => self.use_item(item, events),
             Action::Judge(item) => self.judge_testament(item, events),
             Action::SetSnare(snare) => self.set_snare(snare, events),
+            Action::TakeWay(n) => self.take_trail_to(n as usize, events),
             Action::ReadTestament(item) => self.read_testament_item(item, events),
             Action::LaySalt => self.lay_salt(events),
             Action::Parley(approach) => self.player_parley(approach, events),

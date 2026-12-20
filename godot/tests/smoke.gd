@@ -56,7 +56,10 @@ func _ready() -> void:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--save="):
 				var dir := arg.trim_prefix("--save=")
-				for file in ["world.sav", "bones.sav", "session.replay"]:
+				var files := ["world.sav", "bones.sav", "session.replay"]
+				for n in 12:
+					files.append("field_%02d.sav" % n)
+				for file in files:
 					if FileAccess.file_exists(dir.path_join(file)):
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
@@ -68,7 +71,15 @@ func _ready() -> void:
 		await _run_opening()
 		return
 	game.skip_intro()
-	if scenario not in ["save", "continue", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles"]:
+	# The scripts written before there was a region keep the one maze
+	# field they know. "region", "save" and "continue" play the game as
+	# it is begun: the nearest field of a region of twelve.
+	if scenario not in ["region", "save", "continue"]:
+		game.use_lone_field()
+	if scenario == "region":
+		await _run_region()
+		return
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -898,6 +909,121 @@ func _fail(why: String) -> void:
 	failed = true
 	push_error(why + ": " + game.silver_line() + " / " + game.state_line())
 	get_tree().quit(1)
+
+# The region: a new looter's first field is a cairn scatter, the old
+# diggers sell the way to a second, the signpost shows the map, and
+# the looter walks there and back, then on to a maze field in the
+# middle ring. Each field left is kept in a file of its own.
+func _run_region() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	var line: String = game.region_line("")
+	print("at the start: ", line)
+	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 300"):
+		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
+	# Up the middle path to the old diggers.
+	await _keys(KEY_RIGHT, 4)
+	await _keys(KEY_UP, 11)
+	await _keys(KEY_LEFT, 3)
+	await _key(KEY_UP)
+	await _shot("330_diggers_sell_the_way")
+	print("rows: ", game.qa_rows())
+	if not game.qa_pick("The way to another field"):
+		return _fail("the old diggers sell the way to another field")
+	await _shot("331_way_bought")
+	line = game.region_line("")
+	print("after the diggers: ", line)
+	if not line.contains("known 2 walked 1") or _silver("purse") != 100:
+		return _fail("twenty silver for the way to a second field: " + line)
+	await _key(KEY_ESCAPE)
+	# M in camp is the map of the country, but the ways start at the post.
+	await _key(KEY_M)
+	await _shot("332_map_from_the_camp")
+	if not game.region_line("").contains("map open known 2 of 12"):
+		return _fail("M in camp opens the map of the region: " + game.region_line(""))
+	await _key(KEY_RIGHT)
+	await _key(KEY_ENTER)
+	if not game.region_line("").begins_with("here 0 "):
+		return _fail("nobody sets out from the middle of the camp")
+	await _key(KEY_ESCAPE)
+	# Down to the gate. The signpost asks which field.
+	await _keys(KEY_RIGHT, 3)
+	await _keys(KEY_DOWN, 12)
+	await _key(KEY_RIGHT)
+	await _key(KEY_X)
+	await _shot("333_signpost_asks_which")
+	line = game.region_line("")
+	if not line.contains("map open"):
+		return _fail("the signpost shows the map once two fields are known: " + line)
+	var first: String = line.get_slice(" chosen ", 1)
+	await _key(KEY_RIGHT)
+	line = game.region_line("")
+	if line.get_slice(" chosen ", 1) == first:
+		return _fail("the arrows choose another field: " + line)
+	await _shot("334_second_field_chosen")
+	var before: String = game.field_line().get_slice("mounds ", 1)
+	await _key(KEY_ENTER)
+	await _shot("335_the_second_field")
+	line = game.region_line("")
+	print("walked: ", line, " / ", game.field_line())
+	if not line.begins_with("here 1 ") or not line.contains("walked 2 files 1") or line.contains("map open"):
+		return _fail("the looter stands in the second field, and the first is kept: " + line)
+	if not game.silver_line().contains("camp false") or not game.field_line().contains("level 240x160"):
+		return _fail("the looter stands on another cairn scatter: " + game.field_line())
+	# A few steps into it, then home by its signpost.
+	await _keys(KEY_DOWN, 3)
+	await _keys(KEY_UP, 3)
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail"):
+		return _fail("the field's signpost leads home")
+	await get_tree().process_frame
+	if not game.silver_line().contains("camp true"):
+		return _fail("home from the second field")
+	# Every way is told, and the map shows the whole country.
+	for n in 10:
+		game.region_line("learn")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _shot("336_the_whole_country")
+	line = game.region_line("")
+	print("all known: ", line)
+	if not line.contains("map open known 12 of 12"):
+		return _fail("the map shows every field that is known: " + line)
+	# The maze field of the middle ring is the ninth: seven on from here.
+	await _keys(KEY_RIGHT, 7)
+	await _shot("337_maze_field_chosen")
+	await _key(KEY_ENTER)
+	await _shot("338_the_maze_field")
+	line = game.region_line("")
+	print("walked far: ", line, " / ", game.field_line())
+	if not line.begins_with("here 8 ") or not line.contains("Maze field, middle ring") or not line.contains("files 2 trail 1200"):
+		return _fail("the middle ring's maze field, four times the walk: " + line)
+	if not game.field_line().contains("level 360x240"):
+		return _fail("a maze field is 360 by 240: " + game.field_line())
+	# Out to the menu and back in: the field in hand is the one saved.
+	var stood: String = game.state_line()
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	if game.state_line() != stood or not game.region_line("").begins_with("here 8 "):
+		return _fail("continued in the field that was walked to: " + game.region_line(""))
+	# And back to the first field, which is as it was left.
+	game.restock_line("post")
+	game.do_in_reach("Take the trail")
+	await get_tree().process_frame
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _keys(KEY_RIGHT, 4)
+	await _key(KEY_ENTER)
+	await _shot("339_back_in_the_first_field")
+	line = game.region_line("")
+	print("back: ", line, " / ", game.field_line())
+	if not line.begins_with("here 0 ") or not line.contains("files 3"):
+		return _fail("back in the first field: " + line)
+	if game.field_line().get_slice("mounds ", 1) != before:
+		return _fail("the first field is as it was: " + game.field_line() + " / " + before)
+	get_tree().quit(1 if failed else 0)
 
 func _run_camp() -> void:
 	await _key(KEY_ENTER)

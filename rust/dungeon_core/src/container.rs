@@ -112,6 +112,22 @@ impl Container {
         out
     }
 
+    /// Gives every item in it another number, as when the container
+    /// is carried from one world into another. What has no new number
+    /// is left out.
+    pub(crate) fn renumber(&mut self, to: &dyn Fn(ItemId) -> Option<ItemId>) {
+        for cell in self.cells.iter_mut() {
+            *cell = cell.and_then(to);
+        }
+    }
+
+    /// Takes everything out.
+    pub(crate) fn clear(&mut self) {
+        for cell in self.cells.iter_mut() {
+            *cell = None;
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.cells.iter().all(Option::is_none)
     }
