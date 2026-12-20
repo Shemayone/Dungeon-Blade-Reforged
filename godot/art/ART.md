@@ -104,32 +104,42 @@ sealed vial, unlike the round healing draught.
 
 ## Creatures: `creatures/`
 
-`creatures/<slug>.png`, the slug made from `ActorKind::name()` the same
-way as items ("bone-walker" -> `bone_walker`, "rat pack" -> `rat_pack`):
-4 frames of 32×32 (the lich-dragon and camp folk use 64×64), facing right:
+The [barrow bestiary](../../docs/bestiary.png) and camp folk use the
+looters' palette and black outline. Each strip has four right-facing
+64×64 frames. The princess and hired help retain their 32×32 frames.
+The renderer takes the frame width from the height of the strip.
+
+The filename is `creatures/<slug>.png`. Replace spaces and hyphens in
+`ActorKind::name()` with underscores, as in `bone_walker` and `rat_pack`.
 
 | Frame | Use |
 | --- | --- |
 | 0 | idle |
 | 1 | idle, second beat (alternate with 0 about twice a second) |
 | 2 | attack, shown for a quarter second when it strikes |
-| 3 | dead, what stays on the floor (a lootable body) |
+| 3 | fallen or dormant, except that a sleeping stone warden stands in frame 0 |
 
-Roster from the barrow generation doc: rat_pack, grave_beetle,
-bone_walker, shambler, whisperer, scavenger, ghoul, bog_dead, crypt_spider,
-grave_mold, niche_lurker, rival_looter (one member of a looter gang,
-distinct from the player's own sprites in `player/`), wight,
-mourning_shade, stone_warden, masked_dead, tomb_cultist, urn_swarm,
-barrow_lord, wraith, bone_heap, blood_bound, hand_of_the_lich,
-lich_dragon (64x64).
+The roster comes from [data/creatures.ron](../../data/creatures.ron).
+The gang leader has a horned helm and axe, while rival looters carry a
+lantern and pick. The gallery also includes the blood sorceress, grave
+mold and whisperer. The game draws the mold's first frame and fades the
+whisperer in and out using its two idle frames.
 
-Story: blood_sorceress, princess.
+Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing
+helpers in `tools/art/bestiary.py` use the same one-character inks as
+`players.py`. Rebuild and compare the four poses with the shipped strips
+from the repository root.
+
+```sh
+python3 tools/art/build.py --creatures
+python3 tools/art/test_bestiary.py
+```
 
 The [camp folk](../../docs/camp-folk.png) use the looters' 64×64 figure
 and palette. From left to right they are the fence, smith, outfitter,
 alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
 buyer. Frame 2 shows a trade gesture. The buyer remains still while her
-candles flicker. Rebuild the strips with `python3 tools/art/build.py --creatures`.
+candles flicker.
 
 Hired help (frame 2 is a real strike): torchbearer (swings the torch),
 porter (pack and cudgel), digger (spade), lore_reader (staff jab),
