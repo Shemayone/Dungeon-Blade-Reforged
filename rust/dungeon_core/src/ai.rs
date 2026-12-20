@@ -350,6 +350,8 @@ impl World {
         let carried = self
             .theme_rules_at(at)
             .map_or(loudness, |r| (loudness * r.noise_carry as i32 + 50) / 100);
+        // Rain muffles a sound on the open sky; wind carries it.
+        let carried = (carried + self.weather_noise(at)).max(1);
         let maps = self.noise_maps(at, carried);
         if !own && !(at.level == player.level && self.is_visible(at)) {
             let left = Self::loudness_at(&maps, player);

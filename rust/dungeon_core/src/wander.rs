@@ -127,6 +127,14 @@ impl World {
             self.alarm_x100[level] += 200;
         }
         if self.is_open_sky(level) {
+            // The barrows by night have their own, harder table.
+            if self.surface_night() {
+                self.under_turns += turns;
+                while self.under_turns >= CHECK_EVERY && self.over.is_none() {
+                    self.under_turns -= CHECK_EVERY;
+                    self.night_check(events);
+                }
+            }
             return;
         }
         self.under_turns += turns;
@@ -249,19 +257,25 @@ impl World {
             .filter(|p| p.level == here.level)
             .unwrap_or(here);
         let spots = self.reachable_from(here, ARRIVE_MAX);
-        let fit = |near: u32| {
+        let fit = |near: u32, far: u32| {
             spots
                 .iter()
                 .filter(|(pos, steps)| {
-                    *steps >= near && !self.is_visible(*pos) && self.creature_can_enter(*pos)
+                    (near..=far).contains(steps)
+                        && !self.is_visible(*pos)
+                        && self.creature_can_enter(*pos)
                 })
                 .map(|(pos, _)| *pos)
                 .collect::<Vec<GridPos>>()
         };
-        let mut options = fit(ARRIVE_MIN);
+        let (near, far) = self.arrive_band();
+        let mut options = fit(near, far);
+        if options.is_empty() {
+            options = fit(ARRIVE_MIN, ARRIVE_MAX);
+        }
         if options.is_empty() {
             // A small tomb: anywhere the looter cannot see.
-            options = fit(3);
+            options = fit(3, ARRIVE_MAX);
         }
         if options.is_empty() {
             return None;

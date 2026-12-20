@@ -312,8 +312,9 @@ impl World {
         }
 
         let open_sky = self.is_open_sky(here.level);
+        let reach_of_eye = self.sight_reach(here.level);
         let mut visible = vec![false; cells];
-        fov::field_of_view((here.x, here.y), SIGHT_RADIUS, opaque, |x, y| {
+        fov::field_of_view((here.x, here.y), reach_of_eye, opaque, |x, y| {
             if let Some(i) = index(x, y) {
                 let reach = if open_sky { NIGHT_SIGHT } else { 1 };
                 let near = (x - here.x).abs() <= reach && (y - here.y).abs() <= reach;
@@ -322,8 +323,9 @@ impl World {
         });
 
         // A mound is a hill, not a wall: once any of it is in view its
-        // whole shape is, though not what lies behind it.
-        if open_sky {
+        // whole shape is, though not what lies behind it. Fog hides the
+        // rest of the hill.
+        if open_sky && reach_of_eye == SIGHT_RADIUS {
             let level = &self.levels[here.level];
             let mut edge: Vec<(i32, i32)> = (0..cells)
                 .filter(|&i| visible[i] && matches!(level.cells[i].tile, Tile::Mound(_)))
@@ -396,11 +398,19 @@ impl World {
         if turns == 0 {
             return out;
         }
+        // Wind on the open sky eats a bare flame; a lantern's is shut in.
+        let windy = self.weather_at(self.player().pos, crate::road::Weather::Wind);
+        let gust = crate::road::rules().wind_torch_percent;
         for (i, item) in self.items.iter_mut().enumerate() {
             if !item.lit {
                 continue;
             }
-            item.fuel = item.fuel.saturating_sub(turns);
+            let burnt = if windy && item.kind == ItemKind::Torch {
+                turns * gust / 100
+            } else {
+                turns
+            };
+            item.fuel = item.fuel.saturating_sub(burnt);
             if item.fuel == 0 {
                 item.lit = false;
                 out.push(ItemId(i as u32));

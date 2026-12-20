@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 20 December 2026: `main` is at PR 97, save version 45, 674 core tests pass (3 ignored), 48 scripted Godot runs, CI green. Milestone 14 is under way (14a and the perks of 14b are in).
+As of 20 December 2026: `main` is at PR 98, save version 45, 684 core tests pass (3 ignored), 49 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks and the road of 14b, are in).
 
 ## Contents
 
@@ -471,7 +471,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Character | Healer's wariness of the marked; tier 3 parley with the dead and rising as a wight at six marks | 11 | Should |
 | Sorcery | ~~The Steady rite perk~~ (PR 97), the later rites, a teacher at camp | 11 | Must |
 | Sorcery | Ghost salt against the wraith; Sever the thread at range; salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
-| Road and day | Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table) | 9, 10 | Must |
+| Road and day | ~~Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table)~~ Done in PR 98 | 9, 10 | Must |
 | Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
 | Field | ~~Lighting an unlit brazier~~ Done in PR 79 with the Smith-King's Forge | 9 | Must |
 | Field | Deep water as a crossing; a ragged pit sprite | 9 | Should |
@@ -528,6 +528,17 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14b road and weather, 20 December (PR 98, no save change)
+
+- **Built:** `road.rs` with `data/road.ron` (numbers) and `data/text/road.ron` (dawn lines, trail meetings, night signs). `World::weather_on(day)` draws a day's weather from the region seed and the day alone, so nothing is saved and every field of the region shares it; day 0 is always clear. `weather()`, `weather_here()` (None under the earth), `sight_reach(level)`, `weather_noise(at)`, `rain_in_the_shallows(at)`, `arrive_band()`. Codex article `the_road`.
+- **Hooks:** `provisions_turn` tells the dawn's weather once when a day turns; `travel()` (so also `move_field`) calls `trail_trouble` before the skip, and a lost walk lengthens it; `raise_alarm` runs `night_check` every 50 turns on a field's surface at night (not at camp); `make_noise` adds rain -1 / wind +1 on the open sky (at least 1); `refresh_sight` uses `sight_reach` and skips the whole-mound reveal in fog; `creature_sees_player` caps its range at `sight_reach`; `burn` doubles a lit torch's burn in wind (lamps exempt); `task_base_turns` is x1.5 for DigOut and ClearRubble in rain on the open sky; a step into crypt shallows costs x2 in rain; `arrive` takes spots 3 to 8 steps off in fog.
+- **Front end:** the status line names a weather that is not clear; fog draws a pale veil thickening to the edge of sight and a white wall beyond, rain draws slanting streaks over the cells in view. Hook `game.road_line(""|clear|rain|fog|wind|night|"trail N"|out)`, smoke `road` (set b, 49 runs; shots 460-463).
+- **Decisions:**
+  - *Flooded crypts rise a step* is read as wading: on a day of rain a step into the shallows costs twice. Tiles do not change, so a field left and found again is the same.
+  - *Trail tables:* by day footpads (2 in 6, Guts or a tenth of the coin, or a light wound with no coin), going astray (Lore or a quarter of the walk again), a fellow traveller (Empathy for a ration), dogs (Dodge or a light leg wound), a dropped purse (d6 silver). By night the walking dead (2 in 6, Guts or 2 dread, then Dodge or a light wound), footpads, astray (half the walk again), dogs, all at Hard, and a corpse-light (Guts or 1 dread). Day or night is the middle of the walk. Fog is -2 to every trail check; wounds count.
+  - *Surface night table:* 8% a check plus alarm/200, capped at the wandering ceiling (25), halved after the quiet moor; 1-30 one or two bone-walkers or shamblers, 31-45 two ghouls, 46-60 a gang if none is about, 61-75 a whisperer, else a sign. A check halves the field's alarm like the wandering check does.
+  - The camp has no weather drawn and no night table.
 
 ### 14b perks, 20 December (PR 97, save version 45)
 

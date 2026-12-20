@@ -59,6 +59,7 @@ pub mod region;
 pub mod restock;
 pub mod rite;
 pub mod rng;
+pub mod road;
 pub mod roster;
 pub mod rules;
 pub mod rumour;

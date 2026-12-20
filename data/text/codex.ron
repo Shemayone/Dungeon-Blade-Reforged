@@ -417,6 +417,53 @@
             see_also: ["lore_threads", "hand_of_the_lich", "lich_dragon"],
         ),
         (
+            id: "the_road",
+            kind: Page,
+            title: "The road and the weather",
+            group: "Pages",
+            lead: [
+                "The weather is rolled at each dawn and holds until the next. It is clear on three days in six, and rain, fog and wind come one day in six each. The first day of a game is always clear. Only the open sky has weather: under the earth only the rain is felt, in the water of the crypts.",
+                "The trail between the camp and a field can bring one meeting each way: on one walk in six by day, and on two in six when the middle of the walk falls after dark.",
+            ],
+            sections: [
+                (
+                    heading: "Weather",
+                    list: [
+                        "Rain: digging out a mound mouth or clearing rubble on the surface takes half again as long. The shallows of the crypts rise, and wading them costs twice a step. Sound on the surface carries a step less.",
+                        "Fog: the looter sees 6 tiles on the surface, by day or night, and creatures see no further. A mound shows only the part of it in view. What wanders in comes out of the fog as close as 3 steps. Every check on the trail is at -2.",
+                        "Wind: sound on the surface carries a step further. A [[torch]] in the open burns at twice the rate. An [[oil_lamp|oil lamp]] is shut in and burns as usual.",
+                    ],
+                ),
+                (
+                    heading: "On the trail by day",
+                    list: [
+                        "Footpads (2 in 6): [[guts|Guts]] at Standard sends them off. Failed, they take a tenth of the coin carried, or give a light wound to the body if there is none.",
+                        "Going astray (1 in 6): [[lore|Lore]] at Standard keeps the way. Failed, the walk takes a quarter as long again.",
+                        "Another traveller (1 in 6): [[empathy|Empathy]] at Standard and they share a [[rations|ration]].",
+                        "Dogs (1 in 6): [[dodge|Dodge]] at Standard. Failed, a light wound to the legs.",
+                        "A dropped purse (1 in 6): 1 to 6 silver, no check.",
+                    ],
+                ),
+                (
+                    heading: "On the trail by night",
+                    list: [
+                        "One of the walking dead (2 in 6): [[guts|Guts]] at Hard. Failed, 2 dread, then [[dodge|Dodge]] at Hard or a light wound to the body.",
+                        "Footpads, going astray and dogs (1 in 6 each), at Hard. Lost by night costs half the walk again.",
+                        "A corpse-light (1 in 6): [[guts|Guts]] at Standard or 1 dread.",
+                    ],
+                ),
+                (
+                    heading: "The barrows after dark",
+                    text: ["Out on a field's surface at night there is a check every 50 turns, at 8 in 100 and more as the field grows restless, never above 25. Under the earth the usual wandering table is used. What the night sends: one or two [[bone_walker|bone-walkers]] or [[shambler|shamblers]] (30 in 100), two [[ghoul|ghouls]] (15), a gang of [[rival_looter|rival looters]] if none is about already (15), a [[whisperer]] (15), or only a sign of something out there (25)."],
+                ),
+            ],
+            notes: [
+                "Wounds count against every check on the trail.",
+                "The weather of a day is the same in every field of the region.",
+            ],
+            see_also: ["guts", "torch", "rations"],
+        ),
+        (
             id: "grave_goods",
             kind: Page,
             title: "Grave goods",

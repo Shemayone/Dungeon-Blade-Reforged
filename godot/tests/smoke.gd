@@ -205,6 +205,8 @@ func _ready() -> void:
 		await _run_brew()
 	elif scenario == "provisions":
 		await _run_provisions()
+	elif scenario == "road":
+		await _run_road()
 	elif scenario == "story":
 		await _run_story()
 	elif scenario == "threads":
@@ -3279,6 +3281,40 @@ func _run_provisions() -> void:
 		return _fail("eating and drinking end hunger and thirst: " + line)
 	await _key(KEY_KP_5)
 	await _shot("372_fed_and_watered")
+
+# The road and the weather (14b): the first day is clear; fog shuts the
+# barrows in to six tiles; rain is told at dawn; footpads on the trail;
+# the barrows by night send something, or a sign of it.
+func _run_road() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	game.road_line("out")
+	await _key(KEY_KP_5)
+	var line: String = game.road_line("")
+	print("the first day: ", line)
+	if not line.contains("weather clear here clear sight 24 day 0"):
+		return _fail("the first day is clear and the looter stands under it: " + line)
+	line = game.road_line("fog")
+	print("a day of fog: ", line)
+	if not line.contains("here fog sight 6"):
+		return _fail("fog shuts the sight in to six: " + line)
+	await _key(KEY_KP_5)
+	await _shot("460_fog_on_the_barrows")
+	line = game.road_line("rain")
+	print("a day of rain: ", line)
+	if not line.contains("here rain sight 24"):
+		return _fail("rain does not shut the sight in: " + line)
+	await _key(KEY_KP_5)
+	await _shot("461_rain_on_the_barrows")
+	game.road_line("trail 1")
+	await _key(KEY_KP_5)
+	await _shot("462_footpads_on_the_trail")
+	line = game.road_line("night")
+	print("the barrows by night: ", line)
+	if not line.contains("night true"):
+		return _fail("the night check runs on the surface after dark: " + line)
+	await _shot("463_the_barrows_by_night")
 
 # The first act of the story on a new looter of the region: every beat
 # of it fires, once, by its own condition.
