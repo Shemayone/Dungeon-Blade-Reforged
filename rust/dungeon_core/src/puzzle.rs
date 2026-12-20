@@ -2854,6 +2854,101 @@ mod tests {
         assert!(is_open(&w) && w.puzzles[0].solved);
     }
 
+    /// The done line of the milestone: one sealed tomb, opened by
+    /// pickaxe, by its puzzle and by a rite, each at a cost of its own.
+    #[test]
+    fn a_sealed_vault_opens_three_ways_and_each_costs_something_else() {
+        use crate::rite::{RiteChoice, RiteId};
+        use crate::rules::Attribute;
+
+        // By pickaxe: hours of work, and the barrow hears every blow.
+        let mut w = halls(Template::Offering);
+        let seal = w.puzzles[0].seal;
+        put(&mut w, at(23, 2));
+        let (began, quiet) = (w.turn(), w.alarm(1));
+        let mut picks = 1;
+        for _ in 0..400 {
+            // Hours in the dark by a vault are their own trial: the
+            // looter's nerve is another test's business.
+            w.player_mut().dread = 0;
+            put(&mut w, at(23, 2));
+            // The wall outlasts a pickaxe.
+            if w.jobs_for(seal).is_empty() {
+                w.hand(crate::loot::Find::plain(ItemKind::Pickaxe), &mut Vec::new())
+                    .expect("room for a pickaxe");
+                picks += 1;
+            }
+            w.perform(Action::Interact(
+                InteractionTarget::Structure(seal),
+                Interaction::Work(Job::BreakWall),
+            ));
+            let mut guard = 0;
+            while w.task().is_some() {
+                w.perform(Action::Continue);
+                guard += 1;
+                assert!(guard < 10_000, "the work never ends");
+            }
+            if is_open(&w) {
+                break;
+            }
+            w.perform(Action::Rest);
+            while w.task().is_some() {
+                w.perform(Action::Continue);
+            }
+        }
+        assert!(is_open(&w), "a pickaxe gets through in the end");
+        assert!(picks >= 2, "and it takes more than one");
+        let by_pick = w.turn() - began;
+        assert!(by_pick >= 200, "{by_pick} turns");
+        let din = w.alarm(1) - quiet;
+        assert!(din > 0.0, "breaking in is heard");
+        assert!(w.puzzles[0].forced && !w.puzzles[0].solved);
+        assert_eq!(w.sorcery().years, 0);
+
+        // By its answer: a few turns, no noise, and the gifts stay on
+        // the altar.
+        let mut w = halls(Template::Offering);
+        let Parts::Offering { altar, order, .. } = w.puzzles[0].parts.clone() else {
+            panic!("an offering puzzle");
+        };
+        let (began, quiet) = (w.turn(), w.alarm(1));
+        lay(&mut w, altar, &order);
+        work(&mut w, altar, PuzzleAct::Offer);
+        assert!(is_open(&w));
+        let by_answer = w.turn() - began;
+        assert!(by_answer * 10 < by_pick, "{by_answer} against {by_pick}");
+        assert!(
+            w.alarm(1) - quiet < din / 4.0,
+            "a door swinging is not a pickaxe"
+        );
+        assert!(w.puzzles[0].solved && !w.puzzles[0].forced);
+        let storage = w.structure(altar).container.unwrap();
+        assert_eq!(w.container(storage).items().len(), order.len());
+
+        // By a rite: at once and in silence, for a year of the looter's
+        // life that does not come back.
+        let mut w = halls(Template::Offering);
+        put(&mut w, at(23, 2));
+        assert!(w
+            .player_mut()
+            .character
+            .set_skill(Skill::Witchcraft, 5, 1000));
+        w.teach(RiteId::Unseal);
+        let was = w.player().character.attribute(Attribute::Strength);
+        let (began, quiet) = (w.turn(), w.alarm(1));
+        dice(&mut w, (6, 5));
+        let said = messages(&w.perform(Action::Rite(
+            RiteId::Unseal,
+            RiteChoice::Give(Attribute::Strength),
+        )));
+        assert!(is_open(&w), "{said}");
+        assert!(w.turn() - began < by_pick / 10);
+        assert!(w.alarm(1) <= quiet);
+        assert!(w.puzzles[0].forced && !w.puzzles[0].solved);
+        assert_eq!(w.sorcery().years, 1);
+        assert_eq!(w.player().character.attribute(Attribute::Strength), was - 1);
+    }
+
     #[test]
     fn the_painting_read_with_lore_gives_the_order_outright() {
         let mut w = halls(Template::Offering);

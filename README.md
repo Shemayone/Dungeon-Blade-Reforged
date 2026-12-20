@@ -420,6 +420,7 @@ Milestone 11, seventh part: the last traps, and traps of the looter's own.
 - A trap-smith with a rope, 2 spikes and a rubble pile within reach rigs a deadfall on B: Crafting at Hard, 40 turns.
 - What a set trap does to a creature follows the damage it does a looter: 1 hit for a pit or darts, 2 for spears, a blade, a spiked pit or a bolt, 3 for a block.
 - The validator's twelfth check: every flooding room can be shut by doors and has no slab that could seal one, and every lever stands by its slab.
+- The milestone's done line is a test (`a_sealed_vault_opens_three_ways_and_each_costs_something_else`): one vault opened by pickaxe (hundreds of turns, more than one pickaxe, and the din), by its answer (a few turns, the gifts left on the altar) and by the Unseal rite (at once, in silence, for a year off an attribute).
 - Saves are version 25.
 
 ![A trap set again goes off under a bone-walker](docs/m11-trap-set.png)
