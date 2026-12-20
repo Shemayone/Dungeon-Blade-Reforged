@@ -302,7 +302,12 @@ impl World {
 
     pub(crate) fn reveal_trap(&mut self, id: usize, events: &mut Vec<Event>) {
         self.traps[id].found = true;
-        events.push(Event::Message(self.traps[id].kind.tell().to_string()));
+        let tell = if self.under_plinth(id) {
+            "A seam a hair wide runs round the top of the plinth. The top is a plate, and it is sitting on something that weighs what it holds."
+        } else {
+            self.traps[id].kind.tell()
+        };
+        events.push(Event::Message(tell.to_string()));
     }
 
     /// One glance in passing at each hidden trap that comes within two
@@ -391,6 +396,25 @@ impl World {
 
     // ---- disarming -----------------------------------------------------
 
+    /// Whether a trap is the one under the plinth of a puzzle.
+    pub(crate) fn under_plinth(&self, id: usize) -> bool {
+        self.traps[id].on.is_some_and(|on| {
+            self.puzzles()
+                .iter()
+                .any(|p| p.seal == on && p.template == crate::puzzle::Template::Plinth)
+        })
+    }
+
+    /// What bears on disarming one trap: the works under a plinth are
+    /// one step harder to get at than a trap of their tier.
+    pub fn disarm_modifiers_for(&self, id: usize) -> Vec<Modifier> {
+        let mut out = self.disarm_modifiers();
+        if self.under_plinth(id) {
+            out.push(Modifier::new("under a plinth", -2));
+        }
+        out
+    }
+
     pub fn disarm_modifiers(&self) -> Vec<Modifier> {
         let mut out = self.find_modifiers();
         out.extend(self.pace_modifier());
@@ -403,7 +427,7 @@ impl World {
             &self.player().character,
             Skill::Crafting,
             tier_difficulty(self.traps[id].tier),
-            &self.disarm_modifiers(),
+            &self.disarm_modifiers_for(id),
         )
     }
 
@@ -418,7 +442,7 @@ impl World {
             return cost::FREE;
         }
         let character = self.player().character.clone();
-        let modifiers = self.disarm_modifiers();
+        let modifiers = self.disarm_modifiers_for(id);
         let result = check::check(
             &mut self.play_rng,
             &character,

@@ -4,7 +4,9 @@ structures/pillar.png      plain frames: intact, broken (a tile, never highlight
 structures/throne.png      (plain, highlighted): empty
 structures/flagstone.png   (plain, highlighted) pairs: in place, lifted
 structures/vault_seal.png  (plain, highlighted) pairs: shut with an altar cut on it,
-                           shut with a closed eye, standing open
+                           shut with a closed eye, standing open, shut with three
+                           rings, shut and plain
+structures/mosaic.png      (plain, highlighted) pairs: its line unfollowed, followed
 """
 
 from __future__ import annotations
@@ -205,6 +207,26 @@ def _vault_seal(mark: str) -> str:
             g[17][x + 1] = "5"
             g[18][x] = "5"
             g[18][x + 1] = "5"
+    elif mark == "rings":
+        # Three rings round a boss, each with its signs as notches.
+        for (x0, y0, x1, y1) in ((8, 8, 23, 23), (11, 11, 20, 20), (14, 14, 17, 17)):
+            for x in range(x0 + 1, x1):
+                g[y0][x] = "5"
+                g[y1][x] = "5"
+            for y in range(y0 + 1, y1):
+                g[y][x0] = "5"
+                g[y][x1] = "5"
+        for x, y in ((12, 9), (19, 9), (9, 15), (22, 16), (12, 22), (18, 22), (15, 12), (16, 19)):
+            g[y][x] = "8"
+        g[15][15] = g[15][16] = g[16][15] = g[16][16] = "8"
+    elif mark == "plain":
+        # Nothing cut on it: it was made to pass for wall.
+        for y in (11, 19):
+            for x in range(7, 25):
+                g[y][x] = "6"
+        for x, y0 in ((12, 6), (19, 12), (10, 20), (17, 20)):
+            for y in range(y0, min(y0 + 7, 27)):
+                g[y][x] = "6"
     else:
         # A closed eye: a lid curving down, with lashes under it.
         lid = [(9, 15), (10, 16), (11, 17), (12, 17), (13, 18), (14, 18), (15, 18), (16, 18),
@@ -231,6 +253,26 @@ def _vault_open() -> str:
     return _text(g)
 
 
+def _mosaic(followed: bool) -> str:
+    """A floor of small stones in knots and waves, with one straight line."""
+    g = _grid()
+    tones = "eEiIe"
+    for y in range(2, 30):
+        for x in range(2, 30):
+            if x % 3 == 1 or y % 3 == 1:
+                g[y][x] = "K"
+                continue
+            # Waves: the tone runs in bands that bend with x.
+            band = (y // 3 + (x // 3) * (x // 3) // 4) % len(tones)
+            g[y][x] = tones[band]
+    # The line that does not belong: straight, corner to corner.
+    for n in range(2, 30):
+        for x in (n, n + 1):
+            if 2 <= x < 30 and g[n][x] != "K":
+                g[n][x] = "O" if followed else "5"
+    return _text(g)
+
+
 def _tile(text: str) -> Sprite:
     s = Sprite.parse(text)
     return s.on_canvas(32, 32, 0, 0)
@@ -246,6 +288,15 @@ def build() -> dict[str, Image.Image]:
         "structures/throne.png": strip(throne),
         "structures/flagstone.png": strip(flag),
         "structures/vault_seal.png": strip(
-            states([_tile(_vault_seal("altar")), _tile(_vault_seal("eye")), _tile(_vault_open())])
+            states(
+                [
+                    _tile(_vault_seal("altar")),
+                    _tile(_vault_seal("eye")),
+                    _tile(_vault_open()),
+                    _tile(_vault_seal("rings")),
+                    _tile(_vault_seal("plain")),
+                ]
+            )
         ),
+        "structures/mosaic.png": strip(states([_tile(_mosaic(False)), _tile(_mosaic(True))])),
     }

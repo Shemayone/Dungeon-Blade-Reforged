@@ -1345,6 +1345,8 @@ impl World {
                     _ => Question::WhereIsTheWay,
                 };
                 self.the_dead_answer(body, question, events);
+                let at = self.structure(body).pos;
+                self.name_from_the_dead(at, events);
             }
             (RiteId::WardTheThreshold, Target::Doorway(door)) => {
                 let tier = self.player().character.skill(Skill::Witchcraft) as u32;

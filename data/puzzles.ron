@@ -45,6 +45,31 @@
     reset_loudness: 6,
     wedge_turns: 2,
 
+    // Statue gaze: turning a statue is Might at Easy.
+    statue_turns: 2,
+    statue_loudness: 4,
+    // From the third tier, the chance that a stone warden stands among
+    // the statues.
+    warden_percent: 50,
+
+    // Weight plinth: how far from the treasure's weight a substitute
+    // may be, in tenths of a stone.
+    plinth_slack: 10,
+
+    // Name of the dead: signs on a ring, fewest and most, and the wrong
+    // setting that fires the curse.
+    ring_signs: (4, 6),
+    curse_on: 2,
+    // The name-signs. Every ring of a seal takes its own from these.
+    signs: [
+        "a heron over water", "three spears", "an open hand", "a sun with no rays",
+        "a boat", "two fish", "a knot", "an ear of barley", "a hound", "a horned moon",
+        "a ladder", "a broken ring", "an axe", "a tree with its roots", "an open eye",
+        "a comb", "a wheel", "a serpent", "a cup", "a bridge", "a pair of antlers",
+        "a tower", "a key", "a wave", "a feather", "a tooth", "a star of eight points",
+        "a plough", "a mask", "a spiral",
+    ],
+
     // Running: a point of stamina a step, at half the time, and louder.
     run_stamina: 1,
     run_loudness: 2,

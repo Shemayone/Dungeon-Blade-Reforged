@@ -301,6 +301,20 @@ impl Art {
         }
     }
 
+    /// One frame of a sheet whose frames come in pairs, plain and then
+    /// highlighted: `pair` counts the pairs. False when the sheet is
+    /// not there.
+    pub fn sheet_pair(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        path: &str,
+        pair: u32,
+        highlight: bool,
+        at: Vector2,
+    ) -> bool {
+        self.blit_sheet(c, path, pair * 2 + highlight as u32, at, false)
+    }
+
     /// Frames come in pairs: plain, then highlighted. `laden` says
     /// whether anything lies on or in it.
     pub fn structure(

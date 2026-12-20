@@ -12,7 +12,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `stamps/*.ron`, `districts/*.ron`, `fields/*.ron` | Read by the game since milestone 9: the chambers crypts and maze districts are built from, the eight district themes, mound sizes and states, and the field's size, mound counts and maze |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
 | `rites.ron` | The rites: what each is rolled against, how long it takes and its prices; the numbers of each effect; the ladder of marks |
-| `puzzles.ron` | Puzzle vaults: how often a district or a crypt gets one, how far its parts lie, and the numbers of each kind (offering order, light and dark, paired levers); what running costs |
+| `puzzles.ron` | Puzzle vaults: how often a district or a crypt gets one, how far its parts lie, and the numbers of each kind (offering order, light and dark, paired levers, statue gaze, weight plinth, name of the dead with its list of name-signs); what running costs |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

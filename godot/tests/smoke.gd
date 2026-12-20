@@ -1674,7 +1674,13 @@ func _run_puzzles() -> void:
 	await _key(KEY_ENTER)
 	var line: String = game.puzzle_line()
 	print("at the start: ", line)
-	for kind in ["offering", "dark", "levers"]:
+	# A field has about five vaults and there are six kinds: the ones
+	# this field went without are laid now.
+	if not game.puzzle_of_each():
+		return _fail("a vault of every kind finds a room in the maze")
+	line = game.puzzle_line()
+	print("with every kind: ", line)
+	for kind in ["offering", "dark", "levers", "gaze", "plinth", "name"]:
 		if line.contains(kind + " 0"):
 			return _fail("the field has a vault of every kind: " + kind)
 	# The painting, and the gifts laid wrong and then right.
@@ -1769,7 +1775,164 @@ func _run_puzzles() -> void:
 	if not line.contains("open false"):
 		return _fail("light shuts the door again")
 	await _shot("246_shut_again")
+	if not await _run_gaze():
+		return
+	if not await _run_plinth():
+		return
+	if not await _run_name():
+		return
 	get_tree().quit(0)
+
+# The numbers after a word in a puzzle line: "facing 3 0 5; want ..."
+func _numbers(line: String, word: String) -> Array:
+	var out := []
+	var from := line.find(word + " ")
+	if from < 0:
+		return out
+	var rest := line.substr(from + word.length() + 1)
+	for part in rest.split(";")[0].split(" ", false):
+		out.append(int(part))
+	return out
+
+# Statues on drums: the line in the floor, then each turned to it.
+func _run_gaze() -> bool:
+	if not game.go_to_puzzle("gaze", "mosaic"):
+		_fail("the gaze puzzle has a mosaic under the dust")
+		return false
+	_alone()
+	game.deep_line("mourning_shade", true)
+	game.deep_line("stone_warden", true)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	var line: String = game.puzzle_line()
+	print("the statues: ", line)
+	if not line.contains("mosaic found false; door found false"):
+		_fail("the mosaic and the door are hidden at first")
+		return false
+	for i in 12:
+		game.dread_line(0)
+		await _key(KEY_E)
+		if game.puzzle_line().contains("mosaic found true"):
+			break
+	if not game.puzzle_line().contains("mosaic found true"):
+		_fail("a search by the mosaic turns it up")
+		return false
+	if not game.work_puzzle("gaze", "mosaic", "Follow the line"):
+		_fail("the line in the mosaic can be followed")
+		return false
+	await _shot("247_mosaic")
+	game.go_to_puzzle("gaze", "door")
+	await _key(KEY_KP_5)
+	await _shot("248_wall_that_is_a_door")
+	var facing := _numbers(game.puzzle_line(), "facing")
+	var want := _numbers(game.puzzle_line(), "want")
+	for i in facing.size():
+		for tries in 40:
+			facing = _numbers(game.puzzle_line(), "facing")
+			if facing[i] == want[i]:
+				break
+			game.dread_line(0)
+			var right: int = (want[i] - facing[i] + 8) % 8
+			var label := "Turn the statue to the right" if right <= 4 else "Turn the statue to the left"
+			if not game.work_puzzle("gaze", "statue%d" % i, label):
+				_fail("a statue can be turned")
+				return false
+		if i == 0:
+			await _shot("249_statue_turned")
+	line = game.puzzle_line()
+	print("all turned: ", line)
+	if not line.contains("nearest gaze; open true; solved true") or not line.contains("door found true"):
+		_fail("the statues turned to the one place open the wall there")
+		return false
+	game.go_to_puzzle("gaze", "door")
+	await _key(KEY_KP_5)
+	await _shot("250_wall_open")
+	return true
+
+# A treasure on a plinth: lifted with a like weight in its place.
+func _run_plinth() -> bool:
+	if not game.go_to_puzzle("plinth", "plinth"):
+		_fail("the plinth puzzle has a plinth")
+		return false
+	_alone()
+	game.deep_line("mourning_shade", true)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	var line: String = game.puzzle_line()
+	print("the plinth: ", line)
+	if not line.contains("nearest plinth") or not line.contains("done false"):
+		_fail("the treasure lies on its plinth")
+		return false
+	await _shot("251_plinth")
+	if not game.lift_treasure(true):
+		_fail("the treasure can be lifted")
+		return false
+	await _key(KEY_KP_5)
+	line = game.puzzle_line()
+	print("lifted: ", line, " | ", game.state_line())
+	if not line.contains("solved true") or not line.contains("wrong 0; weight") or not line.contains("done true"):
+		_fail("a like weight in its place keeps the plinth quiet")
+		return false
+	await _shot("252_plinth_holds")
+	return true
+
+# A seal with rings: the name off the walls, set and pressed.
+func _run_name() -> bool:
+	if not game.go_to_puzzle("name", "door"):
+		_fail("the name puzzle has a seal")
+		return false
+	_alone()
+	game.deep_line("mourning_shade", true)
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_KP_5)
+	var line: String = game.puzzle_line()
+	print("the seal: ", line)
+	await _shot("253_seal_with_rings")
+	var carvings: int = _numbers(line, "carvings")[0]
+	for i in carvings:
+		game.dread_line(0)
+		if not game.work_puzzle("name", "carving%d" % i, "Study the carving"):
+			_fail("a carving can be studied")
+			return false
+		if i == 0:
+			await _shot("254_carving")
+	line = game.puzzle_line()
+	if _numbers(line, "read")[0] != carvings:
+		_fail("every carving is read once")
+		return false
+	# One wrong setting is forgiven.
+	game.dread_line(0)
+	if not game.work_puzzle("name", "door", "Press the seal"):
+		_fail("the seal can be pressed")
+		return false
+	line = game.puzzle_line()
+	print("pressed wrong: ", line)
+	if not line.contains("open false") or not line.contains("wrong 1"):
+		_fail("a wrong name opens nothing and is counted")
+		return false
+	var names := ["first", "second", "third"]
+	var right := _numbers(line, "right")
+	for i in right.size():
+		for tries in 8:
+			if _numbers(game.puzzle_line(), "set")[i] == right[i]:
+				break
+			game.work_puzzle("name", "door", "Turn the %s ring" % names[i])
+	game.dread_line(0)
+	game.work_puzzle("name", "door", "Press the seal")
+	line = game.puzzle_line()
+	print("pressed right: ", line)
+	if not line.contains("nearest name; open true; solved true"):
+		_fail("the seal set to the name swings in")
+		return false
+	game.go_to_puzzle("name", "door")
+	await _key(KEY_KP_5)
+	await _shot("255_seal_open")
+	return true
 
 
 # A hand of the lich in a far field: the jar its name is kept in, and
