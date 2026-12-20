@@ -141,6 +141,7 @@ THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
 Tab: the next thing. Then W: wear or wield it.   B: into the bag.   D: drop it.
 A: take everything out of what stands open, or up off the ground.
+N: look into the next thing in reach, a chest or a hired hand's pack, even with a thing held.
 Right click turns what you hold. Shift and a click halves a stack.
 
 Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu.   F1 or ? : this list.";
@@ -2929,6 +2930,22 @@ impl Game {
                 inv.bind_mut().selected = next.map(|i| all[i]);
                 inv.queue_redraw();
             }
+            Key::N => {
+                // The next thing in reach that can be looked into, so
+                // a thing held on the pointer can go from a chest
+                // straight into a hired hand's pack.
+                let all = self.world.storages_in_reach();
+                let at = storage.and_then(|s| all.iter().position(|c| *c == s));
+                let next = match (at, all.len()) {
+                    (_, 0) => None,
+                    (None, _) => Some(all[0]),
+                    (Some(i), n) => Some(all[(i + 1) % n]),
+                };
+                if let Some(pos) = next.and_then(|c| self.world.storage_pos(c)) {
+                    self.open_storage = next.map(|c| (c, pos));
+                }
+                self.refresh_ui();
+            }
             Key::A => {
                 // Everything out of what stands open, or else off the
                 // ground, for as long as the bag takes it.
@@ -3255,7 +3272,7 @@ impl Game {
             });
             return;
         }
-        if matches!(key, Key::KP_5 | Key::PERIOD | Key::KP_PERIOD) {
+        if matches!(key, Key::KP_5 | Key::KEY_5 | Key::PERIOD | Key::KP_PERIOD) {
             self.act(Action::Wait);
             return;
         }
@@ -4468,6 +4485,12 @@ impl Game {
                 let name = self.world.structure(s).kind.name();
                 if self.world.key_for(s).is_some() {
                     format!("Unlock the {name} with its key")
+                } else if self
+                    .world
+                    .best_tool(dungeon_core::ItemKind::Lockpicks)
+                    .is_none()
+                {
+                    format!("Pick the lock of the {name} (needs a set of picks)")
                 } else {
                     format!(
                         "Pick the lock of the {name} (Crafting against Standard 10, {}%, 5 turns)",

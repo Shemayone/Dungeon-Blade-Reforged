@@ -1141,6 +1141,7 @@ impl World {
                 0
             };
             self.camp.haggled.push((trader, percent));
+            let held = result.success;
             events.push(Event::Check(result));
             events.push(Event::Message(if trader == Trader::Fence {
                 format!("He will pay {percent} in the hundred this visit.")
@@ -1148,8 +1149,11 @@ impl World {
                 format!("You talk the prices down by {} in the hundred.", -percent)
             } else if percent > 0 {
                 format!("You talk yourself into paying {percent} in the hundred more.")
+            } else if held {
+                // A bare success: no ground lost, none won.
+                "You hold your own, and no more: the prices stay where they are.".to_string()
             } else {
-                "The prices stay where they are.".to_string()
+                "You get nowhere. The prices stay where they are.".to_string()
             }));
         }
         events.push(Event::Trade(trader));

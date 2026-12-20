@@ -749,6 +749,31 @@ impl World {
             .is_some_and(|i| self.item_in_reach(ItemId(i as u32)))
     }
 
+    /// Every storage the looter could look into from where they stand:
+    /// what stands open or lies on a table beside them, nearest first,
+    /// then the packs of
+    /// hired hands at their elbow.
+    pub fn storages_in_reach(&self) -> Vec<ContainerId> {
+        let here = self.player().pos;
+        let mut open: Vec<(u32, ContainerId)> = self
+            .structures
+            .iter()
+            .filter(|s| s.pos.level == here.level)
+            .filter_map(|s| Some((s.pos.distance(here), s.container?)))
+            .filter(|(_, c)| self.storage_in_reach(*c))
+            .collect();
+        open.sort_by_key(|(d, _)| *d);
+        let mut out: Vec<ContainerId> = open.into_iter().map(|(_, c)| c).collect();
+        out.extend(
+            self.hire
+                .hands
+                .iter()
+                .filter_map(|h| h.pack)
+                .filter(|c| self.pack_in_reach(*c)),
+        );
+        out
+    }
+
     /// True if the player can lay hands on an item where it is now.
     pub fn item_in_reach(&self, id: ItemId) -> bool {
         match self.item(id).location {
