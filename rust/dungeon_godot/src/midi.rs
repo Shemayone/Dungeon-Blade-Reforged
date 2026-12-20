@@ -19,6 +19,14 @@ pub enum Cue {
     Crypt,
     Ashes,
     Bronze,
+    /// The story's stings: the buyer unveiled, the way down, and one for
+    /// each ending. Each plays once.
+    Unveiled,
+    ActThree,
+    QuietMoor,
+    LastOfTheLine,
+    TwoQueens,
+    NewSerpent,
 }
 
 impl Cue {
@@ -48,7 +56,50 @@ impl Cue {
                 "mus_bronze.mid",
                 include_bytes!("../../../music/midi/mus_bronze.mid"),
             ),
+            Self::Unveiled => (
+                "mus_unveiled.mid",
+                include_bytes!("../../../music/midi/mus_unveiled.mid"),
+            ),
+            Self::ActThree => (
+                "mus_act_three.mid",
+                include_bytes!("../../../music/midi/mus_act_three.mid"),
+            ),
+            Self::QuietMoor => (
+                "mus_end_quiet_moor.mid",
+                include_bytes!("../../../music/midi/mus_end_quiet_moor.mid"),
+            ),
+            Self::LastOfTheLine => (
+                "mus_end_last_of_the_line.mid",
+                include_bytes!("../../../music/midi/mus_end_last_of_the_line.mid"),
+            ),
+            Self::TwoQueens => (
+                "mus_end_two_queens.mid",
+                include_bytes!("../../../music/midi/mus_end_two_queens.mid"),
+            ),
+            Self::NewSerpent => (
+                "mus_end_new_serpent.mid",
+                include_bytes!("../../../music/midi/mus_end_new_serpent.mid"),
+            ),
         }
+    }
+
+    /// Whether it plays once and gives way to the place's own music.
+    pub fn once(self) -> bool {
+        !matches!(
+            self,
+            Self::Title | Self::Riders | Self::Surface | Self::Crypt | Self::Ashes
+        )
+    }
+
+    /// The ending's sting, by the world after's key.
+    pub fn ending(key: &str) -> Option<Cue> {
+        Some(match key {
+            "quiet_moor" => Self::QuietMoor,
+            "last_of_the_line" => Self::LastOfTheLine,
+            "two_queens" => Self::TwoQueens,
+            "new_serpent" => Self::NewSerpent,
+            _ => return None,
+        })
     }
 
     fn volume_db(self) -> f32 {
@@ -57,12 +108,13 @@ impl Cue {
             Self::Riders => -2.0,
             Self::Surface | Self::Crypt => 2.0,
             Self::Ashes => -3.0,
+            _ => 2.0,
         }
     }
 
     fn start(self, seq: &mut MidiFileSequencer) {
         let song = MidiFile::new(&mut self.source().1).expect("invalid bundled MIDI");
-        seq.play(&Arc::new(song), self != Self::Bronze);
+        seq.play(&Arc::new(song), !self.once());
     }
 }
 
@@ -97,6 +149,10 @@ impl Music {
             output: None,
             block,
         }
+    }
+
+    pub fn current(&self) -> Option<Cue> {
+        self.current
     }
 
     pub fn select(&mut self, next: Option<Cue>) {
@@ -142,7 +198,7 @@ impl Music {
     pub fn tick(&mut self, theme: Option<Cue>) {
         self.fill();
         // Let the last notes release and drain the generator before returning.
-        if self.current == Some(Cue::Bronze)
+        if self.current.is_some_and(Cue::once)
             && self.seq.end_of_sequence()
             && self
                 .seq
@@ -170,10 +226,26 @@ mod tests {
             Cue::Crypt,
             Cue::Ashes,
             Cue::Bronze,
+            Cue::Unveiled,
+            Cue::ActThree,
+            Cue::QuietMoor,
+            Cue::LastOfTheLine,
+            Cue::TwoQueens,
+            Cue::NewSerpent,
         ] {
             cue.start(&mut seq);
             let seconds = seq.get_midi_file().unwrap().get_length();
-            assert!(seconds > 90.0);
+            // The suite's pieces run past a minute and a half; the
+            // story's stings are short.
+            let sting = cue.once() && cue != Cue::Bronze;
+            assert!(
+                if sting {
+                    seconds > 20.0 && seconds < 60.0
+                } else {
+                    seconds > 90.0
+                },
+                "{cue:?} {seconds}"
+            );
             let mut peak = 0.0f32;
             for _ in 0..((seconds + 1.5) * RATE as f64) as usize / BLOCK {
                 seq.render(&mut left, &mut right);
@@ -188,8 +260,8 @@ mod tests {
                 peak * 10_f32.powf(cue.volume_db() / 20.0) < 1.0,
                 "{cue:?} clips"
             );
-            assert_eq!(seq.end_of_sequence(), cue == Cue::Bronze);
-            if cue != Cue::Bronze {
+            assert_eq!(seq.end_of_sequence(), cue.once());
+            if !cue.once() {
                 assert!(seq.get_position() < 2.0);
             }
         }

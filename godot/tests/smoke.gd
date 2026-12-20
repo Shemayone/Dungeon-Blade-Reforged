@@ -1253,6 +1253,8 @@ func _run_endings() -> void:
 	if not line.contains("ending rescued_opposed screen true"):
 		return _fail("she is home before the clock ran out, and nobody's blood was in it: " + line)
 	await _shot("421_the_quiet_moor")
+	if not game.after_line("").contains(" music QuietMoor"):
+		return _fail("the quiet moor's own music plays at its ending: " + game.after_line(""))
 	await _key(KEY_ENTER)
 	line = game.ending_line("")
 	if not line.ends_with("screen false"):
@@ -1292,16 +1294,25 @@ func _run_after() -> void:
 		return _fail("the keepers sell from their tent: " + rows)
 	await _shot("430_the_keepers_stay_and_sell")
 	await _key(KEY_ESCAPE)
+	await _key(KEY_M)
+	await _shot("437_map_after_the_quiet_moor")
+	await _key(KEY_ESCAPE)
 	line = game.after_line("last_of_the_line")
 	print("the last of the line: ", line)
 	if not line.contains(" stage town ") or not line.contains(" keepers false "):
 		return _fail("the camp is a town and the keepers are gone: " + line)
 	game.story_line("camp")
 	await _shot("431_the_camp_is_a_town")
+	await _key(KEY_M)
+	await _shot("438_map_the_camp_a_town")
+	await _key(KEY_ESCAPE)
 	line = game.after_line("two_queens")
 	print("two queens: ", line)
 	if not line.contains(" surcharge 0 ") or not line.contains(" patrol 3 "):
 		return _fail("no surcharge, and her patrol walks the near field: " + line)
+	await _key(KEY_M)
+	await _shot("439_map_two_queens")
+	await _key(KEY_ESCAPE)
 	if game.after_line("meet").begins_with("could not"):
 		return _fail("one of her patrol to meet")
 	await _shot("432_her_patrol_lets_you_pass")

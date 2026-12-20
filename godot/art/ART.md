@@ -30,6 +30,19 @@ for headings and [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jerse
 for smaller text. Both are distributed under the SIL Open Font License
 ([Jacquard](../front/Jacquard24-OFL.txt), [Jersey](../front/Jersey10-OFL.txt)).
 
+## Ending pictures: `endings/`
+
+Run `python3 tools/art/endings.py` (or `ONLY=endings python3 tools/art/build.py --extra`).
+The four pictures use the opening pictures' inks and are shown at 2x on
+the ending screen, one for each world after the story.
+
+| File | Size | Shows |
+| --- | --- | --- |
+| `quiet_moor.png` | 240×80 | Dawn on the moor, the princess and the looter on the trail home |
+| `last_of_the_line.png` | 240×80 | A walled town at night, a crown laid on a barrow above it |
+| `two_queens.png` | 240×80 | Two crowned sisters under a red moon, the dead bowed on the moor |
+| `new_serpent.png` | 240×80 | Open barrows, the dead walking, a coil and a red eye in the cloud |
+
 ## Conventions
 
 - **Highlighted frames.** Like the original chest and door, things the

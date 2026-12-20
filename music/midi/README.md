@@ -11,6 +11,19 @@ The horns call **G–D–E♭–B♭** at the title screen. An English horn carr
 | Barrow interiors, alternate visits | [Ashes of the First King](mus_ashes.mid) | [mus_ashes](../../godot/audio/music/mus_ashes.ogg) | 44 bars · 1:44 | 3/4 |
 | Boss victory | [The Bronze Standard](mus_bronze.mid) | [mus_bronze](../../godot/audio/music/mus_bronze.ogg) | 52 bars · 1:41 | 4/4 |
 
+The story has six short stings of its own, written by `tools/music/stings.py` on the same horn call and with only the programs and note ranges the bank subset holds:
+
+| In game | Score | Length | Meter |
+| --- | --- | ---: | :---: |
+| The veiled buyer unveils herself | [The Red Princess](mus_unveiled.mid) | 0:33 | 4/4 |
+| The way down opens, the rite's clock starts | [The Way Down](mus_act_three.mid) | 0:27 | 4/4 |
+| Ending: rescued, opposed | [The Quiet Moor](mus_end_quiet_moor.mid) | 0:28 | 6/8 |
+| Ending: lost, opposed | [The Last of the Line](mus_end_last_of_the_line.mid) | 0:44 | 4/4 |
+| Ending: rescued, aided | [Two Queens](mus_end_two_queens.mid) | 0:24 | 4/4 |
+| Ending: lost, aided | [The New Serpent](mus_end_new_serpent.mid) | 0:37 | 4/4 |
+
+Each plays once, as *The Bronze Standard* does, and the place's music returns after it.
+
 *The Bronze Standard* plays once when a Barrow Lord, a Hand of the Lich or a Lich Dragon falls on the living player's level. The MIDI player allows a second for the final chord to decay. A change of location takes priority. If the player stays in the room, its usual music returns when the piece finishes. The maze and the deep have ambience alone between victories.
 
 The surface wind changes at night while the music continues. Each new visit to the crypt level switches between the two barrow themes. That choice lasts through inventory actions, turns and the victory cue.
