@@ -272,7 +272,7 @@ impl World {
             container: None,
             ..item
         });
-        self.move_counted_coins(id, new, part);
+        self.move_counted_units(id, new, part);
         self.items[id.0 as usize].count -= part;
         events.push(Event::Message(format!(
             "You count off {part} and set them apart."
@@ -335,7 +335,7 @@ impl World {
         if moved == 0 {
             return 0;
         }
-        self.move_counted_coins(from, into, moved);
+        self.move_counted_units(from, into, moved);
         self.items[into.0 as usize].count += moved;
         self.items[from.0 as usize].count -= moved;
         if self.item(from).count == 0 {

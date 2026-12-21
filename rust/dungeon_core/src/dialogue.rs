@@ -150,6 +150,9 @@ pub enum Topic {
     GuideOffer,
     Lesson(crate::tutorial::Lesson),
     Fighter,
+    Goods(usize, Option<String>),
+    Appraisal(usize, usize),
+    OfferFind(usize, crate::ItemId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,7 +237,14 @@ impl World {
             Topic::Crew(g, line) => return self.crew_page(*g, line),
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
-            Topic::Silver(h, response) => return self.silver_page(*h, response.as_deref()),
+            Topic::Silver(h, response) => {
+                return self.division_page(*h, response.as_deref(), crate::silver::Division::Coin)
+            }
+            Topic::Goods(h, response) => {
+                return self.division_page(*h, response.as_deref(), crate::silver::Division::Goods)
+            }
+            Topic::Appraisal(h, start) => return self.appraisal(*h, *start),
+            Topic::OfferFind(h, id) => return self.offer_find(*h, *id),
             Topic::GuideOffer => return self.guide_offer(),
             Topic::Lesson(lesson) => return self.guide_lesson(*lesson),
             Topic::Fighter => return self.fighter_page(),
@@ -257,6 +267,9 @@ impl World {
             | Topic::Dealings(..)
             | Topic::Ghost(..)
             | Topic::Silver(..)
+            | Topic::Goods(..)
+            | Topic::Appraisal(..)
+            | Topic::OfferFind(..)
             | Topic::GuideOffer
             | Topic::Lesson(_)
             | Topic::Fighter => {

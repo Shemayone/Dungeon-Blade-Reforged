@@ -1954,6 +1954,11 @@ impl Game {
             self.refresh_ui();
             return;
         }
+        if let Some(topic) = self.world.goods_question() {
+            self.close_region();
+            self.open_dialogue(topic, None);
+            return;
+        }
         if !here {
             if let Some(why) = self.world.cannot_leave(slot) {
                 self.log(&why);
@@ -2147,6 +2152,42 @@ impl Game {
             Interaction::Take,
         ));
         self.world.purse() == before + count * 10
+    }
+
+    /// A named find on the ground, taken through normal inventory handling.
+    #[func]
+    fn qa_take_treasure(&mut self, jewellery: bool) -> bool {
+        use dungeon_core::{Find, ItemKind, ItemLocation, Make};
+        let at = self.world.player().pos;
+        let pieces: &[ItemKind] = if jewellery {
+            &[ItemKind::Ring, ItemKind::Chalice]
+        } else {
+            &[ItemKind::Figurine]
+        };
+        for &kind in pieces {
+            let make = if jewellery {
+                Make::Silver
+            } else {
+                Make::Copper
+            };
+            let Some(id) = self.world.put(
+                Find {
+                    make: Some(make),
+                    ..Find::plain(kind)
+                },
+                ItemLocation::Ground(at),
+            ) else {
+                return false;
+            };
+            self.act(Action::Interact(
+                InteractionTarget::Item(id),
+                Interaction::Take,
+            ));
+            if !self.world.carried_items().contains(&id) {
+                return false;
+            }
+        }
+        true
     }
 
     /// Whether the looter still lives. For the test scripts.
@@ -6311,6 +6352,19 @@ impl Game {
 
     /// Sends one player action to the world and plays back what happened.
     pub(crate) fn act(&mut self, action: Action) {
+        // Settle before opening a map or shelving the current field.
+        if self.world.at_camp()
+            && self.world.by_signpost()
+            && matches!(
+                action,
+                Action::Interact(_, Interaction::Travel) | Action::TakeWay(_)
+            )
+        {
+            if let Some(topic) = self.world.goods_question() {
+                self.open_dialogue(topic, None);
+                return;
+            }
+        }
         // From the camp's signpost a looter who knows of more than one
         // field is shown the map and asked which.
         if matches!(action, Action::Interact(_, Interaction::Travel))
@@ -6343,7 +6397,10 @@ impl Game {
         }
         let mut save_due = matches!(
             action,
-            Action::DivideSilver(..) | Action::AnswerGuide(_) | Action::AskFighter(_)
+            Action::DivideSilver(..)
+                | Action::KeepFinds(..)
+                | Action::AnswerGuide(_)
+                | Action::AskFighter(_)
         ) || self.world.turn()
             >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
@@ -6460,6 +6517,7 @@ impl Game {
                         Action::Reply(_)
                             | Action::Confide(_)
                             | Action::DivideSilver(..)
+                            | Action::KeepFinds(..)
                             | Action::BargainWith(
                                 _,
                                 dungeon_core::burglars::Offer::Haggle

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ledger {
-    /// Number of coins already owned or counted, by field-local item id.
+    /// Number of coins or valuable units already owned or counted, by field-local item id.
     pub(crate) counted: BTreeMap<u32, u32>,
     pub(crate) partners: BTreeMap<usize, Tally>,
 }
@@ -26,6 +26,7 @@ pub enum Answer {
     Bluff,
     Credit,
     Refuse,
+    Give(ItemId, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -64,45 +65,106 @@ fn words() -> &'static Words {
     crate::burglars::silver_words()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Division {
+    Coin,
+    Goods,
+}
+
+impl Division {
+    fn question(self, world: &World) -> Option<Topic> {
+        match self {
+            Self::Coin => world.silver_question(),
+            Self::Goods => world.goods_question(),
+        }
+    }
+
+    fn topic(self, h: usize, response: Option<String>) -> Topic {
+        match self {
+            Self::Coin => Topic::Silver(h, response),
+            Self::Goods => Topic::Goods(h, response),
+        }
+    }
+
+    fn due(self, world: &World, h: usize) -> u32 {
+        match self {
+            Self::Coin => world.silver_due(h),
+            Self::Goods => world.goods_due(h),
+        }
+    }
+
+    fn action(self, h: usize, due: u32, answer: Answer) -> Action {
+        match self {
+            Self::Coin => Action::DivideSilver(h, answer),
+            Self::Goods => Action::KeepFinds(h, due, answer),
+        }
+    }
+
+    fn caught(self, world: &World, h: usize) -> bool {
+        match self {
+            Self::Coin => world.silver.partners[&h].caught,
+            Self::Goods => world.goods.caught.contains(&h),
+        }
+    }
+}
+
 impl World {
-    /// Observe the party's actual holdings on both sides of a transfer.
-    /// This covers partial pours, nested bags, lifted urns and porters too.
-    pub(crate) fn count_party_coins(&mut self, credit: bool) {
-        let hands = self.hands_out();
+    pub(crate) fn party_items(&self) -> Vec<ItemId> {
         let mut items: Vec<_> = self.player().equipment.iter().flatten().copied().collect();
-        let mut bags = vec![self.belt];
-        bags.extend(hands.iter().filter_map(|&h| self.hire.hands[h].pack));
-        for bag in bags {
+        let packs = self
+            .hire
+            .hands
+            .iter()
+            .filter(|hand| matches!(hand.lot, crate::Lot::Out | crate::Lot::Home))
+            .filter_map(|hand| hand.pack);
+        for bag in std::iter::once(self.belt).chain(packs) {
             items.extend(self.container(bag).items().into_iter().map(|(i, _, _)| i));
         }
-        let mut found = 0;
-        while let Some(id) = items.pop() {
-            if let Some(bag) = self.item(id).container {
+        let mut at = 0;
+        while at < items.len() {
+            if let Some(bag) = self.item(items[at]).container {
                 items.extend(self.container(bag).items().into_iter().map(|(i, _, _)| i));
             }
-            if self.item(id).kind == ItemKind::Coins {
-                let count = self.item(id).count;
-                let seen = self.silver.counted.insert(id.0, count).unwrap_or(0);
-                if count > seen {
+            at += 1;
+        }
+        items
+    }
+
+    /// Compare the actual party load before and after the transfer. Buying,
+    /// swapping bags or opening an urn cannot turn old gear into a find.
+    pub(crate) fn count_party_finds(&mut self, credit: bool) {
+        let partners: Vec<_> = self
+            .hands_out()
+            .into_iter()
+            .filter(|h| self.loot_shares.contains_key(h))
+            .collect();
+        let mut found = 0;
+        for id in self.party_items() {
+            let coin = self.item(id).kind == ItemKind::Coins;
+            if !coin && !self.is_valuable(id) {
+                continue;
+            }
+            let count = self.item(id).count;
+            let seen = self.silver.counted.insert(id.0, count).unwrap_or(0);
+            if credit && count > seen {
+                if coin {
                     found += self.item(id).value() / count * (count - seen);
+                } else {
+                    self.goods.found(id, count - seen, &partners);
                 }
             }
         }
-        if credit && found > 0 {
-            for h in hands {
-                if self.loot_shares.contains_key(&h) {
-                    self.silver.partners.entry(h).or_default().found += found;
-                }
+        if found > 0 {
+            for h in partners {
+                self.silver.partners.entry(h).or_default().found += found;
             }
         }
     }
 
-    /// Already counted coins move first. In a mixed stack the remaining
-    /// unclaimed coins can still count when they actually enter the party.
-    pub(crate) fn move_counted_coins(&mut self, from: ItemId, into: ItemId, moved: u32) {
-        if self.item(from).kind != ItemKind::Coins {
-            return;
-        }
+    /// Already counted units move first. This also handles a new gem
+    /// added to a stack of stones the looter brought from home.
+    pub(crate) fn move_counted_units(&mut self, from: ItemId, into: ItemId, moved: u32) {
+        self.goods.transfer(from, into, moved);
         let counted = &mut self.silver.counted;
         if let Some(n) = counted.get_mut(&from.0) {
             let known = moved.min(*n);
@@ -150,24 +212,31 @@ impl World {
         (u64::from(due) * u64::from(terms().offer)).div_ceil(100) as u32
     }
 
-    pub(crate) fn silver_page(&self, h: usize, response: Option<&str>) -> Option<Dialogue> {
+    pub(crate) fn division_page(
+        &self,
+        h: usize,
+        response: Option<&str>,
+        kind: Division,
+    ) -> Option<Dialogue> {
+        let goods = kind == Division::Goods;
+        let g = crate::burglars::goods_words();
         let hand = self.hire.hands.get(h)?;
         if !self.at_camp() || !self.hire.sharing.contains(&h) {
             return None;
         }
         let w = words();
-        let tally = self.silver.partners.get(&h)?;
+        let tally = self.silver.partners.get(&h).cloned().unwrap_or_default();
         let mut page = Dialogue {
             name: hand.name.clone(),
             portrait: Portrait::Looter(tally.face),
-            place: w.place.replace("{trade}", hand.trade.name()),
+            place: (if goods { &g.place } else { &w.place }).replace("{trade}", hand.trade.name()),
             line: String::new(),
             detail: w.available.replace("{funds}", &silver(self.funds())),
             replies: vec![],
         };
         if let Some(line) = response {
             page.line = line.to_owned();
-            let (words, next) = match self.silver_question() {
+            let (words, next) = match kind.question(self) {
                 Some(topic) => (w.next.clone(), Next::Page(topic)),
                 None => (w.done.clone(), Next::Leave),
             };
@@ -178,36 +247,60 @@ impl World {
             });
             return Some(page);
         }
-        if self.silver_question() != Some(Topic::Silver(h, None)) {
+        if kind.question(self) != Some(kind.topic(h, None)) {
             return None;
         }
-        let due = self.silver_due(h);
+        let due = kind.due(self, h);
         let price = silver(due);
-        let line = if tally.caught { &w.caught } else { &w.demand };
+        let caught = kind.caught(self, h);
+        let (line, total) = if goods {
+            let lots = self.kept_lots(h);
+            let name = &lots.first()?.1;
+            let what = if lots.len() == 1 { &g.one } else { &g.many };
+            let line = if caught { &g.caught } else { &g.demand };
+            (
+                line.replace(
+                    "{kept}",
+                    &what
+                        .replace("{item}", name)
+                        .replace("{more}", &(lots.len() - 1).to_string()),
+                ),
+                self.kept_value(h),
+            )
+        } else {
+            (
+                if caught { &w.caught } else { &w.demand }.clone(),
+                tally.found,
+            )
+        };
         page.line = line
-            .replace("{total}", &silver(tally.found))
+            .replace("{total}", &silver(total))
             .replace("{percent}", &self.loot_shares[&h].to_string())
             .replace("{due}", &price);
         let mut reply = |words, answer, check| {
             page.replies.push(Reply {
                 words,
-                next: Next::Act(Action::DivideSilver(h, answer)),
+                next: Next::Act(kind.action(h, due, answer)),
                 check,
             })
         };
         if due <= self.funds() {
-            reply(w.pay.replace("{due}", &price), Answer::Pay, None);
+            reply(
+                (if goods { &g.pay } else { &w.pay }).replace("{due}", &price),
+                Answer::Pay,
+                None,
+            );
         } else {
             reply(w.credit.replace("{due}", &price), Answer::Credit, None);
         }
         let offer = Self::bluff_price(due);
-        if !tally.caught && offer < due && offer <= self.funds() {
+        if !caught && offer < due && offer <= self.funds() {
             let skill = Skill::Bargain;
             let difficulty = terms().bluff;
             let c = &self.player().character;
             let mods = self.dialogue_modifiers();
             reply(
-                w.bluff.replace("{offer}", &silver(offer)),
+                (if goods { &g.bluff } else { &w.bluff }).replace("{offer}", &silver(offer)),
                 Answer::Bluff,
                 Some(Preview {
                     label: skill.name(),
@@ -223,26 +316,55 @@ impl World {
             );
         }
         reply(w.refuse.clone(), Answer::Refuse, None);
+        if goods {
+            page.replies.push(Reply {
+                words: g.review.clone(),
+                check: None,
+                next: Next::Page(Topic::Appraisal(h, 0)),
+            });
+            page.replies.push(Reply {
+                words: g.sell.clone(),
+                check: None,
+                next: Next::Leave,
+            });
+        }
         Some(page)
     }
 
     /// Only the current speaker's displayed replies are valid. A failed
     /// bluff stays on the books even if the player saves at the demand.
-    pub(crate) fn divide_silver(&mut self, h: usize, answer: Answer, events: &mut Vec<Event>) {
-        let Some(page) = self.silver_page(h, None) else {
+    pub(crate) fn divide(
+        &mut self,
+        kind: Division,
+        h: usize,
+        answer: Answer,
+        events: &mut Vec<Event>,
+    ) {
+        let page = match (kind, answer) {
+            (Division::Goods, Answer::Give(id, _)) => self.offer_find(h, id),
+            (_, Answer::Give(..)) => None,
+            _ => self.division_page(h, None, kind),
+        };
+        let Some(page) = page else {
             return;
         };
+        let due = kind.due(self, h);
         if !page
             .replies
             .iter()
-            .any(|r| r.next == Next::Act(Action::DivideSilver(h, answer)))
+            .any(|r| r.next == Next::Act(kind.action(h, due, answer)))
         {
             return;
         }
+        if let Answer::Give(id, _) = answer {
+            self.give_find(h, id, events);
+            return;
+        }
         let w = words();
-        let due = self.silver_due(h);
+        let goods = kind == Division::Goods;
+        let g = crate::burglars::goods_words();
         let mut pay = due;
-        let mut line = &w.paid;
+        let mut line = if goods { &g.paid } else { &w.paid };
         if answer == Answer::Bluff {
             let mods = self.dialogue_modifiers();
             let c = self.player().character.clone();
@@ -250,14 +372,20 @@ impl World {
             let success = roll.success;
             events.push(Event::Check(roll));
             if !success {
-                self.silver.partners.get_mut(&h).unwrap().caught = true;
+                if goods {
+                    self.goods.caught.insert(h);
+                } else {
+                    self.silver.partners.get_mut(&h).unwrap().caught = true;
+                }
                 self.lose_burglar_trust();
-                events.push(Event::Message(self.silver_page(h, None).unwrap().line));
-                events.push(Event::Dialogue(Topic::Silver(h, None)));
+                events.push(Event::Message(
+                    self.division_page(h, None, kind).unwrap().line,
+                ));
+                events.push(Event::Dialogue(kind.topic(h, None)));
                 return;
             }
             pay = Self::bluff_price(due);
-            line = &w.fooled;
+            line = if goods { &g.fooled } else { &w.fooled };
         }
         if matches!(answer, Answer::Pay | Answer::Bluff) {
             if !self.pay(pay, events) {
@@ -268,7 +396,7 @@ impl World {
             self.hire.owed += due;
             line = &w.recorded;
             if answer == Answer::Refuse {
-                if !self.silver.partners[&h].caught {
+                if !kind.caught(self, h) {
                     self.lose_burglar_trust();
                 }
                 self.hire.shunned = crate::data::data().camp.hired.shunned;
@@ -276,7 +404,11 @@ impl World {
             }
         }
         // Keep the face for the closing reply. The sale contract is separate.
-        self.silver.partners.get_mut(&h).unwrap().found = 0;
+        if goods {
+            self.goods.settled.insert(h);
+        } else {
+            self.silver.partners.get_mut(&h).unwrap().found = 0;
+        }
         let response = line
             .replace("{due}", &silver(pay))
             .replace("{visits}", &self.hire.shunned.to_string());
@@ -284,7 +416,7 @@ impl World {
             "{} — {response}",
             self.hire.hands[h].name
         )));
-        events.push(Event::Dialogue(Topic::Silver(h, Some(response))));
+        events.push(Event::Dialogue(kind.topic(h, Some(response))));
     }
 
     fn lose_burglar_trust(&mut self) {
@@ -393,7 +525,7 @@ mod tests {
         assert!(w.perform(answer).is_empty());
         assert_eq!(w.funds(), before - 31);
         assert!(w.silver_question().is_none());
-        assert_eq!(w.sale_shares(200).collect::<Vec<_>>(), vec![(h, 30)]);
+        assert_eq!(w.sale_shares(200, None).collect::<Vec<_>>(), vec![(h, 30)]);
     }
 
     #[test]

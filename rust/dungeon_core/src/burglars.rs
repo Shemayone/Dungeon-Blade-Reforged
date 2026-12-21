@@ -116,6 +116,7 @@ fn terms() -> &'static Terms {
 #[serde(deny_unknown_fields)]
 struct Words {
     silver: crate::silver::Words,
+    goods: crate::goods::Words,
     trade: String,
     gossip: String,
     hire: String,
@@ -157,6 +158,10 @@ struct Words {
     joined: String,
     already: String,
     absent: String,
+}
+
+pub(crate) fn goods_words() -> &'static crate::goods::Words {
+    &words().goods
 }
 
 pub(crate) fn silver_words() -> &'static crate::silver::Words {
@@ -886,7 +891,7 @@ mod tests {
             let h = w.hands_out()[0];
             assert_eq!(w.hire.hands[h].wage, 0);
             assert_eq!(w.loot_shares[&h], rate);
-            assert!(w.sale_shares(1000).next().is_none());
+            assert!(w.sale_shares(1000, None).next().is_none());
             blocked(&mut w, p, join);
             if outcomes == [true, true] {
                 break;
@@ -920,7 +925,7 @@ mod tests {
             assert_eq!(w.gang_of(leader), None);
             w.hand_dies(h, &mut Vec::new());
             w.hired_travel(true, &mut Vec::new());
-            assert!(w.sale_shares(1000).next().is_none());
+            assert!(w.sale_shares(1000, None).next().is_none());
             assert!(w.loot_shares.is_empty());
         }
     }

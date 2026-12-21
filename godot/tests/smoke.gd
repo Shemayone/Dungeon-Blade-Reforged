@@ -124,7 +124,7 @@ func _ready() -> void:
 	# it is begun: the nearest field of a region of twelve.
 	if scenario not in ["region", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
-	if scenario == "shares" or scenario == "silver":
+	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
 		return
 	if scenario == "settlement":
@@ -4139,8 +4139,8 @@ func _run_shares(bluff: bool) -> void:
 		return _fail("take the new partner out")
 	if not game.qa_take_silver(20):
 		return _fail("pick up twenty silver in the field")
-	if not game.hand_item("grave figurine", 1):
-		return _fail("put the find in the pack")
+	if not game.qa_take_treasure(scenario == "kept"):
+		return _fail("take the grave goods from the field")
 	game.restock_line("post")
 	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
 		return _fail("bring the loot back")
@@ -4178,6 +4178,40 @@ func _run_shares(bluff: bool) -> void:
 		return _fail("the partner gets the promised cut exactly once")
 	await _shot("02b_paid")
 	await _key(KEY_ENTER)
+	if scenario == "kept":
+		game.restock_line("post")
+		purse = _silver("purse")
+		if not game.do_in_reach("Take the trail"):
+			return _fail("reach the signpost")
+		var goods: String = game.dialogue_line()
+		if not goods.contains("KeepFinds") or not goods.contains("30 silver") or not goods.contains("Bluff"):
+			return _fail("demand a cut of unsold finds " + goods)
+		await _shot("03_keep")
+		await _key(KEY_4)
+		if not game.dialogue_line().contains("Appraisal") and not game.dialogue_line().contains("Goods("):
+			return _fail("inspect the appraisal " + game.dialogue_line())
+		await _shot("04_appraisal")
+		await _key(KEY_1)
+		if not game.dialogue_line().contains("Give(") or not game.dialogue_line().contains("change"):
+			return _fail("show the terms before handing over a piece " + game.dialogue_line())
+		await _shot("04a_offer")
+		await _key(KEY_1)
+		if not game.dialogue_line().contains("KeepFinds"):
+			return _fail("return to the demand")
+		await _key(KEY_5)
+		if not game.silver_line().contains("camp true") or _silver("purse") != purse:
+			return _fail("going back to sell is free")
+		if not game.do_in_reach("Take the trail") or game.dialogue_line() != goods:
+			return _fail("still owed before leaving")
+		await _key(KEY_1)
+		if _silver("purse") != purse - 3 * rate:
+			return _fail("pay for both kept goods just once")
+		await _shot("05_keep_paid")
+		await _key(KEY_ENTER)
+		if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+			return _fail("take the trail after buying out the share")
+		await _finish()
+		return
 	game.trade_line("open collector")
 	var basket: String = game.trade_line("sell figurine")
 	var gross := _band_number(basket, "selling")
@@ -4191,6 +4225,9 @@ func _run_shares(bluff: bool) -> void:
 		return _fail("the split should match the quoted amount")
 	await _key(KEY_ESCAPE)
 	await _shot("04_paid")
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("a sold find must not be charged again")
 	await _finish()
 
 

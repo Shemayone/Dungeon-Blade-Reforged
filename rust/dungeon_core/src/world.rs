@@ -270,6 +270,7 @@ pub struct World<
     Shares = std::collections::BTreeMap<usize, u32>,
     Silver = crate::silver::Ledger,
     Guests = CampGuests,
+    Goods = crate::goods::Goods,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -501,6 +502,7 @@ pub struct World<
     pub(crate) loot_shares: Shares,
     pub(crate) silver: Silver,
     pub(crate) guests: Guests,
+    pub(crate) goods: Goods,
 }
 
 impl World {
@@ -619,6 +621,7 @@ impl World {
             loot_shares: Default::default(),
             silver: Default::default(),
             guests: Default::default(),
+            goods: Default::default(),
         }
     }
 
