@@ -140,7 +140,7 @@ pub const AMBUSH_DEFENCE: i32 = 6;
 pub const OUT_OF_TIER_MOST: i32 = 2;
 
 impl World {
-    fn combatant(&self, id: ActorId) -> Combatant {
+    pub(crate) fn combatant(&self, id: ActorId) -> Combatant {
         let actor = self.actor(id);
         Combatant {
             id,

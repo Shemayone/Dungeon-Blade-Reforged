@@ -248,6 +248,8 @@ pub enum Event {
     /// One contact in attack order. Carries the tiles and result even if
     /// the participants move or die before perform returns.
     Strike(crate::fight::Strike),
+    /// What a rite or scroll did, before the clock gives other actors a turn.
+    Cast(Box<crate::rite::Cast>),
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

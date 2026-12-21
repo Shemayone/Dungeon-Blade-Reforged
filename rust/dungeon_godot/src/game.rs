@@ -1098,6 +1098,7 @@ impl INode2D for Game {
             if pose == Pose::Fallen && !actor.alive {
                 continue;
             }
+            crate::magic::ally_mark(&mut canvas, &self.world, id, at);
             // What it is about: after the looter, or looking for them.
             let mark = match state {
                 State::Hunting => Some(("!", Color::from_rgba8(235, 80, 60, 255))),
@@ -1142,12 +1143,20 @@ impl INode2D for Game {
         let p = player.tile;
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
         self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+        if self.world.shrouded() {
+            crate::magic::veil(
+                &mut canvas,
+                at + Vector2::splat(TILE * 0.5),
+                self.anim_time as f32,
+            );
+        }
         if let Some(font) = self
             .theme
             .as_ref()
             .and_then(|theme| theme.get_default_font())
         {
-            self.feedback.draw(&mut canvas, &font, &self.world);
+            self.feedback
+                .draw(&mut canvas, &font, &self.world, &self.art);
         }
     }
 
@@ -1326,6 +1335,11 @@ impl Game {
     #[func]
     fn qa_combat_frame(&self) -> GString {
         GString::from(self.feedback.sample().as_str())
+    }
+
+    #[func]
+    fn qa_magic_frame(&self) -> GString {
+        GString::from(self.feedback.magic.as_ref().map_or("", |m| m.stage()))
     }
 
     #[func]
@@ -4427,7 +4441,12 @@ impl Game {
             }
         }
         let frame = (self.anim_time * 6.0) as u32;
-        let (base, layers) = dress(&self.world, look.as_deref().unwrap_or("wanderer"));
+        let look = look.as_deref().unwrap_or("wanderer");
+        let (mut base, mut layers) = dress(&self.world, look);
+        if self.feedback.magic.is_some() && pose == Pose::Strike {
+            base = Some(format!("{look}_bare"));
+            layers.retain(|layer| !layer.starts_with("held_"));
+        }
         if let Some(base) = base {
             let sheets: Vec<&str> = std::iter::once(base.as_str())
                 .chain(layers.iter().map(String::as_str))
@@ -4441,7 +4460,7 @@ impl Game {
         }
         if !self
             .art
-            .player(&mut canvas, at, facing_right, frame, look.as_deref(), pose)
+            .player(&mut canvas, at, facing_right, frame, Some(look), pose)
         {
             paint::player(&mut canvas, at, facing_right);
         }
@@ -6191,7 +6210,7 @@ impl Game {
                 }
                 Event::Paid => self.audio.play("trade_coins"),
                 Event::Advanced => self.audio.play("check_critical"),
-                Event::Blocked => {}
+                Event::Blocked | Event::Cast(_) => {}
                 Event::Check(roll) => {
                     self.audio.play("dice_roll");
                     self.audio
