@@ -144,6 +144,7 @@ pub enum Topic {
     Delivered(u8),
     Visit(crate::conversations::Speaker, crate::conversations::Subject),
     Crew(usize, String),
+    Dealings(crate::burglars::Partner, crate::burglars::Page, String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,6 +153,7 @@ pub enum Next {
     Act(Action),
     Business(Trader),
     Parley(crate::ParleyOffer),
+    Unavailable,
     Leave,
 }
 
@@ -222,6 +224,7 @@ impl World {
         match topic {
             Topic::Visit(who, subject) => return self.visit(*who, subject),
             Topic::Crew(g, line) => return self.crew_page(*g, line),
+            Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -236,7 +239,7 @@ impl World {
             check: None,
         };
         let line = match topic {
-            Topic::Visit(..) | Topic::Crew(..) => unreachable!(),
+            Topic::Visit(..) | Topic::Crew(..) | Topic::Dealings(..) => unreachable!(),
             Topic::Greeting(greeting) => greeting.clone(),
             Topic::Questions => t.questions.clone(),
             Topic::Identity => if revealed { &t.unveiled } else { &t.veiled }.clone(),

@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CampWalker {
+    pub route: usize,
     pub pos: GridPos,
     pub background: Background,
     pub facing_right: bool,
@@ -53,6 +54,7 @@ impl Circuit {
             .find(|&previous| previous != x)
             .is_none_or(|previous| previous < x);
         CampWalker {
+            route: 0,
             pos: GridPos::new(level, x, y),
             background: self.background,
             facing_right,
@@ -93,8 +95,12 @@ impl World {
             .map(|(_, actor)| actor.pos)
             .collect();
         let mut crowd = Vec::with_capacity(circuits().len());
-        for route in circuits() {
+        for (index, route) in circuits().iter().enumerate() {
+            if self.walker_recruited(index) {
+                continue;
+            }
             let mut walker = route.walker(turn, level);
+            walker.route = index;
             let clear = |p: GridPos| {
                 matches!(self.camp_tile(p), Some(',' | '.'))
                     && !self.reserved_entrance(p)

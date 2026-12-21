@@ -112,6 +112,7 @@ pub enum Action {
     Reply(crate::dialogue::Challenge),
     /// Ask a camp speaker their one checked question.
     Confide(crate::Trader),
+    BargainWith(crate::burglars::Partner, crate::burglars::Offer),
 }
 
 /// Costs in hundredths of a turn.
@@ -350,6 +351,7 @@ impl World {
             Action::Deal(deal) => self.deal(deal, events),
             Action::Reply(challenge) => self.reply(challenge, events),
             Action::Confide(t) => self.confide(t, events),
+            Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
         }
     }
 

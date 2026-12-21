@@ -8,7 +8,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
 | `creatures.ron` | Stat blocks |
 | `backgrounds.ron` | Starting ratings, kits and silver |
-| `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears |
+| `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears. Under `burglars`, prices and difficulties are paired in neutral, friendly order. The purse cap is in silver and the discount in percent. |
 | `camp_walkers.ron` | One background and a route of (x, y, extra turns at this stop) for each passing burglar. Consecutive stops share one axis, including the last and first. |
 | `stamps/*.ron`, `districts/*.ron`, `fields/*.ron` | Read by the game since milestone 9: the chambers crypts and maze districts are built from, the eight district themes, mound sizes and states, and the field's size, mound counts and maze |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |

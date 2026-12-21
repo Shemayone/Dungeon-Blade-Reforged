@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 51;
+pub const VERSION: u32 = 52;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -90,7 +90,13 @@ const MIGRATIONS: &[Migration] = &[
     before_the_market,
     before_dialogue,
     before_conversations,
+    before_dealings,
 ];
+
+// Only worlds gain a tail. Replays embed the world before the action list.
+fn before_dealings(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Only the replay gains variants (Confide and a walker target). Old
 // discriminants keep their positions and the world has the same layout.
@@ -682,6 +688,9 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
                 .map_err(|e| SaveError::Corrupt(e.to_string()))?,
         );
     }
+    if header.version < 52 {
+        raw.extend(empty_dealings()?);
+    }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
@@ -850,9 +859,17 @@ pub fn save_replay(dir: &Path, replay: &Replay) -> Result<(), SaveError> {
     write_atomic(&dir.join(REPLAY_FILE), &bytes)
 }
 
+fn empty_dealings() -> Result<Vec<u8>, SaveError> {
+    postcard::to_allocvec(&crate::burglars::Dealings::default())
+        .map_err(|e| SaveError::Corrupt(e.to_string()))
+}
+
 pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
-    let bytes = fs::read(dir.join(REPLAY_FILE))?;
-    match split(&bytes)?.0.version {
+    decode_replay(&fs::read(dir.join(REPLAY_FILE))?)
+}
+
+fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
+    match split(bytes)?.0.version {
         43 => {
             return Err(SaveError::Corrupt(
                 "this replay walks the old camp layout".into(),
@@ -878,9 +895,19 @@ pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
                 "this replay was made before the first expedition's hints".into(),
             ))
         }
+        48..=51 => {
+            // Locate the end of the old world without interpreting the first
+            // action count as a list of deals. Field files use decode_world.
+            let (_, mut raw) = unpack(bytes)?;
+            let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
+            let (_, actions) = postcard::take_from_bytes::<World<()>>(&raw).map_err(corrupt)?;
+            let end = raw.len() - actions.len();
+            raw.splice(end..end, empty_dealings()?);
+            return postcard::from_bytes(&raw).map_err(corrupt);
+        }
         _ => {}
     }
-    decode::<Replay>(&bytes).map(|(_, r)| r)
+    decode::<Replay>(bytes).map(|(_, r)| r)
 }
 
 #[cfg(test)]
@@ -933,6 +960,24 @@ mod tests {
     }
 
     #[test]
+    fn before_dealings_worlds_and_replays_keep_their_actions() {
+        let (old, _) = played(7, 20);
+        let mut header = Header::of(&old);
+        header.version = 51;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let mut raw = raw
+            .strip_suffix(empty_dealings().unwrap().as_slice())
+            .unwrap()
+            .to_vec();
+        assert_eq!(decode_world(&pack(&header, &raw).unwrap()).unwrap(), old);
+        let actions = vec![Action::Wait, Action::Wait];
+        raw.extend(postcard::to_allocvec(&actions).unwrap());
+        let replay = decode_replay(&pack(&header, &raw).unwrap()).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
+    }
+
+    #[test]
     fn a_world_from_before_the_forgiving_mode_loads_unforgiving() {
         let (old, _) = played(7, 20);
         assert!(!old.forgiving());
@@ -941,6 +986,7 @@ mod tests {
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut tail = postcard::to_allocvec(&false).unwrap();
         tail.extend(postcard::to_allocvec(&old.hints).unwrap());
+        tail.extend(empty_dealings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let (read, _) = split(&bytes).unwrap();
         assert_eq!((read.version, read.forgiving), (46, false));
@@ -955,7 +1001,8 @@ mod tests {
         let mut header = Header::of(&old);
         header.version = 47;
         let raw = postcard::to_allocvec(&old).unwrap();
-        let tail = postcard::to_allocvec(&old.hints).unwrap();
+        let mut tail = postcard::to_allocvec(&old.hints).unwrap();
+        tail.extend(empty_dealings().unwrap());
         let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -983,6 +1030,7 @@ mod tests {
         let mut tail = postcard::to_allocvec(&old.later).unwrap();
         tail.extend(postcard::to_allocvec(&false).unwrap());
         tail.extend(postcard::to_allocvec(&old.hints).unwrap());
+        tail.extend(empty_dealings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -999,6 +1047,7 @@ mod tests {
         tail.extend(postcard::to_allocvec(&old.later).unwrap());
         tail.extend(postcard::to_allocvec(&false).unwrap());
         tail.extend(postcard::to_allocvec(&old.hints).unwrap());
+        tail.extend(empty_dealings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1034,6 +1083,7 @@ mod tests {
         tail.extend(postcard::to_allocvec(&old.later).unwrap());
         tail.extend(postcard::to_allocvec(&false).unwrap());
         tail.extend(postcard::to_allocvec(&old.hints).unwrap());
+        tail.extend(empty_dealings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;
