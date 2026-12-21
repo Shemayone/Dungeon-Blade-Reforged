@@ -156,6 +156,8 @@
                     text: [
                         "A creature is at rest, investigating, hunting, fleeing or returning to its post. Noise moves it between these: a creature that hears something walks to the sound, not to the looter, so a thrown urn or a slammed door is a working distraction. It hunts only what it has seen, and gives up after some turns without sight of it.",
                         "Creatures placed together share what they know. When one starts hunting, the others in earshot come to look.",
+                        "Those that take stairs follow a looter they hunt up or down by the way the looter went, and go back the same way once they give up. The dead among them come out under the sky only at night, and the dawn sends them back below.",
+                        "A creature placed in a maze district deeper than its own tier gains 1 Attack, 1 Defence and 1 Hit for each tier of the difference, at most 2.",
                     ],
                 ),
                 (
@@ -840,7 +842,17 @@
             sections: [
                 (
                     heading: "Pursuit",
-                    text: ["A wight hunts whoever carries anything taken from its tomb, wherever they go on its level. Dropping the goods ends the hunt: it picks them up and carries them home."],
+                    text: ["A wight hunts whoever carries anything taken from its tomb. It follows up and down stairs, and out under the sky at night; dawn sends it back below. Dropping the goods ends the hunt: it picks them up and carries them home."],
+                ),
+                (
+                    heading: "Parley",
+                    list: [
+                        "While it hunts its goods and is in view within 6 tiles, it can be spoken with (Speak with). It waits to hear.",
+                        "Give back what is its own: it takes the goods from the looter's hands and goes home past them.",
+                        "Keep one piece: [[empathy|Empathy]] at Hard. It takes the rest and lets the looter keep the most valuable piece for good.",
+                        "Speak the old words of rest: [[lore|Lore]] at Hard. It lets all its goods go and walks home to lie down.",
+                        "A failed bargain or failed words and it will not hear the looter again; failed words cost 1 dread besides. A looter with three or more of the sorcerer's marks is one of its own, at +2.",
+                    ],
                 ),
                 (
                     heading: "Combat",
@@ -922,6 +934,7 @@
                     list: [
                         "Take everything else first, then the mask, with the way out already clear.",
                         "Dropping the mask stops the hunt.",
+                        "It can be spoken with about the mask as a [[wight]] can about its goods.",
                     ],
                 ),
             ],

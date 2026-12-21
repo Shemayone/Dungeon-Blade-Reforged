@@ -2100,6 +2100,45 @@ impl Game {
         GString::from(self.world.provisions_line().as_str())
     }
 
+    /// The dead that claim their goods, for the test scripts: "wight"
+    /// sets one hunting the looter, "talk" speaks with the nearest,
+    /// "give", "keep" and "rest" answer it; "" reads how it stands.
+    #[func]
+    fn dead_line(&mut self, what: GString) -> GString {
+        use dungeon_core::faction::Approach;
+        match what.to_string().as_str() {
+            "" => {}
+            "talk" => {
+                let here = self.world.player().pos;
+                let wight = self
+                    .world
+                    .actors()
+                    .filter(|(id, _)| self.world.can_parley_dead(*id))
+                    .min_by_key(|(_, a)| a.pos.distance(here))
+                    .map(|(id, _)| id);
+                if let Some(id) = wight {
+                    self.act(Action::Interact(
+                        InteractionTarget::Actor(id),
+                        Interaction::Parley,
+                    ));
+                }
+            }
+            "give" => self.act(Action::Parley(Approach::GiveBack)),
+            "keep" => self.act(Action::Parley(Approach::KeepOne)),
+            "rest" => self.act(Action::Parley(Approach::WordsOfRest)),
+            other => {
+                for event in self.world.qa_dead(other) {
+                    if let Event::Message(text) = event {
+                        self.log(&text);
+                    }
+                }
+                self.world.refresh_sight();
+                self.refresh_ui();
+            }
+        }
+        GString::from(self.world.dead_line().as_str())
+    }
+
     /// The road and the sky, for the test scripts: "" reads them, the
     /// rest as `World::qa_road` has them.
     #[func]
@@ -6386,6 +6425,9 @@ impl Game {
             }
             InteractionTarget::Actor(_) if action == Interaction::SpeakName => {
                 "Speak its true name (Lore against Standard 10; it may be tried again)".to_string()
+            }
+            InteractionTarget::Actor(_) if action == Interaction::Parley => {
+                "Speak with it about what you took (it waits to hear)".to_string()
             }
             InteractionTarget::Actor(_) if action == Interaction::Question => {
                 "Ask what they saw while the thread held them".to_string()

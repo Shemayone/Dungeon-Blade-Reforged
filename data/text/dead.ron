@@ -1,0 +1,22 @@
+// What is said with the dead (milestone 14b): parley with a wight, or
+// with the masked dead, while it hunts what was taken from its tomb.
+// {name} is the creature's name, {count} how many of its goods the
+// looter carries.
+(
+    title: "The {name}, claiming its own",
+    about: "It stands and waits, as if it has been asked something. It knows what you carry.",
+    means: "Carrying {count} of its goods",
+    give_back: "Give back what is its own",
+    give_back_note: "It takes them from your hands and goes home with them.",
+    keep_one: "Keep one piece, give back the rest",
+    keep_one_note: "Empathy at Hard. Fail, and it will not hear you again.",
+    rest: "Speak the old words of rest",
+    rest_note: "Lore at Hard. It lies down in its tomb and lets the goods go. Fail, and it will not hear you again.",
+    leave: "Say nothing",
+    marked: "one of its own",
+    gave_back: "You hold out what you took. The {name} comes and takes it from your hands, and turns away toward its tomb.",
+    kept_one: "The {name} takes the rest. What you kept it lets you keep, and it turns away toward its tomb.",
+    refused: "The {name} does not bargain. It will not hear you again.",
+    rested: "You say the old words over it. The {name} stands a long moment, then goes back the way it came, slowly, to lie down.",
+    unrested: "The words come out wrong. The {name} hears an insult in them, and will not hear you again.",
+)

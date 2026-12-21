@@ -733,6 +733,11 @@ impl World {
         if let Some(spent) = self.gang_turn(id, events) {
             return spent;
         }
+        // Away from the level of its home: back the way it came, and
+        // the dead out of the daylight.
+        if let Some(spent) = self.way_back(id, events) {
+            return spent;
+        }
         let state = self.actor(id).mind.state;
         if state == State::Dormant {
             return cost::WAIT;
@@ -817,6 +822,12 @@ impl World {
                 })
             }
             State::Hunting => {
+                // Gone up or down a stair: after them, if it takes stairs.
+                if !same_level {
+                    if let Some(spent) = self.follow_by_stair(id, events) {
+                        return spent;
+                    }
+                }
                 // A light gone out is nothing to a beetle, and the
                 // bog-dead will not go far from its water.
                 let lost_light = stats.traits.drawn_to_light && !self.light_to_go_to();

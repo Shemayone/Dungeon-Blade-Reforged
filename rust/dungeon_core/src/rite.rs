@@ -434,6 +434,10 @@ impl World {
     /// them. It ends when the thing is struck or its goods are touched.
     pub(crate) fn dead_ignore(&self, id: ActorId) -> bool {
         let actor = self.actor(id);
+        // Laid to rest by the old words, it walks home past the looter.
+        if self.rested.contains(&id) && actor.mind.state != State::Hunting {
+            return true;
+        }
         // Under the two queens her patrols let the looter pass.
         if self.her_patrol_ignores(id) {
             return true;

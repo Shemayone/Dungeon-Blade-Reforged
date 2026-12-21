@@ -144,6 +144,12 @@ pub enum Approach {
     Hire,
     /// Give up: the purse and everything dug up, for being let go.
     Yield,
+    /// Give one of the dead back what is its own.
+    GiveBack,
+    /// Bargain with one of the dead to keep a piece.
+    KeepOne,
+    /// Speak the old words of rest over one of the dead.
+    WordsOfRest,
 }
 
 /// Who a band of the living under the earth are.
@@ -1003,6 +1009,9 @@ impl World {
     /// The gang the looter is speaking with, while it is near enough to
     /// be spoken with.
     pub fn parley(&self) -> Option<ParleyView> {
+        if let Some(view) = self.dead_view() {
+            return Some(view);
+        }
         let g = self.talking?;
         let gang = &self.gangs[g];
         if matches!(
@@ -1061,6 +1070,9 @@ impl World {
 
     /// What can be tried with the gang in front of the looter.
     pub fn parley_offers(&self) -> Vec<ParleyOffer> {
+        if self.dead_view().is_some() {
+            return self.dead_offers();
+        }
         let Some(view) = self.parley() else {
             return Vec::new();
         };
@@ -1205,6 +1217,7 @@ impl World {
             }
             Standing::Parley | Standing::Truce | Standing::Friends => {
                 self.talking = Some(g);
+                self.talking_dead = None;
                 events.push(Event::Parley);
                 true
             }
@@ -1213,6 +1226,9 @@ impl World {
 
     /// One thing tried with the gang in front of the looter.
     pub(crate) fn player_parley(&mut self, approach: Approach, events: &mut Vec<Event>) -> u32 {
+        if let Some(spent) = self.dead_parley(approach, events) {
+            return spent;
+        }
         // Quarter can be asked with steel already out.
         if approach == Approach::Yield && self.talking.is_none() {
             return self.yield_in_a_fight(events);
@@ -1400,6 +1416,8 @@ impl World {
                 self.send_off(g);
                 return cost::FREE;
             }
+            // Words for the dead; nothing to a gang.
+            Approach::GiveBack | Approach::KeepOne | Approach::WordsOfRest => return cost::FREE,
             Approach::Yield => {
                 self.say(g, &p.yielded, events);
                 self.strip_looter(g, events);

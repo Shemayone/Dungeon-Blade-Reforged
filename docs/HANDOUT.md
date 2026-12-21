@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 20 December 2026: `main` is at PR 98, save version 45, 684 core tests pass (3 ignored), 49 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks and the road of 14b, are in).
+As of 21 December 2026: `main` is at PR 99, save version 45, 691 core tests pass (3 ignored), 50 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks, the road and the dead of 14b, are in).
 
 ## Contents
 
@@ -475,11 +475,11 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
 | Field | ~~Lighting an unlit brazier~~ Done in PR 79 with the Smith-King's Forge | 9 | Must |
 | Field | Deep water as a crossing; a ragged pit sprite | 9 | Should |
-| The dead | Creatures using stairs; a wight following to another level and to the surface at night; parley with a wight | 9, 10b | Must |
+| The dead | ~~Creatures using stairs; a wight following to another level and to the surface at night; parley with a wight~~ Done in PR 99 | 9, 10b | Must |
 | The dead | Bone-walkers standing again at a restock unless the skull was smashed | 10d | Should |
 | The dead | Ghoul dragging; the niche lurker holding the searching arm; spider webs that hold; distracting rats with rations; beetles going to a light left on the ground | 10a | Should |
 | The dead | False shapes at the edge of sight for the haunted; the local names district themes give creatures | 10b, 10c | Should |
-| The dead | The out-of-tier bonus: +1 Attack, Defence and Hit per tier above the creature's own, at most 2 | 10e | Must |
+| The dead | ~~The out-of-tier bonus: +1 Attack, Defence and Hit per tier above the creature's own, at most 2~~ Done in PR 99 | 10e | Must |
 | The dead | Jars breaking in a fall; burning oil underfoot | 10b | Should |
 | The living | Looters, whisperers, cultists and scavengers on the wandering table; ambush by creatures | 10 | Must |
 | The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; gangs and the dead fighting each other; tracking a gang by its marks | 10d | Should |
@@ -528,6 +528,17 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14b the dead, 21 December (PR 99, no save change)
+
+- **Built:** `follow.rs` (`may_climb_to`, `follow_by_stair`, `way_back`, `daylight`), `wight.rs` (parley with claimants, `data/text/dead.ron`), `World::out_of_tier` in `fight.rs`, creature trait `stairs` in `data/creatures.ron` (codex shows "takes stairs"), `Interaction::Parley` ("Speak with"), `Approach::GiveBack/KeepOne/WordsOfRest` (appended). Hooks `game.dead_line(""|wight|talk|give|keep|rest)`, smoke `dead` (set b, 50 runs; shots 464-466).
+- **Decisions:**
+  - *Who takes stairs:* the ghoul, the wight, the masked dead, the blood-bound and the risen looter (the `stairs` trait). Tier 1 dead, vermin, spirits (which have their own rules), constructs, the bog-dead, lords and hands keep to their level. The first rule of the bestiary stands: a wight is the first of the dead that leaves its room for a looter.
+  - *How:* a hunter on another level walks to the cell the looter left from (the way the hired hands already follow, `Hire::came_by`, so nothing is saved) and comes out beside where the looter arrived, two steps' time. Never into the camp or below the maze. Walking to the stair counts as the hunt, so it does not give up on the way.
+  - *Daylight:* the dead (all but the Living family) come up under the sky only at night. Caught above at dawn, one goes back below; a creature that stops hunting away from its home level goes back the way it came, or, the way forgotten, is home once nobody sees it.
+  - *Out-of-tier bonus:* home district tier minus the creature's tier, 0 to 2, added to Attack (as a "deeper than its kind" part), Defence and Hits. Maze districts only, so crypts and the surface give nothing.
+  - *Parley with the dead:* a wight, or a masked dead without its mask, hunting goods the looter carries, in view within 6 tiles, can be spoken with. Give back (always works; it takes them and goes home past the looter), keep one piece (Empathy at Hard; the most valuable piece is released from the claim), words of rest (Lore at Hard; every claim released and it goes home to lie dormant). A failure makes it deaf to the looter, and failed words cost 1 dread. Three sorcerer's marks are +2 ("one of its own"): this is the tier 3 parley owed in section 8's Character row, for the claimants only. Who is talking and who will not hear are not saved.
+- **Still owed in this area:** the "Should" rows (bone-walkers standing again, ghoul dragging, webs, false shapes, jars breaking), parley with a lord by rite.
 
 ### 14b road and weather, 20 December (PR 98, no save change)
 

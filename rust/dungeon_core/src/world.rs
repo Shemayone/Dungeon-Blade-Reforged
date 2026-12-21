@@ -118,6 +118,8 @@ pub enum Interaction {
     SetDown,
     /// Meet the sorceress's bargain at the end.
     Bargain(crate::gathering::BargainAct),
+    /// Speak with one of the dead that claims what the looter carries.
+    Parley,
 }
 
 impl Interaction {
@@ -167,6 +169,7 @@ impl Interaction {
             Self::Carry => "Carry",
             Self::SetDown => "Set her down",
             Self::Bargain(act) => act.label(),
+            Self::Parley => "Speak with",
         }
     }
 }
@@ -248,6 +251,15 @@ pub struct World {
     /// cleared when the game is left, as when the camp is.
     #[serde(skip)]
     pub(crate) kept: crate::camp::Table,
+    /// One of the dead being spoken with. Not saved.
+    #[serde(skip)]
+    pub(crate) talking_dead: Option<ActorId>,
+    /// The dead that will not hear the looter again. Not saved.
+    #[serde(skip)]
+    pub(crate) unheeding: Vec<ActorId>,
+    /// The dead laid to rest by words, going home. Not saved.
+    #[serde(skip)]
+    pub(crate) rested: Vec<ActorId>,
     /// The clock, in ticks. See [`crate::schedule`].
     pub(crate) time: u64,
     pub(crate) actors: Vec<Actor>,
@@ -471,6 +483,9 @@ impl World {
             gangs: Vec::new(),
             repute: 0,
             talking: None,
+            talking_dead: None,
+            unheeding: Vec::new(),
+            rested: Vec::new(),
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
@@ -1382,6 +1397,9 @@ impl World {
             let target = InteractionTarget::Actor(a);
             if self.can_speak_name(a) || self.can_speak_wyrm_name(a) {
                 out.push((target, Interaction::SpeakName));
+            }
+            if self.can_parley_dead(a) {
+                out.push((target, Interaction::Parley));
             }
             if near && self.actor(a).freed && self.actor(a).alive {
                 out.push((target, Interaction::Question));
