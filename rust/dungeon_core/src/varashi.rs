@@ -47,6 +47,13 @@ pub(crate) fn introduction() -> &'static str {
 const TRADE: Trade = Trade::ManAtArms;
 const MELEE: Rating = Rating::Skill(Skill::Melee);
 
+pub(crate) fn stats() -> crate::combat::CreatureStats {
+    crate::combat::CreatureStats {
+        defence: crate::data::data().camp.varashi_defence,
+        ..TRADE.def().stats
+    }
+}
+
 impl World {
     pub fn is_varashi(&self, id: ActorId) -> bool {
         self.guests
@@ -108,7 +115,7 @@ impl World {
     fn fighter_stats(&self, actor: Option<ActorId>) -> [String; 2] {
         let t = book();
         let def = TRADE.def();
-        let stats = def.stats;
+        let stats = stats();
         let taken = actor.map_or(0, |id| self.actor(id).hits_taken);
         let morale = self.hand_morale(TRADE.kind(), self.guests.fighter);
         [
@@ -264,7 +271,7 @@ mod tests {
         for stat in [
             "Hits 3/3",
             "Attack +6",
-            "Defence 12",
+            "Defence 15",
             "Damage 5",
             "Armour 1",
             "Threshold 7",
@@ -292,6 +299,7 @@ mod tests {
         let h = w.guests.fighter.unwrap();
         let id = w.hire.hands[h].actor.unwrap();
         assert!(w.order_rows()[0].note.contains("Hits 3/3"));
+        assert!(w.order_rows()[0].note.contains("Defence 15"));
         w.actor_mut(id).hits_taken = 1;
         w.hire.hands[h].trips = crate::data::data().camp.hired.proven;
         assert!(w.fighter_wage() < w.hire.hands[h].wage);
@@ -309,6 +317,31 @@ mod tests {
         }
         let events = w.perform(Action::Order(h as u8, crate::Order::Follow));
         assert!(events.contains(&Event::Message("They are doing that now.".into())));
+    }
+
+    #[test]
+    fn blows_against_the_fighter_use_her_own_defence() {
+        let b = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", b.character(), Some(b));
+        w.start_at_camp(50);
+        w.player_mut().pos = w.fighter_position().unwrap().offset(0, 1);
+        w.refresh_sight();
+        w.perform(Action::AskFighter(Choice::Hire));
+        let h = w.guests.fighter.unwrap();
+        let at = w.actor(w.hire.hands[h].actor.unwrap()).pos;
+        let foe = crate::Dir8::ALL
+            .into_iter()
+            .find_map(|dir| {
+                let (x, y) = dir.delta();
+                w.spawn_actor(crate::ActorKind::ManAtArms, at.offset(x, y))
+            })
+            .unwrap();
+        assert_eq!(w.combat_stats(foe).unwrap().defence, 12);
+        let mut events = Vec::new();
+        w.creature_strikes_hand(foe, h, &mut events);
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Attack(roll) if roll.defence == 15)));
     }
 
     #[test]

@@ -783,6 +783,34 @@ mod tests {
     }
 
     #[test]
+    fn a_burglar_cannot_buy_the_last_mask_on_a_stale_quote() {
+        let (mut w, p) = street();
+        w.region = Some(crate::region::Region::new(7));
+        // Even a copper mask normally exceeds a walker's purse. Simulate
+        // wear so that the test exercises the reservation, not the price cap.
+        let mask = Find::plain(ItemKind::BurialMask);
+        let first = w.hand(mask, &mut vec![]).unwrap();
+        let spare = w.hand(mask, &mut vec![]).unwrap();
+        for id in [first, spare] {
+            w.items[id.0 as usize].quality = Some(crate::Quality {
+                material: crate::Material::Iron,
+                condition: crate::Condition::Rusted,
+            });
+        }
+        w.story_settle(&mut vec![]);
+        assert!(!w.burglar_bids(false).iter().any(|r| r.0 == first));
+        let quote = (0..w.burglar_bids(false).len())
+            .step_by(3)
+            .flat_map(|i| actions(&w, p, Page::Sell(i)))
+            .find(|o| matches!(o, Offer::Sell(id, ..) if *id == spare))
+            .unwrap();
+        w.drop_item(first);
+        assert!(w.promised(spare));
+        blocked(&mut w, p, quote);
+        assert!(w.carried_items().contains(&spare));
+    }
+
+    #[test]
     fn stock_and_bids_move_real_goods_once_and_ignore_the_bank() {
         let (mut w, p) = street();
         let before = (w.purse(), w.turn(), w.play_rng.clone());

@@ -48,7 +48,7 @@ The camp is a tent town on the road: the smith, the outfitter, the fence, the bo
 
 Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll train **Melee** for development points earned at the alehouse, or join your party for a daily wage and a share of sales. You can raise one skill per camp visit. If you want a lesson and a travelling companion, train before you hire her.
 
-Check her combat stats in the conversation before hiring. In the field, press **O** and select one of her orders to see her remaining hits and contract. A graze or light wound costs a hired hand one hit, a serious wound costs two and a mortal wound kills. Hired hands die when they run out of hits. They do not bleed.
+Check her combat stats in the conversation before hiring. Varashi has Defence 15 and can take three hits. In the field, press **O** and select one of her orders to see her remaining hits and contract. A graze or light wound costs a hired hand one hit, a serious wound costs two and a mortal wound kills. Hired hands die when they run out of hits. They do not bleed.
 
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.
 
@@ -71,6 +71,8 @@ The fence, figurine collector and goldsmith also split the proceeds of sales wit
 ![Offering a share of the loot on the camp road](docs/play/loot-share.png)
 
 ![The two buyers and passing burglars outside the alehouse](docs/play/market.png)
+
+Bring home a **burial mask** to get the veiled buyer's attention. If you haven't found one yet, her guard will come looking for you once your sales to the fence, collector and goldsmith total 200 silver. The guard offers directions to the red pavilion. One mask is kept out of sales and settlements until you hand it over. You can sell any extras. Transfer the mask from a porter into your own pack before visiting her.
 
 In the red tent, walk up to the veiled buyer and speak to her. Press a reply's number, click it, or use **Up**, **Down** and **Enter**. **Esc** leaves. Stand firm with Willpower and Guts, read or flatter her with Empathy, or negotiate with Bargain. The percentage is your chance of success. Each checked reply gets one try and goes into the journal (**U**). You can always ask about work or choose **Let's do business**.
 

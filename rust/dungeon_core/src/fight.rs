@@ -365,8 +365,7 @@ impl World {
             .iter()
             .map(|m| m.value)
             .sum();
-        let defence =
-            self.actor(target).kind.stats().map_or(6, |s| s.defence) + self.out_of_tier(target);
+        let defence = self.combat_stats(target).map_or(6, |s| s.defence) + self.out_of_tier(target);
         combat::hit_chance(bonus, defence)
     }
 
@@ -462,11 +461,7 @@ impl World {
         // An exhausted looter can still strike, for nothing.
         self.player_mut().stamina = (have - need).max(0);
 
-        let stats = self
-            .actor(target)
-            .kind
-            .stats()
-            .expect("creatures have stats");
+        let stats = self.combat_stats(target).expect("creatures have stats");
         let name = self.actor_name(target);
         // Something that has not noticed the looter has a flat Defence
         // of 6 and takes the blow a degree harder.
@@ -657,11 +652,7 @@ impl World {
         slot: StrikeSlot,
         events: &mut Vec<Event>,
     ) {
-        let stats = self
-            .actor(target)
-            .kind
-            .stats()
-            .expect("creatures have stats");
+        let stats = self.combat_stats(target).expect("creatures have stats");
         let name = self.actor(target).kind.name();
         let (item, weapon) = self.wielded();
         // An aimed edge at a thrall's wrist is aimed at the thread.
@@ -798,11 +789,7 @@ impl World {
         if hits == 0 {
             return;
         }
-        let stats = self
-            .actor(target)
-            .kind
-            .stats()
-            .expect("creatures have stats");
+        let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;
         let name = kind.name();
         if self.actor(target).mind.state.is_unaware() {
@@ -894,11 +881,7 @@ impl World {
             return fail("You are too spent to shove anything.");
         }
         self.player_mut().stamina -= 2;
-        let stats = self
-            .actor(target)
-            .kind
-            .stats()
-            .expect("creatures have stats");
+        let stats = self.combat_stats(target).expect("creatures have stats");
         let defence = 7 + stats.might;
         let character = self.player().character.clone();
         let mut modifiers = Vec::new();

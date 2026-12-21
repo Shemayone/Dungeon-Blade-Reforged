@@ -110,6 +110,9 @@ func _ready() -> void:
 	if scenario == "night":
 		await _run_night()
 		return
+	if scenario == "summons":
+		await _run_summons()
+		return
 	if scenario == "trainer":
 		await _run_trainer()
 		return
@@ -4300,6 +4303,8 @@ func _run_dialogue() -> void:
 	_alone()
 	game.story_line("fence")
 	await _key(KEY_KP_5)
+	await _wait_for_guard(false)
+	await _key(KEY_ESCAPE)
 	if not game.stand_by_trader("patron") or not game.do_in_reach("Talk to"):
 		return _fail("cannot speak to the buyer")
 	var start: String = game.state_line()
@@ -4383,6 +4388,9 @@ func _run_story() -> void:
 	print("fenced: ", line)
 	if not line.contains("veiled_buyer") or not line.contains("open 1") or not line.contains("mood Asking"):
 		return _fail("the buyer calls once the fence has paid out two hundred: " + line)
+	await _wait_for_guard(false)
+	await _shot("guard")
+	await _key(KEY_ESCAPE)
 	game.deal_with("patron", "Hand over a burial mask")
 	if not game.story_line("").contains("errands 0 open 1"):
 		return _fail("no mask, no errand")
@@ -4668,6 +4676,51 @@ func _decline_guide() -> void:
 	if game.screen_line() != "none" or game.state_line() != before or _silver("purse") != purse:
 		return _fail("declining must leave the camp, purse and time unchanged")
 
+func _wait_for_guard(with_mask: bool) -> void:
+	var deadline := Time.get_ticks_msec() + 8000
+	var first := Vector2(-1, -1)
+	var moved := 0.0
+	var before: String = game.state_line()
+	var purse := _silver("purse")
+	while game.screen_line() != "dialogue" and Time.get_ticks_msec() < deadline:
+		var pos: Vector2 = game.guard_pixel()
+		if pos.x >= 0:
+			if first.x < 0:
+				first = pos
+			moved = maxf(moved, first.distance_to(pos))
+		await get_tree().process_frame
+	var line: String = game.dialogue_line()
+	if moved < 20 or not line.contains("guard") or not line.contains("burial mask") or line.contains("you brought") != with_mask:
+		return _fail("wrong summons " + line + " distance " + str(moved))
+	if game.state_line() != before or _silver("purse") != purse:
+		return _fail("a summons cannot spend money or turns")
+
+func _run_summons() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("leave for the first field")
+	if not game.hand_item("burial mask", 1) or game.story_line("").contains("open 1"):
+		return _fail("a mask in the field should wait for homecoming")
+	if not game.do_in_reach("Take the trail") or not game.story_line("").contains("errands 0 open 1"):
+		return _fail("a returning party with a mask should meet the buyer early")
+	await _wait_for_guard(true)
+	await _shot("summons")
+	await _key(KEY_1)
+	if not game.dialogue_line().contains("palm") or not game.dialogue_line().contains("Travel("):
+		return _fail("guard answers a question and offers the way to the pavilion")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(2.0).timeout
+	if game.guard_pixel().x >= 0 or game.screen_line() != "none" or not game.story_line("").contains("errands 0 open 1"):
+		return _fail("the invitation must survive, and the guard should come only once")
+	if not game.deal_with("patron", "Hand over a burial mask") or not game.story_line("").contains("errands 1 open 2"):
+		return _fail("the early mask can be delivered to the buyer")
+	await _finish()
+
 func _run_night() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
@@ -4693,12 +4746,14 @@ func _run_night() -> void:
 		return _fail("sleeping at home is free until dawn " + game.state_line())
 	await _key(KEY_C)
 	await _shot("mood")
+	await _key(KEY_C)
 	await _key(KEY_ESCAPE)
-	await _key(KEY_ESCAPE)
+	if game.state_line().contains("playing true"):
+		return _fail("leave for the main menu before continuing the next dawn")
 	await _key(KEY_ENTER)
 	await get_tree().create_timer(2.0).timeout
 	if game.screen_line() != "none" or game.guide_pixel().x >= 0 or not game.state_line().contains(" turn 8640 "):
-		return _fail("dawn and the guide refusal must survive a reload")
+		return _fail("dawn and the guide refusal must survive a reload " + game.screen_line() + str(game.guide_pixel()))
 	game.camp_checkpoint(48, 40, 0, 0, false)
 	await _shot("alehouse")
 	before = game.state_line()

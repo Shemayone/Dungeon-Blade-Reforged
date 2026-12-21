@@ -10,20 +10,28 @@ pub(crate) struct Approach {
 }
 
 impl Approach {
-    pub fn tick(&mut self, world: &World, delta: f32) -> bool {
+    pub fn tick(&mut self, world: &World, delta: f32, guard: bool) -> bool {
         let target = (world.player().pos, world.turn());
         if self.destination != Some(target) {
             let i = self.steps.floor() as usize;
             let Some(&from) = self.route.get(i) else {
                 self.destination = Some(target);
-                self.route = world.guide_route();
+                self.route = if guard {
+                    world.guard_route()
+                } else {
+                    world.guide_route()
+                };
                 self.steps = 0.;
                 return false;
             };
             self.destination = Some(target);
             // Waiting can move a passer-by, and the player can turn a
             // corner. Preserve the current stride wherever it is still clear.
-            let path = world.guide_route_from(from);
+            let path = if guard {
+                world.guard_route_from(from)
+            } else {
+                world.guide_route_from(from)
+            };
             if self.route[i..] != path {
                 let keep_step = path.len() > 1 && self.route[i..].starts_with(&path[..2]);
                 self.steps = if keep_step { self.steps.fract() } else { 0. };

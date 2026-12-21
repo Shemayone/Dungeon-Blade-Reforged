@@ -40,6 +40,7 @@ pub struct Game {
     pub(crate) anim_time: f64,
     feedback: Feedback,
     approach: crate::approach::Approach,
+    guard: crate::approach::Approach,
     /// Full playback of the last action, only for the practice probes.
     probe_trace: Option<Vec<Event>>,
     /// The worn thing the looter has been asked once about selling.
@@ -202,6 +203,7 @@ impl INode2D for Game {
             anim_time: 0.0,
             feedback: Feedback::default(),
             approach: Default::default(),
+            guard: Default::default(),
             probe_trace: None,
             sale_asked: None,
             open_storage: None,
@@ -584,7 +586,7 @@ impl INode2D for Game {
         }
         self.audio.tick(delta as f32);
         self.watch_the_making();
-        self.advance_guide(delta as f32);
+        self.advance_visitors(delta as f32);
         self.keep_the_looter_in_view();
         // A looter in a panic runs without being told to, eight steps a
         // second.
@@ -890,6 +892,12 @@ impl INode2D for Game {
         if camp {
             self.art
                 .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
+        }
+        if camp {
+            if let Some((at, frame, left)) = self.guard.pose(TILE) {
+                self.art
+                    .blit_sheet(&mut canvas, "creatures/man_at_arms", frame, at, left);
+            }
         }
         let guide = if self.world.guide_waiting() {
             if let Some((at, frame, left)) = self.approach.pose(TILE) {
@@ -4045,6 +4053,13 @@ impl Game {
     }
 
     #[func]
+    fn guard_pixel(&self) -> Vector2 {
+        self.guard
+            .pose(TILE)
+            .map_or(Vector2::new(-1., -1.), |p| p.0)
+    }
+
+    #[func]
     fn guide_pixel(&self) -> Vector2 {
         self.approach
             .pose(TILE)
@@ -4077,7 +4092,10 @@ impl Game {
                 }
             }
             Next::Unavailable => (),
-            Next::Act(action @ Action::BargainWith(_, Offer::Join(_) | Offer::JoinForShare(_))) => {
+            Next::Act(
+                action @ (Action::BargainWith(_, Offer::Join(_) | Offer::JoinForShare(_))
+                | Action::Travel(..)),
+            ) => {
                 self.close_dialogue();
                 self.act(action);
             }
@@ -6671,9 +6689,18 @@ impl Game {
         self.world.perform(action)
     }
 
-    fn advance_guide(&mut self, delta: f32) {
-        if !self.playing || !self.world.guide_waiting() {
+    fn advance_visitors(&mut self, delta: f32) {
+        let guide = self.playing && self.world.guide_waiting();
+        let guard = self.playing && !guide && self.world.guard_waiting();
+        if !guide {
             self.approach = Default::default();
+        }
+        // The journal entry is made as the guard speaks. Keep his figure
+        // in place until the conversation closes.
+        if !guard && (!self.playing || !self.dialogue_open()) {
+            self.guard = Default::default();
+        }
+        if !guide && !guard {
             return;
         }
         if self.any_panel_open()
@@ -6689,8 +6716,10 @@ impl Game {
         {
             return;
         }
-        if self.approach.tick(&self.world, delta) {
+        if guide && self.approach.tick(&self.world, delta, false) {
             self.open_dialogue(dungeon_core::dialogue::Topic::GuideOffer, None);
+        } else if guard && self.guard.tick(&self.world, delta, true) {
+            self.open_dialogue(dungeon_core::dialogue::Topic::Summons, None);
         }
     }
 

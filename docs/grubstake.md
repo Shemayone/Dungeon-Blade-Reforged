@@ -8,7 +8,11 @@ From your bedroll, take two steps south to get outside. Follow the road east. Th
 
 Click the bed inside your tent or press X beside it. Sleep until dawn restores stamina without a fee. Dress bleeding wounds first. Check mood with C. Camp provides free food and water, and extra comforts like a hot meal or a room can lift your spirits.
 
-[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
+[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She has Defence 15, three hits and a wound threshold of seven. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
+
+## The buyer's guard
+
+Return with a burial mask or reach 200 silver in sales. A guard approaches when you are free in camp. Follow his directions or call on the buyer later. One mask stays reserved, even in a porter's pack. Take it to the red pavilion yourself.
 
 ## The market
 

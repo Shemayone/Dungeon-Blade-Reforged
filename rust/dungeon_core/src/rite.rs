@@ -631,8 +631,7 @@ impl World {
     }
 
     fn bound_strikes(&mut self, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
-        let (Some(me), Some(them)) = (self.actor(id).kind.stats(), self.actor(foe).kind.stats())
-        else {
+        let (Some(me), Some(them)) = (self.combat_stats(id), self.combat_stats(foe)) else {
             return;
         };
         let name = self.actor(id).kind.name();
@@ -1459,7 +1458,7 @@ impl World {
                 )
             }
             (Hardness::Defence, Target::Foe(id)) => {
-                let defence = self.actor(id).kind.stats().map_or(10, |s| s.defence);
+                let defence = self.combat_stats(id).map_or(10, |s| s.defence);
                 check::check_against(
                     &mut self.play_rng,
                     &character,

@@ -14,6 +14,7 @@ pub enum Contact {
     Ghost(u32),
     Guide,
     Fighter,
+    Guard,
 }
 
 impl Contact {
@@ -37,6 +38,7 @@ impl Contact {
             Self::Crew(g) => Topic::Crew(g, String::new()),
             Self::Guide => Topic::GuideOffer,
             Self::Fighter => Topic::Fighter,
+            Self::Guard => Topic::Summons,
         }
     }
 }
@@ -85,6 +87,7 @@ impl World {
         let common = |key: &'static str| (key, key.to_string());
         Some(match who {
             Guide => common("radnar"),
+            Guard => return None, // The buyer's summons is recorded in the world journal.
             Fighter => common("varashi"),
             Visitor(Speaker::Trader(t)) => common(&t.person().id),
             Visitor(Speaker::Retired(i)) => ("retired", format!("retired/{i}")),
@@ -115,7 +118,9 @@ impl World {
     pub(crate) fn remember_meeting(&mut self, who: Contact) {
         // Recheck identity and proximity at the time of the recorded action.
         if self.dialogue(&who.topic()).is_some() {
-            if let Some((_, id)) = self.meeting_key(who) {
+            if who == Contact::Guard {
+                self.lore.journal.push("guard_message".into());
+            } else if let Some((_, id)) = self.meeting_key(who) {
                 self.meetings.met.insert(id);
             }
         }
@@ -123,6 +128,9 @@ impl World {
 
     pub fn opening_dialogue(&self, topic: &Topic) -> Option<(Dialogue, Option<Action>)> {
         let mut page = self.dialogue(topic)?;
+        if matches!(topic, Topic::Summons) {
+            return Some((page, Some(Action::Meet(Contact::Guard))));
+        }
         let Some(who) = Contact::from_topic(topic) else {
             return Some((page, None));
         };

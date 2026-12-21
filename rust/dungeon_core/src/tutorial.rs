@@ -3,7 +3,7 @@
 use crate::dialogue::{Dialogue, Next, Portrait, Reply, Topic};
 use crate::{Action, Dir8, Event, GridPos, World};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -294,103 +294,6 @@ impl World {
         })
     }
 
-    /// The walk and the travelling companion yield to the same people,
-    /// loose goods and usable features.
-    fn guide_clear(&self) -> impl Fn(GridPos) -> bool + '_ {
-        let walkers = self.walkers();
-        let ghost = self.whisperer_in_view();
-        let fighter = self.fighter_position();
-        move |p| {
-            self.is_passable(p)
-                && self.is_visible(p)
-                && !self.covered(p)
-                && self.actor_at(p).is_none()
-                && ghost != Some(p)
-                && fighter != Some(p)
-                && !walkers.iter().any(|w| w.pos == p)
-                && self
-                    .current_level()
-                    .cell(p.x, p.y)
-                    .is_some_and(|c| !c.has_entities())
-        }
-    }
-
-    /// A short walk from a visible lane to speaking distance. Search
-    /// outwards so the reverse path naturally stops at the tent flap.
-    /// Keep to the central nine by five cells even at the closest zoom.
-    pub fn guide_route(&self) -> Vec<GridPos> {
-        if !self.guide_waiting() {
-            return Vec::new();
-        }
-        self.guide_path(self.player().pos, None)
-    }
-
-    /// Retarget a walk in progress without changing the square where the
-    /// guide will stand after payment. Restart only if he cannot rejoin.
-    pub fn guide_route_from(&self, from: GridPos) -> Vec<GridPos> {
-        let route = self.guide_route();
-        let Some(&landing) = route.last() else {
-            return route;
-        };
-        if let Some(i) = route.iter().position(|&p| p == from) {
-            return route[i..].to_vec();
-        }
-        let resumed = self.guide_path(landing, Some(from));
-        if resumed.is_empty() {
-            route
-        } else {
-            resumed
-        }
-    }
-
-    /// The initial search ends one step short of the player. A later
-    /// search reaches the landing directly, allowing an extra cell around
-    /// the edges for a player who has just moved and a detour around them.
-    fn guide_path(&self, destination: GridPos, from: Option<GridPos>) -> Vec<GridPos> {
-        let here = self.player().pos;
-        let clear = self.guide_clear();
-        let mut queue = VecDeque::from([(destination, 0)]);
-        let mut toward = HashMap::from([(destination, destination)]);
-        let mut start = from.unwrap_or(destination);
-        let margin = i32::from(from.is_some());
-        let score = |p: GridPos| (p.distance(here), self.camp_tile(p) == Some(','));
-        while let Some((at, steps)) = queue.pop_front() {
-            if from == Some(at) {
-                break;
-            }
-            if from.is_none() && score(at) > score(start) {
-                start = at;
-            }
-            if steps == 6 + 2 * margin {
-                continue;
-            }
-            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                let p = at.offset(dx, dy);
-                if (p.x - here.x).abs() <= 4 + margin
-                    && (p.y - here.y).abs() <= 2 + margin
-                    && !toward.contains_key(&p)
-                    && self.camp_edge(at, p)
-                    && clear(p)
-                {
-                    toward.insert(p, at);
-                    queue.push_back((p, steps + 1));
-                }
-            }
-        }
-        let mut route = Vec::new();
-        while start != destination {
-            let Some(&next) = toward.get(&start) else {
-                return Vec::new();
-            };
-            route.push(start);
-            start = next;
-        }
-        if from.is_some() {
-            route.push(destination);
-        }
-        route
-    }
-
     /// Stop where the approach ends. After hiring, prefer the last
     /// square vacated by the looter.
     pub fn guide_position(&self) -> Option<GridPos> {
@@ -403,7 +306,7 @@ impl World {
             return None;
         }
         let here = self.player().pos;
-        let clear = self.guide_clear();
+        let clear = self.visitor_clear();
         let neighbours = [
             Dir8::SE,
             Dir8::SW,
@@ -441,7 +344,7 @@ impl World {
             .find(|p| p.site == crate::settlement::Site::Inn)?;
         let (x, y) = inn.outside();
         let road = GridPos::new(self.player().pos.level, x + inn.plan().span, y + 1);
-        let clear = self.guide_clear();
+        let clear = self.visitor_clear();
         [(0, 0), (0, -1), (0, 1), (1, 0), (1, -1), (1, 1)]
             .into_iter()
             .map(|(dx, dy)| road.offset(dx, dy))

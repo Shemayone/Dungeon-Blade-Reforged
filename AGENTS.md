@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 58.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 799 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 69 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 805 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 70 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -227,12 +227,13 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `camp.rs` | Camp services, stock, prices, esteem, revels and idle lines. Specialist tests cover buying, refusals, unseen gem values and reversing a sale. |
+| `summons.rs` | Shared paths to the looter for the guard and guide. The guard offers an ordinary walk to the pavilion and records delivery through `Meet`. `story.rs` checks the route, return from the field, other ways to obtain the mask, the 200 silver fallback and loading before and after the summons. `camp.rs` and `burglars.rs` check a single reserved mask in baskets, shares and old quotes. |
 | `meetings.rs` | `opening_dialogue` combines the first meeting in `data/text/meetings.ron` with existing replies. Only `Action::Meet` records it. Coverage includes speaker keys, distance, zero time, replay and reload. |
 | `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. `World::walkers` also follows `data/field_walkers.ron` on the surface. Tests cover routes, sight, obstructions, conversation, trading and recruitment. |
 | `trade.rs` | The counter: goods laid out, the haggle |
 | `settlement.rs` | The tent town's ground and seats |
 | `tutorial.rs` | Camp approach tests cover entry, retargeting, tight quarters, blocked paths, a free chat by the alehouse and returning after a tour. The advice tree lives in `data/text/tutorial.ron`. Radnar’s invitation, nearby square and lesson order. `tutorial_settle` runs after voices and on field changes. Tests cover refusal, payment, replay and a round trip. The fee lives in `camp.ron`, the lessons and key tokens in `data/text/tutorial.ron`. |
-| `varashi.rs` | Tests check the hiring preview and the Orders footer against current hits, morale and contract terms. Varashi’s position, dialogue and contract at the hiring post. Tests cover payment, rehiring, the skill discount and the visit limit. Replies live in `data/text/varashi.ron`. |
+| `varashi.rs` | `World::combat_stats` applies `camp.ron`'s `varashi_defence` only to her. A test checks an actual hostile roll and a regular man-at-arms. Tests check the hiring preview and the Orders footer against current hits, morale and contract terms. Varashi’s position, dialogue and contract at the hiring post. Tests cover payment, rehiring, the skill discount and the visit limit. Replies live in `data/text/varashi.ron`. |
 | `rumour.rs` | What the camp says, true and false, and the old hands |
 | `region.rs` | The twelve fields, rings, trails, moving between fields |
 | `road.rs` | Weather at dawn, the trail's troubles, the night |
@@ -276,7 +277,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `hud_ui.rs` | The status strip, hand bar, minimap, dread edges, work bar |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
-| `approach.rs` | Interpolates Radnar along the visible path to the looter. `guide_pixel` exposes the rendered position to smoke tests. |
+| `approach.rs` | Interpolates Radnar and the guard along visible paths to the looter. `guide_pixel` exposes the rendered position to smoke tests. |
 | `dialogue_ui.rs` | Portrait and numbered replies at the foot of the screen. The row test checks mouse targets. Controls and journal confirmation live in `data/text/hints.ron`. |
 | `trade_ui.rs` | The counter screen |
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
@@ -373,7 +374,7 @@ The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits
 
 The `dialogue` run uses `stand_by_trader` and `dialogue_line` to check the red tent, camera, numbered choices, checks, mouse selection, delivery, trade and farewell. The `story` run checks her conversation again after the reveal.
 
-The `night` run checks the free bed by mouse and X, cancellation, dawn, the character sheet, a saved refusal and advice by the alehouse. The bed test in `camp.rs` covers reach, stamina, time and bleeding. The `speakers` run checks the optional first question at each counter. The `tutorial` run checks animated approach and field walkers, accepts the offer, checks the fee, walks to a crypt and back, and reopens the guide after loading. The `trainer` run declines, meets Varashi through X and through the clerk, trains and hires her. `tools/art/camp_guests.py` builds both portraits and figure strips with `ONLY=camp_guests python3 tools/art/build.py --extra`. `test_bestiary.py` compares them to the PNGs. Use `ONLY=grubstake` for the overhead tents, board, wagon and fittings.
+The `summons` run checks early homecoming, `guard_pixel`, the invitation, reloading and handing over the mask. The `story` and `dialogue` runs cover the usual sales threshold. The `night` run checks the free bed by mouse and X, cancellation, dawn, the character sheet, a saved refusal and advice by the alehouse. The bed test in `camp.rs` covers reach, stamina, time and bleeding. The `speakers` run checks the optional first question at each counter. The `tutorial` run checks animated approach and field walkers, accepts the offer, checks the fee, walks to a crypt and back, and reopens the guide after loading. The `trainer` run declines, meets Varashi through X and through the clerk, trains and hires her. `tools/art/camp_guests.py` builds both portraits and figure strips with `ONLY=camp_guests python3 tools/art/build.py --extra`. `test_bestiary.py` compares them to the PNGs. Use `ONLY=grubstake` for the overhead tents, board, wagon and fittings.
 
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 

@@ -182,6 +182,17 @@ impl ActorKind {
     }
 }
 
+impl crate::World {
+    /// Named companions can differ from other hands of the same trade.
+    pub(crate) fn combat_stats(&self, id: crate::ActorId) -> Option<CreatureStats> {
+        if self.is_varashi(id) {
+            Some(crate::varashi::stats())
+        } else {
+            self.actor(id).kind.stats()
+        }
+    }
+}
+
 /// An attack as rolled, with everything that went into it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AttackRoll {

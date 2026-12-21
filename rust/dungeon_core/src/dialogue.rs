@@ -155,6 +155,7 @@ pub enum Topic {
     OfferFind(usize, crate::ItemId),
     Bedroll(crate::entity::StructureId),
     Advice(crate::tutorial::Advice),
+    Summons,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -254,6 +255,7 @@ impl World {
             Topic::Fighter => return self.fighter_page(),
             Topic::Bedroll(s) => return self.bedroll_page(*s),
             Topic::Advice(page) => return self.advice_page(*page),
+            Topic::Summons => return self.guard_page(),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -279,6 +281,7 @@ impl World {
             | Topic::GuideOffer
             | Topic::Bedroll(_)
             | Topic::Advice(_)
+            | Topic::Summons
             | Topic::Lesson(_)
             | Topic::Fighter => {
                 unreachable!()

@@ -85,6 +85,7 @@ SECOND=(
   "hints hints hints 7"
   "tutorial tutorial tutorial 7"
   "night night night 7"
+  "summons summons summons 7"
   "trainer trainer trainer 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"
