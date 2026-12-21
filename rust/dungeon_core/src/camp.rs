@@ -1836,8 +1836,17 @@ impl World {
                 for id in self.carried_items() {
                     if let Some(price) = self.repair_price(id) {
                         let item = self.item(id);
+                        // Sound goods are honed or worked over, not mended.
+                        let sound = item
+                            .quality
+                            .is_some_and(|q| q.condition >= Condition::Average);
+                        let verb = match (sound, item.kind.category()) {
+                            (false, _) => "Mend",
+                            (true, ItemCategory::Weapon) => "Hone",
+                            (true, _) => "Work over",
+                        };
                         out.push(Offer {
-                            label: format!("Mend the {}", item.display_name()),
+                            label: format!("{verb} the {}", item.display_name()),
                             price: Some(price),
                             deal: Deal::Repair(id),
                             live: price <= funds,

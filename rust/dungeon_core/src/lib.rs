@@ -34,6 +34,7 @@ pub mod field;
 pub mod fight;
 pub mod follow;
 pub mod fov;
+pub mod furniture;
 pub mod gathering;
 pub mod gen;
 pub mod geom;

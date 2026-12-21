@@ -237,11 +237,11 @@ impl MenuUi {
 
     fn row(&self, i: usize) -> Rect2 {
         let top = if self.entries().len() == ENTRIES.len() {
-            342.
+            328.
         } else {
-            360.
+            346.
         };
-        rect(112., top + i as f32 * 51., 354., 45.)
+        rect(112., top + i as f32 * 48., 354., 44.)
     }
 
     fn entry_at(&self, at: Vector2) -> Option<Entry> {
@@ -311,9 +311,9 @@ impl MenuUi {
             p.center(row, label, 32, if hot { GOLD } else { INK });
         }
         if !self.trouble.is_empty() {
-            p.paragraph(rect(104., 601., 370., 40.), &self.trouble, 14, GOLD);
+            p.paragraph(rect(104., 588., 370., 40.), &self.trouble, 14, GOLD);
         } else if let Some(h) = &self.saved {
-            p.c.draw_multiline_string_ex(&p.body, Vector2::new(99., 605.), &h.line())
+            p.c.draw_multiline_string_ex(&p.body, Vector2::new(99., 594.), &h.line())
                 .alignment(godot::global::HorizontalAlignment::CENTER)
                 .width(382.)
                 .max_lines(2)

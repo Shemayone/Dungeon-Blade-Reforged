@@ -667,7 +667,10 @@ def kit(f, name, y, attack, flicker):
         put(44 if attack else 41, y + (20 if attack else 30), FIST)
 
 
-def frame(name, n):
+def frame(name, n, bare=False):
+    """Frame n of a looter (6 the strike, 7 the fallen pose). A bare
+    figure holds nothing and carries no shield: gear.py draws what is
+    held over it."""
     f = Figure(name)
     put = f.stamp
     attack = n == 6
@@ -721,7 +724,7 @@ def frame(name, n):
     near = NEAR
     if mage or name in ("ranger", "thief", "knight", "wanderer"):
         near = near.translate(str.maketrans("fdDH", "bBaA"))
-    if attack and name in ("gravedigger", "barbarian"):
+    if attack and name in ("gravedigger", "barbarian") and not bare:
         put(18 + x, y + 17, """
             dddDDDD
             dDHHHHHDd
@@ -732,10 +735,12 @@ def frame(name, n):
         """)
     else:
         put(11 + x, y + 17, near)
-    if name in ("warrior", "knight"):
+    if name in ("warrior", "knight") and not bare:
         put(9 + x, y + 23, SHIELD)
     head(f, name, x, y)
-    if n != 7:
+    if bare:
+        put(44 if attack else 41, y + (20 if attack else 30), FIST)
+    elif n != 7:
         kit(f, name, y, attack, n % 2)
     return f
 
@@ -757,4 +762,9 @@ def build():
         out[f"player/{name}_d.png"] = strip(right)
         out[f"player/{name}_a.png"] = strip([s.flip_x() for s in right])
         out[f"player/{name}_act.png"] = strip([frame(name, 6).sprite(), fallen(frame(name, 7))])
+        bare = [frame(name, n, bare=True).sprite() for n in range(6)]
+        out[f"player/{name}_bare_d.png"] = strip(bare)
+        out[f"player/{name}_bare_a.png"] = strip([s.flip_x() for s in bare])
+        out[f"player/{name}_bare_act.png"] = strip(
+            [frame(name, 6, bare=True).sprite(), fallen(frame(name, 7))])
     return out

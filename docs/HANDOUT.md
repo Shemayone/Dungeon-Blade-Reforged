@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 103, save version 46, 715 core tests pass (3 ignored), 53 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c part one, the playing screen's strip, hand bar, minimap, dread edges and work bar, is in).
+As of 21 December 2026: `main` is at PR 104, save version 46, 720 core tests pass (3 ignored), 53 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in).
 
 ## Contents
 
@@ -42,7 +42,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending, the lands beyond, the ending pictures and music (13f) merged | 81 to 95 |
-| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b) and the playing screen (14c part one) merged. The rest to come | 96 to 103 |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b) and the screens (14c) merged. The rest to come | 96 to 104 |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
@@ -528,6 +528,17 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14c part two, the trade screen, the looter in gear and the small items, 21 December (PR 104, no save change)
+
+- **Built:** `trade.rs` (`Ware`, `Reckoning`, `World::trades_goods/wares/bargain_struck/reckon/strike_basket`) and `rust/dungeon_godot/src/trade_ui.rs` (`TradeUi`): a goods trader's counter opens as the trader's goods (6 by 5, priced, red when the purse is short) and the looter's pack, bag, belt and worn gear side by side, with the counter between them listing what is bought and sold and what the looter pays or gets; drag or click to put a piece on the counter, right-click takes it back, Enter strikes the deal (sold first, then bought with what that fetched, stopping at the first that cannot be paid), Backspace clears, Tab switches to the old list (and back), Esc leaves. The looter is drawn as the background's bare figure with sheets over it for armour (`armour_leather`, `armour_mail`), head (`helm_cap`, `helm_coif`), main hand (`held_<sword|greatsword|dagger|spear|pole|axe|greataxe|mace|maul|pick|shovel|crowbar|bow|torch|lamp>`) and off hand (`off_<shield|torch|lamp>`), from `tools/art/gear.py` and the `bare` frames in `players.py`; `Art::player_dressed`, `game.dress_line()`. Small items: furniture (sarcophagus, chest, altar, statue, throne) blocks the way and is stood beside (`furniture.rs`; walking into it says it is in the way) except where it is the only way through, which is squeezed past (finding 12); the camp map names its trades (20, `World::camp_labels`); mound turf is lit as a round hill by the morning sun (23, `World::hill_height`, shading in `Game::shade_hill`); the smith says Mend, Hone or Work over (25); the collapsed mound is redrawn as a slide of earth with a hole in the crown (42); coin of one make lies in full stacks (43, `loot::gather_coin`); "some bog herbs", "2 planks" (64, `ItemKind::counted`); the menu rows sit closer so the saved-game line has room under Quit. Hooks `game.trade_line(""|open WHO|buy LABEL|sell NAME|strike|list)`, `dress_line()`; camp smoke buys the pickaxe and sells the sword over the counter and opens the camp map (shots 80a, 82-84a, 89-90); tools smoke shot 39 (the mound as a hill); haunt smoke shot 141a (dread in the log); hud smoke checks the dress line.
+- **Decisions:**
+  - *Counter or list:* the goods traders (fence, smith, outfitter, witch, anyone with wares) open at the counter; everyone else, and every service (mending, lessons, errands, rumours), stays on the list, one Tab away.
+  - *No plate:* the game has leather and mail only, so the looter is drawn in none, leather or mail; the design's "plate" class is dropped.
+  - *Furniture:* it blocks walking and never sight. Generated rooms put a sarcophagus in a one-cell gap now and then; rather than move them, a piece that is the only way between two parts of a room is squeezed past (computed once per level, not saved).
+  - *Dread in the log:* from half of nerve the log's older lines tremble; from three quarters they also grey. The newest line always stands still, and the keys never change. The core already mixes false sounds into the log at three quarters (`dread::false_sound`).
+  - *Coin:* plain coin of one make in one find is gathered into full stacks before it is laid; a notable hoard keeps its own stack.
+- **Still owed:** nothing in 14c. Next is 14d (options, rebinding, the forgiving mode).
 
 ### 14c part one, the playing screen, 21 December (PR 103, no save change)
 

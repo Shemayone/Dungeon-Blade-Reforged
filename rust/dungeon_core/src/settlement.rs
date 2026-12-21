@@ -173,6 +173,32 @@ impl World {
         }
         self.settlement.reported = now;
     }
+    /// The camp's trades and buildings by name, each with the middle of
+    /// its ground, for the map.
+    pub fn camp_labels(&self) -> Vec<((f32, f32), String)> {
+        data()
+            .camp
+            .plots
+            .iter()
+            // The diggers' own tents go unnamed: only where there is
+            // someone to see.
+            .filter(|p| !matches!(p.site, Site::Fly | Site::Bunk | Site::Pair | Site::Crew))
+            .filter(|p| p.site != Site::Keepers || self.keepers_here())
+            .fold(Vec::new(), |mut out: Vec<((f32, f32), String)>, p| {
+                let (w, h) = p.size();
+                let name = self.plot_name(p);
+                let name = name.split("  ").next().unwrap_or_default().to_string();
+                // A trade on two plots is named once.
+                if !out.iter().any(|(_, n)| *n == name) {
+                    out.push((
+                        (p.x as f32 + w as f32 / 2.0, p.y as f32 + h as f32 / 2.0),
+                        name,
+                    ));
+                }
+                out
+            })
+    }
+
     pub fn plot_name(&self, p: &Plot) -> String {
         use Site::*;
         let name = match p.site {

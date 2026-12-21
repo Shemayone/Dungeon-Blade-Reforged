@@ -656,45 +656,45 @@ def mound_plundered() -> Canvas:
 
 
 def mound_collapsed() -> Canvas:
-    """The passage caved in: the posts lean, the roof has come down and
-    only a ragged hole is left above the fall."""
+    """Fallen in: no doorway is left, only the face of the mound slumped
+    into a slide of earth and stones, and up on the crown a ragged hole
+    where the roof gave way (playtest finding 42). It is the hole a rope
+    goes down."""
     c = Canvas(64, 64)
     bricks(c, rect_mask(0, 0, 63, 63), 3)
-    _lintel_shadow(c)
-    # the hole where the roof fell in
-    hole = {(x, y) for y in range(2, 46) for x in range(10, 56)
-            if ((x - 32) / 19) ** 2 + ((y - 24) / 21) ** 2 < 1}
-    hole = ragged(ragged(hole, 1, .45), 2, .35)
+    # the slide: earth and stones spilled from the crown to the foot
+    slide = set()
+    for x in range(64):
+        top = round(14 + 10 * ((x - 32) / 32) ** 2 + 2 * abs(math.sin(x * .7)))
+        for y in range(top, 64):
+            slide.add((x, y))
+    slide = ragged(slide, 5, .4)
+    earth(c, slide, 21, tones="Eff")
+    rocks = {(x, y) for (x, y) in slide if (x - 32) ** 2 * .35 + (y - 46) ** 2 * .9 < 260}
+    cobbles(c, rocks, 57, cell=5.0, tones=("3", "4", "5", "6", "7"), mortar=("E", "e"))
+    # turf torn away with the fall, still green in tufts down the slide
+    rng = random.Random(9)
+    for _ in range(9):
+        x, y = rng.randint(4, 58), rng.randint(26, 58)
+        tuft = {(x + i, y + j) for i in range(4) for j in range(2) if (x + i, y + j) in slide}
+        turf(c, tuft, x + y)
+    for (x, y) in slide:
+        if (x, y - 1) not in slide:
+            c.set(x, y - 1, "1")
+            c.set(x, y, "F")
+    # the hole in the crown, small and dark, rimmed with fallen stones
+    hole = {(x, y) for y in range(3, 20) for x in range(18, 47)
+            if ((x - 32) / 13) ** 2 + ((y - 11) / 7.5) ** 2 < 1}
+    hole = ragged(ragged(hole, 1, .5), 2, .4)
+    rim = {(x + dx, y + dy) for (x, y) in hole for dx in (-2, -1, 0, 1, 2)
+           for dy in (-1, 0, 1, 2)} - hole
+    cobbles(c, rim, 61, cell=3.5, tones=("4", "5", "6", "7"), mortar=("1", "2"))
     for (x, y) in hole:
-        r = ((x - 32) / 19) ** 2 + ((y - 24) / 21) ** 2
-        c.set(x, y, "N" if r < .55 else "n" if r < .8 else "1")
+        r = ((x - 32) / 13) ** 2 + ((y - 11) / 7.5) ** 2
+        c.set(x, y, "N" if r < .6 else "n" if r < .85 else "1")
     for (x, y) in hole:
         if (x, y - 1) not in hole:
             c.set(x, y, "2")
-    # the posts, pushed over by the weight of the fall
-    _post(c, 1, 13, 32, top=6, lean=5)
-    _post(c, 50, 62, 42, top=16, lean=-5)
-    for x in range(45, 58):                  # the right post snapped off
-        c.set(x, 16 + (x % 3 == 0), "9" if x % 2 else "8")
-    # the fall: a heap of earth and stones, highest in the middle
-    heap = set()
-    for x in range(64):
-        top = round(52 - 20 * max(0, 1 - ((x - 31) / 26) ** 2) + 2 * abs(math.sin(x * .8)))
-        for y in range(top, 64):
-            heap.add((x, y))
-    earth(c, heap, 14, tones="Eff")
-    rocks = {(x, y) for (x, y) in heap if (x - 30) ** 2 * .6 + (y - 50) ** 2 < 150}
-    cobbles(c, rocks, 55, cell=5.5, tones=("3", "4", "5", "6", "7"), mortar=("E", "e"))
-    for (x, y) in heap:
-        if (x, y - 1) not in heap:
-            c.set(x, y - 1, "1")
-            c.set(x, y, "F")
-    # the lintel, cracked in two and lying across the top of the fall
-    for (x0, y0, x1, y1) in ((16, 33, 31, 39), (33, 34, 47, 40)):
-        blk = rect_mask(x0, y0, x1, y1)
-        slab(c, blk, x0, base="6")
-    for y in range(33, 41):
-        c.set(32, y, "1")
     return c
 
 

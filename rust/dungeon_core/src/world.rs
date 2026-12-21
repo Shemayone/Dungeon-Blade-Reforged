@@ -272,6 +272,12 @@ pub struct World {
     /// A light the looter carried went out this turn: long work stops.
     #[serde(skip)]
     pub(crate) light_failed: bool,
+    /// The furniture that may be squeezed past. Not saved.
+    #[serde(skip)]
+    pub(crate) squeeze: crate::furniture::Squeeze,
+    /// How high the ground stands inside each mound. Not saved.
+    #[serde(skip)]
+    pub(crate) hills: crate::furniture::Derived<Vec<f32>>,
     /// The clock, in ticks. See [`crate::schedule`].
     pub(crate) time: u64,
     pub(crate) actors: Vec<Actor>,
@@ -502,6 +508,8 @@ impl World {
             rested: Vec::new(),
             finch_hushed: Vec::new(),
             light_failed: false,
+            squeeze: Default::default(),
+            hills: Default::default(),
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
@@ -1141,6 +1149,9 @@ impl World {
     }
 
     pub fn spawn_structure(&mut self, kind: StructureKind, pos: GridPos) -> StructureId {
+        if crate::furniture::is_furniture(kind) {
+            self.squeeze.forget();
+        }
         let container = self.new_container(kind.container_size());
         let id = StructureId(self.structures.len() as u32);
         self.structures.push(Structure {
@@ -1268,10 +1279,11 @@ impl World {
         };
         cell.tile.is_walkable()
             && self.camp_tile(pos) != Some('x')
-            && !cell
-                .structures
-                .iter()
-                .any(|s| self.structure(*s).blocks_movement())
+            && !cell.structures.iter().any(|s| {
+                let st = self.structure(*s);
+                st.blocks_movement()
+                    && !(crate::furniture::is_furniture(st.kind) && self.squeezed(pos))
+            })
     }
 
     /// Walks the player one step and lets the world react. A convenience

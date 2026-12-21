@@ -1127,14 +1127,23 @@ impl INode2D for Game {
                 return;
             }
         }
-        if !self.art.player(
-            &mut canvas,
-            at,
-            facing_right,
-            (self.anim_time * 6.0) as u32,
-            look.as_deref(),
-            pose,
-        ) {
+        let frame = (self.anim_time * 6.0) as u32;
+        let (base, layers) = dress(&self.world, look.as_deref().unwrap_or("wanderer"));
+        if let Some(base) = base {
+            let sheets: Vec<&str> = std::iter::once(base.as_str())
+                .chain(layers.iter().map(String::as_str))
+                .collect();
+            if self
+                .art
+                .player_dressed(&mut canvas, at, facing_right, frame, &sheets, pose)
+            {
+                return;
+            }
+        }
+        if !self
+            .art
+            .player(&mut canvas, at, facing_right, frame, look.as_deref(), pose)
+        {
             paint::player(&mut canvas, at, facing_right);
         }
     }
@@ -2244,6 +2253,18 @@ impl Game {
         true
     }
 
+    /// The sheets the looter is drawn from, for the test scripts: the
+    /// body, then each layer over it.
+    #[func]
+    fn dress_line(&self) -> GString {
+        let look = self
+            .world
+            .background()
+            .map_or("wanderer".to_string(), crate::art::background_slug);
+        let (base, layers) = dress(&self.world, &look);
+        GString::from(format!("{} {}", base.unwrap_or_default(), layers.join(" ")).trim())
+    }
+
     /// The counter, for the test scripts: "" reads it; "open WHO" stands
     /// the looter by a trader and opens their counter; "buy LABEL" puts
     /// the first ware whose label holds it on the counter; "sell NAME"
@@ -2690,6 +2711,7 @@ impl Game {
     fn dread_line(&mut self, set: i32) -> GString {
         if set >= 0 {
             self.world.player_mut().dread = set;
+            self.show_log();
         }
         GString::from(
             format!(
@@ -3676,8 +3698,55 @@ impl Game {
                 if !drawn && !self.art.tile(canvas, look.tile, look.door_closed, set, at) {
                     paint::tile(canvas, look.tile, at);
                 }
+                if level == 0 && !drawn {
+                    self.shade_hill(canvas, pos, at);
+                }
             }
         }
+    }
+
+    /// Light and shade on the turf of a mound as the morning sun from
+    /// the north-west would lay them, blended from corner to corner, so
+    /// the mound reads as a round hill and not a walled yard (playtest
+    /// finding 23).
+    fn shade_hill(&self, canvas: &mut Gd<CanvasItem>, pos: GridPos, at: Vector2) {
+        if self.world.hill_height(pos) <= 0.0 {
+            return;
+        }
+        let height = |x: i32, y: i32| self.world.hill_height(GridPos::new(pos.level, x, y));
+        // How squarely a cell faces the light: rising toward the south
+        // and east means its face is turned to the north-west.
+        let lit = |x: i32, y: i32| {
+            (height(x + 1, y) - height(x - 1, y)) + (height(x, y + 1) - height(x, y - 1))
+        };
+        // The crown catches the light and the foot lies in the dip
+        // beside the ring of stone.
+        let corner = |x: i32, y: i32| {
+            let around = [(x - 1, y - 1), (x, y - 1), (x - 1, y), (x, y)];
+            let slope = around.iter().map(|&(x, y)| lit(x, y)).sum::<f32>() / 4.0;
+            let rise = around.iter().map(|&(x, y)| height(x, y)).sum::<f32>() / 4.0;
+            let l = slope * 0.8 + (rise - 0.55) * 0.5;
+            let a = (l.abs() * 1.1).min(0.45);
+            if l >= 0.0 {
+                Color::from_rgba(1.0, 0.96, 0.78, a)
+            } else {
+                Color::from_rgba(0.06, 0.05, 0.02, a)
+            }
+        };
+        let (x, y) = (pos.x, pos.y);
+        let points = PackedVector2Array::from(&[
+            at,
+            at + Vector2::new(TILE, 0.0),
+            at + Vector2::new(TILE, TILE),
+            at + Vector2::new(0.0, TILE),
+        ]);
+        let colours = PackedColorArray::from(&[
+            corner(x, y),
+            corner(x + 1, y),
+            corner(x + 1, y + 1),
+            corner(x, y + 1),
+        ]);
+        canvas.draw_polygon(&points, &colours);
     }
 
     /// A number that changes when the look of a chunk's ground does.
@@ -4288,7 +4357,17 @@ impl Game {
             }
             // One message longer than the whole log still shows.
             let first = first.min(lines.len().saturating_sub(1));
-            label.set_text(&lines[first..].join("\n"));
+            // Dread unsettles what has been read: the older lines tremble
+            // and, past three quarters of nerve, grey. The newest line
+            // always stands still, and the keys never change.
+            let fear = self.world.fear();
+            let shown = &lines[first..];
+            let text: Vec<String> = shown
+                .iter()
+                .enumerate()
+                .map(|(i, line)| unsettled(line, fear, shown.len() - 1 - i))
+                .collect();
+            label.set_text(&text.join("\n"));
         }
     }
 
@@ -6300,6 +6379,9 @@ impl Game {
                 ));
             }
         }
+        if self.world.at_camp() {
+            names.extend(self.world.camp_labels());
+        }
         let title = if self.world.at_camp() {
             "The looters' camp".to_string()
         } else {
@@ -6879,4 +6961,83 @@ fn qa_trader(who: &str) -> Option<Trader> {
         "keepers" => Trader::Keepers,
         _ => return None,
     })
+}
+
+/// What the looter's figure is drawn from: the sheet of the body (the
+/// bare figure, or the plain one for a mage or sorcerer whose hand holds
+/// their flame), and the sheets of what they wear and hold over it, in
+/// the order they are laid on.
+pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) {
+    use dungeon_core::{EquipSlot, ItemKind as K};
+    let worn = |slot: EquipSlot| world.player().equipment[slot.index()].map(|i| (i, world.item(i)));
+    let main = worn(EquipSlot::MainHand);
+    let mut layers = Vec::new();
+    if let Some((_, it)) = worn(EquipSlot::Body) {
+        match it.kind {
+            K::ChainmailCoat => layers.push("armour_mail".to_string()),
+            K::LeatherCoat => layers.push("armour_leather".to_string()),
+            _ => {}
+        }
+    }
+    if let Some((_, it)) = worn(EquipSlot::Head) {
+        match it.kind {
+            K::ChainmailCoif => layers.push("helm_coif".to_string()),
+            K::LeatherCap => layers.push("helm_cap".to_string()),
+            _ => {}
+        }
+    }
+    let off = worn(EquipSlot::OffHand).filter(|(id, _)| Some(*id) != main.map(|m| m.0));
+    if let Some((_, it)) = off {
+        match it.kind {
+            K::Shield => layers.push("off_shield".to_string()),
+            K::Torch if it.lit => layers.push("off_torch".to_string()),
+            K::OilLamp => layers.push("off_lamp".to_string()),
+            _ => {}
+        }
+    }
+    let held = main.and_then(|(_, it)| {
+        Some(match it.kind {
+            K::Sword => "sword",
+            K::TwoHandedSword => "greatsword",
+            K::Dagger | K::Knife => "dagger",
+            K::Spear => "spear",
+            K::ProbingPole => "pole",
+            K::Axe | K::Handaxe => "axe",
+            K::TwoHandedAxe => "greataxe",
+            K::Mace => "mace",
+            K::TwoHandedMace => "maul",
+            K::Pickaxe => "pick",
+            K::Shovel => "shovel",
+            K::Crowbar => "crowbar",
+            K::Bow => "bow",
+            K::Torch if it.lit => "torch",
+            K::OilLamp => "lamp",
+            _ => return None,
+        })
+    });
+    let flame = matches!(look, "mage" | "sorcerer") && main.is_none();
+    if flame {
+        // The plain figure has the flame in hand, and nothing else in it.
+        layers.retain(|l| !l.starts_with("held_"));
+        return (Some(look.to_string()), layers);
+    }
+    if let Some(held) = held {
+        layers.push(format!("held_{held}"));
+    }
+    (Some(format!("{look}_bare")), layers)
+}
+
+/// A log line as a looter in dread reads it back: `age` lines older than
+/// the newest.
+fn unsettled(line: &str, fear: dungeon_core::dread::Fear, age: usize) -> String {
+    use dungeon_core::dread::Fear;
+    match fear {
+        _ if age == 0 => line.to_string(),
+        Fear::Steady => line.to_string(),
+        Fear::Shaken => format!("[shake rate=4.0 level=3]{line}[/shake]"),
+        Fear::Haunted if age < 3 => format!("[shake rate=7.0 level=6]{line}[/shake]"),
+        Fear::Haunted => {
+            format!("[shake rate=9.0 level=9][color=#9a8c8c]{line}[/color][/shake]")
+        }
+    }
 }

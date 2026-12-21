@@ -247,6 +247,36 @@ pub struct Find {
     pub notable: bool,
 }
 
+/// Coin of one make laid together lies in as few full stacks as it
+/// takes (playtest finding 43), not one heap per roll.
+fn gather_coin(finds: Vec<Find>) -> Vec<Find> {
+    let mut out: Vec<Find> = Vec::new();
+    let mut coin: Vec<(Option<Make>, u32)> = Vec::new();
+    for find in finds {
+        if find.kind == ItemKind::Coins && !find.notable {
+            match coin.iter_mut().find(|(m, _)| *m == find.make) {
+                Some((_, n)) => *n += find.count.max(1),
+                None => coin.push((find.make, find.count.max(1))),
+            }
+        } else {
+            out.push(find);
+        }
+    }
+    let most = ItemKind::Coins.stack_limit().max(1);
+    for (make, mut n) in coin {
+        while n > 0 {
+            let take = n.min(most);
+            out.push(Find {
+                make,
+                count: take,
+                ..Find::plain(ItemKind::Coins)
+            });
+            n -= take;
+        }
+    }
+    out
+}
+
 impl Find {
     pub fn plain(kind: ItemKind) -> Self {
         Self {
@@ -657,6 +687,7 @@ impl World {
     /// Lays finds in a structure's storage; what does not fit lies on
     /// the floor beside it.
     pub fn stock(&mut self, id: StructureId, finds: Vec<Find>) {
+        let finds = gather_coin(finds);
         let st = self.structure(id);
         let (storage, pos) = (st.container, st.pos);
         let scorched = self.scorched.contains(&pos);
@@ -877,6 +908,29 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coin_of_one_make_lies_in_as_few_stacks_as_it_takes() {
+        let coin = |make, count| Find {
+            make: Some(make),
+            count,
+            ..Find::plain(ItemKind::Coins)
+        };
+        let laid = gather_coin(vec![
+            coin(Make::Silver, 81),
+            Find::plain(ItemKind::Chalice),
+            coin(Make::Silver, 100),
+            coin(Make::Gold, 5),
+            coin(Make::Silver, 21),
+        ]);
+        let silver: Vec<u32> = laid
+            .iter()
+            .filter(|f| f.kind == ItemKind::Coins && f.make == Some(Make::Silver))
+            .map(|f| f.count)
+            .collect();
+        assert_eq!(silver, vec![100, 100, 2]);
+        assert_eq!(laid.len(), 5, "the chalice, three of silver, one of gold");
+    }
 
     fn total(finds: &[Find]) -> i32 {
         finds.iter().filter(|f| !f.notable).map(Find::value).sum()

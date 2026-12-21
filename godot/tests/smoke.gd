@@ -443,6 +443,12 @@ func _run_tools() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 9)
 	await _keys(KEY_RIGHT, 20)
+	# Beside the mound its turf rises to a crown, lit from the north-west.
+	await _keys(KEY_LEFT, 5)
+	await _keys(KEY_UP, 6)
+	await _shot("39_mound_as_hill")
+	await _keys(KEY_DOWN, 6)
+	await _keys(KEY_RIGHT, 5)
 	await _key(KEY_UP)
 	await _shot("40_sealed_mound")
 	# Walking into the capstone sets to it. The work runs by itself.
@@ -1809,6 +1815,10 @@ func _run_camp() -> void:
 	await _shot("80_camp_at_dawn")
 	if _silver("purse") != 300 or not game.silver_line().contains("camp true"):
 		return _fail("a thief wakes in camp with 30 silver")
+	# The map of the camp names its tents and buildings.
+	await _key(KEY_M)
+	await _shot("80a_camp_map")
+	await _key(KEY_ESCAPE)
 	await _to_lane()
 	await _keys(KEY_UP, 11)
 	await _shot("81_camp_middle")
@@ -2508,6 +2518,17 @@ func _run_haunt() -> void:
 		return _fail("what it says is in the whisper colour")
 	print("log: ", game.log_markup())
 	await _shot("141_whisper_in_the_log")
+	# Past three quarters of nerve the older lines tremble and grey; the
+	# newest stands still.
+	var nerve := int(game.dread_line(-1).split(" ")[3])
+	print("haunted: ", game.dread_line(nerve))
+	var shaken: String = game.log_markup()
+	if not shaken.contains("[shake") or shaken.get_slice("\n", shaken.count("\n")).contains("[shake"):
+		return _fail("dread unsettles the older lines of the log and not the newest")
+	await _shot("141a_dread_in_the_log")
+	game.dread_line(0)
+	if game.log_markup().contains("[shake"):
+		return _fail("a steady looter reads the log steady")
 	# Laid back where it was given, the piece takes its owner with it.
 	if game.state_line().contains("playing true"):
 		line = game.whisperer_line("back")
@@ -3419,6 +3440,10 @@ func _run_hud() -> void:
 		return _fail("a knife and a draught at the belt, the minimap shown: " + line)
 	await _key(KEY_KP_5)
 	await _shot("473_bars_hands_and_minimap")
+	var dress: String = game.dress_line()
+	print("dressed: ", dress)
+	if not dress.begins_with("thief_bare") or not dress.contains("held_dagger"):
+		return _fail("the thief is drawn bare with the dagger in hand: " + dress)
 	await _key(KEY_1)
 	await _key(KEY_KP_5)
 	line = game.hud_line("")
