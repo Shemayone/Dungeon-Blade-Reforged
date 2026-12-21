@@ -37,8 +37,11 @@ enum Film {
 
 const FILMS: [Film; 2] = [Film::Chronicle, Film::Audience];
 const SCENE_FRAMES: f32 = 4.0;
+const SPLASH_FPS: f64 = 20.;
+const SPLASH_CELL: i32 = 160;
 
 enum Screen {
+    Splash { sheet: Gd<Texture2D>, elapsed: f64 },
     Title,
     Films,
     Prologue(Gd<VideoStreamPlayer>),
@@ -86,6 +89,18 @@ impl IControl for MenuUi {
         if !self.base().is_visible_in_tree() || matches!(self.screen, Screen::Fallen) {
             return;
         }
+        if let Screen::Splash { sheet, elapsed } = &mut self.screen {
+            let before = (*elapsed * SPLASH_FPS) as i32;
+            *elapsed += delta;
+            let frame = (*elapsed * SPLASH_FPS) as i32;
+            let count = (sheet.get_width() / SPLASH_CELL) * (sheet.get_height() / SPLASH_CELL);
+            if frame >= count {
+                self.dismiss();
+            } else if frame != before {
+                self.base_mut().queue_redraw();
+            }
+            return;
+        }
         if let Screen::Prologue(player) = &self.screen {
             if !player.is_playing() {
                 self.dismiss();
@@ -107,6 +122,18 @@ impl IControl for MenuUi {
     fn draw(&mut self) {
         let mut p = Page::new(self.to_gd().upcast());
         match &self.screen {
+            Screen::Splash { sheet, elapsed } => {
+                let frame = (elapsed * SPLASH_FPS) as i32;
+                let columns = sheet.get_width() / SPLASH_CELL;
+                let cell = SPLASH_CELL as f32;
+                let x = (frame % columns) as f32 * cell;
+                let y = (frame / columns) as f32 * cell;
+                p.c.draw_texture_rect_region(
+                    sheet,
+                    rect(320., 40., 640., 640.),
+                    rect(x, y, cell, cell),
+                );
+            }
             Screen::Title | Screen::Films => self.title(&mut p),
             Screen::Fallen => self.fallen(&mut p),
             Screen::Prologue(player) => {
@@ -210,7 +237,23 @@ impl MenuUi {
     }
 
     pub(crate) fn intro(&mut self) {
-        self.play_film(Film::Audience);
+        // Only startup owns the atlas. Release it before decoding the film.
+        if let Ok(sheet) = try_load::<Texture2D>("res://front/lich.png") {
+            self.screen = Screen::Splash { sheet, elapsed: 0. };
+            self.base_mut().queue_redraw();
+        } else {
+            self.play_film(Film::Audience);
+        }
+    }
+
+    pub(crate) fn skip_intro(&mut self) {
+        // The scripted drivers want the title without starting a decoder.
+        if matches!(self.screen, Screen::Splash { .. }) {
+            self.screen = Screen::Title;
+            self.base_mut().queue_redraw();
+        } else {
+            self.dismiss();
+        }
     }
 
     fn play_film(&mut self, film: Film) {
@@ -235,8 +278,8 @@ impl MenuUi {
         self.base_mut().queue_redraw();
     }
 
-    pub(crate) fn showing_prologue(&self) -> bool {
-        matches!(self.screen, Screen::Prologue(_))
+    pub(crate) fn showing_intro(&self) -> bool {
+        matches!(self.screen, Screen::Splash { .. } | Screen::Prologue(_))
     }
 
     pub(crate) fn trail(&mut self, name: &str, stage: &'static str) {
@@ -252,6 +295,12 @@ impl MenuUi {
 
     fn dismiss(&mut self) {
         match &mut self.screen {
+            Screen::Splash { .. } => {
+                self.screen = Screen::Title;
+                self.play_film(Film::Audience);
+                self.base_mut().queue_redraw();
+                return;
+            }
             Screen::Prologue(player) => {
                 player.stop();
                 player.queue_free();
@@ -345,7 +394,7 @@ impl MenuUi {
         p.c.draw_texture_rect(&*self.logo, rect(42., 74., 498., 192.), false);
         p.center(
             rect(42., 268., 498., 28.),
-            &format!("Version {}", crate::version()),
+            &crate::version_label(),
             15,
             FAINT,
         );

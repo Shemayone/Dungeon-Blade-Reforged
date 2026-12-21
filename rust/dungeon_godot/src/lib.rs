@@ -39,11 +39,27 @@ pub fn version() -> &'static str {
     full.strip_suffix(".0").unwrap_or(full)
 }
 
+fn version_label() -> String {
+    let version = version();
+    match option_env!("DUNGEON_REVISION") {
+        Some(hash) => format!("Version {version}  ·  {hash}"),
+        None => format!("Version {version}"),
+    }
+}
+
 #[cfg(test)]
 mod version_tests {
     #[test]
     fn the_menu_shows_the_release() {
-        assert_eq!(super::version(), "0.8");
+        let version = super::version();
+        assert_eq!(version, "0.8");
+        let label = super::version_label();
+        if let Some(hash) = option_env!("DUNGEON_REVISION") {
+            assert!(hash.len() >= 8 && hash.bytes().all(|c| c.is_ascii_hexdigit()));
+            assert_eq!(label, format!("Version {version}  ·  {hash}"));
+        } else {
+            assert_eq!(label, format!("Version {version}"));
+        }
     }
 }
 

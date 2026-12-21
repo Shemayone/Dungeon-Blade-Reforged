@@ -12,11 +12,13 @@ Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-B
 
 Windows may warn that the program comes from an unknown publisher, since the build is not signed: choose **More info**, then **Run anyway**.
 
+The game starts fullscreen on first launch. Choose a window size under **Options** to keep it for later launches. When reporting a bug, include the version and short Git hash shown below the title.
+
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
 ## Starting a looter
 
-[The King's Audience](docs/intro.webp) plays before the main menu each time you launch the game. Choose **Prologue** on the menu to watch **The Hollowmoor**, the animated tale of the old pact, or replay **The King's Audience**. Press **Esc** to skip either film. Enter, Space and a click also work. **Continue** appears if you have a living looter.
+The [crowned lich](docs/play/lich.png) fades into darkness before [The King's Audience](docs/intro.webp) plays. Press **Esc**, Enter or Space, or click, to skip the animation or the current film. Choose **Prologue** on the menu to watch **The Hollowmoor**, the animated tale of the old pact, or replay **The King's Audience**. **Continue** appears if you have a living looter.
 
 Choose **New looter** and click a portrait or use ↑ and ↓ to pick a background. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
 

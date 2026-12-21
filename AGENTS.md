@@ -56,7 +56,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 ## 2. Where the project stands
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
-- **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
+- **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 56.** From 48 on, every release's save must load in every later build (section 13).
 - **Numbers to expect from a clean checkout:** 777 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 67 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
@@ -287,7 +287,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
 | `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. `Family::of` chooses a strip for each rite. Six tests cover aim, recoil, self-casts, movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |
-| `lib.rs` | Registration and `version()` |
+| `lib.rs`, `../build.rs` | Registration and the menu version. Cargo reads the short Git revision from HEAD and its branch ref, including in worktrees. Without Git the menu shows just the version. |
 
 ## 8. The data and the words
 
@@ -373,7 +373,7 @@ The `tutorial` run accepts the offer, checks the fee, walks to a crypt and back,
 
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
-The `opening` scenario checks both Prologue choices by mouse and keyboard, the film paths and aspect ratios, Esc and the title music. `music` checks the same handoff through character creation and `continue` checks it with a living looter.
+The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
@@ -389,6 +389,8 @@ Writing a scenario:
 **The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `fuzz N seed` lines and prints the log after each. Use it for QA passes and for reproducing a player's report.
 
 ## 11. Art, sound and music
+
+**Launch.** `python3 tools/art/startup.py` rebuilds the [desktop icon and opening frames](godot/art/ART.md#launch-art-in-godotfront). `MenuUi` plays the five-second strip only on launch. Export templates start fullscreen and `Settings::load` honours the saved display. The Windows preset embeds the ICO and the Zip step of `release.yml` copies the PNG to the Linux package. Keep the Godot artwork credit in `tools/release/PLAYING.txt`.
 
 **Sprite refreshes.** When Petr asks for a sprite refresh, first show him a preview of the proposed sprites in chat, before replacing the current art or integrating the new sprites into the game.
 
