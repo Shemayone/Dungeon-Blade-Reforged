@@ -388,9 +388,9 @@ pub enum Stuck {
 }
 
 impl Structure {
-    /// Whether this structure stops actors from entering its cell. Only a
-    /// closed door does; chests and statues are drawn on walkable floor in
-    /// the original and never blocked movement.
+    /// Whether this structure stops actors from entering its cell: shut
+    /// ways, holes, the camp's people and buildings, and the heavy
+    /// furniture of the dead.
     pub fn blocks_movement(&self) -> bool {
         match self.kind {
             StructureKind::Door
@@ -407,6 +407,12 @@ impl Structure {
             | StructureKind::MarkedPillar
             | StructureKind::Portcullis => self.state == OpenState::Closed,
             StructureKind::MarkerStones => true,
+            // Heavy furniture of the dead is stood beside, not on
+            // (finding 12): what rises from it climbs out beside the
+            // looter.
+            // (Where a piece is the only way through, World::is_passable
+            // lets it be squeezed past: see furniture.rs.)
+            kind if crate::furniture::is_furniture(kind) => !self.gone,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
             // Nobody walks onto a hole.
             StructureKind::Shaft => true,
@@ -435,6 +441,11 @@ impl Structure {
                     | StructureKind::Signpost
                     | StructureKind::Scenery(_)
                     | StructureKind::MarkerStones
+                    | StructureKind::Sarcophagus
+                    | StructureKind::Chest
+                    | StructureKind::Altar
+                    | StructureKind::Statue
+                    | StructureKind::Throne
             )
     }
 
@@ -730,6 +741,27 @@ impl ItemKind {
 
     pub fn category(self) -> ItemCategory {
         self.def().category
+    }
+
+    /// How many, in words: "1 torch", "3 torches", "4 bog herbs", and
+    /// "some bog herbs" for one of a kind whose name is already plural.
+    pub fn counted(self, n: u32) -> String {
+        let name = self.name();
+        if name.ends_with('s') {
+            return if n == 1 {
+                format!("some {name}")
+            } else {
+                format!("{n} {name}")
+            };
+        }
+        if n == 1 {
+            return format!("1 {name}");
+        }
+        if name.ends_with("ch") || name.ends_with("sh") || name.ends_with('x') {
+            format!("{n} {name}es")
+        } else {
+            format!("{n} {name}s")
+        }
     }
 
     /// Size in container cells (width, height).

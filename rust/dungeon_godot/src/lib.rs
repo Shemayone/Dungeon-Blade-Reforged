@@ -22,6 +22,7 @@ mod paint;
 mod qa;
 mod region_ui;
 mod settlement;
+mod trade_ui;
 
 struct DungeonBlade;
 

@@ -749,6 +749,41 @@ impl Art {
         self.blit(c, name, frame % 6, Self::cell_rect(at))
     }
 
+    /// The looter as kitted out: the bare figure of their background and,
+    /// over it, the sheets of what they wear and hold (`player/armour_*`,
+    /// `helm_*`, `held_*`, `off_*`), frame for frame. False if the bare
+    /// figure is missing; the fallen pose is the plain one. `sheets` is
+    /// the bare figure first, then what goes over it in order.
+    pub fn player_dressed(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        at: Vector2,
+        facing_right: bool,
+        frame: u32,
+        sheets: &[&str],
+        pose: Pose,
+    ) -> bool {
+        let draw = |c: &mut Gd<CanvasItem>, sheet: &str| match pose {
+            Pose::Strike => {
+                self.blit_sheet(c, &format!("player/{sheet}_act"), 0, at, !facing_right)
+            }
+            _ => {
+                let side = if facing_right { "d" } else { "a" };
+                self.blit_sheet(c, &format!("player/{sheet}_{side}"), frame % 6, at, false)
+            }
+        };
+        let Some((figure, layers)) = sheets.split_first() else {
+            return false;
+        };
+        if matches!(pose, Pose::Fallen) || !draw(c, figure) {
+            return false;
+        }
+        for layer in layers {
+            draw(c, layer);
+        }
+        true
+    }
+
     /// The field's idle strip, also used to preview the chosen looter.
     pub fn player_preview(
         &self,

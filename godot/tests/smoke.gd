@@ -443,6 +443,12 @@ func _run_tools() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 9)
 	await _keys(KEY_RIGHT, 20)
+	# Beside the mound its turf rises to a crown, lit from the north-west.
+	await _keys(KEY_LEFT, 5)
+	await _keys(KEY_UP, 6)
+	await _shot("39_mound_as_hill")
+	await _keys(KEY_DOWN, 6)
+	await _keys(KEY_RIGHT, 5)
 	await _key(KEY_UP)
 	await _shot("40_sealed_mound")
 	# Walking into the capstone sets to it. The work runs by itself.
@@ -1809,6 +1815,10 @@ func _run_camp() -> void:
 	await _shot("80_camp_at_dawn")
 	if _silver("purse") != 300 or not game.silver_line().contains("camp true"):
 		return _fail("a thief wakes in camp with 30 silver")
+	# The map of the camp names its tents and buildings.
+	await _key(KEY_M)
+	await _shot("80a_camp_map")
+	await _key(KEY_ESCAPE)
 	await _to_lane()
 	await _keys(KEY_UP, 11)
 	await _shot("81_camp_middle")
@@ -1818,17 +1828,25 @@ func _run_camp() -> void:
 	await _keys(KEY_UP, 4)
 	# Walking into the smith is talking to him.
 	await _key(KEY_UP)
-	await _shot("82_smith_list")
-	if not game.silver_line().contains("dealing true"):
-		return _fail("the smith's list is open")
-	# The pickaxe is the twelfth thing he sells.
-	await _keys(KEY_DOWN, 11)
-	await _shot("83_pickaxe_chosen")
+	await _shot("82_smith_counter")
+	if not game.trade_line("").contains("open smith"):
+		return _fail("the smith's counter is open: " + game.trade_line(""))
+	# The pickaxe onto the counter, and the deal struck with Enter.
+	var counter: String = game.trade_line("buy pickaxe")
+	print("counter: ", counter)
+	if not counter.contains("buys 1") or counter.contains("buying 0"):
+		return _fail("the pickaxe is on the counter: " + counter)
+	await _shot("83_pickaxe_on_the_counter")
 	await _key(KEY_ENTER)
 	await _shot("84_pickaxe_bought")
 	var after_smith := _silver("purse")
 	if after_smith >= 300 or after_smith < 20:
 		return _fail("the pickaxe was paid for")
+	# Tab goes to his other dealings, the list.
+	await _key(KEY_TAB)
+	if not game.trade_line("").contains("open none list true"):
+		return _fail("Tab shows the smith's list: " + game.trade_line(""))
+	await _shot("84a_smith_list")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_I)
 	await _shot("85_pickaxe_in_the_pack")
@@ -1859,14 +1877,15 @@ func _run_camp() -> void:
 	# The wagon is east of the gate.
 	await _keys(KEY_UP, 6)
 	await _keys(KEY_RIGHT, 6)
-	await _shot("89_fence_list")
-	if not game.silver_line().contains("dealing true"):
-		return _fail("the fence's list is open")
-	# What he will buy comes after what he offers, with what is worn or
-	# in hand last of all. The sword is in the bag.
-	await _shot("90_fence_rows")
-	if not game.qa_pick("iron sword"):
-		return _fail("the fence bids for the sword")
+	await _shot("89_fence_counter")
+	if not game.trade_line("").contains("open fence"):
+		return _fail("the fence's counter is open: " + game.trade_line(""))
+	# The sword from the bag onto his side of the counter.
+	counter = game.trade_line("sell iron sword")
+	if not counter.contains("sells 1") or counter.contains("selling 0"):
+		return _fail("the fence bids for the sword: " + counter)
+	await _shot("90_sword_on_the_counter")
+	await _key(KEY_ENTER)
 	await get_tree().process_frame
 	await _shot("91_sword_sold")
 	if _silver("purse") < after_smith + 300:
@@ -2499,6 +2518,17 @@ func _run_haunt() -> void:
 		return _fail("what it says is in the whisper colour")
 	print("log: ", game.log_markup())
 	await _shot("141_whisper_in_the_log")
+	# Past three quarters of nerve the older lines tremble and grey; the
+	# newest stands still.
+	var nerve := int(game.dread_line(-1).split(" ")[3])
+	print("haunted: ", game.dread_line(nerve))
+	var shaken: String = game.log_markup()
+	if not shaken.contains("[shake") or shaken.get_slice("\n", shaken.count("\n")).contains("[shake"):
+		return _fail("dread unsettles the older lines of the log and not the newest")
+	await _shot("141a_dread_in_the_log")
+	game.dread_line(0)
+	if game.log_markup().contains("[shake"):
+		return _fail("a steady looter reads the log steady")
 	# Laid back where it was given, the piece takes its owner with it.
 	if game.state_line().contains("playing true"):
 		line = game.whisperer_line("back")
@@ -3410,6 +3440,10 @@ func _run_hud() -> void:
 		return _fail("a knife and a draught at the belt, the minimap shown: " + line)
 	await _key(KEY_KP_5)
 	await _shot("473_bars_hands_and_minimap")
+	var dress: String = game.dress_line()
+	print("dressed: ", dress)
+	if not dress.begins_with("thief_bare") or not dress.contains("held_dagger"):
+		return _fail("the thief is drawn bare with the dagger in hand: " + dress)
 	await _key(KEY_1)
 	await _key(KEY_KP_5)
 	line = game.hud_line("")

@@ -2060,12 +2060,24 @@ mod tests {
                 w.drop_item(lamp);
                 w.items[lamp.0 as usize].lit = true;
                 w.refresh_sight();
-                for (dx, dy) in [(2, 0), (3, 0), (4, 0)] {
-                    let id = w
-                        .spawn_actor(ActorKind::BoneWalker, at.offset(dx, dy))
-                        .unwrap();
-                    hunt(&mut w, id);
+                // Three in the chamber, the nearest free floor to the
+                // door past its first step (furniture stands in the way).
+                let mut cells: Vec<GridPos> = (2..8)
+                    .flat_map(|dx| (-3..=3).map(move |dy| at.offset(dx, dy)))
+                    .filter(|p| w.is_passable(*p))
+                    .collect();
+                cells.sort_by_key(|p| (p.x - at.x).abs() + (p.y - at.y).abs());
+                let mut placed = 0;
+                for p in cells {
+                    if placed == 3 {
+                        break;
+                    }
+                    if let Some(id) = w.spawn_actor(ActorKind::BoneWalker, p) {
+                        hunt(&mut w, id);
+                        placed += 1;
+                    }
                 }
+                assert_eq!(placed, 3);
                 fight(&mut w)
             })
             .count();

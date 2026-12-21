@@ -297,6 +297,23 @@ ONLY=players python3 tools/art/build.py --extra
 ONLY=portraits python3 tools/art/build.py --extra
 ```
 
+### The looter in gear
+
+`players.py` also writes `player/<slug>_bare_d/_a/_act`: the same figure
+without its shield, kit or weapon, fists empty. `tools/art/gear.py`
+draws the sheets that go over it, frame for frame (6 idle frames, the
+`_act` strip a strike frame and a blank one):
+
+| Sheets | Drawn when |
+| --- | --- |
+| `armour_leather_*`, `armour_mail_*` | a leather or mail coat is worn |
+| `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
+| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp) | in the main hand |
+| `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
+
+`Art::player_dressed` lays them in that order; `game.dress_line()` names
+the sheets in use. Rebuild with `ONLY=gear python3 tools/art/build.py --extra`.
+
 ## Petr's barrow chambers: `chambers/`
 
 Cut from Petr's own barrow tilesets (`burrowset1.png`,

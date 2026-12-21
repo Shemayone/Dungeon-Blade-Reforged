@@ -58,6 +58,7 @@ pub struct Game {
     main_menu: Option<Gd<MenuUi>>,
     /// The list of the camp trader the looter is dealing with.
     pub(crate) camp: Option<Gd<CampUi>>,
+    pub(crate) trade: Option<Gd<crate::trade_ui::TradeUi>>,
     /// The map of the level, over everything while it is open.
     map: Option<Gd<MapUi>>,
     /// The map of the barrow country at the camp's signpost.
@@ -198,6 +199,7 @@ impl INode2D for Game {
             creation: None,
             main_menu: None,
             camp: None,
+            trade: None,
             field_start: false,
             practice: false,
             lone: false,
@@ -358,6 +360,15 @@ impl INode2D for Game {
         camp.set_visible(false);
         hud.add_child(&camp);
         self.camp = Some(camp);
+
+        let mut trade = crate::trade_ui::TradeUi::new_alloc();
+        trade.set_theme(&theme);
+        trade.bind_mut().game = Some(self.to_gd());
+        trade.set_position((Vector2::new(1280.0, 720.0) - crate::trade_ui::SIZE) / 2.0);
+        trade.set_size(crate::trade_ui::SIZE);
+        trade.set_visible(false);
+        hud.add_child(&trade);
+        self.trade = Some(trade);
 
         let mut map = MapUi::new_alloc();
         map.set_theme(&theme);
@@ -1116,14 +1127,23 @@ impl INode2D for Game {
                 return;
             }
         }
-        if !self.art.player(
-            &mut canvas,
-            at,
-            facing_right,
-            (self.anim_time * 6.0) as u32,
-            look.as_deref(),
-            pose,
-        ) {
+        let frame = (self.anim_time * 6.0) as u32;
+        let (base, layers) = dress(&self.world, look.as_deref().unwrap_or("wanderer"));
+        if let Some(base) = base {
+            let sheets: Vec<&str> = std::iter::once(base.as_str())
+                .chain(layers.iter().map(String::as_str))
+                .collect();
+            if self
+                .art
+                .player_dressed(&mut canvas, at, facing_right, frame, &sheets, pose)
+            {
+                return;
+            }
+        }
+        if !self
+            .art
+            .player(&mut canvas, at, facing_right, frame, look.as_deref(), pose)
+        {
             paint::player(&mut canvas, at, facing_right);
         }
     }
@@ -1186,6 +1206,8 @@ impl INode2D for Game {
                     key.is_echo(),
                     key.is_shift_pressed(),
                 );
+            } else if key.is_pressed() && self.trading().is_some() {
+                self.trade_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() && (self.dealing().is_some() || self.parleying()) {
                 self.camp_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() {
@@ -2208,6 +2230,115 @@ impl Game {
         )
     }
 
+    /// Stands the looter beside one of the camp's people, for the test
+    /// scripts. Whether there was somewhere to stand.
+    fn stand_by(&mut self, trader: Trader) -> bool {
+        let at = self
+            .world
+            .camp_folk()
+            .find(|(_, t)| *t == trader)
+            .map(|(id, _)| self.world.structure(id).pos);
+        let Some(at) = at.filter(|_| self.world.at_camp()) else {
+            return false;
+        };
+        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+            .into_iter()
+            .map(|(dx, dy)| at.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(free) = free else {
+            return false;
+        };
+        self.world.player_mut().pos = free;
+        self.world.refresh_sight();
+        true
+    }
+
+    /// The sheets the looter is drawn from, for the test scripts: the
+    /// body, then each layer over it.
+    #[func]
+    fn dress_line(&self) -> GString {
+        let look = self
+            .world
+            .background()
+            .map_or("wanderer".to_string(), crate::art::background_slug);
+        let (base, layers) = dress(&self.world, &look);
+        GString::from(format!("{} {}", base.unwrap_or_default(), layers.join(" ")).trim())
+    }
+
+    /// The counter, for the test scripts: "" reads it; "open WHO" stands
+    /// the looter by a trader and opens their counter; "buy LABEL" puts
+    /// the first ware whose label holds it on the counter; "sell NAME"
+    /// puts the first carried thing whose name holds it; "strike" strikes
+    /// the deal; "list" goes to the trader's other dealings.
+    #[func]
+    fn trade_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        let (verb, rest) = what.split_once(' ').unwrap_or((what.as_str(), ""));
+        match verb {
+            "open" => {
+                if let Some(trader) = qa_trader(rest).filter(|t| self.stand_by(*t)) {
+                    self.open_trade(trader);
+                }
+            }
+            "buy" => {
+                if let Some(trader) = self.trading() {
+                    let deal = self
+                        .world
+                        .wares(trader)
+                        .iter()
+                        .find(|w| w.offer.label.to_lowercase().contains(rest))
+                        .map(|w| w.offer.deal);
+                    if let (Some(deal), Some(trade)) = (deal, &mut self.trade) {
+                        trade.bind_mut().put_buy(deal);
+                    }
+                }
+            }
+            "sell" => {
+                let found = self.world.carried_items().into_iter().find(|i| {
+                    self.world
+                        .item(*i)
+                        .display_name()
+                        .to_lowercase()
+                        .contains(rest)
+                });
+                if let (Some(id), Some(trade)) = (found, &mut self.trade) {
+                    trade.bind_mut().put_sell(&self.world, id);
+                }
+            }
+            "strike" => {
+                self.strike_trade();
+            }
+            "list" => self.trade_key(Key::TAB, false),
+            _ => {}
+        }
+        if let Some(trade) = &mut self.trade {
+            trade.queue_redraw();
+        }
+        let open = self.trading();
+        let (buys, sells) = self.trade.as_ref().map_or((Vec::new(), Vec::new()), |t| {
+            let t = t.bind();
+            (t.buys.clone(), t.sells.clone())
+        });
+        let r = open
+            .map(|t| self.world.reckon(t, &buys, &sells))
+            .unwrap_or_default();
+        GString::from(
+            format!(
+                "open {} list {} buys {} sells {} buying {} selling {} net {} covered {} purse {}",
+                open.map_or("none".to_string(), |t| format!("{t:?}").to_lowercase()),
+                self.dealing().is_some(),
+                buys.len(),
+                sells.len(),
+                r.buying,
+                r.selling,
+                r.net(),
+                r.covered,
+                self.world.purse()
+            )
+            .as_str(),
+        )
+    }
+
     /// The later rites and the witch's lessons, for the test scripts: ""
     /// reads them, the rest as `World::qa_later` has them.
     #[func]
@@ -2580,6 +2711,7 @@ impl Game {
     fn dread_line(&mut self, set: i32) -> GString {
         if set >= 0 {
             self.world.player_mut().dread = set;
+            self.show_log();
         }
         GString::from(
             format!(
@@ -2894,34 +3026,12 @@ impl Game {
     /// people and makes the deal on their list whose label begins so.
     #[func]
     fn deal_with(&mut self, who: GString, label: GString) -> bool {
-        let trader = match who.to_string().as_str() {
-            "diggers" => Trader::Diggers,
-            "keeper" => Trader::Keeper,
-            "smith" => Trader::Smith,
-            "outfitter" => Trader::Outfitter,
-            "fence" => Trader::Fence,
-            "patron" => Trader::Patron,
-            "witch" => Trader::Witch,
-            "keepers" => Trader::Keepers,
-            _ => return false,
-        };
-        let at = self
-            .world
-            .camp_folk()
-            .find(|(_, t)| *t == trader)
-            .map(|(id, _)| self.world.structure(id).pos);
-        let Some(at) = at.filter(|_| self.world.at_camp()) else {
+        let Some(trader) = qa_trader(&who.to_string()) else {
             return false;
         };
-        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
-            .into_iter()
-            .map(|(dx, dy)| at.offset(dx, dy))
-            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
-        let Some(free) = free else {
+        if !self.stand_by(trader) {
             return false;
-        };
-        self.world.player_mut().pos = free;
-        self.world.refresh_sight();
+        }
         self.open_camp(trader);
         let found = self
             .camp
@@ -3342,7 +3452,7 @@ impl Game {
                 camp.points,
                 camp.visit,
                 self.world.at_camp(),
-                self.dealing().is_some()
+                self.dealing().is_some() || self.trading().is_some()
             )
             .as_str(),
         )
@@ -3588,8 +3698,55 @@ impl Game {
                 if !drawn && !self.art.tile(canvas, look.tile, look.door_closed, set, at) {
                     paint::tile(canvas, look.tile, at);
                 }
+                if level == 0 && !drawn {
+                    self.shade_hill(canvas, pos, at);
+                }
             }
         }
+    }
+
+    /// Light and shade on the turf of a mound as the morning sun from
+    /// the north-west would lay them, blended from corner to corner, so
+    /// the mound reads as a round hill and not a walled yard (playtest
+    /// finding 23).
+    fn shade_hill(&self, canvas: &mut Gd<CanvasItem>, pos: GridPos, at: Vector2) {
+        if self.world.hill_height(pos) <= 0.0 {
+            return;
+        }
+        let height = |x: i32, y: i32| self.world.hill_height(GridPos::new(pos.level, x, y));
+        // How squarely a cell faces the light: rising toward the south
+        // and east means its face is turned to the north-west.
+        let lit = |x: i32, y: i32| {
+            (height(x + 1, y) - height(x - 1, y)) + (height(x, y + 1) - height(x, y - 1))
+        };
+        // The crown catches the light and the foot lies in the dip
+        // beside the ring of stone.
+        let corner = |x: i32, y: i32| {
+            let around = [(x - 1, y - 1), (x, y - 1), (x - 1, y), (x, y)];
+            let slope = around.iter().map(|&(x, y)| lit(x, y)).sum::<f32>() / 4.0;
+            let rise = around.iter().map(|&(x, y)| height(x, y)).sum::<f32>() / 4.0;
+            let l = slope * 0.8 + (rise - 0.55) * 0.5;
+            let a = (l.abs() * 1.1).min(0.45);
+            if l >= 0.0 {
+                Color::from_rgba(1.0, 0.96, 0.78, a)
+            } else {
+                Color::from_rgba(0.06, 0.05, 0.02, a)
+            }
+        };
+        let (x, y) = (pos.x, pos.y);
+        let points = PackedVector2Array::from(&[
+            at,
+            at + Vector2::new(TILE, 0.0),
+            at + Vector2::new(TILE, TILE),
+            at + Vector2::new(0.0, TILE),
+        ]);
+        let colours = PackedColorArray::from(&[
+            corner(x, y),
+            corner(x + 1, y),
+            corner(x + 1, y + 1),
+            corner(x, y + 1),
+        ]);
+        canvas.draw_polygon(&points, &colours);
     }
 
     /// A number that changes when the look of a chunk's ground does.
@@ -4200,7 +4357,17 @@ impl Game {
             }
             // One message longer than the whole log still shows.
             let first = first.min(lines.len().saturating_sub(1));
-            label.set_text(&lines[first..].join("\n"));
+            // Dread unsettles what has been read: the older lines tremble
+            // and, past three quarters of nerve, grey. The newest line
+            // always stands still, and the keys never change.
+            let fear = self.world.fear();
+            let shown = &lines[first..];
+            let text: Vec<String> = shown
+                .iter()
+                .enumerate()
+                .map(|(i, line)| unsettled(line, fear, shown.len() - 1 - i))
+                .collect();
+            label.set_text(&text.join("\n"));
         }
     }
 
@@ -4416,6 +4583,7 @@ impl Game {
             label.set_text(&text);
         }
         self.refresh_camp();
+        self.refresh_trade();
         let beside = self.shown_storage().is_some();
         if let Some(inv) = &mut self.inventory {
             inv.set_size(inventory_ui::panel_size(beside));
@@ -4624,6 +4792,7 @@ impl Game {
             || shown(&self.ending_panel)
             || self.inventory_visible()
             || self.camp.as_ref().is_some_and(|c| c.is_visible())
+            || self.trade.as_ref().is_some_and(|c| c.is_visible())
             || self.map.as_ref().is_some_and(|m| m.is_visible())
             || self.codex.as_ref().is_some_and(|m| m.is_visible())
     }
@@ -5161,7 +5330,11 @@ impl Game {
                 Event::Trade(trader) => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");
-                    self.open_camp(trader);
+                    if self.world.trades_goods(trader) {
+                        self.open_trade(trader);
+                    } else {
+                        self.open_camp(trader);
+                    }
                 }
                 Event::Travelled { .. } => {
                     save_due = true;
@@ -5688,8 +5861,126 @@ impl Game {
             _ => person.name.clone(),
         };
         let place = person.place.clone();
+        let counter = self.world.trades_goods(trader);
         if let Some(ui) = &mut self.camp {
+            ui.bind_mut().counter = counter;
             ui.bind_mut().show(Some(trader), title, place, means, rows);
+        }
+    }
+
+    /// The trader whose counter is open, if one is.
+    fn trading(&self) -> Option<Trader> {
+        self.trade
+            .as_ref()
+            .filter(|t| t.is_visible())
+            .and_then(|t| t.bind().trader())
+    }
+
+    fn open_trade(&mut self, trader: Trader) {
+        self.close_camp();
+        if let Some(trade) = &mut self.trade {
+            trade.bind_mut().open(trader);
+            trade.set_visible(true);
+        }
+        self.refresh_trade();
+    }
+
+    fn close_trade(&mut self) {
+        if let Some(trade) = &mut self.trade {
+            if trade.is_visible() {
+                trade.set_visible(false);
+                trade.bind_mut().close();
+            }
+        }
+    }
+
+    /// Keeps the counter in line with the world; walking off closes it.
+    fn refresh_trade(&mut self) {
+        let Some(trader) = self.trading() else {
+            return;
+        };
+        if !self.world.person_in_reach(trader) || !self.playing || self.world.death().is_some() {
+            self.close_trade();
+            return;
+        }
+        if let Some(trade) = &mut self.trade {
+            trade.bind_mut().tidy(&self.world);
+        }
+    }
+
+    /// Everything on the counter changes hands: what is sold first, so
+    /// its silver pays for the rest, then the goods in the order chosen.
+    /// Whether anything changed hands.
+    fn strike_trade(&mut self) -> bool {
+        let (Some(trader), Some(trade)) = (self.trading(), self.trade.clone()) else {
+            return false;
+        };
+        let (buys, sells) = {
+            let t = trade.bind();
+            (t.buys.clone(), t.sells.clone())
+        };
+        if buys.is_empty() && sells.is_empty() {
+            return false;
+        }
+        let r = self.world.reckon(trader, &buys, &sells);
+        if !r.covered {
+            if let Some(trade) = &mut self.trade {
+                trade.bind_mut().note =
+                    "That comes to more than your purse and what you are selling.".to_string();
+                trade.queue_redraw();
+            }
+            return false;
+        }
+        for id in sells {
+            if self.world.bid(trader, id).is_some() {
+                self.act(Action::Deal(dungeon_core::Deal::Sell(trader, id)));
+            }
+        }
+        for deal in buys {
+            let before = self.world.funds();
+            self.act(Action::Deal(deal));
+            if self.world.funds() >= before {
+                break;
+            }
+        }
+        if let Some(trade) = &mut self.trade {
+            trade.bind_mut().clear();
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// Keys while a trader's counter is open.
+    fn trade_key(&mut self, key: Key, echo: bool) {
+        if echo {
+            return;
+        }
+        match key {
+            Key::ENTER | Key::KP_ENTER | Key::SPACE => {
+                self.strike_trade();
+            }
+            Key::BACKSPACE | Key::DELETE => {
+                if let Some(trade) = &mut self.trade {
+                    trade.bind_mut().clear();
+                }
+            }
+            Key::TAB => {
+                if let Some(trader) = self.trading() {
+                    self.close_trade();
+                    self.open_camp(trader);
+                }
+            }
+            Key::ESCAPE | Key::X => {
+                self.audio.play("ui_close");
+                self.close_trade();
+            }
+            Key::C => {
+                if let Some(sheet) = &mut self.sheet_panel {
+                    let show = !sheet.is_visible();
+                    sheet.set_visible(show);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -5707,6 +5998,12 @@ impl Game {
             Key::ESCAPE | Key::X if !echo => {
                 self.audio.play("ui_close");
                 self.close_camp();
+            }
+            Key::TAB if !echo => {
+                if let Some(trader) = self.dealing().filter(|t| self.world.trades_goods(*t)) {
+                    self.close_camp();
+                    self.open_trade(trader);
+                }
             }
             Key::C if !echo => {
                 if let Some(sheet) = &mut self.sheet_panel {
@@ -6081,6 +6378,9 @@ impl Game {
                     name,
                 ));
             }
+        }
+        if self.world.at_camp() {
+            names.extend(self.world.camp_labels());
         }
         let title = if self.world.at_camp() {
             "The looters' camp".to_string()
@@ -6645,5 +6945,99 @@ impl Game {
 
     fn perform(&mut self, target: InteractionTarget, action: Interaction) {
         self.act(Action::Interact(target, action));
+    }
+}
+
+/// One of the camp's people by the word the test scripts use.
+fn qa_trader(who: &str) -> Option<Trader> {
+    Some(match who {
+        "diggers" => Trader::Diggers,
+        "keeper" => Trader::Keeper,
+        "smith" => Trader::Smith,
+        "outfitter" => Trader::Outfitter,
+        "fence" => Trader::Fence,
+        "patron" => Trader::Patron,
+        "witch" => Trader::Witch,
+        "keepers" => Trader::Keepers,
+        _ => return None,
+    })
+}
+
+/// What the looter's figure is drawn from: the sheet of the body (the
+/// bare figure, or the plain one for a mage or sorcerer whose hand holds
+/// their flame), and the sheets of what they wear and hold over it, in
+/// the order they are laid on.
+pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) {
+    use dungeon_core::{EquipSlot, ItemKind as K};
+    let worn = |slot: EquipSlot| world.player().equipment[slot.index()].map(|i| (i, world.item(i)));
+    let main = worn(EquipSlot::MainHand);
+    let mut layers = Vec::new();
+    if let Some((_, it)) = worn(EquipSlot::Body) {
+        match it.kind {
+            K::ChainmailCoat => layers.push("armour_mail".to_string()),
+            K::LeatherCoat => layers.push("armour_leather".to_string()),
+            _ => {}
+        }
+    }
+    if let Some((_, it)) = worn(EquipSlot::Head) {
+        match it.kind {
+            K::ChainmailCoif => layers.push("helm_coif".to_string()),
+            K::LeatherCap => layers.push("helm_cap".to_string()),
+            _ => {}
+        }
+    }
+    let off = worn(EquipSlot::OffHand).filter(|(id, _)| Some(*id) != main.map(|m| m.0));
+    if let Some((_, it)) = off {
+        match it.kind {
+            K::Shield => layers.push("off_shield".to_string()),
+            K::Torch if it.lit => layers.push("off_torch".to_string()),
+            K::OilLamp => layers.push("off_lamp".to_string()),
+            _ => {}
+        }
+    }
+    let held = main.and_then(|(_, it)| {
+        Some(match it.kind {
+            K::Sword => "sword",
+            K::TwoHandedSword => "greatsword",
+            K::Dagger | K::Knife => "dagger",
+            K::Spear => "spear",
+            K::ProbingPole => "pole",
+            K::Axe | K::Handaxe => "axe",
+            K::TwoHandedAxe => "greataxe",
+            K::Mace => "mace",
+            K::TwoHandedMace => "maul",
+            K::Pickaxe => "pick",
+            K::Shovel => "shovel",
+            K::Crowbar => "crowbar",
+            K::Bow => "bow",
+            K::Torch if it.lit => "torch",
+            K::OilLamp => "lamp",
+            _ => return None,
+        })
+    });
+    let flame = matches!(look, "mage" | "sorcerer") && main.is_none();
+    if flame {
+        // The plain figure has the flame in hand, and nothing else in it.
+        layers.retain(|l| !l.starts_with("held_"));
+        return (Some(look.to_string()), layers);
+    }
+    if let Some(held) = held {
+        layers.push(format!("held_{held}"));
+    }
+    (Some(format!("{look}_bare")), layers)
+}
+
+/// A log line as a looter in dread reads it back: `age` lines older than
+/// the newest.
+fn unsettled(line: &str, fear: dungeon_core::dread::Fear, age: usize) -> String {
+    use dungeon_core::dread::Fear;
+    match fear {
+        _ if age == 0 => line.to_string(),
+        Fear::Steady => line.to_string(),
+        Fear::Shaken => format!("[shake rate=4.0 level=3]{line}[/shake]"),
+        Fear::Haunted if age < 3 => format!("[shake rate=7.0 level=6]{line}[/shake]"),
+        Fear::Haunted => {
+            format!("[shake rate=9.0 level=9][color=#9a8c8c]{line}[/color][/shake]")
+        }
     }
 }

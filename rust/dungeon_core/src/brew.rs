@@ -606,7 +606,7 @@ impl World {
             .needs
             .iter()
             .filter(|(kind, n)| self.carried_count(*kind) < *n)
-            .map(|(kind, n)| format!("{n} {}", kind.name()))
+            .map(|(kind, n)| kind.counted(*n))
             .collect();
         if def.trinket && self.trinket().is_none() {
             short.push("a ring, brooch or arm ring in the pack".to_string());
@@ -1890,7 +1890,7 @@ impl World {
                 .needs
                 .iter()
                 .map(|(kind, n)| {
-                    format!("{n} {} (have {})", kind.name(), self.carried_count(*kind))
+                    format!("{} (have {})", kind.counted(*n), self.carried_count(*kind))
                 })
                 .chain(
                     def.trinket

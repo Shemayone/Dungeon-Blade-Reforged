@@ -430,6 +430,11 @@ impl World {
                         events.push(Event::Blocked);
                         return cost::FREE;
                     }
+                    // Furniture is worked from beside it, with Use.
+                    kind if crate::furniture::is_furniture(kind) => {
+                        events.push(Event::Blocked);
+                        return cost::FREE;
+                    }
                     _ => {}
                 }
             }
