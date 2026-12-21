@@ -174,13 +174,19 @@ buyer. Frame 2 shows a trade gesture. The Sealkeeper (`creatures/sealkeeper.png`
 The [Red Princess](../../docs/play/red-princess.png) has three strips in
 `tools/art/creatures_sorceress.py`. The tent uses `veiled_buyer.png` until
 `buyer_unveils`, then `unveiled_buyer.png`. Her hands stay still as the
-candles flicker in frames 0 to 2. In `blood_sorceress.png` a drop of blood
-rises above her palm. Two spectral arms appear in frame 2 and the spell
-vanishes in frame 3.
+candles flicker in frames 0 to 2. In `blood_sorceress.png` she lifts her
+veil behind one shoulder and holds a drop of blood above her other hand.
+Two spectral arms appear in frame 2 and the spell vanishes in frame 3.
 
 The [hired hands and Princess Maelis](../../docs/hirelings.png) have
 their own action poses in frame 2. The hiring-post trader keeps the
 separate `hireling.png` strip.
+
+[Maelis](../../docs/play/maelis.png) wears a torn ivory gown and a turquoise
+stone. `tools/art/creatures_living.py` draws her with both wrists chained in
+`princess.png`. When the chain falls, `princess_free.png` shows her awake
+or `princess_sleeping.png` shows her still asleep if her time ran out.
+Her shadow uses the same pose and sheet.
 
 | Figure | Equipment and action |
 | --- | --- |

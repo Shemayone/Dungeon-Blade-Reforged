@@ -531,6 +531,12 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The sisters in the last tomb, 21 December 2026 (save version 48)
+
+- Standing Ysveth lifts the veil away from her waist. Her bent elbow and the space between her casting arm and hip keep the outline clear when the figure is one tile tall. Her seated poses stay as drawn for the red tent.
+- Maelis wears the same pointed gold setting in a smaller crown, with a turquoise stone and ivory silk to distinguish the sisters. The irons disappear when the chains come off. Her eyes open only if she wakes. The two events can differ when the doom clock runs out, so the renderer reads both saved flags. The game and its shadows share the choice. The rescued ending uses the free figure if there is no ending picture.
+- The sprite test covers all three states. No rules or save fields changed. The art awaits player review.
+
 ### The Red Princess, 21 December 2026 (save version 48)
 
 - The seated buyer and the sorceress in the last tomb share a sidelong glance, a hand raised to her lips, red silk and wrist threads. Only the candle flames move in camp, as the buyer's description says. Her face and sunburst diadem appear when the existing `buyer_unveils` beat changes her name and description. The story run takes a picture on each side of the reveal.

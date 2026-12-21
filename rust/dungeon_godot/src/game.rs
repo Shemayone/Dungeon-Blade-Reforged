@@ -4424,6 +4424,10 @@ impl Game {
             ActorKind::Digger => "digger",
             ActorKind::LoreReader => "lore_reader",
             ActorKind::ManAtArms => "man_at_arms",
+            ActorKind::Princess => self
+                .world
+                .depths()
+                .map_or("princess", |d| crate::art::princess_look(&d.wyrm)),
             kind => kind.name(),
         };
         self.art
@@ -5796,8 +5800,11 @@ impl Game {
         // is not dead.
         let dim = Color::from_rgba(0.3, 0.3, 0.35, 0.8);
         let wyrm_lives = matches!(sheet.wyrm.as_str(), "alive" | "bound" | "held");
-        let mut stills: Vec<(&str, Color)> =
-            vec![("princess", if sheet.rescued { Color::WHITE } else { dim })];
+        let mut stills = vec![if sheet.rescued {
+            ("princess_free", Color::WHITE)
+        } else {
+            ("princess", dim)
+        }];
         if sheet.aided {
             stills.push(("blood sorceress", Color::WHITE));
         }

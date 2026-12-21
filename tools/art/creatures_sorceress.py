@@ -1,4 +1,4 @@
-"""The red tent and the last tomb. Both use the same face, hands and jewels."""
+"""The red tent and the last tomb. Both use the same face and diadem."""
 
 from bestiary import Creature, strip_poses, tint
 
@@ -100,8 +100,7 @@ rRrOkkvvvrRrrrrrrr
 rRrokkkvvrrrrrrrr
 rrokkvkvvkrrrrrr
 """
-# Pinned silk at one shoulder, bare at the other. The dark waist
-# takes the eye down to a second pointed setting at the hip.
+# In the tent one hand stays at the veil and the other on her lap.
 BODICE = """
 ..........WiIIFiw
 .........wiiIFFIiw
@@ -121,14 +120,6 @@ rrrkkkkrROpRrrrROrrr
 ......rRRrrrOorrrr
 ......rrrrooOrrrkr
 ......rrroOrrrrrkr
-"""
-BELT = """
-..............ooOG
-..o........oOGGOoo
-.oGGOoooOOGORGOrr
-.rrroOOGGGOppOGOrr
-rRRrrrrooOGrROrrRRr
-rRpRrrRO..oGOkrRpRrr
 """
 # The close arm turns back towards the face. One raised finger
 # is outlined against dark hair or veil, away from the mouth.
@@ -170,98 +161,157 @@ ro
 """
 
 
-def queen(f, x, y, veiled=False):
-    """The neck meets the shoulders at (32, 19) in the standing pose."""
-    if not veiled:
-        f.stamp(17+x, 1+y, SUN)
-        f.stamp(20+x, 4+y, HAIR)
-    f.stamp(16+x, 17+y, BODICE)
-    f.stamp(28+x, 20+y, "oOGGOGGO\n...GrG\n....O")
-    if veiled:
-        f.stamp(16+x, 2+y, HOOD)
-    else:
-        f.stamp(25+x, 5+y, FACE)
-        f.stamp(23+x, 4+y, CIRCLET)
-        f.stamp(25+x, 14+y, "Gkv\nokk\nJvv\n.vVv\n.vVv\n..vVv\n..kvv\n..vv\n.vv\n.v\n..v")
-    f.stamp(11+x, 24+y, SLEEVE)
-    f.stamp(16+x, 24+y, "....oGGOo\n..oGO..oo\n.OO....G\n.G....o\nO....o")
-    f.stamp(16+x, 18+y, HAND)
+def face(f, x, y):
+    f.stamp(25+x, 5+y, FACE)
+    f.stamp(23+x, 4+y, CIRCLET)
+    f.stamp(25+x, 14+y, "Gkv\nokk\nJvv\n.vVv\n.vVv\n..vVv\n..kvv\n..vv\n.vv\n.v\n..v")
 
-# The hem stays on the ground through both idle beats. A crossing
-# step opens the slit over a single high boot.
-SKIRT = """
-...................rrRRRRrrRRrrrrRRr
-.................rrRppRRrrRRrrrRRpRRr
-................rRppRRrrrRrrrRRppRRRr
-...............rRpPRRrrRRrrrRRpRRRrRRr
-..............rRpPRRrrRRrrrRRpRriIRpRr
-.............rRppRRrrRRrrrRpRrrIFIrRRr
-.............rRpRRrrRprrrRpRrwiIFFIrRr
-............rRppRrrRprrrRpRrwiIF4FIrRr
-............rRpRRrRprrrRpRrwiI4FFIirRRr
-...........rRppRrRprrrRpRrwiIF4FFIirRRr
-...........rRpRRrRprrRpRrkwIIF4FFIirRrr
-..........rRppRrRRrrRpRrkkwiI4FFIirRRkr
-..........rRpRrrRRrRpRrkkkwiIFFIIirRRkr
-.........rRppRrRRrRpRrkkkvVoGIFIIirRrkr
-.........rRpRrrRrRpRrkkkrvVvOGGooiRRrkr
-........rRppRrrrRpRrkkkrrvVVvvoGGorRrkrr
-.......rRppRrrrRpRrkkkrRrvVvkkvvvorRrkrRr
-......rRpRRrrrRpRrkkkrRrkvvVvkkvvrRrrkrRr
-.....rRpRRrrrRpRrkkkrRrrkkvVvkkvvrRrkkrrRr
-...rrRpRRrrrRpRrkkkrRRrkkkvVvkkvvrRrkkkrRRr
-..rRppRRrrrRRRrkkkrRRrrkkkvVvkkvvrRrkkkrrRRr
-.rRpPRRRrrRppRrkkrrRrrkkkrvVvkkvvrRrkkkkrRprr
-rRppRRRrrRppRrrkrrRrrrkkrrvvVvkkvrRRrkkkrrRpRrr
-RpRRRrrrRppRrrkrrRrrkkkrRrkvVvkkvrrRrkkkrrRRpRRr
-RRrrrRRppRRrrkrrRrrkkkrRRrkvVvkkvrrRRrkkrrrRpRRRr
-rrRRppRRRrrkrrRRrrkkrRRrrkkvvvkkvvrrRRrrrroooGGOo
-rRRRRrrrooOOOGGooooOGGorrrkvvvkkvvvrrrooOGGGOorr
-roooOGGOoorrrrrooooorrRrrrkvvkkkvVvvvvooorrrr
-.rrrrooorrrrrrrrRRrrrrrrrkvvk.kkvvVVvvv
-....rrrrrrr....rrrrr.....kkk...kkkkkkkk
+
+def seated(f, veiled):
+    if not veiled:
+        f.stamp(17, 2, SUN)
+        f.stamp(20, 5, HAIR)
+    f.stamp(16, 18, BODICE)
+    f.stamp(28, 21, "oOGGOGGO\n...GrG\n....O")
+    if veiled:
+        f.stamp(16, 3, HOOD)
+    else:
+        face(f, 0, 1)
+    f.stamp(11, 25, SLEEVE)
+    f.stamp(16, 25, "....oGGOo\n..oGO..oo\n.OO....G\n.G....o\nO....o")
+    f.stamp(16, 19, HAND)
+
+
+# The casting pose leaves both sides of the waist open. Her elbow turns
+# out to lift her hair, the mantle falling behind that arm in a long arc.
+LIFT = """
+..............IF
+............iFI
+..........iIFIIiF
+..........IFiIIi
+.........iI4FIiw
+.........oGIIi
+........wropG
+.......wiIFp
+......wiIFi
+.....wiIFi
+....wiI4Ii
+...wiI4Fi......wiIIi
+...iI4Fi......iIFIIi
+..wiFFI.....wOooIIiw
+..i4FFi....iIGGGoIw
+.wI4FIi..wiIFIIoGOiw
+.wIFFIIiiIF4FFIioow
+.wiI4FFF4FFFIiiw
+..wiiIFFFIIiiw
+....wiiiiiww
 """
-MANTLE = """
-...................rrRrr
-.................rrRRpRRr
-................rRRppRRr
-...............rRppRRrrr
-..............rRpRRrrRrr
-..............rRpRrrRRrr
-.............rRppRrrRrr
-.............rRpRRrRRrr
-............rRpPRrrRrr
-............rRpRRrrRrr
-...........rRppRrrRRrr
-...........rRpRRrrRrrr
-..........rRppRrrRRrkr
-.........rRppRrrRRrkkr
-........rRppRrrRRrkkrr
-.......rRppRrrRRrkkrRr
-.....rrRppRrrRRrkkrRRr
-....rRRppRrrRRrkkrrRrr
-...rRppRRrrRRrkkkrRrkr
-..rRpRRrrrRRrkkkrRrrkr
-.rRpRRrrrRRrkkkrRRrkkr
-.rpRRrrrRRrkkkrRRrkkr
-rRpRrrrRRrkkkrRRrkkrr
-rRRrrrRRrkkkrRRrkkrr
-rRrrrRRrkkkrRRrkkrRr
-rrkrRRrkkkrRRrkkrrRr
-rkrRRrkkkrRRrkkrrRr
-.krRrrkkrrRrkkrrRr
-.rrRrrkrrRrkkrrRr
-.rRrrkrrRrkkrrRr
-.rrrkrrRrkkrrRr
-..rrrRrrkkrrRr
-..rrRRrkkrrRr
-..rRRrkkrrRr
-...RrrkrrRr
-...rrkrrRr
-...r.rrRr
-....rrRr
-....rRr
-....rr
+VEIL = """
+....................rrRr
+..................rRRpRrr
+...............rrRppRRr
+.............rRRppRRrr
+...........rRppRRRrr
+..........rRpPRRrr
+.........rRppRrrr
+........rRppRrr
+.......rRppRrr
+.......rRpRrr
+......rRpRRr
+......rRpRrr
+.....rRpRRr
+.....rRpRRr
+.....rRpRRr
+....rRpRRrr
+....rRpRrrr
+....rRpRrrRr
+....rRpRrrRrr
+...rRpRRrrrRrr
+...rRpRrrkrRRr
+...rRpRrrkrRRrr
+..rRpRRrkkrrRrr
+..rRpRrrkkrrRRrr
+..rRppRrrkkrRRrrr
+..rRRpRRrkkrrRRrrr
+..rRrpRRrrkkrRRRRrr
+..rRrrpRRrrkkrrRRRRrr
+..rRrrRpRRrrkkkrrRRRRrr
+..rRrkrRpRRrrkkkkrrRRRRrr
+...rRrkrRpRRRrrkkkkrrrRRRRrr
+...rRRrkrRRppRRrrkkkkkrrRRRrr
+....rRRrkkrrRRppRRrrkkkkkrrRRrr
+.....rRRrrkkrrrRRppRRrrrrrrrrrr
+......rrRRrrkkkkrrrRRppRRRRRrrr
+........rrRRRrrrrrkkrrrRRRRrrrrr
+...........rrrRRRRrrrrrrrrrr
+...............rrrrrrrrrr
+"""
+# Two overlapping folds, bare collarbones and a gold chain at the throat.
+SILK = """
+..........wiIIFiw
+.........wiIIF4Iiw
+.......wiIIF4FFFIIiw
+....wiII4FFIiiiIIFFIw
+...iI4FFIIIIIGoGoIIIFi
+..iI4FFIIiIIFOrGFiiIFFi
+..iIFFiIIFF4FFGIIIF4FFIi
+..iIFiiRRpppRRIFFIRRppRRr
+..wiIirRpPPpppRIIRpPpppRr
+...wiirRpRRRRppRRppRRRRrr
+.....krRRrrrrRRpRRrrrrrro
+......krrOooorRRrrrooOOo
+.......krRRrrooOOGGorrr
+........krpRrrrOrrrRrr
+.........rRprrrGkrRrr
+.........rRpRkrOkrRrr
+........rRppRrrOrrrRRr
+.......rRppRrroGorrrRrr
+"""
+# The high hip is on the left. The forward knee crosses the line of
+# the belt, with the opposite folds swept back behind the ankle.
+SKIRT = """
+.........................rRRrrrrrrr
+.........................rRRrrrrrrr
+........................rRpRrrrrrRRr
+.......................rRpRRrrrRRRRrr
+.....................rRppRRrRRRpppRRRr
+...................rRppRRRRppRRrrrRiRRr
+..................rRpPRRppRRrrrRRriFIrRr
+.................rRpPRpRRrrrRRRRriI4FIiRr
+................rRppRRrrrRRRprriIF4FFIirRr
+................rRpRrrrRRpRrrwiIF4FFFIirRr
+................rRpRrrRpRRrrwiIF4FFFIIirRr
+................rRpRrRpRrrkwiIF44FFIIirRRr
+................rRpRrRpRrkwIIF4FFFIIirrRRr
+................rRprRpRrrkwIF4FFFIIirrRrRr
+...............rRpRrRpRrkwiIF4FFIIiirrRkrRr
+...............rRpRRpRrrkwIIF4FFIiwkrRrkrRr
+..............rRpRRpRrrkkwiIFFIIiwkkrRrkrrRr
+..............rRpRRpRrkkkoGooIIiwkkrrRrkkrrRr
+.............rRpRRRpRrkkkvvoOGGOowkrRrrkkkrRr
+............rRpRrrRpRrkkkrvVvvvoGokrRrrkkkrRr
+..........rrRpRRrRppRrkkrrkvVVvkvokrRrrkkkrRrr
+.........rRppRRrRppRrrkrRrkvVavvkvvrRrkkkkrrRRr
+.......rRppRRrrRpRRrrkrRrrkkvVVvkvvkrRrkkkkkrRRr
+.....rRpPRRrrRRpRRrrkrRRrrkkkvVvkvvkrRrrkkkkrrRRr
+...rrRppRRrRppRRRrrkrRRrrrkkkvVvkvvkrRrrkkkkkrRpRrr
+..rRppRRRpPRRRrrrkkrrRRrrrkkkvVvkvkrRrrkkkkrrRpRRrr
+.rRpRRRppRRRrrrrkrrRRrrrkkkkvvVvkvvrRRrrkrrRRppRRRRrr
+rRRppRRRrrooooOGGooooorrrkkkvvVvkkvvrrRRRrrrooooOGGGOo
+rrooooOGGOorrRRrrrrooOOrkkkvvvvkkkvvvrooooOGGGGooorr
+.rrrrrrrrrrrkkkkkkrrrrrrkkkvvkkkvVVvvoOorrrrrr
+....rrrrr............rrr..kvvk.kkvvvVVvvv
+..........................kok....kkkkkkkkk
+"""
+CHAIN = """
+.............oOGGo
+...oo.......oGRpRGo
+..oOGGOoooOGOGPpRGo
+..O..ooGGGo..oGROo
+...o......o...oGo
+....o....O.....G
+.....OoOo......o
+...............p
 """
 # A ruby suspended inside a broken, turning ring.
 DROP = """
@@ -301,7 +351,7 @@ def spell(f, pose):
         f.stroke("p", (53, 24), (55, 28), (59, 29), (62, 28))
         f.stroke("R", (52, 23), (53, 30), (56, 35), (62, 37))
     else:
-        f.stroke("wiIFIIiw", (36, 22+pose), (42, 32+pose), (49, 27+pose))
+        f.stroke("wiIFIiw", (37, 20+pose), (46, 28+pose), (50, 27+pose))
         f.stamp(45, 22+pose, """
             .....I.......F
             .....F......I
@@ -370,27 +420,21 @@ def apparition(f):
 
 def sorceress(pose):
     f = Creature()
-    x, y = ((0, 0), (0, 1), (3, 0), (0, 0))[pose]
+    x, y = ((0, 0), (0, 1), (1, 0), (0, 0))[pose]
     if pose == 2:
         apparition(f)
-    f.stamp(2+y, 12+y, MANTLE)
+    f.stamp(2+y, 11+y, VEIL)
     if pose != 3:
         spell(f, pose)
-    f.stamp(6, 31, SKIRT)
-    queen(f, x, y)
-    f.stamp(22, 31, BELT)
-    f.stamp(20, 33, """
-        o...........OGGGo
-        O..........oGpPpGo
-        .O..........GRprG
-        ..o........ooGGO
-        ...o......O...G
-        ....O...oO....O
-        .....oOo......p
-    """)
-    if pose == 3:
-        return f.down()
-    return f
+    f.stamp(1, 29, SKIRT)
+    f.stamp(17+x, 1+y, SUN)
+    f.stamp(20+x, 4+y, HAIR)
+    f.stamp(16+x, 17+y, SILK)
+    face(f, x, y)
+    f.stamp(6+x, 12+y, LIFT)
+    f.stamp(21, 32, CHAIN)
+    return f.down() if pose == 3 else f
+
 
 # Both visits to the red tent show the same chair, crossed knees
 # and still, white hands. Only the candle wicks change from beat to beat.
@@ -461,7 +505,7 @@ def buyer(pose, veiled):
         rrkrrrkkk
     """)
     f.stroke("rRpRr", (38, 22), (45, 28), (45, 33))
-    queen(f, 0, 1, veiled)
+    seated(f, veiled)
     f.stamp(15, 32, LAP)
     f.stamp(37, 29, """
         ......oRppR

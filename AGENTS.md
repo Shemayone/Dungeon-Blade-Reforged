@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 22 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 23 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -373,6 +373,8 @@ Writing a scenario:
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
 
 **The Red Princess.** `tools/art/creatures_sorceress.py` draws the two seated buyers and the blood sorceress. Rebuild with `python3 tools/art/build.py --creatures`. The `story` run captures the tent before and after `buyer_unveils`. `python3 tools/art/test_bestiary.py` checks every creature strip and the player sheets tinted for risen looters.
+
+**Maelis.** `tools/art/creatures_living.py` draws her chained, asleep without chains and awake. The front-end test `the_princess_can_lose_her_chains_without_waking` checks the three choices in `art::princess_look`. The `depths` and `steal` runs capture captivity and release.
 
 **Rite sprites.** `ONLY=magic python3 tools/art/build.py --extra` uses `tools/art/magic.py` to rebuild Gravefire, Black Sun and Bloodthorn under `godot/art/magic/`. The sheet test in `art.rs` checks the paths in `magic.rs`. The [art manifest](godot/art/ART.md#rite-animations-in-magic) lists the frame ranges and pivots.
 

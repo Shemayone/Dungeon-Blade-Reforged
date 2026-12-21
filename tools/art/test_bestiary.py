@@ -23,7 +23,7 @@ class BestiaryTest(unittest.TestCase):
         self.assertTrue(names)
         slugs = {re.sub(r"[- ]", "_", name) for name in names}
         slugs.update(("whisperer", "grave_mold", "blood_sorceress", "princess",
-                      "veiled_buyer", "unveiled_buyer",
+                      "princess_free", "princess_sleeping", "veiled_buyer", "unveiled_buyer",
                       "torchbearer", "porter", "digger", "lore_reader", "man_at_arms"))
 
         # Art::risen_looter tints the fallen looter's own walk and attack
