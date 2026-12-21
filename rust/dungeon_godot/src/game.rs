@@ -723,7 +723,17 @@ impl INode2D for Game {
                     // What shuts a mound is already in the picture of it.
                     // A keepers' stone is set in the mouth, over its picture.
                     let over = drawn && st.kind != StructureKind::KeepersSeal;
-                    if !over && !self.art.structure(&mut canvas, st, laden, hovered, at) {
+                    if !over
+                        && !crate::crypt::furnishing(
+                            &self.art,
+                            &self.world,
+                            &mut canvas,
+                            st,
+                            hovered,
+                            at,
+                        )
+                        && !self.art.structure(&mut canvas, st, laden, hovered, at)
+                    {
                         paint::structure(&mut canvas, st, at);
                     }
                     if st.kind == StructureKind::ShaftFoot && self.world.rope_at(*s) {
@@ -2329,6 +2339,68 @@ impl Game {
         true
     }
 
+    /// Compare a mound and the landing directly below it without a long walk.
+    #[func]
+    fn stand_at_crypt(&mut self, wanted: GString, inside: bool) -> GString {
+        let wanted = wanted.to_string();
+        let found = self
+            .world
+            .mounds()
+            .iter()
+            .enumerate()
+            .find_map(|(i, &(mouth, _))| {
+                let info = self.world.mound_info(i)?;
+                let foot = GridPos::new(1, mouth.x, mouth.y);
+                let name = crate::crypt::size_name(&self.world, foot)?;
+                if name != wanted
+                    || self.world.zone_at(foot) != self.world.zone_at(mouth)
+                    || self.world.levels[1].tile(foot.x, foot.y) != dungeon_core::Tile::StairsUp
+                    || !self.world.is_passable(mouth.offset(0, 1))
+                    || self.world.actor_at(foot).is_some()
+                {
+                    return None;
+                }
+                let style = crate::crypt::Style::from_mound(info);
+                let atlas = self.art.sheet(style.sheet())?;
+                if atlas.get_width() != 288 || atlas.get_height() != 768 {
+                    return None;
+                }
+                self.art.sheet(style.hill())?;
+                Some((if inside { foot } else { mouth.offset(0, 1) }, name))
+            });
+        let Some((at, name)) = found else {
+            return GString::new();
+        };
+        self.show_chamber(at);
+        GString::from(name)
+    }
+
+    /// The comparison sheet uses one octagon per style. Find a matching
+    /// chamber in the generated field, even when it is off the entry stair.
+    #[func]
+    fn stand_in_crypt_octagon(&mut self, size: GString) -> bool {
+        use dungeon_core::picture::ChamberArt;
+        let size = size.to_string();
+        let spot = self.world.pictures().iter().find_map(|p| {
+            if p.level != 1
+                || !matches!(
+                    p.art,
+                    ChamberArt::Octagon | ChamberArt::OctagonOpen | ChamberArt::OctagonPassage
+                )
+            {
+                return None;
+            }
+            let at = GridPos::new(1, p.x + 4, p.y + 5);
+            (crate::crypt::size_name(&self.world, at) == Some(size.as_str())
+                && self.world.actor_at(at).is_none()
+                && self.world.is_passable(at))
+            .then_some(at)
+        });
+        let Some(at) = spot else { return false };
+        self.show_chamber(at);
+        true
+    }
+
     /// Sets the looter down inside the first chamber drawn from the
     /// named picture ("octagon", "octagon_passage", "hall"): for the
     /// test scripts. False when the field has none.
@@ -2337,6 +2409,11 @@ impl Game {
         let Some(at) = self.world.picture_spot(&picture.to_string()) else {
             return false;
         };
+        self.show_chamber(at);
+        true
+    }
+
+    fn show_chamber(&mut self, at: GridPos) {
         self.world.player_mut().pos = at;
         self.world.refresh_sight();
         let target = self.player_pixel_center();
@@ -2345,7 +2422,6 @@ impl Game {
             camera.reset_smoothing();
         }
         self.refresh_ui();
-        true
     }
 
     /// Stands the looter just inside the way into a hand-made tomb of
@@ -3911,19 +3987,7 @@ impl Game {
                 MoundState::Plundered => 3,
                 MoundState::Collapsed => 4,
             });
-        // A door under plaster is wall until it is found.
-        let walled = cell.structures.iter().any(|s| {
-            let st = self.world.structure(*s);
-            matches!(
-                st.kind,
-                StructureKind::SecretDoor | StructureKind::VaultSeal
-            ) && st.hidden
-        });
-        let tile = if walled {
-            dungeon_core::Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))
-        } else {
-            cell.tile
-        };
+        let tile = crate::crypt::visible_tile(&self.world, cell);
         GroundLook {
             tile,
             door_closed,
@@ -3953,11 +4017,10 @@ impl Game {
             return;
         };
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
+        let chunk = Rect2i::new(Vector2i::new(x0, y0), Vector2i::new(x1 - x0, y1 - y0));
+        let crypt = (level == 1).then(|| crate::crypt::Crypts::in_chunk(&self.world, chunk));
         let hills = if level == 0 {
-            crate::art::Barrow::in_chunk(
-                &self.world,
-                Rect2i::new(Vector2i::new(x0, y0), Vector2i::new(x1 - x0, y1 - y0)),
-            )
+            crate::art::Barrow::in_chunk(&self.world, chunk)
         } else {
             Vec::new()
         };
@@ -3997,7 +4060,24 @@ impl Game {
                 // over the tile wherever the tile is still what the
                 // picture shows, stone for stone and floor for floor.
                 let mut overlay = None;
-                if let Some(part) = self.world.picture_at(pos) {
+                let picture = self.world.picture_at(pos);
+                // Keep the original painted halls. The new first-level
+                // octagons follow the same cut, including sloping walls.
+                let hall = picture.is_some_and(|p| {
+                    matches!(
+                        p.art,
+                        dungeon_core::picture::ChamberArt::Hall
+                            | dungeon_core::picture::ChamberArt::HallOpen
+                    )
+                });
+                if !hall
+                    && crypt
+                        .as_ref()
+                        .is_some_and(|layer| layer.draw(&self.art, canvas, pos, look.tile, at))
+                {
+                    continue;
+                }
+                if let Some(part) = picture {
                     use dungeon_core::Tile;
                     let agrees = match look.tile {
                         Tile::Wall(_) => part.shows == '#',
@@ -4131,8 +4211,10 @@ impl Game {
             return 0;
         };
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
-        for y in y0..y1 {
-            for x in x0..x1 {
+        // Crypt bevels depend on the remembered neighbour across a chunk edge.
+        let margin = i32::from(level == 1);
+        for y in (y0 - margin).max(0)..(y1 + margin).min(map.height) {
+            for x in (x0 - margin).max(0)..(x1 + margin).min(map.width) {
                 let pos = GridPos::new(level, x, y);
                 match map.cell(x, y).filter(|_| self.world.is_remembered(pos)) {
                     Some(cell) => self.ground_look(pos, cell).hash(&mut hasher),
@@ -4977,7 +5059,16 @@ impl Game {
                         }
                         format!("{name}, the deep")
                     }
-                    None => format!("Underground, depth {}", p.level),
+                    None => crate::crypt::size_name(&self.world, p).map_or_else(
+                        || format!("Underground, depth {}", p.level),
+                        |size| {
+                            let mut name = size.to_string();
+                            if let Some(first) = name.get_mut(0..1) {
+                                first.make_ascii_uppercase();
+                            }
+                            format!("{name}, depth {}", p.level)
+                        },
+                    ),
                 },
             }
         };

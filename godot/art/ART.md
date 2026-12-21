@@ -265,12 +265,35 @@ blood_stain, scorch_mark, collapsed_floor, hole.
 `tiles/special_overlay.png`, transparent decals for any floor: blood,
 scorch, cracks.
 
+### Gates and depth-one crypts
+
+`ONLY=crypts python3 tools/art/build.py --extra` draws three 288×768 sheets.
+Run `python3 tools/art/crypts.py` after rebuilding to refresh the
+[comparison](../../docs/play/crypts.png) and the enlarged sheets below.
+
+| Sheet | Mound size | Material |
+| --- | --- | --- |
+| [`crypt_cairn.png`](../../docs/play/kit_cairn.png) | Cairn | The Root Cairn uses dry stone, clay, beakers and exposed roots |
+| [`crypt_barrow.png`](../../docs/play/kit_barrow.png) | Barrow | The Shield Hall uses slate and iron with red standards |
+| [`crypt_great_barrow.png`](../../docs/play/kit_great_barrow.png) | Great barrow | The Sun Vault uses green stone and bronze sunbursts |
+
+The `chambers` scenario on seed 2 shows the [Root Cairn](../../docs/play/crypt_cairn.webp),
+[Shield Hall](../../docs/play/crypt_barrow.webp) and [Sun Vault](../../docs/play/crypt_great_barrow.webp)
+in play. The site determines the palette. The placement of pots, graves and stairs follows the room stamp.
+
+All cells are 32×32. Rows and columns start at zero.
+
+- Rows 0–8 form the octagon. Stairs, thresholds and breaks follow the actual map.
+- Rows 9–14 hold the loose tiles in reading order. Indices 0–15 are stone and earth floors, 16–31 walls, 32–35 a pillar, stairs up, stairs down and a threshold, 36–39 shadows, 40–51 sherds, roots and rubble. The last two cells are the open niche.
+- Rows 15–17 have a five-column gate with the mouth at (2,17). The remaining columns hold normal and highlighted pairs for an urn, closed and open graves, closed and open doors and a full niche.
+- Rows 18–23 hold six 3×3 burial emblems in order from commoner to royal.
+
 ## Surface and camp
 
 `tools/art/moor.py` draws the field from fixed seeds. Run
 `ONLY=moor python3 tools/art/build.py --extra` to rebuild these sheets.
 The renderer samples them by world position so the turf and stone rings
-continue across chunk boundaries. A mound's footprint selects its size.
+continue across chunk boundaries. A mound's size selects its painting, with footprint width as a fallback.
 Its entrance coordinates select one of the two paintings and a tint.
 
 | Sheet in `surface/` | Frames |
@@ -279,7 +302,7 @@ Its entrance coordinates select one of the two paintings and a tint.
 | `cairn.png` | Two 192×192 hills crowned by loose stone |
 | `barrow.png` | Two 320×288 banks with standing stones |
 | `great_barrow.png` | Two 512×448 banks with stone circles |
-| `portal.png`, `approach.png` | Each covers 3×2 tiles at 32 pixels per tile, aligned to the mouth |
+| `portal.png`, `approach.png` | Fallback portal and path, each 3×2 tiles aligned to the mouth |
 | `thresholds.png` | Six 32×32 frames in order of open, sealed, buried, plundered, collapsed and dug |
 | `landmarks.png` | Six 32×32 frames for three dead thorns, a thicket, a standing stone and a carved stone |
 

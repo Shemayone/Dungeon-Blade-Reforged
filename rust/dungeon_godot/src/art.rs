@@ -15,6 +15,7 @@ use dungeon_core::{
 use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
 
+use crate::crypt::Style;
 use crate::paint::TILE;
 
 /// File stem and width of one frame in pixels.
@@ -83,13 +84,13 @@ fn slug(name: &str) -> String {
 pub(crate) struct Barrow {
     pub(crate) rect: Rect2i,
     mouth: Vector2i,
-    sheet: &'static str,
+    style: Style,
 }
 
 impl Barrow {
     /// Use the same half of the sheet and the same light on the travel map.
     pub(crate) fn painting(&self, art: &Art) -> Option<(Gd<Texture2D>, Rect2, Color)> {
-        let texture = art.sheet(self.sheet)?;
+        let texture = art.sheet(self.style.hill())?;
         let size = texture.get_size() * Vector2::new(0.5, 1.);
         let variant = Art::look_at(self.mouth.to_vector2() * TILE, 2);
         let source = Rect2::new(Vector2::new(size.x * variant as f32, 0.), size);
@@ -128,12 +129,15 @@ impl Barrow {
                 if !rect.grow(2).intersects(chunk) {
                     return None;
                 }
-                let sheet = match w {
-                    ..=7 => "surface/cairn",
-                    8..=13 => "surface/barrow",
-                    _ => "surface/great_barrow",
-                };
-                Some(Self { rect, mouth, sheet })
+                let style = world.mound_info(i).map_or_else(
+                    || match w {
+                        ..=7 => Style::Cairn,
+                        8..=13 => Style::Barrow,
+                        _ => Style::Great,
+                    },
+                    Style::from_mound,
+                );
+                Some(Self { rect, mouth, style })
             })
             .collect()
     }
@@ -171,7 +175,12 @@ impl Art {
                 c.draw_texture_rect_region_ex(&texture, dest, Rect2::new(corner, step))
                     .modulate(tint)
                     .done();
-                if delta.x.abs() <= 1 && (-1..=0).contains(&delta.y) {
+                if delta.x.abs() <= 2
+                    && (-2..=0).contains(&delta.y)
+                    && !crate::crypt::gate(self, c, hill.style, delta, at)
+                    && delta.x.abs() <= 1
+                    && delta.y >= -1
+                {
                     let Some(gate) = self.sheet("surface/portal") else {
                         return false;
                     };
@@ -1091,6 +1100,7 @@ mod every_kind_has_a_picture {
         let mut named = 0;
         for source in [
             include_str!("art.rs"),
+            include_str!("crypt.rs"),
             include_str!("game.rs"),
             include_str!("../../dungeon_core/src/puzzle.rs"),
         ] {
