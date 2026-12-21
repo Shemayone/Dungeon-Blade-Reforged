@@ -24,6 +24,7 @@ pub enum Page {
     Sell(usize),
     Rumours,
     Hire,
+    Share,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -33,6 +34,8 @@ pub enum Offer {
     Exchange(usize),
     Haggle,
     Join(u32),
+    HaggleShare,
+    JoinForShare(u32),
 }
 
 impl Offer {
@@ -42,6 +45,7 @@ impl Offer {
             Self::Sell(_, _, start) => Page::Sell(start),
             Self::Exchange(_) => Page::Rumours,
             Self::Haggle | Self::Join(_) => Page::Hire,
+            Self::HaggleShare | Self::JoinForShare(_) => Page::Share,
         }
     }
 }
@@ -70,11 +74,18 @@ pub struct Terms {
     purse: u32,
     bargain: (Difficulty, Difficulty),
     discount: u32,
+    share: (u32, u32),
+    share_reduction: u32,
     talk_turns: u32,
 }
 
 impl Terms {
-    pub(crate) fn valid(&self) -> bool {
+    pub(crate) fn valid(&self, hired: &crate::hire::HireData) -> bool {
+        let highest = hired
+            .hands
+            .iter()
+            .map(|h| h.share)
+            .fold(self.share.0, u32::max);
         self.stock.iter().enumerate().all(|(i, k)| {
             !self.stock[..i].contains(k)
                 && matches!(
@@ -87,6 +98,9 @@ impl Terms {
             && self.buy.1 <= self.buy.0
             && self.purse > 0
             && (1..100).contains(&self.discount)
+            && (1..self.share.1).contains(&self.share_reduction)
+            && self.share.1 <= self.share.0
+            && highest.saturating_mul(hired.most) < 100
             && self.talk_turns > 0
     }
 }
@@ -123,6 +137,16 @@ struct Words {
     quiet: String,
     terms: String,
     sign: String,
+    propose_share: String,
+    share_terms: String,
+    sign_share: String,
+    bargain_share: String,
+    wages: String,
+    share_joined: String,
+    share_home: String,
+    share_paid: String,
+    share_total: String,
+    promised: String,
     bargain: String,
     agreed: String,
     refused: String,
@@ -151,6 +175,22 @@ fn reply(words: &str, next: Next) -> Reply {
 
 fn priced(line: &str, price: u32) -> String {
     line.replace("{price}", &silver(price))
+}
+
+fn percent(line: &str, rate: u32) -> String {
+    line.replace("{percent}", &rate.to_string())
+}
+
+pub(crate) fn share_notice(name: &str, rate: u32, paid: Option<u32>) -> String {
+    let line = match paid {
+        Some(amount) => priced(&words().share_paid, amount),
+        None => words().share_home.clone(),
+    };
+    percent(&line, rate).replace("{name}", name)
+}
+
+pub fn share_total(amount: u32) -> String {
+    priced(&words().share_total, amount)
 }
 
 struct Contact {
@@ -367,7 +407,7 @@ impl World {
                     w.swap.clone()
                 }
             }
-            Page::Hire => self.terms_for(who, &c, a, &mut d.replies),
+            Page::Hire | Page::Share => self.terms_for(who, &c, a, page, &mut d.replies),
         };
         if !response.is_empty() {
             d.line = response.to_owned();
@@ -384,6 +424,7 @@ impl World {
         who: Partner,
         c: &Contact,
         account: &Account,
+        page: Page,
         replies: &mut Vec<Reply>,
     ) -> String {
         let w = words();
@@ -409,25 +450,47 @@ impl World {
             return reason;
         }
         let t = terms();
-        let base = trade.def().pay * 10;
-        let reduced = (base * (100 - t.discount)).div_ceil(100);
-        let price = if account.bargained == Some(true) {
-            reduced
+        let won = account.bargained == Some(true);
+        let (terms, sign, mut counter, alternative) = if page == Page::Share {
+            let base = if c.friendly { t.share.1 } else { t.share.0 };
+            let reduced = base - t.share_reduction;
+            let rate = if won { reduced } else { base };
+            if !self.can_promise_share(rate) {
+                replies.push(who.link(&w.wages, Page::Hire));
+                return w.promised.clone();
+            }
+            (
+                percent(&w.share_terms, rate),
+                who.offer(&percent(&w.sign_share, rate), Offer::JoinForShare(rate)),
+                who.offer(&percent(&w.bargain_share, reduced), Offer::HaggleShare),
+                who.link(&w.wages, Page::Hire),
+            )
         } else {
-            base
+            let base = trade.def().pay * 10;
+            let reduced = (base * (100 - t.discount)).div_ceil(100);
+            let price = if won { reduced } else { base };
+            (
+                priced(&w.terms, price).replace(
+                    "{extra}",
+                    &silver(price * crate::data::data().camp.hired.overnight),
+                ),
+                who.payment(
+                    &priced(&w.sign, price),
+                    Offer::Join(price),
+                    self.purse() >= price,
+                ),
+                who.offer(&priced(&w.bargain, reduced), Offer::Haggle),
+                who.link(&w.propose_share, Page::Share),
+            )
         };
-        replies.push(who.payment(
-            &priced(&w.sign, price),
-            Offer::Join(price),
-            self.purse() >= price,
-        ));
+        replies.push(sign);
+        // One negotiation per partner, even when switching between forms of pay.
         if account.bargained.is_none() {
-            let mut r = who.offer(&priced(&w.bargain, reduced), Offer::Haggle);
             let skill = Skill::Bargain;
             let difficulty = if c.friendly { t.bargain.1 } else { t.bargain.0 };
             let character = &self.player().character;
             let mods = self.dialogue_modifiers();
-            r.check = Some(Preview {
+            counter.check = Some(Preview {
                 label: skill.name(),
                 skill,
                 difficulty,
@@ -438,14 +501,10 @@ impl World {
                     .map(|m| m.value)
                     .sum(),
             });
-            replies.push(r);
+            replies.push(counter);
         }
-        priced(&w.terms, price)
-            .replace("{trade}", trade.name())
-            .replace(
-                "{extra}",
-                &silver(price * crate::data::data().camp.hired.overnight),
-            )
+        replies.push(alternative);
+        terms.replace("{trade}", trade.name())
     }
 
     /// Rebuild the offer, including its quoted price, before committing.
@@ -511,7 +570,7 @@ impl World {
                     w.quiet.clone()
                 }
             }
-            Offer::Haggle => {
+            Offer::Haggle | Offer::HaggleShare => {
                 let preview = page
                     .replies
                     .iter_mut()
@@ -534,7 +593,7 @@ impl World {
                     self.burglar_page(who, next, "").unwrap().line
                 )
             }
-            Offer::Join(wage) => {
+            Offer::Join(amount) | Offer::JoinForShare(amount) => {
                 let id = match who {
                     Partner::Walker(..) => {
                         let Some(id) = self.spawn_actor(c.trade.kind(), c.at) else {
@@ -561,16 +620,23 @@ impl World {
                     }
                 };
                 self.account(who).joined = true;
-                self.sign_burglar(id, c.name.clone(), c.trade, wage, events);
-                w.joined
-                    .replace("{name}", &c.name)
+                let by_share = matches!(offer, Offer::JoinForShare(_));
+                let wage = if by_share { 0 } else { amount };
+                let h = self.sign_burglar(id, c.name.clone(), c.trade, wage, events);
+                let line = if by_share {
+                    self.loot_shares.insert(h, amount);
+                    percent(&w.share_joined, amount)
+                } else {
+                    w.joined.clone()
+                };
+                line.replace("{name}", &c.name)
                     .replace("{trade}", c.trade.name())
             }
         };
         if !matches!(offer, Offer::Exchange(_)) {
             events.push(Event::Message(response.clone()));
         }
-        if !matches!(offer, Offer::Join(_)) {
+        if !matches!(offer, Offer::Join(_) | Offer::JoinForShare(_)) {
             events.push(Event::Dialogue(Topic::Dealings(who, next, response)));
         }
         match who {
@@ -761,6 +827,90 @@ mod tests {
             assert_eq!(w.hire.hands[h].lot, Lot::Gone);
             assert!(w.dealings.street.is_empty());
             blocked(&mut w, p, join);
+        }
+    }
+
+    #[test]
+    fn a_share_can_be_signed_with_empty_pockets_and_bargained_only_once() {
+        let (mut base, p) = street();
+        base.pay(base.purse(), &mut Vec::new());
+        let Offer::JoinForShare(asked) = actions(&base, p, Page::Share)[0] else {
+            panic!()
+        };
+        assert!(base
+            .burglar_page(p, Page::Hire, "")
+            .unwrap()
+            .replies
+            .iter()
+            .any(|r| matches!(r.next, Next::Page(Topic::Dealings(_, Page::Share, _)))));
+        blocked(&mut base, p, Offer::JoinForShare(0));
+        blocked(&mut base, p, Offer::Join(0));
+        let mut outcomes = [false; 2];
+        for seed in 0..100 {
+            let mut w = base.clone();
+            w.play_rng = crate::rng::Rng::new(seed);
+            let mut twin = w.clone();
+            let action = Action::BargainWith(p, Offer::HaggleShare);
+            let e = w.perform(action);
+            assert_eq!(e, twin.perform(action));
+            let result = e
+                .iter()
+                .find_map(|e| match e {
+                    Event::Check(c) if c.skill == Skill::Bargain => Some(c.success),
+                    _ => None,
+                })
+                .unwrap();
+            let rate = if result { asked - 5 } else { asked };
+            outcomes[result as usize] = true;
+            let join = Offer::JoinForShare(rate);
+            assert_eq!(actions(&w, p, Page::Share), [join]);
+            blocked(&mut w, p, Offer::HaggleShare);
+            blocked(&mut w, p, Offer::Haggle);
+            if result {
+                blocked(&mut w, p, Offer::JoinForShare(asked));
+            }
+            let signed = w.perform(Action::BargainWith(p, join));
+            assert!(!signed.contains(&Event::Paid));
+            assert_eq!(w.funds(), 0);
+            let h = w.hands_out()[0];
+            assert_eq!(w.hire.hands[h].wage, 0);
+            assert_eq!(w.loot_shares[&h], rate);
+            assert!(w.sale_shares(1000).next().is_none());
+            blocked(&mut w, p, join);
+            if outcomes == [true, true] {
+                break;
+            }
+        }
+        assert_eq!(outcomes, [true, true]);
+    }
+
+    #[test]
+    fn a_crew_quotes_by_standing_and_cannot_take_a_second_roll_or_a_stale_offer() {
+        for (standing, rate) in [(Standing::Truce, 20), (Standing::Friends, 15)] {
+            let (mut w, g) = crew(standing);
+            let p = Partner::Crew(g);
+            let first = Offer::JoinForShare(rate);
+            assert_eq!(actions(&w, p, Page::Share), [first, Offer::HaggleShare]);
+            let mut refused = w.clone();
+            refused.gangs[g].standing = Standing::Foes;
+            blocked(&mut refused, p, first);
+            refused.gangs[g].standing = standing;
+            refused.hire.owed = 1;
+            blocked(&mut refused, p, first);
+            w.perform(Action::BargainWith(p, Offer::Haggle));
+            blocked(&mut w, p, Offer::HaggleShare);
+            let leader = w.gangs[g].leader;
+            let purse = w.purse();
+            let offer = actions(&w, p, Page::Share)[0];
+            w.perform(Action::BargainWith(p, offer));
+            let h = w.hand_of(leader).unwrap();
+            assert_eq!(w.purse(), purse);
+            assert_eq!(offer, Offer::JoinForShare(w.loot_shares[&h]));
+            assert_eq!(w.gang_of(leader), None);
+            w.hand_dies(h, &mut Vec::new());
+            w.hired_travel(true, &mut Vec::new());
+            assert!(w.sale_shares(1000).next().is_none());
+            assert!(w.loot_shares.is_empty());
         }
     }
 

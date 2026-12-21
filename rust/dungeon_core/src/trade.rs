@@ -22,6 +22,8 @@ pub struct Reckoning {
     pub buying: u32,
     /// What the things to be sold fetch.
     pub selling: u32,
+    /// What will be handed to partners out of those sales.
+    pub shares: u32,
     /// Whether the looter's purse and what they sell cover it.
     pub covered: bool,
 }
@@ -29,7 +31,7 @@ pub struct Reckoning {
 impl Reckoning {
     /// Silver that changes hands: positive when the looter pays.
     pub fn net(&self) -> i64 {
-        self.buying as i64 - self.selling as i64
+        self.buying as i64 + self.shares as i64 - self.selling as i64
     }
 }
 
@@ -81,14 +83,24 @@ impl World {
             .iter()
             .filter_map(|d| offers.iter().find(|o| o.deal == *d)?.price)
             .sum();
-        let selling = sells
-            .iter()
-            .filter_map(|id| self.bid(trader, *id).map(|(p, _)| p))
-            .sum();
+        let mut selling = 0;
+        let mut shares = 0;
+        let mut counts = std::collections::HashMap::new();
+        for &id in sells {
+            let count = counts.entry(self.item(id).kind).or_insert(0);
+            if let Some((price, _)) = self.bid_after(trader, id, *count) {
+                selling += price;
+                *count += 1;
+                if trader.splits_proceeds() {
+                    shares += self.sale_shares(price).map(|(_, cut)| cut).sum::<u32>();
+                }
+            }
+        }
         Reckoning {
             buying,
             selling,
-            covered: buying <= self.funds() + selling,
+            shares,
+            covered: buying <= self.funds() + (selling - shares),
         }
     }
 

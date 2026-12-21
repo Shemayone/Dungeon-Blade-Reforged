@@ -336,7 +336,7 @@ impl IControl for TradeUi {
             ("Selling", format!("{} silver", silver(r.selling)), GOOD),
         ];
         for (n, (label, value, col)) in sums.iter().enumerate() {
-            let y = foot + 18.0 + n as f32 * 18.0;
+            let y = foot + (n + 1) as f32 * if r.shares == 0 { 18.0 } else { 14.0 };
             text(
                 &mut c,
                 Vector2::new(COUNTER.position.x + 8.0, y),
@@ -350,6 +350,15 @@ impl IControl for TradeUi {
                 value,
                 12,
                 *col,
+            );
+        }
+        if r.shares > 0 {
+            right(
+                &mut c,
+                Vector2::new(COUNTER.position.x + COUNTER.size.x - 8.0, foot + 43.0),
+                &dungeon_core::burglars::share_total(r.shares),
+                12,
+                GOLD,
             );
         }
         let (label, value, col) = match r.net() {

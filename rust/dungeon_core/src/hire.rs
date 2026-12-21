@@ -232,7 +232,7 @@ pub struct Hand {
     /// What they are digging at.
     pub job: Option<StructureId>,
     pub pack: Option<ContainerId>,
-    /// What they were hired at, in tenths of silver a day.
+    /// Tenths of silver a day. Zero for a negotiated share instead of wages.
     pub wage: u32,
     /// The day that was paid for.
     pub day: u32,
@@ -377,6 +377,24 @@ impl World {
 
     // ---- at the post -----------------------------------------------------
 
+    // A hand sent home no longer occupies a party slot but still earns a cut.
+    pub(crate) fn can_promise_share(&self, rate: u32) -> bool {
+        let promised: u32 = self
+            .hire
+            .hands
+            .iter()
+            .enumerate()
+            .filter(|(_, hand)| matches!(hand.lot, Lot::Out | Lot::Home | Lot::Broken))
+            .map(|(h, hand)| {
+                self.loot_shares
+                    .get(&h)
+                    .copied()
+                    .unwrap_or(hand.trade.def().share)
+            })
+            .sum();
+        promised + rate < 100
+    }
+
     /// A private arrangement still counts against the same company limit.
     pub(crate) fn hire_refusal(&self, trade: Trade) -> Option<String> {
         let t = &text().hired;
@@ -387,7 +405,9 @@ impl World {
             Some(t.refuse_shunned[0].clone())
         } else if self.camp_stage() < trade.def().stage {
             Some(t.refuse_stage[0].clone())
-        } else if self.hands_out().len() as u32 >= limit {
+        } else if self.hands_out().len() as u32 >= limit
+            || !self.can_promise_share(trade.def().share)
+        {
             Some(t.refuse_count[0].replace("{n}", &limit.to_string()))
         } else {
             None
@@ -496,7 +516,7 @@ impl World {
         trade: Trade,
         wage: u32,
         events: &mut Vec<Event>,
-    ) {
+    ) -> usize {
         let h = self.new_hand(name.clone(), trade, wage);
         self.hire.hands[h].actor = Some(id);
         self.hire.hands[h].stray = true;
@@ -505,6 +525,7 @@ impl World {
         self.dress_hand(id, name);
         self.actors[id.0 as usize].hits_taken = hits;
         self.start_contract(h, wage, events);
+        h
     }
 
     /// Hires one of a trade at the post.
@@ -529,7 +550,6 @@ impl World {
 
     fn start_contract(&mut self, h: usize, wage: u32, events: &mut Vec<Event>) {
         let trade = self.hire.hands[h].trade;
-        self.pay(wage, events);
         let pack = match (self.hire.hands[h].pack, trade.def().carries) {
             (Some(pack), _) => Some(pack),
             (None, 0) => None,
@@ -547,7 +567,11 @@ impl World {
         hand.tested = false;
         hand.deep = false;
         hand.tried = false;
+        if wage == 0 {
+            return;
+        }
         let name = hand.name.clone();
+        self.pay(wage, events);
         let line = pick(&mut self.play_rng, &text().hired.hired)
             .replace("{trade}", trade.name())
             .replace("{price}", &silver(wage));
@@ -569,21 +593,35 @@ impl World {
         events.push(Event::Paid);
     }
 
-    /// The tenth, or whatever part, of a sale that goes to those hired
-    /// for a share.
-    pub(crate) fn hired_cut(&mut self, price: u32, events: &mut Vec<Event>) {
-        for h in self.hire.sharing.clone() {
-            let hand = &self.hire.hands[h];
-            let cut = price * hand.trade.def().share / 100;
-            let name = hand.name.clone();
-            if cut == 0 || !self.pay(cut, events) {
-                continue;
-            }
-            let line = pick(&mut self.play_rng, &text().hired.share);
-            events.push(Event::Message(
-                fill(&line, &name).replace("{price}", &silver(cut)),
-            ));
+    /// Each share is a percentage of the same gross sale, in tenths of silver.
+    pub(crate) fn sale_shares(&self, price: u32) -> impl Iterator<Item = (usize, u32)> + '_ {
+        self.hire.sharing.iter().filter_map(move |&h| {
+            let rate = self
+                .loot_shares
+                .get(&h)
+                .copied()
+                .unwrap_or(self.hire.hands[h].trade.def().share);
+            let cut = (u64::from(price) * u64::from(rate) / 100) as u32;
+            (cut > 0).then_some((h, cut))
+        })
+    }
+
+    /// Split the proceeds before handing over coins. A full pack cannot
+    /// leave a partner unpaid or draw their cut out of the player's savings.
+    pub(crate) fn earn_sale(&mut self, price: u32, events: &mut Vec<Event>) {
+        let mut net = price;
+        for (h, cut) in self.sale_shares(price).collect::<Vec<_>>() {
+            net -= cut;
+            let name = &self.hire.hands[h].name;
+            let message = if let Some(&rate) = self.loot_shares.get(&h) {
+                crate::burglars::share_notice(name, rate, Some(cut))
+            } else {
+                let line = pick(&mut self.play_rng, &text().hired.share);
+                fill(&line, name).replace("{price}", &silver(cut))
+            };
+            events.push(Event::Message(message));
         }
+        self.earn(net, events);
     }
 
     // ---- the trail -------------------------------------------------------
@@ -638,6 +676,10 @@ impl World {
             ));
         };
         if !to_camp {
+            // End last visit's claims, keeping any new contracts signed in camp.
+            self.loot_shares.retain(|&h, _| {
+                matches!(self.hire.hands[h].lot, Lot::Out | Lot::Home | Lot::Broken)
+            });
             self.hire.sharing.clear();
             if self.hire.owed > 0 {
                 self.hire.shunned = d.shunned;
@@ -673,7 +715,7 @@ impl World {
             match lot {
                 Lot::Out | Lot::Home => {
                     let days = today.saturating_sub(self.hire.hands[h].day);
-                    if days > 0 && lot == Lot::Out {
+                    if days > 0 && lot == Lot::Out && hand.wage > 0 {
                         let extra = self.hire.hands[h].wage * d.overnight * days;
                         self.hire.owed += extra;
                         say(self, events, &t.overnight, &name, extra, days);
@@ -689,7 +731,12 @@ impl World {
                     hand.trips += 1;
                     hand.lot = if stray { Lot::Gone } else { Lot::Roll };
                     let trips = hand.trips;
-                    if hand.trade.def().share > 0 && !stray {
+                    if let Some(&rate) = self.loot_shares.get(&h) {
+                        self.hire.sharing.push(h);
+                        events.push(Event::Message(crate::burglars::share_notice(
+                            &name, rate, None,
+                        )));
+                    } else if hand.trade.def().share > 0 && !stray {
                         self.hire.sharing.push(h);
                     }
                     if trips == d.proven && !stray {
@@ -711,6 +758,8 @@ impl World {
                 Lot::Roll | Lot::Broken | Lot::Dead | Lot::Gone => {}
             }
         }
+        self.loot_shares
+            .retain(|h, _| self.hire.sharing.contains(h));
     }
 
     // ---- orders ----------------------------------------------------------
@@ -2641,14 +2690,14 @@ mod tests {
         w.travel(&mut events);
         let funds = w.funds();
         let mut events = Vec::new();
-        w.hired_cut(1000, &mut events);
+        w.earn_sale(1000, &mut events);
         assert!(said(&events, &text().hired.share), "{}", messages(&events));
-        assert_eq!(w.funds(), funds - 100);
+        assert_eq!(w.funds(), funds + 1000 - 100);
         // The next time out it is a new bargain.
         w.travel(&mut events);
         let funds = w.funds();
-        w.hired_cut(1000, &mut events);
-        assert_eq!(w.funds(), funds);
+        w.earn_sale(1000, &mut events);
+        assert_eq!(w.funds(), funds + 1000);
     }
 
     #[test]

@@ -257,7 +257,11 @@ pub enum Event {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct World<Deals = crate::burglars::Dealings, V = crate::voices::Voices> {
+pub struct World<
+    Deals = crate::burglars::Dealings,
+    V = crate::voices::Voices,
+    Shares = std::collections::BTreeMap<usize, u32>,
+> {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
     pub rng: Rng,
@@ -481,9 +485,11 @@ pub struct World<Deals = crate::burglars::Dealings, V = crate::voices::Voices> {
     pub(crate) forgiving: bool,
     /// Which of the first expedition's words have been said.
     pub(crate) hints: crate::hints::Hints,
-    /// Old replays have a world ending at hints (Deals = ()).
+    /// Old replay readers use () for each missing field at the end of the world.
     pub(crate) dealings: Deals,
     pub(crate) voices: V,
+    /// Percent of sales by hired hand. Hire::sharing records who made it back.
+    pub(crate) loot_shares: Shares,
 }
 
 impl World {
@@ -599,6 +605,7 @@ impl World {
             hints: Default::default(),
             dealings: Default::default(),
             voices: Default::default(),
+            loot_shares: Default::default(),
         }
     }
 

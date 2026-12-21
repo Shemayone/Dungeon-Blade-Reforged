@@ -531,6 +531,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### A share of the loot, 21 December 2026 (save version 54)
+
+Passing burglars and peaceful crews accept either a wage or a share for one expedition. Neutral burglars ask for 20%, friends for 15%. One Bargain roll covers both quotes so changing payment methods cannot buy a reroll. Winning reduces the percentage by five points or the wage by a quarter. A failed roll leaves both original offers open. A share requires no money and incurs no overnight charge.
+
+The existing rule for a man-at-arms determines when to split the loot. Partners who make it home earn a cut of each sale to the fence, collector or goldsmith during that visit. The next departure ends the claim. This lets a looter keep a find without having to buy out a partner. Each cut uses the gross price and rounds down to tenths of silver per item. The counter shows total shares and what the looter keeps, including lower bids on repeated goods. Buyers divide the proceeds before handing over coins so a full pack cannot short a partner.
+
+Version 54 appends a table of agreed percentages after the Whisperer record introduced in version 53. It travels with the hands and starts empty for older saves and replays. The new dialogue offers follow the existing replay variants. Player feedback is still needed on the relative appeal of shares and wages.
+
 ### Trading and hiring on the road, 21 December 2026 (save version 52)
 
 Neutral and friendly passers and looter crews at truce or better offer the same three choices. Each has one torch, bandage and ration to spare and will buy one packed lot up to 15 silver. Limited stock, lower bids than asking prices and payment out of the purse keep the outfitter and fence useful. Each walker has a name and account for the visit. The account follows the camp between fields. Each crew keeps its own account in its field. Reading prices is free. Completing a deal underground takes two turns and makes the usual noise of talk.
