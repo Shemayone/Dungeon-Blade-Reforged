@@ -398,6 +398,7 @@ pub struct Traveller {
     lore: crate::testament::Lore,
     sorcery: crate::rite::Sorcery,
     later: crate::later::Later,
+    forgiving: bool,
     story: crate::story::Story,
     pages: Vec<crate::pages::Page>,
     past_dead: Vec<(String, String)>,
@@ -802,6 +803,7 @@ impl World {
                 called: None,
                 ..self.later.clone()
             },
+            forgiving: self.forgiving,
             story: self.story.clone(),
             pages: self.pages.clone(),
             past_dead: self.past_dead.clone(),
@@ -913,6 +915,7 @@ impl World {
         self.sorcery = t.sorcery;
         self.sorcery.wards = wards;
         self.later = t.later;
+        self.forgiving = t.forgiving;
         self.story = t.story;
         self.pages = t.pages;
         self.pitch_keepers_tent();

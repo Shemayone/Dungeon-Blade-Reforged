@@ -18,6 +18,7 @@ const BACK: Rect2 = rect(32., 640., 168., 48.);
 const BEGIN: Rect2 = rect(942., 637., 306., 54.);
 const RESET: Rect2 = rect(1158., 21., 90., 36.);
 const REROLL: Rect2 = rect(1160., 117., 88., 38.);
+const FORGIVING: Rect2 = rect(640., 21., 262., 36.);
 
 /// Something on the screen that can be clicked or pointed at.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -32,6 +33,8 @@ enum Hit {
     Back,
     Reset,
     Begin,
+    /// Whether the new world forgives a looter who goes down.
+    Forgiving,
 }
 
 #[derive(GodotClass)]
@@ -53,6 +56,8 @@ pub struct CreationUi {
     after: Option<String>,
     /// Confirm before losing points or replacing a living looter.
     warned: bool,
+    /// The world about to be made forgives (decision 9.5).
+    forgiving: bool,
     art: crate::art::Art,
 }
 
@@ -70,6 +75,7 @@ impl IControl for CreationUi {
             rng: Rng::new(1),
             hover: None,
             warned: false,
+            forgiving: false,
             replaces: false,
             budget: CREATION_POINTS,
             after: None,
@@ -130,7 +136,18 @@ impl IControl for CreationUi {
             },
             34,
         );
-        p.rule(305., 40., 595.);
+        if self.after.is_none() {
+            // A new world: whether it forgives is chosen now, for good.
+            p.rule(305., 40., 320.);
+            let label = if self.forgiving {
+                "Forgiving world: on"
+            } else {
+                "Forgiving world: off"
+            };
+            p.button(FORGIVING, label, 15, self.hover == Some(Hit::Forgiving));
+        } else {
+            p.rule(305., 40., 595.);
+        }
         let left = self.budget - self.character.points_spent();
         p.center(
             rect(925., 19., 230., 42.),
@@ -208,6 +225,7 @@ impl CreationUi {
         self.replaces = replaces;
         self.budget = CREATION_POINTS;
         self.after = None;
+        self.forgiving = false;
         self.choose(Some(Background::Thief));
         self.rng = Rng::new(seed);
         self.new_name();
@@ -400,6 +418,22 @@ impl CreationUi {
         }
 
         let (name, desc, cost, level) = match self.hover {
+            Some(Hit::Forgiving) => {
+                p.text(
+                    235.,
+                    650.,
+                    "A forgiving world  ·  chosen now, kept for the whole world",
+                    16,
+                    GOLD,
+                );
+                p.paragraph(
+                    rect(235., 669., 685., 36.),
+                    "Go down and you wake in camp at the next dawn with one serious wound and nothing you carried, which lies where you fell. Skills, rites and marks are kept.",
+                    14,
+                    INK,
+                );
+                return;
+            }
             Some(Hit::Derived(i)) => {
                 let (name, value, desc) = self.derived()[i];
                 p.text(235., 650., &format!("{name}  ·  {value}"), 16, GOLD);
@@ -466,6 +500,9 @@ impl CreationUi {
             (BACK, Hit::Back),
             (RESET, Hit::Reset),
         ];
+        if self.after.is_none() {
+            out.push((FORGIVING, Hit::Forgiving));
+        }
         for i in 0..self.derived().len() {
             out.push((
                 rect(942., 214. + i as f32 * 25., 185., 25.),
@@ -514,7 +551,10 @@ impl CreationUi {
     }
 
     fn activate(&mut self, hit: Hit) {
-        if !matches!(hit, Hit::Begin | Hit::SkillName(_) | Hit::Derived(_)) {
+        if !matches!(
+            hit,
+            Hit::Begin | Hit::SkillName(_) | Hit::Derived(_) | Hit::Forgiving
+        ) {
             self.warned = false;
         }
         match hit {
@@ -540,6 +580,7 @@ impl CreationUi {
             }
             Hit::Reset => self.choose(self.background),
             Hit::Begin => self.begin(),
+            Hit::Forgiving => self.forgiving = !self.forgiving,
         }
         self.base_mut().queue_redraw();
     }
@@ -553,6 +594,14 @@ impl CreationUi {
         }
         self.character = background.map_or_else(Character::default, |b| b.character());
         self.base_mut().queue_redraw();
+    }
+
+    /// Turns the forgiving mode of the world about to be made on or off.
+    pub(crate) fn toggle_forgiving(&mut self) {
+        if self.after.is_none() {
+            self.forgiving = !self.forgiving;
+            self.base_mut().queue_redraw();
+        }
     }
 
     /// Moves the choice up or down the list of backgrounds.
@@ -585,6 +634,7 @@ impl CreationUi {
         let (character, background) = (self.character.clone(), self.background);
         if let Some(mut game) = self.game.clone() {
             self.base_mut().set_visible(false);
+            game.bind_mut().forgiving_start = self.after.is_none() && self.forgiving;
             game.bind_mut().begin(&name, character, background);
         }
     }

@@ -90,6 +90,9 @@ pub enum Rest {
     Stilled,
     /// Laid out under stones by one who came after.
     Buried,
+    /// Went down in a forgiving world and woke in camp: what they
+    /// carried lies here, and the body never gets up.
+    Spared,
 }
 
 /// A looter of this camp who died in this field.
@@ -277,25 +280,7 @@ impl World {
         );
         self.story.lost_looters.push(dead.clone());
 
-        // Hired hands who were along make their own way and do not
-        // hire on again; what they carried for the looter lies where
-        // they stood.
-        for h in 0..self.hire.hands.len() {
-            let Some(actor) = self.hire.hands[h].actor else {
-                continue;
-            };
-            let stood = self.actor(actor).pos;
-            if let Some(pack) = self.hire.hands[h].pack {
-                for (item, _, _) in self.container(pack).items() {
-                    self.detach(item);
-                    self.reattach(item, ItemLocation::Ground(stood), None);
-                }
-            }
-            self.actors[actor.0 as usize].alive = false;
-            self.hire.hands[h].actor = None;
-            self.hire.hands[h].lot = crate::hire::Lot::Gone;
-        }
-        self.hire.owed = 0;
+        self.hands_scatter();
 
         self.take_the_tent(name, character, background);
 
@@ -325,6 +310,100 @@ impl World {
     /// Another looter wakes in the camp's tent in place of the one who
     /// had it: new ratings and a new kit, the same camp. The field has
     /// until the next dawn to itself.
+    /// Hired hands who were along make their own way and do not hire on
+    /// again; what they carried for the looter lies where they stood.
+    fn hands_scatter(&mut self) {
+        for h in 0..self.hire.hands.len() {
+            let Some(actor) = self.hire.hands[h].actor else {
+                continue;
+            };
+            let stood = self.actor(actor).pos;
+            if let Some(pack) = self.hire.hands[h].pack {
+                for (item, _, _) in self.container(pack).items() {
+                    self.detach(item);
+                    self.reattach(item, ItemLocation::Ground(stood), None);
+                }
+            }
+            self.actors[actor.0 as usize].alive = false;
+            self.hire.hands[h].actor = None;
+            self.hire.hands[h].lot = crate::hire::Lot::Gone;
+        }
+        self.hire.owed = 0;
+    }
+
+    /// Whether this world forgives a looter who goes down.
+    pub fn forgiving(&self) -> bool {
+        self.forgiving
+    }
+
+    /// Makes this world a forgiving one, or not. Only as it starts.
+    pub fn set_forgiving(&mut self, on: bool) {
+        self.forgiving = on;
+    }
+
+    /// In a forgiving world, the looter who went down wakes in their tent
+    /// at the next dawn, with one serious wound dressed and nothing of
+    /// what they carried, which lies where they fell with a body that
+    /// never gets up. Skills, rites and marks are kept (decision 9.5).
+    /// Does nothing in a world that does not forgive, or for the living.
+    pub fn wake_spared(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        if self.over.is_none() || !self.forgiving {
+            return events;
+        }
+        let n = self.lay_body();
+        self.legacy.fallen[n].rest = Rest::Spared;
+        let (name, at) = (
+            self.legacy.fallen[n].name.clone(),
+            self.legacy.fallen[n].pos,
+        );
+        self.hands_scatter();
+        let bed = self.camp_bed.unwrap_or(self.player().pos);
+        let scars = self.player().health.scars;
+        let p = self.player_mut();
+        p.alive = true;
+        p.pos = bed;
+        p.dread = 0;
+        p.grabbing = false;
+        p.guarding = false;
+        p.fumbled = false;
+        p.health = crate::wound::Health {
+            wounds: vec![crate::wound::Wound {
+                location: crate::wound::Location::Body,
+                severity: crate::wound::Severity::Serious,
+                treated: true,
+            }],
+            scars,
+            ..Default::default()
+        };
+        p.stamina = p.stamina_max();
+        self.over = None;
+        self.fight_on = false;
+        self.task = None;
+        self.pending = None;
+        self.kept.0.clear();
+        self.haunt = None;
+        self.panic_left = 0;
+        self.light_failed = false;
+        let turns = (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS)
+            - crate::light::turn_of_day(self.turn());
+        self.skip(turns, &mut Vec::new());
+        self.player_mut().next_time = self.time;
+        self.marks.push(crate::travel::Mark {
+            pos: at,
+            chalk: false,
+            text: format!("{name} went down here"),
+        });
+        say(
+            &mut events,
+            format!(
+                "{name} wakes in the tent at dawn, stiff and dressed in someone else's bandages, with nothing but the shirt they lie in. The diggers carried them back. What they had lies where they went down; the place is marked on the map."
+            ),
+        );
+        self.refresh_sight();
+        events
+    }
+
     fn take_the_tent(&mut self, name: &str, character: Character, background: Option<Background>) {
         // The new looter, in the bed the last one left.
         let bed = self.camp_bed.unwrap_or(self.player().pos);
@@ -530,6 +609,21 @@ impl World {
         let d = rules();
         let mut up = 0;
         for n in 0..self.legacy.fallen.len() {
+            if self.legacy.fallen[n].rest == Rest::Spared {
+                // Nothing rises from it; a gang may still go through it.
+                self.legacy.fallen[n].passes = self.legacy.fallen[n].passes.saturating_add(1);
+                if self.legacy.fallen[n].passes >= d.rest_passes
+                    && self.play_rng.range(1, 100) as u32 <= d.strip
+                {
+                    self.strip_fallen(n);
+                    let name = self.legacy.fallen[n].name.clone();
+                    say(
+                        events,
+                        format!("Word at the fire: one of the gangs found where {name} went down, and went through what was left there."),
+                    );
+                }
+                continue;
+            }
             if self.legacy.fallen[n].rest != Rest::Lying {
                 continue;
             }
@@ -872,6 +966,52 @@ mod tests {
         }
         assert_eq!(w.marks.len(), chalked + 1);
         assert_eq!(w.marks.last().unwrap().pos, fell);
+    }
+
+    /// Decision 9.5: in a forgiving world the looter wakes in camp at
+    /// dawn with one serious wound and nothing; the sword lies with a
+    /// body that never gets up, and the looter keeps who they were.
+    #[test]
+    fn a_forgiving_world_wakes_the_looter_in_camp_with_nothing() {
+        let (mut w, fell, sword) = dead_under_the_barrow();
+        assert!(w.wake_spared().is_empty(), "an unforgiving world does not");
+        assert!(w.death().is_some());
+        w.set_forgiving(true);
+        w.sorcery.marks = 1;
+        let said = messages(&w.wake_spared());
+        assert!(said.contains("Ansa wakes in the tent"), "{said}");
+        assert!(w.death().is_none());
+        assert!(w.at_camp());
+        let p = w.player();
+        assert_eq!(p.name, "Ansa");
+        assert!(p.alive);
+        assert_eq!(p.character, Background::Warrior.character());
+        assert_eq!(p.dread, 0);
+        assert_eq!(p.health.wounds.len(), 1);
+        assert_eq!(p.health.wounds[0].severity, crate::wound::Severity::Serious);
+        assert!(p.health.wounds[0].treated && !p.health.is_bleeding());
+        assert!(p.health.dying.is_none());
+        assert!(w.carried_items().is_empty(), "nothing of what they had");
+        assert_eq!(w.sorcery.marks, 1, "marks are kept");
+        assert_eq!(crate::light::turn_of_day(w.turn()), 0, "at dawn");
+        let f = &w.legacy().fallen[0];
+        assert_eq!((f.rest, f.pos), (Rest::Spared, fell));
+        assert_eq!(w.marks.last().unwrap().pos, fell);
+        match w.item(sword).location {
+            ItemLocation::Container(c) => assert_eq!(Some(c), f.pack),
+            ItemLocation::Ground(p) => assert_eq!(p, fell),
+            other => panic!("the sword is {other:?}"),
+        }
+        // Restock after restock, it never gets up.
+        for _ in 0..40 {
+            w.fallen_restock(&mut Vec::new());
+            assert!(w.legacy().fallen[0].risen.is_none());
+        }
+        assert!(matches!(
+            w.legacy().fallen[0].rest,
+            Rest::Spared | Rest::Stripped
+        ));
+        assert!(!w.qa_raise_fallen());
     }
 
     /// The milestone's done line, the first half: a second looter walks
