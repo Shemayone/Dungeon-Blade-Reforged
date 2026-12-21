@@ -3402,6 +3402,8 @@ func _run_chambers() -> void:
 		await _shot("215_" + slug + "_gate")
 		if game.material != null:
 			return _fail("daylight should leave the gate in its original colours")
+		if game.get_node("Shadows").visible:
+			return _fail("daylight should clear the local light shadows")
 		if game.stand_at_crypt(size, true) != size:
 			return _fail("missing landing for " + size)
 		if not game.has_light():
@@ -3410,9 +3412,42 @@ func _run_chambers() -> void:
 		if not game.stand_in_crypt_octagon(size):
 			return _fail("missing eight-sided grave for " + size)
 		await _shot("217_" + slug + "_octagon")
+	if not await _shadow_follows_torch():
+		return _fail("the shadow should fall opposite the torch hand")
 	if not await _torch_warms_stone():
 		return _fail("torchlight should warm the stone around the looter")
 	await _finish()
+
+
+# Move only the apparent flame. The two patches below the boots should
+# take turns being in shadow, well beyond the contact at the feet.
+func _shadow_follows_torch() -> bool:
+	var layer := game.get_node("Shadows") as Node2D
+	var shadow := layer.material as ShaderMaterial
+	if not layer.visible or shadow == null:
+		return false
+	var hand: float = shadow.get_shader_parameter("hand")
+	shadow.set_shader_parameter("hand", -0.5)
+	await RenderingServer.frame_post_draw
+	var from_left := get_viewport().get_texture().get_image()
+	shadow.set_shader_parameter("hand", 0.5)
+	await RenderingServer.frame_post_draw
+	var from_right := get_viewport().get_texture().get_image()
+	shadow.set_shader_parameter("hand", hand)
+	await RenderingServer.frame_post_draw
+	var centre := from_left.get_size() / 2
+	var left := 0
+	var right := 0
+	for y in range(40, 76):
+		for x in range(6, 48):
+			var p := centre + Vector2i(-x, y)
+			if from_left.get_pixelv(p).g - from_right.get_pixelv(p).g > 0.04:
+				left += 1
+			p.x = centre.x + x
+			if from_right.get_pixelv(p).g - from_left.get_pixelv(p).g > 0.04:
+				right += 1
+	print("Pixels in the looter's shadow on each side ", left, " ", right)
+	return left > 40 and right > 40
 
 
 # Compare the same floor with the torch and with daylight. Skip the moving

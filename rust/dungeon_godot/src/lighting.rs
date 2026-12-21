@@ -25,7 +25,8 @@ fn insert(pair: &mut [Option<Light>; 2], cell: GridPos, source: Light) {
 }
 
 /// Adjacent texels give the offset to each source, its reach and its kind.
-/// A zero reach means no light. Only visible cells get entries.
+/// A zero reach means no light. The high bit of the kind marks surfaces
+/// that are lit but cannot receive a floor shadow (see local_light.gdshaderinc).
 fn light_map(world: &World, corner: GridPos) -> Option<Vec<u8>> {
     let sky = world.ambient_light(corner.level);
     let mut cells = vec![[None; 2]; (SIDE * SIDE) as usize];
@@ -46,17 +47,22 @@ fn light_map(world: &World, corner: GridPos) -> Option<Vec<u8>> {
     }
     let mut bytes = vec![0; cells.len() * 8];
     for (i, pair) in cells.into_iter().enumerate() {
+        if pair[0].is_none() {
+            continue;
+        }
         let cell = corner.offset(i as i32 % SIDE, i as i32 / SIDE);
+        let wall = world.blocks_sight(cell);
         for (n, source) in pair.into_iter().flatten().enumerate() {
             let at = i * 8 + n * 4;
             bytes[at] = (128 + source.pos.x - cell.x) as u8;
             bytes[at + 1] = (128 + source.pos.y - cell.y) as u8;
             bytes[at + 2] = source.reach as u8;
-            bytes[at + 3] = match source.kind {
-                LightKind::Flame => 1,
-                LightKind::Lamp => 2,
-                LightKind::Corpse => 3,
-            };
+            bytes[at + 3] = (u8::from(wall) << 7)
+                | match source.kind {
+                    LightKind::Flame => 1,
+                    LightKind::Lamp => 2,
+                    LightKind::Corpse => 3,
+                };
         }
     }
     Some(bytes)
@@ -64,7 +70,9 @@ fn light_map(world: &World, corner: GridPos) -> Option<Vec<u8>> {
 
 pub(crate) struct Lighting {
     pub material: Gd<ShaderMaterial>,
+    pub shadows: Option<Gd<ShaderMaterial>>,
     texture: Gd<ImageTexture>,
+    hand: f32,
 }
 
 impl Lighting {
@@ -90,20 +98,49 @@ impl Lighting {
             lights
         } else {
             let texture = ImageTexture::create_from_image(&image)?;
-            let mut material = ShaderMaterial::new_gd();
-            material.set_shader(&try_load::<Shader>("res://sprite_light.gdshader").ok()?);
-            material.set_shader_parameter("sources", &texture.to_variant());
-            material.set_shader_parameter("tile_size", &TILE.to_variant());
-            Self { material, texture }
+            let make = |path: &str| {
+                let mut material = ShaderMaterial::new_gd();
+                material.set_shader(&try_load::<Shader>(path).ok()?);
+                material.set_shader_parameter("sources", &texture.to_variant());
+                material.set_shader_parameter("tile_size", &TILE.to_variant());
+                Some(material)
+            };
+            Self {
+                material: make("res://sprite_light.gdshader")?,
+                shadows: make("res://cast_shadow.gdshader"),
+                texture,
+                hand: 0.,
+            }
         };
         let origin = Vector2::new(corner.x as f32, corner.y as f32);
-        lights
-            .material
-            .set_shader_parameter("origin", &origin.to_variant());
-        lights
-            .material
-            .set_shader_parameter("sky", &(sky as f32 / 6.).to_variant());
+        let looter = Vector2::new(here.x as f32, here.y as f32);
+        for material in std::iter::once(&mut lights.material).chain(lights.shadows.iter_mut()) {
+            material.set_shader_parameter("origin", &origin.to_variant());
+            material.set_shader_parameter("sky", &(sky as f32 / 6.).to_variant());
+            material.set_shader_parameter("looter", &looter.to_variant());
+        }
         Some(lights)
+    }
+
+    /// An attack can turn the painted figure without changing sight. Move
+    /// the apparent flame in both shaders without rebuilding the light map.
+    pub fn follow_hand(&mut self, world: &World, facing_right: bool) {
+        let hand = world.carried_light().map_or(0.0f32, |id| {
+            let main = world.player().equipment[dungeon_core::EquipSlot::MainHand.index()];
+            if (main == Some(id)) == facing_right {
+                0.26
+            } else {
+                -0.26
+            }
+        });
+        if self.hand != hand {
+            self.hand = hand;
+            self.material
+                .set_shader_parameter("hand", &hand.to_variant());
+            if let Some(material) = &mut self.shadows {
+                material.set_shader_parameter("hand", &hand.to_variant());
+            }
+        }
     }
 }
 

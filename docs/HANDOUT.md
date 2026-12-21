@@ -953,6 +953,14 @@ The renderer and sight now share the same shadowcasting for flames, lamps and co
 
 The shader reads edges and highlights from the existing painted sprites. Bright trim catches sharp reflections and stone takes a softer light. This estimate preserves the original sheets, though a bright painted surface can sometimes shine like metal. [Torchlight in a great barrow](play/torchlight.png) and [corpse-light in the magic probe](play/corpse_light.png) show the two palettes. Flame movement uses the shader clock so it spends no turns and draws no random numbers. Sight, fuel and saved data are unchanged. The strength of the flicker still needs player feedback.
 
+### Cast shadows, 21 December 2026 (save version 48)
+
+The [oil lamp](play/lamp_shadows.png) casts the looter's shadow away from the hand that carries it. [Corpse-light](play/corpse_shadows.png) floats above the centre of the tile. The same light must reach a figure and the floor beneath its shadow. A second light softens the shadow, and walls, closed doors and unseen ground cannot receive it. Daylight and the painted camp keep their old appearance.
+
+The new layer projects each sprite's silhouette from its feet onto the floor. The shadow widens and softens with distance. Figures share their pose and facing with combat playback. The looter casts one body outline to avoid counting the overlapping layers of armour several times. Only raised furniture casts a shadow. Flat details, fallen bodies, wraiths and mourning shades are left out. Both shaders now read the sprite frame bounds in normalized coordinates so their samples stay inside the current frame on OpenGL and Vulkan.
+
+These are short two-dimensional projections. They do not model the height of walls or the shape of individual pieces of equipment. The simulation, sight, saves and random streams are unchanged. The shadow strength in crowded rooms still needs player feedback.
+
 ### Magic feedback, 21 December 2026 (save version 48)
 
 The [magic probe](magic/README.md) now records the flight and impact of a rite. One unsaved cast event captures the actual payment after perks and criticals, the target tile, the immediate result and the miscast when one occurred. The renderer can show a hit before a wight steps forward without interpreting log text or rolling again. Refused actions produce no cast. The map uses the existing empty-hand pose.
