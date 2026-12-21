@@ -100,6 +100,10 @@
         "\"Walk soft,\" says {leader}.",
         "{leader} touches two fingers to a temple and turns back to the work.",
     ],
+    stand_aside: [
+        "{leader}'s lot put their backs to the wall and let you squeeze by.",
+        "\"Mind the feet,\" says {leader}, and the gang makes room for you to pass.",
+    ],
     walked_off: [
         "You turn your back on them. \"Nobody walks away from a toll,\" says {leader}, quite calmly.",
     ],

@@ -830,6 +830,14 @@ impl World {
     /// Walking into a hand changes places with them.
     pub(crate) fn swap_with_hand(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
         let h = self.hand_of(id)?;
+        let spent = self.swap_places(id, events);
+        let line = pick(&mut self.play_rng, &text().hired.swap);
+        events.push(Event::Message(fill(&line, &self.hire.hands[h].name)));
+        Some(spent)
+    }
+
+    /// The looter and someone beside them change places: a step.
+    pub(crate) fn swap_places(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
         let (mine, theirs) = (self.player().pos, self.actor(id).pos);
         self.actors[id.0 as usize].pos = mine;
         self.player_mut().pos = theirs;
@@ -843,9 +851,7 @@ impl World {
             from: mine,
             to: theirs,
         });
-        let line = pick(&mut self.play_rng, &text().hired.swap);
-        events.push(Event::Message(fill(&line, &self.hire.hands[h].name)));
-        Some(cost::STEP)
+        cost::STEP
     }
 
     // ---- what they carry -------------------------------------------------

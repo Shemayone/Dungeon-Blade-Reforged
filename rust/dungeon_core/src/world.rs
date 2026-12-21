@@ -260,6 +260,10 @@ pub struct World {
     /// cleared when the game is left, as when the camp is.
     #[serde(skip)]
     pub(crate) kept: crate::camp::Table,
+    /// The one of a gang at peace the looter last walked into, who stands
+    /// aside if the looter goes their way. Not saved.
+    #[serde(skip)]
+    pub(crate) hailed: Option<ActorId>,
     /// One of the dead being spoken with. Not saved.
     #[serde(skip)]
     pub(crate) talking_dead: Option<ActorId>,
@@ -292,7 +296,8 @@ pub struct World {
     pub(crate) pending: Option<Pending>,
     /// Set once the looter is dead.
     pub(crate) over: Option<DeathReport>,
-    /// What last hurt the looter, for the death report.
+    /// What last hurt the looter, for the death report: a small-lettered
+    /// noun phrase that reads after "struck down by".
     pub(crate) last_harm: String,
     /// The looter's last action was a quiet one: a sneaking step, or
     /// keeping still.
@@ -512,6 +517,7 @@ impl World {
             gangs: Vec::new(),
             repute: 0,
             talking: None,
+            hailed: None,
             talking_dead: None,
             unheeding: Vec::new(),
             rested: Vec::new(),

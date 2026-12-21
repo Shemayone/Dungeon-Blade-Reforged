@@ -35,6 +35,10 @@ type Migration = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// One step for each version that has been left behind, oldest first:
 /// `MIGRATIONS[0]` turns version 1 into version 2.
+///
+/// Version 48 is the first released one (0.8). From it on no step may
+/// refuse a save: players hold them. `tests/saves.rs` loads the save kept
+/// for every release (`tests/saves/<release>/`) and plays a turn on it.
 const MIGRATIONS: &[Migration] = &[
     before_the_camp,
     before_the_field,

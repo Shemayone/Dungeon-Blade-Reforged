@@ -343,8 +343,19 @@ impl World {
     }
 
     fn player_step(&mut self, dir: Dir8, gait: Gait, events: &mut Vec<Event>) -> u32 {
-        // From the bottom of a pit every way is up.
+        // From the bottom of a pit every way is up, save where something
+        // stands at the edge: that is struck at, from below.
         if self.in_pit() {
+            let (dx, dy) = dir.delta();
+            let edge = self.player().pos.offset(dx, dy);
+            if let Some(other) = self.actor_at(edge) {
+                if self.actor(other).kind.stats().is_some()
+                    && self.hand_of(other).is_none()
+                    && !self.player().health.is_down()
+                {
+                    return self.player_attack(other, Blow::Strike, events);
+                }
+            }
             return self.climb_out(dir, events);
         }
         // Nobody runs on no wind.

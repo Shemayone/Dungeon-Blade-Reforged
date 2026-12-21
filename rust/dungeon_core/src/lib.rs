@@ -17,6 +17,7 @@ pub mod background;
 pub mod band;
 pub mod brew;
 pub mod camp;
+pub mod campaign;
 pub mod carry;
 pub mod check;
 pub mod codex;

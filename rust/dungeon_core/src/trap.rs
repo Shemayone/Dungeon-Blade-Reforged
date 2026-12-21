@@ -1292,6 +1292,33 @@ mod tests {
     }
 
     #[test]
+    fn what_stands_at_the_edge_of_a_pit_is_fought_from_below() {
+        let mut w = hall(Background::Warrior, 1);
+        let id = w.add_trap(TrapKind::Pit, TRAP, 1);
+        w.traps[id].sprung = true;
+        w.traps[id].found = true;
+        w.perform(Action::Move(Dir8::E));
+        w.perform(Action::Move(Dir8::E));
+        assert!(w.in_pit());
+        w.spawn_actor(crate::actor::ActorKind::BoneWalker, TRAP.offset(1, 0))
+            .expect("room for it");
+        let events = w.perform(Action::Move(Dir8::E));
+        let roll = events
+            .iter()
+            .find_map(|e| match e {
+                Event::Attack(r) => Some(r.clone()),
+                _ => None,
+            })
+            .expect("a blow, not a climb");
+        assert!(roll
+            .parts
+            .iter()
+            .any(|m| m.label == "striking up from a pit"));
+        assert!(w.in_pit(), "and the looter is still down there");
+        assert!(w.defence(false).1.iter().any(|m| m.label == "down a pit"));
+    }
+
+    #[test]
     fn out_of_a_pit_is_a_rope_or_a_hard_climb() {
         // With a rope: five turns and out.
         let mut w = hall(Background::Thief, 1);
