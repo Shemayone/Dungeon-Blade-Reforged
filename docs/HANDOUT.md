@@ -531,6 +531,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Pack and barrow field, 21 December 2026 (save version 48)
+
+- The pack now shows worn gear, free cells, weight and item details. Tab works in both directions and follows the selected item across ground pages. Clicks pin an item for the buttons. Right-click or Enter transfers it between the bag and open storage, and readies or stows gear when travelling. This keeps quick transfer separate from dropping. A right-click during a drag still rotates the item.
+- F3 sends `Action::TidyBag`. It costs the same as rearranging the bag by hand. A stable ordering puts large items first, preserves orientation and split stacks, and commits only a complete layout. The original grid stays intact if first fit loses to hand packing. Drop previews use the core's storage and stack rules.
+- Original pixel paintings give the three sizes of mound two silhouettes each. Turf, stone rings, landmarks and the approach are drawn across cells, with the six entrance states anchored to the playable square. Position selects art and tint to keep generation and play streams unchanged. The travel map uses the same paintings on explored ground at close zoom and entrance symbols that differ in shape. The overview and minimap use height shading.
+- The pack scenario and the loot and field checks exercise the new controls and views. Successful scenarios now free the game and allow the mixer to release short sounds and music before exit, following the music check. The tomb test normalises Windows line endings and checks that its malformed fixture actually differs from the original.
+- No world fields, collision, economy or save format changed. Still owed are player feedback on keyboard and mouse handling and the existing balance work.
+
 ### 14h the last sweep for placeholders, 21 December (PR 109, no save change)
 
 - **Built:**

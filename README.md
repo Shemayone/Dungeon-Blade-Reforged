@@ -38,6 +38,10 @@ On the field, mounds stand sealed, half-dug or already robbed. A sealed one want
 
 ![A plundered barrow on the field, its way in dug open](docs/play/field.webp)
 
+Open the map with **M** and zoom in with **+**. Look for the same cairns and standing stones you passed on foot. An empty doorway marks an open passage, a slab marks a closed one, a broken post marks a robbed mound and a cross marks a collapse.
+
+![The explored moor with several burial hills and their entrances](docs/play/moor.webp)
+
 Underground it is black without a light. Torches burn down, sound carries, and what you have seen is remembered on the map (M). Chalk marks (K) help you find your way back. Sarcophagi, urns and niches hold grave goods, and traps and the dead guard them. Everything you try is a roll of two dice plus a rating against a target, printed in full in the log.
 
 ![An eight-sided grave by torchlight, a looter on the stair](docs/play/crypt.webp)
@@ -88,7 +92,22 @@ Every key can be changed under **Options**. These are the defaults.
 | F2 | The encyclopedia |
 | Esc or F10 | The menu (the game saves) |
 
-In the pack (I), drag things between slots, the bag, what stands open and the strip of what lies at your feet. Tab picks the next thing; W wears or wields it, B puts it in the bag, D drops it, A takes everything out of what stands open. Right click turns what you hold; Shift and a click halves a stack.
+### Using the pack
+
+Press **I** to see your gear, carrying limit and free space. Point at an item for its weight, size and estimated value. Click to keep it selected while you use the buttons. **Tab** and **Shift+Tab** cycle through items, including those at your feet.
+
+![A thief's pack with a dagger selected, the belt and carried supplies](docs/play/pack.webp)
+
+| Control | In the pack |
+| --- | --- |
+| Right-click or Enter | Move between the bag and open storage. With storage closed, equip gear from the bag or stow it. |
+| Drag | Place an item in a slot or grid. Green shows where it fits. Drop on the ground strip or outside the panel to leave it at your feet. |
+| Right-click during a drag / Esc | Rotate the item / cancel placement |
+| Shift-click | Split a stack |
+| W / B / D | Equip / put in the bag / drop |
+| A / N | Take all from open storage or the ground / look in the next container |
+| Wheel or page arrows | Browse a long pile on the ground |
+| F3 | Tidy the bag without spending a turn. Items keep their orientation and split stacks stay separate. |
 
 ## Building from source
 

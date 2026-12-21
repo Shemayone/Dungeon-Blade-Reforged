@@ -81,12 +81,26 @@ fn slug(name: &str) -> String {
 
 /// Slice each hill in world coordinates, even where it crosses a chunk.
 pub(crate) struct Barrow {
-    rect: Rect2i,
+    pub(crate) rect: Rect2i,
     mouth: Vector2i,
     sheet: &'static str,
 }
 
 impl Barrow {
+    /// Use the same half of the sheet and the same light on the travel map.
+    pub(crate) fn painting(&self, art: &Art) -> Option<(Gd<Texture2D>, Rect2, Color)> {
+        let texture = art.sheet(self.sheet)?;
+        let size = texture.get_size() * Vector2::new(0.5, 1.);
+        let variant = Art::look_at(self.mouth.to_vector2() * TILE, 2);
+        let source = Rect2::new(Vector2::new(size.x * variant as f32, 0.), size);
+        let tint = match (self.mouth.x * 7 + self.mouth.y) % 3 {
+            0 => Color::from_rgb(0.82, 0.94, 0.98),
+            1 => Color::from_rgb(1., 0.91, 0.83),
+            _ => Color::WHITE,
+        };
+        Some((texture, source, tint))
+    }
+
     pub fn in_chunk(world: &dungeon_core::World, chunk: Rect2i) -> Vec<Self> {
         world
             .mounds()
@@ -149,19 +163,11 @@ impl Art {
         for hill in hills {
             let delta = pos - hill.mouth;
             if matches!(tile, Tile::Mound(_)) && hill.rect.contains_point(pos) {
-                let Some(texture) = self.sheet(hill.sheet) else {
+                let Some((texture, source, tint)) = hill.painting(self) else {
                     return false;
                 };
-                let size = texture.get_size() * Vector2::new(0.5, 1.);
-                let variant = Self::look_at(hill.mouth.to_vector2() * TILE, 2);
-                let step = size / hill.rect.size.to_vector2();
-                let corner = (pos - hill.rect.position).to_vector2() * step
-                    + Vector2::new(size.x * variant as f32, 0.);
-                let tint = match (hill.mouth.x * 7 + hill.mouth.y) % 3 {
-                    0 => Color::from_rgb(0.82, 0.94, 0.98),
-                    1 => Color::from_rgb(1., 0.91, 0.83),
-                    _ => Color::WHITE,
-                };
+                let step = source.size / hill.rect.size.to_vector2();
+                let corner = (pos - hill.rect.position).to_vector2() * step + source.position;
                 c.draw_texture_rect_region_ex(&texture, dest, Rect2::new(corner, step))
                     .modulate(tint)
                     .done();
@@ -648,7 +654,9 @@ impl Art {
                             Scenery::CarvedStone => Some(5),
                             Scenery::Reeds => None,
                         };
-                        if feature.is_some_and(|frame| self.blit_sheet(c, "surface/landmarks", frame, at, false)) {
+                        if feature.is_some_and(|frame| {
+                            self.blit_sheet(c, "surface/landmarks", frame, at, false)
+                        }) {
                             return true;
                         }
                         let frame = match scenery {

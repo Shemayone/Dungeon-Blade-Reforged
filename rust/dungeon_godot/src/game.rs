@@ -5083,7 +5083,6 @@ impl Game {
             inv.set_size(inventory_ui::panel_size(beside));
             inv.queue_redraw();
         }
-        self.show_log();
     }
 
     /// The storage shown beside the pack: the one opened, or else a
@@ -5127,6 +5126,7 @@ impl Game {
             }
             inv.set_visible(visible);
         }
+        self.show_log();
         self.refresh_ui();
     }
 
@@ -5839,6 +5839,7 @@ impl Game {
                             }
                             inv.set_visible(true);
                         }
+                        self.show_log();
                     }
                 }
                 Event::ContainerClosed(c) => {
@@ -6995,6 +6996,7 @@ impl Game {
             width: w,
             height: h,
             pixels,
+            terrain: crate::map_ui::TerrainStrip::moor(&self.world, &self.art),
             title,
             looter: (here.x, here.y),
             names,

@@ -334,7 +334,7 @@ impl World {
             Action::MoveItem(item, dest) => self.player_move_item(item, dest, events),
             Action::Rotate(item) => self.rotate_item(item, events),
             Action::Split(item) => self.split_stack(item, events),
-            Action::TidyBag => self.tidy_bag(),
+            Action::TidyBag => self.tidy_bag(events),
             Action::Deal(deal) => self.deal(deal, events),
         }
     }

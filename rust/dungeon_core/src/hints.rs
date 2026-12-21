@@ -71,8 +71,22 @@ struct Row {
     text: String,
 }
 
+/// Always available inside the pack, independent of first-time hints.
+#[derive(Debug, Deserialize)]
+pub struct PackText {
+    pub choose: String,
+    pub drag: String,
+    pub drop_here: String,
+    pub blocked: String,
+    pub place: String,
+    pub transfer: String,
+    pub ready: String,
+    pub tight: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct HintText {
+    pub pack: PackText,
     pub tips: Vec<String>,
     firsts: Vec<Row>,
 }

@@ -365,12 +365,7 @@ impl IControl for InventoryUi {
             }
             if id != world.belt() {
                 p.text(
-                    origin.x
-                        + if id == world.belt() || Some(id) != storage {
-                            170.
-                        } else {
-                            96.
-                        },
+                    origin.x + if Some(id) != storage { 170. } else { 96. },
                     77.,
                     &format!("{free} free of {}", cont.width * cont.height),
                     13,
@@ -436,6 +431,7 @@ impl IControl for InventoryUi {
             p.outline(area, GOLD);
         }
 
+        let words = &dungeon_core::hints::words().pack;
         let info = rect(23., 346., size.x - 46., 51.);
         p.c.draw_rect(info, WELL);
         if let Some(item) = held.or(under) {
@@ -444,38 +440,30 @@ impl IControl for InventoryUi {
             p.text(81., 367., &capitalised(it.display_name()), 17, LIGHT);
             p.text(81., 388., &item_detail(world, item), 14, FAINT);
         } else {
-            p.text(
-                35.,
-                367.,
-                "Choose an item with Tab or the pointer",
-                16,
-                LIGHT,
-            );
-            p.text(
-                35.,
-                388.,
-                "Drag to place it. Right-click while dragging to rotate.",
-                14,
-                FAINT,
-            );
+            p.text(35., 367., &words.choose, 16, LIGHT);
+            p.text(35., 388., &words.drag, 14, FAINT);
         }
 
         for (i, &(_, label)) in COMMANDS.iter().enumerate() {
             let area = command_rect(i, size.x);
             p.button(area, label, 12, area.contains_point(self.mouse));
         }
-        let hint = if self.held.is_some() {
+        let hint = if let Some(held) = &self.held {
             match (spot, preview) {
-                (Spot::Outside | Spot::Ground(_), _) => "Release to drop at your feet",
-                (_, Some((_, _, false))) => {
-                    "No room here     Right-click to rotate     Esc to cancel"
+                (Spot::Outside | Spot::Ground(_), _) => &words.drop_here,
+                (Spot::Slot(slot), _)
+                    if !world.item(held.item).kind.equip_slots().contains(&slot) =>
+                {
+                    &words.blocked
                 }
-                _ => "Release to place     Right-click to rotate     Esc to cancel",
+                (_, Some((_, _, false))) => &words.blocked,
+                (Spot::Panel, _) => &words.drag,
+                _ => &words.place,
             }
         } else if storage.is_some() {
-            "Tab  Select     Right-click  Transfer     Shift-click  Split     A  Take from storage"
+            &words.transfer
         } else {
-            "Tab  Select     Right-click  Equip or bag     Shift-click  Split     A  Take from ground"
+            &words.ready
         };
         p.center(rect(20., 493., size.x - 40., 22.), hint, 12, FAINT);
         if let Some(h) = &self.held {
