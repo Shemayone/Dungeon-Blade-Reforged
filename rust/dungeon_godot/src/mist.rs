@@ -1,4 +1,4 @@
-//! A single field of mist between the scenery and the moving figures.
+//! A single field of mist over the scenery and figures, below interface marks.
 
 use dungeon_core::{light::FULL_LIGHT, road::Weather, World};
 use godot::classes::{

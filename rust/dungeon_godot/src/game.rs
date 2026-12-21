@@ -311,7 +311,7 @@ impl INode2D for Game {
         self.base_mut().add_child(&shadows);
         self.shadows = Some(shadows);
 
-        // Draw the weather over scenery but under figures, targeting and text.
+        // Mist covers every figure. Only interface marks and combat feedback sit above it.
         if let Some(mist) = crate::mist::Mist::new(&self.art) {
             self.base_mut().add_child(&mist.layer);
             self.mist = Some(mist);
@@ -898,26 +898,6 @@ impl INode2D for Game {
                 }
             }
         }
-    }
-
-    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
-        self.handle_input(event);
-    }
-}
-
-#[godot_api]
-impl Game {
-    #[func]
-    fn draw_foreground(&self) {
-        let Some((x0, y0, x1, y1)) = self.cells_in_view() else {
-            return;
-        };
-        let Some(layer) = self.foreground.clone() else {
-            return;
-        };
-        let mut canvas = layer.upcast::<CanvasItem>();
-        let beat = (self.anim_time * 4.0) as u32;
-        let camp = self.world.at_camp();
 
         if camp {
             self.art
@@ -939,17 +919,6 @@ impl Game {
                     p.x > self.world.player().pos.x,
                 );
             }
-        }
-        if let Some((x, y)) = self.hover {
-            let rect = Rect2::new(
-                Vector2::new(x as f32, y as f32) * TILE,
-                Vector2::splat(TILE),
-            );
-            canvas
-                .draw_rect_ex(rect, Color::from_rgba8(255, 230, 120, 110))
-                .filled(false)
-                .width(1.0)
-                .done();
         }
 
         // What the looter has laid on the floor or set burning.
@@ -1155,6 +1124,80 @@ impl Game {
                 continue;
             };
             if !self.world.is_visible(figure.tile) {
+                continue;
+            }
+            let (x, y) = (figure.tile.x, figure.tile.y);
+            if x < x0 || x >= x1 || y < y0 || y >= y1 {
+                continue;
+            }
+            let tile = Vector2::new(x as f32, y as f32) * TILE;
+            let at = tile + figure.offset;
+            let right = figure.right;
+            if !self.creature_sprite(&mut canvas, id, &figure, at) {
+                let lying = state == State::Dormant && actor.kind != ActorKind::StoneWarden;
+                match actor.kind {
+                    ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
+                    ActorKind::BoneWalker => {
+                        paint::bone_walker(&mut canvas, at, right, frame, lying)
+                    }
+                    ActorKind::Looter | ActorKind::RivalLooter | ActorKind::GangLeader => {
+                        paint::player(&mut canvas, at, right)
+                    }
+                    _ => paint::shambler(&mut canvas, at, right, frame),
+                }
+            }
+        }
+        let player = self.figure(ActorId::PLAYER).unwrap();
+        let p = player.tile;
+        let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
+        self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+        if self.world.shrouded() {
+            crate::magic::veil(
+                &mut canvas,
+                at + Vector2::splat(TILE * 0.5),
+                self.anim_time as f32,
+            );
+        }
+    }
+
+    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        self.handle_input(event);
+    }
+}
+
+#[godot_api]
+impl Game {
+    #[func]
+    fn draw_foreground(&self) {
+        let Some((x0, y0, x1, y1)) = self.cells_in_view() else {
+            return;
+        };
+        let Some(layer) = self.foreground.clone() else {
+            return;
+        };
+        let mut canvas = layer.upcast::<CanvasItem>();
+        if let Some((x, y)) = self.hover {
+            let rect = Rect2::new(
+                Vector2::new(x as f32, y as f32) * TILE,
+                Vector2::splat(TILE),
+            );
+            canvas
+                .draw_rect_ex(rect, Color::from_rgba8(255, 230, 120, 110))
+                .filled(false)
+                .width(1.0)
+                .done();
+        }
+
+        // Animate a figure and its marks from the same pose, including
+        // strikes playing back after the actor has already moved.
+        for (id, actor) in self.world.actors() {
+            if id == ActorId::PLAYER {
+                continue;
+            }
+            let Some(figure) = self.figure(id) else {
+                continue;
+            };
+            if !self.world.is_visible(figure.tile) {
                 // Red sight shows blood and thread through the stone.
                 let (x, y) = (actor.pos.x, actor.pos.y);
                 if self.world.red_sighted(id) && x >= x0 && x < x1 && y >= y0 && y < y1 {
@@ -1170,27 +1213,12 @@ impl Game {
             }
             let tile = Vector2::new(x as f32, y as f32) * TILE;
             let at = tile + figure.offset;
-            let right = figure.right;
-            let pose = figure.pose;
-            if !self.creature_sprite(&mut canvas, id, &figure, at) {
-                let lying = state == State::Dormant && actor.kind != ActorKind::StoneWarden;
-                match actor.kind {
-                    ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
-                    ActorKind::BoneWalker => {
-                        paint::bone_walker(&mut canvas, at, right, frame, lying)
-                    }
-                    ActorKind::Looter | ActorKind::RivalLooter | ActorKind::GangLeader => {
-                        paint::player(&mut canvas, at, right)
-                    }
-                    _ => paint::shambler(&mut canvas, at, right, frame),
-                }
-            }
-            if pose == Pose::Fallen && !actor.alive {
+            if figure.pose == Pose::Fallen && !actor.alive {
                 continue;
             }
             crate::magic::ally_mark(&mut canvas, &self.world, id, at);
             // What it is about: after the looter, or looking for them.
-            let mark = match state {
+            let mark = match actor.mind.state {
                 State::Hunting => Some(("!", Color::from_rgba8(235, 80, 60, 255))),
                 State::Investigating => Some(("?", Color::from_rgba8(240, 210, 90, 255))),
                 State::Fleeing => Some(("~", Color::from_rgba8(150, 200, 235, 255))),
@@ -1228,17 +1256,6 @@ impl Game {
                     .width(1.0)
                     .done();
             }
-        }
-        let player = self.figure(ActorId::PLAYER).unwrap();
-        let p = player.tile;
-        let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
-        self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
-        if self.world.shrouded() {
-            crate::magic::veil(
-                &mut canvas,
-                at + Vector2::splat(TILE * 0.5),
-                self.anim_time as f32,
-            );
         }
         if let Some(font) = self
             .theme
