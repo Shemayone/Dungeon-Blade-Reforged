@@ -3799,6 +3799,8 @@ func _run_chambers() -> void:
 		return _fail("the mist should reach the cairn")
 	await _keys(KEY_DOWN, 2)
 	game.road_line("night")
+	if not game.qa_mist_crew():
+		return _fail("the cairn needs a torchlit crew for the mist comparison")
 	await _shot("219_night_mist")
 	if not mist.visible or game.material == null:
 		return _fail("night mist should leave the torch burning")
@@ -3812,7 +3814,7 @@ func _run_chambers() -> void:
 	await _finish()
 
 
-# The figures below the cairn wear bright gold. Compare their highlights
+# The figures by the cairn wear bright gold. Compare their highlights
 # with the same view in clear air, allowing for a change of idle frame.
 func _mist_covers_figures(mist: ColorRect) -> bool:
 	var fog := get_viewport().get_texture().get_image()
