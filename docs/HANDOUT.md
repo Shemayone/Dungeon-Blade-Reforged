@@ -1022,6 +1022,10 @@ The king's private audience replaces the three opening text cards. It plays once
 
 The original 4:3 film uses Godot's Theora player and a single speech and music mix on Voices to keep the performance in sync. The horn call opens the audience and returns with brass and timpani for the title. Independent frames prevent the blocks of false colour seen in the first encode. The film is a finished media asset. Its [MIDI score](../music/midi/mus_dunmere.mid) is included for editing. No rules or saves changed. Separate speech and score controls would need separate tracks.
 
+### Two prologues, 21 December 2026 (save version 54)
+
+The Prologue menu offers the scored, illustrated story of the old pact alongside the king's audience. The illustrated tale comes first in the list and keeps its original account of Maelis. The audience still plays on launch. A single player fits each picture to its own aspect ratio so the tale's lettering fills the widescreen page and the audience keeps its 4:3 framing. The title theme continues while choosing and stops when a film begins. Esc returns directly to the title. No rules or saves changed.
+
 ### Three families of rite sprites, 21 December 2026 (save version 48)
 
 The [18 rites](magic/README.md#what-appears-on-screen) share three small animations. Black fire and rites of concealment, sight and seals use Black Sun. Work with the dead uses Gravefire. Rites of blood, bodily strength and severing use Bloodthorn. These are visual groupings only. Prices, targets, timing, rolls and saves are unchanged.

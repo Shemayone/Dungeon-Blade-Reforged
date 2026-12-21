@@ -17,8 +17,8 @@ The game needs a graphics card that supports OpenGL 3.3 or Vulkan.
 
 First steps
 -----------
-Press Esc to skip the opening film. Choose Prologue on the main menu to
-watch it again.
+Choose Prologue on the main menu to watch The Hollowmoor or replay the
+opening film, The King's Audience. Press Esc to skip either film.
 
 New looter builds a character; Quick start on that screen picks one for
 you. The first field has chalked boards from the old diggers along the

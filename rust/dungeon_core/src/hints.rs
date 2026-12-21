@@ -125,7 +125,18 @@ pub struct MagicText {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct PrologueText {
+    pub chronicle: String,
+    pub chronicle_note: String,
+    pub audience: String,
+    pub audience_note: String,
+    pub back: String,
+    pub controls: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct HintText {
+    pub prologue: PrologueText,
     pub dialogue_controls: String,
     pub dialogue_recorded: String,
     pub magic: MagicText,
