@@ -154,8 +154,8 @@ pub enum Hardness {
 /// The dread that Second price pays in place of a light wound.
 pub const BLOOD_AS_NERVE: i32 = 2;
 
-/// One of the six prices.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+/// One component of a rite's price.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub enum Price {
     Blood,
     Nerve(i32),
@@ -418,7 +418,7 @@ pub struct RiteRow {
 }
 
 /// What a miscast does, by the d6.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub enum Miscast {
     PriceTwice,
     Reversed,
@@ -426,6 +426,33 @@ pub enum Miscast {
     WakesTheDead,
     Marked,
     DoubleAndAged,
+}
+
+/// Presentation only. Never kept in the world or used to select a target.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
+pub struct Cast {
+    pub rite: RiteId,
+    pub from: GridPos,
+    pub to: GridPos,
+    pub subject: Option<crate::fight::Combatant>,
+    pub hits_after: u32,
+    pub fell: bool,
+    pub raised: Option<ActorId>,
+    pub prices: Vec<Price>,
+    pub outcome: CastOutcome,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, Deserialize)]
+pub enum CastOutcome {
+    Success,
+    Critical,
+    Failed,
+    Miscast(Miscast),
+    /// Paying the price ended the game before the rite could work.
+    Interrupted,
+    Learned,
+    KeptScroll,
+    LostScroll,
 }
 
 impl Miscast {
@@ -866,6 +893,13 @@ impl World {
                 "The words will not hold still. You roll the scroll up again: another day, with a clearer head.",
             );
         }
+        let mut cast = self.cast_snapshot(rite, Target::Nothing);
+        cast.outcome = match (success, fumble) {
+            (true, _) => CastOutcome::Learned,
+            (_, true) => CastOutcome::LostScroll,
+            _ => CastOutcome::KeptScroll,
+        };
+        events.push(Event::Cast(Box::new(cast)));
         rites().study_turns * 100
     }
 
@@ -1252,10 +1286,18 @@ impl World {
 
     /// Takes one price. `half` is a critical's mercy, where the price
     /// can be halved.
-    fn pay_price(&mut self, price: Price, half: bool, choice: RiteChoice, events: &mut Vec<Event>) {
+    fn pay_price(
+        &mut self,
+        price: Price,
+        half: bool,
+        choice: RiteChoice,
+        events: &mut Vec<Event>,
+        paid: &mut Vec<Price>,
+    ) {
         let price = self.second_price(price, events);
         match price {
             Price::Blood => {
+                paid.push(price);
                 say(
                     events,
                     "You open the back of your arm for it. The blood does not fall: it goes somewhere.",
@@ -1267,6 +1309,7 @@ impl World {
             }
             Price::Nerve(n) => {
                 let n = if half { (n + 1) / 2 } else { n };
+                paid.push(Price::Nerve(n));
                 let nerve = self.nerve();
                 let player = self.player_mut();
                 player.dread += n;
@@ -1282,6 +1325,7 @@ impl World {
                 let silver = per * self.tier_here() as u32;
                 let tenths = if half { silver * 5 } else { silver * 10 };
                 if let Some(goods) = self.offering_goods(tenths) {
+                    paid.push(Price::Offering(tenths / 10));
                     let names: Vec<String> =
                         goods.iter().map(|i| self.item(*i).display_name()).collect();
                     for item in goods {
@@ -1298,6 +1342,7 @@ impl World {
             }
             Price::Attention(loud) => {
                 let loud = if half { (loud + 1) / 2 } else { loud };
+                paid.push(Price::Attention(loud));
                 say(
                     events,
                     "The rite rings out through the stone, in no sound the living can hear.",
@@ -1313,6 +1358,7 @@ impl World {
                 if let RiteChoice::Give(a) = choice {
                     let now = self.player().character.attribute(a);
                     if now > 1 {
+                        paid.push(price);
                         self.player_mut().character.force_attribute(a, now - 1);
                         self.sorcery.years += 1;
                         let pool = self.player().stamina_max();
@@ -1329,12 +1375,44 @@ impl World {
                     }
                 }
             }
-            Price::Mark(n) => self.add_marks(n, events),
-            Price::Weakness => self.owe_weakness(events),
+            Price::Mark(n) => {
+                paid.push(price);
+                self.add_marks(n, events);
+            }
+            Price::Weakness => {
+                paid.push(price);
+                self.owe_weakness(events);
+            }
         }
     }
 
     // ---- performing ----------------------------------------------------
+
+    fn cast_snapshot(&self, rite: RiteId, target: Target) -> Cast {
+        let from = self.player().pos;
+        let subject = match target {
+            Target::Dead(id) | Target::Foe(id) => Some(self.combatant(id)),
+            _ => None,
+        };
+        let to = match target {
+            Target::Body(id) | Target::Bones(id) | Target::Grave(id) | Target::Seal(id) => {
+                self.structure(id).pos
+            }
+            Target::Doorway(pos) => pos,
+            _ => subject.map_or(from, |s| s.at),
+        };
+        Cast {
+            rite,
+            from,
+            to: if self.is_visible(to) { to } else { from },
+            subject: subject.filter(|s| s.visible),
+            hits_after: 0,
+            fell: false,
+            raised: None,
+            prices: Vec::new(),
+            outcome: CastOutcome::Interrupted,
+        }
+    }
 
     /// The looter performs a rite they know.
     pub(crate) fn perform_rite(
@@ -1401,6 +1479,7 @@ impl World {
         let here = self.player().pos;
         crate::noise::cue(events, Sound::RiteCast, here);
         events.push(Event::Check(result));
+        let mut cast = self.cast_snapshot(rite, target);
 
         // The price is taken whatever comes of it, but from a steady
         // hand a Standard rite that only fails takes nothing.
@@ -1410,20 +1489,29 @@ impl World {
             say(events, crate::perk::words().say("steady_rite", &[]));
         } else {
             for price in &def.prices {
-                self.pay_price(*price, critical, choice, events);
+                self.pay_price(*price, critical, choice, events, &mut cast.prices);
             }
         }
         if self.over.is_some() {
+            events.push(Event::Cast(Box::new(cast)));
             return def.turns * 100;
         }
         if !success {
             crate::noise::cue(events, Sound::RiteFail, here);
         }
+        cast.outcome = CastOutcome::Failed;
         if success {
+            cast.outcome = if critical {
+                CastOutcome::Critical
+            } else {
+                CastOutcome::Success
+            };
             self.rite_works(rite, target, choice, 1, events);
         } else if fumble {
             let roll = self.play_rng.range(1, 6) as u32;
-            self.miscast(Miscast::from_d6(roll), rite, target, choice, events);
+            let what = Miscast::from_d6(roll);
+            cast.outcome = CastOutcome::Miscast(what);
+            self.miscast(what, rite, target, choice, events, &mut cast.prices);
         } else if spared {
             say(events, "Nothing answers. The rite has failed.");
         } else {
@@ -1432,6 +1520,22 @@ impl World {
                 "The price is taken and nothing answers. The rite has failed.",
             );
         }
+        if let Some(who) = cast.subject {
+            let actor = self.actor(who.id);
+            cast.hits_after = actor.hits_taken;
+            cast.fell = !actor.alive;
+        }
+        if rite == RiteId::CallTheBones
+            && matches!(
+                cast.outcome,
+                CastOutcome::Success
+                    | CastOutcome::Critical
+                    | CastOutcome::Miscast(Miscast::DoubleAndAged)
+            )
+        {
+            cast.raised = self.later.called.map(|(id, _)| id);
+        }
+        events.push(Event::Cast(Box::new(cast)));
         self.refresh_sight();
         def.turns * 100
     }
@@ -1444,6 +1548,7 @@ impl World {
         target: Target,
         choice: RiteChoice,
         events: &mut Vec<Event>,
+        paid: &mut Vec<Price>,
     ) {
         say(events, "The rite slips out of your hands. A miscast.");
         match what {
@@ -1452,7 +1557,7 @@ impl World {
                 let def = rite.def();
                 for price in &def.prices {
                     // Years are not taken twice from one who has none to give.
-                    self.pay_price(*price, false, choice, events);
+                    self.pay_price(*price, false, choice, events, paid);
                 }
             }
             Miscast::Reversed => self.rite_reversed(rite, target, events),
@@ -2230,6 +2335,27 @@ mod tests {
     }
 
     #[test]
+    fn cast_reports_only_real_payments_and_never_a_refused_action() {
+        let mut w = world(Background::Mage);
+        let events = w.perform(Action::Rite(RiteId::BlackFire, RiteChoice::None));
+        assert!(!events.iter().any(|e| matches!(e, Event::Cast(_))));
+        w.teach(RiteId::CorpseLight);
+        dice(&mut w, (6, 6));
+        let events = w.perform(Action::Rite(RiteId::CorpseLight, RiteChoice::None));
+        let cast = events
+            .iter()
+            .find_map(|e| match e {
+                Event::Cast(c) => Some(c),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(cast.prices, [Price::Nerve(1)]);
+        assert_eq!(cast.outcome, CastOutcome::Critical);
+        assert_eq!(cast.from, w.player().pos);
+        assert_eq!(cast.to, cast.from);
+    }
+
+    #[test]
     fn the_file_holds_the_eight_rites_and_every_one_has_a_price() {
         let d = rites();
         // Eight that anyone may learn, three of hers and seven later.
@@ -2719,6 +2845,7 @@ mod tests {
                 Target::Nothing,
                 RiteChoice::None,
                 &mut events,
+                &mut Vec::new(),
             );
             messages(&events)
         };

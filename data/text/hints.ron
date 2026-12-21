@@ -22,6 +22,15 @@
         light: "Wound · {location}", serious: "Serious · {location}",
         mortal: "Mortal · {location}",
     ),
+    // At the caster's feet, the payment. Over the target, the result.
+    magic: (
+        failed: "Failed", miscast: "Miscast", reversed: "Reversed",
+        learned: "Learned", kept: "Try again", lost: "Scroll lost",
+        asleep: "Asleep", ally: "Ally", mended: "Mended", resisted: "Resisted",
+        blood: "Blood", dread: "+{n} dread", attention: "Attention {n}",
+        offering: "Offering {n}", years: "-1 attribute", marks: "Mark +{n}",
+        weakness: "Strength owed", darkness: "Darkness",
+    ),
     // The pack's controls are shown even with the teaching hints off.
     pack: (
         choose: "Choose an item with Tab or the pointer",

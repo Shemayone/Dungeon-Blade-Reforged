@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 735 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 14 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 736 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 18 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -211,7 +211,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 
 | Module | What it holds |
 | --- | --- |
-| `rite.rs` (2,850) | Rites: targets, prices, checks, miscasts, what each does |
+| `rite.rs` (2,850) | Rites: targets, prices, checks, miscasts, what each does. Unsaved `Event::Cast` records the cast or study for playback. The test covers refusal and critical prices. |
 | `later.rs` | The later rites from deep scrolls, and the witch who teaches |
 | `brew.rs` (2,800) | Gathering, brewing, distilling, making |
 | `puzzle.rs` (3,500) | Puzzle vaults: six kinds of answer behind a door |
@@ -274,6 +274,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `chunk.rs` | The ground drawn a square of tiles at a time |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
+| `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. Four tests cover movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |
 | `lib.rs` | Registration and `version()` |
 
 ## 8. The data and the words
@@ -347,7 +348,7 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. The script samples `qa_combat_frame` after drawing, checks each contact in order and repeats the duel with rapid input. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs.
 
-**Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets.
+**Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks their order and saves 61 frame and trace pairs.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 

@@ -64,9 +64,9 @@ func _capture_all() -> void:
 			for fragment in entry.expect:
 				if not after.contains(fragment):
 					return _fail("%s missing %s in %s" % [label, fragment, after])
-		await get_tree().create_timer(0.20).timeout
-		await _snap(label + "_beat")
-		await get_tree().create_timer(0.45).timeout
+		await _playback(label, after)
+		if failed:
+			return
 		await _snap(label + "_after")
 		if _state() != after:
 			return _fail("Time passed with no input in " + label)
@@ -74,3 +74,27 @@ func _capture_all() -> void:
 			await _key(KEY_Z)
 			await _snap("study_learned")
 		await get_tree().create_timer(0.35).timeout
+
+# Watch the real rendered stages. Slow display frames must not skip the
+# projectile, or let a subsequent attack play over the cast.
+func _playback(label: String, after: String) -> void:
+	var stages := ["gather", "release", "flight", "impact", "beat", "settle"]
+	var current := -1
+	var deadline := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < deadline:
+		await RenderingServer.frame_post_draw
+		var phase: String = game.qa_magic_frame()
+		if phase.is_empty():
+			if current != stages.size() - 1:
+				_fail("Incomplete cast in " + label)
+			return
+		if not game.qa_combat_frame().is_empty() or _state() != after:
+			return _fail("Overlapping attack or extra turn during " + label)
+		if stages.find(phase) == current:
+			continue
+		current += 1
+		if current >= stages.size() or phase != stages[current]:
+			return _fail("Unexpected phase in " + label + " at " + phase)
+		if phase in ["flight", "beat"]:
+			_save_frame(label + "_" + phase)
+	_fail("Cast did not finish in " + label)

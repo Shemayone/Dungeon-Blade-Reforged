@@ -941,3 +941,9 @@ The [magic probe](magic/README.md) compares ten cases, from studying a scroll to
 
 The core, prices, timing and animation code are unchanged. The main gaps for a future pass are showing the price apart from the effect, the path to the original target and the duration or allegiance of lasting effects.
 
+### Magic feedback, 21 December 2026 (save version 48)
+
+The [magic probe](magic/README.md) now records the flight and impact of a rite. One unsaved cast event captures the actual payment after perks and criticals, the target tile, the immediate result and the miscast when one occurred. The renderer can show a hit before a wight steps forward without interpreting log text or rolling again. Refused actions produce no cast. The map uses the existing empty-hand pose and draws the effects in code. The pulse of a light never changes what is visible.
+
+An action interrupts the animation immediately. Otherwise the rite plays before any answering strikes. The clock, status bars, sound and lighting still update when the action resolves. Shroud wisps, allied chevrons and duration labels read the world each frame so no timer is saved twice. No rules or save migration changed.
+
