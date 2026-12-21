@@ -7,8 +7,8 @@
     refuse: "No thanks. I’ll go alone.",
     short: "I haven’t got {fee} silver.",
     leave: "I’m ready.",
-    previous: "Go back to {topic}.",
-    next: "Tell me about {topic} again.",
+    previous: "Previous lesson  ·  {topic}",
+    next: "Next lesson  ·  {topic}",
     lessons: {
         Basics: (
             title: "Your first steps",

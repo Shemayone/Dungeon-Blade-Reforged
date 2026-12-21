@@ -1217,6 +1217,10 @@ impl World {
     pub(crate) fn hand(&mut self, find: Find, events: &mut Vec<Event>) -> Option<ItemId> {
         let here = self.player().pos;
         let id = self.put(find, ItemLocation::Ground(here))?;
+        // Trade proceeds and change are already ours, even if the pack is full.
+        if !self.at_camp() && self.item(id).kind == ItemKind::Coins {
+            self.silver.counted.insert(id.0, self.item(id).count);
+        }
         let name = self.item(id).display_name();
         let fits = self
             .carried_storages()
@@ -1278,6 +1282,9 @@ impl World {
                 self.destroy_item(id);
             } else {
                 self.items[id.0 as usize].count -= take;
+                if let Some(n) = self.silver.counted.get_mut(&id.0) {
+                    *n = n.saturating_sub(take);
+                }
             }
             let paid = take * each;
             if paid >= owed {

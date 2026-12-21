@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 55.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 770 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 66 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 56.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 777 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 67 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -247,6 +247,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | --- | --- |
 | `story.rs` | Acts, beats, the buyer's errands, strength and trust |
 | `dialogue.rs` | The buyer's pages, checked replies and journal entries. Tests cover her reveal, outcomes, odds, reach, replay and saving. Difficulties live in `data/story.ron`, the exchanges in `data/text/story.ron`. |
+| `silver.rs` | Tracks loose coins already counted and each partner's finds. The homecoming dialogue settles the cut, resolves one bluff or records debt. Tests cover partial pours, splitting, dropping, spending, porters, late hires, saved bluffs, payment and refusal. |
 | `burglars.rs` | Dealings with passing burglars and peaceful crews. Terms live in `data/camp.ron` and replies in `data/text/burglars.ron`. Tests exercise finite trade, rumour exchange, wages or shares, orders, homecoming, changing sides and rejected offers. The sale test in `camp.rs` covers the overnight trip, saving and reloading, both specialists, the fence and split basket totals. |
 | `conversations.rs` | Other traders, retired looters, occupied benches, passing burglars and looter parley. `data/text/conversations.ron` holds the questions and journal entries. `data/camp.ron` sets the check difficulty and spacing of hails. Tests cover the counters, one-time checks and both ways to meet burglars. The friendly crew test in `faction.rs` checks clicks, hails, news and hostile exclusions. |
 | `keepers.rs` | The Sealkeepers, their seals and letters |
@@ -364,7 +365,7 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 The `voices` run calls `whisperer_line` with each era, clicks its tile, reopens with D and asks a name, hears a memory and makes a promise. It completes the Bronze request, answers a question and releases the ghost. `tools/art/whisperers.py` draws four spectral poses and three portrait stages per era, plus one spectral silhouette per looter background in `player/whisperer_fallen.png`. Run it from the root with a `build/` directory for a proof sheet. `test_bestiary.py` checks the generated sheets against the files.
 
-The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits the ranger. The `gang` run checks trade, wages and shares after a truce. The `shares` run negotiates a percentage, travels out and home, and checks the collector's counter against the actual payout.
+The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits the ranger. The `gang` run checks trade, wages and shares after a truce. The `shares` run negotiates a percentage, picks up coins with `qa_take_silver`, pays on return and checks the collector's counter against the actual payout. The `silver` run tries a false count and checks the reaction.
 
 The `dialogue` run uses `stand_by_trader` and `dialogue_line` to check the red tent, camera, numbered choices, checks, mouse selection, delivery, trade and farewell. The `story` run checks her conversation again after the reveal.
 
@@ -427,7 +428,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 55. Version 55 appends `CampGuests` after the negotiated percentages and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Older saves start with the guide off. Version 54 appended negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover versions 51 through 54, including a named ghost, a burglar account and a nonempty share table in a replay. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
+- `save::VERSION` is 56. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Older saves start with the guide off. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
 - `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.
 - Saved enums: add variants at the end. A `#[serde(skip)]` field costs no version, but is lost on load.

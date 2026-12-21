@@ -1752,6 +1752,7 @@
                     list: [
                         "Buying from the smith, outfitter and witch.",
                         "Settling a share with a gang underground, Bargain against the leader's.",
+                        "A burglar hired for a share counts the coin found together, even if it is spent. Back in camp, a false count risks a Hard Bargain check. A partner who catches the lie spreads the word. Refusing to pay leaves a debt at the hiring post and turns new hands away.",
                     ],
                 ),
                 (

@@ -268,6 +268,7 @@ pub struct World<
     Deals = crate::burglars::Dealings,
     V = crate::voices::Voices,
     Shares = std::collections::BTreeMap<usize, u32>,
+    Silver = crate::silver::Ledger,
     Guests = CampGuests,
 > {
     pub levels: Vec<Level>,
@@ -498,6 +499,7 @@ pub struct World<
     pub(crate) voices: V,
     /// Percent of sales by hired hand. Hire::sharing records who made it back.
     pub(crate) loot_shares: Shares,
+    pub(crate) silver: Silver,
     pub(crate) guests: Guests,
 }
 
@@ -615,6 +617,7 @@ impl World {
             dealings: Default::default(),
             voices: Default::default(),
             loot_shares: Default::default(),
+            silver: Default::default(),
             guests: Default::default(),
         }
     }
@@ -1981,6 +1984,7 @@ impl World {
 
     /// Takes an item out of the world for good.
     pub(crate) fn destroy_item(&mut self, id: ItemId) {
+        self.silver.counted.remove(&id.0);
         self.detach(id);
         let item = &mut self.items[id.0 as usize];
         item.location = ItemLocation::Gone;

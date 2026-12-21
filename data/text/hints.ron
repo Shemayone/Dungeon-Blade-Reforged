@@ -13,6 +13,7 @@
 // {L} and the like name a key by the letter it has when nothing is
 // rebound; the game shows the key the player bound in its place.
 (
+    divide_controls: "Choose an answer     Number or click     Up / Down and Enter",
     prologue: (
         chronicle: "[region_cap]",
         chronicle_note: "Animated tale   ·   1:17",

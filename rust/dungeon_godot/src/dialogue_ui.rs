@@ -255,7 +255,12 @@ impl IControl for DialogueUi {
             p.text(LEFT + 10., y + 64., note, 16, FAINT);
         }
         p.c.draw_rect(rect(LEFT, 652., WIDTH, 1.), LINE);
-        p.text(LEFT + 8., 679., &hints.dialogue_controls, 15, FAINT);
+        let controls = if game.world.silver_question().is_some() {
+            &hints.divide_controls
+        } else {
+            &hints.dialogue_controls
+        };
+        p.text(LEFT + 8., 679., controls, 15, FAINT);
         if let Some(check) = d.replies.get(self.selected).and_then(|r| r.check.as_ref()) {
             let c = &game.world.player().character;
             let a = check.skill.attribute();

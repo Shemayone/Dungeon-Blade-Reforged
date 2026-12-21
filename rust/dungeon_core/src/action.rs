@@ -114,6 +114,7 @@ pub enum Action {
     Confide(crate::Trader),
     BargainWith(crate::burglars::Partner, crate::burglars::Offer),
     AnswerGhost(u32, crate::voices::Choice),
+    DivideSilver(usize, crate::silver::Answer),
     AnswerGuide(crate::tutorial::Choice),
     AskFighter(crate::varashi::Choice),
 }
@@ -162,6 +163,13 @@ impl World {
         let mut events = Vec::new();
         if self.over.is_some() {
             return events;
+        }
+        if let Action::DivideSilver(h, answer) = action {
+            self.divide_silver(h, answer, &mut events);
+            return events;
+        }
+        if let Some(topic) = self.silver_question() {
+            return vec![Event::Dialogue(topic)];
         }
         // A conversation costs no time and cannot cancel a guard, push or job.
         if let Action::AnswerGuide(reply) = action {
@@ -215,7 +223,24 @@ impl World {
             self.panic_step(&mut events)
         } else {
             self.panic_left = 0;
-            self.resolve(action, &mut events)
+            let transfer = !self.at_camp()
+                && matches!(
+                    action,
+                    Action::MoveItem(..)
+                        | Action::Split(_)
+                        | Action::Interact(
+                            _,
+                            Interaction::Take | Interaction::TakeAll | Interaction::Lift
+                        )
+                );
+            if transfer {
+                self.count_party_coins(false);
+            }
+            let spent = self.resolve(action, &mut events);
+            if transfer {
+                self.count_party_coins(true);
+            }
+            spent
         };
         // Quick nock: the step after an arrow is part of the same turn.
         let stepped = matches!(
@@ -284,6 +309,9 @@ impl World {
         self.ending_settle(&mut events);
         self.hints_settle(&mut events);
         self.voice_settle(action, before_turn, &mut events);
+        if let Some(topic) = self.silver_question() {
+            events.push(Event::Dialogue(topic));
+        }
         self.tutorial_settle(before_pos, action, &mut events);
         if self.at_camp()
             && self.turn() > before_turn
@@ -367,7 +395,9 @@ impl World {
             Action::Confide(t) => self.confide(t, events),
             Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
-            Action::AnswerGhost(..) | Action::AnswerGuide(..) => unreachable!(),
+            Action::AnswerGhost(..) | Action::DivideSilver(..) | Action::AnswerGuide(..) => {
+                unreachable!()
+            }
         }
     }
 

@@ -146,6 +146,7 @@ pub enum Topic {
     Crew(usize, String),
     Dealings(crate::burglars::Partner, crate::burglars::Page, String),
     Ghost(u32, crate::voices::Page),
+    Silver(usize, Option<String>),
     GuideOffer,
     Lesson(crate::tutorial::Lesson),
     Fighter,
@@ -233,6 +234,7 @@ impl World {
             Topic::Crew(g, line) => return self.crew_page(*g, line),
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
+            Topic::Silver(h, response) => return self.silver_page(*h, response.as_deref()),
             Topic::GuideOffer => return self.guide_offer(),
             Topic::Lesson(lesson) => return self.guide_lesson(*lesson),
             Topic::Fighter => return self.fighter_page(),
@@ -254,6 +256,7 @@ impl World {
             | Topic::Crew(..)
             | Topic::Dealings(..)
             | Topic::Ghost(..)
+            | Topic::Silver(..)
             | Topic::GuideOffer
             | Topic::Lesson(_)
             | Topic::Fighter => {

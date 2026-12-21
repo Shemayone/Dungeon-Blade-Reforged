@@ -531,7 +531,7 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### Radnar and Varashi, 21 December 2026 (save version 55)
+### Radnar and Varashi, 21 December 2026 (save version 56)
 
 [Radnar the Redhair](play/radnar.png) meets the first looter in camp. Accepting costs 10 silver once. Declining, including with Esc, costs nothing. He stays near the looter through the first trip and yields to actors, objects and narrow passages so a new player can always walk or fight. He takes no share or company slot. He speaks about the moor and the trade. A separate panel shows the controls with the player’s bindings. Movement, interaction and the purpose of the trip come first. Later pages open once, when the looter reaches the place or meets the danger. Click him or use F4 to review them in the order they came. After returning to camp the lessons remain on F4.
 
@@ -539,7 +539,13 @@ Append an entry here for each part if you cannot write to the design document's 
 
 The camp roofs use a straight overhead view. Ridges, sewn cloth, pegs and rolled hems follow the existing footprints so the movement rules and doors stay put. The shading uses the same noise as the moor. The board, wagon and tent furnishings also have new art.
 
-Save 55 carries the guide’s progress and the fighter’s roll index after the share table. Older saves and replays begin without an invitation or a hired trainer, preserving ongoing expeditions. First-time players still need to judge the pace of the lessons and whether to spend a third of their starting silver.
+Save 56 carries the guide’s progress and the fighter’s roll index after the silver ledger. Older saves and replays begin without an invitation or a hired trainer, preserving ongoing expeditions. First-time players still need to judge the pace of the lessons and whether to spend a third of their starting silver.
+
+### Dividing the silver, 21 December 2026 (save version 55)
+
+Each burglar on shares keeps a separate count of the coin the party picked up while that burglar was out. All denominations count at their silver value. Moving a stack between bags, dropping it or splitting it cannot earn a second share. Spending it cannot cancel an existing claim. A tally follows a partner between fields while the marks on individual stacks stay with the field. The percentage rounds down once on the partner's total, so small handfuls still add up. Sale percentages are unchanged.
+
+Returning partners speak in hiring order. Pay the promised amount from the purse and bank, or put it on the hiring post's books if short. A false count offers half rounded up, with one Hard Bargain roll. A caught lie costs one point of reputation with looters and leaves the full amount due. Refusal costs the same reputation once per dispute, records the debt and applies the post's existing three-expedition hiring ban. The post takes payment as usual. Saving after the reply preserves the outcome. Old worlds and replays start with an empty ledger because earlier pickups cannot be reconstructed. Playtesting is still needed on the cost of a failed bluff.
 
 ### A share of the loot, 21 December 2026 (save version 54)
 

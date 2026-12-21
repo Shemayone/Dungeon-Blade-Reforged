@@ -715,6 +715,7 @@ impl World {
                 matches!(self.hire.hands[h].lot, Lot::Out | Lot::Home | Lot::Broken)
             });
             self.hire.sharing.clear();
+            self.retain_silver_partners();
             if self.hire.owed > 0 {
                 self.hire.shunned = d.shunned;
                 let owed = self.hire.owed;
@@ -794,6 +795,7 @@ impl World {
         }
         self.loot_shares
             .retain(|h, _| self.hire.sharing.contains(h));
+        self.retain_silver_partners();
     }
 
     // ---- orders ----------------------------------------------------------
