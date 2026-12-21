@@ -12,6 +12,8 @@ The other burglars walk on your turns. They pause at the stalls, leave the doorw
 
 Each stall opens with numbered replies. Choose the first to do business or ask about the person behind the counter. Old hands remember the day they retired. The hands on the bench and visiting crews at supper have their own answers. When the rival table is empty, the chalk marks are all that remain.
 
+See the [smith at her anvil](play/smith-dialogue.png), a [ranger who stops you in the lane](play/burglar-dialogue.png) and a [crew sharing news under the barrows](play/gang-dialogue.png).
+
 ## Walk-in shelters
 
 The map covers 96 × 60 cells. A first visit has 45 single flies, 36 small tents including your own, 30 shared tents and four pavilions. Two of the pavilions gain permanent roofs. When the Sealkeepers arrive in the second act, their grey pavilion goes up west of the alehouse. The same floor and door remain usable. The private shelters have between one and nine clear cells. Other looters’ gear can be examined. The chest in the blue-striped tent is yours.

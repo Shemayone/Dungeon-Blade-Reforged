@@ -1778,9 +1778,12 @@ func _run_region() -> void:
 		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
 	# Cross the awning and approach the diggers from the aisle.
 	await _to_lane()
-	await _keys(KEY_UP, 18)
-	await _keys(KEY_LEFT, 3)
+	await _on_road(KEY_UP, 18)
+	await _on_road(KEY_LEFT, 3)
 	await _key(KEY_UP)
+	if not game.dialogue_line().contains("Business(Diggers)"):
+		return _fail("the diggers greet the player at the table")
+	await _key(KEY_1)
 	await _shot("330_diggers_sell_the_way")
 	print("rows: ", game.qa_rows())
 	if not game.qa_pick("The way to another field"):
@@ -1802,8 +1805,8 @@ func _run_region() -> void:
 		return _fail("nobody sets out from the middle of the camp")
 	await _key(KEY_ESCAPE)
 	# Down to the gate. The signpost asks which field.
-	await _keys(KEY_RIGHT, 3)
-	await _keys(KEY_DOWN, 24)
+	await _on_road(KEY_RIGHT, 3)
+	await _on_road(KEY_DOWN, 24)
 	await _key(KEY_X)
 	await _shot("333_signpost_asks_which")
 	line = game.region_line("")
@@ -1977,10 +1980,19 @@ func _run_settlement() -> void:
 	await _shot("12_home")
 	await _finish()
 
+func _on_road(code: Key, count: int) -> void:
+	for step in count:
+		await _key(code)
+		if game.dialogue_line().contains("Walker("):
+			var stood: String = game.state_line()
+			await _key(KEY_ESCAPE)
+			if game.screen_line() != "none" or game.state_line() != stood:
+				return _fail("leaving a passer should take no time and no step")
+
 func _to_lane() -> void:
 	# Leave by the south flap. Only the middle square is an exit.
-	await _keys(KEY_DOWN, 2)
-	await _keys(KEY_RIGHT, 7)
+	await _on_road(KEY_DOWN, 2)
+	await _on_road(KEY_RIGHT, 7)
 
 func _run_camp() -> void:
 	await _key(KEY_ENTER)
@@ -1994,12 +2006,12 @@ func _run_camp() -> void:
 	await _shot("80a_camp_map")
 	await _key(KEY_ESCAPE)
 	await _to_lane()
-	await _keys(KEY_UP, 11)
+	await _on_road(KEY_UP, 11)
 	await _shot("81_camp_middle")
-	await _keys(KEY_RIGHT, 10)
-	await _keys(KEY_UP, 4)
-	await _keys(KEY_RIGHT, 7)
-	await _keys(KEY_UP, 4)
+	await _on_road(KEY_RIGHT, 10)
+	await _on_road(KEY_UP, 4)
+	await _on_road(KEY_RIGHT, 7)
+	await _on_road(KEY_UP, 4)
 	# Walking into the smith is talking to him.
 	await _key(KEY_UP)
 	if not game.dialogue_line().contains("Business(Smith)"):
@@ -2029,11 +2041,11 @@ func _run_camp() -> void:
 	await _shot("85_pickaxe_in_the_pack")
 	await _key(KEY_I)
 	# Back down to the gate and out by the signpost.
-	await _keys(KEY_DOWN, 4)
-	await _keys(KEY_LEFT, 7)
-	await _keys(KEY_DOWN, 4)
-	await _keys(KEY_LEFT, 10)
-	await _keys(KEY_DOWN, 17)
+	await _on_road(KEY_DOWN, 4)
+	await _on_road(KEY_LEFT, 7)
+	await _on_road(KEY_DOWN, 4)
+	await _on_road(KEY_LEFT, 10)
+	await _on_road(KEY_DOWN, 17)
 	await _key(KEY_X)
 	await _shot("86_the_field")
 	if not game.silver_line().contains("camp false"):
@@ -2052,8 +2064,8 @@ func _run_camp() -> void:
 	if not game.silver_line().contains("visit 2 camp true"):
 		return _fail("the trail leads home, a second visit")
 	# The wagon is east of the gate.
-	await _keys(KEY_UP, 6)
-	await _keys(KEY_RIGHT, 6)
+	await _on_road(KEY_UP, 6)
+	await _on_road(KEY_RIGHT, 6)
 	if not game.dialogue_line().contains("Business(Fence)"):
 		return _fail("the fence greets the player")
 	await _key(KEY_1)
@@ -2072,10 +2084,10 @@ func _run_camp() -> void:
 		return _fail("the fence paid for the sword")
 	# Up the centre of the red awning to the bar.
 	await _key(KEY_ESCAPE)
-	await _keys(KEY_LEFT, 5)
-	await _keys(KEY_UP, 18)
+	await _on_road(KEY_LEFT, 5)
+	await _on_road(KEY_UP, 18)
 	await _shot("91a_common_room")
-	await _keys(KEY_UP, 3)
+	await _on_road(KEY_UP, 3)
 	if not game.dialogue_line().contains("Business(Keeper)"):
 		return _fail("the keeper greets the player")
 	await _key(KEY_1)
@@ -2225,7 +2237,7 @@ func _run_field() -> void:
 	await _key(KEY_ENTER)
 	# Out by the gate and the signpost.
 	await _to_lane()
-	await _keys(KEY_DOWN, 6)
+	await _on_road(KEY_DOWN, 6)
 	await _key(KEY_X)
 	await _shot("100_trailhead")
 	if not game.silver_line().contains("camp false"):
