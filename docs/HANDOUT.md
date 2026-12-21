@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 104, save version 46, 720 core tests pass (3 ignored), 53 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in).
+As of 21 December 2026: `main` is at PR 105, save version 47, 723 core tests pass (3 ignored), 54 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in; 14d, the options screen and the forgiving mode, is in).
 
 ## Contents
 
@@ -42,7 +42,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending, the lands beyond, the ending pictures and music (13f) merged | 81 to 95 |
-| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b) and the screens (14c) merged. The rest to come | 96 to 104 |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b), the screens (14c) and options with the forgiving mode (14d) merged. The rest to come | 96 to 105 |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
@@ -514,7 +514,7 @@ The design document's "Open questions" section listed defaults to follow until P
 - [ ] Every performance budget holds in CI.
 - [ ] No fallback shapes: the missing-sprite check passes. Every event has its sound and every area its ambience.
 - [ ] No stub systems: every trader, every person in camp and every key in the help does what it says.
-- [ ] Options with rebinding, text size, colour, volume and the forgiving mode.
+- [x] Options with rebinding, text size, colour, volume and the forgiving mode (PR 105).
 - [ ] Saves from 1.0 load in later builds.
 - [ ] Windows and Linux release builds made by CI from a tag, with the smoke test run on the Linux build.
 - [ ] Someone who has never seen the game finishes a first expedition without help.
@@ -528,6 +528,18 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14d options and the forgiving mode, 21 December (PR 105, save 47)
+
+- **Built:** `rust/dungeon_godot/src/settings.rs` (`Settings` in `user://settings.cfg`: 32 bound actions in `BINDINGS`, text size, high contrast, display, four volumes, hints; `translate`, `bind` (swaps), `unbind`, `apply`) and `options_ui.rs` (`OptionsUi`, from a new Options entry on the main menu, which Escape or F10 also opens in play): general settings on the left with ← →, the keys in two columns on the right (Enter, then the key; Backspace puts one back; "Put every key back"). Changes take effect at once and are saved when the screen is left. The project now stretches its 1280 by 720 layout to the window (`canvas_items`, aspect kept). Forgiving mode: `World.forgiving` (last field; save 47, older worlds load unforgiving; the save `Header` gains `forgiving`, read from older files through `HeaderBefore47`; the region `Traveller` carries it), `World::wake_spared`, `legacy::Rest::Spared`, `save::SPARED` ends the cause of a forgiving fall on the list of the fallen (and keeps it out of the dead the whisperers remember); a "Forgiving world" button on the creation screen of a new world; the death panel says GOES DOWN and Enter wakes the looter. Codex page `going_down`. Hooks `game.options_line(""|open|close|select N|key NAME|play NAME|reset)`, `game.forgiving_line(""|on|wake)`; smoke `options` (set b, 54 runs; shots o1-o7); every scenario now begins with `options_line("reset")`.
+- **Decisions:**
+  - *Rebinding by translation:* the game keeps reading its default keys; a key the player chose is turned into its action's default before play sees it, and a default given away does nothing. Giving an action a key another action holds swaps them, so every action always has a key. Escape, F1, F2, F10, Enter, Backspace, Delete, the number row and the numpad cannot be bound (menus, the belt, the Use list and the numpad walk keep them). The pack and the Use list read their own keys untranslated, except the key that shuts the pack.
+  - *Text size* sets the theme's size (16, 18 or 22) for the log, the status lines, the sheet and the key list; the drawn screens keep their sizes.
+  - *High contrast* makes the log white with a heavier outline, outlines the status lines, and turns the whisper colour a brighter cyan, still unlike the rest.
+  - *UI scale* is the display choice: a window at 100%, 125% or 150% of 1280 by 720, or the whole screen, always scaled whole.
+  - *Hints off* drops the camp's first directions now; 14e's hints will read the same switch.
+  - *The forgiving fall* writes no new kind of record: the body is a `Fallen` with `Rest::Spared` (it never rises, a gang may still strip it); a looter who wakes keeps ratings, perks, rites and marks, loses the hired hands along, and wakes at the next dawn with one dressed serious wound.
+- **Still owed:** nothing in 14d. Next is 14e (a first expedition that teaches by doing).
 
 ### 14c part two, the trade screen, the looter in gear and the small items, 21 December (PR 104, no save change)
 

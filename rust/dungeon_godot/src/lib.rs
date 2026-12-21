@@ -18,9 +18,11 @@ mod inventory_ui;
 mod map_ui;
 mod menu_ui;
 mod midi;
+mod options_ui;
 mod paint;
 mod qa;
 mod region_ui;
+mod settings;
 mod settlement;
 mod trade_ui;
 

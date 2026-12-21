@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 46;
+pub const VERSION: u32 = 47;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -81,7 +81,15 @@ const MIGRATIONS: &[Migration] = &[
     before_the_grubstake,
     before_the_perks,
     before_the_later_rites,
+    before_forgiving,
 ];
+
+// Version 46 had no word of whether a world forgives. The flag is added
+// at the end of a world as it is decoded (false), and at the end of the
+// header as it is read.
+fn before_forgiving(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Version 45 had no record of the later rites. The record is added at
 // the end of a world as it is decoded, as the perks' was.
@@ -432,6 +440,19 @@ pub struct Header {
     pub day: u32,
     /// What killed the looter, if they are dead.
     pub dead_of: Option<String>,
+    /// A forgiving world (decision 9.5). Absent before version 47.
+    pub forgiving: bool,
+}
+
+/// The header as it was written before version 47.
+#[derive(Deserialize)]
+struct HeaderBefore47 {
+    version: u32,
+    data_hash: u64,
+    looter: String,
+    turn: u64,
+    day: u32,
+    dead_of: Option<String>,
 }
 
 impl Header {
@@ -444,14 +465,20 @@ impl Header {
             turn,
             day: (turn / (light::DAY_TURNS + light::NIGHT_TURNS)) as u32 + 1,
             dead_of: world.death().map(|d| d.cause.clone()),
+            forgiving: world.forgiving(),
         }
     }
 
     /// One line for the menu.
     pub fn line(&self) -> String {
-        match &self.dead_of {
+        let line = match &self.dead_of {
             Some(cause) => format!("{}, dead on day {}: {}", self.looter, self.day, cause),
             None => format!("{}, day {}, turn {}", self.looter, self.day, self.turn),
+        };
+        if self.forgiving {
+            format!("{line} (a forgiving world)")
+        } else {
+            line
         }
     }
 }
@@ -533,8 +560,22 @@ fn split(bytes: &[u8]) -> Result<(Header, &[u8]), SaveError> {
         .checked_add(len)
         .filter(|e| *e <= bytes.len())
         .ok_or_else(|| corrupt("the header is cut short"))?;
-    let header: Header =
-        postcard::from_bytes(&bytes[12..end]).map_err(|_| corrupt("the header cannot be read"))?;
+    let raw = &bytes[12..end];
+    let header: Header = if version < 47 {
+        let old: HeaderBefore47 =
+            postcard::from_bytes(raw).map_err(|_| corrupt("the header cannot be read"))?;
+        Header {
+            version: old.version,
+            data_hash: old.data_hash,
+            looter: old.looter,
+            turn: old.turn,
+            day: old.day,
+            dead_of: old.dead_of,
+            forgiving: false,
+        }
+    } else {
+        postcard::from_bytes(raw).map_err(|_| corrupt("the header cannot be read"))?
+    };
     Ok((header, &bytes[end..]))
 }
 
@@ -577,6 +618,10 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
             postcard::to_allocvec(&crate::later::Later::default())
                 .map_err(|e| SaveError::Corrupt(e.to_string()))?,
         );
+    }
+    if header.version <= 46 {
+        // Whether the world forgives ends it from version 47 on.
+        raw.extend(postcard::to_allocvec(&false).map_err(|e| SaveError::Corrupt(e.to_string()))?);
     }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
@@ -637,6 +682,10 @@ pub fn bones(dir: &Path) -> Result<Vec<Bones>, SaveError> {
     }
 }
 
+/// The words that end the cause of a fall in a forgiving world, on the
+/// list of the fallen: the looter woke in camp and lives on.
+pub const SPARED: &str = " Woke in camp: a forgiving world.";
+
 /// Saves a dead looter's world at once and adds them to the bones, so
 /// that death cannot be undone by closing the game. Does nothing for the
 /// living, and nothing the second time.
@@ -649,7 +698,11 @@ pub fn record_death(dir: &Path, world: &World) -> Result<(), SaveError> {
     let player = world.player();
     let entry = Bones {
         name: player.name.clone(),
-        cause: report.cause.clone(),
+        cause: if world.forgiving() {
+            format!("{}.{SPARED}", report.cause.trim_end_matches('.'))
+        } else {
+            report.cause.clone()
+        },
         turn: report.turn,
         day: header.day,
         place: (player.pos.level as u32, player.pos.x, player.pos.y),
@@ -754,6 +807,11 @@ pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
                 "this replay was made before the later rites".into(),
             ))
         }
+        46 => {
+            return Err(SaveError::Corrupt(
+                "this replay was made before the forgiving mode".into(),
+            ))
+        }
         _ => {}
     }
     decode::<Replay>(&bytes).map(|(_, r)| r)
@@ -797,6 +855,45 @@ mod tests {
         (world, taken)
     }
 
+    /// A file as a version before 47 wrote it: its header had no word
+    /// of forgiving.
+    fn pack_old(header: &Header, raw: &[u8]) -> Vec<u8> {
+        let mut bytes = pack(header, raw).unwrap();
+        let len = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+        // The flag is the header's last byte.
+        bytes.remove(12 + len - 1);
+        bytes[8..12].copy_from_slice(&(len as u32 - 1).to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_world_from_before_the_forgiving_mode_loads_unforgiving() {
+        let (old, _) = played(7, 20);
+        assert!(!old.forgiving());
+        let mut header = Header::of(&old);
+        header.version = 46;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let tail = postcard::to_allocvec(&false).unwrap();
+        let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
+        let (read, _) = split(&bytes).unwrap();
+        assert_eq!((read.version, read.forgiving), (46, false));
+        assert_eq!(read.looter, old.player().name);
+        assert_eq!(decode_world(&bytes).unwrap(), old);
+    }
+
+    #[test]
+    fn a_forgiving_world_says_so_on_the_menu() {
+        let (mut w, _) = played(7, 3);
+        w.set_forgiving(true);
+        let dir = scratch("forgiving");
+        save(&dir, &w).unwrap();
+        let header = peek(&dir).unwrap();
+        assert!(header.forgiving);
+        assert!(header.line().ends_with("(a forgiving world)"));
+        assert!(load(&dir).unwrap().forgiving());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_world_from_before_the_later_rites_loads_with_none_running() {
         let (mut old, _) = played(7, 20);
@@ -804,8 +901,9 @@ mod tests {
         let mut header = Header::of(&old);
         header.version = 45;
         let raw = postcard::to_allocvec(&old).unwrap();
-        let tail = postcard::to_allocvec(&old.later).unwrap();
-        let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
+        let mut tail = postcard::to_allocvec(&old.later).unwrap();
+        tail.extend(postcard::to_allocvec(&false).unwrap());
+        let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
 
@@ -819,7 +917,8 @@ mod tests {
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut tail = postcard::to_allocvec(&old.perks).unwrap();
         tail.extend(postcard::to_allocvec(&old.later).unwrap());
-        let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
+        tail.extend(postcard::to_allocvec(&false).unwrap());
+        let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
 
@@ -852,7 +951,8 @@ mod tests {
         let mut tail = postcard::to_allocvec(&old.settlement).unwrap();
         tail.extend(postcard::to_allocvec(&old.perks).unwrap());
         tail.extend(postcard::to_allocvec(&old.later).unwrap());
-        let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
+        tail.extend(postcard::to_allocvec(&false).unwrap());
+        let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;
         assert_eq!((p.x, p.y, w.purse()), (41, 50, 300));

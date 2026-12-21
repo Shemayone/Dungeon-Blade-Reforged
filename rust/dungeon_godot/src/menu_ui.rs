@@ -15,14 +15,16 @@ pub(crate) enum Entry {
     NewLooter,
     Fallen,
     Prologue,
+    Options,
     Quit,
 }
 
-const ENTRIES: [(Entry, &str); 5] = [
+const ENTRIES: [(Entry, &str); 6] = [
     (Entry::Continue, "Continue"),
     (Entry::NewLooter, "New looter"),
     (Entry::Fallen, "The fallen"),
     (Entry::Prologue, "Prologue"),
+    (Entry::Options, "Options"),
     (Entry::Quit, "Quit"),
 ];
 
@@ -237,11 +239,11 @@ impl MenuUi {
 
     fn row(&self, i: usize) -> Rect2 {
         let top = if self.entries().len() == ENTRIES.len() {
-            328.
+            322.
         } else {
-            346.
+            340.
         };
-        rect(112., top + i as f32 * 48., 354., 44.)
+        rect(112., top + i as f32 * 44., 354., 40.)
     }
 
     fn entry_at(&self, at: Vector2) -> Option<Entry> {

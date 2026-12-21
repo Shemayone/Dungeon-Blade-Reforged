@@ -22,8 +22,10 @@ use crate::hud_ui::HudUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
+use crate::options_ui::{OptionsUi, Outcome};
 use crate::paint::{self, TILE};
 use crate::region_ui::{Ground, RegionData, RegionUi, Spot};
+use crate::settings::Settings;
 
 const LOG_LINES: usize = 9;
 
@@ -56,6 +58,12 @@ pub struct Game {
     hud: Option<Gd<HudUi>>,
     creation: Option<Gd<CreationUi>>,
     main_menu: Option<Gd<MenuUi>>,
+    options: Option<Gd<OptionsUi>>,
+    /// What the player set: keys, text, colours, window, sound, hints.
+    pub(crate) settings: Settings,
+    /// Each bus's volume as the layout sets it.
+    base_db: Vec<(String, f32)>,
+    theme: Option<Gd<godot::classes::Theme>>,
     /// The list of the camp trader the looter is dealing with.
     pub(crate) camp: Option<Gd<CampUi>>,
     pub(crate) trade: Option<Gd<crate::trade_ui::TradeUi>>,
@@ -91,6 +99,8 @@ pub struct Game {
     heir: bool,
     /// The heir being made takes the tent of a looter who retired.
     retiring: bool,
+    /// The world about to be made forgives a looter who goes down.
+    pub(crate) forgiving_start: bool,
     /// The ring of the region the next field is made in.
     ring: String,
     /// The kind of field a lone game is made as.
@@ -172,7 +182,7 @@ A: take everything out of what stands open, or up off the ground.
 N: look into the next thing in reach, a chest or a hired hand's pack, even with a thing held.
 Right click turns what you hold. Shift and a click halves a stack.
 
-Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu.   F1 or ? : this list.
+Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
 F2: the encyclopedia of creatures, skills and items.";
 
 #[godot_api]
@@ -198,12 +208,17 @@ impl INode2D for Game {
             inventory: None,
             creation: None,
             main_menu: None,
+            options: None,
+            settings: Settings::default(),
+            base_db: Vec::new(),
+            theme: None,
             camp: None,
             trade: None,
             field_start: false,
             practice: false,
             lone: false,
             heir: false,
+            forgiving_start: false,
             retiring: false,
             ring: "near".to_string(),
             profile: "maze_field".to_string(),
@@ -483,6 +498,19 @@ impl INode2D for Game {
         main_menu.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
         front.add_child(&main_menu);
         self.main_menu = Some(main_menu);
+
+        // The options, over the menu.
+        let mut options = OptionsUi::new_alloc();
+        options.bind_mut().game = Some(self.to_gd());
+        options.set_theme(&theme);
+        options.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        options.set_visible(false);
+        front.add_child(&options);
+        self.options = Some(options);
+        self.theme = Some(theme.clone());
+        self.base_db = Settings::base_volumes();
+        self.settings = Settings::load();
+        self.apply_settings();
 
         // The encyclopedia lies over everything, the opening screens
         // included, so that a skill can be looked up while choosing it.
@@ -1164,6 +1192,10 @@ impl INode2D for Game {
                 return;
             }
         }
+        if self.options_open() {
+            self.options_input(event);
+            return;
+        }
         if self.in_menu {
             self.menu_input(event);
             return;
@@ -1211,7 +1243,9 @@ impl INode2D for Game {
             } else if key.is_pressed() && (self.dealing().is_some() || self.parleying()) {
                 self.camp_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() {
-                self.on_key(key.get_keycode(), key.is_echo(), key.is_shift_pressed());
+                if let Some(code) = self.play_key(key.get_keycode()) {
+                    self.on_key(code, key.is_echo(), key.is_shift_pressed());
+                }
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
             if button.is_pressed() {
@@ -1526,6 +1560,120 @@ impl Game {
             self.world.trail_turns(),
         );
         GString::from(line.as_str())
+    }
+
+    /// For the scripted runs: the settings in a line, and the options
+    /// screen worked by name: "open", "close", "select N", "key NAME"
+    /// (a key on the screen), "play NAME" (the key play reads for it),
+    /// "reset" (every setting back as it began).
+    #[func]
+    fn options_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        let (verb, rest) = what.split_once(' ').unwrap_or((what.as_str(), ""));
+        match verb {
+            "open" => self.open_options(),
+            "close" => {
+                if let Some(mut options) = self.options.clone() {
+                    if options.bind_mut().key(Key::ESCAPE, false) == Outcome::Close {
+                        self.close_options();
+                    }
+                }
+            }
+            "select" => {
+                if let Some(options) = &mut self.options {
+                    options.bind_mut().select(rest.parse().unwrap_or(0));
+                }
+            }
+            "key" => {
+                let key = godot::classes::Os::singleton().find_keycode_from_string(rest);
+                if let Some(mut options) = self.options.clone() {
+                    let outcome = options.bind_mut().key(key, false);
+                    // As the deferred word from the screen will.
+                    let settings = options.bind().settings.clone();
+                    self.settings_changed(settings);
+                    if outcome == Outcome::Close {
+                        self.close_options();
+                    }
+                }
+            }
+            "play" => {
+                let key = godot::classes::Os::singleton().find_keycode_from_string(rest);
+                return GString::from(
+                    self.play_key(key)
+                        .map_or("none".to_string(), crate::settings::key_name)
+                        .as_str(),
+                );
+            }
+            "reset" => {
+                self.settings = Settings::default();
+                self.apply_settings();
+                self.settings.save();
+            }
+            _ => {}
+        }
+        let s = &self.settings;
+        let moved = s
+            .keys
+            .iter()
+            .zip(crate::settings::BINDINGS.iter())
+            .filter(|(k, (_, d))| *k != d)
+            .count();
+        let screen = self
+            .options
+            .as_ref()
+            .filter(|o| o.is_visible())
+            .map_or("closed".to_string(), |o| o.bind().line());
+        GString::from(
+            format!(
+                "text {} contrast {} display {} volume {:?} hints {} moved {} font {} | {}",
+                s.text,
+                s.contrast,
+                s.display,
+                s.volume,
+                s.hints,
+                moved,
+                s.font_size(),
+                screen
+            )
+            .as_str(),
+        )
+    }
+
+    /// For the scripted runs: whether the world forgives. "on" sets the
+    /// creation screen's choice; "wake" presses Enter on the death screen.
+    #[func]
+    fn forgiving_line(&mut self, what: GString) -> GString {
+        match what.to_string().as_str() {
+            "on" => {
+                if let Some(mut creation) = self.creation.clone() {
+                    creation.bind_mut().toggle_forgiving();
+                }
+            }
+            "wake" => self.begin_again(),
+            _ => {}
+        }
+        let header = dungeon_core::save::peek(self.save_dir())
+            .map(|h| h.line())
+            .unwrap_or_default();
+        let p = self.world.player();
+        GString::from(
+            format!(
+                "forgiving {} alive {} camp {} wounds {} carried {} dead {} spared {} | {header}",
+                self.world.forgiving(),
+                p.alive,
+                self.world.at_camp(),
+                p.health.wounds.len(),
+                self.world.carried_items().len(),
+                self.world.death().is_some(),
+                self.world
+                    .legacy()
+                    .fallen
+                    .iter()
+                    .filter(|f| f.rest == dungeon_core::legacy::Rest::Spared)
+                    .count(),
+            )
+            .as_str(),
+        )
     }
 
     /// How the fallen looters of this field lie, and what a looter who
@@ -3982,9 +4130,102 @@ impl Game {
             Entry::Quit => {
                 self.base().get_tree().quit();
             }
+            Entry::Options => self.open_options(),
             Entry::Fallen | Entry::Prologue => {}
         }
         None
+    }
+
+    fn options_open(&self) -> bool {
+        self.options.as_ref().is_some_and(|o| o.is_visible())
+    }
+
+    fn open_options(&mut self) {
+        let settings = self.settings.clone();
+        if let Some(options) = &mut self.options {
+            options.bind_mut().open(settings);
+        }
+    }
+
+    fn close_options(&mut self) {
+        self.settings.save();
+        if let Some(options) = &mut self.options {
+            options.set_visible(false);
+        }
+    }
+
+    fn options_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() {
+            return;
+        }
+        let Some(mut options) = self.options.clone() else {
+            return;
+        };
+        let outcome = options.bind_mut().key(key.get_keycode(), key.is_echo());
+        if outcome == Outcome::Close {
+            self.close_options();
+        }
+    }
+
+    /// The options screen changed something: it takes effect at once.
+    pub(crate) fn settings_changed(&mut self, settings: Settings) {
+        self.settings = settings;
+        self.apply_settings();
+    }
+
+    /// Sets the window, the sound, the text size and the colours.
+    fn apply_settings(&mut self) {
+        self.settings.apply(&self.base_db);
+        let size = self.settings.font_size();
+        if let Some(theme) = &mut self.theme {
+            theme.set_default_font_size(size);
+        }
+        let contrast = self.settings.contrast;
+        if let Some(log) = &mut self.log_label {
+            log.add_theme_constant_override("outline_size", if contrast { 10 } else { 6 });
+            log.add_theme_color_override(
+                "default_color",
+                if contrast {
+                    Color::WHITE
+                } else {
+                    Color::from_rgba8(251, 236, 205, 255)
+                },
+            );
+        }
+        if let Some(status) = &mut self.status_label {
+            status.add_theme_constant_override("outline_size", if contrast { 8 } else { 0 });
+            status.add_theme_color_override("font_outline_color", Color::BLACK);
+        }
+        self.show_log();
+    }
+
+    /// The colour of what the dead say in the log; brighter with high
+    /// contrast, and always unlike the rest of the log.
+    fn whisper_colour(&self) -> &'static str {
+        if self.settings.contrast {
+            "7ffff0"
+        } else {
+            WHISPER_COLOUR
+        }
+    }
+
+    /// The key the game reads for a key pressed in play, as the player
+    /// bound them. `None` for a default key that was given away.
+    fn play_key(&self, key: Key) -> Option<Key> {
+        let read = self.settings.translate(key);
+        if self.inventory_visible() || !(self.choices.is_empty() && self.choice_groups.is_empty()) {
+            // The pack and the Use list read their own keys; only the
+            // key that shuts the pack is the player's.
+            return if read == Some(Key::I) {
+                read
+            } else {
+                Some(key)
+            };
+        }
+        read
     }
 
     /// Hides the menus and hands the keys to the looter.
@@ -3993,6 +4234,8 @@ impl Game {
         let dead = dungeon_core::save::bones(self.save_dir())
             .unwrap_or_default()
             .into_iter()
+            // Those a forgiving world sent home are not among the dead.
+            .filter(|b| !b.cause.ends_with(dungeon_core::save::SPARED))
             .map(|b| (b.name, b.cause))
             .collect();
         self.world.remember_the_dead(dead);
@@ -4215,6 +4458,8 @@ impl Game {
     /// Puts a new looter into their world and hands over the keys.
     fn arrive(&mut self, world: World, name: &str, background: Option<Background>) {
         self.world = world;
+        self.world
+            .set_forgiving(std::mem::take(&mut self.forgiving_start));
         // The fields of whoever was here before go with their save.
         let _ = dungeon_core::save::forget(self.save_dir());
         self.clear_the_ground();
@@ -4234,7 +4479,9 @@ impl Game {
             self.log(&format!(
                 "{name}, {what}, wakes in the looters' camp at dawn with {silver} silver."
             ));
-            self.log("Leave through the south flap. Follow the road north for the red alehouse or south for the trail. Click a tent to walk inside.");
+            if self.settings.hints {
+                self.log("Leave through the south flap. Follow the road north for the red alehouse or south for the trail. Click a tent to walk inside.");
+            }
         }
         self.log("Nothing here moves unless you do. Move with the numpad or arrow keys.");
         self.refresh_ui();
@@ -4323,6 +4570,7 @@ impl Game {
     }
 
     fn show_log(&mut self) {
+        let whisper = self.whisper_colour();
         let lines: Vec<String> = self
             .messages
             .iter()
@@ -4330,7 +4578,7 @@ impl Game {
                 // Square brackets are the label's own markup.
                 let plain = line.trim_start_matches(WHISPER_MARK).replace('[', "[lb]");
                 if line.starts_with(WHISPER_MARK) {
-                    format!("[color=#{WHISPER_COLOUR}]\u{201c}{plain}\u{201d}[/color]")
+                    format!("[color=#{whisper}]\u{201c}{plain}\u{201d}[/color]")
                 } else {
                     plain
                 }
@@ -4893,8 +5141,21 @@ impl Game {
             .collect();
         carried.sort();
         carried.dedup();
+        let (title, left, next) = if self.world.forgiving() {
+            (
+                "GOES DOWN",
+                "Left where they fell",
+                "Press Enter: the diggers carry them back, and they wake in camp at dawn.",
+            )
+        } else {
+            (
+                "IS DEAD",
+                "Left for whoever comes next",
+                "Press Enter, and the next looter wakes in the same camp.",
+            )
+        };
         let text = format!(
-            "\n   {} IS DEAD   \n\n   {cause}, on turn {} of the expedition.   \n\n   Left for whoever comes next:   \n   {}   \n\n   Press Enter, and the next looter wakes in the same camp.   \n",
+            "\n   {} {title}   \n\n   {cause}, on turn {} of the expedition.   \n\n   {left}:   \n   {}   \n\n   {next}   \n",
             player.name.to_uppercase(),
             self.world.turn(),
             if carried.is_empty() {
@@ -5021,6 +5282,20 @@ impl Game {
         }
         if let Some(panel) = &mut self.death_panel {
             panel.set_visible(false);
+        }
+        if self.world.forgiving() {
+            // The same looter, carried home: play goes straight on.
+            let said = self.world.wake_spared();
+            self.clear_the_ground();
+            self.enter_play();
+            self.save_now();
+            for event in said {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.refresh_ui();
+            return;
         }
         self.make_heir();
         self.refresh_ui();

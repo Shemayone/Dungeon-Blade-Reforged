@@ -458,6 +458,10 @@ pub struct World {
     pub(crate) perks: crate::perk::PerkState,
     /// What the later rites leave running, and the witch's lessons.
     pub(crate) later: crate::later::Later,
+    /// A forgiving world: a looter who goes down wakes in camp at the
+    /// next dawn instead of dying (decision 9.5). Chosen when the world
+    /// starts and kept for it.
+    pub(crate) forgiving: bool,
 }
 
 impl World {
@@ -568,6 +572,7 @@ impl World {
             settlement: Default::default(),
             perks: Default::default(),
             later: Default::default(),
+            forgiving: false,
         }
     }
 

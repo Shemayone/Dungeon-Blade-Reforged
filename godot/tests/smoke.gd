@@ -77,6 +77,8 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	# Keys and text as they ship, whatever an earlier run left set.
+	game.options_line("reset")
 	if scenario == "music":
 		await _run_music()
 		return
@@ -184,6 +186,9 @@ func _ready() -> void:
 		return
 	if scenario == "continue":
 		await _run_continue()
+		return
+	if scenario == "options":
+		await _run_options()
 		return
 	# The main menu: with nothing saved, Enter begins a new looter.
 	await _key(KEY_ENTER)
@@ -650,7 +655,7 @@ func _run_opening() -> void:
 	await _snap("intro")
 	await _key(KEY_ESCAPE)
 	await _snap("title")
-	await _click(260, 380) # New looter
+	await _click(260, 360) # New looter
 	await _click(180, 277) # Barbarian
 	await _snap("creation")
 	await _click(286, 400) # Blank slate
@@ -3762,4 +3767,64 @@ func _run_story() -> void:
 	game.show_journal()
 	await _shot("382_the_journal_of_the_second_act")
 	await _key(KEY_ESCAPE)
+
+func _run_options() -> void:
+	# The settings file outlives the run: start and end with the defaults.
+	game.options_line("reset")
+	await _shot("o1_menu_with_options")
+	print("options: ", game.options_line("open"))
+	await _shot("o2_options")
+	# Larger text, high contrast, the master volume down a step.
+	game.options_line("select 0")
+	game.options_line("key Right")
+	game.options_line("select 1")
+	game.options_line("key Enter")
+	game.options_line("select 3")
+	var line: String = game.options_line("key Left")
+	print("changed: ", line)
+	if not line.begins_with("text 2 contrast true display 0 volume [9, 10, 10, 10] hints true moved 0 font 22"):
+		return _fail("text, colours and volume change at once")
+	# Step south on S: sneak takes the old key.
+	game.options_line("select 9")
+	line = game.options_line("key Enter")
+	if not line.contains("waiting true"):
+		return _fail("Enter waits for the key to bind")
+	line = game.options_line("key S")
+	print("bound: ", line)
+	if not line.contains("moved 2") or not line.contains("Sneak takes Down"):
+		return _fail("S steps south and Down sneaks")
+	await _shot("o3_key_bound")
+	line = game.options_line("key Escape")
+	if not line.contains("closed"):
+		return _fail("Escape leaves the options")
+	if game.options_line("play S") != "Down" or game.options_line("play Down") != "S":
+		return _fail("play reads S as Down and Down as S: %s %s" % [game.options_line("play S"), game.options_line("play Down")])
+	# A forgiving world, chosen as it starts.
+	await _key(KEY_ENTER)
+	print("creation: ", game.forgiving_line("on"))
+	await _shot("o4_a_forgiving_world")
+	await _key(KEY_ENTER)
+	line = game.forgiving_line("")
+	print("begun: ", line)
+	if not line.begins_with("forgiving true alive true"):
+		return _fail("the world forgives")
+	# S steps south now.
+	var before: String = game.state_line()
+	await _key(KEY_S)
+	await _key(KEY_S)
+	print("stepped: ", before, " -> ", game.state_line())
+	if game.state_line() == before:
+		return _fail("S takes a step")
+	await _shot("o5_larger_text")
+	game.legacy_line("die")
+	await _shot("o6_goes_down")
+	line = game.forgiving_line("wake")
+	print("woke: ", line)
+	if not line.begins_with("forgiving true alive true camp true wounds 1 carried 0 dead false spared 1"):
+		return _fail("the looter wakes in camp with one wound and nothing")
+	if not line.ends_with("(a forgiving world)"):
+		return _fail("the menu marks a forgiving world")
+	await _shot("o7_woke_in_camp")
+	game.options_line("reset")
+	get_tree().quit(0)
 

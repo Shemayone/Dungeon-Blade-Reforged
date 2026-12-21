@@ -468,6 +468,35 @@
             see_also: ["guts", "torch", "rations"],
         ),
         (
+            id: "going_down",
+            kind: Page,
+            title: "Going down, and those who come after",
+            group: "Pages",
+            lead: [
+                "A looter at no wound points left is dying, with five turns for each point of [[brawn|Brawn]] unless the bleeding is stopped. A looter who dies stays dead: the world goes on, and the next looter wakes in the same camp, in the world as the last one left it.",
+                "Whether a world forgives is chosen when it is made, on the screen where the first looter is made, and kept for that world. The menu marks a forgiving world.",
+            ],
+            sections: [
+                (
+                    heading: "Where the dead lie",
+                    text: ["The body lies where it fell with all it carried, and the place is marked on the map. Under the barrows it may get up after a few restocks, in its own gear, and be put down again; the other gangs may go through it first. One who comes after can heap stones over it, and it will not rise."],
+                ),
+                (
+                    heading: "A forgiving world",
+                    list: [
+                        "A looter who goes down is carried back by the diggers and wakes in camp at the next dawn, with one serious wound dressed.",
+                        "They come back with nothing: all they carried lies where they fell, with a body of rags and gear that never gets up. A gang may still go through it.",
+                        "Their ratings, perks, rites and sorcerer's marks are kept, and the hired hands who were along make their own way and do not hire on again.",
+                        "The list of the fallen still names each fall, and says the looter woke in camp.",
+                    ],
+                ),
+            ],
+            notes: [
+                "Options, on the main menu, sets the keys, the size of the text, high contrast, the window, the volume of each kind of sound and whether hints are shown.",
+            ],
+            see_also: ["brawn", "checks"],
+        ),
+        (
             id: "grave_goods",
             kind: Page,
             title: "Grave goods",
