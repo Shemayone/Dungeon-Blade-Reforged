@@ -277,6 +277,10 @@ Run `python3 tools/art/crypts.py` after rebuilding to refresh the
 | [`crypt_barrow.png`](../../docs/play/kit_barrow.png) | Barrow | The Shield Hall uses slate and iron with red standards |
 | [`crypt_great_barrow.png`](../../docs/play/kit_great_barrow.png) | Great barrow | The Sun Vault uses green stone and bronze sunbursts |
 
+The `chambers` scenario on seed 2 shows the [Root Cairn](../../docs/play/crypt_cairn.webp),
+[Shield Hall](../../docs/play/crypt_barrow.webp) and [Sun Vault](../../docs/play/crypt_great_barrow.webp)
+in play. The site determines the palette. The placement of pots, graves and stairs follows the room stamp.
+
 All cells are 32×32. Rows and columns start at zero.
 
 - Rows 0–8 form the octagon. Stairs, thresholds and breaks follow the actual map.

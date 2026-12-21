@@ -3402,6 +3402,9 @@ func _run_chambers() -> void:
 		if not game.has_light():
 			await _key(KEY_L)
 		await _shot("216_" + slug + "_crypt")
+		if not game.stand_in_crypt_octagon(size):
+			return _fail("missing eight-sided grave for " + size)
+		await _shot("217_" + slug + "_octagon")
 	await _finish()
 
 

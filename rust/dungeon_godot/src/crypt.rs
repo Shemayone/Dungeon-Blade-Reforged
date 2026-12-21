@@ -300,3 +300,35 @@ impl<'a> Crypts<'a> {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dungeon_core::{field, FieldParams};
+
+    #[test]
+    fn each_gate_matches_the_crypt_below_it() {
+        let world = field::generate(2, &FieldParams::default());
+        let mut seen = [false; 3];
+        for (i, &(mouth, _)) in world.mounds().iter().enumerate() {
+            let foot = GridPos::new(1, mouth.x, mouth.y);
+            let info = world.mound_info(i).unwrap();
+            let (zone, below) = mound(&world, foot).expect("a crypt below the gate");
+            assert_eq!(zone, i);
+            assert_eq!(world.zone_at(mouth), world.zone_at(foot));
+            assert_eq!(Style::from_mound(info), Style::from_mound(below));
+            let (index, hill, sheet) = match size_name(&world, foot).unwrap() {
+                "cairn" => (0, "surface/cairn", "tiles/crypt_cairn"),
+                "barrow" => (1, "surface/barrow", "tiles/crypt_barrow"),
+                "great barrow" => (2, "surface/great_barrow", "tiles/crypt_great_barrow"),
+                name => panic!("missing tileset for {name}"),
+            };
+            assert_eq!(Style::from_mound(info).hill(), hill);
+            assert_eq!(Style::from_mound(below).sheet(), sheet);
+            assert!(size_name(&world, mouth).is_none());
+            assert!(size_name(&world, GridPos::new(2, mouth.x, mouth.y)).is_none());
+            seen[index] = true;
+        }
+        assert!(seen.into_iter().all(|found| found));
+    }
+}

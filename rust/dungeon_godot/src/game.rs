@@ -2374,21 +2374,44 @@ impl Game {
                     return None;
                 }
                 let style = crate::crypt::Style::from_mound(info);
-                self.art.sheet(style.sheet())?;
+                let atlas = self.art.sheet(style.sheet())?;
+                if atlas.get_width() != 288 || atlas.get_height() != 768 {
+                    return None;
+                }
+                self.art.sheet(style.hill())?;
                 Some((if inside { foot } else { mouth.offset(0, 1) }, name))
             });
         let Some((at, name)) = found else {
             return GString::new();
         };
-        self.world.player_mut().pos = at;
-        self.world.refresh_sight();
-        let target = self.player_pixel_center();
-        if let Some(camera) = &mut self.camera {
-            camera.set_position(target);
-            camera.reset_smoothing();
-        }
-        self.refresh_ui();
+        self.show_chamber(at);
         GString::from(name)
+    }
+
+    /// The comparison sheet uses one octagon per style. Find a matching
+    /// chamber in the generated field, even when it is off the entry stair.
+    #[func]
+    fn stand_in_crypt_octagon(&mut self, size: GString) -> bool {
+        use dungeon_core::picture::ChamberArt;
+        let size = size.to_string();
+        let spot = self.world.pictures().iter().find_map(|p| {
+            if p.level != 1
+                || !matches!(
+                    p.art,
+                    ChamberArt::Octagon | ChamberArt::OctagonOpen | ChamberArt::OctagonPassage
+                )
+            {
+                return None;
+            }
+            let at = GridPos::new(1, p.x + 4, p.y + 5);
+            (crate::crypt::size_name(&self.world, at) == Some(size.as_str())
+                && self.world.actor_at(at).is_none()
+                && self.world.is_passable(at))
+            .then_some(at)
+        });
+        let Some(at) = spot else { return false };
+        self.show_chamber(at);
+        true
     }
 
     /// Sets the looter down inside the first chamber drawn from the
@@ -2399,6 +2422,11 @@ impl Game {
         let Some(at) = self.world.picture_spot(&picture.to_string()) else {
             return false;
         };
+        self.show_chamber(at);
+        true
+    }
+
+    fn show_chamber(&mut self, at: GridPos) {
         self.world.player_mut().pos = at;
         self.world.refresh_sight();
         let target = self.player_pixel_center();
@@ -2407,7 +2435,6 @@ impl Game {
             camera.reset_smoothing();
         }
         self.refresh_ui();
-        true
     }
 
     /// Stands the looter just inside the way into a hand-made tomb of

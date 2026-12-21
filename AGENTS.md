@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 732 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 10 front-end tests, 57 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 732 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 11 front-end tests, 57 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -363,7 +363,7 @@ Writing a scenario:
 
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
 
-**Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. The `chambers` scenario uses `stand_at_crypt` on seed 2 to check the three gates and landings alongside the five existing chamber pictures.
+**Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. `crypt::tests::each_gate_matches_the_crypt_below_it` checks every gate and the zone below it on seed 2. On the same seed the `chambers` scenario checks both sheet sizes and surface art, then uses `stand_at_crypt` and `stand_in_crypt_octagon` for three gates, landings and eight-sided graves alongside the five existing chamber pictures.
 
 **Sound.** `python3 tools/audio/build_audio.py` synthesises every effect, loop and ambient bed into `godot/audio` and writes the manifest `sounds.json` (id, bus, loop, positional, volume, files, use); `--only id,id` rebuilds a few, `--imports` sets loop flags in the `.import` files after Godot has imported new files. Each sound is a decorated function (`@sound("id", kind, bus, use, ...)`). Every id in the manifest must be played somewhere and every maze district must have a bed (test `every_sound_is_heard`).
 

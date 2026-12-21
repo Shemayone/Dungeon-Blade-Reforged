@@ -536,7 +536,7 @@ Append an entry here for each part if you cannot write to the design document's 
 - A mound's recorded size selects the hill, gate and first-level tiles. Its zone ties the stair to the same building on both levels. The gate hints at the usual chamber count without giving away extra passages. The six threshold frames still show whether the entrance is clear, blocked or disturbed.
 - The Root Cairn uses dry stone, roots, packed clay, a slab grave and fired pots. The Shield Hall uses slate, red standards and iron. The Sun Vault uses green stone and bronze. These are art directions for the existing three sizes. The status line names the size in the field data. Rank changes the floor design independently, and condition adds sherds, roots or rubble.
 - The octagon follows the original nine-cell plan. Other rooms use loose tiles. Only remembered cells are painted and neighbouring tiles see an undiscovered door as solid wall. The original long hall pictures and deeper district sets remain in use. All new art is reproducible with fixed local seeds.
-- The chambers script visits both sides of each size of entrance. No changes to generation, movement, loot or saves. Still owed is player feedback on how reliably the three approaches communicate scale at a distance.
+- The chambers script visits both sides of each size of entrance and finds all three eight-sided rooms in a generated field. The first landing may be a passage, so the script checks the room independently. The renderer test checks the match at every entrance in that field. No changes to generation, movement, loot or saves. Still owed is player feedback on how reliably the three approaches communicate scale at a distance.
 
 ### Pack and barrow field, 21 December 2026 (save version 48)
 
