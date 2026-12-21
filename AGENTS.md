@@ -273,7 +273,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `trade_ui.rs` | The counter screen |
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2 |
-| `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Opening film, title and menu, character creation, options, shared drawing for them |
+| `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
 | `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
