@@ -158,6 +158,8 @@
                         "Creatures placed together share what they know. When one starts hunting, the others in earshot come to look.",
                         "Those that take stairs follow a looter they hunt up or down by the way the looter went, and go back the same way once they give up. The dead among them come out under the sky only at night, and the dawn sends them back below.",
                         "A creature placed in a maze district deeper than its own tier gains 1 Attack, 1 Defence and 1 Hit for each tier of the difference, at most 2.",
+                        "What wanders in under the earth is one of the district's own walkers, or of the place's tier where there is no district; a stronger result is one of a tier deeper. When the living wander in it is a gang of [[rival_looter|rival looters]], a cell of the [[tomb_cultist|tomb cult]] from the third tier down, or a lone [[scavenger]], and only one band walks a level at a time.",
+                        "A creature that strikes first from the dark, with no light on it, may catch the looter unawares: a [[detection|Detection]] check, and on a failure the looter's Defence is 6 for that blow. A carried light is the surest guard against it.",
                     ],
                 ),
                 (
@@ -1583,13 +1585,14 @@
                         "Searching (E): a full check against the district's difficulty, for traps and hidden doors nearby.",
                         "Spotting a lurker, such as a [[crypt_spider]] or [[niche_lurker]], at Hard as the looter comes beside it.",
                         "Noticing a [[scavenger]] before it reaches the pack.",
+                        "Not being caught unawares by a creature that strikes first from the dark.",
                     ],
                 ),
                 (
                     heading: "Perks",
                     list: [
                         "At 4, eye for stone: noticing traps and hidden doors in passing loses its -2.",
-                        "At 6, sixth sense: a turn of warning, and the way it comes from, before something wandering arrives.",
+                        "At 6, sixth sense: a turn of warning, and the way it comes from, before something wandering arrives, and never caught unawares.",
                     ],
                 ),
             ],
@@ -1718,6 +1721,7 @@
                         "Judging a gang's mood when it is first met (Standard).",
                         "Talking, calming and threatening in a parley.",
                         "Hired hands: a looter can keep half their Empathy in hire, rounded up.",
+                        "Hands are not spared what the looter sets off: one on or beside a blade, spears, darts or a crossbow gets clear on 4 or more on a d6 or takes the hurt, and one standing in gas may choke, fall asleep or lose their nerve.",
                         "Taking on a caught [[scavenger]] as a porter (Hard).",
                         "Telling a true whisper from a false one, if Empathy is the better of Empathy and [[lore|Lore]].",
                     ],

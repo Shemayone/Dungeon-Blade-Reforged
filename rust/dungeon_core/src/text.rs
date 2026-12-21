@@ -290,6 +290,10 @@ pub struct HiredText {
     pub scavenger_hired: Vec<String>,
     pub scavenger_refuses: Vec<String>,
     pub scavenger_gone: Vec<String>,
+    pub trapped: Vec<String>,
+    pub ducks: Vec<String>,
+    pub chokes: Vec<String>,
+    pub sleeps: Vec<String>,
 }
 
 impl HiredText {
@@ -332,6 +336,10 @@ impl HiredText {
             &mut self.scavenger_hired,
             &mut self.scavenger_refuses,
             &mut self.scavenger_gone,
+            &mut self.trapped,
+            &mut self.ducks,
+            &mut self.chokes,
+            &mut self.sleeps,
         ]
     }
 }

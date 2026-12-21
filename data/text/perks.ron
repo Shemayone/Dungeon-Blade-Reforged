@@ -30,7 +30,7 @@
         (id: "steady_rite", name: "Steady rite", text: "A Standard rite that fails takes no price."),
         (id: "second_price", name: "Second price", text: "A rite's price in blood is paid in nerve, or its price in nerve in blood, when the other comes cheaper."),
         (id: "eye_for_stone", name: "Eye for stone", text: "Noticing traps and hidden doors in passing loses its -2."),
-        (id: "sixth_sense", name: "Sixth sense", text: "A turn of warning, and the way it comes from, before something wandering arrives."),
+        (id: "sixth_sense", name: "Sixth sense", text: "A turn of warning, and the way it comes from, before something wandering arrives, and never caught unawares."),
         (id: "field_surgeon", name: "Field surgeon", text: "Serious wounds are treated at Standard."),
         (id: "stitch_the_dying", name: "Stitch the dying", text: "Stopping the dying is Hard, and done on yourself without penalty."),
         (id: "lasting_coat", name: "Lasting coat", text: "Venom laid on a blade lasts twice as many wounding blows."),

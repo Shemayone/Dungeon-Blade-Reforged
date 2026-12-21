@@ -278,6 +278,9 @@ pub struct OrderRow {
     pub note: String,
 }
 
+/// What a hand must roll on a d6 to get clear of a trap.
+pub const TRAP_DODGE: i32 = 4;
+
 fn fill(line: &str, name: &str) -> String {
     line.replace("{name}", name)
 }
@@ -1075,6 +1078,9 @@ impl World {
         if self.hire.hands[h].lot == Lot::Broken {
             return self.hand_runs(h, id, events);
         }
+        if let Some(spent) = self.hand_in_gas(h, id, events) {
+            return spent;
+        }
         let here = self.actor(id).pos;
         let player = self.player().pos;
         let hand = &self.hire.hands[h];
@@ -1399,6 +1405,19 @@ impl World {
         if hits == 0 {
             return;
         }
+        self.hand_takes(h, hits, seen, events);
+    }
+
+    /// Hits on a hired hand: it falls at its last, and says so short
+    /// of it where the looter can see.
+    pub(crate) fn hand_takes(&mut self, h: usize, hits: u32, seen: bool, events: &mut Vec<Event>) {
+        let Some(target) = self.hire.hands[h].actor else {
+            return;
+        };
+        let Some(them) = self.actor(target).kind.stats() else {
+            return;
+        };
+        let name = self.hire.hands[h].name.clone();
         let actor = &mut self.actors[target.0 as usize];
         actor.hits_taken += hits;
         if actor.hits_taken >= them.hits {
@@ -1406,6 +1425,93 @@ impl World {
         } else if seen {
             let line = pick(&mut self.play_rng, &text().camp.hireling.hurt);
             events.push(Event::Message(format!("{name} is hurt. \"{line}\"")));
+        }
+    }
+
+    /// The hands caught by a trap the looter set off: those standing on
+    /// it or, for what strikes from the wall or floor, beside it. Each
+    /// gets clear on a 4 or more on a d6; the rest take its damage.
+    pub(crate) fn hands_in_the_trap(
+        &mut self,
+        at: GridPos,
+        damage: i32,
+        beside: bool,
+        events: &mut Vec<Event>,
+    ) {
+        for h in self.hands_out() {
+            let Some(id) = self.hire.hands[h].actor else {
+                continue;
+            };
+            let pos = self.actor(id).pos;
+            let caught = pos == at || (beside && pos.level == at.level && pos.is_adjacent(at));
+            if !caught || !self.actor(id).alive {
+                continue;
+            }
+            let name = self.hire.hands[h].name.clone();
+            let seen = self.is_visible(pos);
+            let t = &text().hired;
+            if self.play_rng.range(1, 6) >= TRAP_DODGE {
+                if seen {
+                    let line = pick(&mut self.play_rng, &t.ducks);
+                    events.push(Event::Message(fill(&line, &name)));
+                }
+                continue;
+            }
+            let Some(them) = self.actor(id).kind.stats() else {
+                continue;
+            };
+            let hits = match wound::classify(damage - them.armour, them.threshold) {
+                Hurt::None => 0,
+                Hurt::Graze(_) | Hurt::Light => 1,
+                Hurt::Serious => 2,
+                Hurt::Mortal => them.hits,
+            };
+            if seen {
+                let line = pick(&mut self.play_rng, &t.trapped);
+                events.push(Event::Message(fill(&line, &name)));
+            }
+            self.hand_takes(h, hits, seen, events);
+        }
+    }
+
+    /// A hand standing in a cloud of gas, at the start of its turn: a
+    /// third of the time choking gas costs a hit, sleeping gas puts it
+    /// down for thirty turns, and panic tries its nerve. Some(cost)
+    /// when the gas took the turn.
+    fn hand_in_gas(&mut self, h: usize, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
+        let here = self.actor(id).pos;
+        let now = self.turn();
+        let kind = self
+            .clouds
+            .iter()
+            .find(|c| c.until > now && c.pos.level == here.level && c.pos.distance(here) <= 1)
+            .map(|c| c.kind)?;
+        if self.play_rng.range(1, 3) != 1 {
+            return None;
+        }
+        let name = self.hire.hands[h].name.clone();
+        let seen = self.is_visible(here);
+        let t = &text().hired;
+        match kind {
+            crate::trap::TrapKind::ChokingGas => {
+                if seen {
+                    let line = pick(&mut self.play_rng, &t.chokes);
+                    events.push(Event::Message(fill(&line, &name)));
+                }
+                self.hand_takes(h, 1, seen, events);
+                Some(cost::WAIT)
+            }
+            crate::trap::TrapKind::SleepingGas => {
+                if seen {
+                    let line = pick(&mut self.play_rng, &t.sleeps);
+                    events.push(Event::Message(fill(&line, &name)));
+                }
+                Some(crate::trap::SLEEP_TURNS as u32 * cost::STEP)
+            }
+            _ => {
+                self.hand_nerve(h, events);
+                None
+            }
         }
     }
 
@@ -1726,6 +1832,59 @@ mod tests {
             .into_iter()
             .find(|o| o.deal == Deal::Hire(trade))
             .expect("every trade is on the list")
+    }
+
+    #[test]
+    fn a_hand_beside_a_blade_trap_ducks_or_is_cut() {
+        let (mut cut, mut ducked) = (0, 0);
+        for seed in 0..40 {
+            let mut w = hall();
+            w.play_rng = crate::rng::Rng::new(seed);
+            let (_, id) = take_on(&mut w, Trade::ManAtArms);
+            let here = w.player().pos;
+            let trap = w.add_trap(crate::trap::TrapKind::Blade, here.offset(1, 0), 1);
+            w.actors[id.0 as usize].pos = here.offset(1, 1);
+            w.spring(trap, here, false, &mut Vec::new());
+            match w.actor(id).hits_taken {
+                0 => ducked += 1,
+                _ => cut += 1,
+            }
+        }
+        assert!(cut > 0 && ducked > 0, "{cut} cut, {ducked} ducked");
+        // Two away, the blade misses them.
+        let mut w = hall();
+        let (_, id) = take_on(&mut w, Trade::ManAtArms);
+        let here = w.player().pos;
+        let trap = w.add_trap(crate::trap::TrapKind::Blade, here.offset(1, 0), 1);
+        w.actors[id.0 as usize].pos = here.offset(3, 1);
+        for _ in 0..10 {
+            w.spring(trap, here, false, &mut Vec::new());
+        }
+        assert_eq!(w.actor(id).hits_taken, 0);
+    }
+
+    #[test]
+    fn a_hand_left_waiting_in_choking_gas_chokes() {
+        let mut w = hall();
+        let (h, id) = take_on(&mut w, Trade::Torchbearer);
+        let here = w.player().pos;
+        let spot = here.offset(8, 0);
+        w.actors[id.0 as usize].pos = spot;
+        w.hire.hands[h].order = Order::Wait;
+        w.hire.hands[h].post = Some(spot);
+        let until = w.turn() + crate::trap::CLOUD_TURNS;
+        w.clouds.push(crate::trap::Cloud {
+            kind: crate::trap::TrapKind::ChokingGas,
+            pos: spot,
+            until,
+            spent: false,
+        });
+        w.refresh_sight();
+        let events = wait(&mut w, crate::trap::CLOUD_TURNS as u32);
+        assert!(w.actor(id).hits_taken > 0, "{}", messages(&events));
+        assert!(said(&events, &text().hired.chokes), "{}", messages(&events));
+        // The looter, well clear of it, breathes easy.
+        assert_eq!(w.player().health.penalty(), 0);
     }
 
     #[test]

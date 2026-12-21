@@ -1312,7 +1312,11 @@ mod tests {
                     }
                 }
             }
-            assert_eq!(w.player().pos, at(7, 4));
+            // Stamping along, the shambler may fall on them from the
+            // dark and take hold before the end of the passage.
+            if quiet {
+                assert_eq!(w.player().pos, at(7, 4));
+            }
             (state(&w, shambler), w.actor(shambler).pos, checks, w.turn())
         };
         let (crept, stayed, checks, turns) = walk(true);

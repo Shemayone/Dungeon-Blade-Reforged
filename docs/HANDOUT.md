@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 99, save version 45, 691 core tests pass (3 ignored), 50 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks, the road and the dead of 14b, are in).
+As of 21 December 2026: `main` is at PR 100, save version 45, 697 core tests pass (3 ignored), 50 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks, the road, the dead and the living of 14b, are in).
 
 ## Contents
 
@@ -481,10 +481,10 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | The dead | False shapes at the edge of sight for the haunted; the local names district themes give creatures | 10b, 10c | Should |
 | The dead | ~~The out-of-tier bonus: +1 Attack, Defence and Hit per tier above the creature's own, at most 2~~ Done in PR 99 | 10e | Must |
 | The dead | Jars breaking in a fall; burning oil underfoot | 10b | Should |
-| The living | Looters, whisperers, cultists and scavengers on the wandering table; ambush by creatures | 10 | Must |
+| The living | ~~Looters, whisperers, cultists and scavengers on the wandering table; ambush by creatures~~ Done in PR 100 | 10 | Must |
 | The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; gangs and the dead fighting each other; tracking a gang by its marks | 10d | Should |
 | The living | A gang waiting outside a fresh dig; gangs selling rumours; a dead hired hand raised by the cult; cult cells raising what they kill; the bone heap striking gangs | 10d, 10e | Should |
-| Hired help | Hands harmed by gas and traps | 10d | Must |
+| Hired help | ~~Hands harmed by gas and traps~~ Done in PR 100 | 10d | Must |
 | Tools | Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits | 6, 11 | Should |
 | Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
 | Lore | Whispers as a third source of a lord's name | 10e | Should |
@@ -528,6 +528,17 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14b the living and hired hands, 21 December (PR 100, no save change)
+
+- **Built:** in `wander.rs`, `Living` (gang, cult, scavenger from a d10 by tier), `wanders(kind)`, `World::wanderers(up)` and the fallback `wanderers_of_tier`, `living_band`. In `fight.rs`, `ambushed` and `AMBUSH_DEFENCE`. In `hire.rs`, `hand_takes`, `hands_in_the_trap` (called from `trap.rs` spring for blade, spears, darts and crossbow) and `hand_in_gas` (start of a hand's turn), with new lines `trapped`, `ducks`, `chokes`, `sleeps` in `data/text/hired.ron`. Codex: two bestiary Behaviour lines, Detection uses and sixth sense, an Empathy line on hands.
+- **Decisions:**
+  - *What wanders:* the creature result is drawn by weight from the district theme's own creatures of the tier there that walk about (rat packs, beetles, bone-walkers, shamblers, ghouls, mourning shades, wraiths); lurkers, guardians, lords, hands and the living never wander singly. Outside a district (crypts, the surface) a fixed table per tier is used. The stronger result is one creature from a tier deeper, not three of the same. Her blood-bound still come on a 6 once her thralls walk.
+  - *The living:* the looters result rolls a d10: 1-5 a gang of rival looters, 6-8 a cell of the tomb cult from tier 3 down (a gang above it), 9-10 a lone scavenger. One band of the living per level; a second result is a sign. Whisperers keep their own row.
+  - *Ambush:* the first strike of a fight by a creature on which no light falls (brightness 0, which in the crypts means outside the looter's light) rolls Detection at Standard, wounds counting against it. A failure sets the looter's Defence to 6 for that blow. Sixth sense is never caught. Adjacent cells always count as seen (they are felt), so "seen" could not be the test; light is. This changed one old test's dice: a shambler following a stamping looter in the dark now may take hold before the end of the passage.
+  - *Hands and traps:* a hand on or beside a blade, spear, dart or crossbow trap the looter sets off gets clear on 4+ on a d6 (`TRAP_DODGE`), else takes the trap's damage less armour, classed as for a looter (graze or light 1 hit, serious 2, mortal all). Pits and blocks only take the looter's own cell, where a hand cannot stand.
+  - *Hands and gas:* a hand within a tile of a live cloud has a 1 in 3 chance each of its turns: choking costs a hit and the turn, sleeping gas puts it down for 30 turns, panic gas tries its nerve.
+- **Still owed in this area:** the "Should" rows of the living (a following gang, surrender, gangs fighting the dead, marks).
 
 ### 14b the dead, 21 December (PR 99, no save change)
 

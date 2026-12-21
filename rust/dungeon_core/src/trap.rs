@@ -674,6 +674,7 @@ impl World {
                     events,
                     "Something bright comes out of the wall at waist height.",
                 );
+                self.hands_in_the_trap(trap.pos, 9, true, events);
                 if self.avoid_roll(kind, forewarned, events) {
                     say(
                         events,
@@ -693,6 +694,7 @@ impl World {
                     return;
                 }
                 say(events, "Spear points come up through the floor.");
+                self.hands_in_the_trap(trap.pos, 7, true, events);
                 if self.avoid_roll(kind, forewarned, events) {
                     say(events, "You are off the stone before they are through it.");
                     back(self, events);
@@ -724,6 +726,7 @@ impl World {
                     return;
                 }
                 say(events, "The wall spits darts.");
+                self.hands_in_the_trap(trap.pos, 5, true, events);
                 if self.avoid_roll(kind, forewarned, events) {
                     say(events, "They rattle off the far wall.");
                     return;
@@ -750,6 +753,7 @@ impl World {
                     return;
                 }
                 say(events, "A cord parts, and something in the dark lets go.");
+                self.hands_in_the_trap(trap.pos, 7, true, events);
                 if self.avoid_roll(kind, forewarned, events) {
                     say(
                         events,
