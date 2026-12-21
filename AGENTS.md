@@ -284,6 +284,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `chunk.rs` | The ground drawn a square of tiles at a time |
 | `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
 | `shadows.rs`, `godot/cast_shadow.gdshader` | Draws the silhouettes of standing figures and raised furniture between the ground and sprites. A unit test checks which furnishings cast shadows. The `chambers` run checks daylight and moves the apparent torch across the looter to test the shadow direction. |
+| `mist.rs`, `godot/mist.gdshader` | The moor's fog follows the sight mask between scenery and the `Foreground` node. The `road` run checks drifting pixels, clicks passing through and rain clearing the mist. The `chambers` run checks a foggy cairn by day and night and the clear crypt below. |
 | `godot/local_light.gdshaderinc` | Both shaders use the same light map, torch hand, flicker, falloff and frame bounds. The high bit of the source kind marks tiles that block sight and cannot receive floor shadows. |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
@@ -398,6 +399,8 @@ Writing a scenario:
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
 
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
+
+**Moor mist.** `ONLY=mist python3 tools/art/build.py --extra` runs `tools/art/mist.py` to rebuild `surface/mist.png`. The front-end sheet test checks the path used by `mist.rs`.
 
 **The Red Princess.** `tools/art/creatures_sorceress.py` draws the two seated buyers and the blood sorceress. Rebuild with `python3 tools/art/build.py --creatures`. The `story` run captures the tent before and after `buyer_unveils`. `python3 tools/art/test_bestiary.py` checks every creature strip and the player sheets tinted for risen looters.
 

@@ -1163,6 +1163,7 @@ mod every_kind_has_a_picture {
             include_str!("crypt.rs"),
             include_str!("game.rs"),
             include_str!("magic.rs"),
+            include_str!("mist.rs"),
             include_str!("../../dungeon_core/src/puzzle.rs"),
         ] {
             for path in named_sheets(source) {

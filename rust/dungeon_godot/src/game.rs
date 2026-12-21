@@ -91,6 +91,8 @@ pub struct Game {
     ground_stale: bool,
     lighting: Option<crate::lighting::Lighting>,
     shadows: Option<Gd<crate::shadows::Shadows>>,
+    mist: Option<crate::mist::Mist>,
+    foreground: Option<Gd<Node2D>>,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
     field_start: bool,
@@ -241,6 +243,8 @@ impl INode2D for Game {
             ground_stale: true,
             lighting: None,
             shadows: None,
+            mist: None,
+            foreground: None,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
             saved_turn: 0,
@@ -306,6 +310,21 @@ impl INode2D for Game {
         shadows.hide();
         self.base_mut().add_child(&shadows);
         self.shadows = Some(shadows);
+
+        // Draw the weather over scenery but under figures, targeting and text.
+        if let Some(mist) = crate::mist::Mist::new(&self.art) {
+            self.base_mut().add_child(&mist.layer);
+            self.mist = Some(mist);
+        }
+        let mut foreground = Node2D::new_alloc();
+        foreground.set_name("Foreground");
+        foreground.set_use_parent_material(true);
+        foreground.connect(
+            "draw",
+            &Callable::from_object_method(&self.to_gd(), "draw_foreground"),
+        );
+        self.base_mut().add_child(&foreground);
+        self.foreground = Some(foreground);
         self.audio = Audio::new();
         for node in self.audio.nodes() {
             self.base_mut().add_child(&node);
@@ -640,6 +659,9 @@ impl INode2D for Game {
             self.tend_the_ground();
         }
         self.base_mut().queue_redraw();
+        if let Some(layer) = &mut self.foreground {
+            layer.queue_redraw();
+        }
         let mini = !self.any_panel_open();
         if let Some(hud) = &mut self.hud {
             hud.bind_mut().mini = mini;
@@ -648,17 +670,11 @@ impl INode2D for Game {
     }
 
     fn draw(&mut self) {
-        let Some(camera) = self.camera.clone() else {
+        let Some((x0, y0, x1, y1)) = self.cells_in_view() else {
             return;
         };
         let mut canvas = self.to_gd().upcast::<CanvasItem>();
-        let half = self.base().get_viewport_rect().size / camera.get_zoom() / 2.0;
-        let center = camera.get_screen_center_position();
         let level = self.world.current_level();
-        let x0 = (((center.x - half.x) / TILE).floor() as i32 - 1).max(0);
-        let y0 = (((center.y - half.y) / TILE).floor() as i32 - 1).max(0);
-        let x1 = (((center.x + half.x) / TILE).ceil() as i32 + 1).min(level.width);
-        let y1 = (((center.y + half.y) / TILE).ceil() as i32 + 1).min(level.height);
 
         let beat = (self.anim_time * 4.0) as u32;
         let camp = self.world.at_camp();
@@ -667,9 +683,8 @@ impl INode2D for Game {
                 .camp_plots(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
         use dungeon_core::road::Weather;
-        let weather = self.world.weather_here().filter(|_| !camp);
+        let rain = !camp && self.world.weather_here() == Some(Weather::Rain);
         let here = self.world.player().pos;
-        let fog_reach = self.world.sight_reach(here.level).max(1) as f32;
         let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
         for y in y0..y1 {
@@ -860,46 +875,49 @@ impl INode2D for Game {
                 if shade.a > 0.0 {
                     canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
                 }
-                // The sky's weather over the open ground.
-                match weather {
-                    Some(Weather::Fog) => {
-                        // A pale veil, thickening outward to a white wall.
-                        let far = pos.distance(here) as f32 / fog_reach;
-                        let veil = if visible {
-                            (far * far * 0.55).min(0.55)
-                        } else {
-                            0.82
-                        };
-                        canvas.draw_rect(
-                            Rect2::new(at, Vector2::splat(TILE)),
-                            Color::from_rgba(0.70, 0.73, 0.74, veil),
-                        );
+                if rain && visible {
+                    // A few slanting streaks a cell, falling with the turns.
+                    let seed = (x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663)) as u32;
+                    for n in 0..3u32 {
+                        let h = seed
+                            .wrapping_add((turn as u32).wrapping_mul(2_654_435_761))
+                            .wrapping_add(n * 40_503);
+                        let h = h ^ (h >> 13);
+                        let dx = (h % 56) as f32 + 4.0;
+                        let dy = ((h >> 8) % 44) as f32 + 4.0;
+                        let from = at + Vector2::new(dx, dy);
+                        canvas
+                            .draw_line_ex(
+                                from,
+                                from + Vector2::new(-4.0, 14.0),
+                                Color::from_rgba(0.72, 0.78, 0.86, 0.35),
+                            )
+                            .width(1.0)
+                            .done();
                     }
-                    Some(Weather::Rain) if visible => {
-                        // A few slanting streaks a cell, falling with the turns.
-                        let seed = (x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663)) as u32;
-                        for n in 0..3u32 {
-                            let h = seed
-                                .wrapping_add((turn as u32).wrapping_mul(2_654_435_761))
-                                .wrapping_add(n * 40_503);
-                            let h = h ^ (h >> 13);
-                            let dx = (h % 56) as f32 + 4.0;
-                            let dy = ((h >> 8) % 44) as f32 + 4.0;
-                            let from = at + Vector2::new(dx, dy);
-                            canvas
-                                .draw_line_ex(
-                                    from,
-                                    from + Vector2::new(-4.0, 14.0),
-                                    Color::from_rgba(0.72, 0.78, 0.86, 0.35),
-                                )
-                                .width(1.0)
-                                .done();
-                        }
-                    }
-                    _ => {}
                 }
             }
         }
+    }
+
+    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+        self.handle_input(event);
+    }
+}
+
+#[godot_api]
+impl Game {
+    #[func]
+    fn draw_foreground(&self) {
+        let Some((x0, y0, x1, y1)) = self.cells_in_view() else {
+            return;
+        };
+        let Some(layer) = self.foreground.clone() else {
+            return;
+        };
+        let mut canvas = layer.upcast::<CanvasItem>();
+        let beat = (self.anim_time * 4.0) as u32;
+        let camp = self.world.at_camp();
 
         if camp {
             self.art
@@ -1232,7 +1250,7 @@ impl INode2D for Game {
         }
     }
 
-    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
+    fn handle_input(&mut self, event: Gd<InputEvent>) {
         if self.making.is_some() {
             // Nothing to do on the trail but walk it.
             return;
@@ -1317,11 +1335,7 @@ impl INode2D for Game {
             }
         }
     }
-}
 
-#[godot_api]
-
-impl Game {
     /// Whether a new looter's field is still being made: the test
     /// scripts wait on this before they press anything more.
     #[func]
@@ -4515,6 +4529,13 @@ impl Game {
             (y1 - 1).max(y0).div_euclid(chunk::SIDE),
         );
         let stale = std::mem::take(&mut self.ground_stale);
+        let center = self.player_pixel_center();
+        if let (Some(mist), Some(camera)) = (&mut self.mist, &self.camera) {
+            if stale {
+                mist.update(&self.world, center);
+            }
+            mist.fit(camera);
+        }
         if stale {
             let active = self.lighting.is_some();
             self.lighting = crate::lighting::Lighting::update(self.lighting.take(), &self.world);
