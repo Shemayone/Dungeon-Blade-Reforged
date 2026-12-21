@@ -360,7 +360,7 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks the three imported strip sizes and the stage order and saves 61 frame and trace pairs.
 
-The `voices` run calls `whisperer_line` with each era, opens D and asks a name, hears a memory and makes a promise. `tools/art/whisperers.py` draws four poses and three portrait stages per era. Run it from the root with a `build/` directory for a proof sheet. `test_bestiary.py` checks both sets against the files.
+The `voices` run calls `whisperer_line` with each era, clicks its tile, reopens with D and asks a name, hears a memory and makes a promise. It completes the Bronze request, answers a question and releases the ghost. `tools/art/whisperers.py` draws four poses and three portrait stages per era. Run it from the root with a `build/` directory for a proof sheet. `test_bestiary.py` checks both sets against the files.
 
 The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits the ranger. The `gang` run also checks a crew's trade and recruitment pages after a truce.
 
@@ -382,6 +382,8 @@ Writing a scenario:
 **The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `fuzz N seed` lines and prints the log after each. Use it for QA passes and for reproducing a player's report.
 
 ## 11. Art, sound and music
+
+**Sprite refreshes.** When Petr asks for a sprite refresh, first show him a preview of the proposed sprites in chat, before replacing the current art or integrating the new sprites into the game.
 
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
 

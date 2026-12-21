@@ -2708,6 +2708,14 @@ func _run_voices() -> void:
 		if not line.contains("seen true") or line.contains(" away 0 "):
 			return _fail("missing apparition " + origin + line)
 		await _shot(origin + "_shadow")
+		var xy := line.split(" at ")[1].split(" ")[0].split(",")
+		var cell := Vector2(int(xy[0]), int(xy[1]))
+		var point: Vector2 = game.get_global_transform_with_canvas() * (cell * 32 + Vector2(16, 16))
+		var before: String = game.state_line()
+		await _click(point.x, point.y)
+		if not game.dialogue_line().contains("Past") or game.state_line() != before:
+			return _fail("clicking the ghost should start a free conversation " + line)
+		await _key(KEY_ESCAPE)
 		await _key(KEY_D)
 		if not game.dialogue_line().contains("Past"):
 			return _fail("cannot speak to " + origin)
@@ -2725,6 +2733,44 @@ func _run_voices() -> void:
 		if not game.dialogue_line().contains("Task"):
 			return _fail("no reply to the promise")
 		await _key(KEY_ESCAPE)
+
+	# Follow one promise through the world and answer the dead in turn.
+	if game.stand_at_crypt("cairn", false) != "cairn":
+		return _fail("no open ground for the old river")
+	game.whisperer_line("bronze")
+	await _key(KEY_D)
+	await _keys(KEY_1, 6)
+	if not game.dialogue_line().contains("Remember"):
+		return _fail("cannot remember the river on the moor " + game.dialogue_line())
+	await _key(KEY_1)
+	await _key(KEY_ESCAPE)
+	if game.stand_at_crypt("cairn", true) != "cairn":
+		return _fail("no crypt beneath the cairn")
+	if game.has_light():
+		await _key(KEY_L)
+	await _key(KEY_D)
+	await _key(KEY_4)
+	if not game.dialogue_line().contains("Speak"):
+		return _fail("cannot speak in the dark " + game.dialogue_line())
+	await _key(KEY_1)
+	await _shot("bronze_hearth")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_D)
+	await _key(KEY_1)
+	var question: String = game.dialogue_line()
+	for answer in ["Kind", "Frank", "Cruel"]:
+		if not question.contains(answer):
+			return _fail("missing reply to the ghost " + question)
+	await _shot("bronze_question")
+	await _key(KEY_1)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_D)
+	await _key(KEY_4)
+	if not game.dialogue_line().contains("Release"):
+		return _fail("no farewell after the promise")
+	await _key(KEY_2)
+	if not game.whisperer_line("").begins_with("none") or game.screen_line() == "dialogue":
+		return _fail("releasing a companion should end the conversation")
 	await _finish()
 
 func _run_haunt() -> void:

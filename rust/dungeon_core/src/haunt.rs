@@ -273,7 +273,7 @@ impl World {
             if let Some(h) = self.haunt.as_mut() {
                 h.quiet = 0;
             }
-            if !self.muted() && !self.awaiting_question() && !self.volunteer(events) {
+            if !self.muted() && !self.volunteer(events) {
                 self.whisper(events);
             }
         }
@@ -612,10 +612,7 @@ impl World {
                     Some((item, _)) if self.play_rng.percent(50) => self
                         .line(&text().whispers.stolen)
                         .replace("{item}", &self.item(item).plain_name()),
-                    _ => self
-                        .voice_murmur()
-                        .filter(|_| self.play_rng.percent(50))
-                        .unwrap_or_else(|| self.line(&text().whispers.owner)),
+                    _ => self.voice_murmur(&text().whispers.owner),
                 };
                 (Some(line.replace("{dead}", &h.name)), Said::Other)
             }
@@ -627,11 +624,7 @@ impl World {
         let (line, said) = match line {
             Some(line) => (line, said),
             None if roll == 6 => return Said::Nothing,
-            None => (
-                self.voice_murmur()
-                    .unwrap_or_else(|| self.line(&text().whispers.murmur)),
-                Said::Other,
-            ),
+            None => (self.voice_murmur(&text().whispers.murmur), Said::Other),
         };
         events.push(Event::Whisper(line));
         self.voice_spoke(false, false);

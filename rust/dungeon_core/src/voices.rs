@@ -439,21 +439,23 @@ impl World {
             self.voices.waiting.remove(n)
         } else {
             let mut name = h.name.clone();
-            let era = forced
-                .unwrap_or_else(|| self.play_rng.choose(&[Era::Hesk, Era::Bronze, Era::Lost]));
-            let life = self
-                .play_rng
-                .below_incl(book().people[&era].lives.len() as u32 - 1)
-                as usize;
+            // The same encounter always gives the same life. Expanding
+            // the cast must not reroll later combat, travel or loot.
+            let mut story = crate::rng::Rng::new(
+                self.play_rng.clone().next_u64() ^ u64::from_le_bytes(*b"whispers"),
+            );
+            let era = forced.unwrap_or_else(|| story.choose(&[Era::Hesk, Era::Bronze, Era::Lost]));
+            let life = story.below_incl(book().people[&era].lives.len() as u32 - 1) as usize;
             let mut former = None;
             if era == Era::Lost {
-                if let Some((dead, record)) = self.fallen_voice().filter(|_| {
-                    forced.is_some() || self.play_rng.percent(rules().past_looter_percent)
-                }) {
+                if let Some((dead, record)) = self
+                    .fallen_voice()
+                    .filter(|_| forced.is_some() || story.percent(rules().past_looter_percent))
+                {
                     name = dead;
                     former = Some(record);
                 } else {
-                    name = crate::names::looter_name(&mut self.play_rng);
+                    name = crate::names::looter_name(&mut story);
                 }
             } else if era == Era::Bronze {
                 name = book().people[&era].lines[&format!("name_{life}")].clone();
@@ -523,10 +525,18 @@ impl World {
             truth
         }
     }
-    pub(crate) fn voice_murmur(&mut self) -> Option<String> {
-        let lines = &self.ghost_voice()?.script().whispers;
-        let n = self.play_rng.below_incl(lines.len() as u32 - 1);
-        Some(lines[n as usize].clone())
+    pub(crate) fn voice_murmur(&mut self, shared: &[String]) -> String {
+        // One choice, just as for the original pool of murmurs.
+        let personal = self
+            .ghost_voice()
+            .map_or(&[][..], |v| v.script().whispers.as_slice());
+        let n = self
+            .play_rng
+            .below_incl((shared.len() + personal.len() - 1) as u32) as usize;
+        shared
+            .get(n)
+            .unwrap_or_else(|| &personal[n - shared.len()])
+            .clone()
     }
     pub(crate) fn voice_spoke(&mut self, lie: bool, known: bool) {
         let now = self.turn();
@@ -1185,6 +1195,14 @@ impl World {
             return;
         }
         if let Some(q) = v.question.filter(|q| Some(*q) != v.announced) {
+            // Use an idle line or a silence for the invitation. Never
+            // talk over a hint, its check, or a voluntary scouting report.
+            if let Some(n) = events.iter().rposition(|e| matches!(e, Event::Whisper(_))) {
+                if n + 1 != events.len() || v.scout_after == now + rules().scout_interval {
+                    return;
+                }
+                events.pop();
+            }
             v.announced = Some(q);
             events.push(Event::Whisper(v.line(q.key())));
             events.push(Event::Message(v.line("invitation")));
@@ -1193,11 +1211,6 @@ impl World {
         }
     }
 
-    pub(crate) fn awaiting_question(&self) -> bool {
-        self.ghost_voice().is_some_and(|v| {
-            self.turn() >= v.next_question && v.question != v.announced && v.question.is_some()
-        })
-    }
     pub(crate) fn shelter(&mut self, events: &mut Vec<Event>) -> i32 {
         if std::mem::take(&mut self.voices.blessing) {
             events.push(Event::Message(book().common["sheltered"].clone()));

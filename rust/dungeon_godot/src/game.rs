@@ -610,10 +610,11 @@ impl INode2D for Game {
         self.hover = level
             .cell(cell.0, cell.1)
             .filter(|c| {
-                self.world.is_visible(pos)
-                    && (c.has_entities()
-                        || creature
-                        || self.world.camp_walkers().iter().any(|w| w.pos == pos))
+                self.world.whisperer_in_view() == Some(pos)
+                    || self.world.is_visible(pos)
+                        && (c.has_entities()
+                            || creature
+                            || self.world.camp_walkers().iter().any(|w| w.pos == pos))
             })
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
@@ -1271,7 +1272,7 @@ impl INode2D for Game {
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
             if button.is_pressed() {
-                self.on_click(button.get_button_index());
+                self.on_click(button.get_button_index(), button.get_position());
             }
         }
     }
@@ -7747,15 +7748,30 @@ impl Game {
             .map(|(_, path)| path)
     }
 
-    fn on_click(&mut self, button: MouseButton) {
+    fn on_click(&mut self, button: MouseButton, point: Vector2) {
+        // The apparition occupies no entity slot and can move between
+        // frames. Test the actual click against its current tile.
+        if button == MouseButton::LEFT {
+            if let Some(at) = self.world.whisperer_in_view() {
+                let local = self
+                    .base()
+                    .get_global_transform_with_canvas()
+                    .affine_inverse()
+                    * point;
+                let tile = Rect2::new(
+                    Vector2::new(at.x as f32, at.y as f32) * TILE,
+                    Vector2::splat(TILE),
+                );
+                if tile.contains_point(local) && self.world.actor_at(at).is_none() {
+                    self.talk_to_ghost();
+                    return;
+                }
+            }
+        }
         let Some(pos) = self.hovered_pos() else {
             return;
         };
         if button == MouseButton::LEFT {
-            if self.world.whisperer_in_view() == Some(pos) && self.world.actor_at(pos).is_none() {
-                self.talk_to_ghost();
-                return;
-            }
             if self.world.covered(pos) {
                 if let Some(plot) = self.world.camp_plot(pos) {
                     self.log(&self.world.plot_name(plot));
