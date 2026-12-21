@@ -1,5 +1,5 @@
 //! Short, interruptible rite playback in map pixels. No timers in the world.
-use crate::art::Pose;
+use crate::art::{Art, Pose};
 use crate::feedback::{center, label, stroke, Figure};
 use crate::paint::TILE;
 use dungeon_core::fight::Combatant;
@@ -7,18 +7,106 @@ use dungeon_core::rite::{Cast, CastOutcome as Outcome, Miscast, Price, RiteId as
 use dungeon_core::{ActorId, GridPos, World};
 use godot::classes::{CanvasItem, Font};
 use godot::prelude::*;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
 const RELEASE: f32 = 0.21;
 const CONTACT: f32 = 0.46;
 const END: f32 = 0.98;
-const INK: Color = Color::from_rgba8(25, 13, 37, 255);
-const VIOLET: Color = Color::from_rgba8(191, 131, 255, 255);
-const ICE: Color = Color::from_rgba8(128, 226, 255, 255);
-const BONE: Color = Color::from_rgba8(255, 248, 213, 255);
-const GOLD: Color = Color::from_rgba8(255, 201, 88, 255);
-const SCARLET: Color = Color::from_rgba8(255, 103, 95, 255);
-const JADE: Color = Color::from_rgba8(111, 244, 173, 255);
+const GOLD: Color = Color::from_rgba8(229, 194, 128, 255);
+const SCARLET: Color = Color::from_rgba8(229, 133, 111, 255);
+const JADE: Color = Color::from_rgba8(182, 203, 163, 255);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Family {
+    Gravefire,
+    BlackSun,
+    Bloodthorn,
+}
+
+impl Family {
+    // This is a choice of pictures only. The rite and its outcome come from the event.
+    fn of(rite: Rite) -> Self {
+        match rite {
+            Rite::CorpseLight
+            | Rite::SpeakWithTheDead
+            | Rite::StillTheRestless
+            | Rite::BindAWhisperer
+            | Rite::BindTheRisen
+            | Rite::CallTheBones
+            | Rite::TheLongSleep => Self::Gravefire,
+            Rite::BlackFire
+            | Rite::Shroud
+            | Rite::GraveSight
+            | Rite::Unseal
+            | Rite::WardTheThreshold
+            | Rite::NameTheDead => Self::BlackSun,
+            Rite::BloodMend
+            | Rite::RedSight
+            | Rite::BloodRite
+            | Rite::SeverTheThread
+            | Rite::BorrowedStrength => Self::Bloodthorn,
+        }
+    }
+
+    fn sheet(self) -> &'static str {
+        match self {
+            Self::Gravefire => "magic/gravefire",
+            Self::BlackSun => "magic/black_sun",
+            Self::Bloodthorn => "magic/bloodthorn",
+        }
+    }
+
+    fn ink(self) -> Color {
+        match self {
+            Self::Gravefire => JADE,
+            Self::BlackSun => Color::from_rgba8(206, 182, 211, 255),
+            Self::Bloodthorn => Color::from_rgba8(229, 171, 130, 255),
+        }
+    }
+}
+
+// One source pixel is half a map pixel, just like the actor underneath it.
+struct Sprite {
+    frame: u32,
+    at: Vector2,
+    left: bool,
+    angle: f32,
+    trim: f32,
+}
+
+impl Sprite {
+    fn new(frame: u32, at: Vector2, left: bool) -> Self {
+        Self {
+            frame,
+            at,
+            left,
+            angle: 0.,
+            trim: 0.,
+        }
+    }
+
+    fn draw(&self, c: &mut Gd<CanvasItem>, art: &Art, family: Family) {
+        let Some(sheet) = art.sheet(family.sheet()) else {
+            return;
+        };
+        // Only the travelling frames have an off-centre pivot to accommodate the tail.
+        let pivot = if (8..20).contains(&self.frame) {
+            40.
+        } else {
+            32.
+        };
+        let size = Vector2::new(64. - self.trim, 64.);
+        let src = Rect2::new(Vector2::new(self.frame as f32 * 64. + self.trim, 0.), size);
+        let dest = Rect2::new(Vector2::new(self.trim - pivot, -32.) * 0.5, size * 0.5);
+        let scale = Vector2::new(if self.left { -1. } else { 1. }, 1.);
+        c.draw_set_transform_ex((self.at * 2.).round() * 0.5)
+            .rotation(self.angle)
+            .scale(scale)
+            .done();
+        c.draw_texture_rect_region(&sheet, dest, src);
+        c.draw_set_transform(Vector2::ZERO);
+    }
+}
 
 pub struct Magic {
     cast: Cast,
@@ -156,8 +244,7 @@ impl Magic {
             if c.fell && t > 0.30 {
                 f.pose = Pose::Fallen;
             }
-            let d = center(who.at) - center(c.from);
-            f.offset = (d / d.length().max(1.) * (6. - 19. * t).max(0.)).round();
+            f.offset = self.recoil();
         }
         let dest = next.map_or(actor.pos, |s| s.at);
         if !c.fell && t > 0.63 && who.at.is_adjacent(dest) && world.is_visible(dest) {
@@ -166,105 +253,130 @@ impl Magic {
         Some(f)
     }
 
-    fn tint(&self) -> Color {
-        if self.study() {
-            return GOLD;
-        }
-        match self.cast.rite {
-            Rite::BlackFire | Rite::GraveSight | Rite::BindAWhisperer => VIOLET,
-            Rite::BloodMend | Rite::BindTheRisen | Rite::CallTheBones => JADE,
-            Rite::RedSight | Rite::BloodRite | Rite::SeverTheThread => SCARLET,
-            Rite::WardTheThreshold | Rite::Unseal | Rite::BorrowedStrength => GOLD,
-            _ => ICE,
-        }
-    }
-
-    pub fn ground(&self, c: &mut Gd<CanvasItem>) {
-        let rise = (self.time / RELEASE).min(1.);
-        let at = center(self.cast.from) + Vector2::DOWN * 13.;
-        let tint = if self.cast.outcome == Outcome::Critical {
-            GOLD
-        } else {
-            self.tint()
+    fn recoil(&self) -> Vector2 {
+        let Some(who) = self.cast.subject else {
+            return Vector2::ZERO;
         };
-        let r = 9. + rise * 7. + self.progress() * 5.;
-        seal(c, at, r, self.time * 2., tint, 1. - self.progress());
+        if !self.cast.fell && self.cast.hits_after <= who.hits_taken {
+            return Vector2::ZERO;
+        }
+        let d = center(who.at) - center(self.cast.from);
+        (d / d.length().max(1.) * (6. - 19. * self.progress()).max(0.)).round()
     }
 
-    pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>) {
+    fn sprite(&self, hand: Vector2) -> Option<Sprite> {
+        if self.study() {
+            return None;
+        }
+        let left = !self.right;
+        if self.time < RELEASE {
+            let frame = (8. * self.time / RELEASE) as u32;
+            return Some(Sprite::new(frame.min(7), hand, left));
+        }
+        let phase = ((self.time - RELEASE) / (CONTACT - RELEASE)).min(1.);
+        if !self.works() {
+            // The same small shape unwinds in the fingers. Nothing leaves the caster.
+            return (self.time < CONTACT).then(|| {
+                Sprite::new(
+                    7 - (phase * 7.) as u32,
+                    hand + Vector2::DOWN * (phase * 3.),
+                    left,
+                )
+            });
+        }
+        let from = center(self.cast.from);
+        let mut to = center(self.cast.to);
+        let here = self.cast.from == self.cast.to;
+        if here && self.cast.rite == Rite::CorpseLight {
+            to += Vector2::new(if left { -8. } else { 8. }, -8.);
+        }
+        if self.time >= CONTACT {
+            let frame = 20 + (self.progress() * 12.) as u32;
+            return (frame < 31).then(|| Sprite::new(frame, to + self.recoil(), left));
+        }
+        let travel = phase * (0.68 + 0.32 * phase);
+        let lift = if here {
+            4.
+        } else if Family::of(self.cast.rite) == Family::Gravefire {
+            2.
+        } else {
+            0.5
+        };
+        let at = hand + (to - hand) * travel + Vector2::UP * (PI * travel).sin() * lift;
+        if here {
+            // Carry the ember back to the body without a horizontal tail across the face.
+            return Some(Sprite::new(4 + (phase * 4.) as u32, at, left));
+        }
+        let mut sprite = Sprite::new(8 + (phase * 12.) as u32, at, left);
+        let d = to - from;
+        sprite.angle = (if left { -d.y } else { d.y }).atan2(d.x.abs());
+        // Uncover the trail as the head moves. Keep the leading shape intact at release.
+        sprite.trim = (40. - 2. * (at - hand).length()).round().clamp(0., 23.);
+        Some(sprite)
+    }
+
+    pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>, art: &Art) {
         let cast = &self.cast;
         let from = center(cast.from);
         let hand = from + Vector2::new(if self.right { 12. } else { -12. }, -4.);
         let to = center(cast.to);
-        let tint = self.tint();
-        let phase = ((self.time - RELEASE) / (CONTACT - RELEASE)).clamp(0., 1.);
+        let family = Family::of(cast.rite);
         let t = self.progress();
         let bad = matches!(cast.outcome, Outcome::Miscast(_) | Outcome::LostScroll);
-        let color = if bad {
-            SCARLET
-        } else if cast.outcome == Outcome::Critical {
-            GOLD
-        } else {
-            tint
-        };
-        if self.time < RELEASE {
-            let f = self.time / RELEASE;
-            for n in 0..6 {
-                let v = ray(n, 6, f * 1.4);
-                let a = hand + v * (13. - 9. * f);
-                stroke(c, a, a + v * 2., tint, 1.);
-            }
-            jewel(c, hand, 1. + 3. * f, tint);
-        } else if self.time < CONTACT {
-            if self.study() {
-                scroll(c, hand, phase);
-            } else if !self.works() {
-                burst(c, hand, phase, if bad { SCARLET } else { tint }, 9.);
-            } else if cast.from != cast.to {
-                trail(c, hand, to, phase, tint, cast.rite == Rite::BlackFire);
-            } else {
-                let aim = from + Vector2::UP * 19.;
-                let p = hand + (aim - hand) * phase + Vector2::UP * (phase * PI).sin() * 5.;
-                jewel(c, p, 4., tint);
-                burst(c, p, phase * 0.6, tint, 10.);
-            }
-        } else {
+        if let Some(sprite) = self.sprite(hand) {
+            sprite.draw(c, art, family);
+        }
+        if self.study() && self.time < CONTACT {
+            scroll(c, hand, self.time / CONTACT);
+        }
+        if self.time >= CONTACT {
             let at = if self.works() { to } else { from };
-            if self.works() {
-                effect(c, cast.rite, at, t, tint);
-                if cast.outcome == Outcome::Critical {
-                    burst(c, at, t, GOLD, 27.);
+            let ink = if bad || (!self.works() && !self.study()) {
+                SCARLET
+            } else if self.study() || cast.outcome == Outcome::Critical {
+                GOLD
+            } else {
+                family.ink()
+            };
+            if bad && !self.works() && t < 0.6 {
+                for n in -5..=5 {
+                    if n != 2 {
+                        for sign in [-1, 1] {
+                            pixel(c, hand, sign * n, n, SCARLET);
+                        }
+                    }
                 }
-            } else if self.study() {
-                burst(c, hand, t, color, 18.);
-            } else if bad {
-                burst(c, from, 1. - t, SCARLET, 23.);
-                if t < 0.6 {
-                    for side in [-1., 1.] {
-                        let v = Vector2::new(6. * side, 7.);
-                        stroke(c, hand - v, hand + v, SCARLET, 2.);
+            } else if cast.outcome == Outcome::Critical && t < 0.5 {
+                let p = at + Vector2::new(-8., -6. - (t * 6.).round());
+                for n in -3..=3 {
+                    pixel(c, p, 0, n, GOLD);
+                    if t < 0.3 {
+                        pixel(c, p, n, 0, GOLD);
                     }
                 }
             }
             // Keep the outcome away from the caster and its cost caption.
-            let y = if at.y > from.y { 31. } else { -24. };
-            let ink = if !self.works() && !self.study() {
-                SCARLET
-            } else {
-                color
-            };
+            let y = if at.y > from.y { 28. } else { -21. };
             label(
                 c,
                 font,
                 at + Vector2::DOWN * (y - (2. * t).round()),
                 &self.caption,
                 ink,
+                19,
             );
         }
         if !self.payment.is_empty() && self.time >= RELEASE {
             let below_target = self.works() && to.y > from.y;
-            let y = if below_target { -24. } else { 32. };
-            label(c, font, from + Vector2::DOWN * y, &self.payment, SCARLET);
+            let y = if below_target { -21. } else { 28. };
+            label(
+                c,
+                font,
+                from + Vector2::DOWN * y,
+                &self.payment,
+                SCARLET,
+                19,
+            );
         }
     }
 }
@@ -320,242 +432,25 @@ fn result(c: &Cast) -> String {
     }
 }
 
-fn ray(n: i32, count: i32, spin: f32) -> Vector2 {
-    let a = TAU * n as f32 / count as f32 + spin;
-    Vector2::new(a.cos(), a.sin())
+fn pixel(c: &mut Gd<CanvasItem>, at: Vector2, x: i32, y: i32, color: Color) {
+    let pos = at + Vector2::new(x as f32, y as f32) * 0.5;
+    c.draw_rect(Rect2::new(pos, Vector2::splat(0.5)), color);
 }
 
-fn fade(mut tint: Color, alpha: f32) -> Color {
-    tint.a *= alpha.clamp(0., 1.);
-    tint
-}
-
-// Six broken arcs and diamonds on the ground, foreshortened to match the tiles.
-fn seal(c: &mut Gd<CanvasItem>, at: Vector2, r: f32, spin: f32, tint: Color, alpha: f32) {
-    let ellipse = |i| at + ray(i, 36, spin) * Vector2::new(r, r * 0.32);
-    for i in 0..36 {
-        let p = ellipse(i).round();
-        if i % 6 == 0 {
-            c.draw_rect(
-                Rect2::new(p - Vector2::ONE, Vector2::splat(2.)),
-                fade(BONE, alpha),
-            );
-        } else if i % 6 != 5 {
-            c.draw_line_ex(p, ellipse(i + 1).round(), fade(tint, alpha))
-                .width(1.2)
-                .done();
-        }
-    }
-}
-
-fn jewel(c: &mut Gd<CanvasItem>, p: Vector2, r: f32, tint: Color) {
-    let p = p.round();
-    c.draw_circle(p, r * 2.2, fade(tint, 0.17));
-    c.draw_circle(p, r + 1., INK);
-    c.draw_circle(p, r, tint);
-    c.draw_circle(p, r * 0.57, if tint == VIOLET { INK } else { BONE });
-    c.draw_rect(Rect2::new(p - Vector2::ONE, Vector2::splat(1.5)), BONE);
-}
-
-fn burst(c: &mut Gd<CanvasItem>, p: Vector2, t: f32, tint: Color, reach: f32) {
-    let near = (1. - (1. - t).powi(2)) * reach;
-    for n in 0..12 {
-        let v = ray(n, 12, 0.24) * if n % 2 == 0 { 1. } else { 0.72 };
-        let a = p + v * near;
-        let b = a + v * (1. - t) * 7.;
-        if (b - a).length() > 0.85 {
-            stroke(c, a, b, if n % 3 == 0 { BONE } else { tint }, 1.3);
-        }
-    }
-}
-
-fn trail(c: &mut Gd<CanvasItem>, from: Vector2, to: Vector2, phase: f32, tint: Color, fire: bool) {
-    let line = to - from;
-    let length = line.length().max(1.);
-    let side = Vector2::new(-line.y, line.x) / length;
-    let head = phase * length;
-    let tail = head.min(if fire { 56. } else { 35. });
-    let point = |f: f32| {
-        let t = (head - tail * f) / length;
-        from + line * t
-            + side * (t * PI).sin() * 4.
-            + Vector2::UP * f * (5. + (t * 29. - phase * 7.).sin() * 3.)
-    };
-    // Overlapping beads keep the dark core continuous, even on diagonals.
-    for n in (1..=36).rev() {
-        let u = n as f32 / 36.;
-        let p = point(u);
-        let width = 1. + (1. - u) * if fire { 4. } else { 1. };
-        if fire {
-            c.draw_circle(p.round(), width + 2., fade(tint, 0.12));
-            c.draw_circle(p.round(), width, INK);
-            if n % 5 == 0 {
-                flame(
-                    c,
-                    p,
-                    (n as f32 + phase * 14.).sin() * 3.,
-                    width * 2.7,
-                    1. - u * 0.6,
-                );
-            }
-        }
-        c.draw_circle(p.round(), width * 0.5, tint);
-    }
-    jewel(c, point(0.), if fire { 5. } else { 3. }, tint);
-}
-
-// A curling tongue of fire with a dark heart and one rising ember. Keeping
-// the smallest step a pixel wide avoids degenerate faces as the flame dies.
-fn flame(c: &mut Gd<CanvasItem>, at: Vector2, bend: f32, height: f32, alpha: f32) {
-    if height < 1. {
-        return;
-    }
-    for row in 0..height.ceil() as i32 {
-        let f = row as f32 / height;
-        let p = (at + Vector2::new((f * 4.6).sin() * bend, -row as f32)).round();
-        let r = ((1. - f) * height * 0.2).round().min(3.);
-        c.draw_rect(
-            Rect2::new(p - Vector2::RIGHT * r, Vector2::new(1. + r * 2., 1.)),
-            fade(VIOLET, alpha),
-        );
-        if r >= 1. {
-            c.draw_rect(
-                Rect2::new(p - Vector2::RIGHT * (r - 1.), Vector2::new(r * 2. - 1., 1.)),
-                fade(INK, alpha),
-            );
-        }
-    }
-    let spark = (at + Vector2::new(-bend, height * -1.3 - 1.)).round();
-    c.draw_rect(Rect2::new(spark, Vector2::ONE), fade(BONE, alpha));
-}
-
-fn scroll(c: &mut Gd<CanvasItem>, p: Vector2, phase: f32) {
-    let w = 3. + (phase * 3.).round();
-    c.draw_rect(
-        Rect2::new(p - Vector2::new(w, 5.), Vector2::new(2. * w, 10.)),
-        BONE,
-    );
-    for y in [-5., 5.] {
-        stroke(
-            c,
-            p + Vector2::new(-w - 1., y),
-            p + Vector2::new(w + 1., y),
-            GOLD,
-            1.,
-        );
-    }
-    for y in [-2., 0., 2.] {
-        c.draw_line(
-            p + Vector2::new(-w + 1., y),
-            p + Vector2::new(w - 2., y),
-            INK,
-        );
-    }
-}
-
-fn effect(c: &mut Gd<CanvasItem>, rite: Rite, at: Vector2, t: f32, tint: Color) {
-    let rise = 1. - (1. - t).powi(2);
-    let alpha = (1. - t) * 1.6;
-    let up = Vector2::UP;
-    match rite {
-        Rite::BlackFire => {
-            burst(c, at, t, VIOLET, 19.);
-            for n in -3i32..=3 {
-                let x = n as f32;
-                let p = at + Vector2::new(x * 3., 12. - 19. * rise);
-                let high = (18. - x.abs() * 3. + (x * 7. + t * 20.).sin() * 4.) * (1. - t);
-                flame(c, p, (x + t * 10.).sin() * 2., high, alpha);
-            }
-        }
-        Rite::CorpseLight | Rite::TheLongSleep | Rite::BloodRite => {
-            let r = 5. + rise * 48.;
-            c.draw_circle(at, r, fade(tint, 0.12 * alpha));
-            c.draw_circle_ex(at, r, fade(tint, alpha))
-                .filled(false)
-                .width(1.5)
-                .done();
-            burst(c, at, t, tint, 32.);
-            if rite == Rite::CorpseLight {
-                jewel(c, at + up * 15., 4. * (1. - t), tint);
-            }
-        }
-        Rite::BloodMend | Rite::BorrowedStrength => {
-            for n in 0..5 {
-                let p = at
-                    + Vector2::new(
-                        (n as f32 * 2.4).sin() * 12.,
-                        13. - t * 28. - (n % 3) as f32 * 5.,
-                    );
-                let d = 2.6 * (1. - t * t);
-                if d > 0.6 {
-                    stroke(c, p - up * d, p + up * d, tint, 1.3);
-                    let across = if rite == Rite::BloodMend { d } else { d * 1.6 };
-                    let top = if rite == Rite::BloodMend {
-                        p
-                    } else {
-                        p + up * d
-                    };
-                    for sign in [-1., 1.] {
-                        stroke(c, top, p + Vector2::RIGHT * across * sign, tint, 1.3);
-                    }
-                }
-            }
-        }
-        Rite::RedSight | Rite::GraveSight | Rite::NameTheDead => {
-            let p = at + up * 13.;
-            let w = Vector2::RIGHT * 10.;
-            let h = up * (PI * t).sin() * 5.;
-            for side in [-1., 1.] {
-                stroke(c, p - w, p + h * side, tint, 1.);
-                stroke(c, p + w, p + h * side, tint, 1.);
-            }
-            jewel(c, p, 2., tint);
-        }
-        Rite::WardTheThreshold | Rite::Unseal | Rite::SeverTheThread => {
-            for side in [-1., 1.] {
-                let offset = if rite == Rite::WardTheThreshold {
-                    10. * (1. - rise)
-                } else {
-                    14. * rise
-                };
-                let p = at + Vector2::RIGHT * offset * side;
-                stroke(c, p - up * 9., p + up * 9., tint, 2.);
-                for sign in [-1., 1.] {
-                    let end = p + up * 9. * sign;
-                    stroke(c, end, end + Vector2::RIGHT * 4. * side, tint, 1.);
-                }
-            }
-            burst(c, at, t, tint, 14.);
-        }
-        Rite::Shroud | Rite::BindAWhisperer | Rite::SpeakWithTheDead => {
-            for n in 0..14 {
-                let path = |f: f32| {
-                    let v = ray(n, 14, f * 4.);
-                    at + Vector2::new(v.x * (16. - f * 6.), 12. + v.y * 8. - f * 30.)
-                };
-                let p = path(t).round();
-                c.draw_line_ex(p, path(t - 0.18).round(), fade(tint, alpha * 0.42))
-                    .width(2.)
-                    .done();
-                c.draw_rect(Rect2::new(p, Vector2::ONE), fade(BONE, alpha));
-            }
-        }
-        Rite::StillTheRestless | Rite::CallTheBones | Rite::BindTheRisen => {
-            let descent = rite == Rite::StillTheRestless;
-            let y = if descent {
-                26. * rise - 14.
+fn scroll(c: &mut Gd<CanvasItem>, at: Vector2, phase: f32) {
+    let w = 2 + (phase * 4.).round() as i32;
+    for y in -6i32..=6 {
+        let roll = y == -6 || y == 6;
+        let edge = w + i32::from(roll);
+        for x in -edge..=edge {
+            let ink = if roll || x.abs() == w {
+                Color::from_rgba8(160, 114, 68, 255)
+            } else if y % 3 == 0 && x.abs() < w - 1 {
+                Color::from_rgba8(52, 33, 25, 255)
             } else {
-                13. - rise * 28.
+                GOLD
             };
-            seal(c, at + Vector2::DOWN * y, 13., t * 3., tint, alpha);
-            for n in 0..6 {
-                let x = ray(n, 6, t * 1.7);
-                let p = at + Vector2::new(x.x * 13., y + x.y * 6.);
-                let tip = p + up * if descent { 4. } else { -5. };
-                c.draw_line_ex(p.round(), tip.round(), fade(tint, alpha))
-                    .width(1.2)
-                    .done();
-            }
+            pixel(c, at, x, y, ink);
         }
     }
 }
@@ -588,12 +483,13 @@ pub fn durations(w: &World) -> impl Iterator<Item = (&'static str, u64)> {
 }
 
 pub fn veil(c: &mut Gd<CanvasItem>, at: Vector2, time: f32) {
-    for n in 0..12 {
-        let a = ray(n, 12, time * 1.8);
-        let p = at + Vector2::new(a.x * 15., a.y * 7. + (time * 2. + a.x).sin() * 5.);
-        c.draw_line_ex(p.round(), (p + Vector2::UP * 5.).round(), fade(ICE, 0.45))
-            .width(1.3)
-            .done();
+    for n in 0..6 {
+        let step = (time * 9.) as i32 + n * 5;
+        let side = if n % 2 == 0 { -1 } else { 1 };
+        let x = side * (19 + step / 4 % 6);
+        let y = 16 - step % 32;
+        pixel(c, at, x, y, Color::from_rgba8(136, 105, 150, 255));
+        pixel(c, at, x, y + 1, Color::from_rgba8(71, 52, 87, 255));
     }
 }
 
@@ -622,6 +518,68 @@ mod tests {
         let mut playback = Feedback::default();
         playback.start(&world, &events);
         (world, playback)
+    }
+
+    #[test]
+    fn ranged_sprites_face_the_mark_and_recoil_with_it() {
+        let (w, f) = play("fire", 7);
+        let mut m = f.magic.unwrap();
+        assert_eq!(Family::of(m.cast.rite), Family::BlackSun);
+        let target = m.cast.subject.unwrap().id;
+        m.time = CONTACT;
+        let contact = m.sprite(Vector2::ZERO).unwrap();
+        let figure = m.figure(target, &w, Pose::Idle, None).unwrap();
+        assert_eq!(contact.frame, 20);
+        assert_eq!(contact.at, center(figure.tile) + figure.offset);
+        assert_ne!(figure.offset, Vector2::ZERO);
+
+        for (x, y) in [(4, 0), (-4, 0), (0, 3), (0, -3), (-2, -2), (1, 0)] {
+            m.cast.to = m.cast.from.offset(x, y);
+            m.right = x > 0;
+            let from = center(m.cast.from);
+            let hand = from + Vector2::new(if m.right { 12. } else { -12. }, -4.);
+            m.time = RELEASE;
+            let release = m.sprite(hand).unwrap();
+            assert_eq!(release.at, hand);
+            assert_eq!(release.frame, 8);
+            assert!(release.trim > 0.);
+            m.time = (CONTACT + RELEASE) / 2.;
+            let flight = m.sprite(hand).unwrap();
+            assert!((8..20).contains(&flight.frame));
+            let axis = Vector2::new(flight.angle.cos(), flight.angle.sin());
+            let facing = if flight.left { -axis } else { axis };
+            let to = center(m.cast.to);
+            assert!(facing.dot(to - from) > 0.99 * (to - from).length());
+            assert!((flight.at - to).length() < (hand - to).length());
+        }
+    }
+
+    #[test]
+    fn self_casts_never_draw_a_tail_and_failures_never_reach_the_mark() {
+        for (case, seed, family, works) in [
+            ("mend", 7, Family::Bloodthorn, true),
+            ("light", 7, Family::Gravefire, true),
+            ("shroud", 7, Family::BlackSun, true),
+            ("miss", 21, Family::BlackSun, false),
+            ("dark", 418, Family::Gravefire, false),
+        ] {
+            let (_, f) = play(case, seed);
+            let mut m = f.magic.unwrap();
+            assert_eq!(Family::of(m.cast.rite), family);
+            let hand = center(m.cast.from) + Vector2::new(12., -4.);
+            m.time = (RELEASE + CONTACT) / 2.;
+            let sprite = m.sprite(hand).unwrap();
+            assert!(sprite.frame < 8);
+            if !works {
+                assert_eq!(sprite.at.x, hand.x);
+            }
+            m.time = CONTACT;
+            assert_eq!(m.sprite(hand).map(|s| s.frame), works.then_some(20));
+            m.time = END;
+            assert!(m.sprite(hand).is_none());
+        }
+        let (_, f) = play("study", 7);
+        assert!(f.magic.unwrap().sprite(Vector2::ZERO).is_none());
     }
 
     #[test]

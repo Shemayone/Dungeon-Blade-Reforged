@@ -1,8 +1,8 @@
 # Magic probe
 
-**Try Black fire twice.** Run `build.bat --magic` on Windows or `godot --path godot res://tests/magic.tscn` after building and importing. Press **Z**, then **Enter** on the first row. Press **F6** and repeat. On both attempts the mage takes a wound and the wight advances. Only the successful cast sends fire across the gap. A failure breaks apart at the hand.
+**Try Black fire twice.** Run `build.bat --magic` on Windows or `godot --path godot res://tests/magic.tscn` after building and importing. Press **Z**, then **Enter** on the first row. Press **F6** and repeat. On both attempts the mage takes a wound and the wight advances. On success a small black disc crosses the gap. On failure it withers at the mage's hand.
 
-| [The fire leaves the hand](fire_flight.png) | [Success · 16 against 13](fire_beat.txt) | [Failure · 11 against 13](miss_beat.txt) |
+| [Black Sun in flight](fire_flight.png) | [Success · 16 against 13](fire_beat.txt) | [Failure · 11 against 13](miss_beat.txt) |
 | --- | --- | --- |
 | [![Black fire in flight](fire_flight.png)](fire_flight.png) | [![Fire hits the wight before it moves](fire_beat.png)](fire_beat.png) | [![The price and the failure at the mage](miss_beat.png)](miss_beat.png) |
 
@@ -20,17 +20,25 @@ The ten cases use a practice mage with Wisdom 4, Witchcraft 4 and Lore 4. Each s
 
 ## What appears on screen
 
-The caster reaches out as a ring forms underfoot. The price appears in red beside the caster. The outcome appears at the spell's destination, or at the caster on failure. Double sixes add gold sparks. A miscast draws a red cross at the hand unless the rite took double effect. The log still gives the full roll, the exact payment and what went wrong.
+The [three sprite families](../../godot/art/ART.md#rite-animations-in-magic) share the actors' pixel scale. They change only how the rites look.
+
+| Family | What to look for | Rites |
+| --- | --- | --- |
+| [Black Sun](fire_beat.png) | A violet rim on a black disc, then a slit that pinches shut | Black fire, Shroud, Grave-sight, Unseal, Ward the threshold, Name the dead |
+| [Gravefire](still_beat.png) | A skull in a wisp of smoke, then rising sage-green cinders | Corpse-light, Speak with the dead, Call the bones, Still the restless, Bind a whisperer, Bind the risen, The long sleep |
+| [Bloodthorn](mend_beat.png) | A hooked crimson barb, then two thorns closing together | Blood-mend, Red sight, The blood rite, Sever the thread, Borrowed strength |
+
+The price appears in red beside the caster. The outcome appears at the spell's destination, or at the caster on failure. Double sixes add a gold glint. A miscast draws a red cross at the hand unless the rite took double effect. The log gives the full roll, the exact payment and what went wrong.
 
 | Case | What the game resolved | What to watch |
 | --- | --- | --- |
-| 1 · Black fire, seed 7 | One turn. Blood and attention 8. Eight damage bypasses armour and costs the wight one of six hits. | Violet fire reaches the fourth tile. The wight recoils, loses a hit and steps closer. |
-| 2 · Black fire, seed 21 | Same price, same move, no harm to the wight. | Sparks scatter at the hand. No projectile or impact. |
-| 3 · Corpse-light, seed 7 | Five turns, two dread. The 900-turn light has 895 left. | A cold pulse spreads out. Visible cells rise from 9 to 101. |
-| 4 · Corpse-light, seed 92 | Double sixes. One dread buys the same light. | Gold rays, a critical caption and a smaller payment. |
+| 1 · Black fire, seed 7 | One turn. Blood and attention 8. Eight damage bypasses armour and costs the wight one of six hits. | The disc reaches the fourth tile. The wight recoils, loses a hit and steps closer. |
+| 2 · Black fire, seed 21 | Same price, same move, no harm to the wight. | The spell fades at the hand. Nothing reaches the wight. |
+| 3 · Corpse-light, seed 7 | Five turns, two dread. The 900-turn light has 895 left. | Green cinders rise. The mage can now see 101 cells, up from 9. |
+| 4 · Corpse-light, seed 92 | Double sixes. One dread buys the same light. | A gold glint, a critical caption and a smaller payment. |
 | 5 · Corpse-light, seed 418 | Double ones reverse the rite. Visibility falls from 101 cells to 9. | A red cross and a reversal caption. Darkness has 95 turns left and the lamp still burns. |
-| 6 · Blood-mend | One turn and a permanent mark. A serious leg wound becomes a treated light wound. | Green crosses rise and the body diagram changes. |
-| 7 · Still the restless | Five turns and attention 10. The hunter becomes dormant. | The ring sinks and the walker lies down. It can wake again. |
+| 6 · Blood-mend | One turn and a permanent mark. A serious leg wound becomes a treated light wound. | Two thorns close and the body diagram changes. |
+| 7 · Still the restless | Five turns and attention 10. The hunter becomes dormant. | Cinders fade as the walker lies down. It can wake again. |
 | 8 · Call the bones | Ten turns, a mark and attention 8. | A walker rises with a green chevron. The strip shows 90 turns left. |
 | 9 · Shroud | Five turns, two dread and blood. | Wisps surround the mage. The hunter searches instead of pursuing. The strip shows 55 turns left. |
 | 10 · Study | Lore 16 against 12. One scroll goes to ash in 100 turns. | A scroll opens at the hand. Reopen Z to see Black fire learned but unavailable without a foe. |
@@ -45,7 +53,7 @@ The caster reaches out as a ring forms underfoot. The price appears in red besid
 
 The original probe captured the first frame after a [hit](fire_cast.png) and a [miss](miss_cast.png). Both show the wight already three tiles away. Compare the old [hit trace](fire_cast.txt) and [miss trace](miss_cast.txt) with the new ones above. The old [light](light_cast.png), [reversal](dark_cast.png), [sleep](still_cast.png) and [summon](bones_cast.png) frames also show the same outcomes before the effects were added.
 
-The [simulation](../../rust/dungeon_core/src/rite.rs) resolves the action once. The [animation](../../rust/dungeon_godot/src/magic.rs) plays for about a second before any answering [attacks](../../rust/dungeon_godot/src/feedback.rs). Another action interrupts playback immediately. The world clock, lighting, log and status bars already show the resolved state. The spell's glow never changes sight or alerts enemies. The practice seeds illustrate particular outcomes.
+The [simulation](../../rust/dungeon_core/src/rite.rs) resolves the action once. The [animation](../../rust/dungeon_godot/src/magic.rs) plays for about a second before any answering [attacks](../../rust/dungeon_godot/src/feedback.rs). Another action interrupts playback immediately. The world clock, lighting, log and status bars already show the resolved state. The animation itself never changes sight or alerts enemies. The practice seeds illustrate particular outcomes.
 
 ## All 18 rites
 

@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 19 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 21 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -275,7 +275,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
-| `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. Four tests cover movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |
+| `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. `Family::of` chooses a strip for each rite. Six tests cover aim, recoil, self-casts, movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |
 | `lib.rs` | Registration and `version()` |
 
 ## 8. The data and the words
@@ -349,7 +349,7 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. The script samples `qa_combat_frame` after drawing, checks each contact in order and repeats the duel with rapid input. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs.
 
-**Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks their order and saves 61 frame and trace pairs.
+**Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks the three imported strip sizes and the stage order and saves 61 frame and trace pairs.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
@@ -369,6 +369,8 @@ Writing a scenario:
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
 
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
+
+**Rite sprites.** `ONLY=magic python3 tools/art/build.py --extra` uses `tools/art/magic.py` to rebuild Gravefire, Black Sun and Bloodthorn under `godot/art/magic/`. The sheet test in `art.rs` checks the paths in `magic.rs`. The [art manifest](godot/art/ART.md#rite-animations-in-magic) lists the frame ranges and pivots.
 
 **Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. `crypt::tests::each_gate_matches_the_crypt_below_it` checks every gate and the zone below it on seed 2. On the same seed the `chambers` scenario checks both sheet sizes and surface art, then uses `stand_at_crypt` and `stand_in_crypt_octagon` for three gates, landings and eight-sided graves alongside the five existing chamber pictures.
 

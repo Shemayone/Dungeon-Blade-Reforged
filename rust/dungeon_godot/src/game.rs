@@ -1047,9 +1047,6 @@ impl INode2D for Game {
             }
         }
 
-        if let Some(magic) = &self.feedback.magic {
-            magic.ground(&mut canvas);
-        }
         for (id, actor) in self.world.actors() {
             if id == ActorId::PLAYER {
                 continue;
@@ -1192,7 +1189,8 @@ impl INode2D for Game {
             .as_ref()
             .and_then(|theme| theme.get_default_font())
         {
-            self.feedback.draw(&mut canvas, &font, &self.world);
+            self.feedback
+                .draw(&mut canvas, &font, &self.world, &self.art);
         }
     }
 

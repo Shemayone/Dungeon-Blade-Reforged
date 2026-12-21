@@ -6,7 +6,7 @@ use dungeon_core::{ActorId, Blow, Event, GridPos, World};
 use godot::classes::{CanvasItem, Font};
 use godot::prelude::*;
 
-use crate::art::Pose;
+use crate::art::{Art, Pose};
 use crate::magic::Magic;
 use crate::paint::TILE;
 
@@ -259,9 +259,9 @@ impl Feedback {
         )
     }
 
-    pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>, world: &World) {
+    pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>, world: &World, art: &Art) {
         if let Some(magic) = &self.magic {
-            magic.draw(c, font);
+            magic.draw(c, font, art);
             return;
         }
         let Some(s) = self.current() else { return };
@@ -340,7 +340,14 @@ impl Feedback {
             who.at.y > world.player().pos.y
         };
         let y = if below { 31. } else { -24. } - (t * 2.).round();
-        label(c, font, center(who.at) + Vector2::new(0., y), &words, color);
+        label(
+            c,
+            font,
+            center(who.at) + Vector2::new(0., y),
+            &words,
+            color,
+            24,
+        );
     }
 }
 
@@ -350,18 +357,18 @@ pub(crate) fn label(
     at: Vector2,
     words: &str,
     color: Color,
+    size: i32,
 ) {
     // Draw at twice the resolution of the sprites so small letter
     // shapes survive both the normal zoom and the close-up view.
-    let size = 24;
     let width = font.get_string_size_ex(words).font_size(size).done().x;
     let base = at + Vector2::new((-width / 4.).round(), 0.);
     c.draw_set_transform_ex(base)
         .scale(Vector2::splat(0.5))
         .done();
     let panel = Rect2::new(
-        Vector2::new(-6., -19.),
-        Vector2::new(width.ceil() + 12., 24.),
+        Vector2::new(-6., -(size as f32 * 0.8).round()),
+        Vector2::new(width.ceil() + 12., size as f32),
     );
     c.draw_rect(panel, Color::from_rgba8(17, 15, 17, 230));
     c.draw_string_ex(font, Vector2::ZERO, words)

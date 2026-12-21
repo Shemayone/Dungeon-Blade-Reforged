@@ -38,6 +38,10 @@ func _process(delta: float) -> void:
 	$Guide/Panel/Rows/Notes.text = "%s\n%s     Seed %d" % [CASES[index].hint, action, case_seed]
 
 func _capture_all() -> void:
+	for family in ["gravefire", "black_sun", "bloodthorn"]:
+		var sheet := load("res://art/magic/%s.png" % family) as Texture2D
+		if sheet == null or sheet.get_size() != Vector2(32 * 64, 64):
+			return _fail("Missing or incomplete magic strip for " + family)
 	for n in CASES.size():
 		_start(n)
 		if failed:

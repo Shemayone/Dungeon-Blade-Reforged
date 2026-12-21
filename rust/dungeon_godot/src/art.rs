@@ -1064,7 +1064,8 @@ mod every_kind_has_a_picture {
     /// `"structures/urn"`: those built with `format!` are left to the
     /// kind lists below.
     fn named_sheets(source: &str) -> Vec<String> {
-        const FOLDERS: [&str; 10] = [
+        const FOLDERS: [&str; 11] = [
+            "magic/",
             "ui/",
             "structures/",
             "obstacles/",
@@ -1102,6 +1103,7 @@ mod every_kind_has_a_picture {
             include_str!("art.rs"),
             include_str!("crypt.rs"),
             include_str!("game.rs"),
+            include_str!("magic.rs"),
             include_str!("../../dungeon_core/src/puzzle.rs"),
         ] {
             for path in named_sheets(source) {

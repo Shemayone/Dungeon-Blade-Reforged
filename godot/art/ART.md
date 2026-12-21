@@ -353,6 +353,24 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 `Art::player_dressed` lays them in that order; `game.dress_line()` names
 the sheets in use. Rebuild with `ONLY=gear python3 tools/art/build.py --extra`.
 
+## Rite animations in `magic/`
+
+[`tools/art/magic.py`](../../tools/art/magic.py) draws each strip with six
+opaque colours and transparency. Rebuild all three from the project root
+with `ONLY=magic python3 tools/art/build.py --extra`.
+
+| Strip | In flight | At contact |
+| --- | --- | --- |
+| `magic/black_sun.png` | Black disc edged in violet | A slit pinches shut |
+| `magic/gravefire.png` | A wisp shaped like a skull | Sage-green cinders climb and fade |
+| `magic/bloodthorn.png` | A hooked crimson barb | Two crooked thorns close together |
+
+Each 2048×64 strip holds 32 frames at the actors' pixel scale. Frames
+0–7 gather at the hand, 8–19 travel, 20–30 show contact and 31 is clear.
+The pivot is (32, 32) in each 64×64 frame except during travel, when it
+moves to (40, 32) to leave room for the tail. The [magic probe](../../docs/magic/README.md)
+shows the three effects in play and lists the rites that use each one.
+
 ## Petr's barrow chambers: `chambers/`
 
 Cut from Petr's own barrow tilesets (`burrowset1.png`,

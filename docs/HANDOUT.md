@@ -949,7 +949,13 @@ The shader reads edges and highlights from the existing painted sprites. Bright 
 
 ### Magic feedback, 21 December 2026 (save version 48)
 
-The [magic probe](magic/README.md) now records the flight and impact of a rite. One unsaved cast event captures the actual payment after perks and criticals, the target tile, the immediate result and the miscast when one occurred. The renderer can show a hit before a wight steps forward without interpreting log text or rolling again. Refused actions produce no cast. The map uses the existing empty-hand pose and draws the effects in code. The pulse of a light never changes what is visible.
+The [magic probe](magic/README.md) now records the flight and impact of a rite. One unsaved cast event captures the actual payment after perks and criticals, the target tile, the immediate result and the miscast when one occurred. The renderer can show a hit before a wight steps forward without interpreting log text or rolling again. Refused actions produce no cast. The map uses the existing empty-hand pose.
 
 An action interrupts the animation immediately. Otherwise the rite plays before any answering strikes. The clock, status bars, sound and lighting still update when the action resolves. Shroud wisps, allied chevrons and duration labels read the world each frame so no timer is saved twice. No rules or save migration changed.
+
+### Three families of rite sprites, 21 December 2026 (save version 48)
+
+The [18 rites](magic/README.md#what-appears-on-screen) share three small animations. Black fire and rites of concealment, sight and seals use Black Sun. Work with the dead uses Gravefire. Rites of blood, bodily strength and severing use Bloodthorn. These are visual groupings only. Prices, targets, timing, rolls and saves are unchanged.
+
+The [strips](../godot/art/ART.md#rite-animations-in-magic) use six inks each on the actors' pixel grid. Keeping the silhouettes small leaves faces and neighbouring tiles visible. A trail grows from the hand only for a successful outward effect. The impact follows the target's recoil, then stays on the original tile as the actor moves. The remaining question is how well players can distinguish the three families at their usual zoom.
 
