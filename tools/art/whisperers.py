@@ -5,7 +5,9 @@ The first two memories have a cold, limited ramp. The third brings back
 the warmth in the face. Nothing on these sheets emits light.
 """
 from PIL import Image, ImageDraw
-from pixel import Sprite
+from bestiary import Creature, tint
+from players import CLOAK, COAT, FAR, FIST, HOOD, JERKIN, KILT, MANE, NEAR, ROBE
+from creatures_folk import BAG, BOOTS, BRAID, GIRDLE, PACK, SLEEVE
 
 NAMES = ("whisperer", "whisperer_bronze", "whisperer_lost")
 NIGHT = "0b1019 151d28 202e38 34474f 4d6468 718884 99aba0 c2c8af efe2c5"
@@ -36,7 +38,7 @@ class Canvas:
     def dot(self, col, x, y, r=0):
         self.d.ellipse((x-r, y-r, x+r, y+r), col) if r else self.d.point((x, y), col)
 
-    def paint(self, era, stage, figure=False):
+    def paint(self, era, stage):
         night = ramp(NIGHT)
         face = ramp(SKIN[era])
         fabric = ramp(CLOTH[era])
@@ -49,29 +51,22 @@ class Canvas:
                     continue
                 group, tone = divmod(ix, 10)
                 noise = (x*147 + y*137 + x*y*17) % 97
-                if figure:
-                    alpha = min(255, max(0, (62-y)*13 + noise-53))
-                    if y > 45 and noise < (y-45)*2:
-                        continue
-                    rgb = night[tone-1]
+                if stage == 2:
+                    rgb = (fabric, face, bronze)[group][tone-1]
                 else:
-                    alpha = 255
-                    if stage == 2:
-                        rgb = (fabric, face, bronze)[group][tone-1]
-                    else:
-                        # Leave one lit plane on a face still half in stone.
-                        rim = x > 53+(y%7)//4 or x < 20
-                        value = tone-1
-                        if stage == 0:
-                            value = value-1 if rim else value//2
-                            if x < 56 and 29 <= y < 54 and group==1:
-                                value = 0 if tone < 6 else 2
-                        if stage == 1 and group == 1 and x < 42:
-                            value -= 1
-                        rgb = night[max(0, value)]
-                        if y > 67 and noise < (y-67)*(2-stage):
-                            rgb = night[max(0, value-2)]
-                out.putpixel((x,y), (*rgb,alpha))
+                    # Leave one lit plane on a face still half in stone.
+                    rim = x > 53+(y%7)//4 or x < 20
+                    value = tone-1
+                    if stage == 0:
+                        value = value-1 if rim else value//2
+                        if x < 56 and 29 <= y < 54 and group==1:
+                            value = 0 if tone < 6 else 2
+                    if stage == 1 and group == 1 and x < 42:
+                        value -= 1
+                    rgb = night[max(0, value)]
+                    if y > 67 and noise < (y-67)*(2-stage):
+                        rgb = night[max(0, value-2)]
+                out.putpixel((x,y), (*rgb,255))
         return out
 
 
@@ -233,98 +228,214 @@ def portrait(era):
             if (x+y)%3: d(2,x,y)
     return c
 
-def figure(era, pose):
-    c = Canvas(64)
-    p,l,d = c.p,c.l,c.dot
-    # Grounded at y=59. On the third frame the weight sinks onto one knee.
-    bend = pose == 2
-    x = 33 + 4*bend
-    y = (9,12,13)[era] + 10*bend
-    hip = y+26
-    if bend:
-        p(3,22,hip-7,33,hip-6,43,hip-3,46,57,38,57,35,52,29,59,15,58)
-        l(7,33,hip-5,43,hip-2,45,54)
-        l(5,20,55,33,55,37,51)
-    else:
-        for xx in (26,35):
-            p(4,xx,hip,xx+6,hip,xx+3,56,xx+6,59,xx-1,59)
-            l(7,xx+5,hip,xx+3,55,xx+5,58)
-    if era == 2:
-        # Frayed pack, bedroll, snapped blade.
-        p(2,17,y+14,21,y+9,29,y+11,26,y+26,15,y+25)
-        p(5,16,y+11,19,y+8,26,y+9,25,y+14,16,y+14)
-        l(8,16,y+12,18,y+9,24,y+9)
-        l(6,15,y+24,18,y+16,24,y+16,23,y+23)
-        l(7,18,y+19,22,y+19)
-    hem = 58 if era == 0 else (50 if era==1 else 45)
-    if bend:
-        hem=54
-    p(3,23,y+13,32,y+8,42,y+13,39,hip,43,hem-4,38,hem,35,hem-3,27,hem,25,hem-8,20,hem,14,hem-2,22,hip)
-    p(5,25,y+12,34,y+10,41,y+14,36,hip,38,hem-5,32,hem-9,28,hip,23,hem-5,18,hem-4,25,hip)
-    l(7,19,hem-6,26,hip,26,y+14,31,y+10)
-    l(8,35,y+11,41,y+14,39,hip,42,hem-6)
-    if era==0:
-        l(7,24,y+14,34,y+19,41,y+14)
-        l(8,25,y+12,34,y+16,40,y+12)
-        for xx in (28,33,37):
-            l(6,xx,hip+1,xx-1,hem-7)
-        l(8,22,hip-4,30,hip,39,y+20,37,y+18)
-        l(6,43,y+18,41,y+25,31,y+20)
-        l(9,33,y+22,38,y+19)
-    else:
-        l(3,24,y+13,29,hip-6,38,hip-4)
-        l(7,24,y+12,30,hip-7,39,hip-5)
-        l(7,25,hip,38,hip-2)
-        d(8,35,hip-1,1)
-        p(4,24,y+14,28,y+16,26,y+23,29,y+31,25,y+32,21,y+23)
-        l(7,22,y+16,21,y+23,26,y+31)
-        l(8,42,y+17,42,y+23,44,y+30)
-        if era==2:
-            l(8,27,y+30,33,y+35)
-            l(5,25,y+33,30,y+28)
-        else:
-            for n in range(5): d(8,30+n*2,y+14+n%2)
-    if bend:
-        l(8,40,y+16,44,40,47,45)
-    # A head turned out of profile is the only speaking motion.
-    p(2,x-7,y+6,x-5,y,x+1,y-2,x+6,y+1,x+6,y+8,x+3,y+12,x-4,y+11)
-    if era==0:
-        p(4,x-9,y+15,x-6,y-2,x-1,y-6,x+6,y-7,x+7,y+2,x+1,y+1,x-3,y+6,x-5,y+15)
-        l(7,x-7,y+12,x-5,y-2,x+6,y-6)
-        l(8,x-6,y+3,x+1,y-1,x+6,y)
-        d(9,x+2,y,1)
-    if era==1:
-        for i in range(4):
-            l(3+i%2,x-2-i,y,x-5-i,y+6,19-i,y+10,16+i,y+18,12-i,y+19)
-            l(6,x-4-i,y+2,x-9-i,y+8,20-i,y+9)
-        l(7,x-5,y+4,x,y+1,x+5,y+2)
-        d(9,x-3,y+9,1)
-    if era==2:
-        p(4,x-8,y+13,x-8,y+4,x-3,y-3,x+3,y-3,x+8,y+2,x+2,y+1,x-3,y+5,x-4,y+12)
-        l(7,x-8,y+7,x-5,y+1,x,y-3,x+4,y-3,x+8,y+1)
-        l(8,x-3,y+4,x+2,y+2,x+6,y+2)
-    if pose in (1,3):
-        p(6,x-3,y+4,x+5,y+3,x+4,y+9,x+1,y+11,x-2,y+9)
-        l(2,x-3,y+5,x-1,y+6,x+1,y+5,x+4,y+5)
-        l(8,x+1,y+6,x+1,y+7)
-        l(3,x,y+9,x+2,y+9)
-        if pose==3:
-            l(1,x-3,y+5,x+4,y+5)
-            l(2,x,y+8,x+1,y+11)
-        else:
-            d(9,x+3,y+5)
-    else:
-        p(6,x-1,y+4,x+5,y+3,x+7,y+7,x+5,y+7,x+4,y+10,x+1,y+10)
-        l(8,x+5,y+4,x+7,y+7,x+5,y+7,x+4,y+10)
-        l(2,x+1,y+5,x+4,y+5)
-        d(4,x+3,y+8)
-    return c.paint(era,0,True)
+# The same shoulders, stance, inked borders and weapon pivots as the
+# camp folk. Memories of colour survive in the clothing and metalwork.
+PROFILE = """
+....11122221
+...1123333221
+..11334444332
+..12333AA2333
+..12A1kkkkkk2
+..1A21kkkYk23
+..1A21kkkk2344
+..121111A23k3
+...111A23kkk2
+....11A2k112
+.....11A222
+"""
+TURN = """
+...122333321
+..1233444332
+.123333333332
+.12A221A12A33
+.11kkkk1kkkk2
+.1AkYkk2kkYk3
+.111k1231kk23
+..1A233k3323
+..11211k1112
+...11A11132
+....111A21
+"""
+CIRCLET = """
+.............G
+............OJG
+..........bOGXGo
+.......bBaOGXYXGo
+......bBaBOGXYXGo
+....bBaaBbboGXGoB
+...bBaBbboOOGGGOoo
+..bBaBoOGGGGooOGGGG
+..bBoOGGoobB....oO
+.bBoGGoBBbO......G
+.bbOOGbbBbo......o
+.abObBbbBoG
+.BboBbbkBbo
+bBaOBbkbBbo
+bBbobBkbBoG
+bBboBbkbbbO
+.baoBbkBbo
+.bBOBbkbbo
+.bbobbkbOG
+..bo.bkb.O
+..bG..kb.o
+...o...b
+"""
+BIRD = """
+......G
+.....OJGo
+...oOOOGG....OO
+..oOGooGGO..OGJGo
+.OOo.OoOGOoOGokGGOO
+.o..O...oOGGGGOo
+...o..oOGJOoOGo
+...oOGGGOoooOo
+..oGo..oooooo
+..o.....O..O
+"""
+KNEE = """
+....................wWWllWWw
+...........1111...wWllLLlllWw
+.....K11112A22111wWllWWllWwwWw
+....K122A221111KKwWlWwWllWWwwWw
+.WwK1122211KKKKKwwWWwwWlWWwwwWw
+.WlWw111KKKkwWWWWwWWwWlWWwwwWw
+.WllWWwwwwWlllLLllWwwwwwwwWlWw
+.lLLllllllWWWWWWWWwwk....wWlWw
+wWlWWWWWWWwwwwwwwwwwk....wWlWWw
+.Wwwwwwww...............wWlLLlWw
+.......................wwWWWWWWwww
+"""
 
+def figure(era, pose):
+    f = Creature()
+    put = f.stamp
+    down, speaking, watching = pose == 2, pose == 1, pose == 3
+    x = 3 if down else 0
+    y = 12 if down else int(speaking)
+    primary = ("bBaA", "wrRL", "qQhj")[era]
+
+    def cloth(s):
+        return tint(s, "bBaA", primary)
+
+    def skin(s):
+        return tint(s, "fdDH", "1A34")
+
+    if era != 1:
+        put(8+x, 15+y, cloth(CLOAK))
+    if era == 2:
+        put(6+x, 11+y, PACK)
+    if down:
+        put(12, 49, KNEE)
+    else:
+        put(14, 37, BOOTS)
+    if era != 2:
+        put(17+x, 35+y, cloth("\n".join(COAT.strip().splitlines()[:12]) if down else COAT))
+
+    # A hand holding an office staff, a bronze bird, or the hilt of a
+    # snapped sword. The speaking pose brings the memory towards the face.
+    hand = 28+y if speaking else 30+y
+    put(36+x, 18+y, skin(FAR))
+    if era == 0:
+        f.stroke("koOGw", (49+x, 14+y), (48+x, 59))
+        put(43+x, 4+y, """
+            ......G
+            .....OGo
+            ....OGXGo
+            ...OGXYXGo
+            ..OGGXYXGOo
+            ...oOGXGOo
+            ..O.ooGoo.G
+            ..G..OGO..o
+            ..o.oGJGo.G
+            ..G..oOo..o
+            .o...OGO
+            .G...oGo
+        """)
+        put(44+x, 25+y, "oGGGGo\n.oOOo\n..oo")
+    elif era == 1:
+        put(38+x, hand-10, BIRD)
+        put(39+x, hand, "wOOOOGGGGGGGo\n.wwwwOOOooo")
+    else:
+        put(43+x, hand-12, """
+            .....4
+            ....3421
+            ....4321..3
+            ....4321123
+            ....43123
+            ....4321
+            ....4321
+            ....3321
+            G...3321...G
+            OGOOOGGOOOGo
+            .oooOGXGOoo
+            ....oOGo
+            .....wW
+            .....Ww
+            .....wW
+            .....Ww
+            .....wW
+            ....oGGo
+            .....OO
+        """)
+    put(19+x, 16+y, cloth(skin(ROBE if era == 0 else JERKIN)))
+    put(20+x, 30+y, KILT if era == 2 else GIRDLE)
+    if era == 2:
+        put(19+x, 33+y, BAG)
+        f.stroke("kwLo", (25+x, 17+y), (37+x, 29+y))
+        put(31+x, 22+y, "oOGo\nOGOG\noOOo")
+    elif era == 1:
+        for i in range(3):
+            put(21+x, 19+y+i*3, "oG.........Go\n..OGO....GOo\n.....OGGGo")
+        put(29+x, 29+y, "oGOo\nOGJGo\noOGo")
+        put(27+x, 36+y, "oGGoOGo\nGGGoOGG\nOooOOoO\nG..G..G\no..O..o")
+    else:
+        put(22+x, 17+y, "GGo...........OGG\noOGGo.......oGGOo\n..oOGGo...oGGOo\n....oOGGOGGOo\n......oGJGo\n......OGXGO\n.......oGo")
+        put(26+x, 35+y, "oGbBBboG\nOGbBaboG\noGbBabOG\noObBaboO\n.oBBBbO\n..oGGo")
+    put(11+x, 17+y, skin(NEAR) if era == 1 else cloth(SLEEVE))
+    if era == 0:
+        put(10+x, 17+y, ".oOGGGGGGOo\noGGGOGGOOGGo\nOooOGXXGOooO\no..oOGGo...o\n...bboobb")
+        put(9+x, 38+y, "wIFFFFFIIw\nwIIiiIiiIw\nwIIiiiIIIw\nwIiIIiiIIw\nwIIiiiiIIw\nwIFFFFFIIw\n.oOGGGGOo\n...oXGo")
+    put(43+x, hand, skin(FIST))
+    put(27+x, 7+y, TURN if speaking or watching else PROFILE)
+    if era == 0:
+        put(19+x, 1+y, CIRCLET)
+    elif era == 1:
+        put(17+x, 4+y, MANE)
+        put(19+x, 12+y, BRAID)
+        put(23+x, 11+y, BRAID)
+        put(24+x, 8+y, "....oOGGGGOo\n.oOGGGOooOGGGOo\noGOoo.....oOGo\nGo\no..OG\nG.GJGo\no.OGGo\n...oO")
+        put(16+x, 18+y, "oOGGo\nOooOGGo\n...oOOG\n......o")
+    else:
+        put(21+x, 3+y, cloth(HOOD))
+        put(28+x, 8+y, "....iIFFFFi\n..iiIIFRIiI\n.iIIiiRr\n.....rR\n.....r")
+        put(15+x, 18+y, "qQhjjhhQq\nQhjhQhQq\nQhQQq\nqqq")
+    if era == 0:
+        put(27+x, 15+y, """
+            .1A22kkkk2
+            .12A311111
+            ..123A2221
+            ..1A233A21
+            ...12A2A21
+            ....1212A1
+            .....1A11
+            ......12
+            .......1
+        """)
+    elif era == 1:
+        put(23+x, 4+y, "..vVvVvvVvvv\n.vVvVvVvvVvVv\nvVvvVvVvvvVvVv\n.GvGvGvGvGvGvG")
+        put(17+x, 12+y, BRAID)
+        put(15+x, 14+y, BRAID)
+        put(29+x, 15+y, ".12AA1112\n..12A222\n...1121")
+    else:
+        put(28+x, 15+y, "1A222kkk1\n112111121\n.1212111\n..11111")
+    if watching:
+        put(30+x, 12+y, "kkkkkkkkk\n.kkk2kkk\n..12k12\n...kkk\n...kkk\n....k")
+    return f.sprite()
 
 def creatures():
-    return {name:dict(size=64, **{k:Sprite(figure(i,n))
-                 for n,k in enumerate(("idle","idle2","attack","dead"))})
-            for i,name in enumerate(NAMES)}
+    frames = ("idle", "idle2", "attack", "dead")
+    return {name: dict(size=64, **{key: figure(i, n) for n, key in enumerate(frames)})
+            for i, name in enumerate(NAMES)}
 
 
 def build():

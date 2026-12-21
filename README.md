@@ -70,7 +70,7 @@ Underground it is black without a light. Torches burn down, sound carries, and w
 
 If something follows at the edge of your light, press **D** or click the figure. Ask its name and listen to a memory. A voice from the court of the Hesk, one of the first dead and a lost adventurer each have a different favour to ask. You might even recognise a looter who died in your camp's service. A question can wait while you fight. Open the conversation again to answer it or check a promise. Speech takes no turns.
 
-![A bronze worker remembers casting a little bird](docs/play/whisperer.png)
+![The first dead ask why you kept your word](docs/play/whisperer.png)
 
 Below the barrows of the middle fields lie the maze districts: galleries of bone, drowned halls, kings' rows and the old builders' own diggings, each with its own dead, its own lords and its own tombs made by hand.
 
