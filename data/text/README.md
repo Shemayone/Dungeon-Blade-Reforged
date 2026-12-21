@@ -1,10 +1,11 @@
 # Game text
 
-All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and the descriptions of items, creatures, structures, places and camp folk. The files are RON, as the design document's technical section asks for content under `data/`, so the content loader from milestone 8 can read them with serde and `include_str!`. Nothing in the Rust crates reads them yet.
+All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and the descriptions of items, creatures, structures, places and camp folk. The files are RON, as the design document's technical section asks for content under `data/`, so the content loader from milestone 8 can read them with serde and `include_str!`.
 
 | File | What it holds |
 | --- | --- |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
+| `hints.ron` | `tips` holds the boards and `firsts` holds one-time messages. The `pack` section holds persistent controls, drop guidance and feedback for an already tightly packed bag. |
 | `lore.ron` | 28 lore fragments across the three acts, tomb inscriptions, clues for the "name of the dead" puzzle, sealed testament results by band, and the four endings |
 | `rumours.ron` | Fact rumours by fact kind (filled with true or false values from the field), idle talk, and story rumours by act |
 | `whispers.ron` | What whisperers say: attaching, hints by fact kind, their own name, the player's past deaths, stolen goods, murmurs, high-dread lines, leaving, and false sounds |

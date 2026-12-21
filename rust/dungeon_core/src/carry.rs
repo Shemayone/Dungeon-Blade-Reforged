@@ -282,7 +282,7 @@ impl World {
     /// As with dragging inside one bag, this costs no time. Keep split
     /// stacks separate and leave every item's orientation alone. First
     /// fit can lose to a hand-packed layout, so build a spare grid first.
-    pub(crate) fn tidy_bag(&mut self) -> u32 {
+    pub(crate) fn tidy_bag(&mut self, events: &mut Vec<Event>) -> u32 {
         let Some(bag) = self.player_bag() else {
             return cost::FREE;
         };
@@ -296,6 +296,7 @@ impl World {
         for (id, _, _) in items {
             let (w, h) = self.item_size(id);
             if packed.place_first_fit(id, w, h).is_none() {
+                events.push(Event::Message(crate::hints::words().pack.tight.clone()));
                 return cost::FREE;
             }
         }
@@ -927,7 +928,10 @@ mod tests {
             w.spawn_item(kind, ItemLocation::Container(pack)).unwrap();
         }
         let tight = w.container(pack).clone();
-        w.perform(Action::TidyBag);
+        let feedback = w.perform(Action::TidyBag);
+        assert!(feedback
+            .iter()
+            .any(|e| matches!(e, Event::Message(s) if *s == crate::hints::words().pack.tight)));
         assert_eq!(w.container(pack), &tight);
     }
 

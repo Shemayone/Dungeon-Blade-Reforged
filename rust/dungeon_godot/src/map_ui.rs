@@ -6,7 +6,7 @@
 use godot::classes::image::Format;
 use godot::classes::{
     CanvasItem, Control, IControl, Image, ImageTexture, InputEvent, InputEventMouseButton,
-    InputEventMouseMotion,
+    InputEventMouseMotion, Texture2D,
 };
 use godot::global::MouseButton;
 use godot::prelude::*;
@@ -44,6 +44,93 @@ pub(crate) struct Pin {
     pub text: String,
 }
 
+/// A horizontal strip of remembered terrain, cut at a change of light
+/// or the edge of exploration. Built once on opening the travel map.
+#[derive(Debug, Clone)]
+pub(crate) struct TerrainStrip {
+    texture: Gd<Texture2D>,
+    tiles: Rect2,
+    source: Rect2,
+    tint: Color,
+}
+
+impl TerrainStrip {
+    pub fn moor(world: &dungeon_core::World, art: &crate::art::Art) -> Vec<Self> {
+        use dungeon_core::{GridPos, Tile};
+        let mut strips = Vec::new();
+        let level = world.current_level();
+        if world.player().pos.level != 0 || world.at_camp() {
+            return strips;
+        }
+        let bounds = Rect2i::new(Vector2i::ZERO, Vector2i::new(level.width, level.height));
+        let mut sample =
+            |area: Rect2i, texture: &Gd<Texture2D>, source: Rect2, tint: Color, hill: bool| {
+                let step = source.size / area.size.to_vector2();
+                let Some(clipped) = area.intersect(bounds) else {
+                    return;
+                };
+                for y in clipped.position.y..clipped.end().y {
+                    let light = |x| {
+                        let tile = level.tile(x, y);
+                        if level.is_remembered(x, y)
+                            && (matches!(tile, Tile::Mound(_))
+                                || (!hill && matches!(tile, Tile::Grass { .. })))
+                        {
+                            Some(world.is_visible(GridPos::new(0, x, y)))
+                        } else {
+                            None
+                        }
+                    };
+                    let mut x = clipped.position.x;
+                    while x < clipped.end().x {
+                        let first = x;
+                        let lit = light(x);
+                        x += 1;
+                        while x < clipped.end().x && light(x) == lit {
+                            x += 1;
+                        }
+                        let Some(lit) = lit else { continue };
+                        let pos = Vector2i::new(first, y);
+                        let size = Vector2::new((x - first) as f32, 1.);
+                        let offset = (pos - area.position).to_vector2() * step;
+                        strips.push(Self {
+                            texture: texture.clone(),
+                            tiles: Rect2::new(pos.to_vector2(), size),
+                            source: Rect2::new(source.position + offset, size * step),
+                            tint: if lit {
+                                tint
+                            } else {
+                                tint * Color::from_rgb(0.64, 0.68, 0.76)
+                            },
+                        });
+                    }
+                }
+            };
+        if let Some(grass) = art.sheet("surface/moor") {
+            let source = Rect2::new(Vector2::ZERO, grass.get_size());
+            let side = crate::paint::TILE as i32;
+            let patch = Vector2i::new(grass.get_width() / side, grass.get_height() / side);
+            for y in (0..level.height).step_by(patch.y as usize) {
+                for x in (0..level.width).step_by(patch.x as usize) {
+                    sample(
+                        Rect2i::new(Vector2i::new(x, y), patch),
+                        &grass,
+                        source,
+                        Color::from_rgb(0.9, 1., 0.92),
+                        false,
+                    );
+                }
+            }
+        }
+        for hill in crate::art::Barrow::in_chunk(world, bounds) {
+            if let Some((texture, source, tint)) = hill.painting(art) {
+                sample(hill.rect, &texture, source, tint, true);
+            }
+        }
+        strips
+    }
+}
+
 /// Everything the map shows, as the game hands it over.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MapData {
@@ -51,6 +138,7 @@ pub(crate) struct MapData {
     pub height: i32,
     /// One RGBA pixel a tile, in row order; nothing where unseen.
     pub pixels: Vec<u8>,
+    pub terrain: Vec<TerrainStrip>,
     pub title: String,
     pub looter: (i32, i32),
     /// Names of districts walked, each over the middle of its ground.
@@ -137,6 +225,23 @@ impl IControl for MapUi {
             origin + Vector2::new(cell.0 as f32 + 0.5, cell.1 as f32 + 0.5) * scale
         };
 
+        // Keep the overview schematic. Zoom in to recognise the same
+        // landmarks as on foot, with route and entrance pins on top.
+        if self.step > 0 {
+            let view = Rect2::new(Vector2::ZERO, size);
+            for strip in &self.data.terrain {
+                let dest = Rect2::new(
+                    origin + strip.tiles.position * scale,
+                    strip.tiles.size * scale,
+                );
+                if view.intersects(dest) {
+                    c.draw_texture_rect_region_ex(&strip.texture, dest, strip.source)
+                        .modulate(strip.tint)
+                        .done();
+                }
+            }
+        }
+
         // The way to the cursor, a dot a step.
         let dot = (scale / 3.0).max(1.0);
         for cell in &self.route {
@@ -185,15 +290,41 @@ impl IControl for MapUi {
                     c.draw_colored_polygon(&points, RUMOUR);
                 }
                 PinKind::Mound(look) => {
-                    let col = match look {
-                        0 => Color::from_rgba(0.55, 0.8, 0.5, 1.0),
-                        1 => Color::from_rgba(0.85, 0.82, 0.74, 1.0),
-                        2 => Color::from_rgba(0.6, 0.52, 0.42, 1.0),
-                        _ => Color::from_rgba(0.75, 0.42, 0.34, 1.0),
+                    // A lintel with an open passage, a blocking slab, a
+                    // broken post or a cross. Readable without colour.
+                    let stone = match look {
+                        0 => Color::from_rgba8(167, 224, 144, 255),
+                        1 => Color::from_rgba8(240, 218, 172, 255),
+                        2 => Color::from_rgba8(204, 167, 127, 255),
+                        _ => Color::from_rgba8(242, 119, 86, 255),
                     };
-                    c.draw_arc_ex(at, r * 0.8, 0.0, std::f32::consts::TAU, 16, col)
-                        .width(2.0)
-                        .done();
+                    let r = r.round();
+                    let block =
+                        |x, y, w, h| Rect2::new(at + Vector2::new(x, y), Vector2::new(w, h));
+                    let post = (r * 0.45).round();
+                    c.draw_rect(block(-r - 1., -r, 2. * r + 2., 2. * r + 1.), PANEL);
+                    if look == 3 {
+                        for side in [-1., 1.] {
+                            let d = Vector2::new(r, r * side) * 0.8;
+                            c.draw_line_ex(at - d, at + d, stone).width(2.).done();
+                        }
+                    } else {
+                        c.draw_rect(block(-r, 1. - r, 2. * r, post), stone);
+                        c.draw_rect(block(-r, 1. - r, post, 2. * r - 1.), stone);
+                        let top = if look == 2 { r * 0.4 } else { 1. - r };
+                        c.draw_rect(block(r - post, top, post, r - top), stone);
+                        if look == 1 {
+                            c.draw_rect(
+                                block(
+                                    -r + post + 1.,
+                                    post + 2. - r,
+                                    2. * (r - post - 1.),
+                                    2. * r - post - 2.,
+                                ),
+                                stone,
+                            );
+                        }
+                    }
                 }
                 PinKind::Down | PinKind::Up | PinKind::Shaft => {
                     let up = pin.kind == PinKind::Up;
