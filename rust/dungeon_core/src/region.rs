@@ -403,6 +403,7 @@ pub struct Traveller {
     later: crate::later::Later,
     forgiving: bool,
     hints: crate::hints::Hints,
+    guests: crate::world::CampGuests,
     voices: crate::voices::Voices,
     claims: Vec<(ItemId, crate::haunt::Origin)>,
     haunt: Option<crate::Whisperer>,
@@ -839,6 +840,7 @@ impl World {
             },
             forgiving: self.forgiving,
             hints: self.hints.clone(),
+            guests: self.guests.clone(),
             voices: self.voices.clone(),
             claims,
             haunt: self.haunt.clone(),
@@ -959,6 +961,7 @@ impl World {
         self.later = t.later;
         self.forgiving = t.forgiving;
         self.hints = t.hints;
+        self.guests = t.guests;
         self.voices = t.voices;
         self.brew.salted_until = t.salted_until;
         self.haunt = t.haunt;
@@ -1063,7 +1066,9 @@ pub fn move_field(
         slot.name
     ))];
     events.extend(told);
+    let before = world.player().pos;
     world.travel(&mut events);
+    world.tutorial_settle(before, crate::Action::TakeWay(to as u8), &mut events);
     if world.whisperer().is_some() {
         world.haunt_settle(&mut events);
     }

@@ -193,6 +193,18 @@ are 48×48 on transparent backgrounds. Run `ONLY=camp_portraits python3 tools/ar
 to draw them from the face patterns in `portraits.py` and the clothing and details in
 `camp_portraits.py`. Retired looters and passing burglars use the background miniatures.
 
+Run `ONLY=camp_guests python3 tools/art/build.py --extra` for [Radnar](../../docs/play/radnar.png)
+and [Varashi](../../docs/play/varashi.png). Each has a transparent 96×96 portrait in
+`portraits/` and four 64×64 frames in `creatures/` under the same name, `radnar.png`
+or `varashi.png`. Both use the looter poses for idle, idle beat, attack and fallen.
+The hired fighter keeps her strip in the field.
+
+Run `ONLY=grubstake python3 tools/art/build.py --extra` for the camp. The overhead
+cloth in `fly`, `hut`, `pair`, `crew`, `shop`, `buyer`, `smith`, `healer`, `inn`,
+`bunk` and `lodge` uses the noise function from `moor.py` and nine shades per dye.
+Each cell is 32 pixels across. The south threshold matches the plan’s door column.
+The wagon, board and furniture are in `wagon`, `post` and `fittings`.
+
 The [sisters’ portraits](../../docs/play/sisters-portraits.png) are 96×96
 with transparent corners. Run `ONLY=maelis_portrait python3 tools/art/build.py --extra`
 for `portraits/maelis_sleeping.png` and `portraits/maelis.png`. Use

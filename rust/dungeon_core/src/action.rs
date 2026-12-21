@@ -115,6 +115,8 @@ pub enum Action {
     BargainWith(crate::burglars::Partner, crate::burglars::Offer),
     AnswerGhost(u32, crate::voices::Choice),
     DivideSilver(usize, crate::silver::Answer),
+    AnswerGuide(crate::tutorial::Choice),
+    AskFighter(crate::varashi::Choice),
 }
 
 /// Costs in hundredths of a turn.
@@ -170,6 +172,10 @@ impl World {
             return vec![Event::Dialogue(topic)];
         }
         // A conversation costs no time and cannot cancel a guard, push or job.
+        if let Action::AnswerGuide(reply) = action {
+            self.answer_guide(reply, &mut events);
+            return events;
+        }
         if let Action::AnswerGhost(id, reply) = action {
             self.answer_ghost(id, reply, &mut events);
             return events;
@@ -306,6 +312,7 @@ impl World {
         if let Some(topic) = self.silver_question() {
             events.push(Event::Dialogue(topic));
         }
+        self.tutorial_settle(before_pos, action, &mut events);
         if self.at_camp()
             && self.turn() > before_turn
             && before_pos.level == self.player().pos.level
@@ -386,8 +393,11 @@ impl World {
             Action::Deal(deal) => self.deal(deal, events),
             Action::Reply(challenge) => self.reply(challenge, events),
             Action::Confide(t) => self.confide(t, events),
+            Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
-            Action::AnswerGhost(..) | Action::DivideSilver(..) => unreachable!(),
+            Action::AnswerGhost(..) | Action::DivideSilver(..) | Action::AnswerGuide(..) => {
+                unreachable!()
+            }
         }
     }
 

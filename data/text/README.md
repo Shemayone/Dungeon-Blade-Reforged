@@ -5,6 +5,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | File | What it holds |
 | --- | --- |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
+| `tutorial.ron` | The invitation uses `{fee}` in whole silver. Each lesson needs a title, speech and four pairs of controls and explanations. Write a rebindable key by its default name in braces, such as `{X}`. Review links use `{topic}`. |
+| `varashi.ron` | The hiring board introduction, contract and training. Keep `{wage}`, `{share}`, `{now}`, `{next}`, `{cost}` and `{points}`. |
 | `story.ron` | Story beats, journal and errands. Under `patron.dialogue`, each checked exchange has a reply, success and failure entries, a follow-up question and a further answer. Keep entry IDs stable across saves. The handover uses `{offer}` and `{price}`. |
 | `conversations.ron` | Key each visit by the person's ID in `camp.ron`. Give the speaker a service reply, a free question and a checked reply with two permanent journal IDs. Passers have a greeting, question and answer per background. Old hands use `{day}` and visiting crews use `{haul}`. |
 | `burglars.ron` | Passing burglars and peaceful crews share these numbered trade, rumour and recruitment replies. Keep the slots `{name}`, `{price}`, `{item}`, `{trade}`, `{extra}`, `{percent}` and `{news}`. The share notices cover homecoming, each payout and the deduction at the counter. The `silver` responses use `{total}`, `{due}`, `{offer}`, `{funds}` and `{visits}` to settle the coin found together. |

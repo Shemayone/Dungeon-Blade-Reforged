@@ -531,6 +531,16 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Radnar and Varashi, 21 December 2026 (save version 56)
+
+[Radnar the Redhair](play/radnar.png) meets the first looter in camp. Accepting costs 10 silver once. Declining, including with Esc, costs nothing. He stays near the looter through the first trip and yields to actors, objects and narrow passages so a new player can always walk or fight. He takes no share or company slot. He speaks about the moor and the trade. A separate panel shows the controls with the player’s bindings. Movement, interaction and the purpose of the trip come first. Later pages open once, when the looter reaches the place or meets the danger. Click him or use F4 to review them in the order they came. After returning to camp the lessons remain on F4.
+
+[Varashi](play/varashi.png) can teach Melee at the post or join the party. She lives here, so she is available before the post recruits other men-at-arms. The ordinary wage, shares, company limits, orders and risks apply. Remembering her place on the roll keeps a returning fighter’s experience and prevents a second hire. Training shares the alehouse’s point cost, field discount and limit of one skill per visit so the two teachers cannot double an increase.
+
+The camp roofs use a straight overhead view. Ridges, sewn cloth, pegs and rolled hems follow the existing footprints so the movement rules and doors stay put. The shading uses the same noise as the moor. The board, wagon and tent furnishings also have new art.
+
+Save 56 carries the guide’s progress and the fighter’s roll index after the silver ledger. Older saves and replays begin without an invitation or a hired trainer, preserving ongoing expeditions. First-time players still need to judge the pace of the lessons and whether to spend a third of their starting silver.
+
 ### Dividing the silver, 21 December 2026 (save version 55)
 
 Each burglar on shares keeps a separate count of the coin the party picked up while that burglar was out. All denominations count at their silver value. Moving a stack between bags, dropping it or splitting it cannot earn a second share. Spending it cannot cancel an existing claim. A tally follows a partner between fields while the marks on individual stacks stay with the field. The percentage rounds down once on the partner's total, so small handfuls still add up. Sale percentages are unchanged.

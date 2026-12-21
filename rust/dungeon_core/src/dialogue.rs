@@ -147,6 +147,9 @@ pub enum Topic {
     Dealings(crate::burglars::Partner, crate::burglars::Page, String),
     Ghost(u32, crate::voices::Page),
     Silver(usize, Option<String>),
+    GuideOffer,
+    Lesson(crate::tutorial::Lesson),
+    Fighter,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,6 +183,8 @@ pub enum Portrait {
     Trader(Trader),
     Looter(Option<crate::Background>),
     Ghost(crate::voices::Era, u8),
+    Guide(Option<crate::tutorial::Lesson>),
+    Fighter,
 }
 
 pub struct Dialogue {
@@ -230,6 +235,9 @@ impl World {
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
             Topic::Silver(h, response) => return self.silver_page(*h, response.as_deref()),
+            Topic::GuideOffer => return self.guide_offer(),
+            Topic::Lesson(lesson) => return self.guide_lesson(*lesson),
+            Topic::Fighter => return self.fighter_page(),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -248,7 +256,10 @@ impl World {
             | Topic::Crew(..)
             | Topic::Dealings(..)
             | Topic::Ghost(..)
-            | Topic::Silver(..) => {
+            | Topic::Silver(..)
+            | Topic::GuideOffer
+            | Topic::Lesson(_)
+            | Topic::Fighter => {
                 unreachable!()
             }
             Topic::Greeting(greeting) => greeting.clone(),

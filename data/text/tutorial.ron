@@ -1,0 +1,104 @@
+(
+    name: "[guide] [guide_title]",
+    title: "sorcerer",
+    label: "Field guide  ·  {F4} to review",
+    offer: "You must be the new looter. I’m [guide], a sorcerer. For {fee} silver I’ll walk to the barrows with you and teach you the trade. One trip, there and back. You keep every find. Shall we go?",
+    accept: "Yes. Teach me the basics. Pay {fee} silver.",
+    refuse: "No thanks. I’ll go alone.",
+    short: "I haven’t got {fee} silver.",
+    leave: "I’m ready.",
+    previous: "Previous lesson  ·  {topic}",
+    next: "Next lesson  ·  {topic}",
+    lessons: {
+        Basics: (
+            title: "Your first steps",
+            speech: "We rob the burial mounds of [region]. Bring treasure back to [camp], sell it and buy better gear for the next trip. Take your time. The world waits for your move. Try two steps south through the tent flap.",
+            controls: (
+                ("{Up} {Left} {Down} {Right}", "Step one square. The numpad also moves diagonally."),
+                ("{X}", "Use a nearby object or talk to someone within reach."),
+                ("Left click", "Use a target or walk to a spot in camp."),
+                ("Right click", "See the actions available on a target."),
+            ),
+        ),
+        Camp: (
+            title: "The camp road",
+            speech: "The blue stripe marks your tent. Check your pack for a torch and a bandage. Go east, then south to the signpost. [fighter] teaches sword work at the hiring post on the way.",
+            controls: (
+                ("{I}", "Open your pack. Point at an item to inspect it."),
+                ("{C}", "Check skills, stamina and wounds on your sheet."),
+                ("{X}", "Beside the signpost, choose the trail to the barrows."),
+                ("{F4}", "Read a lesson again. You can also click [guide]."),
+            ),
+        ),
+        Moor: (
+            title: "A way home",
+            speech: "This post marks the way home. The old diggers left chalk boards on the way to a mound. Look for an open doorway in a hillside. Even a robbed grave can hide a trinket. Be back before dark.",
+            controls: (
+                ("M", "See explored ground. Click a known tile to walk there."),
+                ("{K}", "Leave a chalk mark to help you retrace your steps."),
+                ("{S}", "Toggle sneaking. Quieter steps take more time."),
+                ("Numpad 5", "Wait a turn. Creatures get time to move too."),
+            ),
+        ),
+        Entrance: (
+            title: "At the mouth",
+            speech: "[builders_cap] buried whole households under some of these hills. A slab takes tools and noisy work. I’d try an open mouth first. Light a torch before stepping through.",
+            controls: (
+                ("{L}", "Light a torch or put it out. A flame draws attention."),
+                ("{X}", "Inspect the entrance or use a tool in reach."),
+                ("Step in", "Walk into an open entrance to descend."),
+                ("<  or  >", "Take the stair under your feet, up or down."),
+            ),
+        ),
+        Crypt: (
+            title: "In the crypt",
+            speech: "Hold still. I once heard a loose tile click under my heel. The arrow took the flame clean off my torch. Listen at doors and search around you before you touch the goods.",
+            controls: (
+                ("{L}", "Keep a light burning. Darkness builds dread."),
+                ("{Q}", "Listen for movement beyond your sight."),
+                ("{E}", "Search nearby tiles for traps and hidden doors."),
+                ("{X}", "Work on a trap you’ve found, or step around it."),
+            ),
+        ),
+        Loot: (
+            title: "Grave goods",
+            speech: "A ring in a handful of ash paid for my first book of spells. Look in urns and niches. Leave the heavy pieces if they slow you down. The dead have all the time in the world.",
+            controls: (
+                ("{X}", "Open a nearby container. Watch the log for checks."),
+                ("Right click", "In the pack, transfer an item from open storage."),
+                ("A", "In the pack, take everything that fits."),
+                ("{I}", "Check your load. Too much weight slows you down."),
+            ),
+        ),
+        Fight: (
+            title: "Surviving a fight",
+            speech: "Mind your breath. Stamina takes the little blows. A hard one can leave a wound that bleeds. If you have to run, give ground with your guard up. I’ll stay with you.",
+            controls: (
+                ("{Tab} / {F}", "Pick a foe, then strike or shoot. Bumping attacks too."),
+                ("{G}", "Guard for one turn to raise your defence."),
+                ("Shift + step", "Back away with your guard up."),
+                ("{T}", "Use a bandage to treat a wound."),
+            ),
+        ),
+        Return: (
+            title: "Back to daylight",
+            speech: "Smell that peat smoke? That’s the cookfires of [camp]. Let’s head for the signpost while you can still carry your haul. If something follows, lose it before you take the trail.",
+            controls: (
+                ("{L}", "Put out your torch to save fuel."),
+                ("M", "Find the start of the trail on your map."),
+                ("{I}", "Drop heavy items if the load pins you down."),
+                ("{X}", "Use the field signpost to return to camp."),
+            ),
+        ),
+        Home: (
+            title: "Back at camp",
+            speech: "Here we part. Take rings to [goldsmith] and figurines to [collector]. The fence buys most everything else. When you’re ready for more, the woman in the red tent has work.",
+            controls: (
+                ("{X}", "Talk to a trader and choose the first reply to trade."),
+                ("{U}", "Read your journal for leads and errands."),
+                ("F1 / F2", "Open the key list or search the encyclopedia."),
+                ("{F4}", "Review your lessons even after [guide] leaves."),
+            ),
+        ),
+    },
+)

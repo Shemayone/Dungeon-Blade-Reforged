@@ -13,6 +13,15 @@ from players import NAMES, build as player_sheets
 
 
 class BestiaryTest(unittest.TestCase):
+    def test_camp_guests(self):
+        import camp_guests
+        assets = camp_guests.build()
+        self.assertEqual(len(assets), 4)
+        for path, art in assets.items():
+            with self.subTest(path=path), Image.open(ART / path) as stored:
+                self.assertEqual(stored.size, (96, 96) if path.startswith("portraits/") else (256, 64))
+                self.assertEqual(stored.convert("RGBA").tobytes(), art.tobytes())
+
     def test_sisters_portraits(self):
         for module in ("maelis_portrait", "ysveth_portrait"):
             portraits = importlib.import_module(module).build()

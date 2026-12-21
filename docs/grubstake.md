@@ -2,6 +2,12 @@
 
 From your bedroll, take two steps south to get outside. Follow the road east. The alehouse is up the lane under the red canvas. Garrow’s wagon stands across the road, and the post and trail are to the south. Left-click a roof to walk through the flap. Right-click it to read the name and dimensions.
 
+## A guide and a fighter
+
+[Radnar](play/radnar.png) offers to walk with the first looter for 10 silver. He stands on a clear square nearby and gives way in tight passages. He teaches at the tent, along the trail, at the grave and on your return. Choose the second reply or press Esc to decline. His lessons are separate from the ordinary hints.
+
+[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She takes orders with O. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
+
 ## The market
 
 Follow the road north from your tent to the alehouse. The plum rug on the west side belongs to Oda Venn. She collects figurines, masks and vessels but will not touch a ring. On the teal rug to the east, Silas Marr weighs jewellery and gems. He thinks the little clay people walk at night.
@@ -15,6 +21,8 @@ Each stall opens with numbered replies. Choose the first to do business or ask a
 See the [smith at her anvil](play/smith-dialogue.png), a [ranger who stops you in the lane](play/burglar-dialogue.png) and a [crew sharing news under the barrows](play/gang-dialogue.png).
 
 ## Walk-in shelters
+
+Seen directly from above, two runs of cloth meet at the ridge. Ropes run out to the pegs at the edges. Look along the south hem for the lit threshold and for the blue stripe on your own roof.
 
 The map covers 96 × 60 cells. A first visit has 45 single flies, 36 small tents including your own, 30 shared tents and four pavilions. Two of the pavilions gain permanent roofs. When the Sealkeepers arrive in the second act, their grey pavilion goes up west of the alehouse. The same floor and door remain usable. The private shelters have between one and nine clear cells. Other looters’ gear can be examined. The chest in the blue-striped tent is yours.
 

@@ -48,6 +48,7 @@
                 (
                     heading: "Where to start",
                     list: [
+                        "[[guide|Your first expedition]] with the sorcerer and [[trainer|melee training]] by the hiring post.",
                         "[[bestiary|Bestiary]]: every creature by tier, with what each one is weak to.",
                         "[[checks|Checks]]: how a roll works, which every other article assumes.",
                         "[[attributes|Attributes]] and [[skills|Skills]]: what each rating does and what it costs to raise.",
@@ -67,6 +68,28 @@
                     ],
                 ),
             ],
+        ),
+        (
+            id: "guide",
+            kind: Page,
+            title: "[guide] [guide_title]",
+            group: "Pages",
+            lead: [
+                "A sorcerer who offers to teach the first looter at [camp]. His fee covers one trip to the barrows and back. He takes no share of the finds.",
+                "He teaches movement and interaction first. Click him on the road to repeat a lesson. The guide key opens the lessons you have heard, even after you part.",
+            ],
+            sections: [],
+        ),
+        (
+            id: "trainer",
+            kind: Page,
+            title: "[fighter]",
+            group: "Pages",
+            lead: [
+                "A half-orc who practises beside the hiring post in [camp]. Speak to her there or ask for her at the board. She fights for a daily wage and a share of sales.",
+                "She teaches [[melee|Melee]] for development points earned at the alehouse. A lesson from the field reduces the cost. The limit of one skill increase per visit includes training at the alehouse.",
+            ],
+            sections: [],
         ),
         (
             id: "checks",

@@ -37,6 +37,8 @@ fn row(n: usize) -> Rect2 {
 fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let area = rect(55., 361. - lift, 192., 192.);
     let face = match d.portrait {
+        Portrait::Guide(_) => "portraits/radnar".into(),
+        Portrait::Fighter => "portraits/varashi".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),
         Portrait::VeiledBuyer => "portraits/ysveth_veiled".to_string(),
         Portrait::Sorceress => "portraits/ysveth".to_string(),
@@ -82,6 +84,56 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         FAINT,
     );
     p.rule(mid.x - 75., 661. - lift, 150.);
+}
+
+/// The inset belongs to the current reply page. Draw key names from the
+/// live bindings, including when a lesson is read again after rebinding.
+fn guide_panel(
+    p: &mut Page,
+    game: &Game,
+    lesson: dungeon_core::tutorial::Lesson,
+    replies: usize,
+    ink: Color,
+) {
+    let page = lesson.page();
+    let top = row(replies).position.y + 5.;
+    let area = rect(LEFT, top, WIDTH, 646. - top);
+    p.c.draw_rect(area, Color::from_rgba8(16, 32, 34, 255));
+    p.outline(area, LINE);
+    p.jewel(Vector2::new(LEFT + 16., top + 16.), 5., GOLD);
+    p.heading(LEFT + 30., top + 23., &page.title, 19);
+    let label = dungeon_core::tutorial::guide_label();
+    p.fit_center(
+        rect(LEFT + WIDTH - 222., top + 4., 214., 23.),
+        &game.name_keys(label),
+        14,
+        JADE,
+    );
+    let step = (area.size.y - 36.) / page.controls.len() as f32;
+    for (n, (key, explanation)) in page.controls.iter().enumerate() {
+        let y = top + 32. + step * n as f32;
+        let cap = rect(LEFT + 10., y, 214., step - 3.);
+        p.c.draw_rect(cap, crate::front::RAISED);
+        p.fit_center(cap, &game.name_keys(key), 15, LIGHT);
+        let mut size = game.settings.font_size().min((step as i32 - 7).min(20));
+        while size > 12
+            && p.body
+                .get_string_size_ex(explanation)
+                .font_size(size + 4)
+                .done()
+                .x
+                > WIDTH - 250.
+        {
+            size -= 1;
+        }
+        p.text(
+            LEFT + 238.,
+            cap.center().y + (size as f32 * 0.4).round(),
+            explanation,
+            size,
+            ink,
+        );
+    }
 }
 
 #[godot_api]
@@ -168,6 +220,9 @@ impl IControl for DialogueUi {
                     ink
                 },
             );
+        }
+        if let Portrait::Guide(Some(lesson)) = d.portrait {
+            guide_panel(&mut p, &game, lesson, d.replies.len(), ink);
         }
         if !d.detail.is_empty() && self.roll.is_none() {
             let y = row(d.replies.len()).position.y + 21.;
@@ -336,6 +391,22 @@ impl DialogueUi {
     }
 
     pub fn leave_index(&self) -> Option<i32> {
+        if let Some(page) = &self.page {
+            if matches!(page.portrait, Portrait::Guide(None)) {
+                return page
+                    .replies
+                    .iter()
+                    .position(|r| {
+                        matches!(
+                            r.next,
+                            Next::Act(dungeon_core::Action::AnswerGuide(
+                                dungeon_core::tutorial::Choice::Refuse
+                            ))
+                        )
+                    })
+                    .map(|n| n as i32);
+            }
+        }
         self.offer_where(|o| o.approach == dungeon_core::Approach::Leave)
     }
 }

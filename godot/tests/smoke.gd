@@ -93,6 +93,14 @@ func _ready() -> void:
 		return
 	if scenario != "continue":
 		game.skip_intro()
+		# Let the title draw once before sending the first key on startup.
+		await RenderingServer.frame_post_draw
+	if scenario == "tutorial":
+		await _run_tutorial()
+		return
+	if scenario == "trainer":
+		await _run_trainer()
+		return
 	if scenario == "dialogue":
 		await _run_dialogue()
 		return
@@ -291,6 +299,11 @@ func _key(code: Key, shift := false) -> void:
 		Input.parse_input_event(ev)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# Both the menu and the creation screen defer the start until the
+	# input callback has returned. Let the deferred call run before polling.
+	if code == KEY_ENTER and not game.state_line().contains("playing true"):
+		await get_tree().process_frame
+		await get_tree().process_frame
 	# A new looter's field is made on another thread: wait on the trail
 	# with them, and take a picture of the wait the first time.
 	if game.is_making():
@@ -868,6 +881,7 @@ func _run_save() -> void:
 	await _key(KEY_ENTER)
 	# The thief is first on the list.
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	var start: String = game.state_line()
 	await _keys(KEY_RIGHT, 6)
 	await _keys(KEY_DOWN, 3)
@@ -1603,6 +1617,7 @@ func _run_endings() -> void:
 func _run_after() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	var before: String = game.after_line("")
 	print("before the end: ", before)
 	if not before.begins_with("after none ") or not before.contains(" word 1:"):
@@ -1838,6 +1853,7 @@ func _run_rumours() -> void:
 func _run_region() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	var line: String = game.region_line("")
 	print("at the start: ", line)
 	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 300"):
@@ -3955,6 +3971,7 @@ func _run_road() -> void:
 # whole name said to its face.
 func _run_threads() -> void:
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	await _key(KEY_ENTER)
 	_alone()
 	await _key(KEY_KP_5)
@@ -4019,6 +4036,7 @@ func _run_speakers() -> void:
 	await get_tree().process_frame
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	_alone()
 	for who in ["Smith", "Fence", "Outfitter", "Keeper", "Diggers", "Bonesetter", "Witch", "Hiring", "Collector", "Goldsmith"]:
 		if not game.stand_by_trader(who.to_lower()) or not game.do_in_reach("Talk to"):
@@ -4158,6 +4176,7 @@ func _run_burglar() -> void:
 	await get_tree().process_frame
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	_alone()
 	game.camp_checkpoint(39, 53, 0, 0, false)
 	if not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Walker"):
@@ -4212,6 +4231,7 @@ func _run_dialogue() -> void:
 	await get_tree().process_frame
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	_alone()
 	game.story_line("fence")
 	await _key(KEY_KP_5)
@@ -4280,6 +4300,7 @@ func _run_dialogue() -> void:
 
 func _run_story() -> void:
 	await _key(KEY_ENTER)
+	await _decline_guide()
 	await _key(KEY_ENTER)
 	_alone()
 	await _key(KEY_KP_5)
@@ -4553,11 +4574,147 @@ func _run_options() -> void:
 	await _finish()
 
 
+func _decline_guide() -> void:
+	if not game.dialogue_line().contains("AnswerGuide(Refuse)"):
+		return _fail("missing tutorial invitation")
+	var before: String = game.state_line()
+	var purse := _silver("purse")
+	await _key(KEY_2)
+	if game.screen_line() != "none" or game.state_line() != before or _silver("purse") != purse:
+		return _fail("declining must leave the camp, purse and time unchanged")
+
+func _run_tutorial() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	if not game.dialogue_line().contains("AnswerGuide(Accept)") or not game.dialogue_line().contains("10 silver"):
+		return _fail("the sorcerer finds the new looter and quotes the fee")
+	await _shot("offer")
+	var start: String = game.state_line()
+	await _click(430, 437)
+	if _silver("purse") != 200 or game.state_line() != start or not game.dialogue_line().contains("two steps south"):
+		return _fail("the first lesson costs ten silver and no turns")
+	await _shot("first-steps")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_F4)
+	if not game.dialogue_line().contains("two steps south") or _silver("purse") != 200:
+		return _fail("reviewing the first lesson is free")
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 2)
+	if not game.dialogue_line().contains("signpost"):
+		return _fail("the lesson follows the looter through the flap")
+	await _shot("camp-road")
+	await _key(KEY_2)
+	if not game.dialogue_line().contains("two steps south"):
+		return _fail("the earlier lesson is still available")
+	await _key(KEY_ESCAPE)
+	await _shot("companions")
+	await _on_road(KEY_RIGHT, 7)
+	await _on_road(KEY_DOWN, 6)
+	await _key(KEY_X)
+	if not game.dialogue_line().contains("chalk boards"):
+		return _fail("the guide comes to the moor")
+	await _shot("moor")
+	await _key(KEY_ESCAPE)
+	_alone()
+	var post := _here()
+	var mouth: Vector2i = game.mound_near("plundered")
+	for i in 400:
+		if game.screen_line() == "dialogue" or not game.walk_toward(mouth.x, mouth.y):
+			break
+		await get_tree().process_frame
+	if not game.dialogue_line().contains("open mouth"):
+		return _fail("the guide points out a mound")
+	await _shot("entrance")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_L)
+	await _walk_to(mouth, 400)
+	if not game.dialogue_line().contains("loose tile"):
+		return _fail("a warning on the stair")
+	await _shot("crypt")
+	await _key(KEY_ENTER)
+	await _key(KEY_Q)
+	if not game.dialogue_line().contains("urns"):
+		return _fail("listen before looting")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_GREATER)
+	if not game.dialogue_line().contains("peat smoke"):
+		return _fail("the guide remembers the way out")
+	await _key(KEY_ESCAPE)
+	await _walk_to(post, 400)
+	if not game.do_in_reach("Take the trail") or not game.dialogue_line().contains("Here we part"):
+		return _fail("the guide says farewell in camp")
+	await _shot("home")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	await _key(KEY_F4)
+	if not game.dialogue_line().contains("Here we part"):
+		return _fail("lessons survive a save and reload")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	game.options_line("open")
+	game.options_line("select 0")
+	game.options_line("key Right")
+	game.options_line("select 41") # Review guide lessons
+	game.options_line("key Enter")
+	game.options_line("key F5")
+	game.options_line("key Escape")
+	await _key(KEY_ENTER)
+	await _key(KEY_F5)
+	if not game.dialogue_line().contains("Here we part"):
+		return _fail("the rebound guide key opens the saved lessons")
+	await _shot("rebound-guide")
+	game.options_line("reset")
+	await _finish()
+
+func _run_trainer() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.camp_checkpoint(54, 56, 0, 0, false)
+	await get_tree().process_frame
+	await _key(KEY_X)
+	await _key(KEY_2)
+	if not game.dialogue_line().contains("AskFighter(Hire)"):
+		return _fail("meet the fighter by the board")
+	await _shot("trainer")
+	await _key(KEY_ESCAPE)
+	game.rumour_line("rich")
+	for n in 4:
+		if not game.deal_with("keeper", "Drink and dice: 200 silver"):
+			return _fail("earn development points at the alehouse")
+		await _key(KEY_ESCAPE)
+	if not game.stand_by_trader("hiring") or not game.do_in_reach("Talk to"):
+		return _fail("speak to the hiring clerk")
+	await _key(KEY_4)
+	if not game.dialogue_line().contains("AskFighter(Train)"):
+		return _fail("ask the post for the trainer")
+	await _shot("training")
+	var points := _silver("points")
+	await _key(KEY_2)
+	if _silver("points") >= points or game.screen_line() != "none":
+		return _fail("melee training spends points")
+	game.camp_checkpoint(54, 56, 0, 0, false)
+	await get_tree().process_frame
+	await _key(KEY_X)
+	await _key(KEY_2)
+	if not game.dialogue_line().contains("AskFighter(Hire)") or game.dialogue_line().contains("AskFighter(Train)"):
+		return _fail("one skill increase per visit")
+	var funds := _silver("purse") + _silver("banked")
+	await _key(KEY_1)
+	if not game.hired_line().contains("Varashi ManAtArms Out") or _silver("purse") + _silver("banked") >= funds:
+		return _fail("the trainer joins as a paid fighter")
+	await _shot("hired")
+	await _finish()
+
 func _run_hints() -> void:
 	# A quick start: the next looter is drawn at random and set going.
 	await _key(KEY_ENTER)
 	await _shot("h1_quick_start")
 	await _click(270, 664)
+	while game.is_making():
+		await get_tree().process_frame
+	await _decline_guide()
 	await _shot("h1b_after_click")
 	var line: String = game.hints_line("")
 	print("begun: ", line)

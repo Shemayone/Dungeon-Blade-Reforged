@@ -382,6 +382,7 @@ impl World {
         p.stamina = p.stamina_max();
         self.over = None;
         self.fight_on = false;
+        self.guests.tutorial = Default::default();
         self.task = None;
         self.pending = None;
         self.kept.0.clear();
@@ -445,6 +446,7 @@ impl World {
         self.dealings.street.clear();
         self.loot_shares.clear();
         self.silver = Default::default();
+        self.guests.tutorial = Default::default();
         self.hire.sharing.clear();
         self.settlement.seated = false;
         self.camp.haggled.clear();

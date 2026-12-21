@@ -18,6 +18,21 @@ DYES = [tuple("#" + a for a in ramp.split()) for ramp in (
     "ffda79 dac2a0 657590 292b46", "c1b099 968374 615052 392a46")]
 
 
+# Cloth in the moor's earth and slate colours. The same nine steps from
+# crevice to sun catch the small clusters of light on worn sailcloth.
+CLOTH = [tuple(tuple(bytes.fromhex(c))+(255,) for c in row.split()) for row in (
+    "21181d 392326 57332a 74412b 905731 a4703d be8a4c d9a960 f3ce88",
+    "221c23 433235 5d4840 79604e 92795e a89071 c7b28a e4d1aa f6e5bb",
+    "121420 212233 303348 3f4358 535970 686e82 888fa0 aab1b9 d0d5cf",
+    "20161d 341f26 502a28 6f362e 8b4832 a65c39 be7746 d49059 edb77b",
+    "210f1b 3f1520 621c25 80232a 9c2d2b b83d2b cd5231 e5763b f3a358",
+    "10171e 192630 203a42 234c50 2e5d60 427774 5d9183 83aa93 afc4a0",
+    "211e28 35313c 544748 6f5f55 85775f a99a7c cbbb96 e8d5af f5e2c1",
+    "1f1923 30252c 463639 5a4841 6e594b 876f56 9d896b b6a386 d7c4a0",
+    "0d1523 14263e 16365c 1b4474 285889 356ba1 508bb8 7db2cd b1d5e0")]
+BLUE = CLOTH[-1]
+
+
 def strip(frames):
     frames = list(frames)
     w, h = frames[0].size
@@ -59,10 +74,13 @@ class Paint:
                 a += n
 
     def lantern(self, x, y):
-        self.box(x-2, y-7, 5, 14, BARK, INK)
-        self.box(x-4, y-5, 9, 10, OAK, INK)
-        self.box(x-2, y-4, 5, 8, GOLD)
-        self.box(x-1, y-3, 2, 5, "#fffee3")
+        self.oval(x,y-6,2,3,OAK,INK)
+        self.box(x-4,y-5,9,11,"#e97c25",INK)
+        self.box(x-2,y-4,5,8,GOLD)
+        self.box(x-1,y-2,3,5,"#fffee3")
+        self.box(x-5,y-6,11,3,OAK,INK)
+        self.box(x-5,y+4,11,3,WOOD,INK)
+        self.box(x-2,y+5,4,1,GOLD)
 
     def cask(self, x, y):
         self.box(x-11, y-10, 23, 21, BARK, INK)
@@ -77,52 +95,111 @@ class Paint:
         self.box(x+3, y-11, 2, 2, BARK)
 
     def canvas(self, dye, flap=None, span=1):
-        hi, lit, shade, deep = DYES[dye]
+        """Straight down on a ridge tent. Paint cloth grain in small runs,
+        with two sloping panels laced across the middle of the footprint."""
+        from math import sin, pi
+        from moor import noise
         w, h = self.w, self.h
-        a, b, m = w-4, h-4, h//2
-        self.box(5, 5, w-5, h-5, "#211825")
-        self.box(2, 2, w-4, h-4, shade, INK, 2)
-        self.box(4, 4, w-8, m-4, lit)
-        for x, sign in ((4, 1), (a, -1)):
-            self.pen.polygon([(x, 4), (x+sign*10, m), (x, b)], deep)
-            for y, t in ((4, 1), (b, -1)):
-                self.line([(x-4*sign, y-4*t), (x+sign*9, y+t*9)], hi)
-                self.box(x-2, y-2, 5, 5, WOOD, INK)
-                self.box(x-1, y-1, 2, 2, hi)
-        for x in range(18, a-9, 24):
-            self.line([(x, 4), (x-4, m)], shade, 2)
-            self.line([(x+2, 4), (x-2, m)], hi)
-            self.line([(x-3, m), (x+4, b)], deep, 2)
-            self.line([(x-1, m), (x+6, b)], lit)
-            for v, color in ((4, shade), (b, deep)):
-                self.pen.polygon([(x+7, v), (x+11, v), (x+6, (m+v*2)//3)], color)
-        for _ in range(w*h//70):
-            x, y = 6+self.r(w-13), 5+self.r(h-10)
-            self.box(x, y, self.r(3)+1, 1, shade if y < m else deep)
-        for y in (4, m, b-2):
-            self.box(8, y, w-16, 2, hi if y != b-2 else deep)
-            for i in range(10, w-8, 7):
-                self.box(i, y+1, 3, 1, deep)
-        for _ in range(1+w*h//8500):
-            x, y = 14+self.r(w-36), 6+self.r(max(m-14, 1))
-            self.box(x, y, 11, 8, shade, deep)
-            for j in range(1, 11, 3):
-                self.box(x+j, y, 1, 2, hi)
-                self.box(x+j, y+6, 1, 2, lit)
-        if dye == 6:
-            self.box(9, 4, 10, h-8, "#25515c")
-            self.box(11, 4, 4, h-8, "#6ed5bc")
+        r = random.Random(17*w + 113*h + dye)
+        grain = noise(r, (w,h), 9)
+        p = CLOTH[dye]
+        mid = h//2
+        # Narrow at the ends. Curves between guy lines interrupt the outline.
+        inset = min(9, h//5)
+        gap = max(1, h//40)
+        bays = max(3,round((w-2*inset)/24))
+        step = (w-2*inset)/bays
+        pixels = self.image.load()
+        for x in range(3,w-3):
+            along = (x-inset)/step
+            sag = sin(pi*along)**2
+            top = 3 + round(sag*gap)
+            edge = min(x,w-1-x)
+            end = max(0,(inset-edge)/max(1,inset-3))
+            top += round(end*(mid-4))
+            for y in range(top,h-top):
+                north = y < mid
+                slope = abs(y-mid)/max(mid-4,1)
+                # The shade is deepest near the ground and the tied corners.
+                u = along + .08*sin(x*.32)*slope + .04*sin(y*.16)
+                fold = 1.1*sin(2*pi*u) + .47*sin(4*pi*u)
+                tone = (6.4 if north else 4.4) - slope*1.6 - end*2.7
+                tone += fold*(.38+slope*.58) + grain(x,y)*1.45
+                tone += .27*sin(x*1.6+y*.12) + r.uniform(-.45,.45)
+                if edge < inset+3:
+                    tone -= 1.4*abs(sin(y*.54+x*.16))
+                pal = BLUE if dye==6 and inset+6 <= x <= inset+16 else p
+                c = pal[max(1,min(8,round(tone)))]
+                if y==top or y==h-top-1:
+                    c = p[0]
+                elif y==top+1 or y==h-top-3:
+                    c = pal[6 if north else 2]
+                pixels[x,y] = c
+        # Bind the long edges and draw the radial creases under each rope.
+        for n in range(bays+1):
+            x = round(inset+n*step)
+            for sy in (-1,1):
+                y = 4 if sy<0 else h-5
+                t = -sy
+                bright = 7 if sy<0 else 5
+                for dx in (-6, -3, 3, 6):
+                    if (n==0 and dx<0) or (n==bays and dx>0):
+                        continue
+                    v = y + t*r.randint(max(3,h//10),max(4,h//4))
+                    self.line([(x,y),(x+dx,v)],p[bright-4])
+                    self.line([(x+1,y),(x+dx+1,v)],p[bright])
+                sx = -1 if n==0 else 1 if n==bays else 0
+                offset = 0 if sx else r.choice([-1,1,2])
+                self.line([(x,y),(x+offset,mid)],p[bright-4])
+                self.line([(x+1,y),(x+offset+1,mid)],p[bright])
+                for v in range(7,mid-2,4):
+                    self.box(x+round(offset*v/mid)-1,y+t*(v-4),2,1,p[bright+1])
+                # Wooden stake seen end-on and the short guy stretched to it.
+                ex,ey = x+sx*(inset-2),y+sy*3
+                self.line([(x,y),(ex,ey)],p[0],3)
+                self.line([(x,y),(ex,ey)],"#c3a26d")
+                self.box(ex-1,ey-1,3,3,"#aa8152",INK)
+                self.box(ex-1,ey-1,1,1,"#e8c884")
+        self.line([(3,mid+1),(w-4,mid+1)],p[1],3)
+        self.line([(4,mid),(w-5,mid)],p[5],2)
+        self.line([(4,mid-1),(w-5,mid-1)],p[8])
+        for x in range(6,w-5,5):
+            self.line([(x,mid-2),(x+2,mid+2)],p[2])
+            self.line([(x+1,mid-2),(x+3,mid+2)],p[7])
+        for x in (4,w-5):
+            self.oval(x,mid,3,3,p[1],INK)
+            self.oval(x,mid,2,2,"#a37750","#503328")
+            self.box(x-1,mid-1,2,1,"#edd99a")
+        # A patch stitched over a tear, irregular wear at its corners.
+        for _ in range((h*w)//5500 if mid>17 else 0):
+            x = r.randrange(22,w-20)
+            y = r.randrange(7,mid-10)
+            self.box(x,y,10,7,p[4],p[2])
+            for i in range(1,10,3):
+                self.box(x+i,y,1,2,p[7])
+                self.box(x+i,y+6,1,1,p[6])
         if flap is not None:
-            self.flap(flap, span, max(m, h-44), hi, lit)
+            self.flap(flap,span,p[7],p[4])
 
-    def flap(self, x, span, y, hi=GOLD, lit=OAK):
-        a, b, h = x+2, x+span*32-3, self.h
-        self.pen.polygon([(a, h-2), ((a+b)//2, y), (b, h-2)], INK)
-        self.line([(a-2, h-3), ((a+b)//2, y), (b+2, h-3)], lit, 3)
-        self.line([(a, h-3), ((a+b)//2, y)], hi, 2)
-        self.box(a, h-4, b-a+1, 4, OAK, BARK)
-        self.box(a+2, h-3, b-a-3, 1, GOLD)
-        self.lantern(a-7, h-11)
+    def flap(self, x, span, hi=GOLD, lit=OAK):
+        """The tied-back hem, two ties and the mat just under the roof edge."""
+        h = self.h
+        a, b = x+2,x+span*32-3
+        self.box(a,h-9,b-a+1,9,"#38232a",INK)
+        self.box(a+2,h-7,b-a-3,6,"#77503a")
+        for u in range(a+3,b-1,4):
+            self.box(u,h-7,1,6,"#533429")
+            self.box(u+1,h-6,1,4,"#be8151")
+        self.box(a-1,h-12,b-a+3,6,lit,INK)
+        self.box(a,h-11,b-a,1,hi)
+        self.box(a+1,h-8,b-a-2,1,"#492e31")
+        for u in (a+3,b-5):
+            self.box(u,h-13,3,8,WOOD,INK)
+            self.box(u+1,h-12,1,5,"#c79556")
+        if h>40:
+            self.oval(a-7,h-8,4,4,WOOD,INK)
+            self.oval(a-7,h-8,2,2,GOLD,OAK)
+            self.box(a-8,h-9,2,2,IVORY)
 
     def shingles(self, dye):
         hi, lit, shade, deep = DYES[dye]
@@ -200,37 +277,70 @@ class Paint:
                 self.box(x+3, y+2, 2, 2, IRON)
 
 def fixture(kind):
-    p = Paint(32, 32)
-    p.oval(16, 23, 12, 4, "#3b2229")
-    if kind in (0, 5):
-        p.box(6, 3, 20, 26, WOOD, INK)
-        p.box(7, 5, 18, 8, "#ceb589", BARK)
-        p.box(9, 6, 13, 2, IVORY)
-        p.box(7, 13, 18, 14, TEAL if kind == 5 else "#963930", INK)
-        p.box(9, 14, 14, 2, "#7ca9a5" if kind == 5 else OAK)
-        p.box(7, 22, 18, 2, SLATE)
+    p = Paint(32,32,kind+10)
+    p.oval(16,25,14,5,(15,10,23,145))
+    if kind in (0,5):
+        # A straw tick with a rolled pillow, bed straps and folded blanket.
+        p.box(5,2,22,28,BARK,INK,2)
+        p.box(7,4,18,24,"#a27453")
+        p.box(8,4,16,8,"#ecd197",WOOD)
+        p.box(9,5,11,2,IVORY)
+        p.line([(10,8),(13,9),(17,8),(21,9)],"#c08860")
+        col,mid,bright = (("#183946","#246274","#68b3b0") if kind==5 else
+                          ("#562133","#973337","#e16b39"))
+        p.box(6,11,19,17,col,INK)
+        p.box(7,12,16,13,mid)
+        p.box(8,13,2,10,bright)
+        p.line([(11,13),(10,22),(14,24),(21,22)],col)
+        p.box(6,12,19,4,col,INK)
+        p.box(7,13,15,1,bright)
+        for x in range(8,23,3):
+            p.box(x,25,1,2,GOLD)
+        p.box(6,20,19,2,BARK)
+        p.box(19,20,3,2,GOLD)
     elif kind == 1:
-        p.oval(16, 18, 10, 9, "#ad7744", INK)
-        p.oval(14, 18, 6, 7, "#cc9850")
-        p.box(11, 5, 10, 8, OAK, INK)
-        p.box(10, 9, 12, 3, BARK)
-        p.line([(11, 15), (10, 19), (11, 21)], GOLD, 2)
-        p.box(16, 10, 2, 8, BARK)
+        # Riveted leather with rolled bedding and two belt pouches.
+        p.box(6,8,21,20,WOOD,INK,2)
+        p.box(8,9,16,9,"#bc6937",BARK)
+        p.box(4,4,25,7,"#947554",INK)
+        p.box(6,5,20,2,"#e3bf7a")
+        p.oval(6,7,3,3,WOOD,INK)
+        p.oval(6,7,1,1,GOLD)
+        for x in (10,21):
+            p.box(x,4,3,13,WOOD,BARK)
+            p.box(x,11,3,3,GOLD,BARK)
+            p.box(x-4,17,10,10,"#6b3830",INK)
+            p.box(x-3,18,8,4,"#bf723f",BARK)
+            p.box(x,20,2,2,GOLD)
     elif kind == 2:
-        p.box(4, 7, 24, 19, WOOD, INK, 2)
-        p.box(6, 9, 20, 3, OAK)
-        p.box(5, 15, 22, 2, INK)
-        for i in (7, 21):
-            p.box(i, 8, 4, 17, IRON, INK)
-        p.box(13, 14, 6, 7, GOLD, INK)
-        p.box(15, 17, 2, 2, BARK)
+        p.box(3,10,26,17,BARK,INK,2)
+        p.boards(5,15,22,10,5)
+        p.box(3,7,26,9,WOOD,INK)
+        p.box(5,8,22,2,"#de9851")
+        p.box(4,12,24,2,"#633235")
+        for x in (6,22):
+            p.box(x,7,4,19,SLATE,INK)
+            p.box(x+1,8,2,16,IRON)
+            for y in (8,13,18,23):
+                p.box(x+1,y,2,1,IVORY if y<14 else SLATE)
+        p.box(12,13,8,8,OAK,INK)
+        p.box(13,14,6,5,GOLD)
+        p.box(15,15,2,4,INK)
     elif kind == 3:
-        p.rack(16, 16)
+        p.boards(4,10,24,15,6,True)
+        p.rack(16,16)
+        p.line([(8,6),(11,4),(14,5)],IVORY)
+        p.line([(19,7),(22,5),(26,6)],IVORY)
     else:
-        p.boards(3, 5, 26, 22, 7)
-        p.cup(20, 15)
-        p.box(7, 13, 8, 10, IVORY, BARK)
-        p.box(9, 16, 4, 1, WOOD)
+        p.box(3,8,26,20,BARK,INK,2)
+        p.boards(3,5,26,20,7)
+        p.box(6,8,11,13,"#b1804c",BARK)
+        p.box(7,8,9,11,"#efcc86")
+        for y in (10,13,15):
+            p.box(9,y,p.r(4)+2,1,WOOD)
+        p.cup(22,16)
+        p.oval(16,18,2,2,RED,INK)
+        p.box(15,17,2,1,GOLD)
     return p.image
 
 
@@ -248,26 +358,42 @@ def shelter(w, h, door, dye, inside, phase=0, badge=""):
     else:
         if phase == 2:
             p.shingles(2 if badge == "smith" else 3)
-            p.flap(door*32, 1, 60)
+            p.flap(door*32, 1)
         else:
-            p.canvas(dye, door*32)
+            p.canvas(dye, None if badge or phase else door*32)
+            if badge and not phase:
+                p.flap(door*32, 1, CLOTH[dye][7], CLOTH[dye][4])
             if phase == 1:
                 p.frame()
-                p.flap(door*32, 1, 56)
+                p.flap(door*32, 1)
         if badge:
-            p.box(68, 29, 24, 26, BARK, INK, 2)
-            p.box(69, 30, 22, 1, GOLD)
+            # Copper-edged shield over the seam. Each trade has a distinct device.
+            p.pen.polygon([(67,27),(93,27),(92,47),(80,56),(68,47)],INK)
+            p.pen.polygon([(69,28),(91,28),(90,46),(80,54),(70,46)],OAK)
+            p.pen.polygon([(70,30),(90,30),(89,45),(80,52),(71,45)],"#422035")
+            p.line([(69,28),(91,28)],GOLD)
+            for x in (71,88):
+                p.box(x,26,2,6,BARK)
+                p.box(x,27,1,3,IVORY)
             if badge == "healer":
-                p.box(77, 33, 6, 18, IVORY)
-                p.box(72, 39, 16, 6, IVORY)
+                p.box(78,33,5,15,IVORY)
+                p.box(73,38,15,5,IVORY)
+                p.box(79,35,2,10,"#b7b789")
+                p.box(76,39,9,2,"#b7b789")
             if badge == "smith":
-                p.box(74, 47, 12, 3, IRON)
-                p.box(77, 40, 6, 8, IRON)
-                p.box(72, 36, 16, 6, IRON)
-                p.box(72, 36, 16, 1, IVORY)
+                p.pen.polygon([(71,35),(89,35),(87,40),(83,41),(83,44),
+                               (86,46),(75,46),(78,43),(78,40),(73,38)],IRON)
+                p.box(71,35,18,2,IVORY)
+                p.box(76,45,9,1,"#e7d4be")
+                for x,y in ((74,32),(78,31),(84,33)):
+                    p.box(x,y,1,2,GOLD)
             if badge == "buyer":
-                p.oval(80, 42, 8, 5, GOLD)
-                p.oval(80, 42, 3, 4, INK)
+                p.pen.polygon([(71,39),(77,35),(83,35),(89,39),(81,44),(79,44)],GOLD)
+                p.oval(80,39,3,4,INK)
+                p.box(80,37,1,4,RED)
+                p.box(81,37,1,1,IVORY)
+                for x in (75,80,85):
+                    p.box(x,45-abs(80-x)//2,1,3,OAK)
     return p.image
 
 
@@ -280,16 +406,20 @@ def hall(phase, inside):
             awning.canvas(4, 56, 2)
             p.image.alpha_composite(awning.image, (168, 244))
         else:
-            p.canvas(4, 224, 2)
-            for x in range(12, 500, 48):
-                p.box(x, 12, 15, 296, "#913536", BARK)
-                p.box(x+3, 13, 3, 292, OAK)
-                p.box(x+5, 153, 5, 9, GOLD, BARK)
+            p.canvas(4)
+            # Crossed pennant strings across the alehouse roof.
+            for sign in (-1,1):
+                for x in range(0,230,18):
+                    u = 256+sign*x
+                    y = 110+x*2//3
+                    p.line([(u,y),(u+sign*18,y+12)],GOLD)
+                    p.pen.polygon([(u,y+1),(u+sign*15,y+11),(u+sign*6,y+21)],
+                                  (OAK,IVORY,TEAL)[(x//18)%3], BARK)
             if phase == 1:
                 p.boards(2, 294, 507, 24)
             if phase == 2:
                 p.frame()
-            p.flap(224, 2, 270)
+            p.flap(224, 2)
         # Hanging tankard above the red awning.
         p.box(230, 211, 52, 48, "#502534", INK, 3)
         p.box(233, 214, 46, 42, None, OAK)
@@ -373,7 +503,7 @@ def building(site, phase=0, inside=False):
             p.floor(3, 96, boards=phase > 0)
         elif phase == 2:
             p.shingles(3)
-            p.flap(96, 1, 116)
+            p.flap(96, 1)
         else:
             p.floor(3, 96, boards=phase > 0)
             for x in (7, 140):
@@ -381,21 +511,25 @@ def building(site, phase=0, inside=False):
                 p.boards(x, 110, 75, 35)
             if phase:
                 p.frame()
-                p.flap(96, 1, 119)
+                p.flap(96, 1)
     elif site == "post":
         p.boards(0, 0, 128, 32)
         for i in (9, 26, 62, 85, 107):
             y = 5+p.r(6)
-            p.box(i, y, 13, 17, IVORY, BARK)
-            for j in range(4, 15, 4):
-                p.box(i+3, y+j, p.r(4)+5, 1, WOOD)
+            p.box(i+2, y+1, 13, 18, BARK)
+            p.box(i, y, 13, 17, IVORY if i%2 else "#ecbc76", BARK)
+            p.box(i+5,y-1,3,3,IRON,INK)
+            for j in range(4, 15, 3):
+                p.box(i+2, y+j, p.r(5)+4, 1, WOOD)
+            p.oval(i+9,y+13,2,2,RED,BARK)
+            p.box(i+8,y+12,1,1,GOLD)
         p.lantern(51, 15)
     elif site == "hut":
         p.shingles(5)
         for _ in range(300):
             x, y = p.r(184), p.r(124)
             p.box(x, y, p.r(8)+1, 2, ("#274545", "#677958", "#8d965c")[p.r(3)])
-        p.flap(64, 1, 93)
+        p.flap(64, 1)
         p.cask(162, 107)
     elif site == "wagon":
         p.boards(3, 5, 186, 86)
@@ -414,9 +548,9 @@ def building(site, phase=0, inside=False):
             p.shingles(2)
         else:
             p.canvas(5)
-            for x in range(13, 152, 25):
-                p.box(x, 4, 10, 81, "#cdb893", BARK)
-                p.box(x+1, 39, 8, 37, "#97795f")
+            for x in range(15,150,22):
+                y = 39 + abs(80-x)//2
+                p.pen.polygon([(x-6,y),(x+6,y),(x,y+10)],IVORY,BARK)
             if phase:
                 p.frame()
         p.boards(1, 70, 157, 26)

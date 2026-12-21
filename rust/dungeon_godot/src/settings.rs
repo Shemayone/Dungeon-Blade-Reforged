@@ -14,7 +14,7 @@ use godot::prelude::*;
 
 /// Every action that can be bound: its name as the options screen shows
 /// it, and the key the game reads for it.
-pub(crate) const BINDINGS: [(&str, Key); 33] = [
+pub(crate) const BINDINGS: [(&str, Key); 34] = [
     ("Step north", Key::UP),
     ("Step south", Key::DOWN),
     ("Step west", Key::LEFT),
@@ -48,6 +48,7 @@ pub(crate) const BINDINGS: [(&str, Key); 33] = [
     ("Character sheet", Key::C),
     ("Pack", Key::I),
     ("Speak to the Whisperer", Key::D),
+    ("Review guide lessons", Key::F4),
 ];
 
 /// Keys that cannot be given to an action: they leave screens, open the
