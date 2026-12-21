@@ -70,6 +70,10 @@ fn book() -> &'static Book {
     })
 }
 
+pub(crate) fn crew_greeting() -> &'static str {
+    &book().hail
+}
+
 pub(crate) fn has_visit(id: &str) -> bool {
     book().visits.contains_key(id)
 }
@@ -125,8 +129,13 @@ impl World {
     // One possible meeting per interval, in its first half. The intervening
     // quiet turns prevent back-to-back interruptions. The timetable is part
     // of the route, independent of the number of times a menu is opened.
-    fn street_seed(&self) -> u64 {
+    pub(crate) fn street_seed(&self) -> u64 {
         self.region().map_or(0, |r| r.seed) ^ (u64::from(self.camp.visit) << 32)
+    }
+
+    pub(crate) fn visitor(&self, bg: Background) -> (bool, crate::rng::Rng) {
+        let mut rng = crate::rng::Rng::new(self.street_seed() ^ bg as u64);
+        (self.repute() > 0 || rng.percent(50), rng)
     }
 
     pub(crate) fn street_hail(&mut self, events: &mut Vec<Event>) {
@@ -303,15 +312,19 @@ impl World {
             }
             Speaker::Walker(p) => {
                 let bg = self.walker_at(p)?;
+                let route = self.camp_walkers().into_iter().find(|w| w.pos == p)?.route;
                 let (greeting, q, answer) = &b.passers[&bg];
-                let mut visitor = crate::rng::Rng::new(self.street_seed() ^ bg as u64);
-                let friendly = self.repute() > 0 || visitor.percent(50);
+                let (friendly, mut visitor) = self.visitor(bg);
                 if more || matches!(subject, Subject::Personal) {
                     if more {
                         replies.push(personal(q));
                     }
                     if friendly {
                         replies.push(plain(&b.warning, page(Subject::Advice)));
+                    }
+                    if more {
+                        let who = crate::burglars::Partner::Walker(self.camp.visit, route);
+                        replies.extend(who.invitations());
                     }
                 }
                 let line = match subject {
@@ -323,8 +336,8 @@ impl World {
                 };
                 let mood = if friendly { &b.friendly } else { &b.neutral };
                 (
-                    bg.name().to_owned(),
-                    format!("{} · {}", b.street, mood),
+                    self.walker_name(route),
+                    format!("{} · {} · {}", bg.name(), b.street, mood),
                     Portrait::Looter(Some(bg)),
                     line,
                 )
@@ -389,7 +402,7 @@ impl World {
             return None;
         }
         let view = self.parley()?;
-        let replies = self
+        let mut replies: Vec<_> = self
             .parley_offers()
             .into_iter()
             .map(|offer| {
@@ -410,6 +423,10 @@ impl World {
                 }
             })
             .collect();
+        if matches!(gang.standing, Standing::Friends | Standing::Truce) {
+            // Keep News first and the existing step-aside action last.
+            replies.splice(1..1, crate::burglars::Partner::Crew(g).invitations());
+        }
         Some(Dialogue {
             name: gang.leader_name.clone(),
             place: gang.name.clone(),

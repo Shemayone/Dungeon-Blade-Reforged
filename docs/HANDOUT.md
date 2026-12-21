@@ -531,6 +531,16 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Trading and hiring on the road, 21 December 2026 (save version 52)
+
+Neutral and friendly passers and looter crews at truce or better offer the same three choices. Each has one torch, bandage and ration to spare and will buy one packed lot up to 15 silver. Limited stock, lower bids than asking prices and payment out of the purse keep the outfitter and fence useful. Each walker has a name and account for the visit. The account follows the camp between fields. Each crew keeps its own account in its field. Reading prices is free. Completing a deal underground takes two turns and makes the usual noise of talk.
+
+In a rumour swap the looter shares their latest local word or the outfitter's price for a torch. That gives a new looter something useful to offer. The return goes through the field's rumour and map rules, once per partner. Friends pass on a digger's word and give better prices. Asking about a crew's destination is still separate.
+
+An expedition costs a day's wage up front with normal overnight charges and the usual party limit. Bargain once at Hard, or Standard for a friend, for a quarter off. Losing the roll leaves the asking price available. A passer joins in a job suited to their background. A crew leader joins as a digger and another member leads any remaining crew. The same actor follows orders and leaves on the return to camp. These hires have no claim on the hiring post or permanent place on its roll.
+
+Version 52 appends the accounts to each world and a new action to replays. Older worlds start with empty accounts. The effect of roadside prices and wages on the early game still needs player feedback.
+
 ### Conversations across camp and in the barrows, 21 December 2026 (save version 51)
 
 All twelve trader roles use the bottom window. Outside the red tent the first reply opens the customary counter or service list, so regular business takes a single key. The greeting still sets the price once per visit. Each trader has a personal question and one checked reply. A successful or failed answer goes into the journal without changing prices. The red tent keeps its own question order and rewards. Retired looters, hired hands on the bench and seated visitors also speak.

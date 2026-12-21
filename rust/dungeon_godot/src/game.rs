@@ -3947,6 +3947,11 @@ impl Game {
         };
         match next {
             Next::Page(topic) => self.open_dialogue(topic, None),
+            Next::Unavailable => (),
+            Next::Act(action @ Action::BargainWith(_, dungeon_core::burglars::Offer::Join(_))) => {
+                self.close_dialogue();
+                self.act(action);
+            }
             Next::Act(action) => self.act(action),
             Next::Parley(offer) => {
                 if offer.live {
@@ -6345,7 +6350,12 @@ impl Game {
                             (false, ..) => "check_fail",
                         });
                     self.log(&roll.describe());
-                    if matches!(action, Action::Reply(_) | Action::Confide(_)) {
+                    if matches!(
+                        action,
+                        Action::Reply(_)
+                            | Action::Confide(_)
+                            | Action::BargainWith(_, dungeon_core::burglars::Offer::Haggle)
+                    ) {
                         dialogue_roll = Some(roll);
                     }
                 }

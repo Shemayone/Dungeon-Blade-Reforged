@@ -98,6 +98,9 @@ func _ready() -> void:
 	if scenario == "speakers":
 		await _run_speakers()
 		return
+	if scenario == "burglar":
+		await _run_burglar()
+		return
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
@@ -2625,6 +2628,18 @@ func _run_gang() -> void:
 	if game.screen_line() != "dialogue" or not game.dialogue_line().contains("News"):
 		return _fail("a crew's news should remain on the screen")
 	await _shot("152_truce")
+	await _key(KEY_2)
+	if not game.dialogue_line().contains("Buy(Torch"):
+		return _fail("a crew at truce should open trade")
+	await _shot("152a_trade")
+	await _keys(KEY_UP, 2)
+	await _key(KEY_ENTER)
+	await _key(KEY_4)
+	if not game.dialogue_line().contains("Haggle") or not game.dialogue_line().contains("Join("):
+		return _fail("the crew should offer expedition terms")
+	await _shot("152b_terms")
+	await _keys(KEY_UP, 2)
+	await _key(KEY_ENTER)
 	game.say_to_gang("Go your way")
 	# Followed: left alone, they go about their tomb.
 	var before := _gang_number("tomb")
@@ -3900,6 +3915,60 @@ func _run_speakers() -> void:
 			await _finish()
 			return
 	_fail("no burglar called out")
+
+
+func _run_burglar() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	game.camp_checkpoint(39, 53, 0, 0, false)
+	if not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Walker"):
+		return _fail("no passer-by on the inn road")
+	await _shot("01_passer")
+	var friendly: bool = game.dialogue_line().contains("Advice")
+	await _key(KEY_3 if friendly else KEY_2)
+	var purse: String = game.silver_line()
+	if not game.dialogue_line().contains("Buy(Torch"):
+		return _fail("missing supplies " + game.dialogue_line() + purse)
+	await _shot("02_supplies")
+	await _key(KEY_1)
+	if game.silver_line() == purse or game.dialogue_line().contains("Buy(Torch"):
+		return _fail("the torch costs silver and leaves the pack")
+	await _key(KEY_3)
+	if not game.dialogue_line().contains("Sell(ItemId"):
+		return _fail("the burglar should bid on packed goods " + game.dialogue_line())
+	await _shot("03_bids")
+	purse = game.silver_line()
+	await _key(KEY_1)
+	if game.silver_line() == purse or game.dialogue_line().contains("Sell("):
+		return _fail("sale should pay out once")
+	await _keys(KEY_UP, 2)
+	await _key(KEY_ENTER)
+	await _key(KEY_4 if friendly else KEY_3)
+	if not game.dialogue_line().contains("Exchange("):
+		return _fail("no rumour swap " + game.dialogue_line())
+	var before: String = game.rumour_line("")
+	await _key(KEY_1)
+	if game.rumour_line("") == before or game.dialogue_line().contains("Exchange("):
+		return _fail("exchange must add a rumour once")
+	await _shot("04_rumour")
+	await _key(KEY_1)
+	await _key(KEY_5 if friendly else KEY_4)
+	await _key(KEY_DOWN)
+	await _shot("05_terms")
+	purse = game.silver_line()
+	await _key(KEY_2)
+	var line: String = game.dialogue_line()
+	if not line.contains("2d6") or line.contains("Haggle") or game.silver_line() != purse:
+		return _fail("bargain once without paying " + line)
+	await _shot("06_bargain")
+	await _key(KEY_1)
+	if game.screen_line() == "dialogue" or not game.hired_line().contains("Torchbearer Out Follow") or game.silver_line() == purse:
+		return _fail("pay for an actual follower " + game.hired_line())
+	await _shot("07_joined")
+	await _finish()
 
 
 func _run_dialogue() -> void:

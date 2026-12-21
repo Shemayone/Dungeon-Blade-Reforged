@@ -16,6 +16,7 @@ pub mod ai;
 pub mod background;
 pub mod band;
 pub mod brew;
+pub mod burglars;
 pub mod camp;
 pub mod camp_walkers;
 pub mod campaign;

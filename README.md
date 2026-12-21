@@ -40,6 +40,14 @@ Walk up to a trader to talk. The first reply at a stall opens the counter or the
 
 Passing burglars sometimes call out to you. You can also click one nearby or use **X** and choose **Talk to**. Friendly travellers will share a tip. Press **Esc** to carry on walking. In the barrows, a crew may hail you first. Walk up to a peaceful crew or click a nearby member to speak. You can ask for news or ask them to let you pass. Attacks remain available on the right-click menu.
 
+Passing burglars and crews at truce or on friendly terms offer three more replies.
+
+- **Trade** for a torch, bandage or rations with the silver in your purse. Show them your pack to sell one lot of supplies or grave goods. Friends give better prices.
+- **Exchange rumours** to pass on your latest lead and get one in return. If you haven't heard anything yet, tell them the price of a torch. You keep both leads.
+- **Invite them along** for one expedition. Check their job and wages, then pay the asking price or try **Bargain** once for a quarter off. You can still accept the original price if the roll fails. They take orders like other hired hands and leave when you return to camp. Staying out past dawn costs extra.
+
+![Negotiating an expedition wage on the camp road](docs/play/burglar.png)
+
 ![The two buyers and passing burglars outside the alehouse](docs/play/market.png)
 
 In the red tent, walk up to the veiled buyer and speak to her. Press a reply's number, click it, or use **Up**, **Down** and **Enter**. **Esc** leaves. Stand firm with Willpower and Guts, read or flatter her with Empathy, or negotiate with Bargain. The percentage is your chance of success. Each checked reply gets one try and goes into the journal (**U**). You can always ask about work or choose **Let's do business**.

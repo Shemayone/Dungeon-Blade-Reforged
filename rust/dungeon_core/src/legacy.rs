@@ -437,6 +437,7 @@ impl World {
         self.camp.lessons.clear();
         self.camp.legend = false;
         self.camp.visit += 1;
+        self.dealings.street.clear();
         self.settlement.seated = false;
         self.camp.haggled.clear();
         self.camp.sold.clear();

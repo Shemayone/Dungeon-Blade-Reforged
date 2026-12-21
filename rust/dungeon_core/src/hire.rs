@@ -236,7 +236,7 @@ pub struct Hand {
     pub wage: u32,
     /// The day that was paid for.
     pub day: u32,
-    /// Hired under the earth, with no kin at the camp.
+    /// Hired away from the post for one expedition, with no kin at camp.
     pub stray: bool,
     /// Their nerve has been tried by the sight of something bad.
     pub(crate) tested: bool,
@@ -377,9 +377,25 @@ impl World {
 
     // ---- at the post -----------------------------------------------------
 
+    /// A private arrangement still counts against the same company limit.
+    pub(crate) fn hire_refusal(&self, trade: Trade) -> Option<String> {
+        let t = &text().hired;
+        let limit = self.hire_limit();
+        if self.hire.owed > 0 {
+            Some(t.refuse_debt[0].clone())
+        } else if self.hire.shunned > 0 {
+            Some(t.refuse_shunned[0].clone())
+        } else if self.camp_stage() < trade.def().stage {
+            Some(t.refuse_stage[0].clone())
+        } else if self.hands_out().len() as u32 >= limit {
+            Some(t.refuse_count[0].replace("{n}", &limit.to_string()))
+        } else {
+            None
+        }
+    }
+
     /// What the hiring post offers.
     pub(crate) fn hire_offers(&self) -> Vec<Offer> {
-        let t = &text().hired;
         let funds = self.funds();
         let mut out = Vec::new();
         if self.hire.owed > 0 {
@@ -395,25 +411,13 @@ impl World {
                 },
             });
         }
-        let limit = self.hire_limit();
-        let kept = self.hands_out().len() as u32;
         for trade in Trade::ALL {
             let def = trade.def();
             let known = self.on_the_roll(trade);
             let price = self.wage(trade);
-            let refuse = if self.hire.owed > 0 {
-                Some(t.refuse_debt[0].clone())
-            } else if self.hire.shunned > 0 {
-                Some(t.refuse_shunned[0].clone())
-            } else if self.camp_stage() < def.stage {
-                Some(t.refuse_stage[0].clone())
-            } else if kept >= limit {
-                Some(t.refuse_count[0].replace("{n}", &limit.to_string()))
-            } else if funds < price {
-                Some("You cannot pay for it.".into())
-            } else {
-                None
-            };
+            let refuse = self
+                .hire_refusal(trade)
+                .or_else(|| (funds < price).then(|| "You cannot pay for it.".into()));
             let label = match known {
                 Some(h) if self.is_proven(h) => {
                     format!("Hire {}, a proven {}", self.hire.hands[h].name, def.name)
@@ -461,6 +465,48 @@ impl World {
         actor.hits_taken = 0;
     }
 
+    /// A new hand, at the post or for a single expedition.
+    fn new_hand(&mut self, name: String, trade: Trade, wage: u32) -> usize {
+        self.hire.hands.push(Hand {
+            name,
+            trade,
+            trips: 0,
+            lot: Lot::Roll,
+            actor: None,
+            order: Order::Follow,
+            post: None,
+            job: None,
+            pack: None,
+            wage,
+            day: 0,
+            stray: false,
+            tested: false,
+            deep: false,
+            broke_at: 0,
+            faithless: false,
+            tried: false,
+        });
+        self.hire.hands.len() - 1
+    }
+
+    pub(crate) fn sign_burglar(
+        &mut self,
+        id: ActorId,
+        name: String,
+        trade: Trade,
+        wage: u32,
+        events: &mut Vec<Event>,
+    ) {
+        let h = self.new_hand(name.clone(), trade, wage);
+        self.hire.hands[h].actor = Some(id);
+        self.hire.hands[h].stray = true;
+        self.actors[id.0 as usize].kind = trade.kind();
+        let hits = self.actor(id).hits_taken;
+        self.dress_hand(id, name);
+        self.actors[id.0 as usize].hits_taken = hits;
+        self.start_contract(h, wage, events);
+    }
+
     /// Hires one of a trade at the post.
     pub(crate) fn hire_hand(&mut self, trade: Trade, events: &mut Vec<Event>) -> bool {
         let wage = self.wage(trade);
@@ -468,26 +514,7 @@ impl World {
             Some(h) => h,
             None => {
                 let name = self.living_name();
-                self.hire.hands.push(Hand {
-                    name,
-                    trade,
-                    trips: 0,
-                    lot: Lot::Roll,
-                    actor: None,
-                    order: Order::Follow,
-                    post: None,
-                    job: None,
-                    pack: None,
-                    wage,
-                    day: 0,
-                    stray: false,
-                    tested: false,
-                    deep: false,
-                    broke_at: 0,
-                    faithless: false,
-                    tried: false,
-                });
-                self.hire.hands.len() - 1
+                self.new_hand(name, trade, wage)
             }
         };
         if !self.muster_hand(h) {
@@ -496,6 +523,12 @@ impl World {
             ));
             return false;
         }
+        self.start_contract(h, wage, events);
+        true
+    }
+
+    fn start_contract(&mut self, h: usize, wage: u32, events: &mut Vec<Event>) {
+        let trade = self.hire.hands[h].trade;
         self.pay(wage, events);
         let pack = match (self.hire.hands[h].pack, trade.def().carries) {
             (Some(pack), _) => Some(pack),
@@ -522,7 +555,6 @@ impl World {
         let line = pick(&mut self.play_rng, &text().camp.hireling.hired);
         events.push(Event::Message(format!("\"{line}\"")));
         events.push(Event::Paid);
-        true
     }
 
     /// Pays what is owed at the post.

@@ -463,6 +463,7 @@ pub struct CampData {
     pub trail_turns: u64,
     pub deal_turns: u64,
     pub hail_interval: u64,
+    pub burglars: crate::burglars::Terms,
     pub confidence: crate::Difficulty,
     pub stages: Vec<(Stage, u32)>,
     pub traders: Vec<TraderRow>,
@@ -592,6 +593,9 @@ impl CampData {
         }
         if self.hail_interval < 2 {
             return bad("hail_interval needs at least two turns".into());
+        }
+        if !self.burglars.valid() {
+            return bad("invalid burglar prices or stock".into());
         }
         if self.traders.len() != Trader::ALL.len()
             || self
@@ -1367,6 +1371,7 @@ impl World {
         }
         if to_camp {
             self.camp.visit += 1;
+            self.dealings.street.clear();
             self.camp.haggled.clear();
             self.camp.sold.clear();
             self.camp.told = 0;

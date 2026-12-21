@@ -147,7 +147,8 @@ impl IControl for DialogueUi {
                     if hot { LIGHT } else { JADE },
                 );
             }
-            let unavailable = matches!(&reply.next,Next::Parley(o) if !o.live);
+            let unavailable = matches!(&reply.next, Next::Unavailable)
+                || matches!(&reply.next,Next::Parley(o) if !o.live);
             p.text(
                 start,
                 y,
@@ -162,7 +163,7 @@ impl IControl for DialogueUi {
                 },
             );
         }
-        if !d.detail.is_empty() {
+        if !d.detail.is_empty() && self.roll.is_none() {
             let y = row(d.replies.len()).position.y + 21.;
             p.paragraph(rect(LEFT + 10., y, WIDTH - 18., 48.), &d.detail, 15, FAINT);
             if let Some(Next::Parley(o)) = d.replies.get(self.selected).map(|r| &r.next) {
@@ -185,7 +186,12 @@ impl IControl for DialogueUi {
                 17,
                 col,
             );
-            p.text(LEFT + 10., y + 64., &hints.dialogue_recorded, 16, FAINT);
+            let note = if d.detail.is_empty() {
+                &hints.dialogue_recorded
+            } else {
+                &d.detail
+            };
+            p.text(LEFT + 10., y + 64., note, 16, FAINT);
         }
         p.c.draw_rect(rect(LEFT, 652., WIDTH, 1.), LINE);
         p.text(LEFT + 8., 679., &hints.dialogue_controls, 15, FAINT);

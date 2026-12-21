@@ -1,0 +1,824 @@
+//! Deals with passers-by and looter crews. Only taking an offer spends
+//! anything. The numbered pages and their prices are pure world queries.
+use crate::camp::silver;
+use crate::conversations::{Speaker, Subject};
+use crate::dialogue::{Dialogue, Next, Preview, Reply, Topic};
+use crate::{
+    check, Action, ActorKind, Background, Band, Deal, Difficulty, Event, Find, GridPos,
+    ItemCategory, ItemId, ItemKind, ItemLocation, RumourTier, Skill, Standing, Trade, Trader,
+    World,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Partner {
+    Walker(u32, usize), // visit and route, independent of the square
+    Crew(usize),        // field-local gang
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Page {
+    Trade,
+    Sell(usize),
+    Rumours,
+    Hire,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Offer {
+    Buy(ItemKind, u32),
+    Sell(ItemId, u32, usize),
+    Exchange(usize),
+    Haggle,
+    Join(u32),
+}
+
+impl Offer {
+    fn page(self) -> Page {
+        match self {
+            Self::Buy(..) => Page::Trade,
+            Self::Sell(_, _, start) => Page::Sell(start),
+            Self::Exchange(_) => Page::Rumours,
+            Self::Haggle | Self::Join(_) => Page::Hire,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Account {
+    bought: Vec<ItemKind>,
+    sold: bool,
+    swapped: bool,
+    bargained: Option<bool>,
+    joined: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Dealings {
+    pub(crate) street: BTreeMap<usize, Account>,
+    crews: BTreeMap<usize, Account>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Terms {
+    stock: [ItemKind; 3],
+    buy: (u32, u32),
+    sell: (u32, u32),
+    purse: u32,
+    bargain: (Difficulty, Difficulty),
+    discount: u32,
+    talk_turns: u32,
+}
+
+impl Terms {
+    pub(crate) fn valid(&self) -> bool {
+        self.stock.iter().enumerate().all(|(i, k)| {
+            !self.stock[..i].contains(k)
+                && matches!(
+                    k,
+                    ItemKind::Torch | ItemKind::Bandage | ItemKind::Rations | ItemKind::OilFlask
+                )
+        }) && self.sell.0 > 0
+            && self.sell.0 <= self.sell.1
+            && self.sell.1 < self.buy.1
+            && self.buy.1 <= self.buy.0
+            && self.purse > 0
+            && (1..100).contains(&self.discount)
+            && self.talk_turns > 0
+    }
+}
+
+fn terms() -> &'static Terms {
+    &crate::data::data().camp.burglars
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Words {
+    trade: String,
+    gossip: String,
+    hire: String,
+    back: String,
+    stock: String,
+    buy: String,
+    sell: String,
+    show: String,
+    bid: String,
+    nothing: String,
+    more: String,
+    return_trade: String,
+    bought: String,
+    sold: String,
+    purse: String,
+    short: String,
+    swap: String,
+    repeat: String,
+    tip: String,
+    price: String,
+    pass: String,
+    spent: String,
+    quiet: String,
+    terms: String,
+    sign: String,
+    bargain: String,
+    agreed: String,
+    refused: String,
+    joined: String,
+    already: String,
+    absent: String,
+}
+
+fn words() -> &'static Words {
+    static BOOK: OnceLock<Words> = OnceLock::new();
+    BOOK.get_or_init(|| {
+        ron::from_str(&crate::text::fill(include_str!(
+            "../../../data/text/burglars.ron"
+        )))
+        .expect("data/text/burglars.ron")
+    })
+}
+
+fn reply(words: &str, next: Next) -> Reply {
+    Reply {
+        words: words.into(),
+        next,
+        check: None,
+    }
+}
+
+fn priced(line: &str, price: u32) -> String {
+    line.replace("{price}", &silver(price))
+}
+
+struct Contact {
+    name: String,
+    friendly: bool,
+    trade: Trade,
+    at: GridPos,
+    back: Topic,
+}
+
+impl Partner {
+    pub(crate) fn invitations(self) -> [Reply; 3] {
+        let t = words();
+        [
+            self.link(&t.trade, Page::Trade),
+            self.link(&t.gossip, Page::Rumours),
+            self.link(&t.hire, Page::Hire),
+        ]
+    }
+
+    fn link(self, label: &str, page: Page) -> Reply {
+        reply(
+            label,
+            Next::Page(Topic::Dealings(self, page, String::new())),
+        )
+    }
+
+    fn offer(self, label: &str, action: Offer) -> Reply {
+        reply(label, Next::Act(Action::BargainWith(self, action)))
+    }
+
+    fn payment(self, label: &str, action: Offer, affordable: bool) -> Reply {
+        if affordable {
+            self.offer(label, action)
+        } else {
+            reply(&format!("{label}{}", words().short), Next::Unavailable)
+        }
+    }
+}
+
+impl World {
+    pub(crate) fn walker_recruited(&self, route: usize) -> bool {
+        self.dealings.street.get(&route).is_some_and(|a| a.joined)
+    }
+
+    fn account(&mut self, who: Partner) -> &mut Account {
+        match who {
+            Partner::Walker(_, route) => self.dealings.street.entry(route).or_default(),
+            Partner::Crew(g) => self.dealings.crews.entry(g).or_default(),
+        }
+    }
+
+    fn contact(&self, who: Partner) -> Option<Contact> {
+        if self.death().is_some() || self.player().health.is_down() {
+            return None;
+        }
+        match who {
+            Partner::Walker(visit, route) => {
+                if visit != self.camp.visit {
+                    return None;
+                }
+                let walker = self.camp_walkers().into_iter().find(|w| w.route == route)?;
+                let bg = self.walker_at(walker.pos)?;
+                let trade = match bg {
+                    Background::Ranger => Trade::Torchbearer,
+                    Background::Mage | Background::Sorcerer => Trade::LoreReader,
+                    Background::Gravedigger | Background::Barbarian => Trade::Digger,
+                    Background::Thief | Background::Knight | Background::Warrior => Trade::Porter,
+                };
+                Some(Contact {
+                    name: self.walker_name(route),
+                    friendly: self.visitor(bg).0,
+                    trade,
+                    at: walker.pos,
+                    back: Topic::Visit(Speaker::Walker(walker.pos), Subject::More),
+                })
+            }
+            Partner::Crew(g) => {
+                let gang = self.gangs.get(g)?;
+                if self.talking != Some(g)
+                    || self.talking_dead.is_some()
+                    || gang.band != Band::Looters
+                    || !matches!(gang.standing, Standing::Friends | Standing::Truce)
+                {
+                    return None;
+                }
+                self.parley()?;
+                Some(Contact {
+                    name: gang.leader_name.clone(),
+                    friendly: gang.standing == Standing::Friends,
+                    trade: Trade::Digger,
+                    at: self.actor(gang.leader).pos,
+                    back: Topic::Crew(g, crate::conversations::crew_greeting().into()),
+                })
+            }
+        }
+    }
+
+    pub(crate) fn walker_name(&self, route: usize) -> String {
+        let mut rng = crate::rng::Rng::new(self.street_seed() ^ route as u64);
+        crate::faction::pick(&mut rng, &crate::text::text().living_given)
+    }
+
+    fn burglar_bids(&self, friendly: bool) -> Vec<(ItemId, u32)> {
+        let t = terms();
+        let rate = if friendly { t.sell.1 } else { t.sell.0 };
+        self.carried_items()
+            .into_iter()
+            .filter_map(|id| {
+                let item = self.item(id);
+                if !(item.kind.category() == ItemCategory::Loot || t.stock.contains(&item.kind))
+                    || !matches!(item.location, ItemLocation::Container(_))
+                    || matches!(
+                        item.kind,
+                        ItemKind::Coins
+                            | ItemKind::SealStone
+                            | ItemKind::Testament
+                            | ItemKind::Letter
+                            | ItemKind::BlackJar
+                            | ItemKind::OrganJar
+                    )
+                    || item.lit
+                    || item.container.is_some()
+                    || self.promised(id)
+                {
+                    return None;
+                }
+                let price = item.value() * rate / 100;
+                (price > 0 && price <= t.purse * 10).then_some((id, price))
+            })
+            .collect()
+    }
+
+    fn burglar_tip(&self) -> Option<String> {
+        if let Some(r) = self.camp.rumours.last() {
+            return Some(r.text.clone());
+        }
+        let row = crate::data::data()
+            .camp
+            .stock
+            .iter()
+            .position(|s| s.trader == Trader::Outfitter && s.item == ItemKind::Torch)?;
+        Some(priced(&words().price, self.buy_price(row)?))
+    }
+
+    pub(crate) fn burglar_page(
+        &self,
+        who: Partner,
+        page: Page,
+        response: &str,
+    ) -> Option<Dialogue> {
+        let c = self.contact(who)?;
+        let mut d = self.dialogue(&c.back)?;
+        let exit = d.replies.pop()?;
+        d.replies.clear();
+        let account = match who {
+            Partner::Walker(_, route) => self.dealings.street.get(&route),
+            Partner::Crew(g) => self.dealings.crews.get(&g),
+        };
+        let empty = Account::default();
+        let a = account.unwrap_or(&empty);
+        let t = terms();
+        let w = words();
+        let purse = self.purse();
+        d.detail = priced(&w.purse, purse);
+        d.line = match page {
+            Page::Trade => {
+                let percent = if c.friendly { t.buy.1 } else { t.buy.0 };
+                for k in t.stock {
+                    if a.bought.contains(&k) {
+                        continue;
+                    }
+                    let price = (k.def().price * 10 * percent).div_ceil(100);
+                    let label = priced(&w.buy, price).replace("{item}", &k.counted(1));
+                    d.replies
+                        .push(who.payment(&label, Offer::Buy(k, price), purse >= price));
+                }
+                if !a.sold {
+                    d.replies.push(who.link(&w.show, Page::Sell(0)));
+                }
+                w.stock.clone()
+            }
+            Page::Sell(start) => {
+                let bids = self.burglar_bids(c.friendly);
+                if a.sold || start > bids.len() {
+                    return None;
+                }
+                for &(id, price) in bids.iter().skip(start).take(3) {
+                    let label =
+                        priced(&w.sell, price).replace("{item}", &self.item(id).display_name());
+                    d.replies
+                        .push(who.offer(&label, Offer::Sell(id, price, start)));
+                }
+                if bids.len() - start > 3 {
+                    d.replies.push(who.link(&w.more, Page::Sell(start + 3)));
+                }
+                d.replies.push(who.link(&w.return_trade, Page::Trade));
+                if bids.is_empty() {
+                    w.nothing.clone()
+                } else {
+                    priced(&w.bid, t.purse * 10)
+                }
+            }
+            Page::Rumours => {
+                if a.swapped {
+                    w.spent.clone()
+                } else if self.mounds.is_empty() {
+                    w.quiet.clone()
+                } else {
+                    let n = self.camp.rumours.len();
+                    let label = if n == 0 { &w.tip } else { &w.repeat };
+                    d.replies.push(who.offer(label, Offer::Exchange(n)));
+                    d.detail = self.burglar_tip()?;
+                    w.swap.clone()
+                }
+            }
+            Page::Hire => self.terms_for(who, &c, a, &mut d.replies),
+        };
+        if !response.is_empty() {
+            d.line = response.to_owned();
+        }
+        if !matches!(page, Page::Sell(_)) {
+            d.replies.push(reply(&w.back, Next::Page(c.back)));
+        }
+        d.replies.push(exit);
+        Some(d)
+    }
+
+    fn terms_for(
+        &self,
+        who: Partner,
+        c: &Contact,
+        account: &Account,
+        replies: &mut Vec<Reply>,
+    ) -> String {
+        let w = words();
+        if account.joined {
+            return w.already.clone();
+        }
+        if let Partner::Crew(g) = who {
+            let leader = self.gangs[g].leader;
+            let here = self.player().pos;
+            if !self.actor(leader).alive
+                || !self.gangs[g].members.contains(&leader)
+                || c.at.level != here.level
+                || here.distance(c.at) > crate::faction::HAIL + 2
+            {
+                return w.absent.clone();
+            }
+        }
+        let trade = c.trade;
+        if let Some(reason) = self
+            .hire_refusal(trade)
+            .or_else(|| self.mark_bar(Trader::Hiring, Deal::Hire(trade)))
+        {
+            return reason;
+        }
+        let t = terms();
+        let base = trade.def().pay * 10;
+        let reduced = (base * (100 - t.discount)).div_ceil(100);
+        let price = if account.bargained == Some(true) {
+            reduced
+        } else {
+            base
+        };
+        replies.push(who.payment(
+            &priced(&w.sign, price),
+            Offer::Join(price),
+            self.purse() >= price,
+        ));
+        if account.bargained.is_none() {
+            let mut r = who.offer(&priced(&w.bargain, reduced), Offer::Haggle);
+            let skill = Skill::Bargain;
+            let difficulty = if c.friendly { t.bargain.1 } else { t.bargain.0 };
+            let character = &self.player().character;
+            let mods = self.dialogue_modifiers();
+            r.check = Some(Preview {
+                label: skill.name(),
+                skill,
+                difficulty,
+                chance: check::chance(character, skill, difficulty, &mods),
+                modifier: check::standing_modifiers(character, skill)
+                    .iter()
+                    .chain(&mods)
+                    .map(|m| m.value)
+                    .sum(),
+            });
+            replies.push(r);
+        }
+        priced(&w.terms, price)
+            .replace("{trade}", trade.name())
+            .replace(
+                "{extra}",
+                &silver(price * crate::data::data().camp.hired.overnight),
+            )
+    }
+
+    /// Rebuild the offer, including its quoted price, before committing.
+    /// No client-provided price, inventory index or relationship is trusted.
+    pub(crate) fn bargain_with(
+        &mut self,
+        who: Partner,
+        offer: Offer,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        let action = Next::Act(Action::BargainWith(who, offer));
+        let page = self.burglar_page(who, offer.page(), "");
+        let Some((mut page, c)) = page
+            .filter(|d| d.replies.iter().any(|r| r.next == action))
+            .zip(self.contact(who))
+        else {
+            events.push(Event::Blocked);
+            return 0;
+        };
+        let w = words();
+        let mut next = offer.page();
+        let response = match offer {
+            Offer::Buy(kind, price) => {
+                if self.hand(Find::plain(kind), events).is_none() {
+                    events.push(Event::Blocked);
+                    return 0;
+                }
+                self.pay(price, events);
+                self.account(who).bought.push(kind);
+                events.push(Event::Paid);
+                priced(&w.bought, price)
+                    .replace("{name}", &c.name)
+                    .replace("{item}", &kind.counted(1))
+            }
+            Offer::Sell(id, price, _) => {
+                let name = self.item(id).display_name();
+                self.destroy_item(id);
+                self.earn(price, events);
+                self.account(who).sold = true;
+                events.push(Event::Paid);
+                next = Page::Trade;
+                priced(&w.sold, price)
+                    .replace("{name}", &c.name)
+                    .replace("{item}", &name)
+            }
+            Offer::Exchange(n) => {
+                let tier = if c.friendly {
+                    RumourTier::DiggersWord
+                } else {
+                    RumourTier::TavernTalk
+                };
+                events.push(Event::Message(
+                    w.pass
+                        .replace("{name}", &c.name)
+                        .replace("{news}", &page.detail),
+                ));
+                self.rumour_from(&c.name, tier, events);
+                if let Some(r) = self.camp.rumours.get(n) {
+                    let line = r.text.clone();
+                    self.account(who).swapped = true;
+                    line
+                } else {
+                    w.quiet.clone()
+                }
+            }
+            Offer::Haggle => {
+                let preview = page
+                    .replies
+                    .iter_mut()
+                    .find_map(|r| r.check.take())
+                    .unwrap();
+                let mods = self.dialogue_modifiers();
+                let character = self.player().character.clone();
+                let roll = check::check(
+                    &mut self.play_rng,
+                    &character,
+                    preview.skill,
+                    preview.difficulty,
+                    mods,
+                );
+                self.account(who).bargained = Some(roll.success);
+                let answer = if roll.success { &w.agreed } else { &w.refused };
+                events.push(Event::Check(roll));
+                format!(
+                    "{answer} {}",
+                    self.burglar_page(who, next, "").unwrap().line
+                )
+            }
+            Offer::Join(wage) => {
+                let id = match who {
+                    Partner::Walker(..) => {
+                        let Some(id) = self.spawn_actor(c.trade.kind(), c.at) else {
+                            events.push(Event::Blocked);
+                            return 0;
+                        };
+                        id
+                    }
+                    Partner::Crew(g) => {
+                        // The speaker changes sides in place. A surviving
+                        // member takes over the crew and its original goal.
+                        let id = self.gangs[g].leader;
+                        self.gangs[g].members.retain(|&m| m != id);
+                        if let Some(&member) = self.gang_alive(g).first() {
+                            let name = self.gangs[g].hurt_name.clone();
+                            self.gangs[g].leader = member;
+                            self.gangs[g].leader_name = name.clone();
+                            self.actors[member.0 as usize].kind = ActorKind::GangLeader;
+                            self.actors[member.0 as usize].name = name;
+                        }
+                        self.talking = None;
+                        self.hailed = None;
+                        id
+                    }
+                };
+                self.account(who).joined = true;
+                self.sign_burglar(id, c.name.clone(), c.trade, wage, events);
+                w.joined
+                    .replace("{name}", &c.name)
+                    .replace("{trade}", c.trade.name())
+            }
+        };
+        if !matches!(offer, Offer::Exchange(_)) {
+            events.push(Event::Message(response.clone()));
+        }
+        if !matches!(offer, Offer::Join(_)) {
+            events.push(Event::Dialogue(Topic::Dealings(who, next, response)));
+        }
+        match who {
+            Partner::Walker(..) => 0,
+            Partner::Crew(_) => self.talked(self.player().pos, terms().talk_turns, events),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ActorId, Lot, Order};
+
+    fn street() -> (World, Partner) {
+        let bg = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", bg.character(), Some(bg));
+        let p = stand(&mut w);
+        (w, p)
+    }
+
+    fn stand(w: &mut World) -> Partner {
+        w.start_at_camp(30);
+        w.no_wandering = true;
+        let pos = w.camp_walkers()[0].pos;
+        w.player_mut().pos = pos.offset(0, 1);
+        w.refresh_sight();
+        let p = Partner::Walker(w.camp.visit, 0);
+        assert!(w.contact(p).is_some());
+        p
+    }
+
+    fn crew(standing: Standing) -> (World, usize) {
+        let rows = [
+            "############",
+            "#..........#",
+            "#.@........#",
+            "#..........#",
+            "############",
+        ];
+        let mut w = World::from_rows(&rows, Background::Thief, 5);
+        w.no_wandering = true;
+        let g = w.spawn_gang(GridPos::new(1, 5, 2), 3).unwrap();
+        w.gangs[g].goal = None;
+        w.gangs[g].standing = standing;
+        w.talking = Some(g);
+        w.earn(300, &mut Vec::new());
+        w.refresh_sight();
+        (w, g)
+    }
+
+    fn actions(w: &World, p: Partner, page: Page) -> Vec<Offer> {
+        w.burglar_page(p, page, "")
+            .unwrap()
+            .replies
+            .into_iter()
+            .filter_map(|r| match r.next {
+                Next::Act(Action::BargainWith(who, offer)) if who == p => Some(offer),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn blocked(w: &mut World, p: Partner, o: Offer) {
+        let before = (w.turn(), w.purse(), w.play_rng.clone(), w.dealings.clone());
+        assert!(w
+            .perform(Action::BargainWith(p, o))
+            .contains(&Event::Blocked));
+        assert_eq!(
+            before,
+            (w.turn(), w.purse(), w.play_rng.clone(), w.dealings.clone())
+        );
+    }
+
+    #[test]
+    fn stock_and_bids_move_real_goods_once_and_ignore_the_bank() {
+        let (mut w, p) = street();
+        let before = (w.purse(), w.turn(), w.play_rng.clone());
+        let offers = actions(&w, p, Page::Trade);
+        assert_eq!(offers.len(), 3);
+        assert_eq!(before, (w.purse(), w.turn(), w.play_rng.clone()));
+        let Offer::Buy(k, price) = offers[0] else {
+            panic!()
+        };
+        blocked(&mut w, p, Offer::Buy(k, 1));
+        let mut poor = w.clone();
+        poor.pay(poor.purse(), &mut Vec::new());
+        poor.camp.banked = 1000;
+        blocked(&mut poor, p, offers[0]);
+        blocked(&mut poor, p, Offer::Join(50));
+        let before_items = w.carried_items();
+        w.perform(Action::BargainWith(p, offers[0]));
+        assert_eq!(w.purse(), before.0 - price);
+        let id = w
+            .carried_items()
+            .into_iter()
+            .find(|i| !before_items.contains(i) && w.item(*i).kind == k)
+            .unwrap();
+        blocked(&mut w, p, offers[0]);
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        w.refresh_sight();
+        blocked(&mut w, p, offers[0]);
+        let (sale, bid) = (0..w.burglar_bids(false).len())
+            .step_by(3)
+            .flat_map(|i| actions(&w, p, Page::Sell(i)))
+            .find_map(|o| match o {
+                Offer::Sell(i, bid, _) if i == id => Some((o, bid)),
+                _ => None,
+            })
+            .unwrap();
+        assert!(bid < price);
+        w.perform(Action::BargainWith(p, sale));
+        assert!(!w.carried_items().contains(&id));
+        assert_eq!(w.purse(), before.0 - price + bid);
+        blocked(&mut w, p, sale);
+        w.player_mut().pos = w.player().pos.offset(10, 0);
+        blocked(&mut w, p, offers[1]);
+    }
+
+    #[test]
+    fn exchanging_a_lead_keeps_the_old_word_and_records_the_new_one() {
+        let bg = Background::Thief;
+        let mut w = World::new_game(7, "Ansa", bg.character(), Some(bg));
+        let p = stand(&mut w);
+        let n = w.camp.rumours.len();
+        let offer = Offer::Exchange(n);
+        assert!(w
+            .burglar_page(p, Page::Rumours, "")
+            .unwrap()
+            .detail
+            .contains("torch"));
+        let mut twin = w.clone();
+        let action = Action::BargainWith(p, offer);
+        assert_eq!(w.perform(action), twin.perform(action));
+        assert_eq!(w.camp.rumours.len(), n + 1);
+        let first = w.camp.rumours[n].clone();
+        assert_eq!(first, twin.camp.rumours[n]);
+        blocked(&mut w, p, Offer::Exchange(n + 1));
+        let walker = w.camp_walkers()[1];
+        w.player_mut().pos = walker.pos.offset(-1, 0);
+        w.refresh_sight();
+        let second = Partner::Walker(w.camp.visit, walker.route);
+        assert_eq!(
+            w.burglar_page(second, Page::Rumours, "").unwrap().detail,
+            first.text
+        );
+        w.perform(Action::BargainWith(second, Offer::Exchange(n + 1)));
+        assert_eq!(w.camp.rumours[n], first);
+        assert_eq!(w.camp.rumours.len(), n + 2);
+    }
+
+    #[test]
+    fn a_single_bargain_leaves_a_firm_wage_and_a_real_hand_until_home() {
+        let (base, p) = street();
+        for success in [true, false] {
+            let mut w = base.clone();
+            for seed in 0..1000 {
+                w.play_rng = crate::rng::Rng::new(seed);
+                let mut twin = w.clone();
+                let action = Action::BargainWith(p, Offer::Haggle);
+                let e = twin.perform(action);
+                if e.iter().any(|e| matches!(e,Event::Check(c) if c.success == success && c.skill == Skill::Bargain)) {
+                    assert_eq!(w.perform(action),e);
+                    break;
+                }
+            }
+            assert_eq!(w.purse(), base.purse());
+            blocked(&mut w, p, Offer::Haggle);
+            let wage = if success { 38 } else { 50 };
+            let join = Offer::Join(wage);
+            assert_eq!(actions(&w, p, Page::Hire), [join]);
+            let old = w.contact(p).unwrap();
+            w.perform(Action::BargainWith(p, join));
+            let h = w.hands_out()[0];
+            let actor = w.hire.hands[h].actor.unwrap();
+            assert_eq!(w.actor(actor).name, old.name);
+            assert_eq!(w.actor(actor).pos, old.at);
+            assert_eq!(w.hire.hands[h].trade, Trade::Torchbearer);
+            assert_eq!(w.purse(), base.purse() - wage);
+            assert!(w.camp_walkers().iter().all(|w| w.route != 0));
+            blocked(&mut w, p, join);
+            w.travel(&mut Vec::new());
+            assert!(!w.at_camp());
+            assert_eq!(w.actor(actor).pos.level, w.player().pos.level);
+            w.perform(Action::Order(h as u8, Order::Wait));
+            assert_eq!(w.hire.hands[h].order, Order::Wait);
+            w.travel(&mut Vec::new());
+            assert_eq!(w.hire.hands[h].lot, Lot::Gone);
+            assert!(w.dealings.street.is_empty());
+            blocked(&mut w, p, join);
+        }
+    }
+
+    #[test]
+    fn peaceful_crews_trade_and_the_speaker_changes_sides_in_place() {
+        for standing in [Standing::Truce, Standing::Friends] {
+            let (mut w, g) = crew(standing);
+            let p = Partner::Crew(g);
+            let leader = w.gangs[g].leader;
+            let name = w.gangs[g].leader_name.clone();
+            let turn = w.turn();
+            let buy = actions(&w, p, Page::Trade)[0];
+            w.perform(Action::BargainWith(p, buy));
+            assert!(w.turn() > turn);
+            blocked(&mut w, p, buy);
+            let count = w.actors().count();
+            let join = actions(&w, p, Page::Hire)[0];
+            w.perform(Action::BargainWith(p, join));
+            assert_eq!(w.actors().count(), count);
+            assert!(w.parley().is_none());
+            assert_ne!(w.gangs[g].leader, leader);
+            assert!(w.gang_of(leader).is_none());
+            assert_eq!(w.actor(leader).kind, ActorKind::Digger);
+            assert_eq!(w.hire.hands[w.hand_of(leader).unwrap()].name, name);
+            w.talking = Some(g);
+            assert!(actions(&w, p, Page::Hire).is_empty());
+            blocked(&mut w, p, join);
+        }
+    }
+
+    #[test]
+    fn unfinished_parleys_non_looters_and_stale_or_barred_offers_cannot_sign() {
+        let (mut w, g) = crew(Standing::Truce);
+        let p = Partner::Crew(g);
+        let hire = actions(&w, p, Page::Hire)[0];
+        let buy = actions(&w, p, Page::Trade)[0];
+        for s in [
+            Standing::Unmet,
+            Standing::Parley,
+            Standing::Routed,
+            Standing::Foes,
+        ] {
+            w.gangs[g].standing = s;
+            assert!(w.burglar_page(p, Page::Trade, "").is_none());
+            blocked(&mut w, p, buy);
+            blocked(&mut w, p, hire);
+        }
+        w.gangs[g].standing = Standing::Friends;
+        w.gangs[g].band = Band::Cult;
+        blocked(&mut w, p, hire);
+        w.gangs[g].band = Band::Looters;
+        w.hire.owed = 20;
+        blocked(&mut w, p, hire);
+        w.hire.owed = 0;
+        w.talking = None;
+        blocked(&mut w, p, hire);
+        w.talking = Some(g);
+        w.talking_dead = Some(ActorId::PLAYER);
+        blocked(&mut w, p, hire);
+    }
+}

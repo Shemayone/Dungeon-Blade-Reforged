@@ -238,6 +238,13 @@
     deal_turns: 2,
     // At most one passing burglar may call out in each stretch of turns.
     hail_interval: 24,
+    // One of each per passer or crew. Percent of list to buy and sell,
+    // in order of neutral, friendly. Bids are capped in whole silver.
+    burglars: (
+        stock: (Torch, Bandage, Rations),
+        buy: (120, 100), sell: (35, 50), purse: 15,
+        bargain: (Hard, Standard), discount: 25, talk_turns: 2,
+    ),
     confidence: Standard,
 
     // The camp grows with silver paid out by the fence and the two
