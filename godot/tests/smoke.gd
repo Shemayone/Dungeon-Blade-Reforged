@@ -83,6 +83,15 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	if scenario == "opening":
+		if OS.has_feature("template") and DisplayServer.get_name() != "headless":
+			var settings := ConfigFile.new()
+			settings.load("user://settings.cfg")
+			var full: bool = settings.get_value("show", "display", 3) == 3
+			var mode := DisplayServer.window_get_mode()
+			print("Launch window mode ", mode, " ", game.options_line(""))
+			if (mode == DisplayServer.WINDOW_MODE_FULLSCREEN) != full:
+				return _fail("export ignored the fullscreen default or saved display mode")
 	# Keys and text as they ship, whatever an earlier run left set.
 	game.options_line("reset")
 	if scenario == "music":
@@ -799,6 +808,7 @@ func _skip_prologue(
 
 func _run_music() -> void:
 	game.use_practice_field()
+	await _key(KEY_SPACE) # Skip just the lich, leaving the movie in charge of the music.
 	var title := await _skip_prologue()
 	if title == null:
 		return
@@ -821,6 +831,18 @@ func _run_music() -> void:
 
 func _run_opening() -> void:
 	game.use_practice_field()
+	await _snap("godot")
+	var boot := get_viewport().get_texture().get_image()
+	if boot.get_pixel(640, 210).b < 0.6:
+		return _fail("missing blue Godot face")
+	await get_tree().create_timer(2.6).timeout
+	await _snap("lich")
+	var lich := get_viewport().get_texture().get_image()
+	if lich.get_pixel(640, 150).r < 0.5 or lich.get_pixel(640, 540).b < 0.2:
+		return _fail("missing lich crown or blade")
+	if _midi_playback("mus_title.mid") != null or not game.find_children("*", "VideoStreamPlayer", true, false).is_empty():
+		return _fail("the film or title music started before the lich vanished")
+	await get_tree().create_timer(2.5).timeout
 	var title := await _skip_prologue("intro")
 	if title == null:
 		return
@@ -895,6 +917,7 @@ func _run_save() -> void:
 	print("state ", game.state_line())
 
 func _run_continue() -> void:
+	await _click(640, 360) # Skip the lich with a living looter.
 	if await _skip_prologue() == null:
 		return
 	await _shot("c1_menu_continue")

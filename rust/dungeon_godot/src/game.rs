@@ -501,9 +501,12 @@ impl INode2D for Game {
         front.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         top.add_child(&front);
         self.front = Some(front.clone());
-        self.base().get_viewport().unwrap().connect(
+        // Applying a saved window mode can resize the viewport while Game
+        // is mutably borrowed. Fit after that change has finished.
+        self.base().get_viewport().unwrap().connect_flags(
             "size_changed",
             &Callable::from_object_method(&self.to_gd(), "fit_front"),
+            godot::classes::object::ConnectFlags::DEFERRED,
         );
         self.fit_front();
 
@@ -570,12 +573,12 @@ impl INode2D for Game {
         self.feedback.tick(delta as f32);
         // The film carries its own score, including when replayed from the title.
         if self.in_menu {
-            let film = self
+            let intro = self
                 .main_menu
                 .as_ref()
-                .is_some_and(|m| m.bind().showing_prologue());
+                .is_some_and(|m| m.bind().showing_intro());
             self.audio
-                .set_place(if film { Place::Prologue } else { Place::Menu }, false);
+                .set_place(if intro { Place::Prologue } else { Place::Menu }, false);
         }
         self.audio.tick(delta as f32);
         self.watch_the_making();
@@ -1347,7 +1350,7 @@ impl Game {
     #[func]
     fn skip_intro(&mut self) {
         if let Some(menu) = &mut self.main_menu {
-            menu.bind_mut().key(Key::ESCAPE, false);
+            menu.bind_mut().skip_intro();
         }
     }
 

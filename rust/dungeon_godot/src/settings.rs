@@ -7,7 +7,7 @@
 //! default before the game sees it. A default key given to another
 //! action swaps with it, so that every action always has a key.
 
-use godot::classes::{AudioServer, ConfigFile, DisplayServer};
+use godot::classes::{display_server::WindowMode, AudioServer, ConfigFile, DisplayServer};
 use godot::global::Key;
 use godot::obj::EngineEnum;
 use godot::prelude::*;
@@ -127,6 +127,11 @@ impl Settings {
     /// What was saved, or the defaults where nothing was.
     pub(crate) fn load() -> Self {
         let mut s = Self::default();
+        // Keep Godot's launch mode (fullscreen in exports) until a player
+        // has saved a choice, including an explicit Window 100%.
+        if DisplayServer::singleton().window_get_mode() == WindowMode::FULLSCREEN {
+            s.display = DISPLAYS.len() - 1;
+        }
         let mut cfg = ConfigFile::new_gd();
         if cfg.load(FILE) != godot::global::Error::OK {
             return s;
@@ -153,7 +158,8 @@ impl Settings {
         }
         s.text = (int(&cfg, "show", "text", 1) as usize).min(TEXT_SIZES.len() - 1);
         s.contrast = int(&cfg, "show", "contrast", 0) != 0;
-        s.display = (int(&cfg, "show", "display", 0) as usize).min(DISPLAYS.len() - 1);
+        s.display =
+            (int(&cfg, "show", "display", s.display as i64) as usize).min(DISPLAYS.len() - 1);
         s.hints = int(&cfg, "show", "hints", 1) != 0;
         for (i, (name, _)) in VOLUMES.iter().enumerate() {
             s.volume[i] = int(&cfg, "sound", name, 10).clamp(0, 10) as u8;
@@ -223,9 +229,9 @@ impl Settings {
         let mut display = DisplayServer::singleton();
         let (_, scale) = DISPLAYS[self.display];
         if scale == 0.0 {
-            display.window_set_mode(godot::classes::display_server::WindowMode::FULLSCREEN);
+            display.window_set_mode(WindowMode::FULLSCREEN);
         } else if display.get_name() != "headless" {
-            display.window_set_mode(godot::classes::display_server::WindowMode::WINDOWED);
+            display.window_set_mode(WindowMode::WINDOWED);
             let size = Vector2i::new((1280.0 * scale) as i32, (720.0 * scale) as i32);
             display.window_set_size(size);
             let screen = display.screen_get_size();
