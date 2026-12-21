@@ -13,6 +13,17 @@
 // {L} and the like name a key by the letter it has when nothing is
 // rebound; the game shows the key the player bound in its place.
 (
+    // The pack's controls are shown even with the teaching hints off.
+    pack: (
+        choose: "Choose an item with Tab or the pointer",
+        drag: "Drag to place it. Right-click while dragging to rotate.",
+        drop_here: "Release to drop at your feet     Esc to cancel",
+        blocked: "Cannot place here     Right-click to rotate     Esc to cancel",
+        place: "Release to place     Right-click to rotate     Esc to cancel",
+        transfer: "Tab  Select     Right-click  Transfer     Shift-click  Split     A  Take from storage",
+        ready: "Tab  Select     Right-click  Equip or bag     Shift-click  Split     A  Take from ground",
+        tight: "Your things fit better as you packed them. Everything stays in place.",
+    ),
     tips: [
         "Chalked on a board, in a hand that has done this before: BE BACK AT THE POST BEFORE DARK. The dead walk the moor at night and the trail is worse.",
         "Chalked on a board: CARRY LESS THAN YOU CAN. A looter who staggers is slow and loud, and the last stretch home is the longest. The bar at the top shows the load.",

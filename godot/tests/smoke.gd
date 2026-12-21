@@ -185,7 +185,7 @@ func _ready() -> void:
 		return
 	if scenario == "save":
 		await _run_save()
-		get_tree().quit(0)
+		await _finish()
 		return
 	if scenario == "continue":
 		await _run_continue()
@@ -244,7 +244,19 @@ func _ready() -> void:
 		await _run_rumours()
 	else:
 		await _run()
-	get_tree().quit(1 if failed else 0)
+	await _finish()
+
+func _finish() -> void:
+	if failed:
+		get_tree().quit(1)
+		return
+	# Release the game before shutting down the audio thread. The mixer
+	# needs time to let go of both music and short item sounds.
+	game.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.3).timeout
+	get_tree().quit(0)
 
 func _key(code: Key, shift := false) -> void:
 	for pressed in [true, false]:
@@ -522,6 +534,17 @@ func _run_pack() -> void:
 		return _fail("Tab takes focus from a stationary pointer: " + game.qa_pack(false))
 	await _key(KEY_TAB, true)
 	await _shot("65_worn_and_carried")
+	var hand := Vector2(71, 207)
+	var free := Vector2(493, 255)
+	await _pack_drag(hand, free, true)
+	if not game.hud_line("").contains("main dagger") or game.screen_line() != "pack":
+		return _fail("Escape cancels placement and keeps the pack open")
+	await _pack_drag(hand, free)
+	if not game.hud_line("").contains("main none") or not game.qa_pack(false).ends_with("/ dagger"):
+		return _fail("dragging from the hand places the dagger in the selected cells")
+	await _pack_drag(free, hand)
+	if not game.hud_line("").contains("main dagger"):
+		return _fail("dragging back readies the dagger")
 	await _click(71, 207, MOUSE_BUTTON_RIGHT)
 	if not game.hud_line("").contains("main none"):
 		return _fail("a right click stows the dagger")
@@ -585,6 +608,14 @@ func _run_loot() -> void:
 	if game.qa_shown() != "urn":
 		return _fail("looking into an open urn shows what it holds")
 	await _shot("63_urn_looked_into")
+	# Move the silver both ways without dragging or closing the urn.
+	var purse := _silver("purse")
+	await _click(645, 213, MOUSE_BUTTON_RIGHT)
+	if _silver("purse") <= purse:
+		return _fail("right-click transfers the silver into the bag")
+	await _key(KEY_ENTER)
+	if _silver("purse") != purse or game.qa_shown() != "urn":
+		return _fail("Enter transfers it back into the open urn")
 	# The one being looked into is not offered for a second look.
 	await _key(KEY_X)
 	if not game.log_markup().contains("4: Smash the urn"):
@@ -647,11 +678,36 @@ func _run_traps() -> void:
 		return _fail("I opens the pack")
 	await _shot("73_belt_and_pack")
 
-func _click(x: float, y: float, button := MOUSE_BUTTON_LEFT) -> void:
-	# Coordinates on the 1280 by 720 title page, including its letterbox.
+func _viewport_point(point: Vector2) -> Vector2:
+	# All interface coordinates use the letterboxed 1280 by 720 page.
 	var size := get_viewport().get_visible_rect().size
 	var scale := minf(size.x / 1280, size.y / 720)
-	var at := (size - Vector2(1280, 720) * scale) / 2 + Vector2(x, y) * scale
+	return (size - Vector2(1280, 720) * scale) / 2 + point * scale
+
+func _pack_drag(start: Vector2, finish: Vector2, cancel := false) -> void:
+	for pressed in [true, false]:
+		var at := _viewport_point(start if pressed else finish)
+		if not pressed:
+			var move := InputEventMouseMotion.new()
+			move.position = at
+			move.global_position = at
+			move.button_mask = MOUSE_BUTTON_MASK_LEFT
+			Input.parse_input_event(move)
+			await get_tree().process_frame
+			if cancel:
+				await _shot("65a_placement")
+				await _key(KEY_ESCAPE)
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+func _click(x: float, y: float, button := MOUSE_BUTTON_LEFT) -> void:
+	var at := _viewport_point(Vector2(x, y))
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = at
@@ -694,12 +750,8 @@ func _run_music() -> void:
 	# Release the playback references before the audio thread shuts down.
 	title = null
 	camp = null
-	game.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	OS.delay_msec(300)
 	print("MIDI check passed through creation, camp and return to menu")
-	get_tree().quit(0)
+	await _finish()
 
 func _run_opening() -> void:
 	game.use_practice_field()
@@ -732,7 +784,7 @@ func _run_opening() -> void:
 	await _key(KEY_ENTER)
 	if game.state_line() != original:
 		return _fail("cancelling creation changed the original looter")
-	get_tree().quit(0)
+	await _finish()
 
 func _run_save() -> void:
 	await _shot("s1_menu_empty")
@@ -772,7 +824,7 @@ func _run_continue() -> void:
 		push_error("after the menu: '%s', wanted '%s'" % [game.state_line(), moved])
 		get_tree().quit(1)
 		return
-	get_tree().quit(0)
+	await _finish()
 
 func _silver(what: String) -> int:
 	# One number out of the game's silver line, such as "purse".
@@ -1227,7 +1279,7 @@ func _run_depths() -> void:
 	game.dread_line(0)
 	await _key(KEY_KP_5)
 	await _shot("406_the_princess_in_chains")
-	get_tree().quit(0)
+	await _finish()
 
 
 # The ways past the Wyrm worked in its hall: the marked pillars, the
@@ -1280,7 +1332,7 @@ func _run_ways() -> void:
 	game.dread_line(0)
 	await _key(KEY_KP_5)
 	await _shot("412_the_roof_comes_down")
-	get_tree().quit(0)
+	await _finish()
 
 
 # The princess stolen out of the deep: her chains struck off, carried
@@ -1357,7 +1409,7 @@ func _run_steal() -> void:
 	if not game.is_alive():
 		return _fail("the looter got her home alive")
 	await _shot("416_home_with_her")
-	get_tree().quit(0)
+	await _finish()
 
 
 # Who comes to the end: two keepers hold the hall's mouth, the hands of
@@ -1413,7 +1465,7 @@ func _run_end() -> void:
 		return _fail("the looter lived to take it")
 	game.dread_line(0)
 	await _shot("420_the_wyrm_is_yours")
-	get_tree().quit(0)
+	await _finish()
 
 
 # The end of the story: in the third act, with the doom clock running,
@@ -1457,7 +1509,7 @@ func _run_endings() -> void:
 	if not game.is_alive():
 		return _fail("the looter lives on after the end")
 	await _shot("422_the_morning_after")
-	get_tree().quit(0)
+	await _finish()
 
 
 # The world after each ending, in a region game: the quiet moor's cheaper
@@ -1539,7 +1591,7 @@ func _run_after() -> void:
 	if line.begins_with("could not") or not game.region_line("").begins_with("here 12 "):
 		return _fail("the way past the far ring is walked")
 	await _shot("436_a_field_beyond_the_far_ring")
-	get_tree().quit(0)
+	await _finish()
 
 
 # A number that follows a word in a test line.
@@ -1805,7 +1857,7 @@ func _run_region() -> void:
 		return _fail("back in the first field: " + line)
 	if game.field_line().get_slice("mounds ", 1) != before:
 		return _fail("the first field is as it was: " + game.field_line() + " / " + before)
-	get_tree().quit(1 if failed else 0)
+	await _finish()
 
 func _run_settlement() -> void:
 	await _key(KEY_ENTER)
@@ -1858,7 +1910,7 @@ func _run_settlement() -> void:
 	await _key(KEY_ESCAPE)
 	game.camp_checkpoint(41, 53, 10000, 0, false)
 	await _shot("12_home")
-	get_tree().quit(0)
+	await _finish()
 
 func _to_lane() -> void:
 	# Leave by the south flap. Only the middle square is an exit.
@@ -1967,7 +2019,7 @@ func _run_camp() -> void:
 	f.close()
 	print("silver ", game.silver_line())
 	print("state ", game.state_line())
-	get_tree().quit(0)
+	await _finish()
 
 # The encyclopedia on F2: the front page, a search typed as a player
 # types it, an article picked from the list with Enter, links followed by
@@ -2084,7 +2136,7 @@ func _run_map() -> void:
 		return _fail("the looter walks back by the way they know")
 	await _shot("125_walked_back")
 	print("state ", game.state_line())
-	get_tree().quit(0)
+	await _finish()
 
 func _walk_to(cell: Vector2i, most: int) -> int:
 	# Step by step toward a cell, around what stands in the way.
@@ -2145,11 +2197,18 @@ func _run_field() -> void:
 		steps = await _walk_to(sealed + Vector2i(0, 2), 400)
 		print("walked ", steps, " to ", sealed)
 		await _shot("105_sealed_barrow")
+		await _keys(KEY_MINUS, 4)
+		await _shot("105a_moor")
+		await _keys(KEY_EQUAL, 4)
+		await _key(KEY_M)
+		await _keys(KEY_EQUAL, 2)
+		await _shot("105b_field_map")
+		await _key(KEY_ESCAPE)
 		var cairn: Vector2i = game.mound_near("buried")
 		await _walk_to(cairn + Vector2i(0, 2), 400)
 		await _shot("106_buried_barrow")
 	print("state ", game.state_line())
-	get_tree().quit(0)
+	await _finish()
 
 func _run_maze() -> void:
 	await _key(KEY_ENTER)
@@ -2201,7 +2260,7 @@ func _run_maze() -> void:
 	await _key(KEY_KP_5)
 	await _shot("116_pit")
 	print("state ", game.state_line())
-	get_tree().quit(0)
+	await _finish()
 
 
 func _run_roster() -> void:
@@ -2250,7 +2309,7 @@ func _run_roster() -> void:
 		print(what, " at ", at, " | ", game.state_line(), " | ", game.ailments_line())
 	if seen < 4:
 		return _fail("the maze holds most of the tier 1 and 2 roster")
-	get_tree().quit(0)
+	await _finish()
 
 
 func _restock_number(line: String, word: String) -> int:
@@ -2350,7 +2409,7 @@ func _run_restock() -> void:
 	if _restock_number(line, "standing") <= standing:
 		return _fail("new occupants move in")
 	await _shot("164_restocked")
-	get_tree().quit(0)
+	await _finish()
 
 func _band_number(line: String, word: String) -> int:
 	return int(line.get_slice(" " + word + " ", 1).get_slice(" ", 0))
@@ -2439,7 +2498,7 @@ func _run_bands() -> void:
 		print("it got to the pack first and ran")
 	else:
 		return _fail("a scavenger steals and runs, or is caught and gives up: " + line)
-	get_tree().quit(0)
+	await _finish()
 
 func _run_gang() -> void:
 	await _key(KEY_ENTER)
@@ -2519,7 +2578,7 @@ func _run_gang() -> void:
 		if game.gang_line("").contains("standing Foes"):
 			return _fail("a surrender taken is kept")
 		await _shot("155_yielded")
-	get_tree().quit(1 if failed else 0)
+	await _finish()
 
 func _gang_number(word: String) -> int:
 	var line: String = game.gang_line("")
@@ -2596,7 +2655,7 @@ func _run_haunt() -> void:
 		if not line.begins_with("none"):
 			return _fail("it goes when the piece is laid back in its tomb")
 		await _shot("142_laid_back")
-	get_tree().quit(0)
+	await _finish()
 
 func _zone() -> String:
 	# The district the looter stands in, from the whisperer's line.
@@ -2658,7 +2717,7 @@ func _run_dread() -> void:
 		print(what, " at ", at, " | ", game.state_line(), " | ", game.dread_line(-1))
 	if seen < 3:
 		return _fail("the maze holds the guarding dead of the third depth")
-	get_tree().quit(0)
+	await _finish()
 
 func _hand(line: String, n: int) -> String:
 	# The nth hired hand's part of the game's hired line.
@@ -2752,7 +2811,7 @@ func _run_hired() -> void:
 	if not line.begins_with("hands 1 out 0") or not _hand(line, 1).contains("Roll") or _band_number(_hand(line, 1), "trips") != 1:
 		return _fail("the torchbearer comes home, is paid off and has one expedition behind them")
 	await _shot("184_home_with_the_hand")
-	get_tree().quit(0)
+	await _finish()
 
 
 func _run_deep() -> void:
@@ -2822,7 +2881,7 @@ func _run_deep() -> void:
 		await _shot("195_questioned")
 		if not game.deep_line("blood_bound", false).ends_with("none"):
 			return _fail("the questioned thrall goes for the daylight")
-	get_tree().quit(0)
+	await _finish()
 
 
 func _run_lord() -> void:
@@ -2860,7 +2919,7 @@ func _run_lord() -> void:
 	if not line.ends_with("slabs 1"):
 		return _fail("a slab stands in the doorway")
 	await _shot("202_shut_in")
-	get_tree().quit(0)
+	await _finish()
 
 
 # The puzzle vaults of a field: gifts on an altar in the painted order,
@@ -2980,7 +3039,7 @@ func _run_puzzles() -> void:
 		return
 	if not await _run_name():
 		return
-	get_tree().quit(0)
+	await _finish()
 
 # The numbers after a word in a puzzle line: "facing 3 0 5; want ..."
 func _numbers(line: String, word: String) -> Array:
@@ -3206,7 +3265,7 @@ func _run_hand() -> void:
 	if not line.contains("broken true") or not line.contains("vessel false"):
 		return _fail("the vessel breaks")
 	await _shot("213_broken")
-	get_tree().quit(0)
+	await _finish()
 
 
 # The tombs a near field holds: the Mother's Ear asks its riddle, the
@@ -3262,7 +3321,7 @@ func _run_unique() -> void:
 		return _fail("the right lever drains the chapel: " + game.unique_line())
 	await _key(KEY_KP_5)
 	await _shot("366_the_choir_drained")
-	get_tree().quit(0)
+	await _finish()
 
 # The tombs of a far maze field: the forge's six braziers lit in the
 # order cut on its wall, and the tithe gate paid a tenth of all the
@@ -3312,7 +3371,7 @@ func _run_unique_deep() -> void:
 		return _fail("the hand's jar stands in the vault")
 	await _key(KEY_KP_5)
 	await _shot("368_the_tithe_paid")
-	get_tree().quit(0)
+	await _finish()
 
 # The chambers drawn whole from Petr's own pictures, the floorless ones
 # laid over the ground of the field and of the maze district.
@@ -3332,7 +3391,7 @@ func _run_chambers() -> void:
 			return _fail("the looter stands unharmed in the " + picture)
 		await _shot("21%d_%s" % [n, picture])
 		n += 1
-	get_tree().quit(0)
+	await _finish()
 
 
 # Food and water: a dawn takes the day's ration and water from the pack;
@@ -3882,7 +3941,7 @@ func _run_options() -> void:
 		return _fail("the menu marks a forgiving world")
 	await _shot("o7_woke_in_camp")
 	game.options_line("reset")
-	get_tree().quit(0)
+	await _finish()
 
 
 func _run_hints() -> void:
@@ -3920,4 +3979,4 @@ func _run_hints() -> void:
 	if not line.contains("hints false"):
 		return _fail("the options turn the hints off: " + line)
 	game.options_line("reset")
-	get_tree().quit(0)
+	await _finish()

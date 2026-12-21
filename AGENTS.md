@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 732 core library tests passing (3 ignored), the integration tests in `rust/dungeon_core/tests`, 10 front-end tests, 57 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 732 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 10 front-end tests, 57 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -262,10 +262,10 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
 | `hud_ui.rs` | The status strip, hand bar, minimap, dread edges, work bar |
-| `inventory_ui.rs` | The pack: slots, bag grid, open containers, the ground strip, drag and drop |
+| `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
 | `trade_ui.rs` | The counter screen |
-| `map_ui.rs`, `region_ui.rs` | The map of the level; the map of the country |
+| `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2 |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
@@ -343,6 +343,10 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs. Only the probe enables the last-action trace in `game.rs`.
 
+The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
+
+Use `await _finish()` to end a successful scenario that exits directly. It lets the audio thread release the game's streams before quitting. Keep `_fail` for failed assertions.
+
 Writing a scenario:
 
 - Start with `game.options_line("reset")` (settings outlive runs) unless the scenario is about options; older scenarios also call `game.use_lone_field()` to play one maze field without a region.
@@ -355,6 +359,8 @@ Writing a scenario:
 ## 11. Art, sound and music
 
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
+
+Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
 
 **Sound.** `python3 tools/audio/build_audio.py` synthesises every effect, loop and ambient bed into `godot/audio` and writes the manifest `sounds.json` (id, bus, loop, positional, volume, files, use); `--only id,id` rebuilds a few, `--imports` sets loop flags in the `.import` files after Godot has imported new files. Each sound is a decorated function (`@sound("id", kind, bus, use, ...)`). Every id in the manifest must be played somewhere and every maze district must have a bed (test `every_sound_is_heard`).
 
@@ -404,6 +410,7 @@ A trial run needs no tag: dispatch the workflow on any branch (`workflow_dispatc
 | `codex.rs` tests | Every creature, item, skill and rite has an article in house style |
 | `dungeon_godot` `every_kind_has_a_picture` | Every sheet named in code exists; every item, gem, creature and background has its picture |
 | `dungeon_godot` `every_sound_is_heard` | Every recorded sound is played; every sound asked for was recorded; every district has a bed |
+| `carry.rs` tests | Tidy preserves rotations and split stacks at zero turns, retains a tighter hand-packed layout on failure, and checks drop previews for full stacks, belt size and nesting |
 | The smoke runs | Every scenario does what its pictures are named for |
 | `tools/barrow_data` | Stamps, themes and profiles are well formed |
 

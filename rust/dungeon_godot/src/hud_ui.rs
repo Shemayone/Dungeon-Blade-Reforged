@@ -13,7 +13,7 @@ use crate::game::Game;
 /// The strip of bars, under the status lines.
 const STRIP: Vector2 = Vector2::new(6.0, 62.0);
 const BAR_W: f32 = 138.0;
-const BAR_H: f32 = 14.0;
+const BAR_H: f32 = 5.0;
 /// The minimap's box in the top right corner.
 const MINI: Rect2 = front::rect(1280.0 - 6.0 - 232.0, 4.0, 232.0, 160.0);
 /// Pixels a cell takes on the minimap.
@@ -82,29 +82,25 @@ impl IControl for HudUi {
         c.draw_rect(Rect2::new(STRIP, Vector2::new(width, 40.0)), BACKING);
         let mut x = STRIP.x + 8.0;
         for bar in &bars {
-            let top = STRIP.y + 6.0;
+            let top = STRIP.y + 1.0;
             text(
                 &mut c,
-                Vector2::new(x, top + 9.0),
+                Vector2::new(x, top + 11.0),
                 &bar.label,
-                13,
+                14,
                 front::FAINT,
             );
-            let area = front::rect(x, top + 14.0, BAR_W, BAR_H);
-            c.draw_rect(area, EMPTY);
-            let filled = (bar.fill.clamp(0.0, 1.0) * BAR_W).round();
-            c.draw_rect(front::rect(x, top + 14.0, filled, BAR_H), bar.color);
-            c.draw_rect_ex(area, front::LINE)
-                .filled(false)
-                .width(1.0)
-                .done();
             text(
                 &mut c,
-                Vector2::new(x + 4.0, top + 25.0),
+                Vector2::new(x, top + 25.0),
                 &bar.value,
-                13,
+                15,
                 front::INK,
             );
+            let area = front::rect(x, top + 29.0, BAR_W, BAR_H);
+            c.draw_rect(area, EMPTY);
+            let filled = (bar.fill.clamp(0.0, 1.0) * BAR_W).round();
+            c.draw_rect(front::rect(x, area.position.y, filled, BAR_H), bar.color);
             x += BAR_W + 8.0;
         }
         // Wounds by where they are: head, body, legs.
@@ -114,58 +110,61 @@ impl IControl for HudUi {
         day(&mut c, world, Vector2::new(x + 64.0, STRIP.y + 20.0));
 
         // ---- the hand bar ----------------------------------------------
-        let art = &game.art;
-        let player = world.player();
-        let mut cells: Vec<(String, Option<dungeon_core::ItemId>)> = vec![
-            ("Main".into(), player.equipment[EquipSlot::MainHand.index()]),
-            ("Off".into(), player.equipment[EquipSlot::OffHand.index()]),
-        ];
-        for n in 0..2 {
-            cells.push((format!("{}", n + 1), world.belt_slot(n)));
-        }
-        c.draw_rect(
-            Rect2::new(
-                HAND_ORIGIN - Vector2::new(6.0, 18.0),
-                Vector2::new(4.0 * 52.0 + 4.0, HAND_CELL + 26.0),
-            ),
-            BACKING,
-        );
-        for (n, (label, item)) in cells.iter().enumerate() {
-            let at = HAND_ORIGIN + Vector2::new(n as f32 * 52.0, 0.0);
-            let area = Rect2::new(at, Vector2::splat(HAND_CELL));
-            c.draw_rect(area, front::RAISED);
-            c.draw_rect_ex(area, if n >= 2 { front::GOLD } else { front::LINE })
-                .filled(false)
-                .width(1.0)
-                .done();
-            text(
-                &mut c,
-                at + Vector2::new(2.0, -4.0),
-                label,
-                13,
-                front::FAINT,
+        // The pack already draws both hands and the belt beside the figure.
+        if !game.inventory_visible() {
+            let art = &game.art;
+            let player = world.player();
+            let mut cells: Vec<(String, Option<dungeon_core::ItemId>)> = vec![
+                ("Main".into(), player.equipment[EquipSlot::MainHand.index()]),
+                ("Off".into(), player.equipment[EquipSlot::OffHand.index()]),
+            ];
+            for n in 0..2 {
+                cells.push((format!("{}", n + 1), world.belt_slot(n)));
+            }
+            c.draw_rect(
+                Rect2::new(
+                    HAND_ORIGIN - Vector2::new(6.0, 18.0),
+                    Vector2::new(4.0 * 52.0 + 4.0, HAND_CELL + 26.0),
+                ),
+                BACKING,
             );
-            if let Some(item) = item {
-                let it = world.item(*item);
-                if !art.inventory_item(&mut c, it, area.grow(-4.0)) {
-                    crate::paint::item(
-                        &mut c,
-                        it.kind,
-                        area.grow(-6.0).position,
-                        area.grow(-6.0).size,
-                    );
-                }
-                if it.count > 1 {
-                    text(
-                        &mut c,
-                        at + Vector2::new(HAND_CELL - 16.0, HAND_CELL - 4.0),
-                        &it.count.to_string(),
-                        12,
-                        front::INK,
-                    );
-                }
-                if it.lit {
-                    c.draw_circle(at + Vector2::new(HAND_CELL - 6.0, 6.0), 3.0, FLAME);
+            for (n, (label, item)) in cells.iter().enumerate() {
+                let at = HAND_ORIGIN + Vector2::new(n as f32 * 52.0, 0.0);
+                let area = Rect2::new(at, Vector2::splat(HAND_CELL));
+                c.draw_rect(area, front::RAISED);
+                c.draw_rect_ex(area, if n >= 2 { front::GOLD } else { front::LINE })
+                    .filled(false)
+                    .width(1.0)
+                    .done();
+                text(
+                    &mut c,
+                    at + Vector2::new(2.0, -4.0),
+                    label,
+                    13,
+                    front::FAINT,
+                );
+                if let Some(item) = item {
+                    let it = world.item(*item);
+                    if !art.inventory_item(&mut c, it, area.grow(-4.0)) {
+                        crate::paint::item(
+                            &mut c,
+                            it.kind,
+                            area.grow(-6.0).position,
+                            area.grow(-6.0).size,
+                        );
+                    }
+                    if it.count > 1 {
+                        text(
+                            &mut c,
+                            at + Vector2::new(HAND_CELL - 16.0, HAND_CELL - 4.0),
+                            &it.count.to_string(),
+                            12,
+                            front::INK,
+                        );
+                    }
+                    if it.lit {
+                        c.draw_circle(at + Vector2::new(HAND_CELL - 6.0, 6.0), 3.0, FLAME);
+                    }
                 }
             }
         }
@@ -254,7 +253,7 @@ fn strip(world: &World) -> Vec<Bar> {
     });
     let nerve = world.nerve().max(1);
     bars.push(Bar {
-        label: "Dread, of nerve".into(),
+        label: "Dread / Nerve".into(),
         value: format!("{} of {}", player.dread, nerve),
         fill: player.dread as f32 / nerve as f32,
         color: DREAD,
@@ -363,8 +362,18 @@ fn day(c: &mut Gd<CanvasItem>, world: &World, centre: Vector2) {
 
 /// Raise the crown out of the stone ring on both maps.
 pub(crate) fn hill_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
-    let rise = (world.hill_height(pos) * 60.) as u8;
-    [91 + rise, 89 + rise, 73 + rise / 3]
+    // Keep the western shoulder bright and the eastern edge in shade,
+    // following the same light as the turf on the field.
+    let height = |dx, dy| {
+        world.hill_height(dungeon_core::GridPos::new(
+            pos.level,
+            pos.x + dx,
+            pos.y + dy,
+        ))
+    };
+    let slope = height(1, 0) + height(0, 1) - height(-1, 0) - height(0, -1);
+    let tone = (38. + 55. * height(0, 0) + 35. * slope).clamp(0., 130.) as u8;
+    [58 + tone, 65 + tone, 51 + tone / 3]
 }
 
 /// The explored part of the level around the looter, with chalk marks,

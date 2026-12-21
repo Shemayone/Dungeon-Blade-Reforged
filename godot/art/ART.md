@@ -267,9 +267,25 @@ scorch, cracks.
 
 ## Surface and camp
 
+`tools/art/moor.py` draws the field from fixed seeds. Run
+`ONLY=moor python3 tools/art/build.py --extra` to rebuild these sheets.
+The renderer samples them by world position so the turf and stone rings
+continue across chunk boundaries. A mound's footprint selects its size.
+Its entrance coordinates select one of the two paintings and a tint.
+
+| Sheet in `surface/` | Frames |
+| --- | --- |
+| `moor.png` | One repeating 640×512 patch of grass, stones and heather |
+| `cairn.png` | Two 192×192 hills crowned by loose stone |
+| `barrow.png` | Two 320×288 banks with standing stones |
+| `great_barrow.png` | Two 512×448 banks with stone circles |
+| `portal.png`, `approach.png` | Each covers 3×2 tiles at 32 pixels per tile, aligned to the mouth |
+| `thresholds.png` | Six 32×32 frames in order of open, sealed, buried, plundered, collapsed and dug |
+| `landmarks.png` | Six 32×32 frames for three dead thorns, a thicket, a standing stone and a carved stone |
+
 | File | Frames |
 | --- | --- |
-| `surface/mound_entrance.png` | 64x64: open, sealed, buried, plundered, collapsed, dug (replaces mound piece 32 per mound state) |
+| `surface/mound_entrance.png` | 64x64: open, sealed, buried, plundered, collapsed, dug (fallback for the original tiles) |
 | `surface/features.png` | 32x32: standing_stone, standing_stone_carved, cairn_small, cairn_opened, bog_a, bog_b, reeds, path_a, path_b, bush, dead_tree, signpost, campfire_a, campfire_b, campfire_out, tent_flap |
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
@@ -354,8 +370,15 @@ rails. The menus, map, inventory and dialogue windows all use the same
 frame from [retro.tres](../front/retro.tres). The main menu's sword
 cursor is `ui/pointer.png`. Both come from `tools/art/ui_art.py`.
 
-`ui/slots.png`: equipment slot frames in the `EquipSlot` order with every
+`ui/kit.png` comes from `tools/art/pack_gear.py` and rebuilds with
+`ONLY=pack_gear python3 tools/art/build.py --extra`. The top row has
+32×32 pictures in the same order as `Art::kit_icon` and `KINDS` in the
+generator. They show the dagger, sword, knife, torch, bag, rations, linen
+tunic, mail coat, leather coat, cap, bandage, waterskin, healing draught,
+sandals, axe, two-handed axe, pickaxe and shovel. The dagger, sword and
+torch columns also have 32×96 drawings below for tall grid spaces.
+
+`ui/slots.png` preserves the old equipment slot frames in the `EquipSlot` order with every
 label, in the original frame and lettering: 0 blank, 1 main hand, 2 head,
-3 body, 4 bag, 5 off hand, 6 trinket, 7 legs, 8 feet, 9 belt. Frame
-`slot.index() + 1` replaces the `UI_slots` lookup and removes the need for
-the text labels under the trinket and legs slots.
+3 body, 4 bag, 5 off hand, 6 trinket, 7 legs, 8 feet, 9 belt. The pack now draws
+its own wells and labels to show selection and placement feedback.
