@@ -401,6 +401,9 @@ pub struct Traveller {
     later: crate::later::Later,
     forgiving: bool,
     hints: crate::hints::Hints,
+    voices: crate::voices::Voices,
+    haunt: Option<crate::Whisperer>,
+    salted_until: u64,
     story: crate::story::Story,
     pages: Vec<crate::pages::Page>,
     past_dead: Vec<(String, String)>,
@@ -809,6 +812,9 @@ impl World {
             },
             forgiving: self.forgiving,
             hints: self.hints.clone(),
+            voices: self.voices.clone(),
+            haunt: self.haunt.clone(),
+            salted_until: self.brew.salted_until,
             story: self.story.clone(),
             pages: self.pages.clone(),
             past_dead: self.past_dead.clone(),
@@ -923,6 +929,16 @@ impl World {
         self.later = t.later;
         self.forgiving = t.forgiving;
         self.hints = t.hints;
+        self.voices = t.voices;
+        self.brew.salted_until = t.salted_until;
+        self.haunt = t.haunt;
+        if let Some(h) = &mut self.haunt {
+            // Item IDs and district numbers belong to the old field.
+            h.piece = None;
+            h.zone = None;
+            h.pos = self.actors[0].pos;
+            h.at_camp = true;
+        }
         self.story = t.story;
         self.pages = t.pages;
         self.pitch_keepers_tent();

@@ -140,6 +140,14 @@ impl World {
         piece: Option<(ItemId, GridPos)>,
         events: &mut Vec<Event>,
     ) -> bool {
+        self.appear(piece, false, events)
+    }
+    pub(crate) fn appear(
+        &mut self,
+        piece: Option<(ItemId, GridPos)>,
+        returning: bool,
+        events: &mut Vec<Event>,
+    ) -> bool {
         if self.haunt.is_some() || self.at_camp() || self.turn() < self.brew.salted_until {
             return false;
         }
@@ -158,6 +166,7 @@ impl World {
             weighed: 0,
             at_camp: false,
         });
+        self.meet_voice(returning, None);
         self.place_whisperer();
         let line = self.line(&text().whispers.attach);
         events.push(Event::Message(line));
@@ -174,6 +183,7 @@ impl World {
 
     pub(crate) fn whisperer_goes(&mut self, events: &mut Vec<Event>) {
         if self.haunt.take().is_some() {
+            self.pause_voice();
             let line = self.line(&text().whispers.leave);
             events.push(Event::Message(line));
         }
@@ -253,7 +263,9 @@ impl World {
             if let Some(h) = self.haunt.as_mut() {
                 h.quiet = 0;
             }
-            self.whisper(events);
+            if !self.muted() && !self.awaiting_question() && !self.volunteer(events) {
+                self.whisper(events);
+            }
         }
     }
 
@@ -292,7 +304,7 @@ impl World {
         let here = self.player().pos;
         if self.at_camp() {
             if !h.at_camp {
-                if self.play_rng.below_incl(TO_CAMP_ONE_IN - 1) == 0 {
+                if self.haunt_home() || self.play_rng.below_incl(TO_CAMP_ONE_IN - 1) == 0 {
                     let line = self.line(&text().whispers.follows_to_camp);
                     events.push(Event::Message(line));
                     if let Some(h) = self.haunt.as_mut() {
@@ -332,6 +344,7 @@ impl World {
                         "You lay the {} back where it was given.",
                         self.item(item).display_name()
                     )));
+                    self.returned_goods();
                     self.whisperer_goes(events);
                     let p = self.player_mut();
                     p.dread = (p.dread - RETURN_RELIEF).max(0);
@@ -494,6 +507,9 @@ impl World {
         }
         let (fact, at, slot, word) =
             facts[self.play_rng.below_incl(facts.len() as u32 - 1) as usize].clone();
+        if truly && matches!(fact, WhisperFact::Trap | WhisperFact::SecretDoor) {
+            self.warn_about(at);
+        }
         let lines: Vec<&String> = text()
             .whispers
             .hints
@@ -574,18 +590,22 @@ impl World {
         let haunted = self.fear() == crate::dread::Fear::Haunted;
         let roll = self.play_rng.range(1, 6);
         let (line, said) = match roll {
-            1 => (self.hint(true), Said::True),
-            2 => (
-                self.hint(!haunted),
-                if haunted { Said::False } else { Said::True },
-            ),
-            3 => (self.hint(false), Said::False),
+            1..=3 => {
+                let truth = self.voice_truth(roll == 1 || (roll == 2 && !haunted));
+                (
+                    self.hint(truth),
+                    if truth { Said::True } else { Said::False },
+                )
+            }
             4 => {
                 let line = match h.piece {
                     Some((item, _)) if self.play_rng.percent(50) => self
                         .line(&text().whispers.stolen)
                         .replace("{item}", &self.item(item).plain_name()),
-                    _ => self.line(&text().whispers.owner),
+                    _ => self
+                        .voice_murmur()
+                        .filter(|_| self.play_rng.percent(50))
+                        .unwrap_or_else(|| self.line(&text().whispers.owner)),
                 };
                 (Some(line.replace("{dead}", &h.name)), Said::Other)
             }
@@ -597,14 +617,20 @@ impl World {
         let (line, said) = match line {
             Some(line) => (line, said),
             None if roll == 6 => return Said::Nothing,
-            None => (self.line(&text().whispers.murmur), Said::Other),
+            None => (
+                self.voice_murmur()
+                    .unwrap_or_else(|| self.line(&text().whispers.murmur)),
+                Said::Other,
+            ),
         };
         events.push(Event::Whisper(line));
+        self.voice_spoke(false, false);
         if said == Said::Other {
             return said;
         }
         // Voice for the dead: one who knows the dead's voice knows a lie.
         if self.perk(crate::perk::Perk::VoiceForTheDead) {
+            self.voice_spoke(said == Said::False, true);
             let key = if said == Said::True {
                 "whisper_true"
             } else {
@@ -628,6 +654,7 @@ impl World {
             Vec::new(),
         );
         let knows = result.success;
+        self.voice_spoke(said == Said::False, knows);
         events.push(Event::Check(result));
         events.push(Event::Message(
             match (knows, said) {

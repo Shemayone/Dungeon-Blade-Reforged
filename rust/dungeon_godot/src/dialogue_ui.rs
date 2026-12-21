@@ -37,6 +37,7 @@ fn row(n: usize) -> Rect2 {
 fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let area = rect(55., 361. - lift, 192., 192.);
     let face = match d.portrait {
+        Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),
         Portrait::VeiledBuyer => "portraits/ysveth_veiled".to_string(),
         Portrait::Sorceress => "portraits/ysveth".to_string(),
         Portrait::Trader(t) => format!("portraits/{}", t.person().id),
@@ -50,7 +51,12 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     p.c.draw_rect(frame, CLARET);
     p.c.draw_circle(mid, 89., Color::from_rgba8(128, 40, 59, 255));
     if let Some(texture) = game.art.sheet(&face) {
-        p.c.draw_texture_rect(&texture, area, false);
+        if let Portrait::Ghost(_, stage) = d.portrait {
+            let side = texture.get_height() as f32;
+            p.c.draw_texture_rect_region(&texture, area, rect(side * stage as f32, 0., side, side));
+        } else {
+            p.c.draw_texture_rect(&texture, area, false);
+        }
     }
     p.outline(frame, GOLD);
     p.outline(frame.grow(-5.), Color::from_rgba8(178, 113, 62, 255));

@@ -257,7 +257,7 @@ pub enum Event {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct World<Deals = crate::burglars::Dealings> {
+pub struct World<Deals = crate::burglars::Dealings, V = crate::voices::Voices> {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
     pub rng: Rng,
@@ -483,6 +483,7 @@ pub struct World<Deals = crate::burglars::Dealings> {
     pub(crate) hints: crate::hints::Hints,
     /// Old replays have a world ending at hints (Deals = ()).
     pub(crate) dealings: Deals,
+    pub(crate) voices: V,
 }
 
 impl World {
@@ -597,6 +598,7 @@ impl World {
             forgiving: false,
             hints: Default::default(),
             dealings: Default::default(),
+            voices: Default::default(),
         }
     }
 

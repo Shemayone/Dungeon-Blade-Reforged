@@ -138,6 +138,9 @@ func _ready() -> void:
 	if scenario == "dread":
 		await _run_dread()
 		return
+	if scenario == "voices":
+		await _run_voices()
+		return
 	if scenario == "haunt":
 		await _run_haunt()
 		return
@@ -2689,6 +2692,40 @@ func _gang_number(word: String) -> int:
 	var line: String = game.gang_line("")
 	var words := line.split(" ")
 	return int(words[words.find(word) + 1])
+
+func _run_voices() -> void:
+	game.options_line("reset")
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	var stair: Vector2i = game.stand_by_maze_stair()
+	if stair.x < 0:
+		return _fail("a stair for the three ghosts")
+	await _key(KEY_L)
+	await _walk_to(stair, 4)
+	for origin in ["hesk", "bronze", "lost"]:
+		var line: String = game.whisperer_line(origin)
+		if not line.contains("seen true"):
+			return _fail("missing apparition " + origin + line)
+		await _shot(origin + "_shadow")
+		await _key(KEY_D)
+		if not game.dialogue_line().contains("Past"):
+			return _fail("cannot speak to " + origin)
+		await _key(KEY_1)
+		await _key(KEY_1)
+		if not game.dialogue_line().contains("Listen"):
+			return _fail("asking a name should unlock the first memory")
+		await _shot(origin + "_name")
+		await _key(KEY_1)
+		if not game.dialogue_line().contains("Task"):
+			return _fail("no unfinished business")
+		await _shot(origin + "_memory")
+		await _key(KEY_1)
+		await _key(KEY_1)
+		if not game.dialogue_line().contains("Task"):
+			return _fail("no reply to the promise")
+		await _key(KEY_ESCAPE)
+	await _finish()
 
 func _run_haunt() -> void:
 	await _key(KEY_ENTER)

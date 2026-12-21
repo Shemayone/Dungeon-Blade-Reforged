@@ -177,7 +177,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
-O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
+D: speak to the Whisperer.   O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
 THE PACK (I)
@@ -1063,13 +1063,23 @@ impl INode2D for Game {
 
         // What follows: a pale shape at the edge of the light that is
         // never quite still and never quite there.
-        if let Some(pos) = self.world.whisperer_in_view() {
+        if let Some(ghost) = self.world.apparition() {
+            let pos = ghost.pos;
             if pos.x >= x0 && pos.x < x1 && pos.y >= y0 && pos.y < y1 {
-                let sway = (self.anim_time * 1.3).sin() as f32;
-                let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE + Vector2::new(0.0, sway);
-                let alpha = 0.5 + 0.12 * (self.anim_time * 0.9).cos() as f32;
-                let frame = (self.anim_time * 1.5) as u32;
-                if !self.art.ghost(&mut canvas, frame, at, alpha) {
+                let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE;
+                let alpha = ghost.opacity
+                    + if self.settings.contrast {
+                        0.24
+                    } else {
+                        0.025 * (self.anim_time * 0.87).sin() as f32
+                    };
+                if !self.art.ghost(
+                    &mut canvas,
+                    ghost,
+                    at,
+                    alpha,
+                    pos.x > self.world.player().pos.x,
+                ) {
                     paint::ghost(&mut canvas, at, alpha);
                 }
             }
@@ -3118,7 +3128,11 @@ impl Game {
     #[func]
     fn whisperer_line(&mut self, what: GString) -> GString {
         let mut said = "";
+        use dungeon_core::voices::Era;
         match what.to_string().as_str() {
+            "hesk" => self.world.practice_voice(Era::Hesk),
+            "bronze" => self.world.practice_voice(Era::Bronze),
+            "lost" => self.world.practice_voice(Era::Lost),
             "piece" => {
                 let mut torc = dungeon_core::loot::Find::plain(dungeon_core::ItemKind::Torc);
                 torc.notable = true;
@@ -6152,6 +6166,7 @@ impl Game {
             }
             Key::E => self.act(Action::Search),
             Key::R => self.act(Action::Rest),
+            Key::D if !echo => self.talk_to_ghost(),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
             Key::M if !echo => {
@@ -6235,6 +6250,11 @@ impl Game {
             replay.actions.push(action);
         }
         let events = self.world.perform(action);
+        if matches!(action, Action::AnswerGhost(..))
+            && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
+        {
+            self.close_dialogue();
+        }
         self.feedback.start(&self.world, &events);
         if let Some(trace) = &mut self.probe_trace {
             trace.clone_from(&events);
@@ -6472,6 +6492,13 @@ impl Game {
             self.set_inventory_visible(false);
         }
         self.refresh_ui();
+    }
+
+    fn talk_to_ghost(&mut self) {
+        if let Some(topic) = self.world.ghost_topic() {
+            self.audio.play("whisper");
+            self.open_dialogue(topic, None);
+        }
     }
 
     fn dialogue_open(&self) -> bool {
@@ -7725,6 +7752,10 @@ impl Game {
             return;
         };
         if button == MouseButton::LEFT {
+            if self.world.whisperer_in_view() == Some(pos) && self.world.actor_at(pos).is_none() {
+                self.talk_to_ghost();
+                return;
+            }
             if self.world.covered(pos) {
                 if let Some(plot) = self.world.camp_plot(pos) {
                     self.log(&self.world.plot_name(plot));

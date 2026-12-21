@@ -382,6 +382,7 @@ impl World {
         self.task = None;
         self.pending = None;
         self.kept.0.clear();
+        self.pause_voice();
         self.haunt = None;
         self.panic_left = 0;
         self.light_failed = false;
@@ -416,6 +417,7 @@ impl World {
         self.pending = None;
         self.kept.0.clear();
         self.haunt = None;
+        self.next_listener();
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.outfit(name, character, background);
         self.sorcery.wards = wards;

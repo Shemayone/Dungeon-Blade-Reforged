@@ -1,5 +1,6 @@
 """The three apparitions. The whisperer's opacity is set by the game."""
 
+from whisperers import creatures
 from bestiary import CLAW, Creature, mirror, strip_poses, tint
 
 COWL = """
@@ -36,27 +37,6 @@ def vanish(bright):
     f = Creature()
     for x, y in ((10, 48), (22, 38), (31, 51), (44, 44)):
         f.stamp(x, y, tint("...a\n..Ab\n..a\n\n.....a\n..b.B\n.bBa\nBAAabbb", "A", bright))
-    return f
-
-
-def whisperer(pose):
-    if pose == 3:
-        return vanish("X")
-    f = Creature()
-    x, y = ((29, 15), (30, 13), (35, 18))[pose]
-    smoke(f, x, y+17, pose == 1, "qBXYYXBBb")
-    f.stroke("bBX33Xq", (x+4, y+12), (x+10, y+17), (x+14, y+13))
-    f.stamp(x+11, y+9, tint(FINGERS, "a3", "BX"))
-    f.stroke("qBX33XBAabBBb", (x+2, y+8), (x-1, y+14), (x, y+19))
-    f.stamp(x-10, y-3, tint(COWL, "aA34Y", "BAXYY"))
-    f.stamp(x-1, y+5, ".a..a\n.XX.X")
-    if pose == 2:
-        f.stroke("bBX3YXB", (26, 30), (37, 36), (49, 34))
-        f.stamp(48, 31, FINGERS)
-    else:
-        f.stroke("bBX33Xq", (x-6, y+10), (x-11, y+21), (x-6, y+25))
-        f.stamp(x-7, y+23, tint(FINGERS, "a3", "BX"))
-    f.stamp(11, y, ".X\n\n...B\n.....X")
     return f
 
 
@@ -181,7 +161,7 @@ def wraith(pose):
 
 
 CREATURES = {
-    "whisperer": strip_poses(whisperer),
+    **creatures(),
     "mourning_shade": strip_poses(shade),
     "wraith": strip_poses(wraith),
 }

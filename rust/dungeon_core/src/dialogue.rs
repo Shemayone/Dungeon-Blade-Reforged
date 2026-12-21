@@ -145,6 +145,7 @@ pub enum Topic {
     Visit(crate::conversations::Speaker, crate::conversations::Subject),
     Crew(usize, String),
     Dealings(crate::burglars::Partner, crate::burglars::Page, String),
+    Ghost(u32, crate::voices::Page),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +178,7 @@ pub enum Portrait {
     Sorceress,
     Trader(Trader),
     Looter(Option<crate::Background>),
+    Ghost(crate::voices::Era, u8),
 }
 
 pub struct Dialogue {
@@ -225,6 +227,7 @@ impl World {
             Topic::Visit(who, subject) => return self.visit(*who, subject),
             Topic::Crew(g, line) => return self.crew_page(*g, line),
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
+            Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -239,7 +242,9 @@ impl World {
             check: None,
         };
         let line = match topic {
-            Topic::Visit(..) | Topic::Crew(..) | Topic::Dealings(..) => unreachable!(),
+            Topic::Visit(..) | Topic::Crew(..) | Topic::Dealings(..) | Topic::Ghost(..) => {
+                unreachable!()
+            }
             Topic::Greeting(greeting) => greeting.clone(),
             Topic::Questions => t.questions.clone(),
             Topic::Identity => if revealed { &t.unveiled } else { &t.veiled }.clone(),

@@ -1565,6 +1565,7 @@ impl World {
                 events,
                 "You throw the salt over your shoulder at the place where the dark is thickest.",
             );
+            self.salt_voice();
             self.whisperer_goes(events);
             self.brew.salted_until = self.turn() + d.salt_turns;
             return cost::STEP;

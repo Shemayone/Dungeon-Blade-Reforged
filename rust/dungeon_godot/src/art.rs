@@ -368,20 +368,34 @@ impl Art {
 
     /// The ghost that follows: its sprite, thin enough to see the stone
     /// through, thinner as `alpha` falls.
-    pub fn ghost(&self, c: &mut Gd<CanvasItem>, frame: u32, at: Vector2, alpha: f32) -> bool {
-        let Some(texture) = self.sheet("creatures/whisperer") else {
-            return false;
-        };
-        let side = texture.get_height() as f32;
-        let count = (texture.get_width() as f32 / side).floor().max(1.0) as u32;
-        let src = Rect2::new(
-            Vector2::new((frame % count.min(2)) as f32 * side, 0.0),
-            Vector2::splat(side),
-        );
-        c.draw_texture_rect_region_ex(&texture, Self::cell_rect(at), src)
-            .modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha))
-            .done();
-        true
+    pub fn ghost(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        ghost: dungeon_core::voices::Apparition,
+        at: Vector2,
+        alpha: f32,
+        mirror: bool,
+    ) -> bool {
+        let tint = Color::from_rgba(1., 1., 1., alpha);
+        if let Some(bg) = ghost.gear.filter(|_| ghost.pose == 0) {
+            let look = background_slug(bg);
+            return self.blit_sheet_tinted(
+                c,
+                &format!("player/{look}_d"),
+                0,
+                at,
+                mirror,
+                Color::from_rgba(0.61, 0.78, 0.76, alpha),
+            );
+        }
+        self.blit_sheet_tinted(
+            c,
+            &format!("creatures/{}", ghost.era.sheet()),
+            ghost.pose,
+            at,
+            mirror,
+            tint,
+        )
     }
 
     /// The bright patch of grave mold over whatever it grows on.

@@ -1,0 +1,9 @@
+// The dead only offer to scout once in this many turns. Ordinary words are free.
+(
+    past_looter_percent: 55,
+    question_interval: 180, scout_interval: 400,
+    familiar: 2, trusted: 4, devoted: 5, bitter: 2,
+    grudge_lie_percent: 75, friend_lie_percent: 10,
+    release_relief: 4, memory_range: 2, watch_radius: 7,
+    startled_turns: 3, gift_relief: 1,
+)
