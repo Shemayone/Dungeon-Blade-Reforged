@@ -63,6 +63,9 @@ func _ready() -> void:
 			scenario = arg.trim_prefix("--scenario=")
 		elif not arg.begins_with("--"):
 			out_dir = arg
+	if scenario == "combat":
+		add_child(preload("res://tests/combat.tscn").instantiate())
+		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	# Every script but "continue" starts from nothing saved.
 	if scenario != "continue":

@@ -1,0 +1,31 @@
+flanks_03_F_input seed 7
+tick 300 stamina 10 wounds [] alive true facing right | 9 BoneWalker at 35,16 hits_taken 2 Hunting | 10 BoneWalker at 37,16 hits_taken 0 Hunting | 11 BoneWalker at 36,15 hits_taken 1 Hunting
+
+Last action
+You strike at the bone-walker: 2d6 (1+3) + Strength 3 + Melee 4 = 11 against Defence 9. A hit.
+Sound { sound: Swing, at: GridPos { level: 0, x: 36, y: 16 } }
+Sound { sound: HitBone, at: GridPos { level: 0, x: 35, y: 16 } }
+Your spear does 3 (halved: edges and points skitter off bone). The bone-walker is hurt.
+Sound { sound: Swing, at: GridPos { level: 0, x: 35, y: 16 } }
+The bone-walker strikes at you: 2d6 (2+1) + Attack 4 = 7 against Defence 11. A miss.
+Sound { sound: Swing, at: GridPos { level: 0, x: 37, y: 16 } }
+The bone-walker strikes at you: 2d6 (6+3) + Attack 4 = 13 against Defence 11. A hit.
+A graze to the body for 3 (4 less 1 armour): you lose 3 stamina.
+Sound { sound: Swing, at: GridPos { level: 0, x: 36, y: 15 } }
+The bone-walker strikes at you: 2d6 (1+1) + Attack 4 = 6 against Defence 11. Double ones: a fumble.
+The bone-walker overreaches, and you are inside its guard.
+You strike at the bone-walker: 2d6 (5+4) + Strength 3 + Melee 4 = 16 against Defence 9. A hit.
+Sound { sound: Swing, at: GridPos { level: 0, x: 36, y: 16 } }
+Sound { sound: HitBone, at: GridPos { level: 0, x: 36, y: 15 } }
+Your spear does 5 (halved: edges and points skitter off bone). The bone-walker is hurt.
+
+Visible log
+You strike at the bone-walker: 2d6 (1+3) + Strength 3 + Melee 4 = 11 against Defence 9. A hit.
+Your spear does 3 (halved: edges and points skitter off bone). The bone-walker is hurt.
+The bone-walker strikes at you: 2d6 (2+1) + Attack 4 = 7 against Defence 11. A miss.
+The bone-walker strikes at you: 2d6 (6+3) + Attack 4 = 13 against Defence 11. A hit.
+A graze to the body for 3 (4 less 1 armour): you lose 3 stamina.
+The bone-walker strikes at you: 2d6 (1+1) + Attack 4 = 6 against Defence 11. Double ones: a fumble.
+The bone-walker overreaches, and you are inside its guard.
+You strike at the bone-walker: 2d6 (5+4) + Strength 3 + Melee 4 = 16 against Defence 9. A hit.
+Your spear does 5 (halved: edges and points skitter off bone). The bone-walker is hurt.

@@ -914,3 +914,9 @@ Built: `provisions.rs`, `data/provisions.ron`, `World.larder`, `Health.hungry`, 
 - A waterskin holds four days' water (`Item.fuel`) and is filled at any standing water or bog. Every looter sets out with a ration and a full skin.
 - Hired hands look after their own food.
 
+### Combat probe, 21 December 2026 (save version 48)
+
+Added [five repeatable practice fights](combat/README.md) for interactive comparison and the `combat` smoke run. Open grass and a fixed seed isolate the attack poses from darkness and generation. The game receives ordinary keys after setup. A separate save folder and in-memory default bindings protect the player's campaign and key file. The probe alone keeps the last action's events, so the record survives the nine-line log limit. The world, rolls, sprites and save format are unchanged.
+
+Still owed are event-driven facing and timing, distinct impact cues, ordered replies and a review of the balance estimator's treatment of grazes. The report records the baseline before any of those changes.
+
