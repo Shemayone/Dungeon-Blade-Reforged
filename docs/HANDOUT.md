@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 107, save version 48, 729 core tests pass (3 ignored), 55 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in; 14d, the options screen and the forgiving mode, is in; 14e, the diggers' boards, first-time hints and a quick start, is in; 14f, a greedy looter playing whole campaigns in a release test and a kept save for every release, is in).
+As of 21 December 2026: `main` is at PR 108, save version 48, 729 core tests pass (3 ignored), 55 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in; 14d, the options screen and the forgiving mode, is in; 14e, the diggers' boards, first-time hints and a quick start, is in; 14f, a greedy looter playing whole campaigns in a release test and a kept save for every release, is in; 14g, export presets and a release workflow for Windows and Linux with version 0.8 on the menu, is in).
 
 ## Contents
 
@@ -449,7 +449,7 @@ A full campaign is 35 to 45 expeditions for a looter who survives. Tune with the
 
 - `godot/export_presets.cfg` with Windows Desktop and Linux presets, and the GDExtension's release library paths (already in `godot/dungeon_blade.gdextension`).
 - A release workflow (`.github/workflows/release.yml`) on a version tag: build the Rust library in release on `windows-latest` and `ubuntu-latest`, download Godot 4.8 and its export templates, run `godot --headless --export-release`, zip each build with the licence and a short player README, run the smoke test on the Linux build under xvfb, and attach both zips to a GitHub release.
-- Version 1.0.0 shown on the menu.
+- Version 1.0.0 shown on the menu. (Petr, 20 December: the first release is called 0.8.)
 
 #### Part 14h: the last sweep for placeholders
 
@@ -529,6 +529,15 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### 14g release builds, 21 December (PR 108, no save change)
+
+- **Built:** `godot/export_presets.cfg` (Windows Desktop and Linux, x86_64, the pack beside the program, no resource editing of the .exe; the chamber sketches and font licence texts are left out of the pack). `.github/workflows/release.yml`: on a `v*` tag, or by hand, it builds `dungeon_godot.dll` on `windows-latest` and the Linux library on `ubuntu-latest`, downloads Godot 4.8 and only the two release templates, exports both builds from Linux, plays the opening scenario on the Linux build under xvfb, zips each build with `LICENSE.txt`, `tools/release/PLAYING.txt` and the fonts' OFL texts, starts the Windows build headless on `windows-latest` to see that its library loads, and only then (on a tag) publishes the release with `tools/release/notes/<tag>.md` as its notes. By hand it keeps the zips as the run's artifacts and publishes nothing. The workspace version is 0.8.0 and the menu shows "Version 0.8" under the title (`dungeon_godot::version()`); `config/version` in `project.godot` is 0.8. An exported build cannot be told which scene to start, so `Game::hands_over_to_the_runner` sends a main-scene game started with `-- --scenario=NAME` to `res://tests/smoke.tscn`: every smoke scenario can be played on a shipped build.
+- **Decisions:**
+  - *Export from Linux only.* Godot exports Windows builds from Linux; only the Rust library needs a Windows machine. One Godot download, one export step.
+  - *Release templates only:* the 1.3 GB template archive is opened for two files.
+  - *To release:* write `tools/release/notes/vX.md`, keep the save (`RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add it to `RELEASES`), push the tag `vX`.
+- **Still owed:** nothing in 14g. Next is 14h (the last sweep for placeholders).
+
 ### 14f a whole campaign, and saves that last, 21 December (PR 107, no save change)
 
 - **Built:** `rust/dungeon_core/src/campaign.rs`, a greedy looter in the core (`campaign::play(seed, background, trips) -> Campaign`, a `Trip` per expedition with field, ring, tier, haul, costs, points, mounds, burials, whether it came home and why it ended). It outfits at camp (heals, rearms, a mace once it has 100 silver, a pickaxe, four torches, rations, bandages, water), walks out by the signpost, opens the nearest mound it can by crow's flight, goes through the burials in reach of the way in, fights what stands beside it, and turns back when hurt, wounded three times, overloaded, unarmed, out of light, in the evening or in sight of a barrow lord it has no bane for. At camp it sells what it found, keeps 100 silver back, drinks half the rest and spends the points. It moves to a new field when its field is bare or the last three hauls are under half the best three (or after 12 expeditions), buying the way from the old diggers. `tests/campaign.rs`: `a_greedy_looter_goes_out_and_comes_back` (debug), `campaigns_hold_to_the_first_row_of_the_table` (release only, in CI: six seeds, a warrior and a knight each, 25 expeditions; about a minute), and the ignored `many_campaigns_told` / `one_campaign_told` for tuning (`SEEDS`, `SEED`, `TRIPS`, `BACKGROUND`, `CAMPAIGN_TRACE=1|2`). `tests/saves.rs` with the kept save `tests/saves/v0.8/world.sav` (version 48): `every_released_save_loads_and_plays_on`, and the ignored `write_the_release_save` that writes a new release's save once and refuses to overwrite.
@@ -542,7 +551,7 @@ Append an entry here for each part if you cannot write to the design document's 
   - *The campaign test holds the first row only*, with deaths under a quarter of expeditions and every campaign leaving its first field. It is a greedy looter that never runs: what it measures is the floor of the economy, not a careful player's.
   - *Barrow lords are left as they are.* A lord is a fourth-tier creature seated in great barrows from the second tier, with a bane written somewhere in its field. Half the greedy looter's deaths are lords, but a looter who reads the field, or leaves the lord be, lives; making them weaker would take away the reason to look for the bane. Recorded here so a later balance pass can revisit it with players' numbers.
   - *Saves that last:* the migration chain in `save.rs` already brought every version forward; from version 48 on, a step may not refuse. A save of each release is kept in the repository and loaded by a test; it is written once, on that release's code.
-- **Still owed:** nothing in 14f. Next is 14g (release builds, version 0.8 on the menu).
+- **Still owed:** nothing in 14f.
 
 ### 14e a first expedition that teaches by doing, 21 December (PR 106, save 48)
 

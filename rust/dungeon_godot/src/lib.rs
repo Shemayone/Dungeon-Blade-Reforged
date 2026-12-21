@@ -26,6 +26,21 @@ mod settings;
 mod settlement;
 mod trade_ui;
 
+/// The version shown on the menu: the workspace's, without a patch
+/// number of nought ("0.8", "0.8.1").
+pub fn version() -> &'static str {
+    let full = env!("CARGO_PKG_VERSION");
+    full.strip_suffix(".0").unwrap_or(full)
+}
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn the_menu_shows_the_release() {
+        assert_eq!(super::version(), "0.8");
+    }
+}
+
 struct DungeonBlade;
 
 #[gdextension]

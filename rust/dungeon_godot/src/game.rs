@@ -260,6 +260,12 @@ impl INode2D for Game {
     }
 
     fn ready(&mut self) {
+        // An exported build cannot be told which scene to start, so a
+        // scripted run (`-- --scenario=NAME`) on one starts here and goes
+        // over to the smoke runner, which then makes a game of its own.
+        if self.hands_over_to_the_runner() {
+            return;
+        }
         let seed = Time::singleton().get_unix_time_from_system().to_bits()
             ^ Time::singleton().get_ticks_usec();
         // `-- --seed=N` after the Godot arguments fixes the world, for
@@ -1256,6 +1262,7 @@ impl INode2D for Game {
 }
 
 #[godot_api]
+
 impl Game {
     /// Whether a new looter's field is still being made: the test
     /// scripts wait on this before they press anything more.
@@ -7413,5 +7420,32 @@ fn unsettled(line: &str, fear: dungeon_core::dread::Fear, age: usize) -> String 
         Fear::Haunted => {
             format!("[shake rate=9.0 level=9][color=#9a8c8c]{line}[/color][/shake]")
         }
+    }
+}
+
+impl Game {
+    /// Whether this game is the main scene of a run that asked for a
+    /// scripted scenario: then it hands over to `res://tests/smoke.tscn`.
+    fn hands_over_to_the_runner(&mut self) -> bool {
+        let scripted = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .any(|a| a.to_string().starts_with("--scenario="));
+        if !scripted || !self.base().is_inside_tree() {
+            return false;
+        }
+        let mut tree = self.base().get_tree();
+        let main = tree
+            .get_current_scene()
+            .is_some_and(|scene| scene.instance_id() == self.base().instance_id());
+        if !main {
+            return false;
+        }
+        tree.call_deferred(
+            "change_scene_to_file",
+            &["res://tests/smoke.tscn".to_variant()],
+        );
+        true
     }
 }
