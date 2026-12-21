@@ -40,6 +40,10 @@ Other burglars walk the lanes as you take turns. Right-click one to see their tr
 
 ![The two buyers and passing burglars outside the alehouse](docs/play/market.png)
 
+In the red tent, walk up to the veiled buyer and speak to her. Press a reply's number, click it, or use **Up**, **Down** and **Enter**. **Esc** leaves. Stand firm with Willpower and Guts, read or flatter her with Empathy, or negotiate with Bargain. The percentage is your chance of success. Each checked reply gets one try and goes into the journal (**U**). You can always ask about work or choose **Let's do business**.
+
+![The veiled buyer and the looter discussing a burial mask](docs/play/dialogue.png)
+
 On the field, mounds stand sealed, half-dug or already robbed. A sealed one wants a pickaxe or a shovel and time; a robbed one has a way in and less inside. Days are long and nights are worse, and food and water run down with each dawn.
 
 ![A plundered barrow on the field, its way in dug open](docs/play/field.webp)

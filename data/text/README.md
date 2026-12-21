@@ -5,6 +5,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | File | What it holds |
 | --- | --- |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
+| `story.ron` | Story beats, journal and errands. Under `patron.dialogue`, each checked exchange has a reply, success and failure entries, a follow-up question and a further answer. Keep entry IDs stable across saves. The handover uses `{offer}` and `{price}`. |
 | `hints.ron` | `tips` holds the boards and `firsts` holds one-time messages. The `pack` section holds persistent controls, drop guidance and feedback for an already tightly packed bag. |
 | `lore.ron` | 28 lore fragments across the three acts, tomb inscriptions, clues for the "name of the dead" puzzle, sealed testament results by band, and the four endings |
 | `rumours.ron` | Fact rumours by fact kind (filled with true or false values from the field), idle talk, and story rumours by act |

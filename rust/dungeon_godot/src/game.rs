@@ -18,6 +18,7 @@ use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
 use crate::codex_ui::CodexUi;
 use crate::creation_ui::CreationUi;
+use crate::dialogue_ui::DialogueUi;
 use crate::feedback::Feedback;
 use crate::hud_ui::HudUi;
 use crate::inventory_ui::{self, InventoryUi};
@@ -68,6 +69,7 @@ pub struct Game {
     /// The list of the camp trader the looter is dealing with.
     pub(crate) camp: Option<Gd<CampUi>>,
     pub(crate) trade: Option<Gd<crate::trade_ui::TradeUi>>,
+    dialogue: Option<Gd<DialogueUi>>,
     /// The map of the level, over everything while it is open.
     map: Option<Gd<MapUi>>,
     /// The map of the barrow country at the camp's signpost.
@@ -176,7 +178,7 @@ THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
 O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
-U: the journal.   C: character sheet.
+U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
 THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
@@ -219,6 +221,7 @@ impl INode2D for Game {
             theme: None,
             camp: None,
             trade: None,
+            dialogue: None,
             field_start: false,
             practice: false,
             lone: false,
@@ -503,6 +506,13 @@ impl INode2D for Game {
             &Callable::from_object_method(&self.to_gd(), "fit_front"),
         );
         self.fit_front();
+
+        let mut dialogue = DialogueUi::new_alloc();
+        dialogue.bind_mut().game = Some(self.to_gd());
+        dialogue.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        dialogue.set_visible(false);
+        front.add_child(&dialogue);
+        self.dialogue = Some(dialogue);
 
         let mut creation = CreationUi::new_alloc();
         creation.bind_mut().game = Some(self.to_gd());
@@ -1218,6 +1228,14 @@ impl INode2D for Game {
                     && matches!(key.get_keycode(), Key::ENTER | Key::KP_ENTER | Key::ESCAPE)
                 {
                     self.close_ending();
+                }
+            }
+            return;
+        }
+        if self.dialogue_open() {
+            if let Ok(key) = event.try_cast::<InputEventKey>() {
+                if key.is_pressed() {
+                    self.dialogue_key(key.get_keycode(), key.is_echo());
                 }
             }
             return;
@@ -3696,7 +3714,9 @@ impl Game {
         let shown = |p: &Option<Gd<godot::classes::PanelContainer>>| {
             p.as_ref().is_some_and(|p| p.is_visible())
         };
-        let name = if shown(&self.sheet_panel) {
+        let name = if self.dialogue_open() {
+            "dialogue"
+        } else if shown(&self.sheet_panel) {
             "sheet"
         } else if self.inventory_visible() {
             "pack"
@@ -3888,6 +3908,44 @@ impl Game {
             self.set_inventory_visible(false);
         } else {
             self.pack_key(key, false);
+        }
+    }
+
+    /// Scripted visits still enter through the normal Talk interaction.
+    #[func]
+    fn stand_by_trader(&mut self, who: GString) -> bool {
+        qa_trader(&who.to_string()).is_some_and(|t| self.stand_by(t))
+    }
+
+    #[func]
+    fn dialogue_line(&self) -> GString {
+        let Some(ui) = self.dialogue.as_ref().filter(|d| d.is_visible()) else {
+            return GString::new();
+        };
+        GString::from(ui.bind().summary().as_str())
+    }
+
+    #[func]
+    fn choose_reply(&mut self, index: i32) {
+        use dungeon_core::dialogue::Next;
+        let Some(ui) = self.dialogue.as_ref().filter(|d| d.is_visible()) else {
+            return;
+        };
+        let Some(next) = ui.bind().choice(index) else {
+            return;
+        };
+        match next {
+            Next::Page(topic) => self.open_dialogue(topic, None),
+            Next::Act(action) => self.act(action),
+            Next::Business(trader) => {
+                self.close_dialogue();
+                if self.world.trades_goods(trader) {
+                    self.open_trade(trader);
+                } else {
+                    self.open_camp(trader);
+                }
+            }
+            Next::Leave => self.close_dialogue(),
         }
     }
 
@@ -5637,8 +5695,13 @@ impl Game {
             }
             _ => 0.0,
         };
+        // Frame both sides of the conversation above the reply panel.
+        let offset = if self.dialogue_open() {
+            crate::dialogue_ui::CAMERA_OFFSET / self.zoom
+        } else {
+            Vector2::new(-shift / self.zoom, 0.0)
+        };
         if let Some(camera) = &mut self.camera {
-            let offset = Vector2::new(-shift / self.zoom, 0.0);
             if camera.get_offset() != offset {
                 camera.set_offset(offset);
             }
@@ -5660,6 +5723,7 @@ impl Game {
             || shown(&self.death_panel)
             || shown(&self.ending_panel)
             || self.inventory_visible()
+            || self.dialogue_open()
             || self.camp.as_ref().is_some_and(|c| c.is_visible())
             || self.trade.as_ref().is_some_and(|c| c.is_visible())
             || self.map.as_ref().is_some_and(|m| m.is_visible())
@@ -6156,6 +6220,7 @@ impl Game {
         let mut save_due =
             self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
+        let mut dialogue_roll = None;
         for event in events {
             match event {
                 Event::Message(text) => self.log(&text),
@@ -6235,6 +6300,7 @@ impl Game {
                     "way_down" => self.audio.sting(crate::midi::Cue::ActThree),
                     _ => {}
                 },
+                Event::Dialogue(topic) => self.open_dialogue(topic, dialogue_roll.take()),
                 Event::Trade(trader) => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");
@@ -6266,6 +6332,9 @@ impl Game {
                             (false, ..) => "check_fail",
                         });
                     self.log(&roll.describe());
+                    if matches!(action, Action::Reply(_)) {
+                        dialogue_roll = Some(roll);
+                    }
                 }
                 Event::Attack(roll) => {
                     self.audio.play("dice_roll");
@@ -6379,6 +6448,68 @@ impl Game {
             self.set_inventory_visible(false);
         }
         self.refresh_ui();
+    }
+
+    fn dialogue_open(&self) -> bool {
+        self.dialogue.as_ref().is_some_and(|d| d.is_visible())
+    }
+
+    fn open_dialogue(
+        &mut self,
+        topic: dungeon_core::dialogue::Topic,
+        roll: Option<dungeon_core::CheckResult>,
+    ) {
+        let Some(page) = self.world.dialogue(&topic) else {
+            self.close_dialogue();
+            return;
+        };
+        if !self.dialogue_open() {
+            self.set_inventory_visible(false);
+            self.close_camp();
+            self.close_trade();
+            if let Some(sheet) = &mut self.sheet_panel {
+                sheet.set_visible(false);
+            }
+            self.audio.play("ui_open");
+        }
+        if let Some(log) = &mut self.log_label {
+            log.set_visible(false);
+        }
+        if let Some(ui) = &mut self.dialogue {
+            ui.bind_mut().show(page, roll);
+            ui.set_visible(true);
+        }
+    }
+
+    fn close_dialogue(&mut self) {
+        if let Some(ui) = &mut self.dialogue {
+            ui.set_visible(false);
+        }
+        if let Some(log) = &mut self.log_label {
+            log.set_visible(true);
+        }
+        self.audio.play("ui_close");
+    }
+
+    fn dialogue_key(&mut self, key: Key, echo: bool) {
+        use godot::obj::EngineEnum;
+        let Some(ui) = &mut self.dialogue else { return };
+        match key {
+            Key::UP => ui.bind_mut().cycle(-1),
+            Key::DOWN => ui.bind_mut().cycle(1),
+            _ if echo => (),
+            Key::ESCAPE => self.close_dialogue(),
+            Key::ENTER | Key::KP_ENTER | Key::SPACE => self.choose_reply(-1),
+            _ => {
+                for one in [Key::KEY_1, Key::KP_1] {
+                    let index = key.ord() - one.ord();
+                    if (0..9).contains(&index) {
+                        self.choose_reply(index);
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /// The trader whose list is open.

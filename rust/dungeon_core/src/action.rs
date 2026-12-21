@@ -108,6 +108,8 @@ pub enum Action {
     Mend(ItemId),
     /// Gather the contents of the equipped bag to one side.
     TidyBag,
+    /// Commit to a checked reply. Browsing the conversation costs nothing.
+    Reply(crate::dialogue::Challenge),
 }
 
 /// Costs in hundredths of a turn.
@@ -336,6 +338,7 @@ impl World {
             Action::Split(item) => self.split_stack(item, events),
             Action::TidyBag => self.tidy_bag(events),
             Action::Deal(deal) => self.deal(deal, events),
+            Action::Reply(challenge) => self.reply(challenge, events),
         }
     }
 

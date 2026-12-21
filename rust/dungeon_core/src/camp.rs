@@ -1414,7 +1414,12 @@ impl World {
         } else {
             lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
         };
-        events.push(Event::Message(format!("{}: \"{line}\"", person.name)));
+        let name = if trader == Trader::Patron {
+            self.patron_name()
+        } else {
+            person.name.clone()
+        };
+        events.push(Event::Message(format!("{name}: \"{line}\"")));
         let standing = self.esteem(trader);
         if standing >= 2 {
             events.push(Event::Message(format!(
@@ -1499,7 +1504,11 @@ impl World {
                 "You get nowhere. The prices stay where they are.".to_string()
             }));
         }
-        events.push(Event::Trade(trader));
+        if trader == Trader::Patron {
+            events.push(Event::Dialogue(crate::dialogue::Topic::Greeting(line)));
+        } else {
+            events.push(Event::Trade(trader));
+        }
         0
     }
 

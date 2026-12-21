@@ -133,6 +133,7 @@ pub fn errand_wanting(want: Want) -> Option<u8> {
 #[serde(deny_unknown_fields)]
 pub struct StoryRules {
     pub beats: Vec<Beat>,
+    pub dialogue_checks: std::collections::BTreeMap<crate::dialogue::Challenge, crate::Difficulty>,
     pub errands: Vec<ErrandRow>,
     pub blood_rite_after: u8,
     pub walk_after: u8,
@@ -170,6 +171,7 @@ pub struct ErrandText {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PatronText {
+    pub dialogue: crate::dialogue::DialogueText,
     pub stranger: Vec<String>,
     pub asking: Vec<String>,
     pub waiting: Vec<String>,
@@ -233,6 +235,7 @@ impl StoryText {
             fix(&mut e.text);
         }
         let p = &mut self.patron;
+        p.dialogue.fill();
         for list in [
             &mut p.stranger,
             &mut p.asking,
@@ -271,6 +274,7 @@ fn located(file: &str, e: ron::error::SpannedError) -> String {
 pub fn parse(rules: &str, words: &str) -> Result<(StoryRules, StoryText), String> {
     let r: StoryRules = ron::from_str(rules).map_err(|e| located("data/story.ron", e))?;
     let t: StoryText = ron::from_str(words).map_err(|e| located("data/text/story.ron", e))?;
+    t.patron.dialogue.validate(&r, &t.entries)?;
     let bad = |why: String| Err(format!("data/story.ron: {why}"));
     let mut seen: Vec<&str> = Vec::new();
     for b in &r.beats {
@@ -703,7 +707,7 @@ impl World {
         line
     }
 
-    fn errand_words(&self, n: u8) -> String {
+    pub(crate) fn errand_words(&self, n: u8) -> String {
         let p = &words().patron;
         let offer = &p.errands[n as usize - 1].offer;
         match self.door_place() {
@@ -959,6 +963,7 @@ impl World {
         self.story.strength = (self.story.strength + 1).min(6);
         self.story.open = None;
         self.letter_from_errand(events);
+        events.push(Event::Dialogue(crate::dialogue::Topic::Delivered(n)));
         true
     }
 
@@ -1196,6 +1201,7 @@ impl World {
         words()
             .entries
             .iter()
+            .chain(words().patron.dialogue.entries())
             .find(|e| e.id == id)
             .map(|e| (e.title.clone(), e.text.clone()))
     }

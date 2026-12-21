@@ -126,6 +126,8 @@ pub struct MagicText {
 
 #[derive(Debug, Deserialize)]
 pub struct HintText {
+    pub dialogue_controls: String,
+    pub dialogue_recorded: String,
     pub magic: MagicText,
     pub combat: CombatText,
     pub pack: PackText,

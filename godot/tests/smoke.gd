@@ -92,6 +92,9 @@ func _ready() -> void:
 		await _run_opening()
 		return
 	game.skip_intro()
+	if scenario == "dialogue":
+		await _run_dialogue()
+		return
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
@@ -3812,6 +3815,77 @@ func _run_threads() -> void:
 	await _shot("395_the_name_said_to_its_face")
 
 
+func _run_dialogue() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	game.story_line("fence")
+	await _key(KEY_KP_5)
+	if not game.stand_by_trader("patron") or not game.do_in_reach("Talk to"):
+		return _fail("cannot speak to the buyer")
+	var start: String = game.state_line()
+	var line: String = game.dialogue_line()
+	if game.screen_line() != "dialogue" or not line.begins_with("the veiled buyer") or not line.contains("burial mask"):
+		return _fail("wrong greeting in the red tent " + line)
+	for approach in ["StandFirm", "ReadHer", "Flatter", "Negotiate"]:
+		if not line.contains(approach):
+			return _fail("a checked reply is missing " + line)
+	var hover := InputEventMouseMotion.new()
+	hover.position = _viewport_point(Vector2(540, 522))
+	Input.parse_input_event(hover)
+	await _shot("dialogue_bottom")
+	if get_viewport().get_camera_2d().offset.y <= 0:
+		return _fail("both speakers should be above the choices")
+	await _key(KEY_4)
+	line = game.dialogue_line()
+	if not line.contains("Empathy: 2d6") or line.contains("Reply(ReadHer)") or game.state_line() != start:
+		return _fail("the selected answer must roll once at no cost " + line)
+	await _shot("dialogue_answer")
+	if line.contains("Further"):
+		await _key(KEY_1)
+		if game.dialogue_line().contains("2d6"):
+			return _fail("a follow-up rolled again")
+	await _key(KEY_1)
+	if game.dialogue_line().contains("ReadHer") or not game.dialogue_line().contains("StandFirm"):
+		return _fail("the question was forgotten")
+	await _key(KEY_3)
+	if not game.dialogue_line().contains("Guts: 2d6"):
+		return _fail("standing firm needs Willpower and Guts")
+	await _key(KEY_ESCAPE)
+	if game.screen_line() != "none" or get_viewport().get_camera_2d().offset != Vector2.ZERO or not game.do_in_reach("Talk to"):
+		return _fail("could not leave and return")
+	await _key(KEY_4)
+	if not game.dialogue_line().contains("Bargain: 2d6"):
+		return _fail("negotiating must roll Bargain " + game.dialogue_line())
+	await _key(KEY_ESCAPE)
+	game.hand_item("burial mask", 1)
+	game.do_in_reach("Talk to")
+	await _click(506, 437)
+	if not game.dialogue_line().contains("Errand(1)"):
+		return _fail("clicking the question should show the handover " + game.dialogue_line())
+	await _key(KEY_1)
+	if not game.story_line("").contains("errands 1 open 2") or not game.dialogue_line().contains("face down"):
+		return _fail("the mask was not handed over")
+	await _key(KEY_2)
+	if game.screen_line() == "dialogue" or not game.silver_line().contains("dealing true"):
+		return _fail("business must lead to the buyer's list")
+	await _key(KEY_ESCAPE)
+	game.options_line("open")
+	game.options_line("select 0")
+	game.options_line("key Right")
+	game.options_line("close")
+	game.do_in_reach("Talk to")
+	await _shot("dialogue_large")
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	if game.screen_line() != "none" or game.silver_line().contains("dealing true"):
+		return _fail("the farewell should leave the tent")
+	game.options_line("reset")
+	await _finish()
+
+
 func _run_story() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
@@ -3925,6 +3999,13 @@ func _run_story() -> void:
 	if game.portrait_line() != "portraits/ysveth":
 		return _fail("the buyer has lifted her veil")
 	await _shot("378a_without_the_veil")
+	if not game.do_in_reach("Talk to") or game.screen_line() != "dialogue":
+		return _fail("she still speaks after the reveal")
+	await _key(KEY_2)
+	if game.dialogue_line().begins_with("the veiled buyer") or not game.dialogue_line().contains("could whistle"):
+		return _fail("the sisters' names should be known " + game.dialogue_line())
+	await _shot("378b_the_sisters")
+	await _key(KEY_ESCAPE)
 	line = game.story_line("")
 	print("four errands: ", line)
 	if not line.contains("errands 4 open 5 strength 4"):

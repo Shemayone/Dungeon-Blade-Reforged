@@ -52,6 +52,14 @@
         (id: "last_tomb", act: 3, when: Deep, journal: Some("the_deep")),
     ],
 
+    // Each question at the red tent gets one roll. Both answers are kept.
+    dialogue_checks: {
+        StandFirm: Standard,
+        ReadHer: Standard,
+        Flatter: Hard,
+        Negotiate: Hard,
+    },
+
     // The buyer's six errands, in order: three as the veiled buyer, three
     // once she has shown her face. `wants` is what she takes:
     //   Kind(item)  `count` of that kind of thing, carried
