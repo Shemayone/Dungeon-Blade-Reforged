@@ -87,6 +87,7 @@ pub struct Game {
     chunks: std::collections::HashMap<(usize, i32, i32), (Gd<Chunk>, u64)>,
     /// Something may have changed the look of the ground.
     ground_stale: bool,
+    lighting: Option<crate::lighting::Lighting>,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
     field_start: bool,
@@ -234,6 +235,7 @@ impl INode2D for Game {
             crafting: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
+            lighting: None,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
             saved_turn: 0,
@@ -626,6 +628,7 @@ impl INode2D for Game {
         let weather = self.world.weather_here().filter(|_| !camp);
         let here = self.world.player().pos;
         let fog_reach = self.world.sight_reach(here.level).max(1) as f32;
+        let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
         for y in y0..y1 {
             for x in x0..x1 {
@@ -795,16 +798,19 @@ impl INode2D for Game {
                         paint::item(&mut canvas, item.kind, at, Vector2::splat(TILE));
                     }
                 }
-                // Darkness: remembered cells are a dim blue-grey, cells in
-                // view fade with the light that reaches them.
-                let shade = if visible {
-                    let mut b = self.world.sight().brightness(pos).min(6) as f32;
+                // Keep the memory veil and unlit cells independent of the
+                // shader. Lit sprites already carry their own falloff.
+                let brightness = self.world.sight().brightness(pos);
+                let shade = if !visible {
+                    Color::from_rgba(0.03, 0.03, 0.07, 0.7)
+                } else if self.lighting.is_some() && brightness > sky {
+                    Color::TRANSPARENT_BLACK
+                } else {
+                    let mut b = brightness.min(6) as f32;
                     if camp && self.world.camp_plot(pos).is_some() {
                         b = b.max(4.)
                     }
                     Color::from_rgba(0.02, 0.01, 0.0, (6.0 - b) * 0.09)
-                } else {
-                    Color::from_rgba(0.03, 0.03, 0.07, 0.7)
                 };
                 if shade.a > 0.0 {
                     canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
@@ -4305,6 +4311,18 @@ impl Game {
             (y1 - 1).max(y0).div_euclid(chunk::SIDE),
         );
         let stale = std::mem::take(&mut self.ground_stale);
+        if stale {
+            let active = self.lighting.is_some();
+            self.lighting = crate::lighting::Lighting::update(self.lighting.take(), &self.world);
+            if active != self.lighting.is_some() {
+                if let Some(lights) = &self.lighting {
+                    let material = lights.material.clone();
+                    self.base_mut().set_material(&material);
+                } else {
+                    self.base_mut().set_material(Gd::null_arg());
+                }
+            }
+        }
         for cy in r0..=r1 {
             for cx in c0..=c1 {
                 let key = (level, cx, cy);
@@ -4329,6 +4347,7 @@ impl Game {
                         }
                         // Under what the game draws itself.
                         node.set_draw_behind_parent(true);
+                        node.set_use_parent_material(true);
                         self.base_mut().add_child(&node);
                         self.chunks.insert(key, (node, hash));
                     }

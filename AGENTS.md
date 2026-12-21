@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 736 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 18 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 19 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -169,7 +169,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `fov.rs` | Shadowcasting |
-| `light.rs` | What burns, how far it shines, day and night, what is seen |
+| `light.rs` | What burns, how far it shines, day and night, what is seen. `World::cast_lights` shares shadowcasting with the renderer. A test covers a dropped torch and magical darkness. |
 | `noise.rs` | `Sound`, loudness, how far noise carries, `cue` |
 | `path.rs` | A* and lines of sight |
 | `ai.rs` (1,650) | What creatures know (`Mind`, `State`) and do; steps and calls by kind |
@@ -272,6 +272,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
 | `settlement.rs` | Drawing the tent town |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
+| `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
 | `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. Four tests cover movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |

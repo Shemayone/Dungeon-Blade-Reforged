@@ -17,6 +17,7 @@ mod front;
 mod game;
 mod hud_ui;
 mod inventory_ui;
+mod lighting;
 mod magic;
 mod map_ui;
 mod menu_ui;
