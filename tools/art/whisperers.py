@@ -1,23 +1,143 @@
 """The king's witness, a river dweller and the last member of a lost party.
 
 Drawn directly on the two native pixel grids. Index 0 is transparent.
-The first two memories have a cold, limited ramp. The third brings back
-the warmth in the face. Nothing on these sheets emits light.
+The face clears as the looter earns trust. The three spectral palettes
+stay cold even in the final portrait. Nothing here emits light.
 """
 from PIL import Image, ImageDraw
 from bestiary import Creature, tint
+from players import NAMES as BACKGROUNDS, frame
+from pixel import Sprite, strip
 from players import CLOAK, COAT, FAR, FIST, HOOD, JERKIN, KILT, MANE, NEAR, ROBE
 from creatures_folk import BAG, BOOTS, BRAID, GIRDLE, PACK, SLEEVE
 
 NAMES = ("whisperer", "whisperer_bronze", "whisperer_lost")
-NIGHT = "0b1019 151d28 202e38 34474f 4d6468 718884 99aba0 c2c8af efe2c5"
-SKIN = ("211923 362332 533136 77443a 9f6147 ce8960 eeb77e f2d395 ffe5aa",
-        "211822 391f28 5d3030 743735 984a37 ba653e dd8651 f3ad6b f8ce8a",
-        "201727 392530 63323b 834341 ab5c46 d8885d f2a775 fbc78a ffe6b2")
-METAL = "281c23 402732 55373b 795043 a96f41 d59642 e7b553 ffe392 fff2bb"
-CLOTH = ("0b1222 161932 232546 323b59 445776 627595 8598a9 b4b9b1 e2dabe",
-         "150f20 291726 422232 603141 8f4740 ad5a3f c17b51 e5a966 f0ce91",
-         "10101c 161e25 202e32 30443f 496450 728265 959879 c4bf92 ddd699")
+
+# Thin illuminated edges, a dark hollow under the brow and tattered
+# ribbons in place of weight-bearing feet. Colour belongs to the dead.
+
+GLOW = ("0b1224 122337 1f3a5b 375e82 508aab 74b9d1 9bddeb c9f7ff f5ffff",
+        "08181f 0f2a32 17404b 256069 438c8a 64bdaf 8de4c8 c4ffe7 f4fffb",
+        "101225 1a223b 2d3a5c 465780 677fae 919ed9 bcbff4 dddfff fbfbff")
+
+
+def spectral(s, era, pose, veil=False):
+    col = ramp(GLOW[era])
+    pixels = s.image.load()
+    dark = Image.new("RGBA", (64, 64))
+    out = dark.load()
+    bend = pose == 2
+    hx, hy = (3 if bend else 0), (12 if bend else int(pose == 1))
+
+    # Begin the winding sheet in the folds of the waist. Each edge curls
+    # back on itself before the thin end breaks up in the draught.
+    def wisp(points, bright, width):
+        for (x0,y0),(x1,y1) in zip(points,points[1:]):
+            n=max(abs(x1-x0),abs(y1-y0))
+            for i in range(n):
+                x=x0+round(i*(x1-x0)/n)
+                y=y0+round(i*(y1-y0)/n)
+                a=max(0,218-6*(y-34)-max(0,12-x)*10)
+                for j in range(width):
+                    if 0<x+j<63 and 1<y<63:
+                        v=bright if j==0 else max(1,bright-2-j)
+                        out[x+j,y]=(*col[v],a if j==0 else a//2)
+    if not bend:
+        wisp([(22,33),(24,38),(22,43),(16,47),(8,48),(3,45)],4,7)
+        wisp([(30,36),(29,43),(23,48),(17,49),(13,48)],5,6)
+        wisp([(33,37),(34,42),(31,48),(23,53),(14,54),(10,52)],5,4)
+        wisp([(17,35),(16,40),(10,44),(6,44),(3,42)],6,1)
+        wisp([(27,35),(28,40),(24,45),(17,48),(12,48),(10,47)],7,2)
+        if era == 0:
+            wisp([(37,35),(38,42),(36,47),(29,54),(21,57),(13,56),(9,52),(11,50)],6,2)
+            wisp([(41,40),(40,47),(36,51),(32,56),(30,60)],5,1)
+        elif era == 1:
+            wisp([(37,37),(37,44),(32,50),(22,55),(15,55),(7,51),(5,47),(7,43)],6,2)
+            wisp([(28,38),(25,46),(16,49),(9,47),(8,45)],6,1)
+        else:
+            wisp([(35,36),(37,44),(34,49),(25,54),(15,56),(8,55),(5,53)],6,2)
+            wisp([(37,43),(37,48),(32,53),(24,57),(22,60)],5,1)
+    else:
+        wisp([(34,46),(26,51),(19,54),(10,54),(5,51)],7,3)
+        wisp([(33,50),(27,55),(22,57),(12,57),(7,54)],6,1)
+        wisp([(45,45),(45,51),(39,56),(35,57)],6,2)
+    for y in range(1,62):
+        for x in range(1,63):
+            r,g,b,a = pixels[x,y]
+            if not a:
+                continue
+            noise = (x*147+y*137+x*y*17)%97
+            fade = max(0,y-(44 if bend else 34))
+            if fade and (fade>16 or noise < max(0,fade-5)*4):
+                continue
+            edge = any(not pixels[x+dx,y+dy][3] for dx,dy in ((-1,0),(1,0),(0,1),(0,-1)))
+            val = min(8,(2*r+3*g+b)//174)
+            alpha = 200
+            if edge:
+                val = 7 if x>31 or y<15 else 5
+                if (y+x*3)%23<4:
+                    val -= 2
+            elif val < 2:
+                val = 0
+                alpha = 170
+            elif val >= 5:
+                val = min(8,val+1)
+            else:
+                val += 1
+            if veil and not edge and val < 7:
+                alpha = 70 if val<4 else 104
+                val = max(1,val-1)
+            if edge or val>=7:
+                alpha=246
+            if 30<=x-hx<=37 and 11<=y-hy<=15:
+                val,alpha=0,235
+            if 31<=x-hx<=36 and 15<=y-hy<=17 and abs(x-hx-34)<3:
+                val,alpha=0,225
+            if fade:
+                alpha=max(0,alpha-fade*13)
+                if alpha < out[x,y][3]:
+                    continue
+            if alpha:
+                out[x,y] = (*col[val],alpha)
+    if pose != 3:
+        for x in ((31,36) if pose==1 else (36,)):
+            out[x+hx,12+hy]=(*col[8],255)
+            out[x+hx,13+hy]=(*col[5],215)
+    for x,y in [(11,11),(8,15),(50,52),(45,50),(49,47),(9,39),(8,54),(5,34),(25,59)]:
+        out[x+pose%2,y+pose%3]=(*col[6],135)
+    return Sprite(dark)
+
+def spectral_face(art, era, stage):
+    ink = ramp(GLOW[era])
+    face = Image.new("RGBA", art.size)
+    out = face.load()
+    for y in range(96):
+        for x in range(96):
+            spot = art.getpixel((x,y))
+            group, tone = divmod(spot,10)
+            # Old clothes and crests are just visible at first. The face
+            # gradually fills in, keeping a fleck of light in the sockets.
+            level = tone-1
+            if group==0 and tone<4:
+                level = max(0,tone-2)
+            if stage==0:
+                level = level//2 if x<54 else level-2
+                if x<56 and 28<=y<59 and group==1:
+                    level=0 if tone<6 else 1
+            elif stage==1:
+                level -= 1
+                if group==1 and x<42:
+                    level -= 1
+            if y>62 and (x*147+y*137+x*y*17)%97<(y-62)*(3-stage):
+                level -= 2
+            out[x,y]=(*ink[max(0,level)],255)
+    pen=ImageDraw.Draw(face)
+    for x,y,w in [(48,42,5),(65,41,3)]:
+        pen.polygon([(x-w,y-1),(x-2,y-2),(x+w,y-2),(x+w,y+1),(x,y+2),(x-3,y+1)],fill=ink[0])
+        if stage>0 or x==65:
+            pen.line((x,y-1,x,y),fill=ink[8])
+            pen.point((x+1,y),fill=ink[6])
+    return face
 
 
 def ramp(hexes):
@@ -37,37 +157,6 @@ class Canvas:
 
     def dot(self, col, x, y, r=0):
         self.d.ellipse((x-r, y-r, x+r, y+r), col) if r else self.d.point((x, y), col)
-
-    def paint(self, era, stage):
-        night = ramp(NIGHT)
-        face = ramp(SKIN[era])
-        fabric = ramp(CLOTH[era])
-        bronze = ramp(METAL)
-        out = Image.new("RGBA", self.im.size)
-        for y in range(self.im.height):
-            for x in range(self.im.width):
-                ix = self.im.getpixel((x, y))
-                if not ix:
-                    continue
-                group, tone = divmod(ix, 10)
-                noise = (x*147 + y*137 + x*y*17) % 97
-                if stage == 2:
-                    rgb = (fabric, face, bronze)[group][tone-1]
-                else:
-                    # Leave one lit plane on a face still half in stone.
-                    rim = x > 53+(y%7)//4 or x < 20
-                    value = tone-1
-                    if stage == 0:
-                        value = value-1 if rim else value//2
-                        if x < 56 and 29 <= y < 54 and group==1:
-                            value = 0 if tone < 6 else 2
-                    if stage == 1 and group == 1 and x < 42:
-                        value -= 1
-                    rgb = night[max(0, value)]
-                    if y > 67 and noise < (y-67)*(2-stage):
-                        rgb = night[max(0, value-2)]
-                out.putpixel((x,y), (*rgb,255))
-        return out
 
 
 def portrait(era):
@@ -430,12 +519,20 @@ def figure(era, pose):
         put(28+x, 15+y, "1A222kkk1\n112111121\n.1212111\n..11111")
     if watching:
         put(30+x, 12+y, "kkkkkkkkk\n.kkk2kkk\n..12k12\n...kkk\n...kkk\n....k")
-    return f.sprite()
+    return spectral(f.sprite(), era, pose, veil=not speaking)
+
 
 def creatures():
     frames = ("idle", "idle2", "attack", "dead")
     return {name: dict(size=64, **{key: figure(i, n) for n, key in enumerate(frames)})
             for i, name in enumerate(NAMES)}
+
+
+def fallen():
+    # Keep Background::ALL order. A blank character uses the lost
+    # adventurer. The renderer adds the weapon that was actually held.
+    return strip([spectral(frame(name, 0, bare=True).sprite(), 2, 0, True)
+                  for name in BACKGROUNDS if name != "wanderer"])
 
 
 def build():
@@ -444,15 +541,15 @@ def build():
         sheet = Image.new("RGBA", (288,96))
         face = portrait(i)
         for j in range(3):
-            sheet.paste(face.paint(i,j), (96*j,0))
+            sheet.paste(spectral_face(face.im, i, j), (96*j,0))
         sheets[f"portraits/{name}.png"] = sheet
+    sheets["player/whisperer_fallen.png"] = fallen()
     return sheets
 
 
 if __name__ == "__main__":
     # A proof at integer zoom, plus the same files the regular build writes.
     from build import ART
-    from pixel import strip
     from creatures import frames_for
     proof = Image.new("RGB",(576,600),"#101619")
     for n,(name,entry) in enumerate(creatures().items()):
@@ -461,5 +558,6 @@ if __name__ == "__main__":
         proof.paste(row,(8,332+86*n),row)
     for n,(path,sheet) in enumerate(build().items()):
         sheet.save(ART / path)
-        proof.paste(sheet,(0,n*99))
+        if path.startswith("portraits/"):
+            proof.paste(sheet,(0,n*99))
     proof.crop((0,0,288,581)).resize((576,1162),Image.Resampling.NEAREST).save("build/proof.png")

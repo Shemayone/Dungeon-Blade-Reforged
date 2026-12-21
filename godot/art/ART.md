@@ -158,12 +158,13 @@ mold and three whisperers. The game draws the mold's first frame.
 `tools/art/whisperers.py` draws the Hesk witness (`whisperer`), first dead
 (`whisperer_bronze`) and adventurer (`whisperer_lost`). Each 64-pixel
 creature strip holds a still figure, a turned head, a kneeling figure and
-a watchful face. The three figures share the looters' stance, cuffs and
-one-pixel borders. The witness carries a tablet and staff, the first dead
+a watchful face. The three figures share the looters' proportions, cuffs and
+one-pixel borders, with tapering wisps below the waist. The witness carries a tablet and staff, the first dead
 a bronze bird, and the adventurer a broken sword and pack. The renderer
-sets the transparency. [Compare the portraits and poses](../../docs/play/whisperer-faces.png).
+sets the transparency. `player/whisperer_fallen.png` carries the eight
+spectral looter silhouettes in `Background::ALL` order. [Compare the portraits and poses](../../docs/play/whisperer-faces.png).
 Each matching strip in `portraits/` has three 96-pixel
-faces, in shadow, in cold light and in living colour. Run the creature
+faces that emerge from shadow in the same blue, green or violet as the apparition. Run the creature
 build and `ONLY=whisperers python3 tools/art/build.py --extra` to redraw.
 
 Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing

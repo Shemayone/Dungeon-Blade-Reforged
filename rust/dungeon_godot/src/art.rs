@@ -376,19 +376,14 @@ impl Art {
         alpha: f32,
         mirror: bool,
     ) -> bool {
-        let tint = Color::from_rgba(1., 1., 1., alpha);
+        // A cool tint keeps the apparition out of the torch's warm
+        // lighting pass, even when it crosses a bright tile.
+        let tint = Color::from_rgba(0.96, 1., 1., alpha);
         if let Some(bg) = ghost.background.filter(|_| ghost.pose == 0) {
-            let look = background_slug(bg);
-            let shade = Color::from_rgba(0.61, 0.78, 0.76, alpha);
+            let shade = Color::from_rgba(0.47, 0.59, 1., alpha * 0.76);
             let side = if mirror { "a" } else { "d" };
-            let bare = self.blit_sheet_tinted(
-                c,
-                &format!("player/{look}_bare_{side}"),
-                0,
-                at,
-                false,
-                shade,
-            );
+            let bare =
+                self.blit_sheet_tinted(c, "player/whisperer_fallen", bg as u32, at, mirror, tint);
             if let Some(layer) = ghost.weapon.and_then(|k| crate::game::held_sheet(k, false)) {
                 self.blit_sheet_tinted(
                     c,

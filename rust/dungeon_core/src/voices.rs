@@ -1074,6 +1074,10 @@ pub struct Apparition {
     pub weapon: Option<crate::ItemKind>,
 }
 
+impl Apparition {
+    pub const SPEAKING: f32 = 0.46;
+}
+
 impl World {
     pub fn apparition(&self) -> Option<Apparition> {
         let v = self.ghost_voice()?;
@@ -1093,13 +1097,13 @@ impl World {
             0
         };
         let opacity = if speaking {
-            0.56
+            Apparition::SPEAKING
         } else if close {
-            0.43
+            0.28
         } else if v.friend() {
-            0.31
+            0.25
         } else {
-            0.23
+            0.20
         };
         Some(Apparition {
             era: v.era,

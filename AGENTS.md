@@ -360,7 +360,7 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks the three imported strip sizes and the stage order and saves 61 frame and trace pairs.
 
-The `voices` run calls `whisperer_line` with each era, clicks its tile, reopens with D and asks a name, hears a memory and makes a promise. It completes the Bronze request, answers a question and releases the ghost. `tools/art/whisperers.py` draws four poses and three portrait stages per era. Run it from the root with a `build/` directory for a proof sheet. `test_bestiary.py` checks both sets against the files.
+The `voices` run calls `whisperer_line` with each era, clicks its tile, reopens with D and asks a name, hears a memory and makes a promise. It completes the Bronze request, answers a question and releases the ghost. `tools/art/whisperers.py` draws four spectral poses and three portrait stages per era, plus one spectral silhouette per looter background in `player/whisperer_fallen.png`. Run it from the root with a `build/` directory for a proof sheet. `test_bestiary.py` checks the generated sheets against the files.
 
 The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits the ranger. The `gang` run also checks a crew's trade and recruitment pages after a truce.
 

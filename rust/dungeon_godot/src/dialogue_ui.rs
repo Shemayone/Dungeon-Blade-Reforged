@@ -287,6 +287,12 @@ impl DialogueUi {
         self.page.as_ref()?.replies.get(i).map(|r| r.next.clone())
     }
 
+    pub fn speaking_to_ghost(&self) -> bool {
+        self.page
+            .as_ref()
+            .is_some_and(|p| matches!(p.portrait, Portrait::Ghost(..)))
+    }
+
     pub fn summary(&self) -> String {
         let Some(d) = &self.page else {
             return String::new();

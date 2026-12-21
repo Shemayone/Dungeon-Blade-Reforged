@@ -1064,7 +1064,15 @@ impl INode2D for Game {
 
         // What follows: a pale shape at the edge of the light that is
         // never quite still and never quite there.
-        if let Some(ghost) = self.world.apparition() {
+        if let Some(mut ghost) = self.world.apparition() {
+            if self
+                .dialogue
+                .as_ref()
+                .is_some_and(|d| d.is_visible() && d.bind().speaking_to_ghost())
+            {
+                ghost.pose = 1;
+                ghost.opacity = dungeon_core::voices::Apparition::SPEAKING;
+            }
             let pos = ghost.pos;
             if pos.x >= x0 && pos.x < x1 && pos.y >= y0 && pos.y < y1 {
                 let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE;
@@ -1072,7 +1080,7 @@ impl INode2D for Game {
                     + if self.settings.contrast {
                         0.24
                     } else {
-                        0.025 * (self.anim_time * 0.87).sin() as f32
+                        0.015 * (self.anim_time * 0.87).sin() as f32
                     };
                 if !self.art.ghost(
                     &mut canvas,
