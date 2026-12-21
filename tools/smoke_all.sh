@@ -84,6 +84,7 @@ SECOND=(
   "hints hints hints 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"
+  "speakers speakers speakers 7"
   "depths depths depths 7"
   "ways ways ways 7"
   "steal steal steal 7"

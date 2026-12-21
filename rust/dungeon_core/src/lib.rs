@@ -24,6 +24,7 @@ pub mod check;
 pub mod codex;
 pub mod combat;
 pub mod container;
+pub mod conversations;
 pub mod data;
 pub mod deep;
 pub mod depths;

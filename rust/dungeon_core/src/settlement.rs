@@ -362,7 +362,10 @@ impl World {
         } else {
             lines[2].clone()
         };
-        events.push(Event::Message(msg));
+        events.push(Event::Message(msg.clone()));
+        if self.camp_tile(pos) == Some('%') || self.seated_rival().is_some() {
+            self.welcome(crate::conversations::Speaker::Bench(pos), msg, events);
+        }
         0
     }
 

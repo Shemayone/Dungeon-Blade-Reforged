@@ -36,7 +36,9 @@ The camp is a tent town on the road: the smith, the outfitter, the fence, the bo
 
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.
 
-Other burglars walk the lanes as you take turns. Right-click one to see their trade. They step aside to let you through.
+Walk up to a trader to talk. The first reply at a stall opens the counter or the list of services. A personal question is free. A reply marked **Willpower**, **Empathy** or **Bargain** shows your odds before you commit. The answer stays in your journal even if you fail.
+
+Passing burglars sometimes call out to you. You can also click one nearby or use **X** and choose **Talk to**. Friendly travellers will share a tip. Press **Esc** to carry on walking. In the barrows, a crew may hail you first. Walk up to a peaceful crew or click a nearby member to speak. You can ask for news or ask them to let you pass. Attacks remain available on the right-click menu.
 
 ![The two buyers and passing burglars outside the alehouse](docs/play/market.png)
 

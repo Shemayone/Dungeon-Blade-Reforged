@@ -110,6 +110,8 @@ pub enum Action {
     TidyBag,
     /// Commit to a checked reply. Browsing the conversation costs nothing.
     Reply(crate::dialogue::Challenge),
+    /// Ask a camp speaker their one checked question.
+    Confide(crate::Trader),
 }
 
 /// Costs in hundredths of a turn.
@@ -158,6 +160,7 @@ impl World {
             return events;
         }
         let before_day = self.day();
+        let before_turn = self.turn();
         let before_pos = self.player().pos;
         self.loudest = 0;
         self.resting = false;
@@ -267,6 +270,13 @@ impl World {
         self.depths_settle(&mut events);
         self.ending_settle(&mut events);
         self.hints_settle(&mut events);
+        if self.at_camp()
+            && self.turn() > before_turn
+            && before_pos.level == self.player().pos.level
+            && (before_pos != self.player().pos || action == Action::Wait)
+        {
+            self.street_hail(&mut events);
+        }
         events
     }
 
@@ -339,6 +349,7 @@ impl World {
             Action::TidyBag => self.tidy_bag(events),
             Action::Deal(deal) => self.deal(deal, events),
             Action::Reply(challenge) => self.reply(challenge, events),
+            Action::Confide(t) => self.confide(t, events),
         }
     }
 
@@ -672,6 +683,15 @@ impl World {
             }
         }
         match (target, interaction) {
+            (InteractionTarget::Walker(pos), Interaction::Talk) => self.speak_on_road(pos, events),
+            (InteractionTarget::Actor(id), Interaction::Talk) => {
+                if self.can_hail(id) {
+                    self.hail(id, events);
+                } else {
+                    events.push(Event::Blocked);
+                }
+                cost::FREE
+            }
             (InteractionTarget::Structure(s), Interaction::Talk) => {
                 let st = self.structure(s);
                 match st.kind {

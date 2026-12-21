@@ -142,6 +142,8 @@ pub enum Topic {
     Answer(Challenge),
     Further(Challenge),
     Delivered(u8),
+    Visit(crate::conversations::Speaker, crate::conversations::Subject),
+    Crew(usize, String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,6 +151,7 @@ pub enum Next {
     Page(Topic),
     Act(Action),
     Business(Trader),
+    Parley(crate::ParleyOffer),
     Leave,
 }
 
@@ -170,6 +173,8 @@ pub struct Reply {
 pub enum Portrait {
     VeiledBuyer,
     Sorceress,
+    Trader(Trader),
+    Looter(Option<crate::Background>),
 }
 
 pub struct Dialogue {
@@ -178,6 +183,7 @@ pub struct Dialogue {
     pub portrait: Portrait,
     pub line: String,
     pub replies: Vec<Reply>,
+    pub detail: String,
 }
 
 fn buyer() -> &'static DialogueText {
@@ -194,7 +200,7 @@ impl World {
             .find(|e| self.lore.journal.contains(&e.id))
     }
 
-    fn dialogue_modifiers(&self) -> Vec<Modifier> {
+    pub(crate) fn dialogue_modifiers(&self) -> Vec<Modifier> {
         let health = &self.player().health;
         let hurt = health.penalty();
         if hurt > 0 {
@@ -208,10 +214,17 @@ impl World {
         self.answer(c).is_none() && self.mark_bar(Trader::Patron, Deal::Speak(0)).is_none()
     }
 
-    /// Only the buyer's pages require a trader in reach. A new speaker
-    /// can supply a different set of topics and omit the business reply.
+    /// Validate the speaker on each page, including after a timed action.
     pub fn dialogue(&self, topic: &Topic) -> Option<Dialogue> {
-        if self.death().is_some() || !self.at_camp() || !self.person_in_reach(Trader::Patron) {
+        if self.death().is_some() {
+            return None;
+        }
+        match topic {
+            Topic::Visit(who, subject) => return self.visit(*who, subject),
+            Topic::Crew(g, line) => return self.crew_page(*g, line),
+            _ => {}
+        }
+        if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
             return None;
         }
         let t = buyer();
@@ -223,6 +236,7 @@ impl World {
             check: None,
         };
         let line = match topic {
+            Topic::Visit(..) | Topic::Crew(..) => unreachable!(),
             Topic::Greeting(greeting) => greeting.clone(),
             Topic::Questions => t.questions.clone(),
             Topic::Identity => if revealed { &t.unveiled } else { &t.veiled }.clone(),
@@ -312,6 +326,7 @@ impl World {
         replies.push(plain(&t.leave, Next::Leave));
         Some(Dialogue {
             name: self.patron_name(),
+            detail: String::new(),
             place: Trader::Patron.person().place.clone(),
             portrait: if revealed {
                 Portrait::Sorceress

@@ -41,6 +41,8 @@ pub enum InteractionTarget {
     ItemsAt(GridPos),
     /// A trap the looter has found, by its number.
     Trap(u32),
+    /// A passing burglar, checked against the road again on interaction.
+    Walker(GridPos),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -1351,6 +1353,10 @@ impl World {
         }
         let near = self.player().pos.is_adjacent(pos);
 
+        if near && self.walker_at(pos).is_some() {
+            out.push((InteractionTarget::Walker(pos), Interaction::Talk));
+        }
+
         if near && cell.items.len() > 1 {
             out.push((InteractionTarget::ItemsAt(pos), Interaction::TakeAll));
         }
@@ -1511,6 +1517,9 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
+            if near && self.can_hail(a) {
+                out.push((target, Interaction::Talk));
+            }
             if self.can_speak_name(a) || self.can_speak_wyrm_name(a) {
                 out.push((target, Interaction::SpeakName));
             }
@@ -1567,13 +1576,17 @@ impl World {
     /// What a plain left click does: open/close the structure if it is in
     /// reach, otherwise look at it.
     pub fn default_interaction(&self, pos: GridPos) -> Option<(InteractionTarget, Interaction)> {
+        let available = self.interactions_at(pos);
+        if let Some(&talk) = available.iter().find(|(_, a)| *a == Interaction::Talk) {
+            return Some(talk);
+        }
         let cell = self.levels.get(pos.level)?.cell(pos.x, pos.y)?;
         let top = *cell
             .structures
             .iter()
             .rev()
             .find(|s| !self.structure(**s).hidden)?;
-        self.interactions_at(pos)
+        available
             .into_iter()
             .find(|(t, _)| *t == InteractionTarget::Structure(top))
     }

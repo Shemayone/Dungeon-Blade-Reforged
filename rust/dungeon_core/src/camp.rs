@@ -462,6 +462,8 @@ pub struct CampData {
     pub(crate) plot_index: Vec<Option<usize>>,
     pub trail_turns: u64,
     pub deal_turns: u64,
+    pub hail_interval: u64,
+    pub confidence: crate::Difficulty,
     pub stages: Vec<(Stage, u32)>,
     pub traders: Vec<TraderRow>,
     pub buying: Buying,
@@ -588,6 +590,9 @@ impl CampData {
                 return bad(format!("the map needs exactly one '{ch}'"));
             }
         }
+        if self.hail_interval < 2 {
+            return bad("hail_interval needs at least two turns".into());
+        }
         if self.traders.len() != Trader::ALL.len()
             || self
                 .traders
@@ -604,6 +609,9 @@ impl CampData {
                     row.id, row.person
                 ));
             };
+            if row.id != Trader::Patron && !crate::conversations::has_visit(&person.id) {
+                return bad(format!("{} has no conversation", person.id));
+            }
             if row.id.specialist() {
                 if row.buys.is_empty()
                     || row.avoids.is_empty()
@@ -1508,6 +1516,7 @@ impl World {
             events.push(Event::Dialogue(crate::dialogue::Topic::Greeting(line)));
         } else {
             events.push(Event::Trade(trader));
+            self.welcome(crate::conversations::Speaker::Trader(trader), line, events);
         }
         0
     }

@@ -89,6 +89,22 @@ impl Page {
             .done();
     }
 
+    /// Keep a full generated name or a long title inside its frame.
+    pub fn fit_center(&self, area: Rect2, s: &str, mut size: i32, color: Color) {
+        while size > 8 {
+            let (font, px) = if size >= 20 {
+                (&self.title, size + 8)
+            } else {
+                (&self.body, size + 5)
+            };
+            if font.get_string_size_ex(s).font_size(px).done().x <= area.size.x {
+                break;
+            }
+            size -= 1;
+        }
+        self.center(area, s, size, color);
+    }
+
     pub fn center(&self, area: Rect2, s: &str, size: i32, color: Color) {
         let (font, size) = if size >= 20 {
             (&self.title, size + 8)

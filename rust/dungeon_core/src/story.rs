@@ -1202,6 +1202,7 @@ impl World {
             .entries
             .iter()
             .chain(words().patron.dialogue.entries())
+            .chain(crate::conversations::entries())
             .find(|e| e.id == id)
             .map(|e| (e.title.clone(), e.text.clone()))
     }
