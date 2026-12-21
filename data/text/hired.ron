@@ -125,4 +125,18 @@
     scavenger_gone: [
         "{name} is gone, and so is everything you gave them to carry.",
     ],
+    trapped: [
+        "{name} is caught by it and goes down with a cry.",
+        "{name} was standing too close. You hear it go in.",
+    ],
+    ducks: [
+        "{name} throws themselves flat, and it misses.",
+    ],
+    chokes: [
+        "{name} is doubled over in the gas, coughing blood.",
+        "{name} cannot get a breath in the cloud.",
+    ],
+    sleeps: [
+        "{name} sits down in the cloud as if to rest, and is asleep.",
+    ],
 )

@@ -50,6 +50,70 @@ impl Wandering {
     }
 }
 
+/// Which of the living a Looters result brings, by a d10: a gang of
+/// looters on 1-5, a cell of the cult on 6-8 where the place is of the
+/// third tier or deeper (a gang otherwise), a lone scavenger on 9-10.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Living {
+    Gang,
+    Cult,
+    Scavenger,
+}
+
+impl Living {
+    pub fn from_d10(roll: i32, tier: u8) -> Self {
+        match roll {
+            6..=8 if tier >= CULT_TIER => Self::Cult,
+            9.. => Self::Scavenger,
+            _ => Self::Gang,
+        }
+    }
+}
+
+/// The least tier of place a cult cell walks in.
+pub const CULT_TIER: u8 = 3;
+
+/// Kinds that walk about. The rest keep a place of their own: lurkers,
+/// guardians, lords and the hands, and the living come in bands.
+pub fn wanders(kind: ActorKind) -> bool {
+    matches!(
+        kind,
+        ActorKind::RatPack
+            | ActorKind::GraveBeetle
+            | ActorKind::BoneWalker
+            | ActorKind::Shambler
+            | ActorKind::Ghoul
+            | ActorKind::MourningShade
+            | ActorKind::Wraith
+    )
+}
+
+/// What walks in a place of a tier with no theme of its own, by weight.
+fn wanderers_of_tier(tier: u8) -> Vec<(ActorKind, u32)> {
+    match tier {
+        0 | 1 => vec![
+            (ActorKind::RatPack, 30),
+            (ActorKind::GraveBeetle, 20),
+            (ActorKind::BoneWalker, 50),
+        ],
+        2 => vec![
+            (ActorKind::BoneWalker, 40),
+            (ActorKind::Shambler, 35),
+            (ActorKind::Ghoul, 25),
+        ],
+        3 => vec![
+            (ActorKind::Shambler, 30),
+            (ActorKind::Ghoul, 50),
+            (ActorKind::MourningShade, 20),
+        ],
+        _ => vec![
+            (ActorKind::Ghoul, 40),
+            (ActorKind::MourningShade, 30),
+            (ActorKind::Wraith, 30),
+        ],
+    }
+}
+
 /// A sign: a line of text, and whether it tries the nerve.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sign {
@@ -164,9 +228,17 @@ impl World {
         let what = Wandering::from_roll(self.play_rng.range(1, 100) as u32);
         let count = match what {
             Wandering::Creature => 1,
-            Wandering::Stronger => 2,
+            Wandering::Stronger => 1,
             Wandering::Sign => 0,
             Wandering::Looters => {
+                let tier = self.tier_here();
+                match Living::from_d10(self.play_rng.range(1, 10), tier) {
+                    Living::Gang => {}
+                    living => {
+                        self.living_band(living, events);
+                        return;
+                    }
+                }
                 // One gang at a time on a level: more is the sign of one.
                 let busy =
                     self.gangs.iter().enumerate().any(|(g, gang)| {
@@ -206,14 +278,19 @@ impl World {
         };
         let mut came = 0;
         if count > 0 {
-            let kind = match self.play_rng.range(1, 6) {
+            let up = u8::from(what == Wandering::Stronger);
+            let table = self.wanderers(up);
+            let kind = if what == Wandering::Creature
+                && self.her_thralls_walk()
+                && self.play_rng.range(1, 6) == 6
+            {
                 // One of her thralls, on her business, once she is
                 // strong enough to send them.
-                6 if count == 1 && self.her_thralls_walk() => ActorKind::BloodBound,
-                1 | 2 => ActorKind::RatPack,
-                6 => ActorKind::Shambler,
-                _ => ActorKind::BoneWalker,
+                ActorKind::BloodBound
+            } else {
+                crate::data::pick(&mut self.play_rng, &table)
             };
+
             let mut first = None;
             for _ in 0..count {
                 if let Some(id) = self.arrive(kind) {
@@ -231,6 +308,70 @@ impl World {
         }
         // Nowhere for it to come from: the looter gets the sign of it.
         if came == 0 {
+            self.sign(events);
+        }
+    }
+
+    /// What answers a wandering check where the looter stands, by
+    /// weight: the district's own walkers in the maze, else those of the
+    /// place's tier. `up` tiers deeper for the stronger result.
+    pub(crate) fn wanderers(&self, up: u8) -> Vec<(ActorKind, u32)> {
+        let here = self.player().pos;
+        let tier = (self.tier_here() + up).min(5);
+        let mut table: Vec<(ActorKind, u32)> = Vec::new();
+        if let Some(d) = self.district_at(here) {
+            for entry in &d.theme().creatures {
+                if entry.from_tier > tier || tier > entry.to_tier {
+                    continue;
+                }
+                let Some(kind) = crate::maze::kind_of(&entry.id).filter(|k| wanders(*k)) else {
+                    continue;
+                };
+                match table.iter_mut().find(|(k, _)| *k == kind) {
+                    Some(row) => row.1 += entry.weight,
+                    None => table.push((kind, entry.weight)),
+                }
+            }
+        }
+        if table.is_empty() {
+            table = wanderers_of_tier(tier);
+        }
+        table
+    }
+
+    /// A band of the living walks in: a cell of the cult, or a lone
+    /// scavenger. One band at a time on a level; more is the sign of one.
+    fn living_band(&mut self, living: Living, events: &mut Vec<Event>) {
+        let level = self.player().pos.level;
+        let busy = self
+            .gangs
+            .iter()
+            .enumerate()
+            .any(|(g, gang)| gang.home.level == level && !self.gang_alive(g).is_empty());
+        let kind = match living {
+            Living::Cult => ActorKind::TombCultist,
+            _ => ActorKind::Scavenger,
+        };
+        let first = if busy { None } else { self.arrive(kind) };
+        let Some(first) = first else {
+            self.sign(events);
+            return;
+        };
+        let at = self.actor(first).pos;
+        let made = match living {
+            Living::Cult => {
+                self.actors[first.0 as usize].alive = false;
+                let (few, many) = kind.stats().map_or((3, 6), |s| s.group);
+                let size = self.play_rng.range(few as i32, many as i32) as u32;
+                self.spawn_cult(at, size).is_some()
+            }
+            _ => self
+                .form_band(&[first], crate::faction::Band::Scavenger)
+                .is_some(),
+        };
+        if made {
+            self.forewarned(at, events);
+        } else {
             self.sign(events);
         }
     }
@@ -397,6 +538,97 @@ mod tests {
         assert_eq!(count(Wandering::Sign), 30);
         assert_eq!(count(Wandering::Looters), 10);
         assert_eq!(count(Wandering::Whisperer), 10);
+    }
+
+    #[test]
+    fn the_living_on_the_table_are_gangs_cults_deep_and_scavengers() {
+        for roll in 1..=10 {
+            let shallow = Living::from_d10(roll, 1);
+            let deep = Living::from_d10(roll, CULT_TIER);
+            match roll {
+                1..=5 => assert!(shallow == Living::Gang && deep == Living::Gang),
+                6..=8 => assert!(shallow == Living::Gang && deep == Living::Cult),
+                _ => assert!(shallow == Living::Scavenger && deep == Living::Scavenger),
+            }
+        }
+    }
+
+    #[test]
+    fn what_walks_is_of_the_place_and_never_deeper_than_its_tier() {
+        for tier in 1..=5 {
+            let table = wanderers_of_tier(tier);
+            assert!(!table.is_empty());
+            for (kind, weight) in table {
+                assert!(wanders(kind) && weight > 0, "{kind:?}");
+                let own = kind.stats().expect("stats").tier;
+                assert!(
+                    own <= tier as u32,
+                    "{kind:?} is tier {own} in a tier {tier} place"
+                );
+            }
+        }
+        // In the maze a district sends its own walkers, of its tier.
+        let thief = Background::Thief;
+        let mut w = World::new_game(5, "Ansa", thief.character(), Some(thief));
+        let mut seen = 0;
+        for n in 0..w.districts().len() {
+            let level = &w.levels[crate::maze::MAZE];
+            let Some(at) = (0..level.height)
+                .flat_map(|y| (0..level.width).map(move |x| (x, y)))
+                .map(|(x, y)| GridPos::new(crate::maze::MAZE, x, y))
+                .find(|p| level.zone(p.x, p.y) as usize == n + 1 && w.creature_can_enter(*p))
+            else {
+                continue;
+            };
+            w.player_mut().pos = at;
+            let tier = w.tier_here();
+            let theme = w.districts()[n].theme();
+            let table = w.wanderers(0);
+            assert!(!table.is_empty());
+            let own = table.iter().all(|(k, _)| {
+                theme.creatures.iter().any(|e| {
+                    crate::maze::kind_of(&e.id) == Some(*k)
+                        && (e.from_tier..=e.to_tier).contains(&tier)
+                })
+            });
+            if own {
+                seen += 1;
+            } else {
+                assert_eq!(table, wanderers_of_tier(tier), "district {n}");
+            }
+            assert!(table.iter().all(|(k, _)| wanders(*k)));
+            // Something stronger comes from a tier deeper.
+            let deeper = w.wanderers(1);
+            assert!(deeper.iter().all(|(k, _)| wanders(*k)));
+        }
+        assert!(seen > 0, "no district sent its own walkers");
+    }
+
+    #[test]
+    fn a_cult_cell_or_a_scavenger_walks_in_as_a_band() {
+        let mut w = World::from_rows(HALL, Background::Thief, 3);
+        let before = w.gangs.len();
+        w.living_band(Living::Scavenger, &mut Vec::new());
+        assert_eq!(w.gangs.len(), before + 1);
+        let members = w.gang_alive(before);
+        assert!(!members.is_empty());
+        assert!(members
+            .iter()
+            .all(|m| w.actor(*m).kind == ActorKind::Scavenger));
+        // One band on a level at a time: the next is only a sign.
+        let mut events = Vec::new();
+        w.living_band(Living::Cult, &mut events);
+        assert_eq!(w.gangs.len(), before + 1);
+        assert!(events.iter().any(|e| matches!(e, Event::Message(_))));
+
+        let mut w = World::from_rows(HALL, Background::Thief, 4);
+        w.living_band(Living::Cult, &mut Vec::new());
+        let cultists = w
+            .actors()
+            .filter(|(_, a)| a.alive && a.kind == ActorKind::TombCultist)
+            .count();
+        let (few, _) = ActorKind::TombCultist.stats().unwrap().group;
+        assert!(cultists as u32 >= few.max(1) as u32, "{cultists} cultists");
     }
 
     #[test]

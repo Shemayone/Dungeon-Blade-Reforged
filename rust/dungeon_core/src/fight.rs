@@ -74,6 +74,9 @@ pub const SAVE_TURNS: u32 = 5;
 /// rest of the time is not spent bleeding over it.
 pub const FAILED_DRESSING: u32 = 3;
 
+/// The looter's Defence when caught unawares, as a creature's is.
+pub const AMBUSH_DEFENCE: i32 = 6;
+
 /// The most a creature gains for lying deeper than its tier.
 pub const OUT_OF_TIER_MOST: i32 = 2;
 
@@ -970,6 +973,39 @@ impl World {
 
     // ---- creatures act -------------------------------------------------
 
+    /// Something unseen comes at the looter with no fight going on:
+    /// Detection at Standard to know it an instant before. True when
+    /// the looter is caught unawares. Sixth sense is never caught so.
+    fn ambushed(&mut self, events: &mut Vec<Event>) -> bool {
+        if self.perk(crate::perk::Perk::SixthSense) {
+            return false;
+        }
+        let character = self.player().character.clone();
+        let mut modifiers = Vec::new();
+        let hurt = self.player().health.penalty();
+        if hurt > 0 {
+            modifiers.push(Modifier::new("wounds", -hurt));
+        }
+        let result = crate::check::check(
+            &mut self.play_rng,
+            &character,
+            Skill::Detection,
+            crate::check::Difficulty::Standard,
+            modifiers,
+        );
+        let caught = !result.success;
+        events.push(Event::Check(result));
+        events.push(Event::Message(
+            if caught {
+                "It is on you before you know it is there."
+            } else {
+                "A scrape in the dark, an instant early: you turn to meet it."
+            }
+            .into(),
+        ));
+        caught
+    }
+
     /// The out-of-tier bonus: a creature whose home is in a maze
     /// district deeper than its own tier gains 1 Attack, Defence and Hit
     /// for each tier of the difference, at most 2.
@@ -1036,6 +1072,10 @@ impl World {
             "Something in the dark".to_string()
         };
         self.last_harm = format!("a {name}");
+        // A fight begun from the dark, by something no light falls on,
+        // may begin with the looter caught unawares.
+        let dark = self.sight().brightness(self.actor(id).pos) == 0;
+        let ambush = !free && !self.fight_on && dark && self.ambushed(events);
         self.fight_on = true;
         let at = self.actor(id).pos;
         self.make_noise(at, loud::FIGHT, Sound::Swing, id, false, events);
@@ -1050,8 +1090,15 @@ impl World {
             return;
         }
         let (defence, _) = self.defence(stats.swarm);
+        let defence = if ambush {
+            defence.min(AMBUSH_DEFENCE)
+        } else {
+            defence
+        };
         let label = if free {
             format!("{who} strikes as you turn away")
+        } else if ambush {
+            format!("{who} falls on you unawares")
         } else {
             format!("{who} strikes at you")
         };
@@ -1584,6 +1631,67 @@ mod tests {
                 fight(&mut w)
             })
             .count() as u32
+    }
+
+    #[test]
+    fn a_strike_from_the_dark_may_catch_the_looter_unawares() {
+        let rows: &[&str] = &[
+            "############",
+            "#@.........#",
+            "#..........#",
+            "############",
+        ];
+        let (mut caught, mut ready) = (0, 0);
+        for seed in 0..60 {
+            let mut w = World::from_rows(rows, Background::Thief, seed);
+            let id = w
+                .spawn_actor(ActorKind::BoneWalker, GridPos::new(1, 2, 1))
+                .unwrap();
+            hunt(&mut w, id);
+            w.refresh_sight();
+            assert_eq!(
+                w.sight().brightness(w.actor(id).pos),
+                0,
+                "the crypt is dark"
+            );
+            let mut events = Vec::new();
+            w.creature_attack(id, false, &mut events);
+            let check = events.iter().find_map(|e| match e {
+                Event::Check(c) if c.skill == Skill::Detection => Some(c.clone()),
+                _ => None,
+            });
+            let check = check.expect("the first strike from the dark rolls Detection");
+            if check.success {
+                ready += 1;
+            } else {
+                caught += 1;
+                assert!(events
+                    .iter()
+                    .any(|e| matches!(e, Event::Message(m) if m.contains("before you know it"))));
+            }
+            // Once the fight is on, no more.
+            let mut events = Vec::new();
+            w.creature_attack(id, false, &mut events);
+            assert!(!events
+                .iter()
+                .any(|e| matches!(e, Event::Check(c) if c.skill == Skill::Detection)));
+        }
+        assert!(caught > 0 && ready > 0, "{caught} caught, {ready} ready");
+        // Sixth sense is never caught.
+        let mut w = World::from_rows(rows, Background::Thief, 1);
+        while !w.perk(crate::perk::Perk::SixthSense) {
+            w.player_mut().character.raise_skill(Skill::Detection);
+        }
+        let id = w
+            .spawn_actor(ActorKind::BoneWalker, GridPos::new(1, 2, 1))
+            .unwrap();
+        hunt(&mut w, id);
+        w.refresh_sight();
+        let mut events = Vec::new();
+        w.creature_attack(id, false, &mut events);
+        assert!(!events
+            .iter()
+            .any(|e| matches!(e, Event::Check(c) if c.skill == Skill::Detection)));
     }
 
     #[test]
