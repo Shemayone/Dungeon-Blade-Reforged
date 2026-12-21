@@ -66,6 +66,9 @@ func _ready() -> void:
 	if scenario == "combat":
 		add_child(preload("res://tests/combat.tscn").instantiate())
 		return
+	if scenario == "magic":
+		add_child(preload("res://tests/magic.tscn").instantiate())
+		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	# Every script but "continue" starts from nothing saved.
 	if scenario != "continue":

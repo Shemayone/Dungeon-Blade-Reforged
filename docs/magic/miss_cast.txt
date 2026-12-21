@@ -1,0 +1,23 @@
+miss_cast seed 21
+tick 100 stamina 12 wounds [Wound { location: Body, severity: Light, treated: false }] alive true facing right | 9 Wight at 39,16 hits_taken 0 Hunting
+marks 0 rites black_fire light 0 dark false wards 0 bound false years 0 dread 0 scrolls 2
+grave false strength 0 weak false shroud false called false lesson false known 1 seen 1597 awake 1 shroud_left 0 bones_left 0
+
+Last action
+You begin Black fire.
+Sound { sound: RiteCast, at: GridPos { level: 0, x: 36, y: 16 } }
+Check(CheckResult { skill: Witchcraft, attribute: Wisdom, attribute_rating: 4, skill_rating: 4, dice: (2, 1), modifiers: [], total: 11, difficulty: None, target: 13, success: false, critical: false, fumble: false, degrees: 0 })
+You open the back of your arm for it. The blood does not fall: it goes somewhere.
+Sound { sound: BloodPrice, at: GridPos { level: 0, x: 36, y: 16 } }
+The rite rings out through the stone, in no sound the living can hear.
+Sound { sound: RiteFail, at: GridPos { level: 0, x: 36, y: 16 } }
+The price is taken and nothing answers. The rite has failed.
+ActorMoved { actor: ActorId(9), from: GridPos { level: 0, x: 40, y: 16 }, to: GridPos { level: 0, x: 39, y: 16 } }
+Sound { sound: BoneRattle, at: GridPos { level: 0, x: 39, y: 16 } }
+
+Visible log
+You begin Black fire.
+Witchcraft: 2d6 (2+1) + Wisdom 4 + Witchcraft 4 = 11 against 13. Failure.
+You open the back of your arm for it. The blood does not fall: it goes somewhere.
+The rite rings out through the stone, in no sound the living can hear.
+The price is taken and nothing answers. The rite has failed.

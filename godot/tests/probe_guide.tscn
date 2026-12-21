@@ -1,0 +1,30 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Theme" path="res://front/retro.tres" id="2"]
+
+[node name="Guide" type="CanvasLayer"]
+layer = 10
+
+[node name="Panel" type="PanelContainer" parent="."]
+offset_left = 6.0
+offset_top = 110.0
+mouse_filter = 2
+theme = ExtResource("2")
+
+[node name="Rows" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.79, 0.44, 1)
+theme_override_font_sizes/font_size = 22
+
+[node name="Notes" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+
+[node name="Controls" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.77, 0.68, 1)
+text = "F4  Back     F5  Restart     F6  Next
+F7  Hide guide     F9  Capture     Esc  Quit"

@@ -77,7 +77,7 @@ From the repository root on Windows, run `build.bat --combat`. With a built, imp
 | Warrior | G, F, F, F | Guard, graze, riposte and target removal |
 | Mage | Period | Wound and body diagram |
 
-**F5** restarts the same seed. **F6** cycles fights. **F7** hides or restores the guide. **F9** saves a PNG and a matching text file. **Esc** quits. The probe uses default combat bindings in memory and its own save folder under `user://combat-probe`.
+**F5** restarts the same seed. **F4 / F6** step back or forward through fights. **F7** hides or restores the guide. **F9** saves a PNG and a matching text file. **Esc** quits. The probe uses default combat bindings in memory and its own save folder under `user://combat-probe`.
 
 For comparison captures, run this twice with different output directories, once before and once after a change. Use an absolute output path and a display. The default seed is 7.
 

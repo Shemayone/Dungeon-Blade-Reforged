@@ -935,3 +935,9 @@ Godot animates the last action on its own clock. Each new action replaces any un
 
 The snapshots belong to the event stream and never enter a save. The estimator's treatment of creature grazes remains a separate balance task. The speed and legibility of long exchanges still need player feedback.
 
+### Magic probe, 21 December 2026 (save version 48)
+
+The [magic probe](magic/README.md) compares ten cases, from studying a scroll to a rite that reverses in a lit crypt. A mage uses the actual rites screen in each prepared scene. Fixed seed offsets produce failures, a critical and a reversal without forcing rolls. Shared controls and capture code let both probes record the same stages again after a rendering change. Magic gets its own save folder and a readout of the check in the guide. Comparison captures hide the guide to show exactly what the player sees.
+
+The core, prices, timing and animation code are unchanged. The main gaps for a future pass are showing the price apart from the effect, the path to the original target and the duration or allegiance of lasting effects.
+

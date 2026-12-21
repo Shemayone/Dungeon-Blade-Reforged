@@ -38,8 +38,8 @@ pub struct Game {
     pub(crate) art: Art,
     pub(crate) anim_time: f64,
     feedback: Feedback,
-    /// Full playback of the last action, only for tests/combat.tscn.
-    combat_trace: Option<Vec<Event>>,
+    /// Full playback of the last action, only for the practice probes.
+    probe_trace: Option<Vec<Event>>,
     /// The worn thing the looter has been asked once about selling.
     sale_asked: Option<dungeon_core::ItemId>,
     /// Storage (a chest) currently shown next to the inventory, and where
@@ -196,7 +196,7 @@ impl INode2D for Game {
             art: Art::default(),
             anim_time: 0.0,
             feedback: Feedback::default(),
-            combat_trace: None,
+            probe_trace: None,
             sale_asked: None,
             open_storage: None,
             pack_for_storage: false,
@@ -1299,20 +1299,56 @@ impl Game {
         let Some(world) = crate::qa::combat_arena(&case.to_string(), seed as u64) else {
             return false;
         };
+        self.start_probe(world, "user://combat-probe/save");
+        true
+    }
+
+    #[func]
+    fn qa_magic_start(&mut self, case: GString, seed: i64) -> bool {
+        let Some(world) = crate::qa::magic_arena(&case.to_string(), seed as u64) else {
+            return false;
+        };
+        self.start_probe(world, "user://magic-probe/save");
+        true
+    }
+
+    fn start_probe(&mut self, world: World, save_dir: &str) {
         self.save_dir = godot::classes::ProjectSettings::singleton()
-            .globalize_path("user://combat-probe/save")
+            .globalize_path(save_dir)
             .to_string()
             .into();
         self.settings.keys = Settings::default().keys;
         self.world = world;
-        self.combat_trace = Some(Vec::new());
+        self.probe_trace = Some(Vec::new());
         self.anim_time = 0.0;
         self.clear_the_ground();
         self.enter_play();
         self.set_zoom(3.0);
         self.show_log();
         self.refresh_ui();
-        true
+    }
+
+    #[func]
+    fn qa_magic_check(&self) -> GString {
+        for event in self.probe_trace.iter().flatten() {
+            if let Event::Check(r) = event {
+                if matches!(
+                    r.skill,
+                    dungeon_core::Skill::Witchcraft | dungeon_core::Skill::Lore
+                ) {
+                    let outcome = match (r.critical, r.fumble, r.success) {
+                        (true, ..) => "critical",
+                        (_, true, _) => "fumble",
+                        (_, _, true) => "success",
+                        _ => "failure",
+                    };
+                    return GString::from(
+                        format!("{} {}/{} {outcome}", r.skill.name(), r.total, r.target).as_str(),
+                    );
+                }
+            }
+        }
+        GString::new()
     }
 
     #[func]
@@ -1321,14 +1357,14 @@ impl Game {
     }
 
     #[func]
-    fn qa_combat_events(&self) -> GString {
-        let events = self.combat_trace.as_deref().unwrap_or_default();
-        GString::from(crate::qa::combat_events(events).as_str())
+    fn qa_probe_events(&self) -> GString {
+        let events = self.probe_trace.as_deref().unwrap_or_default();
+        GString::from(crate::qa::probe_events(events).as_str())
     }
 
     #[func]
     fn qa_combat_rolls(&self) -> i32 {
-        self.combat_trace
+        self.probe_trace
             .iter()
             .flatten()
             .filter(|event| matches!(event, Event::Attack(_)))
@@ -5985,7 +6021,7 @@ impl Game {
         }
         let events = self.world.perform(action);
         self.feedback.start(&self.world, &events);
-        if let Some(trace) = &mut self.combat_trace {
+        if let Some(trace) = &mut self.probe_trace {
             trace.clone_from(&events);
         }
         let mut save_due =

@@ -3,6 +3,7 @@ rem Builds Dungeon Blade and starts it. Double-click it, or run it from a termin
 rem
 rem   build.bat                       build, import the art, start the game
 rem   build.bat --combat              start the combat probe instead
+rem   build.bat --magic               start the magic probe instead
 rem   build.bat "C:\path\to\Godot.exe"   the same, with this Godot
 rem
 rem Godot is looked for in this order: the path given above, the GODOT
@@ -13,6 +14,10 @@ cd /d "%~dp0"
 set "SCENE="
 if /i "%~1"=="--combat" (
     set "SCENE=res://tests/combat.tscn"
+    shift
+)
+if /i "%~1"=="--magic" (
+    set "SCENE=res://tests/magic.tscn"
     shift
 )
 
