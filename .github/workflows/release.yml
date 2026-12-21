@@ -58,6 +58,11 @@ jobs:
           rm -f godot.zip templates.tpz
       - name: Export
         run: |
+          # The editor that imports and exports loads the debug library;
+          # the release one stands in for it, and the exports have
+          # somewhere to go.
+          mkdir -p target/debug build/windows build/linux
+          cp target/release/libdungeon_godot.so target/debug/
           cd godot
           ../godot-bin --headless --import
           ../godot-bin --headless --export-release "Windows Desktop" ../build/windows/DungeonBlade.exe
