@@ -2,6 +2,8 @@
 
 The horns call **G–D–E♭–B♭** at the title screen. An English horn carries the call across the Hollowmoor in a lilting 6/8. Inside the barrow, the bassoon starts the same phrase and the choir answers it a semitone above home.
 
+[The Oath at Dunmere](mus_dunmere.mid) is the score for the 81-second opening film. The horns introduce the call over the castle caption. Timpani bring it back in full brass for the title. The film carries the recording with the king's speech, so the live MIDI player stays silent until the menu appears.
+
 | In game | Score | Archived Ogg | Length | Meter |
 | --- | --- | --- | ---: | :---: |
 | Title and character creation | [The Crown Beneath the Hill](mus_title.mid) | [mus_crown](../../godot/audio/music/mus_crown.ogg) | 60 bars · 2:10 | 4/4 |

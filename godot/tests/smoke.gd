@@ -6,7 +6,7 @@ extends Node
 ## (under `xvfb-run -a` on a machine without a display).
 ## Use --scenario=music with an empty --save=<folder> for a headless
 ## check of the MIDI player through creation, camp and return to menu.
-## Add `--scenario=opening` to play the prologue, build a looter with
+## Add `--scenario=opening` to play and replay the prologue, build a looter with
 ## the mouse and check both confirmations and the route back to a save.
 ## Add `--scenario=death` for the second script: a mage walks into the
 ## largest barrow and does not come out. `--scenario=quiet` sends a thief
@@ -91,7 +91,8 @@ func _ready() -> void:
 	if scenario == "opening":
 		await _run_opening()
 		return
-	game.skip_intro()
+	if scenario != "continue":
+		game.skip_intro()
 	if scenario == "dialogue":
 		await _run_dialogue()
 		return
@@ -749,12 +750,37 @@ func _midi_playback(song: String) -> AudioStreamPlayback:
 		return null
 	return player.get_stream_playback()
 
-func _run_music() -> void:
-	game.use_practice_field()
+# The movie owns the soundtrack until Esc. Include nodes created by the
+# extension, which have no scene owner.
+func _skip_prologue(capture := false) -> AudioStreamPlayback:
+	await get_tree().create_timer(1.0 if capture else 0.25).timeout
+	var movies := game.find_children("*", "VideoStreamPlayer", true, false)
+	if movies.size() != 1:
+		_fail("expected one prologue movie, found %d" % movies.size())
+		return null
+	var movie: VideoStreamPlayer = movies[0]
+	if not movie.is_visible_in_tree() or not movie.is_playing() or movie.stream_position <= 0.0:
+		_fail("prologue video did not start")
+		return null
+	if _midi_playback("mus_title.mid") != null:
+		_fail("title music overlaps the prologue")
+		return null
+	if capture:
+		await _snap("intro")
+	await _key(KEY_ESCAPE)
+	if is_instance_valid(movie):
+		_fail("Esc did not release the prologue player")
+		return null
 	var title := _midi_playback("mus_title.mid")
 	if title == null:
-		return _fail("expected one title MIDI player")
-	game.skip_intro()
+		_fail("expected one title MIDI player after the prologue")
+	return title
+
+func _run_music() -> void:
+	game.use_practice_field()
+	var title := await _skip_prologue()
+	if title == null:
+		return
 	await _key(KEY_ENTER)
 	if _midi_playback("mus_title.mid") != title:
 		return _fail("character creation restarted the title theme")
@@ -774,10 +800,16 @@ func _run_music() -> void:
 
 func _run_opening() -> void:
 	game.use_practice_field()
-	await get_tree().create_timer(1.0).timeout
-	await _snap("intro")
-	await _key(KEY_ESCAPE)
+	var title := await _skip_prologue(true)
+	if title == null:
+		return
 	await _snap("title")
+	await _click(260, 448) # Prologue
+	if title.is_playing():
+		return _fail("replaying the prologue did not stop the title theme")
+	title = null
+	if await _skip_prologue() == null:
+		return
 	await _click(260, 360) # New looter
 	await _click(180, 277) # Barbarian
 	await _snap("creation")
@@ -823,6 +855,8 @@ func _run_save() -> void:
 	print("state ", game.state_line())
 
 func _run_continue() -> void:
+	if await _skip_prologue() == null:
+		return
 	await _shot("c1_menu_continue")
 	await _key(KEY_ENTER)
 	await _shot("c2_continued")

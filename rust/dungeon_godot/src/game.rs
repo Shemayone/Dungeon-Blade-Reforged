@@ -568,6 +568,15 @@ impl INode2D for Game {
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
         self.feedback.tick(delta as f32);
+        // The film carries its own score, including when replayed from the title.
+        if self.in_menu {
+            let film = self
+                .main_menu
+                .as_ref()
+                .is_some_and(|m| m.bind().showing_prologue());
+            self.audio
+                .set_place(if film { Place::Prologue } else { Place::Menu }, false);
+        }
         self.audio.tick(delta as f32);
         self.watch_the_making();
         self.keep_the_looter_in_view();
@@ -1341,6 +1350,7 @@ impl Game {
     }
 
     fn start_probe(&mut self, world: World, save_dir: &str) {
+        self.skip_intro();
         self.save_dir = godot::classes::ProjectSettings::singleton()
             .globalize_path(save_dir)
             .to_string()
@@ -4647,7 +4657,6 @@ impl Game {
         self.close_camp();
         self.in_menu = true;
         self.playing = false;
-        self.audio.set_place(Place::Menu, false);
         self.set_inventory_visible(false);
         if let Some(creation) = &mut self.creation {
             creation.set_visible(false);
@@ -5294,7 +5303,9 @@ impl Game {
         self.audio.set_fear(fear);
         let theme = self.world.district_at(p).map(|d| d.theme().id.clone());
         self.audio.set_district(theme.as_deref());
-        self.audio.set_place(place, night);
+        if !self.in_menu {
+            self.audio.set_place(place, night);
+        }
         let chant = self.playing.then(|| self.chanting()).flatten();
         self.audio.set_chant(chant);
         let burning = self.playing && self.world.carried_light().is_some();
