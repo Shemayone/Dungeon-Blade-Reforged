@@ -250,6 +250,16 @@ pub struct Task {
     pub(crate) stamina: u32,
 }
 
+/// How far the work in hand has got (see [`World::task_progress`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskProgress {
+    pub doing: String,
+    pub done: u32,
+    pub total: u32,
+    pub stamina: u32,
+    pub loudness: i32,
+}
+
 /// What the looter brings to a job: the tool, what it adds or takes, how
 /// loud the work is and what it sounds like.
 struct Kit {
@@ -538,6 +548,73 @@ impl World {
         self.task.as_ref()
     }
 
+    /// For the test scripts: bricks up a free cell beside the looter and
+    /// sets to breaking it with a pickaxe (given if none is carried).
+    /// Whether the work began.
+    pub fn qa_start_work(&mut self) -> bool {
+        let here = self.player().pos;
+        let Some(cell) = crate::geom::Dir8::ALL.into_iter().find_map(|d| {
+            let (dx, dy) = d.delta();
+            let p = here.offset(dx, dy);
+            (self.is_passable(p) && self.actor_at(p).is_none()).then_some(p)
+        }) else {
+            return false;
+        };
+        if !self
+            .carried_items()
+            .iter()
+            .any(|i| self.item(*i).kind == ItemKind::Pickaxe)
+        {
+            if let Some(bag) = self.player_bag() {
+                let _ = self.spawn_item(ItemKind::Pickaxe, ItemLocation::Container(bag));
+            }
+        }
+        let id = self.spawn_structure(StructureKind::BrickedWall, cell);
+        self.refresh_sight();
+        self.perform(crate::action::Action::Interact(
+            crate::world::InteractionTarget::Structure(id),
+            crate::world::Interaction::Work(Job::BreakWall),
+        ));
+        self.task.is_some()
+    }
+
+    /// How far the work in hand has got, for the bar over the map:
+    /// what is being done, turns done and turns it takes, the stamina the
+    /// whole job costs and how loud it is. Rest counts stamina back.
+    pub fn task_progress(&self) -> Option<TaskProgress> {
+        let task = self.task.as_ref()?;
+        let (doing, done, total) = match (task.target, task.job) {
+            (Some(id), job) => {
+                let st = self.structure(id);
+                (job.doing().to_string(), st.work_done, st.work_total)
+            }
+            (None, Job::Make) => {
+                let (name, done, total) = self.batch_progress()?;
+                (format!("making {name}"), done, total)
+            }
+            (None, Job::Rest) => {
+                let p = self.player();
+                (
+                    "resting".to_string(),
+                    p.stamina.max(0) as u32,
+                    p.stamina_max().max(0) as u32,
+                )
+            }
+            (None, job) => (job.doing().to_string(), 0, 0),
+        };
+        Some(TaskProgress {
+            doing,
+            done,
+            total,
+            stamina: if task.job == Job::Rest {
+                0
+            } else {
+                task.stamina
+            },
+            loudness: task.loudness,
+        })
+    }
+
     // ---- doing it --------------------------------------------------------
 
     /// Stamina a job costs this looter: a tenth less for each rating of
@@ -807,6 +884,7 @@ impl World {
 
     /// Whether what just happened takes the looter's mind off the work.
     pub(crate) fn interrupt_task(&mut self, events: &mut Vec<Event>) {
+        let failed = std::mem::take(&mut self.light_failed);
         if self.task.is_none() {
             return;
         }
@@ -828,6 +906,18 @@ impl World {
         let why = why.or_else(|| {
             let health = &self.player().health;
             (health.is_down() || health.is_bleeding()).then_some("You are bleeding.")
+        });
+        // Work does not go on in the dark once the light has failed
+        // (resting does).
+        let resting = self.task.is_some_and(|t| t.job == Job::Rest);
+        let why = why.or_else(|| {
+            let here = self.player().pos;
+            (failed
+                && !resting
+                && self.carried_light().is_none()
+                && !self.corpse_light()
+                && self.ambient_light(here.level) == 0)
+                .then_some("Your light is out.")
         });
         if let Some(why) = why {
             let job = self.task.take().map(|t| t.job);
@@ -1437,6 +1527,29 @@ mod tests {
         // Any other act lays the work down.
         w.perform(Action::Wait);
         assert!(w.task().is_none());
+    }
+
+    #[test]
+    fn work_stops_when_the_light_burns_out_in_the_dark() {
+        let (mut w, id) = blocked_by(StructureKind::BrickedWall, Background::Gravedigger);
+        let (torch, what) = w.light_command().expect("something to light");
+        w.perform(Action::Interact(InteractionTarget::Item(torch), what));
+        assert!(w.item(torch).lit);
+        w.items[torch.0 as usize].fuel = 3;
+        let events = work(&mut w, id, Job::BreakWall);
+        let said: Vec<&str> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Message(m) => Some(m.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            said.iter().any(|m| m.contains("Your light is out.")),
+            "{said:?}"
+        );
+        assert_ne!(w.structure(id).state, OpenState::Open);
+        assert!(w.carried_light().is_none());
     }
 
     #[test]

@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 102, save version 46, 713 core tests pass (3 ignored), 52 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp).
+As of 21 December 2026: `main` is at PR 103, save version 46, 715 core tests pass (3 ignored), 53 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c part one, the playing screen's strip, hand bar, minimap, dread edges and work bar, is in).
 
 ## Contents
 
@@ -25,7 +25,7 @@ As of 21 December 2026: `main` is at PR 102, save version 46, 713 core tests pas
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is merged and complete (13a to 13f). Milestone 14 is under way: 14a (housekeeping) is merged.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is merged and complete (13a to 13f). Milestone 14 is under way: 14a (housekeeping), the Must rows of 14b (owed rules) and the first half of 14c (the playing screen) are merged.
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending, the lands beyond, the ending pictures and music (13f) merged | 81 to 95 |
-| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a) merged. The rest to come | 96 |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b) and the playing screen (14c part one) merged. The rest to come | 96 to 103 |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
@@ -50,7 +50,7 @@ What is missing, in short:
 
 - **Milestone 12:** done.
 - **Milestone 13:** done.
-- **Milestone 14:** options and key rebinding, forgiving mode, the minimap and hand bar, a first expedition that teaches, perks, weather and trail encounters, the campaign-length balance run, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub. The performance budget test and the smoke runner are in (14a).
+- **Milestone 14:** options and key rebinding, forgiving mode, the trade screen and the looter drawn in their gear, a first expedition that teaches, the campaign-length balance run, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub. The performance budget test and the smoke runner are in (14a).
 
 Open pull requests that are not ours: Petr's own art redraws, PR 59 (ranger and mage portraits) and PR 64 (hirelings and Princess Maelis at 64 by 64). Leave his branches alone and expect `godot/art` to change under you when he merges them.
 
@@ -528,6 +528,15 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14c part one, the playing screen, 21 December (PR 103, no save change)
+
+- **Built:** `rust/dungeon_godot/src/hud_ui.rs` (`HudUi`, a full-screen Control first in the HUD layer, redrawn every frame): the status strip of bars (stamina, dread of nerve, light left with corpse-light and "put out", load with the burdened colour), a figure with head, body and legs coloured by the worst wound there, and the sun or moon on a day arc; the hand bar (main hand, off hand, belt 1, belt 2, drawn from the item sprites); the minimap in the top right (the remembered part of the level, stairs, chalk marks, found traps, the looter), hidden under the sheet and every panel; dread closing in at the screen edges from a quarter of nerve, breathing; and the work bar under the strip (what is being done, turns done of turns it takes, the stamina the job costs, its noise, "any key stops"; resting counts stamina back). Status lines lost the light text and the long WORKING text (both now drawn). Core: `World::belt_items/belt_slot(n)/belt_action(n)`, `World::task_progress()` (`TaskProgress`), `brew::can_use`, `World.light_failed` (serde skip) set when a carried light burns out and read by `interrupt_task`. Hooks `game.hud_line(""|fill|work)`; smoke `hud` (set b, 53 runs; shots 473-475).
+- **Decisions:**
+  - *Belt keys:* 1 and 2 use the belt's two cells (by where they hang, left first) when no list is open; inside a list the number keys still pick from it. A usable thing (draught, bandage, food) is used; anything else is drawn into an empty hand it fits, else the main hand. The belt has two cells, so two keys, not four.
+  - *Work in the dark (finding 30):* when a carried light burns out during work and nothing else lights the cell (no other light in hand, no corpse-light, no daylight), the work stops with "Your light is out." Resting goes on in the dark.
+  - *Dread at the edges* is a dark red vignette that grows from 25% of nerve and breathes; it never touches the controls. The log's reliability under dread is left to part two.
+- **Still owed in 14c:** the trade screen as two grids with a Bargain total, the looter drawn in their armour and held gear, the playtest small items, and dread blurring the log.
 
 ### 14b the later rites and a teacher at camp, 21 December (PR 102, save 46)
 

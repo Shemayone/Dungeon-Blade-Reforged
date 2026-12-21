@@ -13,6 +13,7 @@ mod codex_ui;
 mod creation_ui;
 mod front;
 mod game;
+mod hud_ui;
 mod inventory_ui;
 mod map_ui;
 mod menu_ui;

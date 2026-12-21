@@ -269,6 +269,9 @@ pub struct World {
     /// Where the caged finch has already fallen quiet. Not saved.
     #[serde(skip)]
     pub(crate) finch_hushed: Vec<GridPos>,
+    /// A light the looter carried went out this turn: long work stops.
+    #[serde(skip)]
+    pub(crate) light_failed: bool,
     /// The clock, in ticks. See [`crate::schedule`].
     pub(crate) time: u64,
     pub(crate) actors: Vec<Actor>,
@@ -498,6 +501,7 @@ impl World {
             unheeding: Vec::new(),
             rested: Vec::new(),
             finch_hushed: Vec::new(),
+            light_failed: false,
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
@@ -1050,6 +1054,54 @@ impl World {
     /// in the pack.
     pub fn belt(&self) -> ContainerId {
         self.belt
+    }
+
+    /// What hangs at the belt, left cell first.
+    pub fn belt_items(&self) -> Vec<ItemId> {
+        let mut items = self.container(self.belt).items();
+        items.sort_by_key(|(_, x, y)| (*y, *x));
+        items.into_iter().map(|(i, _, _)| i).collect()
+    }
+
+    /// What hangs in one cell of the belt, counted from the left.
+    pub fn belt_slot(&self, n: usize) -> Option<ItemId> {
+        self.container(self.belt)
+            .items()
+            .into_iter()
+            .find(|(_, x, _)| *x as usize == n)
+            .map(|(i, _, _)| i)
+    }
+
+    /// What a belt key does with the thing at that place on the belt:
+    /// use it if it has a use, else draw it into the main hand.
+    pub fn belt_action(&self, n: usize) -> Option<crate::action::Action> {
+        use crate::action::{Action, ItemDest};
+        let item = self.belt_slot(n)?;
+        if self.can_use(item) {
+            return Some(Action::UseItem(item));
+        }
+        // An empty hand it fits first, else the first hand it fits.
+        let hands: Vec<EquipSlot> = self
+            .item(item)
+            .kind
+            .equip_slots()
+            .iter()
+            .copied()
+            .filter(|s| matches!(s, EquipSlot::MainHand | EquipSlot::OffHand))
+            .collect();
+        hands
+            .iter()
+            .find(|s| self.player().equipment[s.index()].is_none())
+            .or(hands.first())
+            .map(|s| Action::MoveItem(item, ItemDest::Equip(*s)))
+    }
+
+    /// For the test scripts: a knife and a healing draught hung at the
+    /// belt, where they fit.
+    pub fn qa_fill_belt(&mut self) {
+        for kind in [ItemKind::Knife, ItemKind::HealingDraught] {
+            let _ = self.spawn_item(kind, ItemLocation::Container(self.belt));
+        }
     }
 
     /// The cells an item takes up as it lies: its kind's, or those
@@ -2100,5 +2152,30 @@ mod tests {
             w.item(bag_item).location,
             ItemLocation::Equipped(EquipSlot::Bag)
         );
+    }
+
+    #[test]
+    fn the_belt_keys_use_a_draught_and_draw_a_knife_into_a_free_hand() {
+        use crate::action::{Action, ItemDest};
+        let mut w = demo();
+        w.qa_fill_belt();
+        let knife = w.belt_slot(0).expect("a knife at the belt");
+        let draught = w.belt_slot(1).expect("a draught at the belt");
+        assert_eq!(w.item(knife).kind, ItemKind::Knife);
+        assert_eq!(w.belt_items(), vec![knife, draught]);
+        // The draught has a use; the knife goes to the hand that is free.
+        assert_eq!(w.belt_action(1), Some(Action::UseItem(draught)));
+        assert!(w.player().equipment[EquipSlot::OffHand.index()].is_none());
+        assert_eq!(
+            w.belt_action(0),
+            Some(Action::MoveItem(knife, ItemDest::Equip(EquipSlot::OffHand)))
+        );
+        w.perform(w.belt_action(0).unwrap());
+        assert_eq!(
+            w.player().equipment[EquipSlot::OffHand.index()],
+            Some(knife)
+        );
+        assert_eq!(w.belt_slot(0), None);
+        assert_eq!(w.belt_action(0), None);
     }
 }

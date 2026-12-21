@@ -1368,6 +1368,9 @@ impl World {
         for item in self.burn(before, self.time) {
             let name = self.item(item).kind.name();
             let seen = self.item_in_reach(item);
+            if self.carried_items().contains(&item) {
+                self.light_failed = true;
+            }
             if self.item(item).kind.burns_away() {
                 self.destroy_item(item);
                 if seen {

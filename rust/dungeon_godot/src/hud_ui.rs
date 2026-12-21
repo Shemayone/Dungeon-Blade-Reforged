@@ -1,0 +1,457 @@
+//! What lies over the map while playing: the status strip of bars, the
+//! hand bar with the belt's keys, the minimap in the corner, and dread
+//! closing in at the edges of the screen.
+
+use dungeon_core::wound::{Location, Severity};
+use dungeon_core::{EquipSlot, World};
+use godot::classes::{CanvasItem, Control, IControl};
+use godot::prelude::*;
+
+use crate::front;
+use crate::game::Game;
+
+/// The strip of bars, under the status lines.
+const STRIP: Vector2 = Vector2::new(6.0, 62.0);
+const BAR_W: f32 = 138.0;
+const BAR_H: f32 = 14.0;
+/// The minimap's box in the top right corner.
+const MINI: Rect2 = front::rect(1280.0 - 6.0 - 232.0, 4.0, 232.0, 160.0);
+/// Pixels a cell takes on the minimap.
+const MINI_CELL: f32 = 4.0;
+/// The hand bar, over the log at the right.
+const HAND_CELL: f32 = 44.0;
+const HAND_ORIGIN: Vector2 = Vector2::new(1280.0 - 6.0 - 4.0 * 52.0, 720.0 - 236.0 - 70.0);
+
+const STAMINA: Color = Color::from_rgba8(96, 170, 86, 255);
+const DREAD: Color = Color::from_rgba8(150, 92, 170, 255);
+const FLAME: Color = Color::from_rgba8(232, 164, 64, 255);
+const COLD: Color = Color::from_rgba8(150, 190, 200, 255);
+const LOAD: Color = Color::from_rgba8(170, 150, 110, 255);
+const HEAVY: Color = Color::from_rgba8(200, 80, 60, 255);
+const EMPTY: Color = Color::from_rgba8(30, 34, 34, 230);
+const BACKING: Color = Color::from_rgba8(10, 10, 10, 216);
+const WOUND_LIGHT: Color = Color::from_rgba8(220, 170, 70, 255);
+const WOUND_SERIOUS: Color = Color::from_rgba8(200, 50, 40, 255);
+const WHOLE: Color = Color::from_rgba8(110, 130, 120, 255);
+
+#[derive(GodotClass)]
+#[class(base=Control)]
+pub struct HudUi {
+    base: Base<Control>,
+    pub(crate) game: Option<Gd<Game>>,
+    /// Whether the minimap is drawn (not under the sheet or a panel).
+    pub(crate) mini: bool,
+}
+
+#[godot_api]
+impl IControl for HudUi {
+    fn init(base: Base<Control>) -> Self {
+        Self {
+            base,
+            game: None,
+            mini: true,
+        }
+    }
+
+    fn draw(&mut self) {
+        let Some(game) = self.game.clone() else {
+            return;
+        };
+        let game = game.bind();
+        if !game.playing {
+            return;
+        }
+        let world = &game.world;
+        let mut c = self.to_gd().upcast::<CanvasItem>();
+        let font = self.base().get_theme_default_font();
+        let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, color: Color| {
+            if let Some(font) = &font {
+                c.draw_string_ex(font, at, s)
+                    .font_size(size)
+                    .modulate(color)
+                    .done();
+            }
+        };
+
+        // Dread first, so that everything else sits over it.
+        edges(&mut c, world, game.anim_time);
+
+        // ---- the strip --------------------------------------------------
+        let bars = strip(world);
+        let width = bars.len() as f32 * (BAR_W + 8.0) + 8.0 + 64.0 + 52.0;
+        c.draw_rect(Rect2::new(STRIP, Vector2::new(width, 40.0)), BACKING);
+        let mut x = STRIP.x + 8.0;
+        for bar in &bars {
+            let top = STRIP.y + 6.0;
+            text(
+                &mut c,
+                Vector2::new(x, top + 9.0),
+                &bar.label,
+                13,
+                front::FAINT,
+            );
+            let area = front::rect(x, top + 14.0, BAR_W, BAR_H);
+            c.draw_rect(area, EMPTY);
+            let filled = (bar.fill.clamp(0.0, 1.0) * BAR_W).round();
+            c.draw_rect(front::rect(x, top + 14.0, filled, BAR_H), bar.color);
+            c.draw_rect_ex(area, front::LINE)
+                .filled(false)
+                .width(1.0)
+                .done();
+            text(
+                &mut c,
+                Vector2::new(x + 4.0, top + 25.0),
+                &bar.value,
+                13,
+                front::INK,
+            );
+            x += BAR_W + 8.0;
+        }
+        // Wounds by where they are: head, body, legs.
+        let figure = Vector2::new(x + 10.0, STRIP.y + 4.0);
+        wounds(&mut c, world, figure);
+        // The sun or the moon, and how far it has gone.
+        day(&mut c, world, Vector2::new(x + 64.0, STRIP.y + 20.0));
+
+        // ---- the hand bar ----------------------------------------------
+        let art = &game.art;
+        let player = world.player();
+        let mut cells: Vec<(String, Option<dungeon_core::ItemId>)> = vec![
+            ("Main".into(), player.equipment[EquipSlot::MainHand.index()]),
+            ("Off".into(), player.equipment[EquipSlot::OffHand.index()]),
+        ];
+        for n in 0..2 {
+            cells.push((format!("{}", n + 1), world.belt_slot(n)));
+        }
+        c.draw_rect(
+            Rect2::new(
+                HAND_ORIGIN - Vector2::new(6.0, 18.0),
+                Vector2::new(4.0 * 52.0 + 4.0, HAND_CELL + 26.0),
+            ),
+            BACKING,
+        );
+        for (n, (label, item)) in cells.iter().enumerate() {
+            let at = HAND_ORIGIN + Vector2::new(n as f32 * 52.0, 0.0);
+            let area = Rect2::new(at, Vector2::splat(HAND_CELL));
+            c.draw_rect(area, front::RAISED);
+            c.draw_rect_ex(area, if n >= 2 { front::GOLD } else { front::LINE })
+                .filled(false)
+                .width(1.0)
+                .done();
+            text(
+                &mut c,
+                at + Vector2::new(2.0, -4.0),
+                label,
+                13,
+                front::FAINT,
+            );
+            if let Some(item) = item {
+                let it = world.item(*item);
+                if !art.inventory_item(&mut c, it, area.grow(-4.0)) {
+                    crate::paint::item(
+                        &mut c,
+                        it.kind,
+                        area.grow(-6.0).position,
+                        area.grow(-6.0).size,
+                    );
+                }
+                if it.count > 1 {
+                    text(
+                        &mut c,
+                        at + Vector2::new(HAND_CELL - 16.0, HAND_CELL - 4.0),
+                        &it.count.to_string(),
+                        12,
+                        front::INK,
+                    );
+                }
+                if it.lit {
+                    c.draw_circle(at + Vector2::new(HAND_CELL - 6.0, 6.0), 3.0, FLAME);
+                }
+            }
+        }
+
+        // ---- the work in hand -------------------------------------------
+        if let Some(work) = world.task_progress() {
+            let size = Vector2::new(420.0, 46.0);
+            let at = STRIP + Vector2::new(0.0, 46.0);
+            c.draw_rect(Rect2::new(at, size), BACKING);
+            let mut head = capitalised(&work.doing);
+            if work.total > 0 {
+                head += &format!(", {} of {}", work.done, work.total);
+                head += if work.stamina > 0 { " turns" } else { "" };
+            }
+            text(&mut c, at + Vector2::new(8.0, 15.0), &head, 13, front::INK);
+            let area = front::rect(at.x + 8.0, at.y + 21.0, size.x - 16.0, 8.0);
+            c.draw_rect(area, EMPTY);
+            let share = if work.total > 0 {
+                work.done as f32 / work.total as f32
+            } else {
+                0.0
+            };
+            let fill = if work.stamina > 0 { FLAME } else { STAMINA };
+            c.draw_rect(
+                front::rect(
+                    area.position.x,
+                    area.position.y,
+                    (share.clamp(0.0, 1.0) * area.size.x).round(),
+                    8.0,
+                ),
+                fill,
+            );
+            c.draw_rect_ex(area, front::LINE)
+                .filled(false)
+                .width(1.0)
+                .done();
+            let mut foot = String::new();
+            if work.stamina > 0 {
+                foot += &format!("costs {} stamina   ", work.stamina);
+            }
+            if work.loudness > 0 {
+                foot += &format!("noise {}   ", work.loudness);
+            }
+            foot += "any key stops";
+            text(
+                &mut c,
+                at + Vector2::new(8.0, 42.0),
+                &foot,
+                12,
+                front::FAINT,
+            );
+        }
+
+        // ---- the minimap -----------------------------------------------
+        if self.mini {
+            minimap(&mut c, world);
+        }
+    }
+}
+
+fn capitalised(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// One bar of the strip.
+struct Bar {
+    label: String,
+    value: String,
+    fill: f32,
+    color: Color,
+}
+
+fn strip(world: &World) -> Vec<Bar> {
+    let player = world.player();
+    let mut bars = Vec::new();
+    let most = player.stamina_max().max(1);
+    bars.push(Bar {
+        label: "Stamina".into(),
+        value: format!("{} of {}", player.stamina, most),
+        fill: player.stamina as f32 / most as f32,
+        color: STAMINA,
+    });
+    let nerve = world.nerve().max(1);
+    bars.push(Bar {
+        label: "Dread, of nerve".into(),
+        value: format!("{} of {}", player.dread, nerve),
+        fill: player.dread as f32 / nerve as f32,
+        color: DREAD,
+    });
+    let (value, fill, color) = match world.carried_light() {
+        Some(item) => {
+            let item = world.item(item);
+            let full = item.kind.burn_turns().max(1);
+            (
+                format!("{}, {} turns", item.kind.name(), item.fuel),
+                item.fuel as f32 / full as f32,
+                FLAME,
+            )
+        }
+        None if world.corpse_light() => {
+            let full = dungeon_core::rite::rites().light_turns.max(1);
+            (
+                format!("corpse-light, {}", world.corpse_light_left()),
+                world.corpse_light_left() as f32 / full as f32,
+                COLD,
+            )
+        }
+        None if world.darkened() => ("put out".into(), 0.0, COLD),
+        None => ("none".into(), 0.0, FLAME),
+    };
+    bars.push(Bar {
+        label: "Light".into(),
+        value,
+        fill,
+        color,
+    });
+    let limit = world.carry_limit().max(1);
+    let weight = world.carried_weight();
+    bars.push(Bar {
+        label: "Load".into(),
+        value: format!(
+            "{} of {}",
+            dungeon_core::stones(weight),
+            dungeon_core::stones(limit)
+        ),
+        fill: weight as f32 / limit as f32,
+        color: if world.burden() == dungeon_core::Burden::Unburdened {
+            LOAD
+        } else {
+            HEAVY
+        },
+    });
+    bars
+}
+
+/// A small figure, its head, body and legs coloured by the worst wound
+/// on each.
+fn wounds(c: &mut Gd<CanvasItem>, world: &World, at: Vector2) {
+    let health = &world.player().health;
+    let worst = |place: Location| {
+        let mut colour = WHOLE;
+        for w in health.wounds.iter().filter(|w| w.location == place) {
+            colour = match w.severity {
+                Severity::Serious => WOUND_SERIOUS,
+                Severity::Light if colour != WOUND_SERIOUS => WOUND_LIGHT,
+                _ => colour,
+            };
+        }
+        colour
+    };
+    c.draw_circle(at + Vector2::new(8.0, 5.0), 4.5, worst(Location::Head));
+    c.draw_rect(
+        front::rect(at.x + 3.0, at.y + 11.0, 10.0, 12.0),
+        worst(Location::Body),
+    );
+    c.draw_rect(
+        front::rect(at.x + 3.0, at.y + 24.0, 4.0, 10.0),
+        worst(Location::Legs),
+    );
+    c.draw_rect(
+        front::rect(at.x + 9.0, at.y + 24.0, 4.0, 10.0),
+        worst(Location::Legs),
+    );
+    if health.is_bleeding() || health.dying.is_some() {
+        c.draw_circle(at + Vector2::new(18.0, 30.0), 3.0, WOUND_SERIOUS);
+    }
+}
+
+/// The day as an arc: the sun climbing and setting, or the moon.
+fn day(c: &mut Gd<CanvasItem>, world: &World, centre: Vector2) {
+    use dungeon_core::light::{turn_of_day, DAY_TURNS, NIGHT_TURNS};
+    let t = turn_of_day(world.turn());
+    let (part, colour) = if t < DAY_TURNS {
+        (t as f32 / DAY_TURNS as f32, front::GOLD)
+    } else {
+        ((t - DAY_TURNS) as f32 / NIGHT_TURNS as f32, COLD)
+    };
+    let radius = 16.0;
+    c.draw_arc(
+        centre + Vector2::new(0.0, 6.0),
+        radius,
+        std::f32::consts::PI,
+        std::f32::consts::TAU,
+        16,
+        front::LINE,
+    );
+    let angle = std::f32::consts::PI * (1.0 + part);
+    let body = centre + Vector2::new(0.0, 6.0) + Vector2::new(angle.cos(), angle.sin()) * radius;
+    c.draw_circle(body, 4.0, colour);
+}
+
+/// The explored part of the level around the looter, with chalk marks,
+/// known traps and the ways up and down.
+fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
+    let here = world.player().pos;
+    let level = world.current_level();
+    c.draw_rect(MINI, BACKING);
+    c.draw_rect_ex(MINI, front::LINE)
+        .filled(false)
+        .width(1.0)
+        .done();
+    let cols = (MINI.size.x / MINI_CELL) as i32;
+    let rows = (MINI.size.y / MINI_CELL) as i32;
+    let left = (here.x - cols / 2).clamp(0, (level.width - cols).max(0));
+    let top = (here.y - rows / 2).clamp(0, (level.height - rows).max(0));
+    let at = |x: i32, y: i32| {
+        MINI.position + Vector2::new((x - left) as f32 * MINI_CELL, (y - top) as f32 * MINI_CELL)
+    };
+    let floor = Color::from_rgba8(98, 106, 100, 255);
+    let wall = Color::from_rgba8(176, 170, 150, 255);
+    let stair = Color::from_rgba8(110, 170, 230, 255);
+    for y in top..(top + rows).min(level.height) {
+        for x in left..(left + cols).min(level.width) {
+            if !level.is_remembered(x, y) {
+                continue;
+            }
+            let tile = level.tile(x, y);
+            let colour = if tile.level_change().is_some() {
+                stair
+            } else if tile.is_walkable() {
+                floor
+            } else {
+                wall
+            };
+            c.draw_rect(Rect2::new(at(x, y), Vector2::splat(MINI_CELL)), colour);
+        }
+    }
+    let inside = |p: dungeon_core::GridPos| {
+        p.level == here.level && p.x >= left && p.y >= top && p.x < left + cols && p.y < top + rows
+    };
+    for mark in world.marks().iter().filter(|m| inside(m.pos)) {
+        let colour = if mark.chalk {
+            front::LIGHT
+        } else {
+            front::GOLD
+        };
+        c.draw_rect(
+            Rect2::new(at(mark.pos.x, mark.pos.y), Vector2::splat(MINI_CELL)),
+            colour,
+        );
+    }
+    for trap in world.traps().iter().filter(|t| t.found && inside(t.pos)) {
+        let colour = if trap.is_armed() {
+            WOUND_SERIOUS
+        } else {
+            front::FAINT
+        };
+        c.draw_rect(
+            Rect2::new(at(trap.pos.x, trap.pos.y), Vector2::splat(MINI_CELL)),
+            colour,
+        );
+    }
+    c.draw_circle(
+        at(here.x, here.y) + Vector2::splat(MINI_CELL / 2.0),
+        3.0,
+        front::GOLD,
+    );
+}
+
+/// Dread closing in: a dark ring at the edges that thickens and
+/// breathes as the looter's nerve runs out. It never covers the middle.
+fn edges(c: &mut Gd<CanvasItem>, world: &World, time: f64) {
+    let player = world.player();
+    let nerve = world.nerve().max(1) as f32;
+    let share = (player.dread as f32 / nerve).clamp(0.0, 1.0);
+    if share < 0.25 {
+        return;
+    }
+    let breath = ((time * 1.7).sin() as f32 * 0.5 + 0.5) * share;
+    let depth = 24.0 + 90.0 * share + 14.0 * breath;
+    let steps = 10;
+    for i in 0..steps {
+        let inset = depth * i as f32 / steps as f32;
+        let fade = 1.0 - i as f32 / steps as f32;
+        let alpha = 0.45 * share * fade * fade;
+        let colour = Color::from_rgba(0.22, 0.0, 0.10, alpha);
+        let w = 1280.0;
+        let h = 720.0;
+        let band = depth / steps as f32;
+        c.draw_rect(front::rect(0.0, inset, w, band), colour);
+        c.draw_rect(front::rect(0.0, h - inset - band, w, band), colour);
+        c.draw_rect(front::rect(inset, 0.0, band, h), colour);
+        c.draw_rect(front::rect(w - inset - band, 0.0, band, h), colour);
+    }
+}
