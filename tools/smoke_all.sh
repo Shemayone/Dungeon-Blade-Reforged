@@ -90,6 +90,7 @@ SECOND=(
   "endings endings endings 7"
   "after after after 7"
   "settlement settlement settlement 7"
+  "market market market 7"
 )
 
 # Every scenario smoke.gd knows must be on one of the lists above.

@@ -40,10 +40,12 @@ pub enum Trader {
     Patron,
     /// The Sealkeepers, who come in the second act.
     Keepers,
+    Collector,
+    Goldsmith,
 }
 
 impl Trader {
-    pub const ALL: [Trader; 10] = [
+    pub const ALL: [Trader; 12] = [
         Self::Fence,
         Self::Smith,
         Self::Outfitter,
@@ -54,6 +56,8 @@ impl Trader {
         Self::Hiring,
         Self::Patron,
         Self::Keepers,
+        Self::Collector,
+        Self::Goldsmith,
     ];
 
     fn row(self) -> &'static TraderRow {
@@ -71,12 +75,22 @@ impl Trader {
         &self.person().name
     }
 
+    fn specialist(self) -> bool {
+        matches!(self, Self::Collector | Self::Goldsmith)
+    }
+
+    /// What a roadside buyer wants, and what they fear.
+    pub fn specialty(self) -> Option<&'static str> {
+        self.specialist().then(|| self.person().specialty.as_str())
+    }
+
     /// Whether prices with them are haggled over.
     pub fn haggles(self) -> bool {
-        matches!(
-            self,
-            Self::Fence | Self::Smith | Self::Outfitter | Self::Witch
-        )
+        self.specialist()
+            || matches!(
+                self,
+                Self::Fence | Self::Smith | Self::Outfitter | Self::Witch
+            )
     }
 }
 
@@ -340,6 +354,12 @@ pub struct TraderRow {
     pub person: String,
     /// What a looter's Bargain is rolled against.
     pub bargain: i32,
+    /// Roadside buyers pay a premium for these goods.
+    #[serde(default)]
+    pub buys: Vec<ItemKind>,
+    /// Goods turned away with a warning instead of a plain refusal.
+    #[serde(default)]
+    pub avoids: Vec<ItemKind>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -445,6 +465,7 @@ pub struct CampData {
     pub stages: Vec<(Stage, u32)>,
     pub traders: Vec<TraderRow>,
     pub buying: Buying,
+    pub specialist_pays: i32,
     pub fence: FenceRow,
     pub smith: SmithRow,
     pub witch_buys: Vec<ItemKind>,
@@ -468,7 +489,7 @@ pub struct CampData {
     pub hired: crate::hire::HireData,
 }
 
-const PEOPLE: &str = "arsohfwpvg";
+const PEOPLE: &str = "arsohfwpvgdj";
 const BUILDINGS: &str = "ARSOHFWPVTG";
 const PROPS: &str = "nbckleui*";
 
@@ -484,6 +505,8 @@ fn person_of(ch: char) -> Option<Trader> {
         'p' => Trader::Hiring,
         'v' => Trader::Patron,
         'g' => Trader::Keepers,
+        'd' => Trader::Collector,
+        'j' => Trader::Goldsmith,
         _ => return None,
     })
 }
@@ -572,15 +595,43 @@ impl CampData {
                 .zip(Trader::ALL)
                 .any(|(row, id)| row.id != id)
         {
-            return bad("traders must list all ten, in order".into());
+            return bad("traders must list everyone in order".into());
         }
         for row in &self.traders {
-            if text().person(&row.person).is_none() {
+            let Some(person) = text().person(&row.person) else {
                 return bad(format!(
                     "{:?}: nobody called \"{}\" in data/text/camp.ron",
                     row.id, row.person
                 ));
+            };
+            if row.id.specialist() {
+                if row.buys.is_empty()
+                    || row.avoids.is_empty()
+                    || person.specialty.is_empty()
+                    || person.refusal.is_empty()
+                    || !person.appraisal.contains("{percent}")
+                {
+                    return bad(format!("{:?}: missing tastes or lines", row.id));
+                }
+                for kind in &row.avoids {
+                    if row.buys.contains(kind)
+                        || !self
+                            .traders
+                            .iter()
+                            .any(|other| other.id.specialist() && other.buys.contains(kind))
+                    {
+                        return bad(format!("{:?}: another buyer must take {kind:?}", row.id));
+                    }
+                }
+                if self.stock.iter().any(|s| row.buys.contains(&s.item)) {
+                    return bad(format!("{:?}: cannot buy shop stock at a premium", row.id));
+                }
             }
+        }
+        if self.specialist_pays - self.buying.fumble <= self.fence.most
+            || self.specialist_pays + self.buying.most > 100
+        {
+            return bad("specialist rates must beat the fence without exceeding full value".into());
         }
         if self.stages.iter().map(|s| s.0).collect::<Vec<_>>()
             != [Stage::Camp, Stage::Palisade, Stage::Town]
@@ -592,7 +643,7 @@ impl CampData {
         for (i, row) in self.stock.iter().enumerate() {
             // The keepers sell at the list price and do not haggle.
             let sells = row.trader.haggles() || row.trader == Trader::Keepers;
-            if !sells || row.trader == Trader::Fence {
+            if !sells || row.trader == Trader::Fence || row.trader.specialist() {
                 return bad(format!(
                     "stock row {}: {:?} sells nothing",
                     i + 1,
@@ -700,7 +751,7 @@ pub struct CampState {
     pub(crate) trailhead: Option<GridPos>,
     /// Silver left with the fence, in tenths.
     pub banked: u32,
-    /// Silver the fence has paid out, to every looter of this world.
+    /// Silver the fence and the roadside buyers have paid to all looters.
     pub fenced: u32,
     /// Development points not yet spent.
     pub points: u32,
@@ -1412,18 +1463,31 @@ impl World {
                     (d.fence.pays + friend + d.fence.step * result.degrees as i32)
                         .min(d.fence.most + friend)
                 }
-            } else if result.fumble {
-                d.buying.fumble
-            } else if result.success {
-                -(d.buying.step * result.degrees as i32).min(d.buying.most)
             } else {
-                0
+                let discount = if result.fumble {
+                    -d.buying.fumble
+                } else if result.success {
+                    (d.buying.step * result.degrees as i32).min(d.buying.most)
+                } else {
+                    0
+                };
+                if trader.specialist() {
+                    d.specialist_pays + discount
+                } else {
+                    -discount
+                }
             };
             self.camp.haggled.push((trader, percent));
             let held = result.success;
             events.push(Event::Check(result));
             events.push(Event::Message(if trader == Trader::Fence {
                 format!("He will pay {percent} in the hundred this visit.")
+            } else if trader.specialist() {
+                text()
+                    .camp
+                    .specialist_rate
+                    .replace("{name}", trader.name())
+                    .replace("{percent}", &percent.to_string())
             } else if percent < 0 {
                 format!("You talk the prices down by {} in the hundred.", -percent)
             } else if percent > 0 {
@@ -1453,6 +1517,8 @@ impl World {
         self.camp.haggled.iter().find(|(t, _)| *t == trader).map_or(
             if trader == Trader::Fence {
                 data().camp.fence.pays + self.fence_friend()
+            } else if trader.specialist() {
+                data().camp.specialist_pays
             } else {
                 0
             },
@@ -1572,6 +1638,15 @@ impl World {
         out
     }
 
+    /// What makes this buyer turn away an otherwise saleable kind of loot.
+    pub fn bid_refusal(&self, trader: Trader, id: ItemId) -> Option<&'static str> {
+        (trader.specialist()
+            && trader.row().avoids.contains(&self.item(id).kind)
+            && !self.promised(id)
+            && self.carried_items().contains(&id))
+        .then(|| trader.person().refusal.as_str())
+    }
+
     /// What a trader would pay for a carried item, in tenths, and why
     /// that much. `None` if they do not buy such things.
     pub fn bid(&self, trader: Trader, id: ItemId) -> Option<(u32, String)> {
@@ -1590,6 +1665,23 @@ impl World {
         // Promised to her, or the keepers' and not anyone's to sell.
         if self.promised(id) || self.item(id).kind == ItemKind::SealStone {
             return None;
+        }
+        if trader.specialist() {
+            if !trader.row().buys.contains(&item.kind) {
+                return None;
+            }
+            let rate = self.haggle(trader) as u32;
+            let mut why = trader
+                .person()
+                .appraisal
+                .replace("{percent}", &rate.to_string());
+            if !item.identified {
+                why.push(' ');
+                why.push_str(&text().camp.unknown_stone);
+            }
+            // Use only visible value. Round up to a whole silver so even a
+            // copper ring or figurine earns a premium over the fence.
+            return Some(((item.value() * rate).div_ceil(1000) * 10, why));
         }
         let d = &data().camp;
         let value = self.true_value(id);
@@ -2148,7 +2240,7 @@ impl World {
                     out.extend(self.keepers_talk_offer());
                 }
             }
-            Trader::Outfitter => {}
+            Trader::Outfitter | Trader::Collector | Trader::Goldsmith => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
             let price = self.cleansing_price(crate::testament::rules().lift_curse * 10);
@@ -2212,13 +2304,28 @@ impl World {
     }
 
     /// Silver changed hands with a trader: enough of it is a step up.
-    fn business(&mut self, trader: Trader, tenths: u32, events: &mut Vec<Event>) {
+    fn business(&mut self, deal: Deal, tenths: u32, events: &mut Vec<Event>) {
+        let trader = deal.trader();
         let d = crate::rumour::rules();
         let step = d.standing_silver * 10;
         let row = self.esteem_mut(trader);
-        row.2 += tenths;
+        // The roadside buyers do no other business. A repurchase cancels
+        // the original sale, including any standing it earned.
+        if trader.specialist() && matches!(deal, Deal::BuyBack(..)) {
+            while row.2 < tenths && row.1 > 0 {
+                row.1 -= 1;
+                row.2 += step;
+            }
+            row.2 = row.2.saturating_sub(tenths);
+            return;
+        }
+        row.2 = row.2.saturating_add(tenths);
         let mut rose = false;
         while row.2 >= step {
+            // Keep the excess while a large sale can still be undone.
+            if trader.specialist() && row.1 == d.standing_most {
+                break;
+            }
             row.2 -= step;
             if row.1 < d.standing_most {
                 row.1 += 1;
@@ -2312,8 +2419,11 @@ impl World {
         let turns = self.strike(deal, events);
         // Silver that changed hands is what a trader remembers.
         let moved = before.abs_diff(self.funds());
-        if moved > 0 && !matches!(deal, Deal::Deposit | Deal::Withdraw(_)) {
-            self.business(deal.trader(), moved, events);
+        if moved > 0
+            && !matches!(deal, Deal::Deposit | Deal::Withdraw(_))
+            && !deal.trader().specialist()
+        {
+            self.business(deal, moved, events);
         }
         turns
     }
@@ -2370,14 +2480,22 @@ impl World {
                     return 0;
                 }
                 let Some((price, _)) = self.bid(trader, id) else {
-                    say(events, format!("{} does not buy that.", capital(name)));
+                    if let Some(reason) = self.bid_refusal(trader, id) {
+                        say(events, format!("{name}: \"{reason}\""));
+                    } else {
+                        say(events, format!("{} does not buy that.", capital(name)));
+                    }
                     return 0;
                 };
                 let (kind, what) = (self.item(id).kind, self.item(id).display_name());
                 self.destroy_item(id);
                 self.kept.0.push((trader, id, price));
                 self.earn(price, events);
-                if trader == Trader::Fence {
+                // Credit the gross price before a hired hand takes a share.
+                if trader.specialist() {
+                    self.business(deal, price, events);
+                }
+                if trader == Trader::Fence || trader.specialist() {
                     self.hired_cut(price, events);
                     let before = self.camp_stage();
                     self.camp.fenced += price / 10;
@@ -2388,6 +2506,8 @@ impl World {
                             "Stakes are going up round the camp. There is enough coming out of the ground now to be worth a fence.".to_string(),
                         );
                     }
+                }
+                if trader == Trader::Fence {
                     match self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
                         Some((_, n)) => *n += 1,
                         None => self.camp.sold.push((kind, 1)),
@@ -2411,6 +2531,9 @@ impl World {
                 };
                 let (_, _, price) = self.kept.0.remove(i);
                 self.pay(price, events);
+                if trader.specialist() {
+                    self.business(deal, price, events);
+                }
                 let here = self.player().pos;
                 self.reattach(id, ItemLocation::Ground(here), None);
                 let what = self.item(id).display_name();
@@ -2418,10 +2541,11 @@ impl World {
                     .carried_storages()
                     .into_iter()
                     .any(|c| self.move_to_container(id, c, None));
-                if trader == Trader::Fence {
-                    // The camp is no richer for a sale undone, and the
-                    // fence no fuller of the kind.
+                if trader == Trader::Fence || trader.specialist() {
+                    // The camp is no richer for a sale undone.
                     self.camp.fenced = self.camp.fenced.saturating_sub(price / 10);
+                }
+                if trader == Trader::Fence {
                     let kind = self.item(id).kind;
                     if let Some((_, n)) = self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
                         *n = n.saturating_sub(1);
@@ -3071,7 +3195,7 @@ mod tests {
         assert!(w.at_camp());
         assert_eq!(w.purse(), 300, "thirty silver");
         // The Sealkeepers come later, with the story's second act.
-        assert_eq!(w.camp_folk().count(), 9);
+        assert_eq!(w.camp_folk().count(), 11);
         for trader in Trader::ALL.into_iter().filter(|t| *t != Trader::Keepers) {
             assert_eq!(w.camp_folk().filter(|(_, t)| *t == trader).count(), 1);
             assert!(!trader.name().is_empty());
@@ -3386,6 +3510,102 @@ mod tests {
         w.travel(&mut Vec::new());
         w.travel(&mut Vec::new());
         assert!(w.camp.sold.is_empty() && w.camp.haggled.is_empty());
+    }
+
+    #[test]
+    fn roadside_buyers_have_opposite_superstitions_and_pay_for_cheap_finds() {
+        let mut w = camp(7, Background::Thief);
+        let figure = give(&mut w, Find::plain(ItemKind::Figurine));
+        let ring = give(&mut w, Find::plain(ItemKind::Ring));
+        for (buyer, wanted, feared, price) in [
+            (Trader::Collector, figure, ring, 30),
+            (Trader::Goldsmith, ring, figure, 20),
+        ] {
+            beside(&mut w, buyer);
+            assert!(w.trades_goods(buyer) && w.wares(buyer).is_empty());
+            let lines = buyer.specialty().unwrap();
+            assert_eq!(lines.lines().count(), 2);
+            assert!(lines.lines().all(|l| l.chars().count() <= 44));
+            assert_eq!(w.bid(buyer, wanted).unwrap().0, price);
+            assert!(price > w.bid(Trader::Fence, wanted).unwrap().0);
+            assert!(w.bid_refusal(buyer, wanted).is_none());
+            assert!(w.bid(buyer, feared).is_none());
+            let why = w.bid_refusal(buyer, feared).unwrap();
+            let before = w.funds();
+            let events = w.perform(Action::Deal(Deal::Sell(buyer, feared)));
+            assert!(messages(&events).contains(why));
+            assert_eq!(w.funds(), before);
+            assert!(w.carried_items().contains(&feared));
+            assert_eq!(w.bargain_struck(buyer), None);
+            w.talk(buyer, &mut Vec::new());
+            let rate = w.bargain_struck(buyer).unwrap();
+            assert!((70..=90).contains(&rate));
+            let mut again = Vec::new();
+            w.talk(buyer, &mut again);
+            assert!(!again.iter().any(|e| matches!(e, Event::Check(_))));
+            assert_eq!(w.bargain_struck(buyer), Some(rate));
+        }
+        assert!(w.bid_refusal(Trader::Fence, figure).is_none());
+        assert!(Trader::Fence.specialty().is_none());
+    }
+
+    #[test]
+    fn the_goldsmith_cannot_name_an_unidentified_stone_by_its_price() {
+        let mut w = camp(7, Background::Thief);
+        let goldsmith = Trader::Goldsmith;
+        beside(&mut w, goldsmith);
+        for kind in [ItemKind::Gem, ItemKind::GemRing, ItemKind::GemNecklace] {
+            let id = give(
+                &mut w,
+                Find {
+                    gem: Some(GemKind::Amber),
+                    ..Find::plain(kind)
+                },
+            );
+            let unseen = w.bid(goldsmith, id).unwrap();
+            assert!(unseen.1.contains(&text().camp.unknown_stone));
+            w.items[id.0 as usize].gem = Some(GemKind::Ruby);
+            assert_eq!(w.bid(goldsmith, id).unwrap(), unseen);
+            w.items[id.0 as usize].identified = true;
+            let named = w.bid(goldsmith, id).unwrap();
+            assert!(named.0 > unseen.0 && named.0 > w.bid(Trader::Fence, id).unwrap().0);
+            assert!(!named.1.contains(&text().camp.unknown_stone));
+            haggled(&mut w, goldsmith, 90);
+            assert!(w.bid(goldsmith, id).unwrap().0 > named.0);
+            w.camp.haggled.clear();
+        }
+    }
+
+    #[test]
+    fn specialist_buybacks_reverse_silver_growth_and_standing_without_flooding_the_fence() {
+        let mut w = camp(7, Background::Thief);
+        let buyer = Trader::Collector;
+        beside(&mut w, buyer);
+        let mask = give(
+            &mut w,
+            Find {
+                make: Some(Make::Gold),
+                ..Find::plain(ItemKind::BurialMask)
+            },
+        );
+        let before = w.funds();
+        let price = w.bid(buyer, mask).unwrap().0;
+        assert_eq!(w.reckon(buyer, &[], &[mask]).selling, price);
+        w.strike_basket(buyer, &[], &[mask]);
+        assert_eq!(w.funds(), before + price);
+        assert_eq!(w.camp.fenced, price / 10);
+        assert!(w.camp.sold.is_empty());
+        assert_eq!(w.esteem(buyer), crate::rumour::rules().standing_most);
+        assert_eq!(w.esteem(Trader::Fence), 0);
+        let buy_back = Deal::BuyBack(buyer, mask);
+        assert_eq!(w.reckon(buyer, &[buy_back], &[]).buying, price);
+        assert!(w.wares(Trader::Goldsmith).is_empty());
+        w.strike_basket(buyer, &[buy_back], &[]);
+        assert_eq!(w.funds(), before);
+        assert_eq!(w.camp.fenced, 0);
+        assert_eq!(w.esteem(buyer), 0);
+        assert_eq!(w.esteem_mut(buyer).2, 0);
+        assert_eq!(w.bid(buyer, mask).unwrap().0, price);
     }
 
     #[test]

@@ -205,6 +205,12 @@ pub struct Person {
     pub place: String,
     pub name: String,
     pub examine: String,
+    #[serde(default)]
+    pub specialty: String,
+    #[serde(default)]
+    pub refusal: String,
+    #[serde(default)]
+    pub appraisal: String,
     pub greetings: Vec<String>,
     pub marked: Vec<String>,
     pub idle: Vec<String>,
@@ -221,6 +227,10 @@ pub struct Carousing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CampText {
+    pub passer_by: String,
+    pub market: [String; 3],
+    pub specialist_rate: String,
+    pub unknown_stone: String,
     pub fittings: [String; 6],
     pub work_news: [String; 7],
     pub bench: [String; 3],
@@ -704,6 +714,10 @@ fn load() -> Result<Text, String> {
         }
         lines.iter_mut().for_each(fix);
     }
+    fix(&mut camp.passer_by);
+    camp.market.iter_mut().for_each(fix);
+    fix(&mut camp.specialist_rate);
+    fix(&mut camp.unknown_stone);
     camp.arrival.iter_mut().for_each(fix);
     if camp.old_hand.greetings.is_empty() || camp.old_hand.leaving.is_empty() {
         return Err("data/text/camp.ron: the old hand has nothing to say".into());
@@ -722,6 +736,9 @@ fn load() -> Result<Text, String> {
         fix(&mut p.place);
         fix(&mut p.name);
         fix(&mut p.examine);
+        fix(&mut p.specialty);
+        fix(&mut p.refusal);
+        fix(&mut p.appraisal);
         for lines in [
             &mut p.greetings,
             &mut p.marked,
@@ -874,9 +891,9 @@ mod tests {
     }
 
     #[test]
-    fn the_camp_text_has_its_ten_people_and_no_brackets_left() {
+    fn the_camp_text_has_all_its_people_and_no_brackets_left() {
         let t = text();
-        assert_eq!(t.camp.people.len(), 10);
+        assert_eq!(t.camp.people.len(), crate::camp::Trader::ALL.len());
         for p in &t.camp.people {
             assert!(
                 !p.greetings.is_empty() && !p.farewells.is_empty(),
@@ -888,7 +905,7 @@ mod tests {
                 .iter()
                 .chain(&p.idle)
                 .chain(&p.farewells)
-                .chain([&p.examine])
+                .chain([&p.name, &p.examine, &p.specialty, &p.refusal, &p.appraisal])
             {
                 assert!(!line.contains('['), "{line}");
             }

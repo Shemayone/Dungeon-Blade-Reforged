@@ -4,6 +4,10 @@
 // customer, greeting one who bears a sorcerer's mark, idle talk, and
 // farewell. {name} is the player's looter, {item} an item being traded.
 (
+    passer_by: "Passing burglar · {trade}",
+    market: ("Wanted here", "Buy back", "Bargain this visit  ·  The buyer pays {rate} in the hundred."),
+    specialist_rate: "{name} offers {percent} in the hundred this visit.",
+    unknown_stone: "A stone without a name fetches the price of amber.",
     fittings: (
         "A clay-stained blanket. Someone has stitched a name into the hem.",
         "A digger’s sack. Two worn handles poke out of the top.",
@@ -262,6 +266,44 @@
                 "Go with the closed eye.",
                 "Shut what you can behind you.",
             ],
+        ),
+        (
+            id: "collector",
+            place: "Figurine stall",
+            name: "[collector]",
+            examine: "An old woman in plum wool, her white hair pinned up with a sliver of bone. She has arranged a little clay family round a silver cup.",
+            specialty: "I buy figurines, masks and grave ware.\nRings call the dead back for their due.",
+            refusal: "The last ring I bought brought its finger with it. Try [goldsmith].",
+            appraisal: "{percent} in the hundred for my collection.",
+            greetings: [
+                "Have you a little horse? I've had a rider waiting here all winter.",
+                "Mind the cups. The thin ones are worth twice what you'd think.",
+            ],
+            marked: ["Keep your gloves on, dear. The clay takes a mark."],
+            idle: [
+                "This one has her thumb in her mouth. Somebody remembered her just so.",
+                "A mask for a king, a bowl for his dog. They went into the same hole.",
+            ],
+            farewells: ["Wrap the little ones in wool for me."],
+        ),
+        (
+            id: "goldsmith",
+            place: "Goldsmith",
+            name: "[goldsmith]",
+            examine: "A broad man with a copper beard and a blackened thumb. He weighs a torc against a row of tiny brass ducks.",
+            specialty: "I buy gems, rings and other ornaments.\nThose little grave folk walk at night.",
+            refusal: "No figurines. One walked into my bed once. Take it to [collector].",
+            appraisal: "{percent} in the hundred by my scales.",
+            greetings: [
+                "Lay the gold here. The stones look better on the black cloth.",
+                "A bent brooch weighs just as much. I'll give you good silver for it.",
+            ],
+            marked: ["Stand back a pace. You're making the scales twitch."],
+            idle: [
+                "Have the fence name your stones first. I pay amber money till he does.",
+                "First thing I made was a ring for my mother. Still a bit square on one side.",
+            ],
+            farewells: ["Watch for a glint in the sweepings."],
         ),
     ],
 

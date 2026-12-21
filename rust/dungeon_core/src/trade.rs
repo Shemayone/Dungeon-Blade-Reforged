@@ -37,10 +37,7 @@ impl World {
     /// Whether this trader deals in goods over a counter (rather than
     /// only in services and talk).
     pub fn trades_goods(&self, trader: Trader) -> bool {
-        matches!(
-            trader,
-            Trader::Fence | Trader::Smith | Trader::Outfitter | Trader::Witch
-        ) || !self.wares(trader).is_empty()
+        trader.haggles() || !self.wares(trader).is_empty()
     }
 
     /// What the trader lays out: their stock for this camp and what was
@@ -68,8 +65,8 @@ impl World {
     }
 
     /// How the Bargain check went with this trader this visit: what the
-    /// prices are moved by, in the hundred (for the fence, what he pays
-    /// in the hundred). `None` before it is rolled, or with those who do
+    /// prices are moved by, in the hundred (for the fence and the roadside
+    /// buyers, what they pay). `None` before it is rolled, or with those who do
     /// not haggle.
     pub fn bargain_struck(&self, trader: Trader) -> Option<i32> {
         (trader.haggles() && self.camp.haggled.iter().any(|(t, _)| *t == trader))

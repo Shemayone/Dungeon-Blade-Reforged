@@ -4,6 +4,7 @@ Feet and hems stay put on the second idle beat. The third frame is each
 person's trade gesture.
 """
 
+from bestiary import Creature, strip_poses, tint
 from players import (CLOAK, COAT, FACE, FANGS, FAR, FIST, HOOD, JERKIN, LEGS,
                      NEAR, ROBE, Figure)
 
@@ -457,3 +458,272 @@ CREATURES = {
     name: dict(size=64, idle=pose(name, 0), idle2=pose(name, 1), attack=pose(name, 2))
     for name in TRADES
 }
+
+
+# A fired-clay servant stands up in her palm. The smaller pieces on the
+# velvet tray below are already hers.
+SERVANT = """
+....ddd
+...dHHDo
+...oDkDd
+....oDd
+..odDDDo
+.odDHDddo
+odoDddodo
+ododDDodo
+.ooDddoo
+...dDdo
+...dodo
+..od.oo
+..od.oo
+.ooo.ooo
+"""
+TRAY = """
+...O..................O
+..oGokkkkkkkkkkkkkkkkoGo
+..owoKKKKkkkkkkkkKKKKowo
+..owoKKKKkkkkkkkkKKKKowo
+..oWokkkkkkkkkkkkkkkkoWo
+..oWokkkkkkkkkkkkkkkkoWo
+..oWokkkkkkkkkkkkkkkkoWo
+..oWokkkkkkkkkkkkkkkkoWo
+..oWokkkkkkkkkkkkkkkkoWo
+..oWokkkkkkkkkkkkkkkkoWo
+..oWokkkkkkkkkkkkkkkkoWo
+..owokkkkkkkkkkkkkkkkowo
+.uUUuUuuuuuUuuuuUuuuuUuu
+OGGOOOOOOOOOOGOOOOOOOOGGo
+oOollWlWWWWwOOwWWWWllWOo
+.wwwwwwwwwwwwwwwwwwwwww
+"""
+DOLL = """
+..Dd
+..od
+.oDdo
+oDodo
+.odo
+..do
+.odo
+.o.o
+"""
+PLUM_SKIRT = """
+.........uuuuUUuuuuuu
+........uUUuuuuuuUuuuu
+.......uUUuuukuuuUUuuuu
+......uUUuuuukkuuUUuukuu
+......uUuuuuukkuuuUUukuu
+.....uUUuuuuukkuuuUUukuuu
+.....uUuuuuukkkuuuUUukkuu
+....uuUuuuukkkkuuuUuukkkuu
+....uUUuuukkkkuuUUuuukkuuu
+....uUuuuukkkuuuUuuuukkuUu
+...uuUuuukkkkuuUUuuuuukkuUu
+...uUUuuukkkkuuUuuuuuukkuUu
+..uuUuuukkkkuuUUuuuukuukkuuu
+..uUUuuukkkkuuUuuuuukkukkuuUu
+.uuUuuukkkkuuUUuuuuukkukkkuUu
+.uUUuuukkkkuuUuuuuuukkukkkkuuU
+.uUuuukkkkuuUUuuuuuuukkuukkuuUu
+uUUuuukkkkuuUuuuuuuuukkuukkkkuuu
+uUuuukkkkuuUUuuuuuuuukkkuuukkuUu
+uUuukkkkkuuUuuuuuuuuukkkuuukkuuUu
+uuukkkkkuuUUuuuuuuuukkkkuuukkkuUu
+uurkkkkuuUUuuuuuuukkkkkuuuukkkkuu
+uukkkkuuUUuuuuuukkkkkkuuuuukkkkku
+uuukkuuUUuuuukkkkkkuuuUUuuuuukkuu
+uUuuuUUuuuukkkkuuUUUUuuuoOGGGOooo
+uUUUUUuuuoOGGGGGOOoooOGGOooouuuu
+.ooOGGGOOooooouuuuuuuuu...uuu
+..uuuuuuuuuuuuuuu
+"""
+
+
+def figurine_collector(pose):
+    f = Creature()
+    x, y = ((0, 0), (0, 1), (2, 0), (0, 0))[pose]
+    f.stamp(13, 37, BOOTS)
+    f.stamp(12, 31, PLUM_SKIRT)
+    f.stamp(7+x, 16+y, tint(CLOAK, "bBa", "vuU"))
+    if pose != 3:
+        # She lifts the clay figure to eye level to check the glaze.
+        h = 17 if pose == 2 else 28+y
+        f.stroke("vuUUuuv", (35+x, 22+y), (41, 31+y), (46, h+4))
+        f.stamp(42, h+2, "oOG\noOGGOo\n.ooOGO\n...oo")
+        f.stamp(45, h, "....d\n...dD......ddD\n..dDHDDDDDDDd\n.dDDDDDddddd\n.ddddff")
+        f.stamp(47, h-13, SERVANT)
+    f.stamp(19+x, 16+y, tint(ROBE, "bBa", "vuU"))
+    f.stamp(20+x, 17+y, """
+        ..iIIIi......iIIi
+        .iIFFFIi....iIFFi
+        .IF44IFFIiiIFFII
+        .IIFFIIFFIIIFIIi
+        ..iiiIIF4FFFIIi
+        ...oooiIIFIIio
+        ....GooiIIioG
+        .....oGoiioO
+        ......oOGO
+        .......GJG
+        ........G
+    """)
+    f.stamp(20, 30, GIRDLE)
+    # A silver bun fastened by two pins and a long gold earring.
+    f.stamp(14+x, 3+y, """
+        ..J
+        ..OG.....G
+        ...OG...O...23333332
+        ...2233G2.23444443332
+        .234433233443332223332
+        23433222343322233323332
+        23322211333233322ifddDd
+        2322111uG223321ifdDHHDD
+        .222112uO233211fddDddDD
+        .12221uoG23211fdWffddDD
+        ..111..uO22111dfDkkkfDD
+        ........u211ddfdD4kdDDH
+        ........1211dDdfdDdDDDHd
+        .........211fdfdddfDdD
+        ..........11oGffdddrRf
+        ...........1oOffdDDdd
+        ............GJOffddd
+        .............G
+    """)
+    f.stamp(11+x, 19+y, tint(NEAR, "fdDH", "vuUu"))
+    if pose == 3:
+        return f.down()
+    f.stamp(3+x, 25+y, TRAY)
+    for dx, inks in ((4, "Ddo"), (10, "FIi"), (16, "GOL")):
+        f.stamp(3+x+dx, 29+y, tint(DOLL, "Ddo", inks))
+    f.stamp(11+x, 38+y, "...dD.DD.D\n..fDDdDddD\n..ddDdddf\n...fffff")
+    return f
+
+# The burnished front hangs from two leather loops. The only bright
+# stitches in the teal apron are along the seams and the hammer pocket.
+WORK_APRON = """
+....oO..............oO
+....oO..............oO
+....oOqqqqqqqqqqqqqqoO
+...qXQOGQQQQQQQQQGOQXq
+...qqQXQQQQQQQQQQXQQqq
+...qQXXQQQQQQQQQQQQQQq
+...qQXXQQQQQQQQQQQQQQq
+...qQXXQQQQQQQQQQQQQQq
+..qQXQQXQQQQQQQQQQQqqq
+..qQXQQXXXXXQQQQQqqqqq
+..qQXQQQQQQQQQQqqqqQQq
+..qQXQQQQQQQqqqqqQQQQq
+..qQXQQQQQqqqqqQQQQQqq
+..qQQQQqqqqqQQQQQQQQqq
+..qQQqqqqqQQQQQQQQQqqq
+..qqqqQQQQQQQQQQQQQQqq
+..qQXQQQQQQQQQQQQQQQXq
+..qQXQQQQQQQQQQQQQQQXq
+.qQXQQQQQQQQQQQQQQQQXqq
+.qQXQQQQQQQQQQQQQQQQQXq
+.qQXQQQQQQQQQQQQQQQQQXq
+.qQXQQQQQQqqQQQQQQQQQXq
+qQXQQQQQqqQQQQQQQQQQQXqq
+qQXQQQQqqQQQQQQQQqqQQQXq
+qQXQQQqqQQQQQQQqqqQQQQXq
+qQXQQqqQQQQQQqqqqQQQQQXq
+qQXQQQQQQQQqqqqqQQQQQQXq
+qQXQQQQqqqqqqQQQQQQQQQXq
+qQXXXXXXXXXXXXXXXXXXXXXq
+.qQQQQQQQQQQQQQQQQQQQQq
+..qqqqqqqqqqqqqqqqqqqq
+"""
+TORC = """
+...OGG......GGO
+..OGJG......GJG
+.OJGo........oGO
+.GGo..........OG
+oJGo..........oGo
+oGO............GO
+oGO............GO
+oGOo..........oGO
+.OGG..........OG
+.oOGGo......oGGo
+..oOGGGooooGGGo
+....ooOGGGGOo
+......oGpRGo
+......GpJpRG
+......oGRRGo
+.......oGGo
+........o
+"""
+
+
+def goldsmith(pose):
+    f = Creature()
+    x, y = ((0, 0), (0, 1), (2, 0), (0, 0))[pose]
+    f.stamp(13, 37, BOOTS)
+    if pose != 3:
+        # Offer up the ruby torc by its open end.
+        h = 12 if pose == 2 else 22+y
+        f.stroke("kfdDHDDdfk", (37+x, 20+y), (42, 28+y), (48, h+1))
+        f.stamp(39, 27+y, "w...DDd\nwdDDDdd\nwddddd\n.wfff\n..ww")
+        f.stamp(45, h, TORC)
+        f.stamp(44, h-2, FIST)
+        if pose == 2:
+            f.stamp(56, 8, "..J\n..J\nJJJJJ\n..J\n..J")
+    f.stamp(17+x, 14+y, tint(JERKIN, "bBa", "iIF"))
+    f.stamp(16, 16, WORK_APRON)
+    f.stamp(36+x, 17+y, "..iIIi\n.iIFFFIi\n.iIF44IIi\n.iFFIIii\n..Iiii")
+    f.stamp(18, 30, GIRDLE)
+    f.stamp(23+x, 3+y, """
+        .......ffddddd
+        .....fdDDHHHHHDd
+        ....fdDDHHHHHHDDd
+        ...odDDHHDDDDDDdd
+        ..oodDDDddddddddd
+        .ooWdddffffddffff
+        .oWwWwWWwwwoGOooO
+        oWWwWOOGGGGJ43GOo
+        oWwwWoofddoGYXODH
+        .WWdDDdoffoGGGoDHd
+        .WWdDfoofdDddDDDH
+        .WWfdoooLlOoooddf
+        ..WooOOLLlooOOOOoo
+        ..wooOOLloowwooOoo
+        ...ooOoolloooooooo
+        ...wooOoooooLlooow
+        ....wooOollloooow
+        ....woooOlooooww
+        .....wooOooowww
+        ......wooooow
+        .......wwoow
+    """)
+    f.stamp(26+x, 13+y, "GO....O\noo.....O\nG.....o\n.....o\n....o\n...o")
+    f.stamp(9+x, 17+y, NEAR)
+    f.stamp(10+x, 16+y, """
+        .......iIIIIii
+        .....iIFFFF4FFI
+        ....iIF4444FFFIIi
+        ...iIF44FFIIIIIii
+        ...iIFFIIIIiiii
+        ..iIiiiIiiIIIi
+        .iIFFFFFIIIIi
+        .iIiiiiIIIIi
+        ..iiiii
+    """)
+    f.stamp(20, 33, "..2\n.34\n.32.3\n.32.3\n.32.2\n.32.2\nGoooOO\nGooOoo\n.22.1\n.12")
+    f.stamp(25, 32, """
+        .433334333
+        33322333332
+        2222122111
+        ....olW
+        ....olW
+        ....olW
+        qXXXXXXXXXq
+        qXQQQQQQQXq
+        qXQQQQQQQXq
+        qQXQQQQQXQq
+        .qQXXXXXQq
+        ..qqqqqqq
+    """)
+    return f.down() if pose == 3 else f
+
+
+CREATURES.update({
+    "figurine_collector": strip_poses(figurine_collector),
+    "goldsmith": strip_poses(goldsmith),
+})

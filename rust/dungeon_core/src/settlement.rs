@@ -176,7 +176,7 @@ impl World {
     /// The camp's trades and buildings by name, each with the middle of
     /// its ground, for the map.
     pub fn camp_labels(&self) -> Vec<((f32, f32), String)> {
-        data()
+        let mut labels = data()
             .camp
             .plots
             .iter()
@@ -196,7 +196,18 @@ impl World {
                     ));
                 }
                 out
-            })
+            });
+        // The two outdoor buyers have no roof to carry a map label.
+        for (id, trader) in self.camp_folk() {
+            if matches!(trader, Trader::Collector | Trader::Goldsmith) {
+                let pos = self.structure(id).pos;
+                labels.push((
+                    (pos.x as f32 + 0.5, pos.y as f32 + 0.5),
+                    trader.person().place.clone(),
+                ));
+            }
+        }
+        labels
     }
 
     pub fn plot_name(&self, p: &Plot) -> String {
@@ -620,7 +631,7 @@ mod tests {
         assert_eq!(w.item(brooch).location, ItemLocation::Container(stash));
         assert_eq!(w.item(torc).location, ItemLocation::Ground(here));
         assert_eq!(w.camp.banked, 74);
-        assert_eq!(w.camp_folk().count(), 9);
+        assert_eq!(w.camp_folk().count(), 11);
         assert!(w.work_status().into_iter().all(|built| built));
     }
 }

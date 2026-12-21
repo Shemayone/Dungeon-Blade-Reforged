@@ -531,6 +531,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The alehouse market and the sisters’ portraits, 21 December 2026 (save version 49)
+
+- Oda Venn collects grave figures, masks and vessels. Silas Marr buys ornaments and stones. Each takes what the other fears. Their warnings express personal beliefs and never disclose an actual curse. Green edges mark bids and red edges mark the superstitious refusals. The fence remains available.
+- Both start at 75 percent, adjusted by the visit's Bargain roll to 70–90 percent. A bid uses the visible value, rounded up to whole silver so the cheapest finds still have a market. The normal hired share applies. Buying back one's own goods reverses the specialist's standing and town credit. Neither stall adds to the fence's supply.
+- Ten other burglars walk and pause on authored circuits. The turn clock keeps them in place after loading and they make way for the player. They do not consume combat turns, roll dice or change a gang's standing. Right-clicking identifies a passer-by.
+- The new traders are appended to the saved enum. The migration replaces crates and a barrel opposite the alehouse, so the two new pitches leave structure IDs and walkable squares alone. The released save test checks both buyers.
+- Maelis's portrait follows the state of her chains and eyes. Ysveth's veil stays up through the early errands. A portrait appears when standing beside a visible sister or pointing at her, and during the buyer's conversation. The faces use their own 96-pixel drawings. The visual pass awaits review.
+
 ### The sisters in the last tomb, 21 December 2026 (save version 48)
 
 - Standing Ysveth lifts the veil away from her waist. Her bent elbow and the space between her casting arm and hip keep the outline clear when the figure is one tile tall.

@@ -136,12 +136,13 @@ impl TerrainStrip {
 pub(crate) struct MapData {
     pub width: i32,
     pub height: i32,
+    pub camp: bool,
     /// One RGBA pixel a tile, in row order; nothing where unseen.
     pub pixels: Vec<u8>,
     pub terrain: Vec<TerrainStrip>,
     pub title: String,
     pub looter: (i32, i32),
-    /// Names of districts walked, each over the middle of its ground.
+    /// District centres, or the sites and outdoor stalls in camp.
     pub names: Vec<((f32, f32), String)>,
     pub pins: Vec<Pin>,
 }
@@ -252,13 +253,54 @@ impl IControl for MapUi {
             );
         }
 
-        for (at, name) in &self.data.names {
-            let px = if self.step == 0 { 13 } else { 17 };
-            let middle = origin + Vector2::new(at.0, at.1) * scale;
-            let w = width(name, px);
-            // Above the middle, where the pins are thickest.
-            let at = middle - Vector2::new(w / 2.0, scale * 6.0);
-            text(&mut c, at, name, px, FAINT);
+        let centre = |at: (f32, f32)| origin + Vector2::new(at.0, at.1) * scale;
+        if self.data.camp {
+            // Reserve every marker before fitting the signs around them.
+            let px = if self.step <= 1 { 12 } else { 15 };
+            let mut occupied = vec![Rect2::new(spot(self.data.looter), Vector2::ZERO).grow(9.)];
+            for (at, _) in &self.data.names {
+                let marker = Rect2::new(centre(*at), Vector2::ZERO);
+                occupied.push(marker.grow(4.));
+                c.draw_rect(marker.grow(3.), PANEL);
+                c.draw_rect(marker.grow(2.), GOLD);
+            }
+            // Give the two close-set stalls first choice on the market road.
+            for (at, name) in self.data.names.iter().rev() {
+                let pin = centre(*at);
+                let size = Vector2::new(width(name, px) + 10., px as f32 + 6.);
+                let area = (0..5)
+                    .flat_map(|row| {
+                        let gap = 6. + row as f32 * (size.y + 2.);
+                        [-gap - size.y, gap].into_iter().flat_map(move |dy| {
+                            [0., -0.2, 0.2, -0.4, 0.4, -0.6, 0.6].map(|dx| {
+                                Rect2::new(pin + Vector2::new((dx - 0.5) * size.x, dy), size)
+                            })
+                        })
+                    })
+                    .find(|r| occupied.iter().all(|other| !other.intersects(*r)))
+                    .unwrap_or(Rect2::new(
+                        pin - Vector2::new(size.x / 2., size.y + 6.),
+                        size,
+                    ));
+                occupied.push(area.grow(2.));
+                let end = pin.clamp(area.position, area.end());
+                c.draw_line(pin, end, GOLD);
+                c.draw_rect(area, Color::from_rgba(0.04, 0.04, 0.03, 0.83));
+                text(
+                    &mut c,
+                    area.position + Vector2::new(5., px as f32 + 2.),
+                    name,
+                    px,
+                    FAINT,
+                );
+            }
+        } else {
+            for (at, name) in &self.data.names {
+                let px = if self.step == 0 { 13 } else { 17 };
+                // Above the middle, where the pins are thickest.
+                let at = centre(*at) - Vector2::new(width(name, px) / 2., scale * 6.);
+                text(&mut c, at, name, px, FAINT);
+            }
         }
 
         let r = (scale * 0.8).clamp(4.0, 9.0);

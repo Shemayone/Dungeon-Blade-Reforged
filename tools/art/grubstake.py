@@ -483,6 +483,154 @@ def moor(seed, road=None):
     return p.image
 
 
+def market(goldsmith):
+    """Oda's and Silas's trade rugs. Keep the middle clear for a 64-pixel buyer."""
+    p = Paint(128, 64)
+    dark, ground, wool, thread = (
+        ("#102531", "#184048", "#27585b", "#4d9080") if goldsmith else
+        ("#281732", "#44203d", "#642b4d", "#9e4b64"))
+    ochre, straw = "#ac6843", "#e7aa64"
+    # Short knotted fringe, with a second thread showing where a tassel twists.
+    for y in range(35, 62, 3):
+        for x, sign in ((13, -1), (114, 1)):
+            end = x+sign*(4+p.r(3))
+            p.line([(x, y+1), (end, y+1)], INK, 2)
+            p.line([(x, y), (end, y)], ochre)
+            p.line([(x, y), (x+sign*2, y)], straw)
+    p.box(13, 35, 103, 29, "#1c1523")
+    p.box(12, 34, 104, 29, dark, INK)
+    p.box(14, 35, 100, 26, ground, ochre)
+    p.box(17, 38, 94, 20, wool, dark)
+    p.box(19, 40, 90, 16, ground, thread)
+    for _ in range(52):
+        p.box(21+p.r(85), 41+p.r(14), 2, 1, wool)
+    for y in (36, 59):
+        for x in range(17, 111, 6):
+            p.box(x, y, 4, 1, wool)
+            p.box(x+1, y, 2, 1, straw)
+    for x in (15, 111):
+        for y in range(36, 60, 4):
+            p.box(x, y, 2, 2, straw)
+    # Stepped lozenges and pairs of hooks picked out in dyed wool.
+    for x in (36, 64, 92):
+        for dy in range(-6, 7):
+            r = 12-2*abs(dy)
+            p.box(x-r, 48+dy, r*2+1, 1, thread)
+            if r >= 2:
+                p.box(x-r+2, 48+dy, r*2-3, 1, wool)
+            if r >= 6:
+                p.box(x-r+6, 48+dy, r*2-11, 1, dark)
+        p.box(x-2, 48, 5, 1, ochre)
+        p.box(x, 47, 1, 3, straw)
+        for d in (-1, 1):
+            for h in (-1, 1):
+                p.line([(x+7*d, 48+5*h), (x+11*d, 48+5*h),
+                        (x+11*d, 48+3*h), (x+10*d, 48+3*h)], ochre)
+    for x in (26, 103):
+        p.oval(x, 51, 12, 3, dark)
+        p.oval(x, 50, 9, 2, INK)
+    if goldsmith:
+        _scales_and_casket(p)
+    else:
+        _amphora_and_idols(p)
+    return p.image
+
+
+def _amphora_and_idols(p):
+    # Twin-handled redware jar with a black band and a shallow footed dish.
+    for x in (18, 30):
+        p.oval(x, 35, 4, 5, OAK, INK)
+        p.oval(x, 35, 2, 3, BARK, INK)
+    p.box(20, 46, 9, 5, WOOD, INK)
+    p.box(21, 49, 5, 1, OAK)
+    p.box(21, 29, 7, 9, WOOD, INK)
+    p.oval(24, 40, 7, 9, WOOD, INK)
+    p.oval(23, 39, 5, 8, OAK)
+    p.box(21, 29, 4, 6, OAK)
+    p.oval(24, 28, 5, 2, OAK, INK)
+    p.box(21, 28, 7, 1, BARK)
+    p.box(21, 29, 3, 1, "#f4a957")
+    p.line([(19, 38), (20, 36), (22, 34)], "#f4a957", 2)
+    p.box(20, 36, 1, 2, GOLD)
+    p.line([(20, 43), (21, 45), (23, 46)], "#f4a957")
+    p.box(18, 39, 13, 4, BARK)
+    p.line([(18, 40), (20, 41), (23, 40), (26, 41), (29, 40)], "#f4a957")
+    p.oval(32, 50, 5, 3, WOOD, INK)
+    p.oval(32, 48, 6, 2, "#f4a957", INK)
+    p.box(28, 48, 9, 1, BARK)
+    p.box(29, 49, 3, 1, GOLD)
+    p.box(30, 51, 5, 1, OAK)
+    # A stone idol and a smaller glazed companion with outstretched arms.
+    p.box(97, 46, 17, 6, WOOD, INK)
+    p.box(98, 47, 15, 1, OAK)
+    p.box(101, 48, 12, 1, BARK)
+    p.box(103, 50, 8, 1, BARK)
+    for x, y, lo, mid, hi in ((106, 28, "#84513c", "#ce9865", IVORY),
+                               (96, 34, "#26505a", TEAL, "#9ec8a9")):
+        p.box(x-4, y+14, 9, 4, lo, INK)
+        p.box(x-2, y+8, 5, 8, lo, INK)
+        p.oval(x, y+8, 5, 3, lo, INK)
+        p.oval(x, y+9, 3, 2, INK)
+        p.box(x-1, y+6, 3, 5, mid)
+        p.box(x-2, y+7, 3, 1, hi)
+        p.box(x-3, y+6, 2, 1, mid)
+        p.box(x-4, y+7, 1, 2, mid)
+        p.box(x-1, y+9, 1, 6, mid)
+        p.box(x, y+11, 1, 4, BARK)
+        p.box(x-2, y+14, 2, 1, mid)
+        p.oval(x, y+3, 3, 3, lo, INK)
+        p.box(x-2, y+1, 4, 3, mid)
+        p.box(x-2, y+2, 5, 1, BARK)
+        p.box(x, y+2, 1, 2, hi)
+        p.box(x-1, y+4, 2, 1, mid)
+        p.box(x-3, y+15, 5, 1, mid)
+
+
+def _scales_and_casket(p):
+    # Brass balance: chains hang from the beam to two low, cupped pans.
+    p.oval(25, 49, 6, 2, WOOD, INK)
+    p.box(21, 49, 6, 1, OAK)
+    p.box(22, 46, 7, 3, OAK, INK)
+    p.box(24, 27, 4, 21, WOOD, INK)
+    p.box(25, 28, 1, 18, "#f4a957")
+    p.box(23, 45, 5, 1, "#f4a957")
+    p.box(24, 34, 3, 1, OAK)
+    p.box(16, 30, 19, 3, OAK, INK)
+    p.box(17, 31, 5, 1, GOLD)
+    p.oval(25, 30, 3, 3, OAK, INK)
+    p.oval(25, 30, 1, 1, BARK)
+    p.box(24, 28, 2, 1, GOLD)
+    for x in (17, 33):
+        for dx in (-4, 4):
+            p.line([(x, 32), (x+dx, 41)], BARK, 2)
+            p.line([(x, 32), (x+dx, 41)], "#db9e59")
+        p.oval(x, 42, 4, 3, WOOD, INK)
+        p.box(x-5, 40, 11, 3, "#f4a957", INK)
+        p.box(x-4, 41, 5, 1, GOLD)
+        p.box(x-3, 42, 5, 1, OAK)
+        p.box(x-2, 43, 3, 1, "#f4a957")
+    # Open rosewood box, garnet lining and a string of gold links.
+    p.box(94, 32, 19, 16, WOOD, INK)
+    p.box(95, 33, 17, 1, OAK)
+    p.box(96, 35, 15, 10, "#70223a", BARK)
+    p.box(97, 36, 13, 1, "#993441")
+    p.line([(98, 36), (99, 39), (103, 41), (107, 39), (108, 36)], GOLD)
+    p.oval(103, 41, 2, 2, "#56c6aa", GOLD)
+    p.box(102, 40, 2, 1, IVORY)
+    p.box(104, 41, 1, 2, TEAL)
+    p.box(93, 43, 21, 9, WOOD, INK)
+    p.box(95, 44, 17, 3, BARK)
+    p.box(94, 50, 19, 1, BARK)
+    for x in (96, 100, 108):
+        p.oval(x, 45, 2, 1, WOOD, "#f4a957")
+        p.box(x, 44, 2, 1, GOLD)
+    p.box(95, 47, 17, 1, OAK)
+    for x in (95, 102, 110):
+        p.box(x, 47, 2, 4, "#d78b47")
+        p.box(x, 47, 1, 2, GOLD)
+    p.box(102, 49, 1, 1, INK)
+
+
 def glow():
     p = Paint(96, 96)
     for r in range(48, 0, -1):
@@ -492,6 +640,7 @@ def glow():
 
 def build():
     result = {"camp/fittings.png": strip(fixture(i) for i in range(6))}
+    result["camp/market.png"] = strip(market(smith) for smith in (False, True))
     for name, w, h, door in (("fly", 3, 1, 1), ("bunk", 3, 2, 1),
                               ("pair", 4, 2, 1), ("crew", 5, 3, 2)):
         result[f"camp/{name}.png"] = strip(

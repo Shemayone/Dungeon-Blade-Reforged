@@ -135,6 +135,40 @@ impl IControl for HudUi {
             }
         }
 
+        if let Some(path) = game.sister_portrait() {
+            if let Some(portrait) = game.art.sheet(path) {
+                // Native pixels doubled, between the minimap and the hand bar.
+                let frame = front::rect(1050., 172., 216., 216.);
+                let mut page = front::Page::overlay(self.to_gd().upcast());
+                let (back, halo, trim) =
+                    if path.ends_with("maelis") || path.ends_with("maelis_sleeping") {
+                        (
+                            Color::from_rgba8(33, 55, 81, 255),
+                            Color::from_rgba8(64, 116, 120, 255),
+                            COLD,
+                        )
+                    } else {
+                        (
+                            Color::from_rgba8(53, 20, 45, 255),
+                            Color::from_rgba8(126, 40, 59, 255),
+                            front::GOLD,
+                        )
+                    };
+                page.c.draw_rect(frame, back);
+                page.c.draw_circle(frame.center(), 88., halo);
+                page.c.draw_texture_rect(&portrait, frame.grow(-12.), false);
+                page.outline(frame, trim);
+                page.outline(frame.grow(-6.), trim);
+                for dx in [-1., 1.] {
+                    for dy in [-1., 1.] {
+                        let corner = frame.center() + Vector2::new(dx, dy) * 102.;
+                        page.jewel(corner, 8., trim);
+                        page.jewel(corner, 5., halo);
+                    }
+                }
+            }
+        }
+
         // ---- the hand bar ----------------------------------------------
         // The pack already draws both hands and the belt beside the figure.
         if !game.inventory_visible() {

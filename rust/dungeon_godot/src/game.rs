@@ -599,7 +599,12 @@ impl INode2D for Game {
             .is_some_and(|a| a != ActorId::PLAYER);
         self.hover = level
             .cell(cell.0, cell.1)
-            .filter(|c| self.world.is_visible(pos) && (c.has_entities() || creature))
+            .filter(|c| {
+                self.world.is_visible(pos)
+                    && (c.has_entities()
+                        || creature
+                        || self.world.camp_walkers().iter().any(|w| w.pos == pos))
+            })
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
         if self.playing {
@@ -868,6 +873,8 @@ impl INode2D for Game {
         }
 
         if camp {
+            self.art
+                .camp_walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
             self.art
                 .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
@@ -3297,6 +3304,26 @@ impl Game {
                 hand.name, hand.trade, hand.lot, hand.order, hand.trips
             );
         }
+        GString::from(line.as_str())
+    }
+
+    #[func]
+    fn portrait_line(&self) -> GString {
+        GString::from(self.sister_portrait().unwrap_or_default())
+    }
+
+    /// Street positions and the last reply from a buyer, for the market run.
+    #[func]
+    fn market_line(&self) -> GString {
+        if let Some(trade) = self.trade.as_ref().filter(|ui| ui.is_visible()) {
+            return GString::from(trade.bind().note.as_str());
+        }
+        let walkers = self.world.camp_walkers();
+        let line = walkers
+            .iter()
+            .map(|w| format!("{:?} {},{}", w.background, w.pos.x, w.pos.y))
+            .collect::<Vec<_>>()
+            .join(" ");
         GString::from(line.as_str())
     }
 
@@ -7301,6 +7328,7 @@ impl Game {
         MapData {
             width: w,
             height: h,
+            camp: self.world.at_camp(),
             pixels,
             terrain: crate::map_ui::TerrainStrip::moor(&self.world, &self.art),
             title,
@@ -7466,6 +7494,70 @@ impl Game {
             .map(|(x, y)| GridPos::new(self.world.player().pos.level, x, y))
     }
 
+    /// A meeting at arm's length also works for keyboard-only play.
+    /// Looking at someone farther away requires a clear view of their cell.
+    pub(crate) fn sister_portrait(&self) -> Option<&'static str> {
+        let w = &self.world;
+        let here = w.player().pos;
+        let hover = self.hovered_pos();
+        let talking = self.dealing() == Some(Trader::Patron);
+        if !talking && self.any_panel_open() {
+            return None;
+        }
+        if w.at_camp() {
+            let buyer = |pos: GridPos| {
+                w.camp_tile(pos) == Some('v')
+                    && w.is_visible(pos)
+                    && !w.covered(pos)
+                    && w.current_level().cell(pos.x, pos.y).is_some_and(|cell| {
+                        cell.structures.iter().any(|&id| {
+                            let s = w.structure(id);
+                            !s.gone && s.kind == StructureKind::CampFolk(Trader::Patron)
+                        })
+                    })
+            };
+            if talking
+                || hover.is_some_and(buyer)
+                || Dir8::ALL.into_iter().any(|dir| {
+                    let (dx, dy) = dir.delta();
+                    buyer(here.offset(dx, dy))
+                })
+            {
+                return Some(if w.story().has("buyer_unveils") {
+                    "portraits/ysveth"
+                } else {
+                    "portraits/ysveth_veiled"
+                });
+            }
+            return None;
+        }
+        let depths = w.depths()?;
+        let people = [
+            (
+                depths.wyrm.princess,
+                if depths.wyrm.awake && depths.wyrm.chains_off {
+                    "portraits/maelis"
+                } else {
+                    "portraits/maelis_sleeping"
+                },
+            ),
+            (depths.end.sorceress, "portraits/ysveth"),
+        ];
+        people
+            .into_iter()
+            .filter_map(|(id, path)| {
+                let actor = w.actor(id?);
+                let pointed = Some(actor.pos) == hover;
+                (actor.alive
+                    && actor.pos.level == here.level
+                    && (pointed || actor.pos.is_adjacent(here))
+                    && w.is_visible(actor.pos))
+                .then_some((pointed, path))
+            })
+            .max_by_key(|(pointed, _)| *pointed)
+            .map(|(_, path)| path)
+    }
+
     fn on_click(&mut self, button: MouseButton) {
         let Some(pos) = self.hovered_pos() else {
             return;
@@ -7506,6 +7598,14 @@ impl Game {
             }
         } else if button == MouseButton::RIGHT {
             self.menu_actions = self.world.interactions_at(pos);
+            if let Some(walker) = self.world.camp_walkers().iter().find(|w| w.pos == pos) {
+                let line = dungeon_core::text::text()
+                    .camp
+                    .passer_by
+                    .replace("{trade}", walker.background.name());
+                self.log(&line);
+                return;
+            }
             if self.world.covered(pos) {
                 if let Some(plot) = self.world.camp_plot(pos) {
                     self.log(&self.world.plot_name(plot));
@@ -7866,6 +7966,8 @@ fn qa_trader(who: &str) -> Option<Trader> {
         "smith" => Trader::Smith,
         "outfitter" => Trader::Outfitter,
         "fence" => Trader::Fence,
+        "collector" => Trader::Collector,
+        "goldsmith" => Trader::Goldsmith,
         "patron" => Trader::Patron,
         "witch" => Trader::Witch,
         "keepers" => Trader::Keepers,

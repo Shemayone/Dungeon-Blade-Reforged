@@ -171,6 +171,18 @@ and palette. From left to right they are the fence, smith, outfitter,
 alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
 buyer. Frame 2 shows a trade gesture. The Sealkeeper (`creatures/sealkeeper.png`, `tools/art/creatures_folk.py`) wears a grey hood and holds a round seal-stone in a grey tent.
 
+The [alehouse market](../../docs/play/market.png) adds two strips from
+`tools/art/creatures_folk.py`, `figurine_collector.png` and `goldsmith.png`.
+`tools/art/grubstake.py` draws the two 128×64 displays in `camp/market.png`.
+Each spans two tiles under a single trader. The passers-by use the existing
+background strips in both directions.
+
+The [sisters’ portraits](../../docs/play/sisters-portraits.png) are 96×96
+with transparent corners. Run `ONLY=maelis_portrait python3 tools/art/build.py --extra`
+for `portraits/maelis_sleeping.png` and `portraits/maelis.png`. Use
+`ONLY=ysveth_portrait` for `portraits/ysveth_veiled.png` and `portraits/ysveth.png`.
+The HUD draws them at double size between the minimap and the hand bar.
+
 The [Red Princess](../../docs/play/red-princess.png) has three strips in
 `tools/art/creatures_sorceress.py`. The tent uses `veiled_buyer.png` until
 `buyer_unveils`, then `unveiled_buyer.png`. She holds one finger to her

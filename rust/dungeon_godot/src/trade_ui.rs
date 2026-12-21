@@ -148,12 +148,18 @@ impl IControl for TradeUi {
 
         let wares = world.wares(trader);
         let held = self.held();
+        let market = &dungeon_core::text::text().camp.market;
+        let specialty = trader.specialty();
 
         // ---- the goods ---------------------------------------------------
         text(
             &mut c,
             Vector2::new(GOODS.position.x, HEADS),
-            "Their goods",
+            if specialty.is_some() {
+                &market[0]
+            } else {
+                "Their goods"
+            },
             13,
             GOLD,
         );
@@ -200,7 +206,34 @@ impl IControl for TradeUi {
                 );
             }
         }
-        if wares.is_empty() {
+        if let Some(lines) = specialty {
+            let mut page = front::Page::overlay(self.to_gd().upcast());
+            let x = GOODS.position.x;
+            let width = GOODS.size.x;
+            let y = if wares.is_empty() {
+                let center = GOODS.center();
+                page.c.draw_rect(GOODS, Color::from_rgba8(14, 22, 22, 200));
+                page.outline(GOODS, LINE);
+                let sheet = crate::art::Art::trader_sheet(trader, world);
+                if let Some(texture) = art.sheet(sheet) {
+                    let at = Vector2::new(center.x - 96., TOP + 44.);
+                    page.c.draw_texture_rect_region(
+                        &texture,
+                        Rect2::new(at, Vector2::splat(192.)),
+                        Rect2::new(Vector2::ZERO, Vector2::splat(64.)),
+                    );
+                }
+                page.rule(x + 54., TOP + 258., width - 108.);
+                TOP + 280.
+            } else {
+                page.text(x, TOP + TILE.y - 7., &market[1], 13, GOLD);
+                TOP
+            };
+            for (i, line) in lines.lines().enumerate() {
+                let area = front::rect(x, y + 24. * i as f32, width, 24.);
+                page.center(area, line, 12, if i == 0 { INK } else { GOLD });
+            }
+        } else if wares.is_empty() {
             text(
                 &mut c,
                 GOODS.position + Vector2::new(4.0, 20.0),
@@ -210,14 +243,14 @@ impl IControl for TradeUi {
             );
         }
         let rows = wares.len().div_ceil(GOODS_COLS);
-        if rows > GOODS_ROWS {
+        if rows > self.goods_rows() {
             text(
                 &mut c,
                 Vector2::new(GOODS.position.x, GOODS.position.y + GOODS.size.y + 16.0),
                 &format!(
                     "Rows {} to {} of {} (wheel)",
                     self.scroll + 1,
-                    (self.scroll + GOODS_ROWS).min(rows),
+                    (self.scroll + self.goods_rows()).min(rows),
                     rows
                 ),
                 12,
@@ -369,8 +402,12 @@ impl IControl for TradeUi {
                 c.draw_rect(rect, SELLING);
                 c.draw_rect_ex(rect, GOOD).filled(false).width(2.0).done();
             } else if bid.is_none() {
-                // Nobody here wants it.
                 c.draw_rect(rect, Color::from_rgba8(0, 0, 0, 110));
+                if world.bid_refusal(trader, id).is_some() {
+                    c.draw_rect_ex(rect, DEAR).filled(false).width(2.0).done();
+                }
+            } else if specialty.is_some() {
+                c.draw_rect_ex(rect, GOOD).filled(false).width(1.0).done();
             }
             if rect.contains_point(self.mouse) && self.pressed.is_none() {
                 c.draw_rect_ex(rect, GOLD).filled(false).width(1.0).done();
@@ -428,6 +465,7 @@ impl IControl for TradeUi {
 
     fn gui_input(&mut self, event: Gd<InputEvent>) {
         if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+            self.note.clear();
             self.mouse = motion.get_position();
             self.base_mut().queue_redraw();
             return;
@@ -464,7 +502,7 @@ impl IControl for TradeUi {
             }
             MouseButton::WHEEL_DOWN if button.is_pressed() => {
                 let rows = self.wares().len().div_ceil(GOODS_COLS);
-                if self.scroll + GOODS_ROWS < rows {
+                if self.scroll + self.goods_rows() < rows {
                     self.scroll += 1;
                 }
             }
@@ -513,6 +551,12 @@ impl TradeUi {
         self.sells.retain(|id| world.bid(trader, *id).is_some());
         let offered: Vec<Deal> = world.wares(trader).iter().map(|w| w.offer.deal).collect();
         self.buys.retain(|d| offered.contains(d));
+        self.scroll = self.scroll.min(
+            offered
+                .len()
+                .div_ceil(GOODS_COLS)
+                .saturating_sub(self.goods_rows()),
+        );
         self.base_mut().queue_redraw();
     }
 
@@ -529,13 +573,22 @@ impl TradeUi {
         }
     }
 
+    // The top row at a specialist stays clear for their terms.
+    fn goods_rows(&self) -> usize {
+        GOODS_ROWS - usize::from(self.trader.and_then(Trader::specialty).is_some())
+    }
+
     fn ware_rect(&self, n: usize) -> Option<Rect2> {
         let (col, row) = (n % GOODS_COLS, n / GOODS_COLS);
-        if row < self.scroll || row >= self.scroll + GOODS_ROWS {
+        if row < self.scroll || row >= self.scroll + self.goods_rows() {
             return None;
         }
         Some(Rect2::new(
-            GOODS.position + Vector2::new(col as f32 * TILE.x, (row - self.scroll) as f32 * TILE.y),
+            GOODS.position
+                + Vector2::new(
+                    col as f32 * TILE.x,
+                    (row - self.scroll + GOODS_ROWS - self.goods_rows()) as f32 * TILE.y,
+                ),
             TILE - Vector2::splat(4.0),
         ))
     }
@@ -726,16 +779,11 @@ impl TradeUi {
     /// buys it (for the game, which holds the world).
     pub(crate) fn put_sell(&mut self, world: &World, id: ItemId) {
         let Some(trader) = self.trader else { return };
+        self.note.clear();
         match world.bid(trader, id) {
             Some(_) if !self.sells.contains(&id) => self.sells.push(id),
             Some(_) => {}
-            None => {
-                self.note = format!(
-                    "The {} does not buy the {}.",
-                    trader.name(),
-                    world.item(id).display_name()
-                )
-            }
+            None => self.note = refusal(world, trader, id),
         }
     }
 
@@ -791,11 +839,7 @@ impl TradeUi {
                         trader.name(),
                         silver(price)
                     ),
-                    None => format!(
-                        "The {}: the {} does not buy it.",
-                        it.display_name(),
-                        trader.name()
-                    ),
+                    None => refusal(world, trader, id),
                 }
             }
             Some(Thing::Line(_)) => "A click takes it back off the counter.".to_string(),
@@ -804,11 +848,22 @@ impl TradeUi {
     }
 }
 
+fn refusal(world: &World, trader: Trader, id: ItemId) -> String {
+    let name = world.item(id).display_name();
+    match world.bid_refusal(trader, id) {
+        Some(why) => format!("{name}  ·  “{why}”"),
+        None => format!("The {name}: {} does not buy it.", trader.name()),
+    }
+}
+
 /// What this visit's Bargain check did to the prices here.
 fn bargain_words(world: &World, trader: Trader) -> String {
     match (trader, world.bargain_struck(trader)) {
         (_, None) if !trader.haggles() => "Prices here are not haggled over.".to_string(),
         (_, None) => "Nothing has been haggled over yet this visit.".to_string(),
+        (Trader::Collector | Trader::Goldsmith, Some(p)) => {
+            dungeon_core::text::text().camp.market[2].replace("{rate}", &p.to_string())
+        }
         (Trader::Fence, Some(p)) => {
             format!("Bargain this visit: he pays {p} in the hundred of what a thing is worth.")
         }
