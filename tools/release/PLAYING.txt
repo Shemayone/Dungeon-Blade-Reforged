@@ -24,11 +24,11 @@ Press Esc, Enter or Space, or click, to skip the lich animation.
 Choose Prologue on the main menu to watch The Hollowmoor or replay the
 opening film, The King's Audience. Press Esc to skip either film.
 
-New looter builds a character; Quick start on that screen picks one for
-you. The first field has chalked boards from the old diggers along the
-way to the nearest mound: walk up to them. A "forgiving world", chosen
-when a new world begins, wakes a fallen looter in camp instead of
-ending them.
+Choose New looter to build a character or use Quick start on that
+screen to pick one for you. Radnar offers to guide your first trip
+for 10 silver. Press F4 to review his lessons. In the field, follow
+the chalked boards to the nearest mound. Choose a forgiving world
+when you start to wake up in camp if you fall.
 
 Keys
 ----
