@@ -98,7 +98,7 @@ impl World {
         events.push(Event::Dialogue(Topic::Visit(who, Subject::Welcome(line))));
     }
 
-    fn beside(&self, p: GridPos) -> bool {
+    pub(crate) fn beside(&self, p: GridPos) -> bool {
         let here = self.player().pos;
         here.level == p.level
             && here.is_adjacent(p)
@@ -118,7 +118,9 @@ impl World {
     }
 
     pub(crate) fn speak_on_road(&self, p: GridPos, events: &mut Vec<Event>) -> u32 {
-        if let Some(bg) = self.walker_at(p) {
+        if self.fighter_position() == Some(p) && self.beside(p) {
+            events.push(Event::Dialogue(Topic::Fighter));
+        } else if let Some(bg) = self.walker_at(p) {
             self.welcome(Speaker::Walker(p), book().passers[&bg].0.clone(), events);
         } else {
             events.push(Event::Blocked);
@@ -247,6 +249,12 @@ impl World {
                             }),
                         });
                     }
+                }
+                if more && t == Trader::Hiring && self.fighter_available() {
+                    replies.push(plain(
+                        crate::varashi::introduction(),
+                        Next::Page(Topic::Fighter),
+                    ));
                 }
                 let line = match subject {
                     Subject::Confidence => self.remembered(v)?.text.clone(),
@@ -500,7 +508,13 @@ mod tests {
             assert_eq!(page(&w, &e).unwrap().line, w.journal().last().unwrap().1);
             let e = w.perform(talk);
             assert!(!e.iter().any(|e| matches!(e, Event::Check(_))));
-            assert_eq!(page(&w, &e).unwrap().replies.len(), 3);
+            let replies = page(&w, &e).unwrap().replies;
+            if t == Trader::Hiring {
+                assert_eq!(replies.len(), 4);
+                assert_eq!(replies[2].next, Next::Page(Topic::Fighter));
+            } else {
+                assert_eq!(replies.len(), 3);
+            }
             assert!(w.perform(Action::Confide(t)).contains(&Event::Blocked));
         }
     }

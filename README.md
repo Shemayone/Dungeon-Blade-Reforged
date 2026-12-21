@@ -30,9 +30,13 @@ Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for
 
 ## A trip to the barrows
 
+**Radnar the Redhair** meets your first looter at the tent. Pay 10 silver for a guided trip to the barrows or decline for free. His [first lesson](docs/play/radnar.png) explains what you’re after, how to move and how to use **X** and the mouse. He points out dangers as you reach them. Click him to go over a lesson or press **F4** to review the ones you’ve heard, even after you part.
+
 The camp is a tent town on the road: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. Walk into a tent to trade. Leave by the south flap and take the trail at the signpost to the field of mounds.
 
 ![The looters' tent town at dusk, lamps lit along the road](docs/play/camp.webp)
+
+Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll train **Melee** for development points earned at the alehouse, or join your party for a daily wage and a share of sales. You can raise one skill per camp visit. If you want a lesson and a travelling companion, train before you hire her.
 
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.
 
@@ -120,6 +124,7 @@ Every key can be changed under **Options**. These are the defaults.
 | + / - | Zoom |
 | F1 or ? | The list of keys |
 | F2 | The encyclopedia |
+| F4 | Review Radnar’s lessons |
 | Esc or F10 | The menu (the game saves) |
 
 ### Using the pack

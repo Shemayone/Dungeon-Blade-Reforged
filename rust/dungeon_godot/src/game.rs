@@ -189,7 +189,7 @@ Right-click or Enter to transfer. Right-click while dragging to rotate. Shift-cl
 F3 tidies the bag. Scroll through a pile at your feet. Esc cancels a drag.
 
 Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
-F2: the encyclopedia of creatures, skills and items.";
+F2: the encyclopedia of creatures, skills and items.   F4: review your guide's lessons.";
 
 #[godot_api]
 impl INode2D for Game {
@@ -584,6 +584,7 @@ impl INode2D for Game {
         // second.
         let beat = |t: f64| (t * 8.0) as u64;
         if self.playing
+            && !self.dialogue_open()
             && self.world.panicking() > 0
             && self.world.death().is_none()
             && beat(self.anim_time) != beat(self.anim_time - delta)
@@ -595,7 +596,10 @@ impl INode2D for Game {
         if self.playing {
             for n in 0..6 {
                 let walking = self.world.task().is_none() && self.world.walk().is_some();
-                if (self.world.task().is_none() && !walking) || self.world.death().is_some() {
+                if self.dialogue_open()
+                    || (self.world.task().is_none() && !walking)
+                    || self.world.death().is_some()
+                {
                     break;
                 }
                 self.act(Action::Continue);
@@ -620,6 +624,8 @@ impl INode2D for Game {
             .cell(cell.0, cell.1)
             .filter(|c| {
                 self.world.whisperer_in_view() == Some(pos)
+                    || self.world.guide_position() == Some(pos)
+                    || self.world.fighter_position() == Some(pos) && self.world.is_visible(pos)
                     || self.world.is_visible(pos)
                         && (c.has_entities()
                             || creature
@@ -897,6 +903,21 @@ impl INode2D for Game {
                 .camp_walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
             self.art
                 .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
+        }
+        for (pos, sheet) in [
+            (self.world.guide_position(), "creatures/radnar"),
+            (self.world.fighter_position(), "creatures/varashi"),
+        ] {
+            if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
+                let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
+                self.art.blit_sheet(
+                    &mut canvas,
+                    sheet,
+                    (beat / 2) % 2,
+                    at,
+                    p.x > self.world.player().pos.x,
+                );
+            }
         }
         if let Some((x, y)) = self.hover {
             let rect = Rect2::new(
@@ -4564,6 +4585,7 @@ impl Game {
             ActorKind::Porter => "porter",
             ActorKind::Digger => "digger",
             ActorKind::LoreReader => "lore_reader",
+            ActorKind::ManAtArms if self.world.is_varashi(id) => "varashi",
             ActorKind::ManAtArms => "man_at_arms",
             ActorKind::Princess => self
                 .world
@@ -4882,6 +4904,9 @@ impl Game {
         }
         if let Some(creation) = &mut self.creation {
             creation.set_visible(false);
+        }
+        if self.world.guide_waiting() {
+            self.open_dialogue(dungeon_core::dialogue::Topic::GuideOffer, None);
         }
         let target = self.player_pixel_center();
         if let Some(camera) = &mut self.camera {
@@ -5202,7 +5227,7 @@ impl Game {
 
     /// Names keys written `{L}` (by the letter an action has when nothing
     /// is rebound) by the key the player bound to that action.
-    fn name_keys(&self, text: &str) -> String {
+    pub(crate) fn name_keys(&self, text: &str) -> String {
         if !text.contains('{') {
             return text.to_string();
         }
@@ -6148,6 +6173,11 @@ impl Game {
             return;
         }
         match key {
+            Key::F4 => {
+                if let Some(topic) = self.world.latest_lesson() {
+                    self.open_dialogue(topic, None);
+                }
+            }
             Key::I => self.set_inventory_visible(!self.inventory_visible()),
             Key::C => {
                 let show = self.sheet_panel.as_ref().is_some_and(|s| !s.is_visible());
@@ -6271,8 +6301,10 @@ impl Game {
             replay.actions.push(action);
         }
         let events = self.world.perform(action);
-        if matches!(action, Action::AnswerGhost(..))
-            && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
+        if matches!(
+            action,
+            Action::AnswerGhost(..) | Action::AnswerGuide(_) | Action::AskFighter(_)
+        ) && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
         {
             self.close_dialogue();
         }
@@ -6280,8 +6312,8 @@ impl Game {
         if let Some(trace) = &mut self.probe_trace {
             trace.clone_from(&events);
         }
-        let mut save_due =
-            self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
+        let mut save_due = matches!(action, Action::AnswerGuide(_) | Action::AskFighter(_))
+            || self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         let mut dialogue_roll = None;
         let crew = events
@@ -7331,8 +7363,10 @@ impl Game {
         // A record of the session starts again from the new field.
         self.replay = cfg!(debug_assertions).then(|| dungeon_core::save::Replay::new(&self.world));
         for event in events {
-            if let Event::Message(text) = event {
-                self.log(&text);
+            match event {
+                Event::Message(text) => self.log(&text),
+                Event::Dialogue(topic) => self.open_dialogue(topic, None),
+                _ => {}
             }
         }
         self.save_now();
@@ -7796,6 +7830,12 @@ impl Game {
             return;
         };
         if button == MouseButton::LEFT {
+            if self.world.guide_position() == Some(pos) {
+                if let Some(topic) = self.world.latest_lesson() {
+                    self.open_dialogue(topic, None);
+                    return;
+                }
+            }
             if self.world.covered(pos) {
                 if let Some(plot) = self.world.camp_plot(pos) {
                     self.log(&self.world.plot_name(plot));
@@ -7980,6 +8020,9 @@ impl Game {
     fn target_name(&self, target: InteractionTarget) -> &'static str {
         match target {
             InteractionTarget::Structure(s) => self.world.structure(s).kind.name(),
+            InteractionTarget::Walker(p) if self.world.fighter_position() == Some(p) => {
+                dungeon_core::text::text().term("fighter")
+            }
             InteractionTarget::Walker(p) => {
                 self.world.walker_at(p).map_or("burglar", |bg| bg.name())
             }

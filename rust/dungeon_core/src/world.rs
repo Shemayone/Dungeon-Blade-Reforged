@@ -256,11 +256,19 @@ pub enum Event {
     Dialogue(crate::dialogue::Topic),
 }
 
+/// The travelling guide and the fighter's permanent place on the hiring roll.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CampGuests {
+    pub(crate) tutorial: crate::tutorial::Tutorial,
+    pub(crate) fighter: Option<usize>,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct World<
     Deals = crate::burglars::Dealings,
     V = crate::voices::Voices,
     Shares = std::collections::BTreeMap<usize, u32>,
+    Guests = CampGuests,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -490,6 +498,7 @@ pub struct World<
     pub(crate) voices: V,
     /// Percent of sales by hired hand. Hire::sharing records who made it back.
     pub(crate) loot_shares: Shares,
+    pub(crate) guests: Guests,
 }
 
 impl World {
@@ -606,6 +615,7 @@ impl World {
             dealings: Default::default(),
             voices: Default::default(),
             loot_shares: Default::default(),
+            guests: Default::default(),
         }
     }
 
@@ -1365,7 +1375,7 @@ impl World {
         }
         let near = self.player().pos.is_adjacent(pos);
 
-        if near && self.walker_at(pos).is_some() {
+        if near && (self.walker_at(pos).is_some() || self.fighter_position() == Some(pos)) {
             out.push((InteractionTarget::Walker(pos), Interaction::Talk));
         }
 

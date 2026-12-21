@@ -83,6 +83,8 @@ SECOND=(
   "hud hud hud 7"
   "options options options 7"
   "hints hints hints 7"
+  "tutorial tutorial tutorial 7"
+  "trainer trainer trainer 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"
   "speakers speakers speakers 7"

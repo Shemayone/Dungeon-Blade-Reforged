@@ -343,7 +343,12 @@ impl World {
             .hands
             .iter()
             .enumerate()
-            .filter(|(_, h)| h.lot == Lot::Roll && h.trade == trade && !h.stray)
+            .filter(|(i, h)| {
+                Some(*i) != self.guests.fighter
+                    && h.lot == Lot::Roll
+                    && h.trade == trade
+                    && !h.stray
+            })
             .max_by_key(|(_, h)| h.trips)
             .map(|(i, _)| i)
     }
@@ -351,7 +356,11 @@ impl World {
     /// A day's pay, in tenths of silver: a silver less for a proven
     /// hand, after a feast, and for a looter the camp tells stories of.
     pub fn wage(&self, trade: Trade) -> u32 {
-        let proven = self.on_the_roll(trade).is_some_and(|h| self.is_proven(h));
+        self.hand_wage(trade, self.on_the_roll(trade))
+    }
+
+    pub(crate) fn hand_wage(&self, trade: Trade, hand: Option<usize>) -> u32 {
+        let proven = hand.is_some_and(|h| self.is_proven(h));
         let off = proven as u32 + self.camp.feast as u32 + self.camp.legend as u32;
         (trade.def().pay.saturating_sub(off)).max(1) * 10
     }
@@ -397,13 +406,17 @@ impl World {
 
     /// A private arrangement still counts against the same company limit.
     pub(crate) fn hire_refusal(&self, trade: Trade) -> Option<String> {
+        self.contract_refusal(trade, true)
+    }
+
+    pub(crate) fn contract_refusal(&self, trade: Trade, require_stage: bool) -> Option<String> {
         let t = &text().hired;
         let limit = self.hire_limit();
         if self.hire.owed > 0 {
             Some(t.refuse_debt[0].clone())
         } else if self.hire.shunned > 0 {
             Some(t.refuse_shunned[0].clone())
-        } else if self.camp_stage() < trade.def().stage {
+        } else if require_stage && self.camp_stage() < trade.def().stage {
             Some(t.refuse_stage[0].clone())
         } else if self.hands_out().len() as u32 >= limit
             || !self.can_promise_share(trade.def().share)
@@ -526,6 +539,27 @@ impl World {
         self.actors[id.0 as usize].hits_taken = hits;
         self.start_contract(h, wage, events);
         h
+    }
+
+    /// The trainer returns to her own pitch, never to the anonymous list.
+    pub(crate) fn hire_fighter(&mut self, wage: u32, events: &mut Vec<Event>) -> bool {
+        let h = match self.guests.fighter {
+            Some(h) => h,
+            None => {
+                let h = self.new_hand(
+                    crate::text::text().term("fighter").into(),
+                    Trade::ManAtArms,
+                    wage,
+                );
+                self.guests.fighter = Some(h);
+                h
+            }
+        };
+        if !self.muster_hand(h) {
+            return false;
+        }
+        self.start_contract(h, wage, events);
+        true
     }
 
     /// Hires one of a trade at the post.

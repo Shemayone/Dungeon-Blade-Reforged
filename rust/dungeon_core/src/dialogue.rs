@@ -146,6 +146,9 @@ pub enum Topic {
     Crew(usize, String),
     Dealings(crate::burglars::Partner, crate::burglars::Page, String),
     Ghost(u32, crate::voices::Page),
+    GuideOffer,
+    Lesson(crate::tutorial::Lesson),
+    Fighter,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,6 +182,8 @@ pub enum Portrait {
     Trader(Trader),
     Looter(Option<crate::Background>),
     Ghost(crate::voices::Era, u8),
+    Guide(Option<crate::tutorial::Lesson>),
+    Fighter,
 }
 
 pub struct Dialogue {
@@ -228,6 +233,9 @@ impl World {
             Topic::Crew(g, line) => return self.crew_page(*g, line),
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
+            Topic::GuideOffer => return self.guide_offer(),
+            Topic::Lesson(lesson) => return self.guide_lesson(*lesson),
+            Topic::Fighter => return self.fighter_page(),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -242,7 +250,13 @@ impl World {
             check: None,
         };
         let line = match topic {
-            Topic::Visit(..) | Topic::Crew(..) | Topic::Dealings(..) | Topic::Ghost(..) => {
+            Topic::Visit(..)
+            | Topic::Crew(..)
+            | Topic::Dealings(..)
+            | Topic::Ghost(..)
+            | Topic::GuideOffer
+            | Topic::Lesson(_)
+            | Topic::Fighter => {
                 unreachable!()
             }
             Topic::Greeting(greeting) => greeting.clone(),

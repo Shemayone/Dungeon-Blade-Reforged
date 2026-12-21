@@ -467,6 +467,7 @@ pub struct CampData {
     pub trail_turns: u64,
     pub deal_turns: u64,
     pub hail_interval: u64,
+    pub tutorial_silver: u32,
     pub burglars: crate::burglars::Terms,
     pub confidence: crate::Difficulty,
     pub stages: Vec<(Stage, u32)>,
@@ -594,6 +595,9 @@ impl CampData {
             if count(ch) != 1 {
                 return bad(format!("the map needs exactly one '{ch}'"));
             }
+        }
+        if self.tutorial_silver == 0 || self.tutorial_silver > u32::MAX / 10 {
+            return bad("invalid tutorial fee".into());
         }
         if self.hail_interval < 2 {
             return bad("hail_interval needs at least two turns".into());
@@ -1162,6 +1166,9 @@ impl World {
         self.player_mut().pos = bed;
         self.earn(silver * 10, &mut Vec::new());
         self.camp.visit = 1;
+        if self.region.is_some() {
+            self.guests.tutorial = crate::tutorial::Tutorial::Offer;
+        }
         self.refresh_sight();
     }
 
@@ -1867,6 +1874,33 @@ impl World {
                 (p - lesson).max(1) as u32
             }),
         }
+    }
+
+    /// Both trainers spend the same points and use the same visit limit.
+    pub(crate) fn advance_rating(&mut self, rating: Rating) -> (&'static str, u8) {
+        let cost = self.raise_cost(rating).unwrap_or(0);
+        self.camp.points -= cost;
+        let c = &mut self.player_mut().character;
+        let (what, now) = match rating {
+            Rating::Skill(s) => {
+                let r = c.skill(s) + 1;
+                c.raise_skill(s);
+                (s.name(), r)
+            }
+            Rating::Attribute(a) => {
+                let r = c.attribute(a) + 1;
+                c.raise_attribute(a);
+                (a.name(), r)
+            }
+        };
+        match rating {
+            Rating::Skill(s) => {
+                self.camp.raised_skill = true;
+                self.camp.lessons.retain(|l| *l != s);
+            }
+            Rating::Attribute(_) => self.camp.raised_attribute = true,
+        }
+        (what, now)
     }
 
     // ---- the lists -------------------------------------------------------
@@ -2820,28 +2854,7 @@ impl World {
                 }
             }
             Deal::Raise(rating) => {
-                let cost = self.raise_cost(rating).unwrap_or(0);
-                self.camp.points -= cost;
-                let c = &mut self.player_mut().character;
-                let (what, now) = match rating {
-                    Rating::Skill(s) => {
-                        let r = c.skill(s) + 1;
-                        c.raise_skill(s);
-                        (s.name(), r)
-                    }
-                    Rating::Attribute(a) => {
-                        let r = c.attribute(a) + 1;
-                        c.raise_attribute(a);
-                        (a.name(), r)
-                    }
-                };
-                match rating {
-                    Rating::Skill(s) => {
-                        self.camp.raised_skill = true;
-                        self.camp.lessons.retain(|l| *l != s);
-                    }
-                    Rating::Attribute(_) => self.camp.raised_attribute = true,
-                }
+                let (what, now) = self.advance_rating(rating);
                 say(
                     events,
                     format!("Talk, practice and a clear head: your {what} is now {now}."),

@@ -13,7 +13,7 @@ use crate::settings::{self, Settings, BINDINGS, DISPLAYS, TEXT_SIZES, VOLUMES};
 /// Rows of the left column before the keys.
 const GENERAL: usize = 8;
 /// Key rows in each of the two key columns.
-const PER_COLUMN: usize = 16;
+const PER_COLUMN: usize = BINDINGS.len().div_ceil(2);
 const ROWS: usize = GENERAL + BINDINGS.len() + 1;
 const RESET: usize = ROWS - 1;
 
@@ -191,7 +191,7 @@ impl OptionsUi {
         }
         let n = row - GENERAL;
         let (col, i) = (n / PER_COLUMN, n % PER_COLUMN);
-        rect(580. + col as f32 * 330., 136. + i as f32 * 31., 316., 29.)
+        rect(580. + col as f32 * 330., 136. + i as f32 * 30., 316., 29.)
     }
 
     fn row_at(&self, at: Vector2) -> Option<usize> {
