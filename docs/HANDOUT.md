@@ -1,5 +1,7 @@
 # Dungeon Blade: implementation handout to finish the game
 
+> **The game is finished to the plan (milestone 14 done, release 0.8).** For a map of the whole project as it stands, how to build, test and release it, and what is left, start with [`AGENTS.md`](../AGENTS.md) at the repository root. This file remains the record of how milestones 12 to 14 were planned and the decisions taken (sections 9 and 12), and holds the owed backlog (section 8).
+
 This handout is everything an implementer needs to take Dungeon Blade Reforged from where it stands to a finished game with no placeholders. It is written for whoever picks the work up next, whether a Claude thread, another coding agent or a person, and it does not assume access to anything outside this repository except where it says so.
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
@@ -508,15 +510,15 @@ The design document's "Open questions" section listed defaults to follow until P
 
 ## 10. Definition of done for the whole game
 
-- [ ] Milestones 12, 13 and 14 merged, each part with its Implementation log entry.
-- [ ] All four endings reachable from one save (test and smoke scenario).
-- [ ] A greedy scripted campaign lands inside the economy targets over many seeds.
-- [ ] Every performance budget holds in CI.
-- [ ] No fallback shapes: the missing-sprite check passes. Every event has its sound and every area its ambience.
-- [ ] No stub systems: every trader, every person in camp and every key in the help does what it says.
+- [x] Milestones 12, 13 and 14 merged, each part with its Implementation log entry (PR 109 the last).
+- [x] All four endings reachable from one save (test and smoke scenario, PR 92).
+- [x] A greedy scripted campaign lands inside the economy targets over many seeds (PR 107, first row of the table).
+- [x] Every performance budget holds in CI (PR 96).
+- [x] No fallback shapes: the missing-sprite check passes. Every event has its sound and every area its ambience (PR 109).
+- [x] No stub systems: every trader, every person in camp and every key in the help does what it says (PR 109).
 - [x] Options with rebinding, text size, colour, volume and the forgiving mode (PR 105).
-- [ ] Saves from 1.0 load in later builds.
-- [ ] Windows and Linux release builds made by CI from a tag, with the smoke test run on the Linux build.
+- [x] Saves from the first release (0.8) load in later builds (PR 107, `tests/saves.rs`).
+- [x] Windows and Linux release builds made by CI from a tag, with the smoke test run on the Linux build (PR 108, trial runs green; v0.8 is the first tag).
 - [ ] Someone who has never seen the game finishes a first expedition without help. (14e: the diggers' boards, first-time hints and a quick start are in, PR 106.)
 
 ## 11. What only Petr can do

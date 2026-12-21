@@ -1,0 +1,457 @@
+# Dungeon Blade Reforged: the handout for agents
+
+This file is for any agent (Claude, Codex or another) picking up work on this repository. It says what the game is, where everything lives, how to build, test and release it, the rules the project keeps, and the mistakes that have cost time before. Read it whole before your first change; after that, use it as a map.
+
+It is kept current by whoever changes the things it describes. If you add a module, a data file, a test, a smoke scenario or a pipeline step, add a line here in the same pull request.
+
+Other documents, and what each is for:
+
+| Document | Read it for |
+| --- | --- |
+| `README.md` | What a player sees: download, first steps, keys, building from source |
+| `AGENTS.md` (this file) | How the project works, for whoever changes it |
+| `docs/HANDOUT.md` | The plan that finished milestones 12 to 14: each part's requirements, the decisions on open questions (section 9), the owed backlog (section 8), and the decision log of every part (section 12) |
+| `docs/HISTORY.md` | How the game was built, milestone by milestone, as the README told it at the time |
+| `data/README.md`, `data/text/README.md`, `data/stamps/README.md`, `data/fields/README.md`, `data/tombs/README.md` | The formats of the data files |
+| `godot/art/ART.md` | Every sprite sheet, its frames and where it came from |
+| `godot/audio/README.md`, `godot/audio/sounds.json` | Every sound, its bus, loop and what plays it |
+| `docs/grubstake.md` | The walkable tent town that is the camp |
+| Game design document (Claude Doc) | The rules, numbers, bestiary, items and economy, and the technical specification. Its Design tab ends with the Implementation log: <https://claude.ai/artifact/SqBhxzysRsunSSRD2BVfqc> |
+| Generated barrow mazes design document (Claude Doc) | The field and maze generator: districts, burial ranks, testaments: <https://claude.ai/artifact/6mu24UVhvAN71rXx97uSoj> |
+
+If you cannot open the Claude Docs, everything you need to keep building is in this repository: the rules are in the code and its tests, the numbers in `data/`, and the decisions in `docs/HANDOUT.md` sections 9 and 12.
+
+## Contents
+
+1. [What the game is](#1-what-the-game-is)
+2. [Where the project stands](#2-where-the-project-stands)
+3. [Ground rules](#3-ground-rules)
+4. [The repository](#4-the-repository)
+5. [How the simulation works](#5-how-the-simulation-works)
+6. [The core, module by module](#6-the-core-module-by-module)
+7. [The front end, file by file](#7-the-front-end-file-by-file)
+8. [The data and the words](#8-the-data-and-the-words)
+9. [Setting up and checking a change](#9-setting-up-and-checking-a-change)
+10. [Scripted runs: the smoke test and the playtest driver](#10-scripted-runs-the-smoke-test-and-the-playtest-driver)
+11. [Art, sound and music](#11-art-sound-and-music)
+12. [The path a feature takes](#12-the-path-a-feature-takes)
+13. [Saves, migrations and the kept release saves](#13-saves-migrations-and-the-kept-release-saves)
+14. [Releasing](#14-releasing)
+15. [The tests that keep the game whole](#15-the-tests-that-keep-the-game-whole)
+16. [Pitfalls](#16-pitfalls)
+17. [What is left to do](#17-what-is-left-to-do)
+18. [Words of the game and their names in code](#18-words-of-the-game-and-their-names-in-code)
+
+## 1. What the game is
+
+A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot 4. It remakes a GameMaker prototype (github.com/Shemayone/Dungeon-Blade-old-GML-project) and grows it into a full game on a tabletop-style ruleset.
+
+- **The looter.** One character, built from six attributes and eighteen skills on 40 points (eight ready-made backgrounds or a blank slate). No hit points: a stamina pool soaks grazes, and real harm is wounds by body location and severity. Dread fills toward the character's Nerve; at half and three quarters it bites, and past it the looter panics. Every check is 2d6 plus attribute plus skill plus modifiers against Easy 8, Standard 10, Hard 12, Severe 14 or Heroic 17, printed in full in the log.
+- **The camp.** A walkable tent town on the road with nine people who trade or talk (smith, outfitter, fence, keeper of the alehouse, old diggers, bonesetter, witch, hiring post, the veiled buyer; later the Sealkeepers). It is home between expeditions: selling, mending, resting, carousing, rumours, hiring hands, buying the way to new fields.
+- **The field.** A generated moor of about a hundred mounds (360 by 240 tiles) on the surface, each mound a barrow with its crypt below, some sealed, some robbed, some fallen in. Under the barrows of the middle and far fields lies the maze: districts of eight themes, each with its own rooms, dead, lords and hand-made tombs. Under the farthest field lies the deep, and the last tomb.
+- **The region.** Twelve fields in three rings round the camp, each a file on disk once visited; the old diggers sell the way to each. The world persists: a looter who dies stays where they fell, and the next looter of the same camp can find them, or meet them risen.
+- **The story.** Three acts driven by beats: the veiled buyer and her errands, the lore threads and the Wyrm's true name, the Sealkeepers, the spread of the restless dead, a doom clock, the deep and the Wyrm with its captive princess, five ways to be done with it, who comes to the end, four endings and the world after each.
+- **Everything else:** light and darkness, noise and hearing, traps and snares, puzzles, sealed testaments, rites (sorcery with prices, no mana), brewing and crafting, hired hands, rival gangs and cults, hunger and thirst, weather and the road, perks, an encyclopedia (F2), first-time hints, options with full key rebinding, a forgiving mode.
+
+## 2. Where the project stands
+
+- **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
+- **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
+- **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** about 730 core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 10 front-end tests, 55 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
+
+## 3. Ground rules
+
+1. **The project is hands-off.** Petr (the owner, GitHub `Shemayone`) set it up so that agents implement, test, open a pull request and merge it themselves once CI passes. Ask him only for what an agent cannot do: accounts, credentials, purchases, an outside player. After each merged milestone or release, report in a few lines what changed and what comes next.
+2. **Rules first, then the front end.** Every rule lives in `rust/dungeon_core` with unit tests, and only then gets a key or a screen in `rust/dungeon_godot`.
+3. **One way in, one way out.** The front end only sends `Action`s to `World::perform` and plays back the `Event`s it returns. Nothing in Godot changes the world directly, except the test hooks used by scripted runs (in `game.rs` and `qa.rs`).
+4. **Numbers in data, words in text.** Numbers go in `data/*.ron`; player-facing prose goes in `data/text/*.ron`. Prose never spells a proper name: it writes a `[term]` key resolved from `data/text/names.ron`, and `{slot}` for run-time values. Renaming the realm, a person or a place is one edit to `names.ron`.
+5. **Determinism.** A recorded list of actions on the same seed replays to the same world. Every random roll comes from the world's own streams (`World.rng` for generation, `World.play_rng` for play). A new generator stage draws from a new named stream so that older stages do not shift; a front-end choice that only affects looks or sound never touches either stream (pick by position or by day instead).
+6. **Record decisions.** Every rule the documents did not settle, and every place where you chose to differ, gets an entry: in the design document's Implementation log (end of the Design tab) if you can write to it, and in `docs/HANDOUT.md` section 12 in any case. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+7. **Save versions.** A change to what is saved bumps `save::VERSION` and adds a step to `save::MIGRATIONS`; no step may refuse a save from 48 on (section 13). New enum variants that are saved go at the end of their enum.
+8. **Original work only.** New sprites are drawn in code under `tools/art`, new sounds synthesised under `tools/audio`, so that they can be rebuilt. No downloaded art or sound. The design was read against a published dungeon (Barrowmaze) for scale and feel; it is inspiration only. Never copy its names, maps or text, and never commit the book or any part of it.
+9. **Branches and pull requests.** Work on a branch, one pull request at a time per branch, squash merge, then restart the branch from `main`. Petr also pushes work of his own (Codex branches) to `main`: fetch `main` before each part. Leave other people's branches alone. Never skip, disable or loosen a test to get CI green.
+10. **Licence.** PolyForm Noncommercial 1.0.0 (`LICENSE`). Fonts in `godot/front` carry their OFL texts; keep them with every copy.
+
+## 4. The repository
+
+| Path | What |
+| --- | --- |
+| `rust/dungeon_core` | Every rule. Plain Rust, no engine dependency, unit tested. 87 modules |
+| `rust/dungeon_core/tests` | Integration tests: `gen_seeds`, `economy`, `budgets`, `balance`, `campaign`, `saves` (and the kept saves under `tests/saves/<release>/`) |
+| `rust/dungeon_godot` | The GDExtension (godot-rust): drawing, sound, input, screens, test hooks |
+| `godot/` | The Godot project: `main.tscn` with the `Game` node, `project.godot`, `export_presets.cfg`, `dungeon_blade.gdextension`, art in `godot/art`, sound in `godot/audio`, fonts and opening art in `godot/front`, scripted runs in `godot/tests` |
+| `data/` | The numbers, as RON. `data/text` holds the prose. `data/stamps`, `data/districts`, `data/fields` and `data/tombs` feed the generator |
+| `music/midi` | The MIDI songs and stings the front end plays |
+| `tools/art` | Python that draws every generated sprite (`build.py`) |
+| `tools/audio` | Python that synthesises every sound (`build_audio.py`) |
+| `tools/music` | Python that writes the story's MIDI stings |
+| `tools/barrow_data` | A small Rust checker for stamps, district themes and field profiles |
+| `tools/release` | `PLAYING.txt` (the player readme in each zip) and `notes/<tag>.md` (release notes) |
+| `tools/smoke_all.sh` | Plays every scripted scenario in the real game |
+| `build.bat` | Windows: build, import and start the game in one double-click |
+| `.github/workflows/test.yml` | CI on every pull request (check name `core`) |
+| `.github/workflows/release.yml` | Release builds on a `v*` tag, or by hand |
+| `docs/` | The handout, the history, and the pictures the README uses (`docs/play/` for the current ones) |
+
+The Cargo workspace root is the repository root (`Cargo.toml`, `Cargo.lock`, `target/`). Most cargo commands below are run from `rust/` or the root; both work.
+
+## 5. How the simulation works
+
+**The world.** `World` (`world.rs`) is the whole game state: the levels (`Vec<Level>`, each a grid of cells with a tile and what stands or lies there), the actors (the looter is `ActorId::PLAYER`, the creatures and hands follow), structures, items, containers, the clock, and one field of state per system (`story`, `region`, `legacy`, `hints`, `perks`, `larder` and many more). It derives `Serialize` and is saved whole with postcard; fields marked `#[serde(skip)]` are not saved.
+
+**Levels.** 0 is the surface, 1 the crypts under the mounds, 2 the maze (`maze::MAZE`), 3 the deep under the farthest field (`depths.rs`). The camp is a level of its own (`World::camp()`), drawn as a tent town by `settlement.rs`. Only the field in hand is in memory; the others wait on a `Shelf` (`save::FieldShelf` on disk, `region::MemoryShelf` in tests).
+
+**One action.** `World::perform(Action) -> Vec<Event>`:
+
+1. Clears per-action state (the current long task, the travel plan, guard, a pending push).
+2. Resolves the action (`resolve` in `action.rs`), which returns the time it took in ticks (100 to a turn). A refused action costs nothing.
+3. If time was spent: the looter recovers stamina, then `pass_time` lets every other actor act by the scheduler (`schedule.rs`) for that long, and long tasks and travel are interrupted if something happens.
+4. Then the settle chain, in this order: `hire_settle`, `finch_settle`, `deep_settle`, `lord_settle`, `hand_settle`, `haunt_settle`, `settle_dread`, `story_settle`, `depths_settle`, `ending_settle`, `hints_settle`. A new system that must react after every action adds its settle step here, in the place its dependencies need.
+5. Returns the events: messages for the log, checks and attack rolls in full, sounds with their place, things spotted or lost, a trader opened, a beat of the story, the end.
+
+**Interactions.** Most of what the looter does to a thing goes through `World::interactions_at(pos)`, which lists `(InteractionTarget, Interaction)` pairs: Open, Take, Lift, Break, Unlock, Spike, BurnMold, Parley, CopyName and so on. The Use key (X), clicks and the right-click menu all read this list. At a trader, the offers are `Deal`s (`camp.rs`), and a parley's are `Approach`es (`faction.rs`).
+
+**Long work.** Digging, prying, breaking and climbing are `Job`s run as a task (`task.rs`) that continues over many turns until done, interrupted or stopped.
+
+**Senses.** Sight is symmetric shadowcasting (`fov.rs`) lit by `light.rs` (torches, lamps, the sun); what has been seen is remembered. Noise (`noise.rs`) spreads by loudness through open ground; creatures hear it and the looter hears what is out of sight as `Event::Heard`. `noise::cue` is a sound for the player's ears only: nothing in the field hears it.
+
+**Generation.** `gen.rs` lays the surface and mounds; `field.rs` cuts each barrow's crypt from hand-drawn stamps (`stamp.rs`, `data/stamps`) by burial rank and tomb state; `maze.rs` lays the districts of the maze on a coarse grid, each by its theme (`data/districts`); `tomb.rs` sets the hand-made tombs into kept sockets; `validate.rs` refuses a field that breaks a rule, and the generator rerolls. `loot.rs` buries the goods. Generation draws from named streams of `World.rng`.
+
+**The front end.** `Game` (`dungeon_godot/src/game.rs`) owns the `World`, turns keys and clicks into actions, plays back events (log lines, sounds, animations), and draws: the ground a chunk at a time (`chunk.rs`, redrawn only when stale), then structures, items, actors, light and the HUD. Screens (`camp_ui`, `trade_ui`, `inventory_ui`, `map_ui`, `region_ui`, `codex_ui`, `menu_ui`, `creation_ui`, `options_ui`) are their own nodes and talk back to `Game` through deferred calls.
+
+## 6. The core, module by module
+
+Sizes are lines of Rust including tests, to show where the weight is.
+
+### World, clock and actions
+
+| Module | What it holds |
+| --- | --- |
+| `world.rs` (2,200) | `World`, `Event`, the state of every system, construction of a new game |
+| `action.rs` (2,000) | `Action`, `perform`, `resolve`: the one way into the simulation |
+| `schedule.rs` | The clock: who acts next and how long an action keeps an actor busy |
+| `actor.rs` | `Actor`, `ActorKind` (the looter, every creature, the hands, the princess, the sorceress, the Sealkeepers) |
+| `entity.rs` (1,300) | Structures (`StructureKind`) and items (`ItemKind`, metals, conditions) |
+| `container.rs` | Grid inventories: chests, bags, packs |
+| `map.rs`, `tile.rs`, `geom.rs` | Levels of cells, ground tiles, grid positions and the eight directions |
+| `rng.rs` | The deterministic generator (SplitMix64) |
+| `sim.rs` | Who is awake to the clock |
+| `lib.rs` | The public exports |
+
+### Character rules
+
+| Module | What it holds |
+| --- | --- |
+| `rules.rs` | Six attributes, eighteen skills, their costs, carrying base |
+| `check.rs` | 2d6 checks, criticals, fumbles, degrees, supporting skills, the push |
+| `background.rs` | The eight backgrounds and their kit |
+| `perk.rs` (1,100) | What a skill at rating 4 and at rating 6 lets a looter do |
+| `wound.rs` | Wounds by location and severity, bleeding, treatment |
+| `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
+| `carry.rs` (1,350) | Weight, burden bands, what a load does, packing |
+| `provisions.rs` | Food and water, a day from dawn to dawn |
+
+### Fighting and danger
+
+| Module | What it holds |
+| --- | --- |
+| `combat.rs` | Weapon, armour and creature numbers; attack rolls |
+| `fight.rs` (2,100) | The looter's blows, creatures' turns, wounds dealt, death reports |
+| `trap.rs` (1,800) | The builders' traps: finding, springing, disarming, pits |
+| `snare.rs` (1,350) | Traps the looter sets again; flooding rooms |
+| `wander.rs` | Alarm and the wandering checks; the living abroad |
+| `follow.rs` | The dead who take the stairs after the looter |
+
+### Senses and minds
+
+| Module | What it holds |
+| --- | --- |
+| `fov.rs` | Shadowcasting |
+| `light.rs` | What burns, how far it shines, day and night, what is seen |
+| `noise.rs` | `Sound`, loudness, how far noise carries, `cue` |
+| `path.rs` | A* and lines of sight |
+| `ai.rs` (1,650) | What creatures know (`Mind`, `State`) and do; steps and calls by kind |
+| `explore.rs` | Detection, listening, searching, what is taken up or let fall |
+| `travel.rs` | Walking back the known way; the looter's notes |
+
+### Generation
+
+| Module | What it holds |
+| --- | --- |
+| `gen.rs` | The surface and its mounds |
+| `stamp.rs` | Chamber stamps and the field files |
+| `field.rs` (2,000) | Cutting a barrow's crypt from stamps; populating it |
+| `maze.rs` (2,700) | The maze districts |
+| `tomb.rs` (2,900) | Hand-made tombs in kept sockets (`data/tombs`) |
+| `picture.rs` | Chambers drawn whole from one picture (`ChamberArt`), floorless ones laid over the ground |
+| `validate.rs` | What a field must be before anyone walks it |
+| `loot.rs` | Burials, ranks, finds, unsealing |
+| `furniture.rs` | Heavy furniture: squeezing past, hill heights |
+
+### Creatures, people and factions
+
+| Module | What it holds |
+| --- | --- |
+| `roster.rs` | Small special rules of the roster (mold, niches, bog-dead and so on) |
+| `spirit.rs` | The mourning shade and the urn swarm |
+| `guardian.rs` | Wights and their grave goods; stone wardens |
+| `wight.rs` | Parley with the dead who claim their goods |
+| `haunt.rs` | Whisperers: ghosts that follow and talk |
+| `deep.rs` | The wraith, the bone heap, the blood-bound |
+| `lord.rs` | Barrow lords, their halls and banes |
+| `hand.rs` | The three hands of the lich and their jars |
+| `faction.rs` (2,150) | Looter gangs: standing, parley, tolls, stepping aside |
+| `band.rs` (1,450) | The cult cells and scavengers |
+| `hire.rs` (2,700) | Hired hands: the five trades, orders, pay |
+| `restock.rs` (1,700) | What the field does while the looter is in camp: gangs dig, the dead return |
+
+### Sorcery, crafting and lore
+
+| Module | What it holds |
+| --- | --- |
+| `rite.rs` (2,850) | Rites: targets, prices, checks, miscasts, what each does |
+| `later.rs` | The later rites from deep scrolls, and the witch who teaches |
+| `brew.rs` (2,800) | Gathering, brewing, distilling, making |
+| `puzzle.rs` (3,500) | Puzzle vaults: six kinds of answer behind a door |
+| `testament.rs` | Sealed testaments, lore stones, the journal |
+| `threads.rs` | The four threads of lore and their payouts |
+| `pages.rs` | The creature journal: four pages of knowledge per creature |
+| `codex.rs` | The encyclopedia's articles and their tests |
+
+### Camp, region and the long game
+
+| Module | What it holds |
+| --- | --- |
+| `camp.rs` (4,200) | The camp's people, stock, prices, deals, esteem, revels, idle lines |
+| `trade.rs` | The counter: goods laid out, the haggle |
+| `settlement.rs` | The tent town's ground and seats |
+| `rumour.rs` | What the camp says, true and false, and the old hands |
+| `region.rs` | The twelve fields, rings, trails, moving between fields |
+| `road.rs` | Weather at dawn, the trail's troubles, the night |
+| `legacy.rs` | The fallen, the next looter, retirement, the forgiving mode |
+| `hints.rs` | The diggers' boards and first-time hints |
+| `save.rs` | Saving, loading, the migration chain, field files, bones |
+| `data.rs`, `text.rs`, `names.rs` | Reading `data/` and `data/text`; looter names |
+| `campaign.rs` | A greedy looter that plays whole campaigns, for the balance test |
+| `tools.rs`, `task.rs` | Climbing and looking gear; long jobs |
+
+### The story
+
+| Module | What it holds |
+| --- | --- |
+| `story.rs` | Acts, beats, the buyer's errands, strength and trust |
+| `keepers.rs` | The Sealkeepers, their seals and letters |
+| `spread.rs` | The spread of the dead from act two |
+| `depths.rs` | The deep level and the last tomb |
+| `wyrm.rs` | The Wyrm and its powers; the princess |
+| `ways.rs` | The ways to be done with the Wyrm worked in its hall |
+| `steal.rs` | Carrying the princess out |
+| `gathering.rs` | Who comes to the end; the bargain |
+| `ending.rs` | The doom clock, the four endings, the ending sheet |
+| `after.rs` | The world after each ending, the lands beyond |
+
+## 7. The front end, file by file
+
+| File | What |
+| --- | --- |
+| `game.rs` (7,500) | The `Game` node: owns the world, input (`on_key`, `play_key` translates bound keys), event playback, drawing the map, the log, `KEY_HELP`, and every `#[func]` test hook the smoke script calls (`state_line`, `*_line` per system, `stand_in_chamber`, `use_lone_field`, `deal_with` and many more) |
+| `art.rs` | Sprites: the original GameMaker strips and the generated sheets; `tile`, `structure`, `dress_wall`, `chamber_cell`, item and creature pictures. Test `every_kind_has_a_picture` |
+| `paint.rs` | Fallback shapes, for anything without a sprite. Nothing should reach them now |
+| `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
+| `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
+| `hud_ui.rs` | The status strip, hand bar, minimap, dread edges, work bar |
+| `inventory_ui.rs` | The pack: slots, bag grid, open containers, the ground strip, drag and drop |
+| `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
+| `trade_ui.rs` | The counter screen |
+| `map_ui.rs`, `region_ui.rs` | The map of the level; the map of the country |
+| `codex_ui.rs` | The encyclopedia on F2 |
+| `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
+| `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
+| `settlement.rs` | Drawing the tent town |
+| `chunk.rs` | The ground drawn a square of tiles at a time |
+| `qa.rs` | What the playtest driver asks of the game |
+| `lib.rs` | Registration and `version()` |
+
+## 8. The data and the words
+
+Numbers, in `data/`:
+
+| File | What |
+| --- | --- |
+| `creatures.ron` | Every creature's row: tier, family, stats, steps, the stairs trait |
+| `items.ron`, `materials.ron` | Items, sizes, weights, slots, stacks; metals and conditions |
+| `backgrounds.ron` | The eight backgrounds |
+| `loot.ron` | Burial ranks, coin, tier multipliers |
+| `camp.ron` | Stock, prices, rumour tiers, revels |
+| `rites.ron`, `recipes.ron`, `snares.ron`, `puzzles.ron`, `testaments.ron` | Sorcery, making, set traps, puzzle templates, testaments |
+| `region.ron`, `road.ron`, `provisions.ron`, `legacy.ron`, `rumours.ron` | The country, the road, food and water, the next looter, rumours |
+| `story.ron`, `threads.ron`, `keepers.ron`, `depths.ron` | The story's beats and errands, lore threads, the Sealkeepers, the deep |
+| `stamps/*.ron` | Hand-drawn chambers by set; the glyph legend is in `stamps/README.md`. A tag `art_*` asks for a whole-chamber picture |
+| `districts/*.ron` | The eight maze district themes; each has an ambient bed `amb_maze_<id>` in `godot/audio` |
+| `fields/` | Mound kinds and field profiles by ring |
+| `tombs/*.ron` | The hand-made tombs |
+
+Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`. Conventions are in `data/text/README.md`. Every new creature, item or skill needs an article in `codex.ron` (a test checks).
+
+## 9. Setting up and checking a change
+
+Tools: Rust stable (CI takes the newest, and its clippy has the newest lints), Godot 4.8 stable (standard build), Python 3 with Pillow for art and numpy, scipy and soundfile for sound, ffmpeg, and `xvfb-run` on a machine without a display.
+
+```sh
+cargo build                                   # debug library; the Godot editor loads this one
+cd godot && godot --headless --import && cd ..   # after any pull that brings new art or sound
+godot --path godot                            # play
+```
+
+The checks, in the order to run them (from the repository root or `rust/`):
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test -p dungeon_core --lib              # about a minute
+cargo test -p dungeon_core --tests            # the integration tests in debug (the release ones skip themselves)
+cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets --test balance --test campaign   # about five minutes
+cargo test -p dungeon_godot
+cargo run --manifest-path tools/barrow_data/Cargo.toml -- check
+GODOT=/path/to/godot tools/smoke_all.sh       # every scripted run, about five minutes on a small machine
+```
+
+CI (`test.yml`, check `core`) runs fmt, the core tests, the release set (`gen_seeds`, `economy`, `budgets`, `campaign`), a build and clippy, in about eight minutes. It does not run the Godot smoke test: run it yourself before every merge that touches the front end, the generator or anything a scenario walks through.
+
+Pipe long test output through `grep -E "test result|panicked|FAILED"`: a failed equality on a `World` prints megabytes.
+
+## 10. Scripted runs: the smoke test and the playtest driver
+
+**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
+
+```sh
+GODOT=/path/to/godot OUT=/tmp/smoke tools/smoke_all.sh          # all
+GODOT=/path/to/godot OUT=/tmp/smoke tools/smoke_all.sh b        # the second set
+GODOT=/path/to/godot OUT=/tmp/smoke tools/smoke_all.sh maze hand  # only these
+```
+
+One scenario by hand:
+
+```sh
+xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn -- \
+    /tmp/shots --seed=7 --scenario=maze --save=/tmp/save
+```
+
+Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runner refuses to run if `smoke.gd` has a scenario that neither list names: a new scenario goes on one list with its seed. `continue` follows `save` and `camp` in the same folder. An exported release build runs any scenario too: `DungeonBlade.x86_64 -- /abs/out --scenario=opening --seed=7 --save=/abs/save` (give whole paths; an exported game reads a bare path from its own folder).
+
+Writing a scenario:
+
+- Start with `game.options_line("reset")` (settings outlive runs) unless the scenario is about options; older scenarios also call `game.use_lone_field()` to play one maze field without a region.
+- Use hooks rather than long walks: `stand_in_chamber`, `stand_in_unique`, `walk_to_field`, `deal_with(who, label)`, and the per-system `*_line` hooks, which both act and report. Check state with `state_line`, `body_line`, `screen_line`, `door_line`, `in_view`.
+- `_alone()` banishes wanderers before a long action. `_key` returns before the game handles the key: wait two or three frames before reading state.
+- A scenario that depends on what a seed generates breaks when the generator reshuffles. Prefer hooks that find the thing wherever it is, and choose a seed that has it (an ignored test that prints what each seed holds is the quick way to choose; `tomb::tests::find_tombs` is one).
+
+**The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `fuzz N seed` lines and prints the log after each. Use it for QA passes and for reproducing a player's report.
+
+## 11. Art, sound and music
+
+**Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
+
+**Sound.** `python3 tools/audio/build_audio.py` synthesises every effect, loop and ambient bed into `godot/audio` and writes the manifest `sounds.json` (id, bus, loop, positional, volume, files, use); `--only id,id` rebuilds a few, `--imports` sets loop flags in the `.import` files after Godot has imported new files. Each sound is a decorated function (`@sound("id", kind, bus, use, ...)`). Every id in the manifest must be played somewhere and every maze district must have a bed (test `every_sound_is_heard`).
+
+**What plays when.** Sounds in the world come from `Event::Sound { sound, at }` through `audio::sound_id`; sounds out of sight from `Event::Heard`; interface and cue sounds from `Audio::play`. Beds follow the place (`Audio::set_place`), the maze district underfoot (`set_district`) and dread (`set_fear`: the dread bed underground from half of Nerve, the heartbeat from three quarters). The torch and the cultists' chant are positional loops.
+
+**Music.** MIDI in `music/midi`, played by `midi.rs` through one player: a theme per place (title, camp, surface, crypt), stings for death, home, the story's beats and each ending (`tools/music/stings.py`).
+
+## 12. The path a feature takes
+
+1. The rule in a core module, its numbers in a `data/*.ron` row read through `data.rs`, its words in `data/text`.
+2. An `Action`, an `Interaction` in `interactions_at`, or a `Deal` at a trader; `perform` returns `Event`s for what happened.
+3. Unit tests beside the code, using the helpers there (for example `dice(w, (a, b))` in the puzzle and thread tests forces the next 2d6; `World::from_rows` builds a small level from text).
+4. `save::VERSION` and a migration step if the saved world changed.
+5. The key in `settings.rs` bindings and `KEY_HELP`, the screen or menu row, the sprite (`tools/art` and `art.rs`), the sound (`tools/audio`, `sounds.json`, `audio.rs`).
+6. A codex article for anything a player can meet or hold.
+7. A smoke scenario with assertions, and a hook in `game.rs` if it needs one.
+8. A paragraph in `README.md` if a player needs to know it.
+9. The decision entry (section 3, rule 6), the pull request with screenshots, CI, merge.
+
+## 13. Saves, migrations and the kept release saves
+
+- `save::VERSION` is 48. `save::MIGRATIONS` brings every older version forward one step at a time. From 48 (release 0.8) on, a step may not refuse.
+- A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
+- `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.
+- Saved enums: add variants at the end. A `#[serde(skip)]` field costs no version, but is lost on load.
+
+## 14. Releasing
+
+1. Write `tools/release/notes/vX.md` (what is in the release, how to start it, what is known to be missing). The publish step fails without it.
+2. Keep the release save (section 13) if this release has a new save version.
+3. Bump the workspace version in `Cargo.toml` and `config/version` in `godot/project.godot` if needed; the menu shows `dungeon_godot::version()`.
+4. Merge all of that to `main`, then push the tag: `git tag vX && git push origin vX`.
+5. `release.yml` then builds the Windows library on `windows-latest` and the Linux one on `ubuntu-latest`, downloads Godot 4.8 and its two release templates, exports both builds from Linux, plays the opening scenario on the Linux build under xvfb, zips each with `LICENSE.txt`, `PLAYING.txt` and the font licences as `DungeonBlade-vX-windows.zip` and `DungeonBlade-vX-linux.zip`, starts the Windows build headless on Windows to see that its library loads, and publishes the GitHub release with both zips.
+
+A trial run needs no tag: dispatch the workflow on any branch (`workflow_dispatch`); it keeps the zips as the run's artifacts and publishes nothing. Lessons from the first trials, already in the workflow: make the export folders first; the editor that exports loads the debug library, so the release one is copied into `target/debug`; the exported game reads bare paths from its own folder; the Windows runner has no `unzip` (use `7z`) and the game wants Windows paths (`cygpath -w`).
+
+## 15. The tests that keep the game whole
+
+| Test | What it holds the game to |
+| --- | --- |
+| `tests/gen_seeds.rs` (release) | 200 generated fields pass validation within a few rerolls. Any generator change can tip it; run it, not only the debug set |
+| `tests/economy.rs` (release) | A field's loot is 40,000 to 60,000 silver; each district sits in its tier's band; no camp stock one buyer takes at full value. Read its printed figures after any change to loot, themes, stamps or the generator |
+| `tests/balance.rs` (release) | Every creature row against the starting builds, by tier: a new creature must sit in its tier's blows band |
+| `tests/budgets.rs` (release) | Time budgets for generation and turns; fails at 1.5 times the budget |
+| `tests/campaign.rs` (release) | A greedy looter, six seeds, two backgrounds, 25 expeditions: no stalls, every campaign leaves its first field, the near ring's median haul is 150 to 400 silver, costs at most 60, deaths under a quarter |
+| `tests/saves.rs` | Every release's save loads and plays on |
+| `codex.rs` tests | Every creature, item, skill and rite has an article in house style |
+| `dungeon_godot` `every_kind_has_a_picture` | Every sheet named in code exists; every item, gem, creature and background has its picture |
+| `dungeon_godot` `every_sound_is_heard` | Every recorded sound is played; every sound asked for was recorded; every district has a bed |
+| The smoke runs | Every scenario does what its pictures are named for |
+| `tools/barrow_data` | Stamps, themes and profiles are well formed |
+
+## 16. Pitfalls
+
+- Run `godot --headless --import` after pulling new art or sound; without it sprites fall back to painted shapes and the game can panic on `res://front/retro.tres`.
+- Build the debug library before opening the Godot project for the first time, or Godot cannot find the `Game` class.
+- Tests that move the looter by hand and then call `interactions_at` need `w.refresh_sight()` first.
+- Tests that move the clock must also set the actors' `next_time`, or `perform` underflows in its time accounting.
+- Tests that run long in the dark must reset dread or mark creatures as already met, or the looter panics.
+- The story only runs in a region game (`world.region.is_some()`); a test makes a practice field storied with `w.region = Some(Region::new(seed))`.
+- Near-ring fields stop at tier 2. Tier 4 and 5 creatures only generate on middle and far fields (`World::new_game_in` with `FieldParams`, or `game.use_far_field()` in a script). Near fields (slots 0 to 3) have no maze.
+- Adding a stamp, a theme row or anything that draws from a generation stream reshuffles maps: smoke scenarios that rely on what a seed holds can break, and `gen_seeds` can tip. Tags on stamps do not change the streams.
+- Messages are tested by exact text in places; a new log line in a common path (sight, a step) can break them. Prefer a silent state change and a hook.
+- A `TradeUi` method the game calls must not bind `Game` again (double borrow). Screens talk back through deferred calls.
+- `playing` stays true in a smoke run when the looter is dead; check `game.is_alive()`.
+- Dropping an item costs no time, so per-turn hooks do not see it.
+- A save version bump makes every old checkpoint unusable for QA scripts that load a saved state.
+- On the cloud machines: CPU is small, so run the release tests and the smoke runner in the background or with long timeouts, and never in parallel with each other.
+- In GitHub Actions bash, `! grep ...` does not fail a step: write `if grep -q ...; then exit 1; fi`. A pipe through `tee` hides the exit code unless `set -o pipefail`.
+
+## 17. What is left to do
+
+- **The Should rows** of the owed backlog in `docs/HANDOUT.md` section 8: buried mounds found by Detection, deep water as a crossing, bone-walkers standing again unless the skull was smashed, the ghoul dragging its prey, spider webs, rats distracted by rations, false shapes for the haunted, gangs that follow or split a tomb, a dead hand raised by the cult, the fourth-tier false clues of three vault kinds, whispers as a source of a lord's name, and others. Each is small; pick one, build it by section 12, record it, and strike it out in the table.
+- **Balance from players.** Barrow lords cause about half of the greedy campaign looter's deaths (left as designed, see the 14f entry). The economy holds to the first row of the table for a greedy looter; the deeper rows are held by the district bands. Real players' numbers should drive the next pass.
+- **Definition of done** (`docs/HANDOUT.md` section 10): the items that need outside people (a first-time player finishing an expedition unaided, a Windows run by a person).
+- **Only Petr can:** find outside players, run the Windows build on his machine, and send a setting file if he wants his own names in place of the working ones (one edit to `names.ron`).
+
+## 18. Words of the game and their names in code
+
+| In the game | In code |
+| --- | --- |
+| The looter | `ActorId::PLAYER`, `Character`, `Background` |
+| Stamina, wounds | `Health`, `wound::Wound`, `Severity`, `Location` |
+| Dread, Nerve | `Actor.dread`, `World::nerve()`, `Fear` |
+| A check, a push | `check::check`, `CheckResult`, `Action::Push` |
+| The camp and its people | `camp.rs`, `Trader`, `Deal`, `World::offers` |
+| The veiled buyer | `Trader::Patron`; once unveiled, the sorceress (`ActorKind::BloodSorceress` at the end) |
+| A field, the region | `FieldParams`, `Region`, `Slot`, `region::move_field` |
+| A mound, a barrow, a crypt | `MoundInfo`, `MoundState`, level 1 |
+| The maze, a district | level 2 (`maze::MAZE`), `District`, `data/districts` |
+| The deep, the last tomb | level 3, `depths.rs`, `data/tombs/last_tomb.ron` |
+| A hand-made tomb | `tomb.rs`, `Socket`, `data/tombs/<id>.ron` |
+| A gang, a cult cell | `Gang`, `Band`, `Standing`, `Approach` |
+| A hired hand | `Hand`, `Hire`, `Order` |
+| A rite | `RiteId`, `Price`, `Action::Rite` |
+| A testament, a lore stone | `testament.rs`, `Fragment` |
+| A beat, an act, an errand | `story.rs`, `Story`, `When`, `Want` |
+| The Wyrm and the princess | `ActorKind::LichDragon`, `WyrmState`, `ActorKind::Princess`, `PrincessFate` |
+| An ending, the world after | `ending.rs`, `After` |
+| The fallen, the next looter | `legacy.rs`, `World::next_looter`, `ActorKind::RisenLooter` |
+| A forgiving world | `World.forgiving`, `World::wake_spared` |
+| The diggers' boards, hints | `StructureKind::DiggersTip`, `hints.rs`, `World.hints` |
