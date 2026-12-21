@@ -1,16 +1,91 @@
 //! What the playtest driver (`godot/tests/playtest.gd`) asks of the game:
 //! the ground, the things and the lists as plain text, so that a script,
-//! or whoever reads its output, can find the way without a screen. Only
-//! `qa_pick` acts, and it does what Enter on that row would. The game
-//! itself never calls any of it.
+//! or whoever reads its output, can find the way without a screen.
+//! The combat probe also sets up a practice field before play begins.
 
-use dungeon_core::{ActorId, GridPos, OpenState, StructureKind};
+use dungeon_core::{
+    ActorId, ActorKind, Background, Event, GridPos, OpenState, State, StructureKind, World,
+};
 use godot::prelude::*;
 
 use crate::game::Game;
 
+/// Open ground from the core fight tests. Keep the looter facing east
+/// even with a foe to the west so a strike by key can be compared to a bump.
+pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
+    use ActorKind::{BoneWalker, Shambler, StoneWarden};
+    use Background::{Barbarian, Mage, Ranger, Thief, Warrior};
+    let (kit, foes): (_, &[(ActorKind, i32, i32)]) = match case {
+        "duel" => (Thief, &[(BoneWalker, -1, 0)]),
+        "heavy" => (Barbarian, &[(Shambler, 1, 0)]),
+        "bow" => (Ranger, &[(StoneWarden, 5, 0)]),
+        "wound" => (Mage, &[(BoneWalker, 1, 0)]),
+        "flanks" => (
+            Warrior,
+            &[(BoneWalker, -1, 0), (BoneWalker, 1, 0), (BoneWalker, 0, -1)],
+        ),
+        _ => return None,
+    };
+    let mut world = World::new_practice(seed, kit.name(), kit.character(), Some(kit));
+    let here = GridPos::new(0, 36, 16);
+    for id in world.actors().skip(1).map(|(id, _)| id).collect::<Vec<_>>() {
+        world.actor_mut(id).alive = false;
+    }
+    world.player_mut().pos = here;
+    world.player_mut().facing_right = true;
+    let now = world.time();
+    for &(kind, dx, dy) in foes {
+        let id = world.spawn_actor(kind, here.offset(dx, dy))?;
+        let foe = world.actor_mut(id);
+        foe.revealed = true;
+        foe.facing_right = dx < 0;
+        if case == "bow" {
+            foe.mind.state = State::Dormant;
+        } else {
+            foe.mind.state = State::Hunting;
+            foe.mind.seen_at = now;
+            foe.mind.last_known = Some(here);
+        }
+    }
+    world.refresh_sight();
+    Some(world)
+}
+
+/// Keep one action, including lines that scrolled off the visible log.
+pub(crate) fn combat_events(events: &[Event]) -> String {
+    events
+        .iter()
+        .map(|event| match event {
+            Event::Attack(roll) => roll.describe(),
+            Event::Message(text) => text.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[godot_api(secondary)]
 impl Game {
+    #[func]
+    fn qa_combat_state(&self) -> GString {
+        let p = self.world.player();
+        let mut line = format!(
+            "tick {} stamina {} wounds {:?} alive {} facing {}",
+            self.world.time(),
+            p.stamina,
+            p.health.wounds,
+            p.alive,
+            if p.facing_right { "right" } else { "left" }
+        );
+        for (id, foe) in self.world.actors().skip(1).filter(|(_, a)| a.alive) {
+            line += &format!(
+                " | {} {:?} at {},{} hits_taken {} {:?}",
+                id.0, foe.kind, foe.pos.x, foe.pos.y, foe.hits_taken, foe.mind.state
+            );
+        }
+        GString::from(line.as_str())
+    }
+
     /// For the playtest driver: every stair down on the crypt level.
     #[func]
     fn qa_stairs(&self) -> GString {

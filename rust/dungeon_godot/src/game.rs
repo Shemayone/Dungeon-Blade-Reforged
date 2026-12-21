@@ -39,6 +39,8 @@ pub struct Game {
     /// The looter is drawn striking until the clock of the animation
     /// passes this.
     strike_until: f64,
+    /// Full playback of the last action, only for tests/combat.tscn.
+    combat_trace: Option<Vec<Event>>,
     /// The worn thing the looter has been asked once about selling.
     sale_asked: Option<dungeon_core::ItemId>,
     /// Storage (a chest) currently shown next to the inventory, and where
@@ -195,6 +197,7 @@ impl INode2D for Game {
             art: Art::default(),
             anim_time: 0.0,
             strike_until: 0.0,
+            combat_trace: None,
             sale_asked: None,
             open_storage: None,
             pack_for_storage: false,
@@ -1305,6 +1308,44 @@ impl Game {
         if let Some(menu) = &mut self.main_menu {
             menu.bind_mut().key(Key::ESCAPE, false);
         }
+    }
+
+    /// Start a fresh probe without touching the player's save or key file.
+    #[func]
+    fn qa_combat_start(&mut self, case: GString, seed: i64) -> bool {
+        let Some(world) = crate::qa::combat_arena(&case.to_string(), seed as u64) else {
+            return false;
+        };
+        self.save_dir = godot::classes::ProjectSettings::singleton()
+            .globalize_path("user://combat-probe/save")
+            .to_string()
+            .into();
+        self.settings.keys = Settings::default().keys;
+        self.world = world;
+        self.combat_trace = Some(Vec::new());
+        self.anim_time = 0.0;
+        self.strike_until = 0.0;
+        self.clear_the_ground();
+        self.enter_play();
+        self.set_zoom(3.0);
+        self.show_log();
+        self.refresh_ui();
+        true
+    }
+
+    #[func]
+    fn qa_combat_events(&self) -> GString {
+        let events = self.combat_trace.as_deref().unwrap_or_default();
+        GString::from(crate::qa::combat_events(events).as_str())
+    }
+
+    #[func]
+    fn qa_combat_rolls(&self) -> i32 {
+        self.combat_trace
+            .iter()
+            .flatten()
+            .filter(|event| matches!(event, Event::Attack(_)))
+            .count() as i32
     }
 
     /// New looters wake in the field beside the first barrow instead of
@@ -5885,6 +5926,9 @@ impl Game {
             replay.actions.push(action);
         }
         let events = self.world.perform(action);
+        if let Some(trace) = &mut self.combat_trace {
+            trace.clone_from(&events);
+        }
         let mut save_due =
             self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();

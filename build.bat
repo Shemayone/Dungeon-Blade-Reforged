@@ -2,6 +2,7 @@
 rem Builds Dungeon Blade and starts it. Double-click it, or run it from a terminal.
 rem
 rem   build.bat                       build, import the art, start the game
+rem   build.bat --combat              start the combat probe instead
 rem   build.bat "C:\path\to\Godot.exe"   the same, with this Godot
 rem
 rem Godot is looked for in this order: the path given above, the GODOT
@@ -9,6 +10,11 @@ rem environment variable, godot or godot4 on PATH, a Godot*.exe next to this fil
 
 setlocal
 cd /d "%~dp0"
+set "SCENE="
+if /i "%~1"=="--combat" (
+    set "SCENE=res://tests/combat.tscn"
+    shift
+)
 
 echo.
 echo === Dungeon Blade: build and run ===
@@ -53,7 +59,7 @@ if errorlevel 1 echo Godot reported a problem while importing. Trying to start t
 rem --- Run ------------------------------------------------------------------
 echo.
 echo [3/3] Starting Dungeon Blade...
-start "Dungeon Blade" "%GODOT_EXE%" --path godot
+start "Dungeon Blade" "%GODOT_EXE%" --path godot %SCENE%
 goto done
 
 :no_cargo
