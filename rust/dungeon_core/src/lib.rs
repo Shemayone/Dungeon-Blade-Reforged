@@ -82,6 +82,7 @@ pub mod threads;
 pub mod tile;
 pub mod tomb;
 pub mod tools;
+pub mod trade;
 pub mod trap;
 pub mod travel;
 pub mod validate;

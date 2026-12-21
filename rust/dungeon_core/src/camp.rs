@@ -72,7 +72,7 @@ impl Trader {
     }
 
     /// Whether prices with them are haggled over.
-    fn haggles(self) -> bool {
+    pub fn haggles(self) -> bool {
         matches!(
             self,
             Self::Fence | Self::Smith | Self::Outfitter | Self::Witch
@@ -1118,7 +1118,7 @@ impl World {
 
     // ---- silver ----------------------------------------------------------
 
-    fn carried_coins(&self) -> Vec<ItemId> {
+    pub(crate) fn carried_coins(&self) -> Vec<ItemId> {
         self.carried_items()
             .into_iter()
             .filter(|i| self.item(*i).kind == ItemKind::Coins)
@@ -1449,7 +1449,7 @@ impl World {
         }
     }
 
-    fn haggle(&self, trader: Trader) -> i32 {
+    pub(crate) fn haggle(&self, trader: Trader) -> i32 {
         self.camp.haggled.iter().find(|(t, _)| *t == trader).map_or(
             if trader == Trader::Fence {
                 data().camp.fence.pays + self.fence_friend()
@@ -1462,7 +1462,7 @@ impl World {
 
     // ---- prices ----------------------------------------------------------
 
-    fn stock_find(row: &StockRow) -> Find {
+    pub(crate) fn stock_find(row: &StockRow) -> Find {
         let mut find = Find::plain(row.item);
         if let Some(material) = row.metal {
             find.quality = Some(Quality {

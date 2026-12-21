@@ -58,6 +58,7 @@ pub struct Game {
     main_menu: Option<Gd<MenuUi>>,
     /// The list of the camp trader the looter is dealing with.
     pub(crate) camp: Option<Gd<CampUi>>,
+    pub(crate) trade: Option<Gd<crate::trade_ui::TradeUi>>,
     /// The map of the level, over everything while it is open.
     map: Option<Gd<MapUi>>,
     /// The map of the barrow country at the camp's signpost.
@@ -198,6 +199,7 @@ impl INode2D for Game {
             creation: None,
             main_menu: None,
             camp: None,
+            trade: None,
             field_start: false,
             practice: false,
             lone: false,
@@ -358,6 +360,15 @@ impl INode2D for Game {
         camp.set_visible(false);
         hud.add_child(&camp);
         self.camp = Some(camp);
+
+        let mut trade = crate::trade_ui::TradeUi::new_alloc();
+        trade.set_theme(&theme);
+        trade.bind_mut().game = Some(self.to_gd());
+        trade.set_position((Vector2::new(1280.0, 720.0) - crate::trade_ui::SIZE) / 2.0);
+        trade.set_size(crate::trade_ui::SIZE);
+        trade.set_visible(false);
+        hud.add_child(&trade);
+        self.trade = Some(trade);
 
         let mut map = MapUi::new_alloc();
         map.set_theme(&theme);
@@ -1186,6 +1197,8 @@ impl INode2D for Game {
                     key.is_echo(),
                     key.is_shift_pressed(),
                 );
+            } else if key.is_pressed() && self.trading().is_some() {
+                self.trade_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() && (self.dealing().is_some() || self.parleying()) {
                 self.camp_key(key.get_keycode(), key.is_echo());
             } else if key.is_pressed() {
@@ -2208,6 +2221,103 @@ impl Game {
         )
     }
 
+    /// Stands the looter beside one of the camp's people, for the test
+    /// scripts. Whether there was somewhere to stand.
+    fn stand_by(&mut self, trader: Trader) -> bool {
+        let at = self
+            .world
+            .camp_folk()
+            .find(|(_, t)| *t == trader)
+            .map(|(id, _)| self.world.structure(id).pos);
+        let Some(at) = at.filter(|_| self.world.at_camp()) else {
+            return false;
+        };
+        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+            .into_iter()
+            .map(|(dx, dy)| at.offset(dx, dy))
+            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+        let Some(free) = free else {
+            return false;
+        };
+        self.world.player_mut().pos = free;
+        self.world.refresh_sight();
+        true
+    }
+
+    /// The counter, for the test scripts: "" reads it; "open WHO" stands
+    /// the looter by a trader and opens their counter; "buy LABEL" puts
+    /// the first ware whose label holds it on the counter; "sell NAME"
+    /// puts the first carried thing whose name holds it; "strike" strikes
+    /// the deal; "list" goes to the trader's other dealings.
+    #[func]
+    fn trade_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        let (verb, rest) = what.split_once(' ').unwrap_or((what.as_str(), ""));
+        match verb {
+            "open" => {
+                if let Some(trader) = qa_trader(rest).filter(|t| self.stand_by(*t)) {
+                    self.open_trade(trader);
+                }
+            }
+            "buy" => {
+                if let Some(trader) = self.trading() {
+                    let deal = self
+                        .world
+                        .wares(trader)
+                        .iter()
+                        .find(|w| w.offer.label.to_lowercase().contains(rest))
+                        .map(|w| w.offer.deal);
+                    if let (Some(deal), Some(trade)) = (deal, &mut self.trade) {
+                        trade.bind_mut().put_buy(deal);
+                    }
+                }
+            }
+            "sell" => {
+                let found = self.world.carried_items().into_iter().find(|i| {
+                    self.world
+                        .item(*i)
+                        .display_name()
+                        .to_lowercase()
+                        .contains(rest)
+                });
+                if let (Some(id), Some(trade)) = (found, &mut self.trade) {
+                    trade.bind_mut().put_sell(&self.world, id);
+                }
+            }
+            "strike" => {
+                self.strike_trade();
+            }
+            "list" => self.trade_key(Key::TAB, false),
+            _ => {}
+        }
+        if let Some(trade) = &mut self.trade {
+            trade.queue_redraw();
+        }
+        let open = self.trading();
+        let (buys, sells) = self.trade.as_ref().map_or((Vec::new(), Vec::new()), |t| {
+            let t = t.bind();
+            (t.buys.clone(), t.sells.clone())
+        });
+        let r = open
+            .map(|t| self.world.reckon(t, &buys, &sells))
+            .unwrap_or_default();
+        GString::from(
+            format!(
+                "open {} list {} buys {} sells {} buying {} selling {} net {} covered {} purse {}",
+                open.map_or("none".to_string(), |t| format!("{t:?}").to_lowercase()),
+                self.dealing().is_some(),
+                buys.len(),
+                sells.len(),
+                r.buying,
+                r.selling,
+                r.net(),
+                r.covered,
+                self.world.purse()
+            )
+            .as_str(),
+        )
+    }
+
     /// The later rites and the witch's lessons, for the test scripts: ""
     /// reads them, the rest as `World::qa_later` has them.
     #[func]
@@ -2894,34 +3004,12 @@ impl Game {
     /// people and makes the deal on their list whose label begins so.
     #[func]
     fn deal_with(&mut self, who: GString, label: GString) -> bool {
-        let trader = match who.to_string().as_str() {
-            "diggers" => Trader::Diggers,
-            "keeper" => Trader::Keeper,
-            "smith" => Trader::Smith,
-            "outfitter" => Trader::Outfitter,
-            "fence" => Trader::Fence,
-            "patron" => Trader::Patron,
-            "witch" => Trader::Witch,
-            "keepers" => Trader::Keepers,
-            _ => return false,
-        };
-        let at = self
-            .world
-            .camp_folk()
-            .find(|(_, t)| *t == trader)
-            .map(|(id, _)| self.world.structure(id).pos);
-        let Some(at) = at.filter(|_| self.world.at_camp()) else {
+        let Some(trader) = qa_trader(&who.to_string()) else {
             return false;
         };
-        let free = [(0, 1), (-1, 0), (1, 0), (0, -1)]
-            .into_iter()
-            .map(|(dx, dy)| at.offset(dx, dy))
-            .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
-        let Some(free) = free else {
+        if !self.stand_by(trader) {
             return false;
-        };
-        self.world.player_mut().pos = free;
-        self.world.refresh_sight();
+        }
         self.open_camp(trader);
         let found = self
             .camp
@@ -3342,7 +3430,7 @@ impl Game {
                 camp.points,
                 camp.visit,
                 self.world.at_camp(),
-                self.dealing().is_some()
+                self.dealing().is_some() || self.trading().is_some()
             )
             .as_str(),
         )
@@ -4416,6 +4504,7 @@ impl Game {
             label.set_text(&text);
         }
         self.refresh_camp();
+        self.refresh_trade();
         let beside = self.shown_storage().is_some();
         if let Some(inv) = &mut self.inventory {
             inv.set_size(inventory_ui::panel_size(beside));
@@ -4624,6 +4713,7 @@ impl Game {
             || shown(&self.ending_panel)
             || self.inventory_visible()
             || self.camp.as_ref().is_some_and(|c| c.is_visible())
+            || self.trade.as_ref().is_some_and(|c| c.is_visible())
             || self.map.as_ref().is_some_and(|m| m.is_visible())
             || self.codex.as_ref().is_some_and(|m| m.is_visible())
     }
@@ -5161,7 +5251,11 @@ impl Game {
                 Event::Trade(trader) => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");
-                    self.open_camp(trader);
+                    if self.world.trades_goods(trader) {
+                        self.open_trade(trader);
+                    } else {
+                        self.open_camp(trader);
+                    }
                 }
                 Event::Travelled { .. } => {
                     save_due = true;
@@ -5688,8 +5782,126 @@ impl Game {
             _ => person.name.clone(),
         };
         let place = person.place.clone();
+        let counter = self.world.trades_goods(trader);
         if let Some(ui) = &mut self.camp {
+            ui.bind_mut().counter = counter;
             ui.bind_mut().show(Some(trader), title, place, means, rows);
+        }
+    }
+
+    /// The trader whose counter is open, if one is.
+    fn trading(&self) -> Option<Trader> {
+        self.trade
+            .as_ref()
+            .filter(|t| t.is_visible())
+            .and_then(|t| t.bind().trader())
+    }
+
+    fn open_trade(&mut self, trader: Trader) {
+        self.close_camp();
+        if let Some(trade) = &mut self.trade {
+            trade.bind_mut().open(trader);
+            trade.set_visible(true);
+        }
+        self.refresh_trade();
+    }
+
+    fn close_trade(&mut self) {
+        if let Some(trade) = &mut self.trade {
+            if trade.is_visible() {
+                trade.set_visible(false);
+                trade.bind_mut().close();
+            }
+        }
+    }
+
+    /// Keeps the counter in line with the world; walking off closes it.
+    fn refresh_trade(&mut self) {
+        let Some(trader) = self.trading() else {
+            return;
+        };
+        if !self.world.person_in_reach(trader) || !self.playing || self.world.death().is_some() {
+            self.close_trade();
+            return;
+        }
+        if let Some(trade) = &mut self.trade {
+            trade.bind_mut().tidy(&self.world);
+        }
+    }
+
+    /// Everything on the counter changes hands: what is sold first, so
+    /// its silver pays for the rest, then the goods in the order chosen.
+    /// Whether anything changed hands.
+    fn strike_trade(&mut self) -> bool {
+        let (Some(trader), Some(trade)) = (self.trading(), self.trade.clone()) else {
+            return false;
+        };
+        let (buys, sells) = {
+            let t = trade.bind();
+            (t.buys.clone(), t.sells.clone())
+        };
+        if buys.is_empty() && sells.is_empty() {
+            return false;
+        }
+        let r = self.world.reckon(trader, &buys, &sells);
+        if !r.covered {
+            if let Some(trade) = &mut self.trade {
+                trade.bind_mut().note =
+                    "That comes to more than your purse and what you are selling.".to_string();
+                trade.queue_redraw();
+            }
+            return false;
+        }
+        for id in sells {
+            if self.world.bid(trader, id).is_some() {
+                self.act(Action::Deal(dungeon_core::Deal::Sell(trader, id)));
+            }
+        }
+        for deal in buys {
+            let before = self.world.funds();
+            self.act(Action::Deal(deal));
+            if self.world.funds() >= before {
+                break;
+            }
+        }
+        if let Some(trade) = &mut self.trade {
+            trade.bind_mut().clear();
+        }
+        self.refresh_ui();
+        true
+    }
+
+    /// Keys while a trader's counter is open.
+    fn trade_key(&mut self, key: Key, echo: bool) {
+        if echo {
+            return;
+        }
+        match key {
+            Key::ENTER | Key::KP_ENTER | Key::SPACE => {
+                self.strike_trade();
+            }
+            Key::BACKSPACE | Key::DELETE => {
+                if let Some(trade) = &mut self.trade {
+                    trade.bind_mut().clear();
+                }
+            }
+            Key::TAB => {
+                if let Some(trader) = self.trading() {
+                    self.close_trade();
+                    self.open_camp(trader);
+                }
+            }
+            Key::ESCAPE | Key::X => {
+                self.audio.play("ui_close");
+                self.close_trade();
+            }
+            Key::C => {
+                if let Some(sheet) = &mut self.sheet_panel {
+                    let show = !sheet.is_visible();
+                    sheet.set_visible(show);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -5707,6 +5919,12 @@ impl Game {
             Key::ESCAPE | Key::X if !echo => {
                 self.audio.play("ui_close");
                 self.close_camp();
+            }
+            Key::TAB if !echo => {
+                if let Some(trader) = self.dealing().filter(|t| self.world.trades_goods(*t)) {
+                    self.close_camp();
+                    self.open_trade(trader);
+                }
             }
             Key::C if !echo => {
                 if let Some(sheet) = &mut self.sheet_panel {
@@ -6646,4 +6864,19 @@ impl Game {
     fn perform(&mut self, target: InteractionTarget, action: Interaction) {
         self.act(Action::Interact(target, action));
     }
+}
+
+/// One of the camp's people by the word the test scripts use.
+fn qa_trader(who: &str) -> Option<Trader> {
+    Some(match who {
+        "diggers" => Trader::Diggers,
+        "keeper" => Trader::Keeper,
+        "smith" => Trader::Smith,
+        "outfitter" => Trader::Outfitter,
+        "fence" => Trader::Fence,
+        "patron" => Trader::Patron,
+        "witch" => Trader::Witch,
+        "keepers" => Trader::Keepers,
+        _ => return None,
+    })
 }

@@ -1818,17 +1818,25 @@ func _run_camp() -> void:
 	await _keys(KEY_UP, 4)
 	# Walking into the smith is talking to him.
 	await _key(KEY_UP)
-	await _shot("82_smith_list")
-	if not game.silver_line().contains("dealing true"):
-		return _fail("the smith's list is open")
-	# The pickaxe is the twelfth thing he sells.
-	await _keys(KEY_DOWN, 11)
-	await _shot("83_pickaxe_chosen")
+	await _shot("82_smith_counter")
+	if not game.trade_line("").contains("open smith"):
+		return _fail("the smith's counter is open: " + game.trade_line(""))
+	# The pickaxe onto the counter, and the deal struck with Enter.
+	var counter: String = game.trade_line("buy pickaxe")
+	print("counter: ", counter)
+	if not counter.contains("buys 1") or counter.contains("buying 0"):
+		return _fail("the pickaxe is on the counter: " + counter)
+	await _shot("83_pickaxe_on_the_counter")
 	await _key(KEY_ENTER)
 	await _shot("84_pickaxe_bought")
 	var after_smith := _silver("purse")
 	if after_smith >= 300 or after_smith < 20:
 		return _fail("the pickaxe was paid for")
+	# Tab goes to his other dealings, the list.
+	await _key(KEY_TAB)
+	if not game.trade_line("").contains("open none list true"):
+		return _fail("Tab shows the smith's list: " + game.trade_line(""))
+	await _shot("84a_smith_list")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_I)
 	await _shot("85_pickaxe_in_the_pack")
@@ -1859,14 +1867,15 @@ func _run_camp() -> void:
 	# The wagon is east of the gate.
 	await _keys(KEY_UP, 6)
 	await _keys(KEY_RIGHT, 6)
-	await _shot("89_fence_list")
-	if not game.silver_line().contains("dealing true"):
-		return _fail("the fence's list is open")
-	# What he will buy comes after what he offers, with what is worn or
-	# in hand last of all. The sword is in the bag.
-	await _shot("90_fence_rows")
-	if not game.qa_pick("iron sword"):
-		return _fail("the fence bids for the sword")
+	await _shot("89_fence_counter")
+	if not game.trade_line("").contains("open fence"):
+		return _fail("the fence's counter is open: " + game.trade_line(""))
+	# The sword from the bag onto his side of the counter.
+	counter = game.trade_line("sell iron sword")
+	if not counter.contains("sells 1") or counter.contains("selling 0"):
+		return _fail("the fence bids for the sword: " + counter)
+	await _shot("90_sword_on_the_counter")
+	await _key(KEY_ENTER)
 	await get_tree().process_frame
 	await _shot("91_sword_sold")
 	if _silver("purse") < after_smith + 300:

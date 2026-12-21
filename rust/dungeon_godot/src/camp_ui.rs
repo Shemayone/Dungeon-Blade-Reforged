@@ -50,6 +50,8 @@ pub struct CampUi {
     means: String,
     rows: Vec<Row>,
     selected: usize,
+    /// The trader also has a counter of goods, a Tab away.
+    pub(crate) counter: bool,
 }
 
 impl CampUi {
@@ -94,6 +96,7 @@ impl IControl for CampUi {
             means: String::new(),
             rows: Vec::new(),
             selected: 0,
+            counter: false,
         }
     }
 
@@ -222,6 +225,8 @@ impl IControl for CampUi {
                 "Up and Down choose   Enter or click: begin it   Esc: leave it"
             } else if self.talk {
                 "Up and Down choose   Enter or click: say it   Esc: say nothing yet"
+            } else if self.counter {
+                "Up and Down choose   Enter or click: deal   Tab: over the counter   Esc: walk away"
             } else {
                 "Up and Down choose   Enter or click: deal   Esc: walk away"
             },

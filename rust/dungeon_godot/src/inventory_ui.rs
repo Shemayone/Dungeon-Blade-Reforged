@@ -592,7 +592,7 @@ impl InventoryUi {
 }
 
 /// Draws an item into its cells, turned on its side if it lies that way.
-fn draw_item(c: &mut Gd<CanvasItem>, art: &Art, it: &dungeon_core::Item, rect: Rect2) {
+pub(crate) fn draw_item(c: &mut Gd<CanvasItem>, art: &Art, it: &dungeon_core::Item, rect: Rect2) {
     if !it.rotated {
         if !art.inventory_item(c, it, rect) {
             c.draw_rect(rect, Color::from_rgba8(84, 74, 66, 255));
