@@ -531,6 +531,13 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Gates and first-level crypts, 21 December 2026 (save version 48)
+
+- A mound's recorded size selects the hill, gate and first-level tiles. Its zone ties the stair to the same building on both levels. The gate hints at the usual chamber count without giving away extra passages. The six threshold frames still show whether the entrance is clear, blocked or disturbed.
+- The Root Cairn uses dry stone, roots, packed clay, a slab grave and fired pots. The Shield Hall uses slate, red standards and iron. The Sun Vault uses green stone and bronze. These are art directions for the existing three sizes. The status line names the size in the field data. Rank changes the floor design independently, and condition adds sherds, roots or rubble.
+- The octagon follows the original nine-cell plan. Other rooms use loose tiles. Only remembered cells are painted and neighbouring tiles see an undiscovered door as solid wall. The original long hall pictures and deeper district sets remain in use. All new art is reproducible with fixed local seeds.
+- The chambers script visits both sides of each size of entrance. No changes to generation, movement, loot or saves. Still owed is player feedback on how reliably the three approaches communicate scale at a distance.
+
 ### Pack and barrow field, 21 December 2026 (save version 48)
 
 - The pack now shows worn gear, free cells, weight and item details. Tab works in both directions and follows the selected item across ground pages. Clicks pin an item for the buttons. Right-click or Enter transfers it between the bag and open storage, and readies or stows gear when travelling. This keeps quick transfer separate from dropping. A right-click during a drag still rotates the item.

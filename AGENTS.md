@@ -258,6 +258,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | --- | --- |
 | `game.rs` (7,500) | The `Game` node: owns the world, input (`on_key`, `play_key` translates bound keys), event playback, drawing the map, the log, `KEY_HELP`, and every `#[func]` test hook the smoke script calls (`state_line`, `*_line` per system, `stand_in_chamber`, `use_lone_field`, `deal_with` and many more) |
 | `art.rs` | Sprites: the original GameMaker strips and the generated sheets; `tile`, `structure`, `dress_wall`, `chamber_cell`, item and creature pictures. Test `every_kind_has_a_picture` |
+| `crypt.rs` | Selects matching surface gates and depth-one stonework by mound size, draws octagons, furniture and burial emblems, and masks secret passages for wall shading. |
 | `paint.rs` | Fallback shapes, for anything without a sprite. Nothing should reach them now |
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
@@ -359,6 +360,8 @@ Writing a scenario:
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
 
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
+
+**Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. The `chambers` scenario uses `stand_at_crypt` on seed 2 to check the three gates and landings alongside the five existing chamber pictures.
 
 **Sound.** `python3 tools/audio/build_audio.py` synthesises every effect, loop and ambient bed into `godot/audio` and writes the manifest `sounds.json` (id, bus, loop, positional, volume, files, use); `--only id,id` rebuilds a few, `--imports` sets loop flags in the `.import` files after Godot has imported new files. Each sound is a decorated function (`@sound("id", kind, bus, use, ...)`). Every id in the manifest must be played somewhere and every maze district must have a bed (test `every_sound_is_heard`).
 
