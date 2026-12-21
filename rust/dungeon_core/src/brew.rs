@@ -874,6 +874,11 @@ impl World {
     // ---- using what is made ----------------------------------------------
 
     /// What can be done with a carried thing from the making screen.
+    /// Whether a thing carried has a use (the Use list's rows).
+    pub fn can_use(&self, id: ItemId) -> bool {
+        self.use_label(id).is_some()
+    }
+
     fn use_label(&self, id: ItemId) -> Option<(String, String, bool)> {
         let d = recipes();
         let health = &self.player().health;

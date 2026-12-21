@@ -76,6 +76,7 @@ SECOND=(
   "dead dead dead 7"
   "gear gear gear 7"
   "later later later 7"
+  "hud hud hud 7"
   "story story story 7"
   "depths depths depths 7"
   "ways ways ways 7"

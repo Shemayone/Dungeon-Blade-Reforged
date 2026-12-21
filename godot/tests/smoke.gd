@@ -213,6 +213,8 @@ func _ready() -> void:
 		await _run_gear()
 	elif scenario == "later":
 		await _run_later()
+	elif scenario == "hud":
+		await _run_hud()
 	elif scenario == "story":
 		await _run_story()
 	elif scenario == "threads":
@@ -3394,6 +3396,41 @@ func _run_later() -> void:
 	print("the long sleep: ", line)
 	if int(line.get_slice("awake ", 1)) != 0:
 		return _fail("the long sleep lays them all down: " + line)
+
+# The interface over the map (14c): the strip of bars, the hand bar and
+# the minimap; key 1 draws the knife at the belt into a hand, key 2 uses
+# the draught; the minimap gives way to the pack; dread at the edges.
+func _run_hud() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	var line: String = game.hud_line("fill")
+	print("the hands: ", line)
+	if not line.contains("belt 2") or not line.contains("mini true"):
+		return _fail("a knife and a draught at the belt, the minimap shown: " + line)
+	await _key(KEY_KP_5)
+	await _shot("473_bars_hands_and_minimap")
+	await _key(KEY_1)
+	await _key(KEY_KP_5)
+	line = game.hud_line("")
+	print("key 1: ", line)
+	if not line.contains("belt 1") or not line.contains("knife"):
+		return _fail("key 1 draws the knife into a hand: " + line)
+	await _key(KEY_I)
+	await _key(KEY_KP_5)
+	line = game.hud_line("")
+	if not line.contains("mini false"):
+		return _fail("the minimap gives way to the pack: " + line)
+	await _key(KEY_I)
+	game.dread_line(9)
+	await _key(KEY_KP_5)
+	await _shot("474_dread_at_the_edges")
+	game.dread_line(0)
+	line = game.hud_line("work")
+	print("work: ", line)
+	if line.contains("work none"):
+		return _fail("breaking a bricked wall shows the work bar: " + line)
+	await _snap("475_the_work_bar")
 
 # The road and the weather (14b): the first day is clear; fog shuts the
 # barrows in to six tiles; rain is told at dawn; footpads on the trail;

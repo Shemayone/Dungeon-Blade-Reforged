@@ -18,6 +18,7 @@ use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
 use crate::codex_ui::CodexUi;
 use crate::creation_ui::CreationUi;
+use crate::hud_ui::HudUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
@@ -32,7 +33,7 @@ pub struct Game {
     base: Base<Node2D>,
     pub(crate) world: World,
     pub(crate) art: Art,
-    anim_time: f64,
+    pub(crate) anim_time: f64,
     /// The looter is drawn striking until the clock of the animation
     /// passes this.
     strike_until: f64,
@@ -52,6 +53,7 @@ pub struct Game {
     sheet_label: Option<Gd<Label>>,
     sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
+    hud: Option<Gd<HudUi>>,
     creation: Option<Gd<CreationUi>>,
     main_menu: Option<Gd<MenuUi>>,
     /// The list of the camp trader the looter is dealing with.
@@ -101,7 +103,7 @@ pub struct Game {
     /// The session so far, kept in debug builds for bug reports.
     replay: Option<dungeon_core::save::Replay>,
     /// False while the looter is still being created.
-    playing: bool,
+    pub(crate) playing: bool,
     seed: u64,
     messages: Vec<String>,
     hover: Option<(i32, i32)>,
@@ -149,7 +151,7 @@ struct Making {
 const KEY_HELP: &str = "\
 MOVING
 Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
-5 or . : wait a turn.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
+5 or . : wait a turn.   1 and 2: use or draw what hangs at the belt.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
 < or > : take the stair you stand on.   M: the map (in camp, of the country). Click to walk there.
 
 FIGHTING
@@ -189,6 +191,7 @@ impl INode2D for Game {
             menu_actions: Vec::new(),
             log_label: None,
             status_label: None,
+            hud: None,
             sheet_label: None,
             sheet_panel: None,
             inventory: None,
@@ -283,6 +286,15 @@ impl INode2D for Game {
         self.base_mut().add_child(&hud);
 
         let theme = load::<godot::classes::Theme>("res://front/retro.tres");
+        // The bars, the hands and the minimap lie under every panel.
+        let mut bars = HudUi::new_alloc();
+        bars.set_theme(&theme);
+        bars.bind_mut().game = Some(self.to_gd());
+        bars.set_position(Vector2::ZERO);
+        bars.set_size(crate::front::SIZE);
+        bars.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        hud.add_child(&bars);
+        self.hud = Some(bars);
         // The small status strip leaves the map visible underneath.
         let mut backing = godot::classes::StyleBoxFlat::new_gd();
         backing.set_bg_color(Color::from_rgba8(10, 10, 10, 216));
@@ -535,6 +547,11 @@ impl INode2D for Game {
             self.tend_the_ground();
         }
         self.base_mut().queue_redraw();
+        let mini = !self.any_panel_open();
+        if let Some(hud) = &mut self.hud {
+            hud.bind_mut().mini = mini;
+            hud.queue_redraw();
+        }
     }
 
     fn draw(&mut self) {
@@ -2153,6 +2170,42 @@ impl Game {
             self.refresh_ui();
         }
         GString::from(self.world.gear_line().as_str())
+    }
+
+    /// The bars, the hands and the minimap, for the test scripts: "fill"
+    /// hangs a knife and a draught at the belt first. Reads "belt N main
+    /// KIND off KIND mini BOOL stamina S dread D".
+    #[func]
+    fn hud_line(&mut self, what: GString) -> GString {
+        match what.to_string().as_str() {
+            "fill" => self.world.qa_fill_belt(),
+            "work" => {
+                self.world.qa_start_work();
+            }
+            _ => {}
+        }
+        self.refresh_ui();
+        let p = self.world.player();
+        let hand = |slot: dungeon_core::EquipSlot| {
+            p.equipment[slot.index()].map_or("none".to_string(), |i| {
+                self.world.item(i).kind.name().replace(' ', "_")
+            })
+        };
+        let mini = self.hud.as_ref().is_some_and(|h| h.bind().mini);
+        GString::from(
+            format!(
+                "belt {} main {} off {} mini {mini} stamina {} dread {} work {}",
+                self.world.belt_items().len(),
+                hand(dungeon_core::EquipSlot::MainHand),
+                hand(dungeon_core::EquipSlot::OffHand),
+                p.stamina,
+                p.dread,
+                self.world
+                    .task_progress()
+                    .map_or("none".to_string(), |t| format!("{}/{}", t.done, t.total))
+            )
+            .as_str(),
+        )
     }
 
     /// The later rites and the witch's lessons, for the test scripts: ""
@@ -4212,26 +4265,9 @@ impl Game {
             Some(w) if w != dungeon_core::road::Weather::Clear => format!("{day}, {}", w.name()),
             _ => day,
         };
-        let light = match self.world.carried_light() {
-            Some(item) => {
-                let item = self.world.item(item);
-                format!("Light: {}, {} turns", item.kind.name(), item.fuel)
-            }
-            None if self.world.darkened() => "Light: put out by the rite".to_string(),
-            None if self.world.corpse_light() => format!(
-                "Light: corpse-light, {} turns",
-                self.world.corpse_light_left()
-            ),
-            None => "Light: none".to_string(),
-        };
         let player = self.world.player();
-        let mut fight = format!(
-            "Stamina {} of {}   Defence {}   Wounds: {}",
-            player.stamina,
-            player.stamina_max(),
-            self.world.defence(false).0,
-            player.health.summary()
-        );
+        // Stamina, dread, light, the load and the wounds are on the bars.
+        let mut fight = format!("Defence {}", self.world.defence(false).0);
         if self.world.death().is_some() {
             fight += "   DEAD";
         } else if let Some(turns) = player.health.dying {
@@ -4302,34 +4338,17 @@ impl Game {
         }
         let burden = self.world.burden();
         if burden != dungeon_core::Burden::Unburdened {
-            fight += &format!(
-                "   {} ({} of {})",
-                burden.name().to_uppercase(),
-                dungeon_core::stones(self.world.carried_weight()),
-                dungeon_core::stones(self.world.carry_limit())
-            );
+            fight += &format!("   {}", burden.name().to_uppercase());
         }
         match self.world.chosen_pace() {
             Pace::Usual => {}
             pace => fight += &format!("   Pace: {}", pace.name()),
         }
         if let Some(task) = self.world.task() {
-            fight += &match task.target {
-                Some(id) => {
-                    let st = self.world.structure(id);
-                    format!(
-                        "   WORKING: {}, {} of {} turns (any key stops)",
-                        task.job.doing(),
-                        st.work_done,
-                        st.work_total
-                    )
-                }
-                None => match self.world.batch_progress() {
-                    Some((name, done, total)) if task.job == dungeon_core::Job::Make => {
-                        format!("   MAKING: {name}, {done} of {total} turns (any key stops)")
-                    }
-                    _ => "   RESTING (any key stops)".to_string(),
-                },
+            fight += match (task.target, task.job) {
+                (Some(_), _) => "   WORKING",
+                (None, dungeon_core::Job::Make) => "   MAKING",
+                _ => "   RESTING",
             };
         }
         if self.world.panicking() > 0 {
@@ -4346,12 +4365,9 @@ impl Game {
             1 => fight += "   1 mark",
             n => fight += &format!("   {n} marks"),
         }
-        if player.dread > 0 {
-            fight += &format!("   Dread {} of {}", player.dread, self.world.nerve());
-            match self.world.fear() {
-                dungeon_core::dread::Fear::Steady => {}
-                fear => fight += &format!(" ({})", fear.name()),
-            }
+        match self.world.fear() {
+            dungeon_core::dread::Fear::Steady => {}
+            fear => fight += &format!("   {}", fear.name().to_uppercase()),
         }
         let camp = self.world.camp();
         fight += &format!(
@@ -4389,7 +4405,7 @@ impl Game {
             fight += "   P: push the roll (3 stamina)";
         }
         let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   {light}   Keys: F1\n{fight}",
+            "{place}  ({}, {})   Turn {turn}   {day}   Keys: F1\n{fight}",
             p.x, p.y,
         );
         let sheet = self.character_sheet();
@@ -4594,6 +4610,34 @@ impl Game {
 
     pub(crate) fn inventory_visible(&self) -> bool {
         self.inventory.as_ref().is_some_and(|i| i.is_visible())
+    }
+
+    /// Whether a panel stands over the map, where the minimap would be
+    /// in the way.
+    fn any_panel_open(&self) -> bool {
+        let shown = |p: &Option<Gd<godot::classes::PanelContainer>>| {
+            p.as_ref().is_some_and(|p| p.is_visible())
+        };
+        shown(&self.sheet_panel)
+            || shown(&self.help_panel)
+            || shown(&self.death_panel)
+            || shown(&self.ending_panel)
+            || self.inventory_visible()
+            || self.camp.as_ref().is_some_and(|c| c.is_visible())
+            || self.map.as_ref().is_some_and(|m| m.is_visible())
+            || self.codex.as_ref().is_some_and(|m| m.is_visible())
+    }
+
+    /// The belt's keys: 1 and 2 use what hangs there, or draw it into a
+    /// hand.
+    fn belt_key(&mut self, n: usize) {
+        match self.world.belt_action(n) {
+            Some(action) => self.act(action),
+            None if self.world.belt_slot(n).is_some() => {
+                self.log("That cannot be used, nor held in a hand.")
+            }
+            None => self.log("Nothing hangs at the belt there."),
+        }
     }
 
     /// The chosen target if it is still alive and in view.
@@ -4862,6 +4906,10 @@ impl Game {
                 }
                 return;
             }
+        }
+        if !echo && matches!(key, Key::KEY_1 | Key::KEY_2) {
+            self.belt_key(if key == Key::KEY_1 { 0 } else { 1 });
+            return;
         }
         if !echo && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH)) {
             if let Some(help) = &mut self.help_panel {
