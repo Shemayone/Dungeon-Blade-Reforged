@@ -74,9 +74,12 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libgl1-mesa-dri
-          mkdir -p smoke/save
+          # Paths are given whole: an exported game reads a bare one
+          # from its own folder.
+          mkdir -p "$PWD/smoke/save"
+          set -o pipefail
           xvfb-run -a build/linux/DungeonBlade.x86_64 --rendering-driver opengl3 \
-            -- smoke --seed=7 --scenario=opening --save=smoke/save 2>&1 | tee smoke.log
+            -- "$PWD/smoke" --seed=7 --scenario=opening --save="$PWD/smoke/save" 2>&1 | tee smoke.log
           test -f smoke/title.png
           if grep -q "cannot be created\|SCRIPT ERROR" smoke.log; then exit 1; fi
       - name: Zip
