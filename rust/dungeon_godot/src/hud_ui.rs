@@ -109,6 +109,32 @@ impl IControl for HudUi {
         // The sun or the moon, and how far it has gone.
         day(&mut c, world, Vector2::new(x + 64.0, STRIP.y + 20.0));
 
+        // The clock already includes the turns spent casting. Read it again on
+        // each draw so a loaded game shows the same durations as a fresh cast.
+        if let Some(font) = &font {
+            let mut x = STRIP.x;
+            let mut y = STRIP.y + 43.;
+            for (name, left) in crate::magic::durations(world) {
+                let words = format!("{name}  {left}");
+                let w = font
+                    .get_string_size_ex(words.as_str())
+                    .font_size(17)
+                    .done()
+                    .x
+                    + 16.;
+                if x + w > MINI.position.x {
+                    x = STRIP.x;
+                    y += 24.;
+                }
+                c.draw_rect(
+                    Rect2::new(Vector2::new(x, y), Vector2::new(w, 22.)),
+                    BACKING,
+                );
+                text(&mut c, Vector2::new(x + 8., y + 16.), &words, 17, COLD);
+                x += w + 3.;
+            }
+        }
+
         // ---- the hand bar ----------------------------------------------
         // The pack already draws both hands and the belt beside the figure.
         if !game.inventory_visible() {

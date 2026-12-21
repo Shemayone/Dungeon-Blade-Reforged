@@ -103,7 +103,30 @@ pub struct CombatText {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct MagicText {
+    pub failed: String,
+    pub miscast: String,
+    pub reversed: String,
+    pub learned: String,
+    pub kept: String,
+    pub lost: String,
+    pub asleep: String,
+    pub ally: String,
+    pub mended: String,
+    pub resisted: String,
+    pub blood: String,
+    pub dread: String,
+    pub attention: String,
+    pub offering: String,
+    pub years: String,
+    pub marks: String,
+    pub weakness: String,
+    pub darkness: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct HintText {
+    pub magic: MagicText,
     pub combat: CombatText,
     pub pack: PackText,
     pub tips: Vec<String>,

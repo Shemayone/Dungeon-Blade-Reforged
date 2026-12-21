@@ -1,10 +1,10 @@
 # Magic probe
 
-**Try Black fire twice.** Run `build.bat --magic` on Windows or `godot --path godot res://tests/magic.tscn` after building and importing. Press **Z**, then **Enter** on the first row. Press **F6** and repeat. On both attempts the mage takes a wound and the wight advances. Look just above its head for the difference.
+**Try Black fire twice.** Run `build.bat --magic` on Windows or `godot --path godot res://tests/magic.tscn` after building and importing. Press **Z**, then **Enter** on the first row. Press **F6** and repeat. On both attempts the mage takes a wound and the wight advances. On success a small black disc crosses the gap. On failure it withers at the mage's hand.
 
-| [Success · 16 against 13](fire_cast.txt) | [Failure · 11 against 13](miss_cast.txt) |
-| --- | --- |
-| [![Wight with a red bar](fire_cast.png)](fire_cast.png) | [![Same position without the hit bar](miss_cast.png)](miss_cast.png) |
+| [Black Sun in flight](fire_flight.png) | [Success · 16 against 13](fire_beat.txt) | [Failure · 11 against 13](miss_beat.txt) |
+| --- | --- | --- |
+| [![Black fire in flight](fire_flight.png)](fire_flight.png) | [![Fire hits the wight before it moves](fire_beat.png)](fire_beat.png) | [![The price and the failure at the mage](miss_beat.png)](miss_beat.png) |
 
 **F4 / F6** step back or forward. **F5** restarts the current case with the same seed. **F7** hides the [practice guide](guide.png) so you can judge the normal screen. **F9** saves a picture and trace under `user://magic-probe`. **Esc** closes the rites menu or quits the probe. The guide reports the roll and target after casting. It disappears while choosing a rite and during comparison captures.
 
@@ -20,32 +20,40 @@ The ten cases use a practice mage with Wisdom 4, Witchcraft 4 and Lore 4. Each s
 
 ## What appears on screen
 
+The [three sprite families](../../godot/art/ART.md#rite-animations-in-magic) share the actors' pixel scale. They change only how the rites look.
+
+| Family | What to look for | Rites |
+| --- | --- | --- |
+| [Black Sun](fire_beat.png) | A violet rim on a black disc, then a slit that pinches shut | Black fire, Shroud, Grave-sight, Unseal, Ward the threshold, Name the dead |
+| [Gravefire](still_beat.png) | A skull in a wisp of smoke, then rising sage-green cinders | Corpse-light, Speak with the dead, Call the bones, Still the restless, Bind a whisperer, Bind the risen, The long sleep |
+| [Bloodthorn](mend_beat.png) | A hooked crimson barb, then two thorns closing together | Blood-mend, Red sight, The blood rite, Sever the thread, Borrowed strength |
+
+The price appears in red beside the caster. The outcome appears at the spell's destination, or at the caster on failure. Double sixes add a gold glint. A miscast draws a red cross at the hand unless the rite took double effect. The log gives the full roll, the exact payment and what went wrong.
+
 | Case | What the game resolved | What to watch |
 | --- | --- | --- |
-| 1 · Black fire, seed 7 | One turn. Blood and attention 8. Eight damage bypasses armour and costs the wight one of six hits. | The wight moves from four tiles east to three. The first sampled frame already shows its new position. No projectile or impact appears. |
-| 2 · Black fire, seed 21 | Same price, same move, no harm to the wight. | The hit bar, log and sound distinguish the results. The mage's body indicator changes both times. |
-| 3 · Corpse-light, seed 7 | Five turns, two dread. The 900-turn light has 895 left. | Visible cells rise from 9 to 101. The HUD shows the duration. |
-| 4 · Corpse-light, seed 92 | Double sixes. One dread buys the same light. | The difference is in the dread bar and log. |
-| 5 · Corpse-light, seed 418 | The lamp is already lit. Double ones reverse the rite. | Visibility drops from 101 cells to 9. The lamp still burns, and remembered stone is dim. |
-| 6 · Blood-mend | One turn and a permanent mark. A serious leg wound becomes a treated light wound. | The body diagram and mark count change. There is no healing motion. |
-| 7 · Still the restless | Five turns and attention 10. The hunter becomes dormant. | The walker lies down. It can wake again. |
-| 8 · Call the bones | Ten turns, a mark and attention 8. An allied walker has 90 turns left. | The walker appears beside you. Its allegiance and remaining duration are hard to read on the map. |
-| 9 · Shroud | Five turns, two dread and blood. The effect has 55 turns left. | The hunter changes from pursuing to investigating. The mage's sprite looks the same. |
-| 10 · Study | Lore 16 against 12. One scroll is consumed in 100 turns. | Reopen Z. Black fire is learned but unavailable without a foe. |
+| 1 · Black fire, seed 7 | One turn. Blood and attention 8. Eight damage bypasses armour and costs the wight one of six hits. | The disc reaches the fourth tile. The wight recoils, loses a hit and steps closer. |
+| 2 · Black fire, seed 21 | Same price, same move, no harm to the wight. | The spell fades at the hand. Nothing reaches the wight. |
+| 3 · Corpse-light, seed 7 | Five turns, two dread. The 900-turn light has 895 left. | Green cinders rise. The mage can now see 101 cells, up from 9. |
+| 4 · Corpse-light, seed 92 | Double sixes. One dread buys the same light. | A gold glint, a critical caption and a smaller payment. |
+| 5 · Corpse-light, seed 418 | Double ones reverse the rite. Visibility falls from 101 cells to 9. | A red cross and a reversal caption. Darkness has 95 turns left and the lamp still burns. |
+| 6 · Blood-mend | One turn and a permanent mark. A serious leg wound becomes a treated light wound. | Two thorns close and the body diagram changes. |
+| 7 · Still the restless | Five turns and attention 10. The hunter becomes dormant. | Cinders fade as the walker lies down. It can wake again. |
+| 8 · Call the bones | Ten turns, a mark and attention 8. | A walker rises with a green chevron. The strip shows 90 turns left. |
+| 9 · Shroud | Five turns, two dread and blood. | Wisps surround the mage. The hunter searches instead of pursuing. The strip shows 55 turns left. |
+| 10 · Study | Lore 16 against 12. One scroll goes to ash in 100 turns. | A scroll opens at the hand. Reopen Z to see Black fire learned but unavailable without a foe. |
 
-| The crypt lights up | A miscast suppresses the lamp |
+| Critical light | A miscast suppresses the lamp |
 | --- | --- |
-| [![Light with 895 turns left](light_cast.png)](light_cast.png) | [![Reversal with the lamp still burning](dark_cast.png)](dark_cast.png) |
+| [![Light with 895 turns left](critical_beat.png)](critical_beat.png) | [![Reversal with the lamp still burning](dark_beat.png)](dark_beat.png) |
 | **A hunter goes dormant** | **An ally rises** |
-| [![Dormant walker](still_cast.png)](still_cast.png) | [![Called walker](bones_cast.png)](bones_cast.png) |
+| [![Dormant walker](still_beat.png)](still_beat.png) | [![Called walker](bones_beat.png)](bones_beat.png) |
 
-### Where animation would help
+### Timing
 
-1. **Show the price separately from the result.** A gesture at the caster and a local cue for blood, dread or marks would show why a failed cast can still hurt. Give a miscast a distinct reaction.
-2. **Show the path to the original target.** Black fire needs its own cast and impact before the target steps. A dark trail should leave the lighting rules alone. A failed cast should dissipate at the hand.
-3. **Show changes that last.** Differentiate sleep from death, mark summoned allies and show when Shroud ends. Preserve the existing changes in light and visibility.
+The original probe captured the first frame after a [hit](fire_cast.png) and a [miss](miss_cast.png). Both show the wight already three tiles away. Compare the old [hit trace](fire_cast.txt) and [miss trace](miss_cast.txt) with the new ones above. The old [light](light_cast.png), [reversal](dark_cast.png), [sleep](still_cast.png) and [summon](bones_cast.png) frames also show the same outcomes before the effects were added.
 
-These are proposals. The current [rite resolution](../../rust/dungeon_core/src/rite.rs) emits checks, sounds and messages. The [combat animation code](../../rust/dungeon_godot/src/feedback.rs) consumes strike events. A spell can change the world without a strike. A future animation pass will need the rite, participants, original tiles, price and resolved outcome, including reversals. The current probe leaves both paths unchanged.
+The [simulation](../../rust/dungeon_core/src/rite.rs) resolves the action once. The [animation](../../rust/dungeon_godot/src/magic.rs) plays for about a second before any answering [attacks](../../rust/dungeon_godot/src/feedback.rs). Another action interrupts playback immediately. The world clock, lighting, log and status bars already show the resolved state. The animation itself never changes sight or alerts enemies. The practice seeds illustrate particular outcomes.
 
 ## All 18 rites
 
@@ -80,4 +88,4 @@ Use an absolute output folder and a rendering display. The default base seed is 
 godot --path godot --rendering-driver opengl3 --fixed-fps 60 res://tests/magic.tscn -- --capture /absolute/path/to/shots --seed=7
 ```
 
-The [driver](../../godot/tests/magic.gd) saves 51 PNGs and matching text files. For each case compare `_before`, `_menu`, `_cast` immediately after Enter, `_beat` about 0.20 seconds later and `_after` about 0.65 seconds after the cast. Study also records `_learned`. Each trace includes the world clock in ticks, wounds, living actors, marks, dread, active effects, last action and visible log. One turn is 100 ticks. Automated checks verify outcomes on the reference seeds and ensure time stays still while watching. The pictures are for visual review.
+The [driver](../../godot/tests/magic.gd) saves 61 PNGs and matching text files. For each case compare `_before`, `_menu`, `_cast` immediately after Enter, `_flight` at mid-release, `_beat` just after contact and `_after` once the animation ends. Study also records `_learned`. Each trace includes the world clock in ticks, wounds, living actors, marks, dread, active effects, last action and visible log. One turn is 100 ticks. Automated checks verify outcomes on the reference seeds, sample the animation stages in order and ensure time stays still while watching.

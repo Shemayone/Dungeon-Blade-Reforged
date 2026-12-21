@@ -6,11 +6,13 @@ use dungeon_core::{ActorId, Blow, Event, GridPos, World};
 use godot::classes::{CanvasItem, Font};
 use godot::prelude::*;
 
-use crate::art::Pose;
+use crate::art::{Art, Pose};
+use crate::magic::Magic;
 use crate::paint::TILE;
 
 #[derive(Default)]
 pub struct Feedback {
+    pub magic: Option<Magic>,
     strikes: Vec<Strike>,
     index: usize,
     elapsed: f32,
@@ -27,7 +29,7 @@ pub struct Figure {
     pub hits: u32,
 }
 
-fn center(p: GridPos) -> Vector2 {
+pub(crate) fn center(p: GridPos) -> Vector2 {
     (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
 }
 
@@ -59,11 +61,15 @@ fn recovery(s: Strike, crowd: bool) -> f32 {
 
 impl Feedback {
     pub fn start(&mut self, world: &World, events: &[Event]) {
+        self.magic = None;
         self.strikes.clear();
         self.index = 0;
         self.elapsed = 0.;
         self.player_right = None;
         for event in events {
+            if let Event::Cast(cast) = event {
+                self.magic = Magic::start(world, cast);
+            }
             if let Event::Strike(strike) = event {
                 let mut s = *strike;
                 for who in [&mut s.attacker, &mut s.defender] {
@@ -77,6 +83,12 @@ impl Feedback {
     }
 
     pub fn tick(&mut self, delta: f32) {
+        if let Some(magic) = &mut self.magic {
+            if magic.finished(delta) {
+                self.magic = None;
+            }
+            return;
+        }
         let Some(s) = self.current() else { return };
         if s.attacker.id == ActorId::PLAYER && direction(s).x != 0. {
             self.player_right = Some(s.defender.at.x > s.attacker.at.x);
@@ -113,14 +125,20 @@ impl Feedback {
     }
 
     pub fn falling_at(&self, tile: GridPos) -> bool {
-        self.strikes[self.index..]
-            .iter()
-            .any(|s| s.defender.at == tile && s.defender.visible && s.impact == Impact::Fell)
+        self.magic.as_ref().is_some_and(|m| m.falling_at(tile))
+            || self.strikes[self.index..]
+                .iter()
+                .any(|s| s.defender.at == tile && s.defender.visible && s.impact == Impact::Fell)
     }
 
     pub fn figure(&self, id: ActorId, world: &World, rest: Pose) -> Option<Figure> {
         let actor = world.actor(id);
         let pending = self.pending(id);
+        if let Some(magic) = &self.magic {
+            if magic.affects(id) {
+                return magic.figure(id, world, rest, pending);
+            }
+        }
         if !actor.alive && pending.is_none() && id != ActorId::PLAYER {
             return None;
         }
@@ -139,6 +157,9 @@ impl Feedback {
             },
             hits: pending.map_or(actor.hits_taken, |who| who.hits_taken),
         };
+        if self.magic.is_some() {
+            return Some(f);
+        }
         let Some(s) = self.current() else {
             return Some(f);
         };
@@ -212,6 +233,9 @@ impl Feedback {
     }
 
     pub fn sample(&self) -> String {
+        if self.magic.is_some() {
+            return String::new();
+        }
         let Some(s) = self.current() else {
             return String::new();
         };
@@ -235,7 +259,11 @@ impl Feedback {
         )
     }
 
-    pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>, world: &World) {
+    pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>, world: &World, art: &Art) {
+        if let Some(magic) = &self.magic {
+            magic.draw(c, font, art);
+            return;
+        }
         let Some(s) = self.current() else { return };
         let t = self.phase(s);
         let from = center(s.attacker.at);
@@ -312,29 +340,42 @@ impl Feedback {
             who.at.y > world.player().pos.y
         };
         let y = if below { 31. } else { -24. } - (t * 2.).round();
-        // Draw at twice the resolution of the sprites so small letter
-        // shapes survive both the normal zoom and the close-up view.
-        let size = 24;
-        let width = font
-            .get_string_size_ex(words.as_str())
-            .font_size(size)
-            .done()
-            .x;
-        let base = center(who.at) + Vector2::new((-width / 4.).round(), y);
-        c.draw_set_transform_ex(base)
-            .scale(Vector2::splat(0.5))
-            .done();
-        let panel = Rect2::new(
-            Vector2::new(-6., -19.),
-            Vector2::new(width.ceil() + 12., 24.),
+        label(
+            c,
+            font,
+            center(who.at) + Vector2::new(0., y),
+            &words,
+            color,
+            24,
         );
-        c.draw_rect(panel, Color::from_rgba8(17, 15, 17, 230));
-        c.draw_string_ex(font, Vector2::ZERO, words.as_str())
-            .font_size(size)
-            .modulate(color)
-            .done();
-        c.draw_set_transform(Vector2::ZERO);
     }
+}
+
+pub(crate) fn label(
+    c: &mut Gd<CanvasItem>,
+    font: &Gd<Font>,
+    at: Vector2,
+    words: &str,
+    color: Color,
+    size: i32,
+) {
+    // Draw at twice the resolution of the sprites so small letter
+    // shapes survive both the normal zoom and the close-up view.
+    let width = font.get_string_size_ex(words).font_size(size).done().x;
+    let base = at + Vector2::new((-width / 4.).round(), 0.);
+    c.draw_set_transform_ex(base)
+        .scale(Vector2::splat(0.5))
+        .done();
+    let panel = Rect2::new(
+        Vector2::new(-6., -(size as f32 * 0.8).round()),
+        Vector2::new(width.ceil() + 12., size as f32),
+    );
+    c.draw_rect(panel, Color::from_rgba8(17, 15, 17, 230));
+    c.draw_string_ex(font, Vector2::ZERO, words)
+        .font_size(size)
+        .modulate(color)
+        .done();
+    c.draw_set_transform(Vector2::ZERO);
 }
 
 const GOLD: Color = Color::from_rgba8(255, 197, 89, 255);
@@ -366,7 +407,7 @@ fn caption(s: Strike) -> (String, Color) {
     }
 }
 
-fn stroke(c: &mut Gd<CanvasItem>, a: Vector2, b: Vector2, color: Color, width: f32) {
+pub(crate) fn stroke(c: &mut Gd<CanvasItem>, a: Vector2, b: Vector2, color: Color, width: f32) {
     let (a, b) = (a.round(), b.round());
     c.draw_line_ex(a, b, Color::from_rgba8(37, 22, 21, 215))
         .width(width + 1.5)
