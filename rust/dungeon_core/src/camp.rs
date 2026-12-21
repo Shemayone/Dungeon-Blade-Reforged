@@ -1372,6 +1372,10 @@ impl World {
             );
             return 0;
         }
+        if let Some(topic) = self.goods_question() {
+            events.push(Event::Dialogue(topic));
+            return 0;
+        }
         let to_camp = !self.at_camp();
         let mut turns = self.trail_turns();
         let trail = text().term("trail").to_string();
@@ -2574,7 +2578,7 @@ impl World {
                     self.business(deal, price, events);
                 }
                 if trader.splits_proceeds() {
-                    self.earn_sale(price, events);
+                    self.earn_sale(price, Some(id), events);
                     let before = self.camp_stage();
                     self.camp.fenced += price / 10;
                     if before < Stage::Palisade && self.camp_stage() >= Stage::Palisade {
@@ -2587,6 +2591,7 @@ impl World {
                 } else {
                     self.earn(price, events);
                 }
+                self.goods.sold(id);
                 if trader == Trader::Fence {
                     match self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
                         Some((_, n)) => *n += 1,
@@ -3571,6 +3576,226 @@ mod tests {
         assert!(w.camp.sold.is_empty() && w.camp.haggled.is_empty());
     }
 
+    fn share_trip() -> (World, usize) {
+        use crate::burglars::{Offer, Partner};
+        let mut w = camp(7, Background::Thief);
+        w.no_wandering = true;
+        w.repute = 1;
+        w.player_mut().pos = w.camp_walkers()[0].pos.offset(0, 1);
+        w.refresh_sight();
+        let p = Partner::Walker(w.camp.visit, 0);
+        w.perform(Action::BargainWith(p, Offer::JoinForShare(15)));
+        let h = w.hands_out()[0];
+        w.travel(&mut vec![]);
+        assert!(!w.at_camp());
+        (w, h)
+    }
+
+    fn pick_up(w: &mut World, find: Find) -> ItemId {
+        let id = w.put(find, ItemLocation::Ground(w.player().pos)).unwrap();
+        w.perform(Action::Interact(
+            InteractionTarget::Item(id),
+            Interaction::Take,
+        ));
+        assert_ne!(w.item(id).location, ItemLocation::Ground(w.player().pos));
+        id
+    }
+
+    fn signpost(w: &mut World) -> crate::StructureId {
+        let (id, post) = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Signpost && s.pos.level == w.player().pos.level)
+            .unwrap();
+        w.player_mut().pos = w.free_near(post.pos, 1).unwrap();
+        w.refresh_sight();
+        assert!(w.by_signpost());
+        id
+    }
+
+    #[test]
+    fn unsold_finds_stop_departure_until_paid_and_are_not_charged_again_at_sale() {
+        use crate::dialogue::Topic;
+        use crate::silver::Answer;
+        let (mut w, h) = share_trip();
+        let ring = pick_up(&mut w, Find::made(ItemKind::Ring, Make::Silver));
+        let cup = pick_up(&mut w, Find::made(ItemKind::Goblet, Make::Silver));
+        w.perform(Action::MoveItem(
+            ring,
+            crate::ItemDest::Equip(crate::EquipSlot::Trinket),
+        ));
+        w.travel(&mut vec![]);
+        beside(&mut w, Trader::Fence);
+        let before = w.funds();
+        let bill = w.reckon(Trader::Fence, &[], &[cup]);
+        assert!(bill.shares > 0);
+        w.perform(Action::Deal(Deal::Sell(Trader::Fence, cup)));
+        assert_eq!(w.funds(), before + bill.selling - bill.shares);
+        assert_eq!(w.kept_value(h), 100);
+        let post = signpost(&mut w);
+        let go = Action::Interact(InteractionTarget::Structure(post), Interaction::Travel);
+        let now = w.turn();
+        let question = Topic::Goods(h, None);
+        assert!(w.perform(go).contains(&Event::Dialogue(question.clone())));
+        assert_eq!(w.turn(), now);
+        assert!(w.at_camp() && w.cannot_retire().is_some());
+        assert!(w.dialogue(&question).unwrap().line.contains("silver ring"));
+        assert!(w.dialogue(&Topic::Appraisal(h, 0)).unwrap().replies[0]
+            .words
+            .contains("silver ring"));
+        assert!(w.perform(Action::KeepFinds(h, 1, Answer::Pay)).is_empty());
+        let before = w.funds();
+        let pay = Action::KeepFinds(h, 15, Answer::Pay);
+        assert!(w.perform(pay).contains(&Event::Paid));
+        assert!(w.perform(pay).is_empty());
+        assert_eq!(w.funds(), before - 15);
+        assert!(w.goods_question().is_none());
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        beside(&mut w, Trader::Goldsmith);
+        let before = w.funds();
+        let bill = w.reckon(Trader::Goldsmith, &[], &[ring]);
+        assert!(bill.selling > 0 && bill.shares == 0);
+        w.perform(Action::Deal(Deal::Sell(Trader::Goldsmith, ring)));
+        assert_eq!(w.funds(), before + bill.selling);
+        signpost(&mut w);
+        w.perform(go);
+        assert!(!w.at_camp());
+    }
+
+    #[test]
+    fn only_a_bag_brought_home_counts_and_stashing_it_in_camp_keeps_the_claim() {
+        let (mut w, h) = share_trip();
+        let bag = w.player().equipment[crate::EquipSlot::Bag.index()].unwrap();
+        let ring = pick_up(&mut w, Find::made(ItemKind::Ring, Make::Gold));
+        let pack = w.player_bag().unwrap();
+        let drop = Action::MoveItem(bag, crate::ItemDest::Ground);
+        w.perform(drop);
+        assert_eq!(w.item(ring).location, ItemLocation::Container(pack));
+        let mut left = w.clone();
+        left.travel(&mut vec![]);
+        assert!(left.goods_question().is_none());
+        w.perform(Action::MoveItem(
+            bag,
+            crate::ItemDest::Equip(crate::EquipSlot::Bag),
+        ));
+        w.travel(&mut vec![]);
+        assert_eq!(w.goods_due(h), 45);
+        w.perform(drop);
+        assert_eq!(w.goods_due(h), 45);
+        assert_eq!(w.item(ring).location, ItemLocation::Container(pack));
+        signpost(&mut w);
+        w.perform(Action::KeepFinds(h, 45, crate::silver::Answer::Credit));
+        assert_eq!(w.hire.owed, 45);
+        assert_eq!(w.hire.shunned, 0);
+    }
+
+    #[test]
+    fn payment_in_kind_is_confirmed_and_does_not_short_another_burglar() {
+        use crate::dialogue::Topic;
+        use crate::silver::Answer;
+        let (mut w, h) = share_trip();
+        let at = w.free_near(w.player().pos, 1).unwrap();
+        let actor = w.spawn_actor(crate::Trade::Porter.kind(), at).unwrap();
+        let other = w.sign_burglar(actor, "Porter".into(), crate::Trade::Porter, 0, &mut vec![]);
+        w.loot_shares.insert(other, 20);
+        let ring = pick_up(&mut w, Find::made(ItemKind::Ring, Make::Silver));
+        let cup = pick_up(&mut w, Find::made(ItemKind::Chalice, Make::Silver));
+        let ordinary = pick_up(&mut w, Find::plain(ItemKind::Bandage));
+        w.travel(&mut vec![]);
+        signpost(&mut w);
+        assert_eq!(w.kept_value(h), 300);
+        let before = w.funds();
+        assert!(w.dialogue(&Topic::OfferFind(h, ordinary)).is_none());
+        assert!(w
+            .dialogue(&Topic::OfferFind(h, ring))
+            .unwrap()
+            .line
+            .contains("change"));
+        assert!(w
+            .perform(Action::KeepFinds(h, 45, Answer::Give(ring, 1)))
+            .is_empty());
+        assert!(w
+            .perform(Action::KeepFinds(h, 45, Answer::Give(ordinary, 100)))
+            .is_empty());
+        assert!(w.carried_items().contains(&ring));
+        let give = Action::KeepFinds(h, 45, Answer::Give(ring, 100));
+        assert!(w
+            .perform(give)
+            .iter()
+            .any(|e| matches!(e, Event::Dialogue(Topic::Goods(_, Some(_))))));
+        assert!(w.perform(give).is_empty());
+        assert_eq!(w.item(ring).location, ItemLocation::Gone);
+        assert!(w.carried_items().contains(&cup));
+        assert_eq!(w.funds(), before);
+        assert_eq!(w.goods_question(), Some(Topic::Goods(other, None)));
+        assert_eq!(w.goods_due(other), 60);
+        assert!(w.dialogue(&Topic::OfferFind(other, ring)).is_none());
+        w.perform(Action::KeepFinds(other, 60, Answer::Pay));
+        assert_eq!(w.funds(), before - 60);
+        assert!(w.goods_question().is_none());
+    }
+
+    #[test]
+    fn split_gems_only_the_new_units_owe_a_cut_even_after_merging() {
+        let (mut w, h) = share_trip();
+        let gem = Find::plain(ItemKind::Gem);
+        let old = give(&mut w, gem);
+        pick_up(&mut w, Find { count: 3, ..gem });
+        assert_eq!(w.item(old).count, 4);
+        w.perform(Action::Split(old));
+        assert_eq!(w.item(old).count, 2);
+        w.travel(&mut vec![]);
+        assert_eq!(w.kept_value(h), 300);
+        let before = w.funds();
+        signpost(&mut w);
+        w.perform(Action::KeepFinds(h, 45, crate::silver::Answer::Pay));
+        assert_eq!(w.funds(), before - 45);
+        assert_eq!(w.unpaid_price(h, old, 200), 100);
+    }
+
+    #[test]
+    fn a_failed_goods_bluff_persists_and_a_refusal_is_a_single_debt() {
+        use crate::silver::Answer;
+        let (mut base, h) = share_trip();
+        pick_up(&mut base, Find::made(ItemKind::Chalice, Make::Silver));
+        base.travel(&mut vec![]);
+        signpost(&mut base);
+        let (funds, rep) = (base.funds(), base.repute());
+        let action = Action::KeepFinds(h, 30, Answer::Bluff);
+        let mut seen = [false; 2];
+        for seed in 0..100 {
+            let mut w = base.clone();
+            w.play_rng = crate::rng::Rng::new(seed);
+            let e = w.perform(action);
+            let won = e
+                .iter()
+                .find_map(|e| {
+                    if let Event::Check(c) = e {
+                        Some(c.success)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap();
+            seen[won as usize] = true;
+            let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+            assert!(w.perform(action).is_empty());
+            if won {
+                assert_eq!(w.funds(), funds - 15);
+                assert!(w.goods_question().is_none());
+            } else {
+                assert_eq!((w.funds(), w.repute()), (funds, rep - 1));
+                let refuse = Action::KeepFinds(h, 30, Answer::Refuse);
+                w.perform(refuse);
+                assert!(w.perform(refuse).is_empty());
+                assert_eq!((w.hire.owed, w.hire.shunned, w.repute()), (30, 3, rep - 1));
+            }
+            if seen == [true, true] {
+                break;
+            }
+        }
+        assert_eq!(seen, [true, true]);
+    }
+
     #[test]
     fn a_burglars_share_survives_the_night_and_only_splits_return_sales() {
         use crate::burglars::{Offer, Partner};
@@ -3585,7 +3810,7 @@ mod tests {
         w.perform(Action::BargainWith(p, Offer::JoinForShare(15)));
         assert_eq!(w.purse(), purse);
         let h = w.hands_out()[0];
-        assert!(w.sale_shares(1000).next().is_none());
+        assert!(w.sale_shares(1000, None).next().is_none());
         w.travel(&mut Vec::new());
         assert!(!w.at_camp());
         let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
@@ -3630,7 +3855,7 @@ mod tests {
         assert_eq!(i64::from(before) - i64::from(w.funds()), bill.net());
         w.travel(&mut Vec::new());
         assert!(w.loot_shares.is_empty());
-        assert!(w.sale_shares(1000).next().is_none());
+        assert!(w.sale_shares(1000, None).next().is_none());
     }
 
     #[test]

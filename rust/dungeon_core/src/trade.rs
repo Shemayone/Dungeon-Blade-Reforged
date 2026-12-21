@@ -92,7 +92,10 @@ impl World {
                 selling += price;
                 *count += 1;
                 if trader.splits_proceeds() {
-                    shares += self.sale_shares(price).map(|(_, cut)| cut).sum::<u32>();
+                    shares += self
+                        .sale_shares(price, Some(id))
+                        .map(|(_, cut)| cut)
+                        .sum::<u32>();
                 }
             }
         }

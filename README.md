@@ -54,7 +54,9 @@ Passing burglars and crews at truce or on friendly terms offer three more replie
 
 With a share, you pay nothing upfront or overnight. Each returning partner asks for their percentage of the loose coin found together, even if you spent it or hid it. If you're short, the hiring post records the debt. You can try to bluff your way down to half with a Hard **Bargain** check. Get caught and your reputation suffers. Refusing to pay leaves the debt on the books and shuts you out of hiring for three expeditions.
 
-The fence, figurine collector and goldsmith also split the proceeds of sales with your partners until you set out again. The counter shows the deduction before you sell. Unsold goods stay yours. Wage hires still charge extra for nights out.
+The fence, figurine collector and goldsmith also split the proceeds of sales with your partners until you set out again. The counter shows the deduction before you sell. Wage hires still charge extra for nights out.
+
+**Keeping a treasure?** At the camp signpost, each partner asks for a cut of unsold grave goods, jewellery, gems and notable finds you brought home together. They use the fence's usual rate. Pay in silver, inspect the prices and offer a piece from your bag, or go back to sell first. A partner takes the whole piece or stack without giving change, so check the offer before agreeing. You can also bluff, refuse or record a debt if you're short. Stashing a find in camp won't hide it. Paying for it clears that partner's claim if you sell it later this visit.
 
 ![Offering a share of the loot on the camp road](docs/play/loot-share.png)
 

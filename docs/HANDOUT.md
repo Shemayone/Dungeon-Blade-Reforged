@@ -537,6 +537,14 @@ Petr chose the crowned skull from six desktop icons. Its crown and bright eyes f
 
 The Windows executable embeds the icon and the Linux zip includes a PNG for desktop launchers. Exported games start fullscreen unless the player saved a display preference. The editor keeps its window. Resize callbacks run after settings are applied so they can safely refit the menu. The version under the title includes the short Git revision to identify bug reports, with the version alone for builds without Git metadata. No rules or saves changed. No follow-up is owed for this part.
 
+### Keeping the treasure, 21 December 2026 (save version 57)
+
+The signpost is the decision to keep the unsold haul. A partner can ask for payment here without interrupting sales at the stalls. Returning to market costs nothing. Changing fields or retiring cannot bypass settlement. The percentage applies to each partner's share of the finds they helped bring back. Use the fence's base percentage on visible item values, with one rounding down to tenths on the total. This avoids revealing unidentified stones and lets the looter see a stable price without haggling first.
+
+Grave goods, gems, jewellery and notable finds count. Coins have their own reckoning. Letters, testaments, errand items, promised objects and everyday kit are exempt. Follow units of mixed stacks through splits and transfers. Count the party's load before porters unload, so a bag left in the field is exempt and a chest in camp cannot conceal a find. Sales clear the item. Settling at the signpost exempts the covered units from that partner's cut of a later sale on the same visit.
+
+A carried piece or stack worth enough can cover a share after confirmation, without change. A piece handed over still counts in the other partners' appraisal. A short purse can take a debt and the existing rules for bluffing and refusal apply. Version 57 adds the claims after the camp guests. Older saves start empty because previous item ownership cannot be reconstructed. The appeal of payment in kind still needs player feedback.
+
 ### Radnar and Varashi, 21 December 2026 (save version 56)
 
 [Radnar the Redhair](play/radnar.png) meets the first looter in camp. Accepting costs 10 silver once. Declining, including with Esc, costs nothing. He stays near the looter through the first trip and yields to actors, objects and narrow passages so a new player can always walk or fight. He takes no share or company slot. He speaks about the moor and the trade. A separate panel shows the controls with the player’s bindings. Movement, interaction and the purpose of the trip come first. Later pages open once, when the looter reaches the place or meets the danger. Click him or use F4 to review them in the order they came. After returning to camp the lessons remain on F4.

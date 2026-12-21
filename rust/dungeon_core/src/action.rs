@@ -117,6 +117,7 @@ pub enum Action {
     DivideSilver(usize, crate::silver::Answer),
     AnswerGuide(crate::tutorial::Choice),
     AskFighter(crate::varashi::Choice),
+    KeepFinds(usize, u32, crate::silver::Answer),
 }
 
 /// Costs in hundredths of a turn.
@@ -165,11 +166,20 @@ impl World {
             return events;
         }
         if let Action::DivideSilver(h, answer) = action {
-            self.divide_silver(h, answer, &mut events);
+            self.divide(crate::silver::Division::Coin, h, answer, &mut events);
             return events;
         }
         if let Some(topic) = self.silver_question() {
             return vec![Event::Dialogue(topic)];
+        }
+        if let Action::KeepFinds(h, due, answer) = action {
+            if self.by_signpost()
+                && self.goods_question() == Some(crate::dialogue::Topic::Goods(h, None))
+                && self.goods_due(h) == due
+            {
+                self.divide(crate::silver::Division::Goods, h, answer, &mut events);
+            }
+            return events;
         }
         // A conversation costs no time and cannot cancel a guard, push or job.
         if let Action::AnswerGuide(reply) = action {
@@ -234,11 +244,11 @@ impl World {
                         )
                 );
             if transfer {
-                self.count_party_coins(false);
+                self.count_party_finds(false);
             }
             let spent = self.resolve(action, &mut events);
             if transfer {
-                self.count_party_coins(true);
+                self.count_party_finds(true);
             }
             spent
         };
@@ -395,7 +405,10 @@ impl World {
             Action::Confide(t) => self.confide(t, events),
             Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
-            Action::AnswerGhost(..) | Action::DivideSilver(..) | Action::AnswerGuide(..) => {
+            Action::AnswerGhost(..)
+            | Action::DivideSilver(..)
+            | Action::KeepFinds(..)
+            | Action::AnswerGuide(..) => {
                 unreachable!()
             }
         }

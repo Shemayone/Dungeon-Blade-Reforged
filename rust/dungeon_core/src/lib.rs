@@ -43,6 +43,7 @@ pub mod furniture;
 pub mod gathering;
 pub mod gen;
 pub mod geom;
+pub mod goods;
 pub mod guardian;
 pub mod hand;
 pub mod haunt;

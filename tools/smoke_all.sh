@@ -91,6 +91,7 @@ SECOND=(
   "burglar burglar burglar 7"
   "shares shares shares 7"
   "silver silver silver 7"
+  "kept kept kept 7"
   "depths depths depths 7"
   "ways ways ways 7"
   "steal steal steal 7"

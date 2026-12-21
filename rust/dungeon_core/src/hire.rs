@@ -19,7 +19,7 @@ use crate::check::{self, Difficulty, Modifier};
 use crate::combat::{self, CreatureStats};
 use crate::container::ContainerId;
 use crate::data::data;
-use crate::entity::{ItemLocation, OpenState, StructureId, StructureKind};
+use crate::entity::{ItemId, ItemLocation, OpenState, StructureId, StructureKind};
 use crate::faction::pick;
 use crate::geom::{Dir8, GridPos};
 use crate::noise::{loud, Sound};
@@ -628,13 +628,18 @@ impl World {
     }
 
     /// Each share is a percentage of the same gross sale, in tenths of silver.
-    pub(crate) fn sale_shares(&self, price: u32) -> impl Iterator<Item = (usize, u32)> + '_ {
+    pub(crate) fn sale_shares(
+        &self,
+        price: u32,
+        item: Option<ItemId>,
+    ) -> impl Iterator<Item = (usize, u32)> + '_ {
         self.hire.sharing.iter().filter_map(move |&h| {
             let rate = self
                 .loot_shares
                 .get(&h)
                 .copied()
                 .unwrap_or(self.hire.hands[h].trade.def().share);
+            let price = item.map_or(price, |id| self.unpaid_price(h, id, price));
             let cut = (u64::from(price) * u64::from(rate) / 100) as u32;
             (cut > 0).then_some((h, cut))
         })
@@ -642,9 +647,9 @@ impl World {
 
     /// Split the proceeds before handing over coins. A full pack cannot
     /// leave a partner unpaid or draw their cut out of the player's savings.
-    pub(crate) fn earn_sale(&mut self, price: u32, events: &mut Vec<Event>) {
+    pub(crate) fn earn_sale(&mut self, price: u32, item: Option<ItemId>, events: &mut Vec<Event>) {
         let mut net = price;
-        for (h, cut) in self.sale_shares(price).collect::<Vec<_>>() {
+        for (h, cut) in self.sale_shares(price, item).collect::<Vec<_>>() {
             net -= cut;
             let name = &self.hire.hands[h].name;
             let message = if let Some(&rate) = self.loot_shares.get(&h) {
@@ -710,6 +715,7 @@ impl World {
             ));
         };
         if !to_camp {
+            self.goods = Default::default();
             // End last visit's claims, keeping any new contracts signed in camp.
             self.loot_shares.retain(|&h, _| {
                 matches!(self.hire.hands[h].lot, Lot::Out | Lot::Home | Lot::Broken)
@@ -734,6 +740,7 @@ impl World {
             }
             return;
         }
+        self.bring_goods_home();
         self.hire.shunned = self.hire.shunned.saturating_sub(1);
         self.hire.came_by.clear();
         let today = self.day();
@@ -2726,13 +2733,13 @@ mod tests {
         w.travel(&mut events);
         let funds = w.funds();
         let mut events = Vec::new();
-        w.earn_sale(1000, &mut events);
+        w.earn_sale(1000, None, &mut events);
         assert!(said(&events, &text().hired.share), "{}", messages(&events));
         assert_eq!(w.funds(), funds + 1000 - 100);
         // The next time out it is a new bargain.
         w.travel(&mut events);
         let funds = w.funds();
-        w.earn_sale(1000, &mut events);
+        w.earn_sale(1000, None, &mut events);
         assert_eq!(w.funds(), funds + 1000);
     }
 

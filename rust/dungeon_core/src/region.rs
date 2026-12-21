@@ -651,7 +651,7 @@ impl World {
 
     /// Why the looter cannot set out for another field, if they cannot.
     pub fn cannot_leave(&self, to: usize) -> Option<String> {
-        if let Some(reason) = self.silver_block() {
+        if let Some(reason) = self.silver_block().or_else(|| self.goods_block()) {
             return Some(reason);
         }
         let Some(region) = &self.region else {
@@ -689,6 +689,10 @@ impl World {
     pub(crate) fn take_trail_to(&mut self, to: usize, events: &mut Vec<Event>) -> u32 {
         if !self.by_signpost() {
             events.push(Event::Message("The trail begins at the signpost.".into()));
+            return crate::action::cost::FREE;
+        }
+        if let Some(topic) = self.goods_question() {
+            events.push(Event::Dialogue(topic));
             return crate::action::cost::FREE;
         }
         if self.region.as_ref().is_none_or(|r| r.here == to) {
@@ -793,6 +797,7 @@ impl World {
         hire.refused.clear();
         hire.sharing.clear();
         self.hire = Hire::default();
+        self.goods = Default::default();
 
         let mut camp_state = self.camp.clone();
         // What was said of this field's mounds stays with it.

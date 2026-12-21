@@ -329,6 +329,7 @@ impl World {
             self.hire.hands[h].lot = crate::hire::Lot::Gone;
         }
         self.hire.owed = 0;
+        self.goods = Default::default();
         self.loot_shares.clear();
         self.silver.partners.clear();
         self.hire.sharing.clear();
@@ -444,6 +445,7 @@ impl World {
         self.camp.legend = false;
         self.camp.visit += 1;
         self.dealings.street.clear();
+        self.goods = Default::default();
         self.loot_shares.clear();
         self.silver = Default::default();
         self.guests.tutorial = Default::default();
@@ -474,6 +476,9 @@ impl World {
         }
         if !self.at_camp() {
             return Some("That is done in camp, not out here.".into());
+        }
+        if let Some(reason) = self.silver_block().or_else(|| self.goods_block()) {
+            return Some(reason);
         }
         if !self.hands_out().is_empty() || self.hire.owed > 0 {
             return Some("Pay off your hired hands first.".into());
