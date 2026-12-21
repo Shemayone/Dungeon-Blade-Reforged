@@ -262,6 +262,7 @@ impl World {
         self.story_settle(&mut events);
         self.depths_settle(&mut events);
         self.ending_settle(&mut events);
+        self.hints_settle(&mut events);
         events
     }
 
@@ -683,6 +684,10 @@ impl World {
                     events.push(Event::Message(note));
                 } else if !self.read_testament(s, events) {
                     let kind = self.structure(s).kind;
+                    let board = match kind {
+                        StructureKind::DiggersTip(n) => Some(self.tip(n)),
+                        _ => None,
+                    };
                     let mut text = match self.tomb_note(s) {
                         Some(note) => note,
                         None => match self.patron_examine() {
@@ -696,6 +701,8 @@ impl World {
                             {
                                 crate::depths::words().seal_open_examine.clone()
                             }
+                            // A board reads the same whether hints are on.
+                            _ if board.is_some() => board.unwrap_or_default().to_string(),
                             _ => kind.description().to_string(),
                         },
                     };

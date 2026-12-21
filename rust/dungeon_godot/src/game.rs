@@ -1639,6 +1639,72 @@ impl Game {
         )
     }
 
+    /// For the scripted runs: the first expedition's words. "out" walks
+    /// the trail to the first field; "board N" stands the looter beside
+    /// the diggers' board N and waits a turn; "read N" reads it.
+    #[func]
+    fn hints_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        let board = |w: &World, n: u8| {
+            w.structures()
+                .find(|(_, s)| s.kind == dungeon_core::StructureKind::DiggersTip(n))
+                .map(|(id, s)| (id, s.pos))
+        };
+        if what == "out" {
+            if self.world.qa_story("signpost 0") {
+                let here = self.world.region().map_or(0, |r| r.here);
+                self.act(Action::TakeWay(here as u8));
+            }
+        } else if let Some(n) = what
+            .strip_prefix("board ")
+            .and_then(|n| n.parse::<u8>().ok())
+        {
+            if let Some((_, at)) = board(&self.world, n) {
+                let beside = Dir8::ALL
+                    .into_iter()
+                    .map(|d| at.offset(d.delta().0, d.delta().1))
+                    .find(|p| self.world.is_passable(*p) && self.world.actor_at(*p).is_none());
+                if let Some(p) = beside {
+                    self.world.player_mut().pos = p;
+                    self.act(Action::Wait);
+                }
+            }
+        } else if let Some(n) = what
+            .strip_prefix("read ")
+            .and_then(|n| n.parse::<u8>().ok())
+        {
+            if let Some((id, _)) = board(&self.world, n) {
+                self.act(Action::Interact(
+                    InteractionTarget::Structure(id),
+                    dungeon_core::Interaction::Examine,
+                ));
+            }
+        }
+        if !what.is_empty() {
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        let boards = self
+            .world
+            .structures()
+            .filter(|(_, s)| matches!(s.kind, dungeon_core::StructureKind::DiggersTip(_)))
+            .count();
+        GString::from(
+            format!(
+                "shown {} boards {} hints {} surface {}",
+                self.world.hints_shown(),
+                boards,
+                self.settings.hints,
+                self.world.player().pos.level == 0
+            )
+            .as_str(),
+        )
+    }
+
     /// For the scripted runs: whether the world forgives. "on" sets the
     /// creation screen's choice; "wake" presses Enter on the death screen.
     #[func]
@@ -3702,6 +3768,9 @@ fn side_name(dx: i32, dy: i32) -> &'static str {
 /// Marks a log line as a ghost's, and the colour such a line is shown in.
 const WHISPER_MARK: char = '\u{1}';
 const WHISPER_COLOUR: &str = "8fd6c4";
+/// Marks a log line as a hint for a new looter, shown in pale gold.
+const HINT_MARK: char = '\u{2}';
+const HINT_COLOUR: &str = "e8d48a";
 
 impl Game {
     /// Sets the looter on a free tile beside `at` and brings the view.
@@ -4557,10 +4626,35 @@ impl Game {
     }
 
     pub(crate) fn log(&mut self, text: &str) {
-        self.messages.push(text.to_string());
+        let text = self.name_keys(text);
+        self.messages.push(text);
         let start = self.messages.len().saturating_sub(LOG_LINES);
         self.messages.drain(..start);
         self.show_log();
+    }
+
+    /// A word for a new looter, when hints are on, in the hint colour.
+    fn log_hint(&mut self, text: &str) {
+        if self.settings.hints {
+            self.log(&format!("{HINT_MARK}{text}"));
+        }
+    }
+
+    /// Names keys written `{L}` (by the letter an action has when nothing
+    /// is rebound) by the key the player bound to that action.
+    fn name_keys(&self, text: &str) -> String {
+        if !text.contains('{') {
+            return text.to_string();
+        }
+        let mut out = text.to_string();
+        for (n, (_, default)) in crate::settings::BINDINGS.iter().enumerate() {
+            let name = crate::settings::key_name(*default);
+            let token = format!("{{{name}}}");
+            if out.contains(&token) {
+                out = out.replace(&token, &crate::settings::key_name(self.settings.keys[n]));
+            }
+        }
+        out
     }
 
     /// What a ghost says: in the log like anything else, but marked, and
@@ -4576,9 +4670,13 @@ impl Game {
             .iter()
             .map(|line| {
                 // Square brackets are the label's own markup.
-                let plain = line.trim_start_matches(WHISPER_MARK).replace('[', "[lb]");
+                let plain = line
+                    .trim_start_matches([WHISPER_MARK, HINT_MARK])
+                    .replace('[', "[lb]");
                 if line.starts_with(WHISPER_MARK) {
                     format!("[color=#{whisper}]\u{201c}{plain}\u{201d}[/color]")
+                } else if line.starts_with(HINT_MARK) {
+                    format!("[color=#{HINT_COLOUR}]{plain}[/color]")
                 } else {
                     plain
                 }
@@ -4591,7 +4689,7 @@ impl Game {
             let size = label.get_theme_default_font_size();
             let across = label.get_size().x - 60.0;
             let rows = |n: usize| -> usize {
-                let plain = self.messages[n].trim_start_matches(WHISPER_MARK);
+                let plain = self.messages[n].trim_start_matches([WHISPER_MARK, HINT_MARK]);
                 let wide = font.as_ref().map_or(0.0, |f| {
                     f.get_string_size_ex(plain).font_size(size).done().x
                 });
@@ -5597,6 +5695,7 @@ impl Game {
                         self.audio.sting(cue);
                     }
                 }
+                Event::Hint(text) => self.log_hint(&text),
                 Event::Beat(id) => match id.as_str() {
                     "buyer_unveils" => self.audio.sting(crate::midi::Cue::Unveiled),
                     "way_down" => self.audio.sting(crate::midi::Cue::ActThree),

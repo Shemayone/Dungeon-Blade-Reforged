@@ -432,6 +432,7 @@ impl Art {
                     StructureKind::Remains => staged("structures/remains", !laden as u32),
                     StructureKind::DeadLooter => staged("structures/dead_looter", 0),
                     StructureKind::Grave => staged("structures/grave", 0),
+                    StructureKind::DiggersTip(_) => staged("structures/diggers_tip", 0),
                     // Set hard once its work is done and put away.
                     StructureKind::KeepersSeal => {
                         staged("structures/keepers_seal", (st.work_total == 0) as u32)

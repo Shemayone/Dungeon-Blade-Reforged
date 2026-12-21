@@ -78,6 +78,7 @@ SECOND=(
   "later later later 7"
   "hud hud hud 7"
   "options options options 7"
+  "hints hints hints 7"
   "story story story 7"
   "depths depths depths 7"
   "ways ways ways 7"

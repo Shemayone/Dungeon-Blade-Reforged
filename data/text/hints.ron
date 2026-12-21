@@ -1,0 +1,33 @@
+// What the game tells a new looter, once each per world, when hints are
+// on in the options.
+//
+// `tips` are written on the old diggers' marks, six stakes with chalked
+// boards set along the way from the signpost of the first field to its
+// nearest mound, in this order. Each shows in the log the first time the
+// looter stands beside it, and again whenever the board is read.
+//
+// `firsts` show the first time a thing happens, by id: dark, sealed,
+// fight, load, trap, wound, night. Plain words, no rules numbers the
+// looter cannot see.
+//
+// {L} and the like name a key by the letter it has when nothing is
+// rebound; the game shows the key the player bound in its place.
+(
+    tips: [
+        "Chalked on a board, in a hand that has done this before: BE BACK AT THE POST BEFORE DARK. The dead walk the moor at night and the trail is worse.",
+        "Chalked on a board: CARRY LESS THAN YOU CAN. A looter who staggers is slow and loud, and the last stretch home is the longest. The bar at the top shows the load.",
+        "Chalked on a board: NO FLAME, NO EYES. Light a torch before you go under ({L}). It shows you the room, and the room you.",
+        "Chalked on a board: QUIET FEET LIVE LONGER. Sneak ({S}) where something may be sleeping. Listen ({Q}) at a door before you open it.",
+        "Chalked on a board: SWEPT DUST, SNAPPED THREAD, A STONE THAT SITS WRONG. Search ({E}) where the floor looks tended. A trap found can be stepped round or taken apart.",
+        "Chalked on a board, beside a crude drawing of a pick: A SEALED CAIRN WANTS A PICKAXE. Walk into the capstone with one in hand and the work goes on by itself. It is loud.",
+    ],
+    firsts: [
+        (id: "dark", text: "It is fully dark here. Without a light you see nothing and the dread grows. Light something ({L}), or get back to the open sky."),
+        (id: "sealed", text: "A sealed way in. A pickaxe or a crowbar in hand opens it, given time; walking into it sets you to work. Any key stops the work."),
+        (id: "fight", text: "A fight. Strike or shoot with {F}, put weight behind a blow with {H}, hold a guard with {G}. Stamina pays for every blow: when it is gone, step back or run."),
+        (id: "load", text: "You are carrying too much: slower, louder, and quicker to tire. Leave something, or bank it at camp. The pack ({I}) shows what weighs most."),
+        (id: "trap", text: "A trap, found. It is marked on the ground and the map. Step round it, or use what is in reach ({X}) to try to take it apart."),
+        (id: "wound", text: "A wound. Untreated wounds count against every check and some bleed. A bandage treats one ({T}); nights in camp mend them."),
+        (id: "night", text: "Night is falling on the moor. The trail by night is dangerous and the dead are abroad. The signpost by the trail leads home."),
+    ],
+)

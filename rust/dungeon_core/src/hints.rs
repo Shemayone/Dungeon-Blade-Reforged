@@ -1,0 +1,415 @@
+//! A first expedition that teaches by doing (part 14e): the old diggers'
+//! six chalked boards along the way into the first field, and a word the
+//! first time something happens. Each shows once per world, as
+//! [`Event::Hint`]; the front end shows hints only when they are on.
+//! Words in `data/text/hints.ron`.
+
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+
+use crate::entity::StructureKind;
+use crate::geom::{Dir8, GridPos};
+use crate::world::{Event, World};
+
+/// How many boards the diggers set.
+pub const TIPS: usize = 6;
+
+/// The first times worth a word, in the order of `firsts` ids.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum First {
+    Dark,
+    Sealed,
+    Fight,
+    Load,
+    Trap,
+    Wound,
+    Night,
+}
+
+impl First {
+    pub const ALL: [First; 7] = [
+        First::Dark,
+        First::Sealed,
+        First::Fight,
+        First::Load,
+        First::Trap,
+        First::Wound,
+        First::Night,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            First::Dark => "dark",
+            First::Sealed => "sealed",
+            First::Fight => "fight",
+            First::Load => "load",
+            First::Trap => "trap",
+            First::Wound => "wound",
+            First::Night => "night",
+        }
+    }
+
+    /// Its bit in [`Hints::shown`], after the boards'.
+    fn bit(self) -> u32 {
+        1 << (TIPS + self as usize)
+    }
+}
+
+/// What has been told in this world. It is carried from field to field.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hints {
+    /// A bit for each board, then one for each first time.
+    pub shown: u32,
+}
+
+#[derive(Debug, Deserialize)]
+struct Row {
+    id: String,
+    text: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct HintText {
+    pub tips: Vec<String>,
+    firsts: Vec<Row>,
+}
+
+impl HintText {
+    pub fn first(&self, f: First) -> &str {
+        self.firsts
+            .iter()
+            .find(|r| r.id == f.id())
+            .map(|r| r.text.as_str())
+            .unwrap_or_default()
+    }
+}
+
+pub fn parse(source: &str) -> Result<HintText, String> {
+    let t: HintText = ron::from_str(source).map_err(|e| {
+        format!(
+            "data/text/hints.ron: line {}, column {}: {}",
+            e.span.start.line, e.span.start.col, e.code
+        )
+    })?;
+    if t.tips.len() != TIPS {
+        return Err(format!("data/text/hints.ron: {TIPS} tips are wanted"));
+    }
+    for f in First::ALL {
+        if t.firsts.iter().filter(|r| r.id == f.id()).count() != 1 {
+            return Err(format!("data/text/hints.ron: one row for {}", f.id()));
+        }
+    }
+    if t.firsts.len() != First::ALL.len() {
+        return Err("data/text/hints.ron: a row for no first time".into());
+    }
+    Ok(t)
+}
+
+static WORDS: OnceLock<HintText> = OnceLock::new();
+
+/// The hints' words.
+pub fn words() -> &'static HintText {
+    WORDS.get_or_init(|| {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/text/hints.ron");
+        let built_in = include_str!("../../../data/text/hints.ron");
+        let source = if cfg!(debug_assertions) && root.exists() {
+            std::fs::read_to_string(&root).unwrap_or_else(|_| built_in.to_string())
+        } else {
+            built_in.to_string()
+        };
+        parse(&source).unwrap_or_else(|e| panic!("The game's data does not load. {e}"))
+    })
+}
+
+impl World {
+    /// What a board of the old diggers says.
+    pub fn tip(&self, n: u8) -> &'static str {
+        words()
+            .tips
+            .get(n as usize)
+            .map(String::as_str)
+            .unwrap_or_default()
+    }
+
+    /// Sets the diggers' boards along the way from the signpost to the
+    /// nearest mound mouth: the first field of a new region only.
+    pub(crate) fn lay_tips(&mut self) {
+        let Some(start) = self.camp.trailhead else {
+            return;
+        };
+        let Some(path) = self.way_to_a_mound(start) else {
+            return;
+        };
+        if path.len() < 8 {
+            return;
+        }
+        let mut laid = 0u8;
+        for n in 0..TIPS {
+            // Spread from a few steps out to a few steps short.
+            let at = 2 + (path.len() - 5) * n / TIPS;
+            let on = path[at];
+            let beside = Dir8::ALL
+                .into_iter()
+                .map(|d| on.offset(d.delta().0, d.delta().1))
+                .find(|p| {
+                    !path.contains(p)
+                        && self.is_passable(*p)
+                        && self.levels[p.level]
+                            .cell(p.x, p.y)
+                            .is_some_and(|c| c.structures.is_empty())
+                });
+            if let Some(p) = beside {
+                self.spawn_structure(StructureKind::DiggersTip(laid), p);
+                laid += 1;
+            }
+        }
+    }
+
+    /// The walk on the surface from `start` to a cell beside a mound's
+    /// mouth: the nearest mound at least `FAR` steps off, so that the
+    /// boards stand apart, or the farthest there is.
+    fn way_to_a_mound(&self, start: GridPos) -> Option<Vec<GridPos>> {
+        const FAR: usize = 24;
+        let mouths: Vec<GridPos> = self.mounds().iter().map(|(m, _)| *m).collect();
+        if mouths.is_empty() {
+            return None;
+        }
+        let l = &self.levels[start.level];
+        let index = |p: GridPos| (p.y * l.width + p.x) as usize;
+        let mut from = vec![None; (l.width * l.height) as usize];
+        let mut steps = vec![0usize; (l.width * l.height) as usize];
+        let mut queue = VecDeque::from([start]);
+        from[index(start)] = Some(start);
+        // Ends beside a mouth, in the order they are reached.
+        let mut ends: Vec<GridPos> = Vec::new();
+        while let Some(p) = queue.pop_front() {
+            if mouths.iter().any(|m| m.is_adjacent(p)) {
+                ends.push(p);
+            }
+            for d in Dir8::ALL {
+                let n = p.offset(d.delta().0, d.delta().1);
+                if n.x < 0 || n.y < 0 || n.x >= l.width || n.y >= l.height {
+                    continue;
+                }
+                if from[index(n)].is_none() && self.is_passable(n) {
+                    from[index(n)] = Some(p);
+                    steps[index(n)] = steps[index(p)] + 1;
+                    queue.push_back(n);
+                }
+            }
+        }
+        let end = ends
+            .iter()
+            .copied()
+            .find(|p| steps[index(*p)] >= FAR)
+            .or_else(|| ends.last().copied())?;
+        let mut way = vec![end];
+        let mut at = end;
+        while at != start {
+            at = from[index(at)]?;
+            way.push(at);
+        }
+        way.reverse();
+        Some(way)
+    }
+
+    fn hint_once(&mut self, bit: u32, text: &str, events: &mut Vec<Event>) {
+        if self.hints.shown & bit != 0 {
+            return;
+        }
+        self.hints.shown |= bit;
+        events.push(Event::Hint(text.to_string()));
+    }
+
+    /// After each action: a board beside the looter, and the first times.
+    pub(crate) fn hints_settle(&mut self, events: &mut Vec<Event>) {
+        if self.over.is_some() || self.region.is_none() {
+            return;
+        }
+        let here = self.player().pos;
+        let boards: Vec<u8> = self
+            .structures()
+            .filter(|(_, s)| s.pos.level == here.level && s.pos.distance(here) <= 1)
+            .filter_map(|(_, s)| match s.kind {
+                StructureKind::DiggersTip(n) => Some(n),
+                _ => None,
+            })
+            .collect();
+        for n in boards {
+            let text = self.tip(n);
+            self.hint_once(1 << n, text, events);
+        }
+        for f in self.firsts_now() {
+            self.hint_once(f.bit(), words().first(f), events);
+        }
+    }
+
+    /// The first times that are happening now.
+    fn firsts_now(&self) -> Vec<First> {
+        let here = self.player().pos;
+        let p = self.player();
+        let out_of_camp = !self.at_camp();
+        let under = out_of_camp && !self.is_open_sky(here.level);
+        let mut now = Vec::new();
+        if under && self.carried_light().is_none() && self.sight().brightness(here) == 0 {
+            now.push(First::Dark);
+        }
+        let sealed = self.structures().any(|(_, s)| {
+            matches!(
+                s.kind,
+                StructureKind::Capstone
+                    | StructureKind::BuriedEntrance
+                    | StructureKind::BrickedWall
+            ) && !s.gone
+                && s.pos.level == here.level
+                && s.pos.distance(here) <= 2
+                && self.is_visible(s.pos)
+        });
+        if sealed {
+            now.push(First::Sealed);
+        }
+        if self.fight_on {
+            now.push(First::Fight);
+        }
+        if self.burden() >= crate::carry::Burden::Burdened {
+            now.push(First::Load);
+        }
+        if self
+            .traps()
+            .iter()
+            .any(|t| t.found && t.pos.level == here.level)
+        {
+            now.push(First::Trap);
+        }
+        if !p.health.wounds.is_empty() {
+            now.push(First::Wound);
+        }
+        if out_of_camp && self.is_open_sky(here.level) && crate::light::daylight(self.turn()) == 0 {
+            now.push(First::Night);
+        }
+        now
+    }
+
+    /// For the scripted runs: which boards and first times have shown.
+    pub fn hints_shown(&self) -> u32 {
+        self.hints.shown
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::region::Region;
+
+    #[test]
+    fn the_words_load() {
+        let t = words();
+        assert_eq!(t.tips.len(), TIPS);
+        for f in First::ALL {
+            assert!(!t.first(f).is_empty(), "{}", f.id());
+        }
+    }
+
+    #[test]
+    fn the_first_field_has_six_boards_from_the_signpost_to_a_mound() {
+        for seed in [3, 7, 11, 19] {
+            boards_in(seed);
+        }
+    }
+
+    fn boards_in(seed: u64) {
+        let w = World::new_region_game(
+            seed,
+            "Ansa",
+            crate::background::Background::Thief.character(),
+            Some(crate::background::Background::Thief),
+            &mut |_| {},
+        );
+        let boards: Vec<_> = w
+            .structures()
+            .filter_map(|(_, s)| match s.kind {
+                StructureKind::DiggersTip(n) => Some((n, s.pos)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(boards.len(), TIPS, "{boards:?}");
+        let post = w.camp.trailhead.unwrap();
+        // In order along the way: each further from the signpost.
+        for pair in boards.windows(2) {
+            assert!(pair[0].0 < pair[1].0);
+            assert!(pair[0].1.distance(post) <= pair[1].1.distance(post) + 2);
+        }
+        for (_, at) in &boards {
+            assert!(w.is_passable(*at), "a board does not stand in the way");
+        }
+        // Far enough apart that one is read at a time.
+        for (i, (_, a)) in boards.iter().enumerate() {
+            for (_, b) in &boards[i + 1..] {
+                assert!(a.distance(*b) >= 3, "seed {seed}: {boards:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_board_and_a_first_time_show_once() {
+        let mut w = World::new_region_game(
+            3,
+            "Ansa",
+            crate::background::Background::Thief.character(),
+            Some(crate::background::Background::Thief),
+            &mut |_| {},
+        );
+        let (_, board) = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::DiggersTip(0))
+            .map(|(id, s)| (id, s.pos))
+            .unwrap();
+        w.player_mut().pos = board;
+        let mut events = Vec::new();
+        w.hints_settle(&mut events);
+        let said: Vec<_> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Hint(t) => Some(t.clone()),
+                _ => None,
+            })
+            .collect();
+        assert!(said.iter().any(|t| t == w.tip(0)), "{said:?}");
+        let mut again = Vec::new();
+        w.hints_settle(&mut again);
+        assert!(!again
+            .iter()
+            .any(|e| matches!(e, Event::Hint(t) if t == w.tip(0))));
+        // A wound, the first time.
+        w.player_mut().health.wounds.push(crate::wound::Wound {
+            location: crate::wound::Location::Legs,
+            severity: crate::wound::Severity::Light,
+            treated: false,
+        });
+        let mut hurt = Vec::new();
+        w.hints_settle(&mut hurt);
+        assert!(hurt
+            .iter()
+            .any(|e| matches!(e, Event::Hint(t) if t == words().first(First::Wound))));
+        let mut later = Vec::new();
+        w.hints_settle(&mut later);
+        assert!(!later
+            .iter()
+            .any(|e| matches!(e, Event::Hint(t) if t == words().first(First::Wound))));
+        // Nothing is said in a world with no region round it.
+        let mut lone = World::new_practice(
+            3,
+            "Bera",
+            crate::background::Background::Thief.character(),
+            Some(crate::background::Background::Thief),
+        );
+        lone.region = None;
+        let mut none = Vec::new();
+        lone.hints_settle(&mut none);
+        assert!(none.iter().all(|e| !matches!(e, Event::Hint(_))));
+        let _ = Region::new(3);
+    }
+}

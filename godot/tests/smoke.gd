@@ -89,7 +89,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "save", "continue", "story", "threads", "after"]:
+	if scenario not in ["region", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "settlement":
 		game.use_practice_field()
@@ -98,7 +98,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -189,6 +189,9 @@ func _ready() -> void:
 		return
 	if scenario == "options":
 		await _run_options()
+		return
+	if scenario == "hints":
+		await _run_hints()
 		return
 	# The main menu: with nothing saved, Enter begins a new looter.
 	await _key(KEY_ENTER)
@@ -3828,3 +3831,40 @@ func _run_options() -> void:
 	game.options_line("reset")
 	get_tree().quit(0)
 
+
+func _run_hints() -> void:
+	# A quick start: the next looter is drawn at random and set going.
+	await _key(KEY_ENTER)
+	await _shot("h1_quick_start")
+	await _click(270, 664)
+	await _shot("h1b_after_click")
+	var line: String = game.hints_line("")
+	print("begun: ", line)
+	if not line.begins_with("shown 0 boards 6 hints true"):
+		return _fail("quick start begins a region game with six boards: " + line)
+	line = game.hints_line("out")
+	print("out: ", line)
+	if not line.ends_with("surface true"):
+		return _fail("out on the first field: " + line)
+	await _shot("h2_first_field")
+	line = game.hints_line("board 0")
+	print("by the first board: ", line)
+	if line.begins_with("shown 0 "):
+		return _fail("standing by the first board shows its tip: " + line)
+	if not game.log_markup().contains("e8d48a"):
+		return _fail("the tip is in the log, in chalk")
+	await _shot("h3_the_first_board")
+	line = game.hints_line("read 2")
+	print("read the third: ", line)
+	await _shot("h4_reading_a_board")
+	# Without hints, nothing more is said.
+	game.options_line("open")
+	game.options_line("select 7")
+	game.options_line("key Enter")
+	game.options_line("key Escape")
+	line = game.hints_line("")
+	print("hints off: ", line)
+	if not line.contains("hints false"):
+		return _fail("the options turn the hints off: " + line)
+	game.options_line("reset")
+	get_tree().quit(0)

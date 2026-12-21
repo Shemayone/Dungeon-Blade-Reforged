@@ -118,6 +118,9 @@ pub enum StructureKind {
     RiteAnchor,
     /// The chains that hold the princess to the rock. Struck off, open.
     Chains,
+    /// One of the old diggers' six chalked boards on a stake, along the
+    /// way into the first field (part 14e). The number is its tip.
+    DiggersTip(u8),
 }
 
 /// Small things that dress a chamber.
@@ -201,6 +204,7 @@ impl StructureKind {
             Self::MarkedPillar => "marked pillar",
             Self::RiteAnchor => "anchor of the rite",
             Self::Chains => "chains",
+            Self::DiggersTip(_) => "chalked board",
         }
     }
 
@@ -263,6 +267,7 @@ impl StructureKind {
             Self::MarkedPillar => &crate::depths::words().ways.pillar_examine,
             Self::RiteAnchor => &crate::depths::words().ways.anchor_examine,
             Self::Chains => &crate::depths::words().steal.chains_examine,
+            Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
     }

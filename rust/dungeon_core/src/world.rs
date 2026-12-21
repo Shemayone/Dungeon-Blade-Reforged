@@ -242,6 +242,9 @@ pub enum Event {
     /// A beat of the story has fired, by its id in `data/story.ron`: for
     /// the music that marks the great ones.
     Beat(String),
+    /// A word for a new looter, once per world (part 14e): shown only
+    /// when hints are on.
+    Hint(String),
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -462,6 +465,8 @@ pub struct World {
     /// next dawn instead of dying (decision 9.5). Chosen when the world
     /// starts and kept for it.
     pub(crate) forgiving: bool,
+    /// Which of the first expedition's words have been said.
+    pub(crate) hints: crate::hints::Hints,
 }
 
 impl World {
@@ -573,6 +578,7 @@ impl World {
             perks: Default::default(),
             later: Default::default(),
             forgiving: false,
+            hints: Default::default(),
         }
     }
 
