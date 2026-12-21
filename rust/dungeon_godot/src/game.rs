@@ -714,7 +714,10 @@ impl INode2D for Game {
                         }
                         continue;
                     }
-                    if let Some(done) = self.art.camp_thing(&mut canvas, st.kind, beat, at) {
+                    if let Some(done) =
+                        self.art
+                            .camp_thing(&mut canvas, st.kind, beat, at, &self.world)
+                    {
                         if !done {
                             paint::structure(&mut canvas, st, at);
                         }
@@ -2598,6 +2601,14 @@ impl Game {
         };
         self.world.player_mut().pos = free;
         self.world.refresh_sight();
+        // A test deal can cross the whole camp without a walking animation.
+        // Keep the trader in view when the script closes the list.
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
         true
     }
 
@@ -4413,6 +4424,10 @@ impl Game {
             ActorKind::Digger => "digger",
             ActorKind::LoreReader => "lore_reader",
             ActorKind::ManAtArms => "man_at_arms",
+            ActorKind::Princess => self
+                .world
+                .depths()
+                .map_or("princess", |d| crate::art::princess_look(&d.wyrm)),
             kind => kind.name(),
         };
         self.art
@@ -5785,8 +5800,11 @@ impl Game {
         // is not dead.
         let dim = Color::from_rgba(0.3, 0.3, 0.35, 0.8);
         let wyrm_lives = matches!(sheet.wyrm.as_str(), "alive" | "bound" | "held");
-        let mut stills: Vec<(&str, Color)> =
-            vec![("princess", if sheet.rescued { Color::WHITE } else { dim })];
+        let mut stills = vec![if sheet.rescued {
+            ("princess_free", Color::WHITE)
+        } else {
+            ("princess", dim)
+        }];
         if sheet.aided {
             stills.push(("blood sorceress", Color::WHITE));
         }

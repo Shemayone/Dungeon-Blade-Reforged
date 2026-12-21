@@ -531,6 +531,19 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The sisters in the last tomb, 21 December 2026 (save version 48)
+
+- Standing Ysveth lifts the veil away from her waist. Her bent elbow and the space between her casting arm and hip keep the outline clear when the figure is one tile tall.
+- At 64 pixels, grouping the fingers and leaving a gap by the thumb makes each gesture easier to read. In the tent Ysveth holds one finger to her lips and rests the other hand on her knee. In the tomb she cups a floating drop of blood. Maelis lets her hand hang while she sleeps and turns it palm up when she wakes.
+- Maelis wears the same pointed gold setting in a smaller crown, with a turquoise stone and ivory silk to distinguish the sisters. The irons disappear when the chains come off. Her eyes open only if she wakes. The two events can differ when the doom clock runs out, so the renderer reads both saved flags. The game and its shadows share the choice. The rescued ending uses the free figure if there is no ending picture.
+- The sprite test covers all three states. No rules or save fields changed. The art awaits player review.
+
+### The Red Princess, 21 December 2026 (save version 48)
+
+- The seated buyer and the sorceress in the last tomb share a sidelong glance, red silk and wrist threads. Only the candle flames move in camp, as the buyer's description says. Her face and sunburst diadem appear when the existing `buyer_unveils` beat changes her name and description. The story run takes a picture on each side of the reveal.
+- The last tomb keeps the four standard poses. The floating drop and two spectral arms make her casting gesture visible at tile size. The arms appear only during the strike so that her idle silhouette stays clear. The changes are visual and use no rolls or new save fields.
+- The bestiary check had stopped at the risen looter before comparing the artwork. It now verifies the player sheets the renderer tints for that creature, as well as both buyers and the other creature strips. Nothing further is owed for this pass.
+
 ### Gates and first-level crypts, 21 December 2026 (save version 48)
 
 - A mound's recorded size selects the hill, gate and first-level tiles. Its zone ties the stair to the same building on both levels. The gate hints at the usual chamber count without giving away extra passages. The six threshold frames still show whether the entrance is clear, blocked or disturbed.

@@ -74,6 +74,17 @@ pub fn background_slug(background: dungeon_core::Background) -> String {
     slug(&background.name().to_lowercase())
 }
 
+/// Striking off the irons after the doom clock runs out leaves her asleep.
+pub(crate) fn princess_look(wyrm: &dungeon_core::wyrm::WyrmState) -> &'static str {
+    if !wyrm.chains_off {
+        "princess"
+    } else if wyrm.awake {
+        "princess_free"
+    } else {
+        "princess_sleeping"
+    }
+}
+
 fn slug(name: &str) -> String {
     name.chars()
         .map(|c| if c == ' ' || c == '-' { '_' } else { c })
@@ -736,6 +747,7 @@ impl Art {
         kind: StructureKind,
         frame: u32,
         at: Vector2,
+        world: &dungeon_core::World,
     ) -> Option<bool> {
         Some(match kind {
             StructureKind::CampFolk(trader) => {
@@ -748,6 +760,9 @@ impl Art {
                     Trader::Bonesetter => "creatures/bonesetter",
                     Trader::Witch => "creatures/hedge_witch",
                     Trader::Hiring => "creatures/hireling",
+                    Trader::Patron if world.story().has("buyer_unveils") => {
+                        "creatures/unveiled_buyer"
+                    }
                     Trader::Patron => "creatures/veiled_buyer",
                     Trader::Keepers => "creatures/sealkeeper",
                 };
@@ -1144,6 +1159,21 @@ mod every_kind_has_a_picture {
                 .filter(|p| !has(p)),
         );
         assert!(missing.is_empty(), "no picture for {missing:?}");
+    }
+
+    #[test]
+    fn the_princess_can_lose_her_chains_without_waking() {
+        let mut wyrm = dungeon_core::wyrm::WyrmState::default();
+        for (free, awake, sheet) in [
+            (false, false, "princess"),
+            (true, false, "princess_sleeping"),
+            (true, true, "princess_free"),
+        ] {
+            wyrm.chains_off = free;
+            wyrm.awake = awake;
+            assert_eq!(super::princess_look(&wyrm), sheet);
+            assert!(has(&format!("creatures/{sheet}")));
+        }
     }
 
     #[test]

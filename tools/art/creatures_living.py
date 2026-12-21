@@ -1,185 +1,335 @@
 """Barrow robbers, the blood cult and the captive princess."""
 
 from bestiary import Creature, strip_poses, tint
-from players import (BOB, CHEST, CLOAK, COAT, FACE, FAR, FIST, HOOD, JERKIN,
+from players import (CHEST, CLOAK, COAT, FACE, FAR, FIST, HOOD, JERKIN,
                      KILT, LEGS, NEAR, PICK, ROBE, THRUST)
 
 # Maelis and her sister wear the same pointed gold setting. The princess
-# keeps the pale stone, a torn ivory gown, and the irons of her captivity.
+# keeps the pale stone, a torn ivory gown and the irons of her captivity.
 HAIR = """
-....................oOOOGGGGOo
-..................oOGGJJGGGGGOo
-................oOGGJGGGOOOOGGGo
-...............oOGJGGOOGGOOoooOO
-..............oOGJGOOoOOGGoo...o
-..............oGJGOooOooOOo
-.............oOGGOGGOOoow
-............oOGOGGGOOooow
-...........oOGGOGGOOooww
-.........oOOGGOOGGOooow
-........oOGGGOOGGGOooow
-.......oOGGOOoOGGOoOoww
-......oOGGOooOGGOoOOoww
-....ooOGGooOOGGOooOGoow
-...oOGGGooOGGGOooOGOOow
-..oOGGOooOGGGOooOGOooow
-..oGOOooOGGOoooOGGOoow
-.oGOooOOGOOooOOGOOooow
-.OOooOGGOoooOGGOOowow
-.OooOGGOooOGGOoowwoow
-.o.oOGOOoOGGOoowwOow
-...oGOOoOGGOoowwOow
-..oGOooOGOooowwOow
-..OOooOGOoowwwOow
-..Oo.oGOooww.Oow
-..o..OGOoow..ow
-....oGOoow
-....oOOow
-.....Oow
-......o
+....................oOOGGGGGGo
+..................oOGGJJJJGGGGOo
+................oOGGJJGGGGGGJJGGo
+...............oOGJGGOOGGGGOOGJGGo
+..............oOGJGOOGGOOOOooOGJGO
+..............OGJGOOGGOOoooWooOGGGo
+.............oGJGOOGGOoooowwoooOGGO
+.............OGGOGGOOooowwwwwWooOGO
+.............OGGOGGOoowwwwwwwwoooGo
+............oGGOGGOoowwwwwwwwwwooOo
+...........oGGOGGGOoowwwwwwwwwwwooO
+..........oGGOOGGGOoowwwwwwwwwwooOGo
+.........oGGOGGJGOooowwwwwwwwwwoOGGO
+........OGGOGGJGOOoowwwwwwwwwwooOGGo
+......oOGJGGGJGGOoowwwwwwwwwwoooGOOo
+.....oOGJGGOOGGGOoowwwwwwwwoooOGGOo
+....oOGGGGOOGGGOoowwwwwwwwwooOGGOo
+...oOGGGGOOGGGOoowwwwwwwwwwoOGGOo
+..oOGGGOOOGGJGOoowwwwwwwww.OGOoo
+..OGGGOoOGGJGOoowwwwwwwww..OGGOoo
+.oGGOoOGGJGGOoowwwwwwwww....OGGGOo
+.OGOOGGJGGOooowwwwwww........OGGOo
+.OGOOGGGOoooowwwwwww..........oOGO
+.OGoOGGOooowwwwwww.............oGOo
+..OGoOGoOGGOoowww...............oGO
+...OOoOGGJGOooww.................Oo
+...oOoOGGGOooow..................o
+..oO.oOGGOooOoo
+.OGooOGGOooOGOoo
+oGooOGGOooOOGGOoo
+OGoOGGOooOGGOGOoo
+oOoOGOoOGGOoOGOo
+.o.OGooGGOoOGOo
+...oOoOGO.oGOo
+....OoGOo.oOo
+...oOGOo..o
+..oOGOo
+..oOo
+...o
 """
 PROFILE = """
-...ooOOOGOO
-..oOOGGOGGGo
-.oOOGooofDDD
-.oOGoodDDHHH
-.oGOoDHDddDD
-.oGOfdDfkkkf
-.oGOfoDdF4kD
-.oOofdDDDHDDH
-..GofddDHHDD
-..OofdDDdRRd
-..OGoffdDDD
-..Gooffffd
-..o..fdDHD
+.......fdD
+.....fdDHHD
+....fdDHHHHD
+...fdDHHHHHHD
+..fdDHHHDDDHd
+..fdDwfDDHfwd
+..fDDDDHHHDDD
+.fddDHHDDHHDH
+.DfdfkkkwDDkkD
+.dddDHHHHDDHD
+..fdDHHHHDdD
+...fdDHHdrpd
+...ffdDHHDD
+...dfdDDHD
+..fdDffff
+"""
+CORONET = """
+..........J
+..O......OG....G
+..GO....oGJ..OG
+..oGO...GYO.OGO
+..woGGOoGXOOGo
+...woOGGOGGGO
+.....woGXYGo
+.......oXOo
+........o
 """
 DRESS = """
-...iIFIIi........iIi
-..iIFFFOiifdddffoIFII
-.iIFF4FIOOiIDHHIOFF4I
-.iFIIFIIIIOOIFOOIF4FIi
-iIIiIiIIIIFOGGOIF4FFII
-iIi.IiIFFFFOXGOFF4FFII
-ii..iIIF44FIOOIF4FFFII
-i...iIIIF44FFFF4FFIIII
-....iIIIIFF44FF4FIIIii
-.....iiIIIF44FFFIIIi
-......iIIIF4FFFIiIi
-......iiIIF4FFFIIi
-......iIIIF4FFIIFi
-.....iIIIFF4FIIIFIi
-.....iIIIF44FFIIFIIi
+..........fdDDdf
+.........fdDHHHdf
+......ffdDDDDHHHDdf
+....fdDHHDdddDDHHDfo
+...fdDHHHGoDDHHHDOF4o
+...dDHHHF4GGoDHDOF44Jo
+..I44FHIF4F4GOdOF44J4Fo
+.iF44FIII44J4FOF44J44Fo
+.I4FFIiIF4J44OGG44J4Fio
+iFIIi..iIF444GXYG44Iio
+iIi....wiIIF4GXG4FIio
+i......wiIIFFFO4FIio
+........2iIF44F4FIo
+........2iIF4FF4IIo
+........2iIF4F4FIIo
+.......w2iIF4F4FIIi
+.......wiIF44F44FIi
+"""
+GIRDLE = """
+...............oO
+...o.........oOGo
+..oGOo....ooOGOoi
+.ioOGGOooOGGOoIFIi
+IIioooOGOGOooIF4Fi
+FIiiooOGXYGOo.IFIi
+Ii.oo.oGXXGo...iII
+..o....oOGo
+.......oo
 """
 SKIRT = """
-..................iIIFIIIIIi
-.................iIIIFFIIIFIIi
-................iIIFFF4IIIFFFFi
-...............iIIFF4FIIiIIF4FFi
-..............iIIFFF4FIiiIIFF4FIi
-.............iIIFIF4FIIiiIIF44FFIi
-.............iIIFIFFFIiiIIIF4FFIFIi
-............iIIFIFFFIiiIIFIFF4FIFIi
-...........iIIFIFFFIiiIIFIIFF4FIIFi
-..........iIIFIFFFIiiIIFIIIF4FFIIFi
-.........iIIFIFFFIiiIIFIIIFF4FFIiFIi
-........iIIFIFFFIiiIIFIIIFF4FFFIiIFI
-.......iIIFIFFFIiiIIFIIIF4FFFFIIiiFIi
-......iIIFIFFFIiiIIFIIIFF4FFFFIIiiIFI
-.....iIIFIFFFIiiIIFIIIF4FFFFFIIIiiiFIi
-....iIIFIFFFIiiIIFIIIFF4FFFFFIIiiiIFIi
-...iIIFIFFFIiiIIFIIIF4FFFFFFIIIiiIIFIi
-..iIIFIFFFIiiIIFIIIF4FFFFFFIIIIiiIIFFIi
-.iIIFIFFFIiiIIFIIIF4FFFFFFIIIiiiIIFFFIi
-iIIFIFFFIiiIIFIIIF4FFFFFFIIIiiiIIFIIIFi
-iIIIFIFIiiIIFIIIF4FFFFFIIIIiiiIIFIIIiIIi
-.iiIIIiiiiiIIIIF4FFFFIIIIiioOGGOFIIi.iII
-..iii...iiIIIIF4FFFIIioOOGGoooiiIIi...II
-......iiIIIIF4FFIoOOGGooo..ii.iIii....i
-....iIIIIIFFIoOGGoooww....i...ii
-...iiiIioOOGGooii...w........i
-......ooo.i.i..i
-..........i
+....................iIFFFFFFFIi
+...................iI44444FF44Fi
+..................iIF44FFFIII44Fi
+.................iIF4FFIiiIF4444Fi
+................iIFFFIiiIF4444F4FIi
+...............iIF44IiIF44444FFI4FI
+...............iF44IIIF44444FFII4FIi
+..............iIF44IIF44444FFIIIF44I
+..............iF44IIIF4444FFIIiIF44I
+.............iF44FIIF4444FFIIiIIF44Fi
+............iFF44IIF444FFFIIIiIF444FI
+............IF44IIF444FFFIIiiIIF444FI
+...........iF44IIF444FFIIIiiIIF4444FIi
+..........iIF4FIIF44FFIIIiiIIF4444FFIi
+.........iIF4FFIF44FFIIIiiIIF4444FFIIFi
+........iIF44FIF44FFIIIiiIIF4444FFIiIFI
+.......iIF44FIF44FFIIIiiIIF444FFIIiIF4Ii
+......iIF44FIF44FFIIIiiIIF444FFIiiIF44FIi
+....iiIF44FIF44FFIIIiiIIF44FFIIiiIF44FIFIi
+...iIF444FIF44FFIIiiiIIF44FFIiiiIF44FIiiFIi
+..iIF444FFF4FFIIiiiIIF44FFIIiiIF44FFIii.I4Ii
+.iIF44FFF4FFIIiiiIIF44FFIIiiIF44FFIIii...Ii
+iIF4FFF4FFIIiiIIF44FFFIIiiIF44FFIIIioO
+i44FIIFFIIiiiIF44FFIIIiiIF44FFIIioOGGO
+IFIIiiIIIiiIF44FFIIiiiIFF4FFIioOGGGoo
+IIi.iIIiIIF44FFIIiiIIF4FFIioOGGooi
+Ii..i.IIF44FFIiiIIFFFIIooOGGoo...i
+i....iIFF4FIiIFFFIIioOGGGo
+....iIF4FIiIiIooOGGGGoo....i
+....iIIIIoooOGGGooo..i
+....ii..ii.ooo
 """
 CUFF = """
-.1333321
-12344321
-12121211
+.133332
+12434321
+12A22211
 .111111
 """
-LINK = ".33.\n2kk3\n2kk2\n.11"
+LINK = ".3.\n2k3\n2k2\n.1."
 
 
-def princess(pose):
+def princess(pose, *, bound=True, awake=False):
     f = Creature()
     reach = pose == 2
     x, y = ((0, 0), (0, 1), (2, 0), (0, 0))[pose]
-    f.stamp(16, 37, tint(LEGS, "fdDHwWlL", "WiIFwloO"))
-    f.stamp(9, 33, tint(COAT, "bBaA", "krrR"))
-    f.stamp(8, 33, SKIRT)
-    f.stamp(8+x, 4+y, HAIR)
-    if reach:
-        f.stroke("kfDHdfk", (37+x, 21), (45, 28), (50, 16))
-        f.stamp(48, 9, """
-            .....D
-            ....H..H
-            ..d.D.D
-            .dDDHD.H
-            .dDHDdD
-            fdDDdd
-            .fDdd
-            .fdf
+    f.stamp(30, 47, """
+        .fdDDdf
+        ..fDDddf
+        ...fDDdd
+        ...fdDddf
+        ....dDDdf
+        ....fdDdf
+        ....fdDDf
+        ....fdDDdf
+        ....fdDDdd
+        ....oOGOddf
+        ....oGOodddf
+        ....ooOoooOGGo
+        ....owooooooOGGo
+        ....kwwwwwwwwwww
+    """)
+    # Teal lining shows where the gold-edged hem has torn.
+    f.stamp(10, 52, """
+        ..XXABB...XAAA..B....XAB
+        .AXXABaAXXAABqaABq.aXAB
+        .XXABaAXXABqaAXBq.aXABq
+        XABqAXXXBqaXXXAqaXXABq
+        ABqAXXBqaXXXAqaXXABq
+        qqaXBqaXXABqaXABq
+        qaXABqaXABqaXABq
+        .qqBqqBqqqqBBq
+    """)
+    f.stamp(4, 30, SKIRT)
+    f.stamp(7+x, 3+y, HAIR)
+    if pose == 3:
+        f.stroke("wfDHdfw", (36, 22), (40, 31), (39, 38))
+        if bound:
+            f.stamp(36, 35, CUFF)
+    elif reach:
+        f.stroke("wfDHdfw", (37+x, 22), (45, 28), (51, 19))
+        f.stamp(49, 10, """
+            ........H
+            .......DH
+            ......dH..H
+            ..D..dH.dH
+            ..dDDHHDH.D
+            ..fDHHDDDD
+            ..dDHHDDd
+            ..dDDdff
+            .fdDdf
+            .fdDf
         """)
-        f.stamp(45, 16, CUFF)
+        if bound:
+            f.stamp(47, 19, CUFF)
     else:
-        f.stroke("kfDHdfk", (37, 20+y), (41, 28+y), (45, 32+y))
-        f.stamp(43, 30+y, "dDDd\nDHHDDd\ndDDddd\n.fdDdf\n..fdf")
-        f.stamp(39, 28+y, CUFF)
-    f.stamp(20+x, 17+y, DRESS)
-    f.stamp(24, 31, "oOGGGOGGOoOGGGOoo\nooOooOGGJJGOoooo\n.....oGOXYGO\n......oOGGo\n........O")
-    f.stamp(27+x, 6+y, PROFILE)
-    f.stamp(26+x, 5+y, """
-        G.......J
-        OG.....OG..G
-        .OGGGGGOOOGGo
-        ..oOOOGXGooo
-        ...G..oOo
+        # A slack hand beyond the cuff. She turns the palm up on waking.
+        f.stamp(37, 22+y, """
+            fdf
+            fDdf
+            fDDdf
+            fdHDf
+            wdHDdf
+            wfDHDf
+            .fdHDdf
+            .wdDHDdf
+            ..fDHHHHDdf
+            ..wdDHHDDDDd
+            ...fdDDDdddf
+            ....ffff
+        """)
+        if awake:
+            f.stamp(46, 27+y, """
+                ...........H
+                ....D.....DH
+                ....dH...DH.H
+                ...dDHHDDHDH
+                dDHHDDHHDdd
+                ddDdDDdddf
+                ...ffff
+            """)
+        else:
+            f.stamp(46, 29+y, """
+                ....ddD
+                ..dDDHHDd
+                dDHHDDDDHDd
+                ddDDdfdDdDHd
+                ..fDd..dDfDD
+                ...d....dD.D
+                .........d.d
+            """)
+        if bound:
+            f.stamp(42, 30+y, CUFF)
+    f.stamp(17+x, 17+y, DRESS)
+    f.stamp(21, 30, GIRDLE)
+    f.stamp(12, 35, """
+        ................oO
+        ...............oGO
+        .............oBXq
+        ............aXXB
+        ..........aXYXq
+        .........aXXBq
+        ........aXXBq
+        ......aXXABq
+        ....aXXXBq
+        ...aXXBq
+        ..aXXq
+        .aXXq
+        aXB
+        Bq
+    """)
+    f.stamp(26+x, 6+y, PROFILE)
+    if awake and pose != 3:
+        f.stamp(29+x, 13+y, "wwkkw...kkk\n44XkD..4Xk")
+    f.stamp(24+x, 1+y, CORONET)
+    f.stamp(24+x, 9+y, """
+        .JGo
+        GGO
+        GOo
+        GGo
+        OGGo
+        oGGOo
+        ..oX
+        .ooY
+        oGOX
+        GGo
+        GOo
+        OGGo
+        .oGGO
+        ..oGO
+        ...Oo
         ..oO
-        ..G
+        ..o
     """)
-    # The near sleeve hangs in ribbons above a bare arm and gold armlet.
-    f.stroke("kfDHddfk", (22+x, 22+y), (18+x, 30+y), (27+x, 37+y))
-    f.stamp(17+x, 18+y, """
-        ....iIFIIi
-        ...iIF44FFIi
-        ..iIFF4FFIIi
-        ..IF4FIIIFIi
-        .iIFFIIi.Ii
-        .iIiIii..i
-        .ii.i
-        .OGGGGOo
-        ooOOOGGo
+    f.stroke("wfDHdfw", (22+x, 23+y), (18+x, 31+y), (17+x, 35+y))
+    f.stroke("wfDHdf", (17+x, 35+y), (18+x, 38+y))
+    f.stamp(15+x, 22+y, """
+        ......iI4FII
+        ....iIF44Iii
+        ...iF44FIi
+        ..iIFFIii
+        .iIIii.I
+        .iiOOGGO
+        .ioOGGo
+        i
     """)
-    f.stamp(24+x, 35+y, "dDHDdd\ndDDDDdd\nfdDddddf\n.ffd..ff\n..f")
-    f.stamp(19+x, 32+y, CUFF)
+    f.stamp(12+x, 37+y, """
+        ....fDHdfw
+        ...wfDHdfw
+        ...fDHHdff
+        ..wfDHDDdf
+        ..fdHDdDdD
+        ..dHDdDdfD
+        ..dDfDDf.f
+        ..dfdDdw
+        ...fDd
+        ....f
+    """)
+    if bound:
+        f.stamp(14+x, 35+y, CUFF)
     if pose == 3:
         body = f.down()
-        for a, b in ((16, 55), (19, 57), (22, 58), (25, 58), (28, 57)):
-            body.stamp(a, b, LINK)
+        if bound:
+            for a, b in ((36, 47), (38, 50), (41, 52), (40, 55), (37, 56)):
+                body.stamp(a, b, LINK)
         return body
-    if reach:
-        links = ((49, 18), (49, 21), (48, 24), (47, 27), (46, 30),
-                 (44, 33), (42, 36), (39, 38), (36, 39), (33, 39),
-                 (30, 38), (27, 37), (25, 35))
-    else:
-        links = ((23, 35), (24, 38), (25, 41), (27, 44), (30, 46),
-                 (33, 47), (36, 46), (39, 44), (41, 41), (42, 38),
-                 (42, 35), (42, 32), (42, 30))
-    for a, b in links:
-        f.stamp(a, b+y, LINK)
+    if bound:
+        if reach:
+            links = ((49, 22), (48, 25), (47, 28), (46, 31), (44, 34),
+                     (42, 36), (39, 38), (36, 39), (33, 40), (30, 40),
+                     (27, 40), (24, 39), (21, 38))
+        else:
+            links = ((19, 37), (21, 40), (23, 43), (26, 45), (29, 46),
+                     (32, 46), (35, 45), (38, 43), (40, 41), (42, 38),
+                     (43, 35), (44, 32))
+        for a, b in links:
+            f.stamp(a, b+y, LINK)
     return f
 
 
-CREATURES = {"princess": strip_poses(princess)}
+CREATURES = {
+    "princess": strip_poses(princess),
+    "princess_sleeping": strip_poses(lambda pose: princess(pose, bound=False)),
+    "princess_free": strip_poses(lambda pose: princess(pose, bound=False, awake=True)),
+}
 
 
 # The raiders use a looter's stance, but wear their own gang colours.
@@ -370,19 +520,6 @@ rRRppRRRrOGGOrRppRRr
 .rr.R.........r..rR
 .r..r............r
 """
-DIADEM = """
-G..............G
-OG.......G....OG
-.OG.....OJO..GGo
-.oGO...GJOOGOGo
-..oGGGGOPpOGGo
-...oOOGpJpGOo
-....oGGOPOGGO
-.....OooGoGoG
-.....G..o
-....Go
-....G
-"""
 
 
 def cultist(pose):
@@ -526,66 +663,7 @@ def thrall(pose):
     return f
 
 
-def sorceress(pose):
-    f = Creature()
-    x, y = ((0, 0), (0, 1), (3, 0), (0, 0))[pose]
-    f.stamp(5+x, 15+y, tint(CLOAK, "bBaA", "krRp"))
-    f.stamp(14, 37, tint(LEGS, "fdDH", "kvVu"))
-    for i in (11, 18, 24):
-        f.stamp(i, 35, tint(COAT, "bBaA", "krRp"))
-    f.stamp(20+x, 6+y, """
-        .......vVVVVvv
-        .....vVVVVvvvkk
-        ...vVVVvvvvvvkkk
-        ..vVVvvvvkkkkkkkk
-        .vVvvvvvkkkkkkkkkk
-        vVvvvvvkkkkkkkkkkk
-        Vvvvvvkkkkkkkkkkkk
-        vvvvkkkkkkkkkkkkkk
-        vvvkkkkkkkkkkkkkkk
-        vvkkkkkkkkkkkkkkkkk
-        vkkkkkkkkkkkkkkkkkk
-        vkkkkkkkkkkkkkkkkkkk
-        kkkkkkkkkkkkkkkkkkkk
-        kkkkkkkkkkkkkkkkkkkk
-    """)
-    f.stamp(19+x, 14+y, tint(ROBE, "bBaAd", "krRpI"))
-    f.stamp(27+x, 7+y, tint(FACE, "fdDH4", "WiIFp"))
-    f.stamp(25+x, 6+y, BOB)
-    f.stamp(24+x, 1+y, DIADEM)
-    f.stamp(27+x, 14+y, "G......R\no\nG\nO")
-    f.stamp(24+x, 19+y, "G..........G\n.GO.......G\n..OO.....G\n....GOGGO\n.....GpG\n.....GPG\n......G")
-    f.stamp(20, 30, tint(SASH, "rRpO", "oOGJ"))
-    f.stamp(11+x, 17+y, tint(NEAR, "fdDH", "krRp"))
-    if pose == 3:
-        return f.down()
-    u, v = (54, 18) if x else (46, 26+y)
-    f.stroke("krpRRr", (36+x, 19+y), (u-6, v+4), (u-2, v+1))
-    f.stamp(u-4, v, "iI....IFI\niIIIIFII\n.iIIIii\n..wiwi")
-    f.stamp(u-6, v+3, "OG..G\n.GGG")
-    f.stamp(u-5, v-14-y, """
-        ...R
-        ..rR....R
-        ..Rp...p
-        ..RPp..pR
-        R.pPpRRPR
-        .pPpppPPpR
-        .RpPPPJPpR
-        .pPPJJJPPp
-        RPPJJJJJPpR
-        RpPPJJJPPpR
-        .RpPJJJPpR
-        ..RppPppR
-        ...rRRRr
-    """)
-    if x:
-        f.stamp(46, 9, "P...............p\n.R..............R\n.....P.........p\n..R....J")
-        f.stamp(52, 20, ".p....R\n..R....p\n...p....R\n...R....R\n........p")
-    return f
-
-
 CREATURES.update({
     "tomb_cultist": strip_poses(cultist),
     "blood_bound": strip_poses(thrall),
-    "blood_sorceress": strip_poses(sorceress),
 })

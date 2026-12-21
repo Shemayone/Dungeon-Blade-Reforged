@@ -9,6 +9,7 @@ from PIL import Image
 from build import ART, CREATURE_MODULES, ROOT
 from creatures import frames_for
 from pixel import strip
+from players import NAMES, build as player_sheets
 
 
 class BestiaryTest(unittest.TestCase):
@@ -22,8 +23,20 @@ class BestiaryTest(unittest.TestCase):
         self.assertTrue(names)
         slugs = {re.sub(r"[- ]", "_", name) for name in names}
         slugs.update(("whisperer", "grave_mold", "blood_sorceress", "princess",
+                      "princess_free", "princess_sleeping", "veiled_buyer", "unveiled_buyer",
                       "torchbearer", "porter", "digger", "lore_reader", "man_at_arms"))
-        self.assertFalse(slugs - sources.keys(), f"Missing figures: {slugs - sources.keys()}")
+
+        # Art::risen_looter tints the fallen looter's own walk and attack
+        # strips. Verify every possible source for that roster entry.
+        players = player_sheets()
+        for name in NAMES:
+            for side, count in (("a", 6), ("d", 6), ("act", 2)):
+                path = f"player/{name}_{side}.png"
+                with self.subTest(path=path), Image.open(ART / path) as sheet:
+                    self.assertEqual(sheet.size, (count * 64, 64))
+                    self.assertEqual(sheet.convert("RGBA").tobytes(), players[path].tobytes())
+        missing = slugs - sources.keys() - {"risen_looter"}
+        self.assertFalse(missing, f"Missing figures: {missing}")
 
         for slug, entry in sorted(sources.items()):
             with self.subTest(slug=slug):
