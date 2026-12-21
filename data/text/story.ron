@@ -126,6 +126,52 @@
     ],
 
     patron: (
+        // Each checked answer doubles as a page of the looter's journal.
+        dialogue: (
+            work: "What do you need me to bring back?",
+            stranger: "A seal with the wax still on it earns you silver here. For work of a more delicate kind, let the fence see what you can do first.",
+            waiting: "A name was all I needed from the near fields. Go on down. When you see a dead man wearing a crown, come back to me.",
+            finished: "You have brought me everything I asked for. Keep your hands free. You may yet need them both.",
+            veil: "Why the veil, here among thieves?",
+            veiled: "You passed a dozen thieves on your way here. How many faces could you draw from memory? And yet you will remember the colour of my veil.",
+            sister: "What was [princess_short] like?",
+            unveiled: "[princess_short] could whistle through a blade of grass. I spent a summer trying. Every time I cut my lip she gave me a fresh blade, quite certain I would manage it this time.",
+            questions: "The candles will last a little longer. What else?",
+            again: "There's something else I'd like to ask.",
+            trade: "Let's do business.",
+            leave: "I should go. Farewell.",
+            handover: "{offer}  (+{price} silver)",
+            exchanges: {
+                StandFirm: (
+                    reply: "Your guards can take their hands off their knives.",
+                    success: (id: "tent_knives", title: "Two knives lowered", text: "Very well. Hands where our guest can see them, boys. You have a steady eye. Keep it on their hands a moment longer."),
+                    failure: (id: "tent_flinch", title: "A flinch at the red tent", text: "You looked at the door before you finished the sentence. They saw it too. Sit down and let your knees forgive you."),
+                    follow: "Neither of them has a pulse.",
+                    more: "One of them died holding that knife for me. I asked him to hold it a little longer. He has never once asked how long.",
+                ),
+                ReadHer: (
+                    reply: "Two cups. Shall I leave that seat empty?",
+                    success: (id: "tent_cups", title: "The second cup", text: "Please. I pour hers first. By the time I get to mine I remember how far she is from here."),
+                    failure: (id: "tent_guest", title: "An unwelcome question", text: "A cup costs a copper. You have made quite a tale out of a copper. Drink it or leave it."),
+                    follow: "What would she say if she could see you now?",
+                    more: "That I used too much honey. She would drink it all the same, then tip the last drop into my cup. She always did.",
+                ),
+                Flatter: (
+                    reply: "Even the candle flames lean closer when you speak.",
+                    success: (id: "tent_flames", title: "A trick with candles", text: "Oh, that is well done. My last visitor compared my eyes to two wet stones. I shall have to keep you."),
+                    failure: (id: "tent_draught", title: "A draught through the flap", text: "That would be the draught. Be a dear and tie the flap."),
+                    follow: "Can you make them turn the other way?",
+                    more: "Watch the wick. There. You see how easily a thing can be persuaded to lean towards what will consume it?",
+                ),
+                Negotiate: (
+                    reply: "I risk my neck down there. You can spare a torch.",
+                    success: (id: "tent_torch", title: "A torch from the buyer", text: "One torch, then. Take the dry one by the flap. Whatever you find by its light, I want first sight of it."),
+                    failure: (id: "tent_price", title: "The price of light", text: "And if you stay down there, who pays me for the torch? Bring me something with the seal intact and buy your own."),
+                    follow: "Why the dry one? What's on the others?",
+                    more: "Tallow from the tombs. It burns beautifully. Sometimes, just before it goes out, it calls for its mother.",
+                ),
+            },
+        ),
         stranger: [
             "Show me what you have brought me.",
             "Masks. Jars. Tablets of the coiled serpent. Nothing else interests me.",

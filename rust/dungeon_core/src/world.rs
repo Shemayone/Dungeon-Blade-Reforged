@@ -250,6 +250,8 @@ pub enum Event {
     Strike(crate::fight::Strike),
     /// What a rite or scroll did, before the clock gives other actors a turn.
     Cast(Box<crate::rite::Cast>),
+    /// Open a conversation or show the speaker's answer to a roll.
+    Dialogue(crate::dialogue::Topic),
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

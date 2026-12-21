@@ -13,6 +13,8 @@
 // {L} and the like name a key by the letter it has when nothing is
 // rebound; the game shows the key the player bound in its place.
 (
+    dialogue_controls: "Press a number or click     Up / Down and Enter     Esc to leave",
+    dialogue_recorded: "Written in your journal",
     // At the point of contact. The full roll stays in the log.
     combat: (
         miss: "Miss", fumble: "Fumble", deflected: "Deflected",

@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 49.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 743 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 23 front-end tests, 59 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 50.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 746 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 60 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -78,7 +78,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 | Path | What |
 | --- | --- |
-| `rust/dungeon_core` | Every rule. Plain Rust, no engine dependency, unit tested. 87 modules |
+| `rust/dungeon_core` | Every rule. Plain Rust, no engine dependency, unit tested. |
 | `rust/dungeon_core/tests` | Integration tests: `gen_seeds`, `economy`, `budgets`, `balance`, `campaign`, `saves` (and the kept saves under `tests/saves/<release>/`) |
 | `rust/dungeon_godot` | The GDExtension (godot-rust): drawing, sound, input, screens, test hooks |
 | `godot/` | The Godot project: `main.tscn` with the `Game` node, `project.godot`, `export_presets.cfg`, `dungeon_blade.gdextension`, art in `godot/art`, sound in `godot/audio`, fonts and opening art in `godot/front`, scripted runs in `godot/tests` |
@@ -243,6 +243,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `story.rs` | Acts, beats, the buyer's errands, strength and trust |
+| `dialogue.rs` | The buyer's pages, checked replies and journal entries. Tests cover her reveal, outcomes, odds, reach, replay and saving. Difficulties live in `data/story.ron`, the exchanges in `data/text/story.ron`. |
 | `keepers.rs` | The Sealkeepers, their seals and letters |
 | `spread.rs` | The spread of the dead from act two |
 | `depths.rs` | The deep level and the last tomb |
@@ -266,6 +267,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `hud_ui.rs` | The status strip, hand bar, minimap, dread edges, work bar |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
+| `dialogue_ui.rs` | Portrait and numbered replies at the foot of the screen. The row test checks mouse targets. Controls and journal confirmation live in `data/text/hints.ron`. |
 | `trade_ui.rs` | The counter screen |
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2 |
@@ -354,6 +356,8 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks the three imported strip sizes and the stage order and saves 61 frame and trace pairs.
 
+The `dialogue` run uses `stand_by_trader` and `dialogue_line` to check the red tent, camera, numbered choices, checks, mouse selection, delivery, trade and farewell. The `story` run checks her conversation again after the reveal.
+
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
 Use `await _finish()` to end a successful scenario that exits directly. It lets the audio thread release the game's streams before quitting. Keep `_fail` for failed assertions.
@@ -403,7 +407,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 49. The market migration replaces two existing roadside props in place, including in shelved fields. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
+- `save::VERSION` is 50. The new `Action::Reply` is appended to the replay enum. Journal entries already travel between fields, so no world data needs rewriting. The market migration replaces two existing roadside props in place, including in shelved fields. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
 - `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.
 - Saved enums: add variants at the end. A `#[serde(skip)]` field costs no version, but is lost on load.

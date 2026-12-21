@@ -531,6 +531,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Conversations in the red tent, 21 December 2026 (save version 50)
+
+The [bottom window](play/dialogue.png) leaves both speakers on the map above the replies. Its width leaves room for longer questions. Conversation pages carry the speaker, portrait, words and numbered choices. Ysveth is the first speaker. Her name, portrait and personal question change when she unveils. Errands still use the same deals and the business reply leads to her full list, including testaments, letters and the blood rite.
+
+The looter can stand firm with Willpower, read or flatter her with Empathy, or negotiate with Bargain. Guts supplies the skill for standing firm. All four replies use the usual Willpower checks with wounds and other modifiers. Success opens another question. Bargaining earns a single torch on success to keep the prices of her errands fixed. Either answer becomes a journal entry, so the same question cannot be rolled again. Conversation costs no turns. Handovers keep their usual cost.
+
+Version 50 appends a reply action to replays. Older saves have no entries for these exchanges and need no byte changes. Further camp speakers and any conversations under the barrows still need their own pages.
+
 ### The alehouse market and the sisters’ portraits, 21 December 2026 (save version 49)
 
 - Oda Venn collects grave figures, masks and vessels. Silas Marr buys ornaments and stones. Each takes what the other fears. Their warnings express personal beliefs and never disclose an actual curse. Green edges mark bids and red edges mark the superstitious refusals. The fence remains available.

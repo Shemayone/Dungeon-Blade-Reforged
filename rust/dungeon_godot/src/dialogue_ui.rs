@@ -1,0 +1,289 @@
+//! A modal conversation over the map. All choices, numbers and outcomes
+//! come from the rules. Mouse and keyboard use the same numbered rows.
+use dungeon_core::dialogue::{Dialogue, Next, Portrait};
+use dungeon_core::CheckResult;
+use godot::classes::{Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion};
+use godot::global::MouseButton;
+use godot::prelude::*;
+
+use crate::front::{rect, Page, FAINT, GOLD, INK, LIGHT, LINE, PAGE, SELECTED};
+use crate::game::Game;
+
+const JADE: Color = Color::from_rgba8(143, 220, 195, 255);
+const CLARET: Color = Color::from_rgba8(63, 18, 38, 255);
+const RED: Color = Color::from_rgba8(242, 138, 108, 255);
+
+#[derive(GodotClass)]
+#[class(base=Control)]
+pub(crate) struct DialogueUi {
+    base: Base<Control>,
+    pub game: Option<Gd<Game>>,
+    page: Option<Dialogue>,
+    roll: Option<CheckResult>,
+    selected: usize,
+}
+
+// At the normal zoom this puts the speakers on either side of centre.
+pub const CAMERA_OFFSET: Vector2 = Vector2::new(32., 155.);
+const LEFT: f32 = 285.;
+const WIDTH: f32 = 945.;
+const TOP: f32 = 424.;
+const HEIGHT: f32 = 28.;
+
+fn row(n: usize) -> Rect2 {
+    rect(LEFT, TOP + n as f32 * HEIGHT, WIDTH, HEIGHT)
+}
+
+fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
+    let area = rect(55., 361. - lift, 192., 192.);
+    let face = match d.portrait {
+        Portrait::VeiledBuyer => "portraits/ysveth_veiled",
+        Portrait::Sorceress => "portraits/ysveth",
+    };
+    let frame = area.grow(8.);
+    let mid = frame.center();
+    p.c.draw_rect(frame, CLARET);
+    p.c.draw_circle(mid, 89., Color::from_rgba8(128, 40, 59, 255));
+    if let Some(texture) = game.art.sheet(face) {
+        p.c.draw_texture_rect(&texture, area, false);
+    }
+    p.outline(frame, GOLD);
+    p.outline(frame.grow(-5.), Color::from_rgba8(178, 113, 62, 255));
+    for x in [-1., 1.] {
+        for y in [-1., 1.] {
+            let corner = mid + Vector2::new(x, y) * 102.;
+            p.jewel(corner, 8., GOLD);
+            p.jewel(corner, 5., SELECTED);
+        }
+    }
+    // Keep an unveiled speaker's whole title beneath the portrait.
+    let name = capital(&d.name);
+    if let Some((name, title)) = name.split_once(", ") {
+        p.center(rect(28., 566. - lift, 246., 38.), name, 24, GOLD);
+        p.center(rect(28., 601. - lift, 246., 22.), title, 16, GOLD);
+    } else {
+        p.center(rect(28., 580. - lift, 246., 42.), &name, 24, GOLD);
+    }
+    p.center(
+        rect(28., 623. - lift, 246., 23.),
+        &capital(&d.place),
+        16,
+        FAINT,
+    );
+    p.rule(mid.x - 75., 661. - lift, 150.);
+}
+
+#[godot_api]
+impl IControl for DialogueUi {
+    fn init(base: Base<Control>) -> Self {
+        Self {
+            base,
+            game: None,
+            page: None,
+            roll: None,
+            selected: 0,
+        }
+    }
+
+    fn draw(&mut self) {
+        let (Some(d), Some(game)) = (&self.page, &self.game) else {
+            return;
+        };
+        let game = game.bind();
+        let mut p = Page::overlay(self.to_gd().upcast());
+        let size = game.settings.font_size();
+        let ink = if game.settings.contrast {
+            Color::WHITE
+        } else {
+            INK
+        };
+        // A greeting can include a whole errand. Grow upwards to keep the
+        // reply numbers and mouse targets fixed at all three text sizes.
+        let text_height = p
+            .body
+            .get_multiline_string_size_ex(&d.line)
+            .width(WIDTH - 20.)
+            .font_size(size + 6)
+            .done()
+            .y
+            .ceil();
+        let extra = (text_height - 58.).max(0.);
+        let frame = rect(10., 316. - extra, 1260., 394. + extra);
+        p.c.draw_rect(PAGE, Color::from_rgba8(9, 5, 14, 82));
+        p.c.draw_rect(frame.grow(4.), Color::from_rgba8(7, 4, 9, 190));
+        p.window(frame);
+        portrait(&mut p, &game, d, (extra / 2.).round());
+        p.paragraph(
+            rect(LEFT + 10., 362. - extra, WIDTH - 20., text_height + 2.),
+            &d.line,
+            size + 2,
+            ink,
+        );
+        p.rule(LEFT, TOP - 9., WIDTH);
+        for (i, reply) in d.replies.iter().enumerate() {
+            let at = row(i);
+            let y = at.center().y + 6.;
+            let hot = i == self.selected;
+            if hot {
+                p.c.draw_rect(at, SELECTED);
+                p.c.draw_rect(rect(LEFT, at.position.y, 3., at.size.y), GOLD);
+                p.jewel(Vector2::new(LEFT + 1., at.center().y), 5., GOLD);
+            }
+            p.text(LEFT + 13., y, &format!("{}.", i + 1), 18, GOLD);
+            let mut start = LEFT + 40.;
+            if let Some(check) = &reply.check {
+                let tag = format!("[{}]", check.label);
+                p.text(start, y, &tag, size, if hot { GOLD } else { JADE });
+                start += p.body.get_string_size_ex(&tag).font_size(size + 4).done().x + 8.;
+                p.center(
+                    rect(LEFT + WIDTH - 57., at.position.y, 52., HEIGHT),
+                    &format!("{}%", check.chance),
+                    15,
+                    if hot { LIGHT } else { JADE },
+                );
+            }
+            p.text(start, y, &reply.words, size, if hot { LIGHT } else { ink });
+        }
+        let hints = dungeon_core::hints::words();
+        if let Some(roll) = &self.roll {
+            let y = row(d.replies.len()).position.y + 32.;
+            let col = if roll.success { JADE } else { RED };
+            p.paragraph(
+                rect(LEFT + 10., y, WIDTH - 18., 74.),
+                &roll.describe(),
+                17,
+                col,
+            );
+            p.text(LEFT + 10., y + 64., &hints.dialogue_recorded, 16, FAINT);
+        }
+        p.c.draw_rect(rect(LEFT, 652., WIDTH, 1.), LINE);
+        p.text(LEFT + 8., 679., &hints.dialogue_controls, 15, FAINT);
+        if let Some(check) = d.replies.get(self.selected).and_then(|r| r.check.as_ref()) {
+            let c = &game.world.player().character;
+            let a = check.skill.attribute();
+            let modifier = if check.modifier == 0 {
+                String::new()
+            } else {
+                format!(" {:+}", check.modifier)
+            };
+            let sum = format!(
+                "2d6 + {} {} + {} {}{modifier}    /    {} {}",
+                a.name(),
+                c.attribute(a),
+                check.skill.name(),
+                c.skill(check.skill),
+                check.difficulty.name(),
+                check.difficulty.target()
+            );
+            p.center(rect(LEFT + 490., 660., WIDTH - 490., 24.), &sum, 15, GOLD);
+        }
+    }
+
+    fn gui_input(&mut self, event: Gd<InputEvent>) {
+        if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+            if let Some(i) = self.hit(motion.get_position()) {
+                if i != self.selected {
+                    self.selected = i;
+                    self.base_mut().queue_redraw();
+                }
+            }
+        } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
+            if !button.is_pressed() {
+                return;
+            }
+            match button.get_button_index() {
+                MouseButton::LEFT => {
+                    if let (Some(index), Some(mut game)) =
+                        (self.hit(button.get_position()), self.game.clone())
+                    {
+                        game.call_deferred("choose_reply", &[(index as i32).to_variant()]);
+                    }
+                }
+                MouseButton::WHEEL_UP => self.cycle(-1),
+                MouseButton::WHEEL_DOWN => self.cycle(1),
+                _ => {}
+            }
+        }
+    }
+}
+
+fn capital(s: &str) -> String {
+    let mut chars = s.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
+}
+
+impl DialogueUi {
+    pub fn show(&mut self, page: Dialogue, roll: Option<CheckResult>) {
+        self.page = Some(page);
+        self.roll = roll;
+        self.selected = 0;
+        self.base_mut().queue_redraw();
+    }
+
+    pub fn cycle(&mut self, step: i32) {
+        if let Some(page) = &self.page {
+            self.selected =
+                (self.selected as i32 + step).rem_euclid(page.replies.len() as i32) as usize;
+            self.base_mut().queue_redraw();
+        }
+    }
+
+    fn hit(&self, point: Vector2) -> Option<usize> {
+        (0..self.page.as_ref()?.replies.len()).find(|&n| row(n).contains_point(point))
+    }
+
+    pub fn choice(&self, index: i32) -> Option<Next> {
+        let i = if index < 0 {
+            self.selected
+        } else {
+            index as usize
+        };
+        self.page.as_ref()?.replies.get(i).map(|r| r.next.clone())
+    }
+
+    pub fn summary(&self) -> String {
+        let Some(d) = &self.page else {
+            return String::new();
+        };
+        let roll = self
+            .roll
+            .as_ref()
+            .map_or_else(String::new, |r| r.describe());
+        let choices = d
+            .replies
+            .iter()
+            .map(|r| format!("{:?}", r.next))
+            .collect::<Vec<_>>()
+            .join(" ");
+        format!(
+            "{} | {} | {} | {} | {}",
+            d.name,
+            d.line,
+            roll,
+            self.selected + 1,
+            choices
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_eight_answers_have_disjoint_targets_between_speech_and_controls() {
+        for i in 0..8 {
+            let r = row(i);
+            assert!(r.position.y > TOP - 9. && r.end().y < 652.);
+            assert_eq!(
+                (0..8)
+                    .filter(|&j| row(j).contains_point(r.center()))
+                    .collect::<Vec<_>>(),
+                vec![i]
+            );
+        }
+    }
+}

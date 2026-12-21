@@ -27,6 +27,7 @@ pub mod container;
 pub mod data;
 pub mod deep;
 pub mod depths;
+pub mod dialogue;
 pub mod dread;
 pub mod ending;
 pub mod entity;

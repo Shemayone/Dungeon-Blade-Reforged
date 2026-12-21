@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 49;
+pub const VERSION: u32 = 50;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -88,7 +88,14 @@ const MIGRATIONS: &[Migration] = &[
     before_forgiving,
     before_the_hints,
     before_the_market,
+    before_dialogue,
 ];
+
+// Reply was appended to the replay action enum. Outcomes use ordinary
+// journal entries, so older worlds and action streams need no rewriting.
+fn before_dialogue(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Two variants were appended to Trader. Existing discriminants and all
 // payload layouts are unchanged. Only a decoded world's camp needs work.
