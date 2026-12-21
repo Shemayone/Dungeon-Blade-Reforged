@@ -3704,6 +3704,24 @@ func _run_chambers() -> void:
 		return _fail("the shadow should fall opposite the torch hand")
 	if not await _torch_warms_stone():
 		return _fail("torchlight should warm the stone around the looter")
+	# Fog closes up behind the gate. The torch and the crypt keep their light.
+	game.road_line("fog")
+	if game.stand_at_crypt("cairn", false) != "cairn":
+		return _fail("no cairn gate for the morning mist")
+	await _shot("218_mist_at_the_cairn")
+	var mist := game.get_node_or_null("Mist") as ColorRect
+	if mist == null or not mist.visible:
+		return _fail("the mist should reach the cairn")
+	await _keys(KEY_DOWN, 2)
+	game.road_line("night")
+	await _shot("219_night_mist")
+	if not mist.visible or game.material == null:
+		return _fail("night mist should leave the torch burning")
+	if game.stand_at_crypt("cairn", true) != "cairn":
+		return _fail("no crypt under the mist")
+	await RenderingServer.frame_post_draw
+	if mist.visible:
+		return _fail("mist followed the looter below ground")
 	await _finish()
 
 
@@ -3966,18 +3984,41 @@ func _run_road() -> void:
 	print("the first day: ", line)
 	if not line.contains("weather clear here clear sight 24 day 0"):
 		return _fail("the first day is clear and the looter stands under it: " + line)
+	await RenderingServer.frame_post_draw
+	var clear := get_viewport().get_texture().get_image()
 	line = game.road_line("fog")
 	print("a day of fog: ", line)
 	if not line.contains("here fog sight 6"):
 		return _fail("fog shuts the sight in to six: " + line)
 	await _key(KEY_KP_5)
 	await _shot("460_fog_on_the_barrows")
+	var mist := game.get_node_or_null("Mist") as ColorRect
+	if mist == null or not mist.visible or mist.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		return _fail("mist should cover the moor and let clicks through")
+	# The trailhead is five tiles from the western boundary. Look through
+	# the mist beyond it, away from HUD elements and moving sprites.
+	var first := get_viewport().get_texture().get_image()
+	var grass := Rect2i(first.get_size() / 2 + Vector2i(38, -6), Vector2i(16, 12))
+	if first.get_region(grass).get_data() != clear.get_region(grass).get_data():
+		return _fail("the grass at the looter's feet should keep its colours")
+	await get_tree().create_timer(0.55).timeout
+	await RenderingServer.frame_post_draw
+	var later := get_viewport().get_texture().get_image()
+	var changed := 0
+	for y in range(160, 560, 8):
+		for x in range(32, 224, 8):
+			if first.get_pixel(x, y) != later.get_pixel(x, y):
+				changed += 1
+	if changed < 80:
+		return _fail("the banks should drift while the looter stands still")
 	line = game.road_line("rain")
 	print("a day of rain: ", line)
 	if not line.contains("here rain sight 24"):
 		return _fail("rain does not shut the sight in: " + line)
 	await _key(KEY_KP_5)
 	await _shot("461_rain_on_the_barrows")
+	if mist.visible:
+		return _fail("the mist should lift when the rain comes")
 	game.road_line("trail 1")
 	await _key(KEY_KP_5)
 	await _shot("462_footpads_on_the_trail")

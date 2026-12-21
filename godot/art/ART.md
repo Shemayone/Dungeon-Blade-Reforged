@@ -369,6 +369,7 @@ Its entrance coordinates select one of the two paintings and a tint.
 | Sheet in `surface/` | Frames |
 | --- | --- |
 | `moor.png` | One repeating 640×512 patch of grass, stones and heather |
+| `mist.png` | One repeating 768×512 painting in ten colours. The shader drifts two copies at different speeds, with the brightest wisps reaching furthest into view. Rebuild with `ONLY=mist python3 tools/art/build.py --extra` from `tools/art/mist.py`. |
 | `cairn.png` | Two 192×192 hills crowned by loose stone |
 | `barrow.png` | Two 320×288 banks with standing stones |
 | `great_barrow.png` | Two 512×448 banks with stone circles |

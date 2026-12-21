@@ -23,6 +23,7 @@ mod magic;
 mod map_ui;
 mod menu_ui;
 mod midi;
+mod mist;
 mod options_ui;
 mod paint;
 mod qa;

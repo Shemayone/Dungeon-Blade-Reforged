@@ -1079,3 +1079,9 @@ The tag is `v0.8` and the Windows and Linux downloads use that name. The version
 ### Fullscreen on the release runner, 21 December 2026 (save version 57)
 
 The first Linux opening check reported windowed mode under bare Xvfb. The runner now starts Openbox and checks that the window manager is ready before the same fullscreen assertion runs. A maintainer can ask a fixed workflow to publish an existing tag without moving it. Windows, Linux and the notes all use the commit resolved by the first checkout. Ordinary trial runs on branches still keep their builds as artifacts. No game code or save data changed.
+
+### Mist on the moor, 21 December 2026 (save version 57)
+
+Two banks of [morning mist](play/mist.png) drift across the turf at different speeds. Both use one ten-colour painting on the ground's pixel grid. The lighter strands catch the wind and the [night mist](play/mist-night.png) takes its colour from the sky so a torch still stands out.
+
+The renderer samples between the centres of cells in the looter's sight map. That lets the fog close behind a mound and soften the boundary without losing the last visible square of ground. Figures, targets and combat text draw above the banks so the player can still read a fight at the edge of sight. The wind advances on the display clock. Sight, actions, random streams and saves are unchanged. No rules work remains.
