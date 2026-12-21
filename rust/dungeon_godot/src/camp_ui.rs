@@ -52,6 +52,8 @@ pub struct CampUi {
     selected: usize,
     /// The trader also has a counter of goods, a Tab away.
     pub(crate) counter: bool,
+    /// What the trader says when there is nothing on the list.
+    pub(crate) quiet: String,
 }
 
 impl CampUi {
@@ -97,6 +99,7 @@ impl IControl for CampUi {
             rows: Vec::new(),
             selected: 0,
             counter: false,
+            quiet: String::new(),
         }
     }
 
@@ -147,7 +150,11 @@ impl IControl for CampUi {
             text(
                 &mut c,
                 Vector2::new(PAD, LIST_TOP + 18.0),
-                "Nothing to be done here today.",
+                if self.quiet.is_empty() {
+                    "Nothing to be done here today."
+                } else {
+                    &self.quiet
+                },
                 16,
                 FAINT,
             );

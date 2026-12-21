@@ -155,7 +155,9 @@ impl ActorKind {
             Self::RatPack => (Sound::RatScurry, loud::WALK),
             Self::BoneWalker => (Sound::BoneRattle, loud::WALK),
             Self::Shambler | Self::BogDead | Self::BoneHeap => (Sound::ShamblerDrag, loud::DRAG),
-            Self::GraveBeetle | Self::CryptSpider => (Sound::RatScurry, loud::WALK),
+            Self::GraveBeetle => (Sound::BeetleClick, loud::WALK),
+            Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
+            Self::StoneWarden => (Sound::WardenStep, loud::WALK),
             Self::Ghoul
             | Self::NicheLurker
             | Self::Wight
@@ -171,8 +173,13 @@ impl ActorKind {
         match self {
             Self::RatPack => Sound::RatSqueak,
             Self::BoneWalker => Sound::BoneRattle,
-            Self::Shambler | Self::Ghoul | Self::BogDead | Self::BoneHeap => Sound::ShamblerGroan,
-            Self::GraveBeetle | Self::CryptSpider => Sound::RatSqueak,
+            Self::Shambler | Self::BogDead | Self::BoneHeap => Sound::ShamblerGroan,
+            Self::Ghoul => Sound::GhoulSnarl,
+            Self::GraveBeetle => Sound::BeetleClick,
+            Self::CryptSpider => Sound::SpiderSkitter,
+            Self::MourningShade => Sound::ShadeMoan,
+            Self::Wraith => Sound::WraithShriek,
+            Self::StoneWarden => Sound::WardenWake,
             Self::NicheLurker
             | Self::Wight
             | Self::MaskedDead
@@ -530,6 +537,15 @@ impl World {
                 )
             })
             .count() as i32
+    }
+
+    /// Whether the looter has a shield in either hand.
+    pub fn shield_held(&self) -> bool {
+        self.player()
+            .equipment
+            .iter()
+            .flatten()
+            .any(|i| self.item(*i).kind.shield_bonus() > 0)
     }
 
     /// What helps or hinders sneaking past a creature right now.

@@ -365,6 +365,7 @@ StampSet(
             name: "sally stair",
             role: Entry,
             tiers: (2, 5),
+            tags: ["art_hall_open"],
             rows: [
                 "#########",
                 "#T.....T#",

@@ -2176,15 +2176,17 @@ impl World {
             .collect()
     }
 
-    /// What a trader says when there is nothing to buy or sell.
-    pub fn idle_line(&mut self, trader: Trader) -> String {
+    /// What a trader says when there is nothing to buy or sell: one of
+    /// their idle lines, the same all day, so nothing is rolled for it.
+    pub fn idle_line(&self, trader: Trader) -> String {
         let person = trader.person();
         let lines = if person.idle.is_empty() {
             &person.greetings
         } else {
             &person.idle
         };
-        lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
+        let day = self.turn() / crate::light::DAY_TURNS;
+        lines[(day as usize + trader as usize) % lines.len()].clone()
     }
 
     // ---- how the camp takes to a looter ----------------------------------

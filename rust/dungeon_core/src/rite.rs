@@ -16,6 +16,7 @@ use crate::combat::Family;
 use crate::entity::{ItemCategory, ItemId, ItemKind, OpenState, StructureId, StructureKind, Stuck};
 use crate::geom::{Dir8, GridPos};
 use crate::maze::MAZE;
+use crate::noise::Sound;
 use crate::rules::{Attribute, Skill};
 use crate::world::{Event, World};
 use crate::wound::{self, Hurt, Location, Severity};
@@ -1259,6 +1260,8 @@ impl World {
                     "You open the back of your arm for it. The blood does not fall: it goes somewhere.",
                 );
                 self.last_harm = "blood given to a rite".to_string();
+                let here = self.player().pos;
+                crate::noise::cue(events, Sound::BloodPrice, here);
                 self.add_wound(Location::Body, Severity::Light, events);
             }
             Price::Nerve(n) => {
@@ -1394,6 +1397,8 @@ impl World {
         };
         let (success, critical, fumble) = (result.success, result.critical, result.fumble);
         say(events, format!("You begin {}.", def.name));
+        let here = self.player().pos;
+        crate::noise::cue(events, Sound::RiteCast, here);
         events.push(Event::Check(result));
 
         // The price is taken whatever comes of it, but from a steady
@@ -1409,6 +1414,9 @@ impl World {
         }
         if self.over.is_some() {
             return def.turns * 100;
+        }
+        if !success {
+            crate::noise::cue(events, Sound::RiteFail, here);
         }
         if success {
             self.rite_works(rite, target, choice, 1, events);
@@ -1598,6 +1606,16 @@ impl World {
             return;
         }
         let d = rites();
+        let sound = match rite {
+            RiteId::BlackFire => Some(Sound::BlackFire),
+            RiteId::WardTheThreshold => Some(Sound::Ward),
+            RiteId::Unseal => Some(Sound::Unseal),
+            _ => None,
+        };
+        if let Some(sound) = sound {
+            let here = self.player().pos;
+            crate::noise::cue(events, sound, here);
+        }
         match (rite, target) {
             (RiteId::RedSight, _) => {
                 self.sorcery.red_until = self.turn() + d.red_turns * strength as u64;

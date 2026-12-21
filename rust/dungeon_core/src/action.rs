@@ -845,6 +845,7 @@ impl World {
                 events.push(event);
                 if done {
                     self.handled(at, Sound::ItemTake, events);
+                    self.goods_cue(i, false, events);
                     self.study(i, events);
                     if self.item(i).kind == crate::entity::ItemKind::OrganJar {
                         events.push(Event::Message(
@@ -1256,6 +1257,7 @@ impl World {
                 if self.structures.iter().any(|s| s.container == Some(c)));
             let at = from_pos.filter(|_| tomb || matches!(from, ItemLocation::Ground(_)));
             self.handled(at, sound, events);
+            self.goods_cue(item, dest == ItemDest::Ground, events);
         }
         spent
     }

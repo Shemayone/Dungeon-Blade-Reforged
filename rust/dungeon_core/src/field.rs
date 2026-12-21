@@ -734,7 +734,7 @@ pub(crate) fn carve(
     // A chamber drawn from one picture, where it lies as the picture does.
     if let Some(art) = stamp.tags.iter().find_map(|t| ChamberArt::of_tag(t)) {
         if (grid.w, grid.h) == art.size() {
-            world.record_picture(site.level, ox, oy, art);
+            world.record_picture(site.level, ox, oy, art.as_cut(ox, oy));
         }
     }
     let exits: Vec<Exit> = grid.exits();

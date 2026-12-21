@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 108, save version 48, 729 core tests pass (3 ignored), 55 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in; 14d, the options screen and the forgiving mode, is in; 14e, the diggers' boards, first-time hints and a quick start, is in; 14f, a greedy looter playing whole campaigns in a release test and a kept save for every release, is in; 14g, export presets and a release workflow for Windows and Linux with version 0.8 on the menu, is in).
+As of 21 December 2026: `main` is at PR 109, save version 48, 729 core tests pass (3 ignored), 55 scripted Godot runs, CI green. Milestone 14 is done: 14a housekeeping, 14b the owed rules, 14c the playing and trade screens, 14d options and the forgiving mode, 14e the diggers' boards and first-time hints, 14f the campaign test and saves that last, 14g release builds for Windows and Linux with version 0.8 on the menu, and 14h the last sweep for placeholders (every kind drawn from a sprite, every recorded sound played, a bed for every maze district, the README for players).
 
 ## Contents
 
@@ -25,7 +25,7 @@ As of 21 December 2026: `main` is at PR 108, save version 48, 729 core tests pas
 
 ## 1. Where the game stands
 
-The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is merged and complete (13a to 13f). Milestone 14 is under way: 14a (housekeeping), the Must rows of 14b (owed rules) and the first half of 14c (the playing screen) are merged.
+The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged and complete. Milestone 13 is merged and complete (13a to 13f). Milestone 14 is merged and complete (14a to 14h).
 
 | Milestone | State | Pull requests |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending, the lands beyond, the ending pictures and music (13f) merged | 81 to 95 |
-| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b), the screens (14c), options with the forgiving mode (14d) and the first expedition (14e) merged. The rest to come | 96 to 106 |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b), the screens (14c), options with the forgiving mode (14d), the first expedition (14e), the campaign test and lasting saves (14f), release builds (14g) and the last sweep (14h) merged. Done | 96 to 109 |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
@@ -50,7 +50,7 @@ What is missing, in short:
 
 - **Milestone 12:** done.
 - **Milestone 13:** done.
-- **Milestone 14:** the campaign-length balance run, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub. The performance budget test and the smoke runner are in (14a).
+- **Milestone 14:** done. What is left is the owed backlog of section 8 (Should and Could rows) and balance from players' numbers.
 
 Open pull requests that are not ours: Petr's own art redraws, PR 59 (ranger and mage portraits) and PR 64 (hirelings and Princess Maelis at 64 by 64). Leave his branches alone and expect `godot/art` to change under you when he merges them.
 
@@ -529,6 +529,22 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### 14h the last sweep for placeholders, 21 December (PR 109, no save change)
+
+- **Built:**
+  - *Every kind drawn from a sprite.* New sprites for the ceiling prop (standing and leaning), the stone slab (down and lifted) and the phylactery (whole and broken), from `tools/art/structures_extra.py`; the carving, the turned statue and the mosaic use their own sheets; `Art::structure` names every `StructureKind`, with no catch-all. Test `art::every_kind_has_a_picture` (dungeon_godot): every sheet named in `art.rs`, `game.rs` and `puzzle.rs` exists, every `ItemKind` and gem has an item picture, every creature row (and the hirelings, the princess, the sorceress and the Sealkeepers) has a sheet, and every background has its four player sheets.
+  - *Petr's chamber pieces (PR 40) placed.* The floorless octagon and hall are `ChamberArt::OctagonOpen` and `HallOpen` (appended; `floorless()`): their stone is drawn on black and their floor cells are laid over the field's own ground. Half the eight-sided tombs with a passage are drawn from the floorless octagon (`ChamberArt::as_cut`, by where the tomb lies), and three 9 by 5 maze stamps carry `art_hall_open` (`king_masons_mark_room`, `king_deep_stair`, `war_sally_stair`). In the barrows (never the maze districts, which have their own sets), a pillar is one of the nine upright stones, a wall that ends in the open is capped with one of the twelve wall ends, and a straight wall with open ground below shows its run of facing stones (`Art::dress_wall`, `Game::walls_around`). The chambers smoke now stands in all five pictures, on seed 2.
+  - *Every recorded sound plays.* 27 of the 92 sounds in `sounds.json` were never played. New `Sound` variants (appended): spider skitter, beetle click, ghoul snarl, shade moan, wraith shriek, warden step and wake, mold puff (creatures' steps and calls, and burning mold), and cues nothing in the field hears (`noise::cue`): rite cast and failed, blood price, black fire, ward, unseal (the rite, and a keepers' seal broken), coins (coins and small metal goods taken), metal dropped, a notable find (gems, gem jewellery, masks, figurines). The front end plays a splash for steps in water, a shield block or a ring on mail when a blow aimed at the looter misses or lands, chalk on a mark, a page for the journal, the encyclopedia, a testament or a carving read, a click for the menu and Options, a sting as dread passes half and three quarters of Nerve, the dread bed under the earth from half, the heartbeat from three quarters (`Audio::set_fear`), and the cultists' chant from the nearest one in sight (`Audio::set_chant`). Test `audio::every_sound_is_heard`.
+  - *A bed for every maze district.* Eight new 64-second loops from `tools/audio/build_audio.py` (`amb_maze_<theme>`, one per file of `data/districts`): bones shifting in the ossuary, running water in the drowned halls, a far bronze note on the kings' row, a pick far off in the old diggings, iron and a drum in the warriors' rest, draughts and keys in the keepers' quarters, a hum in the kin vaults, a chant at the edge of hearing in the shrine. `Audio::set_district`; the maze's own bed stays for the stretches between districts. The test above fails if a district has no bed.
+  - *Text.* A trader with nothing on the list says one of their idle lines (`World::idle_line`, now `&self` and the same all day) instead of "Nothing to be done here today". No placeholder or debug line was found in the log or the data.
+  - *README for players:* what the game is, where to download it, the first steps, a trip to the barrows with six current screenshots (`docs/play/*.webp`), the default keys, building from source. The milestone-by-milestone account moved to `docs/HISTORY.md`.
+  - *Release workflow fixes* from its first trial runs: the export folders are made first, the release library stands in for the debug one the editor loads, and the exported build is given whole paths (an exported game reads a bare path from its own folder).
+- **Decisions:**
+  - *Which octagons lose their floor* goes by the corner the tomb was cut at, so no roll is spent and every map is as before.
+  - *The ossuary's warden's tomb keeps its drawn tiles:* its niche walls stand inside the hall's floor, so it does not fit the hall picture.
+  - *Cues are not noise.* A rite's drone or a coin's chink is for the player's ears; nothing in the field hears more than it did.
+- **Still owed:** nothing in 14h. Milestone 14 is done; next is the v0.8 release.
+
 ### 14g release builds, 21 December (PR 108, no save change)
 
 - **Built:** `godot/export_presets.cfg` (Windows Desktop and Linux, x86_64, the pack beside the program, no resource editing of the .exe; the chamber sketches and font licence texts are left out of the pack). `.github/workflows/release.yml`: on a `v*` tag, or by hand, it builds `dungeon_godot.dll` on `windows-latest` and the Linux library on `ubuntu-latest`, downloads Godot 4.8 and only the two release templates, exports both builds from Linux, plays the opening scenario on the Linux build under xvfb, zips each build with `LICENSE.txt`, `tools/release/PLAYING.txt` and the fonts' OFL texts, starts the Windows build headless on `windows-latest` to see that its library loads, and only then (on a tag) publishes the release with `tools/release/notes/<tag>.md` as its notes. By hand it keeps the zips as the run's artifacts and publishes nothing. The workspace version is 0.8.0 and the menu shows "Version 0.8" under the title (`dungeon_godot::version()`); `config/version` in `project.godot` is 0.8. An exported build cannot be told which scene to start, so `Game::hands_over_to_the_runner` sends a main-scene game started with `-- --scenario=NAME` to `res://tests/smoke.tscn`: every smoke scenario can be played on a shipped build.
@@ -536,7 +552,7 @@ Append an entry here for each part if you cannot write to the design document's 
   - *Export from Linux only.* Godot exports Windows builds from Linux; only the Rust library needs a Windows machine. One Godot download, one export step.
   - *Release templates only:* the 1.3 GB template archive is opened for two files.
   - *To release:* write `tools/release/notes/vX.md`, keep the save (`RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add it to `RELEASES`), push the tag `vX`.
-- **Still owed:** nothing in 14g. Next is 14h (the last sweep for placeholders).
+- **Still owed:** nothing in 14g.
 
 ### 14f a whole campaign, and saves that last, 21 December (PR 107, no save change)
 

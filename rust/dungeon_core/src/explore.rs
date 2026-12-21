@@ -31,6 +31,42 @@ impl World {
         }
     }
 
+    /// What the hand hears of a thing taken up or let fall: coins and
+    /// small metal goods chink, a jewel or a mask is something to stop
+    /// for, iron rings on the floor. Nothing in the field hears these.
+    pub(crate) fn goods_cue(
+        &self,
+        item: crate::entity::ItemId,
+        dropped: bool,
+        events: &mut Vec<Event>,
+    ) {
+        use crate::entity::{ItemCategory, ItemKind as K};
+        let kind = self.item(item).kind;
+        let sound = if dropped {
+            matches!(kind.category(), ItemCategory::Weapon | ItemCategory::Tool)
+                .then_some(Sound::MetalDrop)
+        } else {
+            match kind {
+                K::Coins
+                | K::Ring
+                | K::Necklace
+                | K::Torc
+                | K::Brooch
+                | K::ArmRing
+                | K::Plate
+                | K::Goblet
+                | K::Chalice => Some(Sound::Coins),
+                K::Gem | K::GemRing | K::GemNecklace | K::BurialMask | K::Figurine => {
+                    Some(Sound::NotableFind)
+                }
+                _ => None,
+            }
+        };
+        if let Some(sound) = sound {
+            crate::noise::cue(events, sound, self.player().pos);
+        }
+    }
+
     /// Creatures near the looter that are not yet known for what they are.
     fn hidden_near(&self, radius: u32) -> Vec<ActorId> {
         let here = self.player().pos;

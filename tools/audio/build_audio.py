@@ -1307,6 +1307,91 @@ def amb_maze(rng, v):
     return underground(rng, 3.2, 2500, (40, 200, 0.12), 14, 8, 3, 3, drone)
 
 
+# Each maze district has a bed of its own over the maze's room tone.
+def district_bed(rng, rt, damp, tone, drips, settles, rumbles, scrapes, shots, count, gain):
+    def extra(events, n):
+        events[:, 0] += sine(41.2, n) * smooth_random(n, 0.08, rng, 0.0, 1.0) * 0.02
+        events[:, 1] += sine(41.6, n) * smooth_random(n, 0.08, rng, 0.0, 1.0) * 0.02
+        scatter(events, rng, count, shots, 0.9, gain, 2, AMB_LEN - 6)
+    return underground(rng, rt, damp, tone, drips, settles, rumbles, scrapes, extra)
+
+
+@sound("amb_maze_ossuary_galleries", "ambient", "Ambience", "Ossuary galleries: dry air, bones shifting in the niches", loop=True, positional=False, volume_db=-6)
+def amb_maze_ossuary_galleries(rng, v):
+    return district_bed(rng, 2.6, 3000, (50, 220, 0.10), 4, 6, 2, 1,
+                        lambda: lowpass(bone_rattle(rng, int(rng.integers(0, 3))), 2500), 9, (0.04, 0.09))
+
+
+@sound("amb_maze_drowned_halls", "ambient", "Ambience", "Drowned halls: running water, drips everywhere, a slow slosh", loop=True, positional=False, volume_db=-6)
+def amb_maze_drowned_halls(rng, v):
+    def water(events, n):
+        stream = np.stack([bandpass(pink(n, rng), 400, 2600) * smooth_random(n, 0.4, rng, 0.5, 1.0) for _ in range(2)], 1)
+        events += stream * 0.05
+    def extra(events, n):
+        water(events, n)
+        scatter(events, rng, 8, lambda: lowpass(step_water(rng, int(rng.integers(0, 3))), 1800), 0.9, (0.03, 0.06), 2, AMB_LEN - 6)
+    return underground(rng, 3.0, 2200, (40, 200, 0.10), 40, 3, 2, 0, extra)
+
+
+@sound("amb_maze_kings_row", "ambient", "Ambience", "Kings' row: tall halls, long echoes, a far bronze note", loop=True, positional=False, volume_db=-6)
+def amb_maze_kings_row(rng, v):
+    return district_bed(rng, 4.2, 2000, (35, 160, 0.11), 8, 4, 3, 1,
+                        lambda: bell(rng, rng.uniform(98, 131), 6.0, 4.0) * 0.4, 3, (0.02, 0.05))
+
+
+@sound("amb_maze_old_diggings", "ambient", "Ambience", "Old diggings: earth trickling, props creaking, a pick far off", loop=True, positional=False, volume_db=-6)
+def amb_maze_old_diggings(rng, v):
+    def extra(events, n):
+        scatter(events, rng, 6, lambda: lowpass(pick_strike(rng, int(rng.integers(0, 3))), 1200), 0.9, (0.02, 0.05), 2, AMB_LEN - 6)
+        scatter(events, rng, 5, lambda: lowpass(rubble_fall(rng, 0), 1500) * 0.5, 0.9, (0.02, 0.05), 2, AMB_LEN - 6)
+    return underground(rng, 1.6, 2800, (60, 260, 0.11), 10, 10, 2, 1, extra)
+
+
+@sound("amb_maze_warriors_rest", "ambient", "Ambience", "Warriors' rest: iron settling on stone, a far drumbeat", loop=True, positional=False, volume_db=-6)
+def amb_maze_warriors_rest(rng, v):
+    def extra(events, n):
+        scatter(events, rng, 7, lambda: lowpass(clang(rng, rng.uniform(380, 700), 0.8, 0.5), 3000) * 0.5, 0.9, (0.02, 0.05), 2, AMB_LEN - 6)
+        t = 8.0
+        while t < AMB_LEN - 8:
+            for k in range(3):
+                place(events, pan(lowpass(frame_drum(rng, 70, 0.6, 0.2), 400) * 0.06, rng.uniform(-0.5, 0.5)), secs(t + k * 1.1))
+            t += rng.uniform(16, 24)
+    return underground(rng, 2.8, 2600, (45, 210, 0.11), 8, 6, 2, 1, extra)
+
+
+@sound("amb_maze_keepers_quarters", "ambient", "Ambience", "Keepers' quarters: draughts under doors, a latch, keys far off", loop=True, positional=False, volume_db=-6)
+def amb_maze_keepers_quarters(rng, v):
+    def extra(events, n):
+        draught = wind(rng, n, 300, 1200, 0.2, 2.0, 0.08)
+        events += draught
+        scatter(events, rng, 6, lambda: lowpass(clang(rng, rng.uniform(1800, 2600), 0.3, 0.15), 6000) * 0.3, 0.9, (0.02, 0.04), 2, AMB_LEN - 6)
+    return underground(rng, 2.0, 3200, (55, 240, 0.10), 10, 6, 1, 1, extra)
+
+
+@sound("amb_maze_kin_vaults", "ambient", "Ambience", "Kin vaults: a low hum in the stone, slow breathing of sealed air", loop=True, positional=False, volume_db=-6)
+def amb_maze_kin_vaults(rng, v):
+    def extra(events, n):
+        t = np.arange(n) / SR
+        swell = 0.5 + 0.5 * np.sin(2 * np.pi * t / 16.0)
+        hum = lowpass(brown(n, rng), 140) * swell * 0.12
+        events[:, 0] += hum + sine(55.0, n) * 0.02 * swell
+        events[:, 1] += hum + sine(55.4, n) * 0.02 * swell
+    return underground(rng, 3.6, 1900, (30, 150, 0.12), 6, 4, 3, 1, extra)
+
+
+@sound("amb_maze_shrine", "ambient", "Ambience", "Shrine district: a far chant on the edge of hearing, a bell once", loop=True, positional=False, volume_db=-6)
+def amb_maze_shrine(rng, v):
+    def extra(events, n):
+        for i in range(4):
+            w = whisper(rng_for(f"shrine_w{i}"), 0) * 0.08
+            place(events, pan(lowpass(w, 2500), rng.uniform(-1, 1)), secs(rng.uniform(2, AMB_LEN - 6)))
+        for c, f in enumerate([midi(45), midi(45.1)]):
+            src = saw(f * np.ones(n), harmonics=20)
+            events[:, c] += vowel_morph(src, ["o", "u", "o", "a"], q=6, block=1024) * smooth_random(n, 0.06, rng, 0.0, 1.0) * 0.015
+        place(events, pan(bell(rng, 147, 6.0, 4.0) * 0.05, 0.3), secs(rng.uniform(20, 40)))
+    return underground(rng, 3.4, 2100, (40, 180, 0.10), 6, 4, 1, 0, extra)
+
+
 @sound("amb_deep", "ambient", "Ambience", "The deep: a slow pulse, a low choir of nothing, the breath of something enormous", loop=True, positional=False, volume_db=-6)
 def amb_deep(rng, v):
     def deep(events, n):

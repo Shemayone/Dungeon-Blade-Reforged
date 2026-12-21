@@ -357,9 +357,15 @@ impl Art {
             }
             // Bare dug earth: the eighth of the special floors.
             Tile::EarthFloor => self.blit_sheet(c, "tiles/special", 6, at, false),
+            // In the barrows a pillar is one of the old builders' upright
+            // stones, nine looks picked by where it stands.
             Tile::Pillar => {
                 let done = self.blit(c, "spr_wall_tileset", 0, dest);
-                if done && !self.blit_sheet(c, "structures/pillar", 0, at, false) {
+                let look = Self::look_at(at, 9);
+                if done
+                    && !self.chamber_cell(c, "upright_stones", look as i32 % 3, look as i32 / 3, at)
+                    && !self.blit_sheet(c, "structures/pillar", 0, at, false)
+                {
                     crate::paint::pillar(c, at);
                 }
                 done
@@ -373,6 +379,42 @@ impl Art {
             ),
             other => self.blit(c, "spr_wall_tileset", other.legacy_id() - 10, dest),
         }
+    }
+
+    /// One of `looks` looks for the cell drawn at `at`, the same each time
+    /// it is drawn and scattered so that neighbours seldom match.
+    fn look_at(at: Vector2, looks: u32) -> u32 {
+        let (x, y) = ((at.x / TILE) as i64, (at.y / TILE) as i64);
+        let h = (x * 73_856_093) ^ (y * 19_349_663);
+        (h.rem_euclid(looks as i64)) as u32
+    }
+
+    /// The old builders' dry-stone pieces laid over a wall of the barrows
+    /// (never the maze districts, which have their own sets): the end of
+    /// a wall that pokes out into the open is capped with one of the wall
+    /// ends, and a straight wall with open ground below it shows its run
+    /// of facing stones. `open` says which neighbours are open ground,
+    /// north, east, south, west; `wall` which are walls.
+    pub fn dress_wall(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        open: [bool; 4],
+        wall: [bool; 4],
+        at: Vector2,
+    ) -> bool {
+        let [n, e, s, w] = open;
+        let [wn, we, ws, ww] = wall;
+        // A wall end: open both sides, wall on one end only.
+        if e && w && (wn != ws) && (n || s) {
+            let look = Self::look_at(at, 12) as i32;
+            return self.chamber_cell(c, "wall_ends", look, 0, at);
+        }
+        // Facing stones: a straight run with the open ground below.
+        if s && !n && we && ww {
+            let half = ((at.x / TILE) as i32).rem_euclid(2);
+            return self.chamber_cell(c, "facing_stones", half, 0, at);
+        }
+        false
     }
 
     /// One frame of a sheet whose frames come in pairs, plain and then
@@ -515,10 +557,17 @@ impl Art {
                     }
                     StructureKind::Throne => staged("structures/throne", 0),
                     StructureKind::Flagstone => staged("structures/flagstone", opened as u32),
-                    // Drawn by hand: a post under a cracked lintel.
-                    StructureKind::CeilingProp
-                    | StructureKind::Slab
-                    | StructureKind::Phylactery => return false,
+                    // A post under a cracked lintel, leaning once worked at.
+                    StructureKind::CeilingProp => staged("structures/ceiling_prop", begun as u32),
+                    // Dropped in the doorway, or drawn up into the lintel.
+                    StructureKind::Slab => staged("structures/slab", opened as u32),
+                    // Whole in its hollow, or broken.
+                    StructureKind::Phylactery => staged("structures/phylactery", opened as u32),
+                    // Outside a puzzle (a tomb's verse, say) a carving is
+                    // words cut in stone; a turning statue faces down.
+                    StructureKind::Carving => staged("structures/inscription", 0),
+                    StructureKind::PivotStatue => staged("structures/statue_turned", 0),
+                    StructureKind::Mosaic => staged("structures/mosaic", 0),
                     StructureKind::BronzeEar => staged("structures/bronze_ear", 0),
                     StructureKind::Reliquary => staged("structures/reliquary", opened as u32),
                     // Open once the hall is answered: every beam level.
@@ -526,7 +575,18 @@ impl Art {
                     StructureKind::Shaft => staged("obstacles/shaft", st.rope.is_some() as u32),
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.
-                    _ => return true,
+                    StructureKind::ShaftFoot => return true,
+                    // The camp's own, drawn by `camp_thing` and
+                    // `old_hand`, and the four drawn above.
+                    StructureKind::CampFolk(_)
+                    | StructureKind::OldHand(_)
+                    | StructureKind::Building(_)
+                    | StructureKind::BuildingPart
+                    | StructureKind::Prop(_)
+                    | StructureKind::Signpost
+                    | StructureKind::Chest
+                    | StructureKind::Sarcophagus
+                    | StructureKind::Door => return true,
                 };
                 return self.blit_sheet(c, &path, state * 2 + highlight as u32, at, false);
             }
@@ -834,5 +894,143 @@ impl Art {
 
     pub fn grid_cell(&self, c: &mut Gd<CanvasItem>, look: CellLook, dest: Rect2) -> bool {
         self.blit(c, "UI_cont_slots", look as u32, dest)
+    }
+}
+
+/// Every kind of thing in the game is drawn from a picture in
+/// `godot/art`, not by the shapes of `paint.rs`: part 14h of the handout.
+#[cfg(test)]
+mod every_kind_has_a_picture {
+    use super::slug;
+    use dungeon_core::entity::{GemKind, ItemKind};
+    use dungeon_core::ActorKind;
+    use std::path::{Path, PathBuf};
+
+    fn art() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/art")
+    }
+
+    fn has(path: &str) -> bool {
+        art().join(format!("{path}.png")).exists()
+    }
+
+    /// Every whole sheet path written in the drawing code, such as
+    /// `"structures/urn"`: those built with `format!` are left to the
+    /// kind lists below.
+    fn named_sheets(source: &str) -> Vec<String> {
+        const FOLDERS: [&str; 9] = [
+            "structures/",
+            "obstacles/",
+            "creatures/",
+            "surface/",
+            "camp/",
+            "tiles/",
+            "items/",
+            "endings/",
+            "chambers/",
+        ];
+        let mut out = Vec::new();
+        for (i, _) in source.match_indices('"') {
+            let rest = &source[i + 1..];
+            if !FOLDERS.iter().any(|f| rest.starts_with(f)) {
+                continue;
+            }
+            let end = rest.find('"').unwrap_or(0);
+            let path = &rest[..end];
+            if path.contains('{') || path.ends_with('/') {
+                continue;
+            }
+            out.push(path.to_string());
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    #[test]
+    fn every_sheet_the_drawing_code_names_is_there() {
+        let mut missing = Vec::new();
+        let mut named = 0;
+        for source in [
+            include_str!("art.rs"),
+            include_str!("game.rs"),
+            include_str!("../../dungeon_core/src/puzzle.rs"),
+        ] {
+            for path in named_sheets(source) {
+                named += 1;
+                if !has(&path) {
+                    missing.push(path);
+                }
+            }
+        }
+        for &(name, _) in super::SPRITES {
+            if !has(name) {
+                missing.push(name.to_string());
+            }
+        }
+        assert!(named > 40, "only {named} sheets found: the scan is broken");
+        assert!(missing.is_empty(), "no picture for {missing:?}");
+    }
+
+    #[test]
+    fn every_item_and_gem_has_a_picture() {
+        // The four of the old set have pictures of their own names.
+        let old = [
+            ItemKind::Sword,
+            ItemKind::Torch,
+            ItemKind::ChainmailCoat,
+            ItemKind::Bag,
+        ];
+        let mut missing: Vec<String> = ItemKind::ALL
+            .iter()
+            .filter(|k| !old.contains(k))
+            .map(|k| format!("items/{}", slug(k.name())))
+            .filter(|p| !has(p))
+            .collect();
+        missing.extend(
+            GemKind::ALL
+                .iter()
+                .map(|g| format!("items/{}", slug(g.name())))
+                .filter(|p| !has(p)),
+        );
+        assert!(missing.is_empty(), "no picture for {missing:?}");
+    }
+
+    #[test]
+    fn every_creature_and_person_has_a_picture() {
+        let data = dungeon_core::data::GameData::embedded().expect("the data");
+        // Looters are drawn from the player's sheets, by background.
+        let mut kinds: Vec<ActorKind> = data
+            .creatures
+            .iter()
+            .map(|c| c.id)
+            .filter(|k| !matches!(k, ActorKind::Looter | ActorKind::RisenLooter))
+            .collect();
+        kinds.extend([
+            ActorKind::Torchbearer,
+            ActorKind::Porter,
+            ActorKind::Digger,
+            ActorKind::LoreReader,
+            ActorKind::ManAtArms,
+            ActorKind::Princess,
+            ActorKind::BloodSorceress,
+            ActorKind::Sealkeeper,
+        ]);
+        let missing: Vec<String> = kinds
+            .iter()
+            .map(|k| format!("creatures/{}", slug(k.name())))
+            .filter(|p| !has(p))
+            .collect();
+        assert!(missing.is_empty(), "no picture for {missing:?}");
+        let looks = dungeon_core::Background::ALL
+            .iter()
+            .map(|b| super::background_slug(*b))
+            .chain(["wanderer".to_string()]);
+        for look in looks {
+            for end in ["a", "d", "act", "portrait"] {
+                let sheet = format!("player/{look}_{end}");
+                assert!(has(&sheet), "no picture for {sheet}");
+            }
+        }
     }
 }

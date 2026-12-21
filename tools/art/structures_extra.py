@@ -30,6 +30,13 @@ structures/rite_anchor.png (plain, highlighted) pairs: an iron spike in the floo
 structures/diggers_tip.png (plain, highlighted): a stake driven into the turf with
                            a weathered board nailed across it, chalked over in
                            white scrawl, a chalk arrow under the words
+structures/ceiling_prop.png (plain, highlighted) pairs: a black timber post wedged
+                           under a cracked lintel; the same post leaning, its
+                           wedges knocked half out
+structures/slab.png        (plain, highlighted) pairs: a dressed slab dropped into a
+                           doorway; the slab hauled up into its slot in the lintel
+structures/phylactery.png  (plain, highlighted) pairs: a black jar sealed with lead in
+                           a hollow under a lifted flag; the jar broken to shards
 """
 
 from __future__ import annotations
@@ -619,6 +626,110 @@ def _diggers_tip() -> str:
     return _text(_outline(g))
 
 
+def _ceiling_prop(leaning: bool) -> str:
+    """A post wedged under a cracked lintel; leaning once worked at."""
+    g = _grid()
+    # The lintel across the top, and the crack through it.
+    _box(g, 1, 1, 30, 5, "7")
+    for x in range(2, 30):
+        g[2][x] = "8"
+        g[4][x] = "6"
+    for y, x in ((1, 15), (2, 15), (2, 16), (3, 16), (4, 15), (5, 15)):
+        g[y][x] = "k"
+    # The post, three lengths that shift right as it leans.
+    for n, y0 in enumerate((6, 13, 20)):
+        dx = n * 2 if leaning else 0
+        for y in range(y0, y0 + 7):
+            for x in range(13 + dx, 19 + dx):
+                g[y][x] = "W"
+            g[y][13 + dx] = "L"
+            g[y][18 + dx] = "w"
+        g[y0][13 + dx] = g[y0][18 + dx] = "k"
+    # Wedges at the foot, and the floor it stands on.
+    foot = 4 if leaning else 0
+    for x in range(10 + foot, 22 + foot):
+        g[27][x] = "w"
+    g[26][10 + foot] = g[26][21 + foot] = "w"
+    for x in range(8, 25):
+        g[28][x] = "6"
+    if leaning:
+        # Grit coming down from the crack.
+        for x, y in ((14, 8), (16, 11), (15, 15), (17, 19), (14, 23)):
+            g[y][x] = "8"
+    return _text(_outline(g))
+
+
+def _slab(up: bool) -> str:
+    """A dressed slab dropped into a doorway; or drawn up into the lintel."""
+    g = _grid()
+    if up:
+        _box(g, 1, 0, 30, 5, "7")
+        for x in range(2, 30):
+            g[1][x] = "8"
+            g[4][x] = "6"
+        for x in range(1, 31):
+            g[6][x] = "5"
+        return _text(g)
+    _box(g, 1, 0, 30, 31, "7")
+    for x in range(2, 30):
+        g[1][x] = "8"
+        g[2][x] = "8"
+        g[28][x] = "6"
+        g[29][x] = "6"
+        g[30][x] = "5"
+    for y in range(1, 31):
+        g[y][2] = "8"
+        g[y][29] = "6"
+    # Tool marks across its face.
+    for x0, y, w in ((5, 9, 10), (15, 14, 11), (7, 20, 9), (17, 24, 8)):
+        for x in range(x0, x0 + w):
+            g[y][x] = "6"
+    # The iron ring it was lowered by.
+    _box(g, 13, 3, 18, 7, "1", "1")
+    g[5][15] = g[5][16] = "7"
+    g[4][15] = g[4][16] = "2"
+    return _text(g)
+
+
+def _phylactery(broken: bool) -> str:
+    """A black jar in a hollow under a lifted flag; or its shards."""
+    g = _grid()
+    # The flag that lay over the hollow, leaning at its top edge.
+    _box(g, 2, 2, 29, 6, "7")
+    for x in range(3, 29):
+        g[3][x] = "8"
+    # The hollow.
+    _box(g, 4, 7, 27, 28, "5", "k")
+    for x in range(5, 27):
+        g[8][x] = "N"
+    if broken:
+        for x0, y0, w, h in ((8, 16, 5, 3), (15, 14, 4, 5), (20, 18, 5, 3), (12, 22, 6, 2)):
+            for y in range(y0, y0 + h):
+                for x in range(x0, x0 + w):
+                    g[y][x] = "u"
+            for x in range(x0, x0 + w):
+                g[y0][x] = "U"
+        # The stain where what was in it ran out.
+        for x in range(9, 23):
+            g[25][x] = "Y"
+        return _text(g)
+    # Belly, shoulder, neck and the lead seal.
+    _ellipse(g, 15.5, 20.0, 6.5, 6.5, "N")
+    _ellipse(g, 13.5, 18.0, 1.6, 3.2, "1")
+    for y in range(11, 15):
+        for x in range(13, 19):
+            g[y][x] = "N"
+    for x in range(12, 20):
+        g[10][x] = "3"
+        g[11][x] = "2"
+    # A gleam down its side, and the cold off it.
+    for y in range(16, 23):
+        g[y][21] = "u"
+    for x, y in ((22, 11), (23, 9), (9, 12), (8, 10)):
+        g[y][x] = "z"
+    return _text(_outline(g))
+
+
 def _outline_rows(text: str) -> list[list[str]]:
     rows = [list(r) for r in text.strip("\n").split("\n")]
     return _outline(rows)
@@ -672,4 +783,11 @@ def build() -> dict[str, Image.Image]:
             states([_tile(_rite_anchor(False)), _tile(_rite_anchor(True))])
         ),
         "structures/diggers_tip.png": strip(states([_tile(_diggers_tip()).with_shadow(2, 1)])),
+        "structures/ceiling_prop.png": strip(
+            states([_tile(_ceiling_prop(False)), _tile(_ceiling_prop(True))])
+        ),
+        "structures/slab.png": strip(states([_tile(_slab(False)), _tile(_slab(True))])),
+        "structures/phylactery.png": strip(
+            states([_tile(_phylactery(False)), _tile(_phylactery(True))])
+        ),
     }

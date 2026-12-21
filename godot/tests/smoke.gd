@@ -3262,13 +3262,14 @@ func _run_unique_deep() -> void:
 	await _shot("368_the_tithe_paid")
 	get_tree().quit(0)
 
-# The chambers drawn whole from Petr's own pictures.
+# The chambers drawn whole from Petr's own pictures, the floorless ones
+# laid over the ground of the field and of the maze district.
 func _run_chambers() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)
 	await _key(KEY_ENTER)
 	var n := 0
-	for picture in ["octagon", "octagon_passage", "hall"]:
+	for picture in ["octagon", "octagon_passage", "hall", "octagon_open", "hall_open"]:
 		if not game.stand_in_chamber(picture):
 			return _fail("the field has a chamber drawn from " + picture)
 		game.dread_line(0)

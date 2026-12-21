@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 
+use dungeon_core::dread::Fear;
 use dungeon_core::{Distance, Heard, Sound};
 use godot::classes::{AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, Json, Node};
 use godot::prelude::*;
@@ -71,7 +72,7 @@ struct Ambience {
     levels: [f32; 2],
     volumes: [f32; 2],
     now: usize,
-    id: Option<&'static str>,
+    id: Option<String>,
 }
 
 impl Ambience {
@@ -82,10 +83,10 @@ impl Ambience {
         }
     }
 
-    fn start(&mut self, id: &'static str, stream: Gd<AudioStream>, bus: &str, volume: f32) {
+    fn start(&mut self, id: &str, stream: Gd<AudioStream>, bus: &str, volume: f32) {
         let first = self.id.is_none() && self.levels == [0.0; 2];
         self.now = 1 - self.now;
-        self.id = Some(id);
+        self.id = Some(id.to_string());
         self.volumes[self.now] = volume;
         // A fast second transition can reuse a player that is still fading out.
         self.levels[self.now] = if first { 1.0 } else { 0.0 };
@@ -133,6 +134,15 @@ pub struct Audio {
     music: Option<Music>,
     score: Score,
     torch: Option<Gd<AudioStreamPlayer2D>>,
+    /// The heart heard under great dread.
+    pulse: Option<Gd<AudioStreamPlayer>>,
+    /// Cultists at their rite, chanting where they stand.
+    chant: Option<Gd<AudioStreamPlayer2D>>,
+    fear: Fear,
+    place: Option<Place>,
+    /// The theme of the maze district underfoot, for its bed.
+    district: Option<String>,
+    night: bool,
     next_spot: usize,
     next_flat: usize,
     dice: u32,
@@ -203,6 +213,8 @@ impl Audio {
             ambience: Ambience::new(),
             music: Some(Music::new()),
             torch: Some(spot()),
+            pulse: Some(AudioStreamPlayer::new_alloc()),
+            chant: Some(spot()),
             dice: 0x9e37_79b9,
             ..Default::default()
         }
@@ -217,6 +229,8 @@ impl Audio {
             out.push(music.player.clone().upcast());
         }
         out.extend(self.torch.iter().map(|p| p.clone().upcast()));
+        out.extend(self.pulse.iter().map(|p| p.clone().upcast()));
+        out.extend(self.chant.iter().map(|p| p.clone().upcast()));
         out
     }
 
@@ -312,19 +326,31 @@ impl Audio {
     }
 
     pub fn set_place(&mut self, place: Place, night: bool) {
-        let bed = match place {
+        self.place = Some(place);
+        self.night = night;
+        let below = matches!(place, Place::Crypt | Place::Maze | Place::Deep);
+        // Each maze district has its own bed; the maze's own is for
+        // the stretches between them.
+        let district = self
+            .district
+            .as_ref()
+            .map(|theme| format!("amb_maze_{theme}"))
+            .filter(|id| self.entries.contains_key(id));
+        let bed: Option<String> = match place {
+            // Under the earth, dread drowns out the place's own sounds.
+            _ if below && self.fear > Fear::Steady => Some("amb_dread".into()),
             Place::Menu | Place::Dead => None,
-            Place::Camp => Some("amb_camp"),
-            Place::Field if night => Some("amb_surface_night"),
-            Place::Field => Some("amb_surface_day"),
-            Place::Crypt => Some("amb_crypt"),
-            Place::Maze => Some("amb_maze"),
-            Place::Deep => Some("amb_deep"),
+            Place::Camp => Some("amb_camp".into()),
+            Place::Field if night => Some("amb_surface_night".into()),
+            Place::Field => Some("amb_surface_day".into()),
+            Place::Crypt => Some("amb_crypt".into()),
+            Place::Maze => Some(district.unwrap_or_else(|| "amb_maze".into())),
+            Place::Deep => Some("amb_deep".into()),
         };
         if self.ambience.id != bed {
             if let Some(id) = bed {
-                if let Some((stream, bus, volume, _)) = self.take(id) {
-                    self.ambience.start(id, stream, &bus, volume);
+                if let Some((stream, bus, volume, _)) = self.take(&id) {
+                    self.ambience.start(&id, stream, &bus, volume);
                 }
             } else {
                 self.ambience.id = None;
@@ -333,6 +359,72 @@ impl Audio {
         if self.score.enter(place) {
             if let Some(music) = &mut self.music {
                 music.select(self.score.theme());
+            }
+        }
+    }
+
+    /// The theme of the maze district the looter stands in, if any.
+    /// Called before `set_place`.
+    pub fn set_district(&mut self, theme: Option<&str>) {
+        self.district = theme.map(str::to_string);
+    }
+
+    /// How afraid the looter is: a sting as dread climbs past a mark,
+    /// the dread bed under the earth from half of Nerve, and the heart
+    /// from three quarters. Called before `set_place`.
+    pub fn set_fear(&mut self, fear: Fear) {
+        if fear > self.fear {
+            self.play("dread_sting");
+        }
+        let changed = fear != self.fear;
+        self.fear = fear;
+        let beating = fear == Fear::Haunted;
+        let stream = if beating && self.pulse.as_ref().is_some_and(|p| !p.is_playing()) {
+            self.take("loop_heartbeat")
+        } else {
+            None
+        };
+        if let Some(pulse) = &mut self.pulse {
+            if !beating && pulse.is_playing() {
+                pulse.stop();
+            } else if let Some((stream, bus, volume, _)) = stream {
+                pulse.set_stream(&stream);
+                pulse.set_bus(&StringName::from(bus.as_str()));
+                pulse.set_volume_db(volume);
+                pulse.play();
+            }
+        }
+        if changed {
+            if let Some(place) = self.place {
+                self.set_place(place, self.night);
+            }
+        }
+    }
+
+    /// Chanting from where cultists stand at their rite, or silence.
+    pub fn set_chant(&mut self, at: Option<Vector2>) {
+        let stream = if at.is_some() && self.chant.as_ref().is_some_and(|c| !c.is_playing()) {
+            self.take("cultist_chant")
+        } else {
+            None
+        };
+        let Some(chant) = &mut self.chant else {
+            return;
+        };
+        match at {
+            None => {
+                if chant.is_playing() {
+                    chant.stop();
+                }
+            }
+            Some(at) => {
+                chant.set_position(at);
+                if let Some((stream, bus, volume, _)) = stream {
+                    chant.set_stream(&stream);
+                    chant.set_bus(&StringName::from(bus.as_str()));
+                    chant.set_volume_db(volume);
+                    chant.play();
+                }
             }
         }
     }
@@ -441,12 +533,97 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::GasHiss => "gas_hiss",
         Sound::CurseToll => "curse_toll",
         Sound::SpikeDriven => "pick_strike",
+        Sound::SpiderSkitter => "spider_skitter",
+        Sound::BeetleClick => "beetle_click",
+        Sound::GhoulSnarl => "ghoul_attack",
+        Sound::ShadeMoan => "shade_moan",
+        Sound::WraithShriek => "wraith_shriek",
+        Sound::WardenStep => "warden_step",
+        Sound::WardenWake => "warden_wake",
+        Sound::MoldPuff => "mold_puff",
+        Sound::RiteCast => "rite_cast",
+        Sound::RiteFail => "rite_fail",
+        Sound::BloodPrice => "blood_price",
+        Sound::BlackFire => "black_fire",
+        Sound::Ward => "ward",
+        Sound::Unseal => "unseal",
+        Sound::Coins => "coins",
+        Sound::MetalDrop => "item_drop_metal",
+        Sound::NotableFind => "notable_find",
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Cue, Place, Score};
+
+    /// Every sound recorded for the game is played somewhere, and every
+    /// sound the game asks for was recorded.
+    #[test]
+    fn every_sound_is_heard() {
+        // Each entry names its id, then its bus.
+        let ids: Vec<String> = super::MANIFEST
+            .split("\"id\": \"")
+            .skip(1)
+            .filter_map(|rest| {
+                let id = rest.split('"').next()?;
+                let bus = rest.split("\"bus\": \"").nth(1)?.split('"').next()?;
+                (bus != "Music").then(|| id.to_string())
+            })
+            .collect();
+        assert!(ids.len() > 80, "only {} sounds", ids.len());
+        let code = [
+            include_str!("audio.rs"),
+            include_str!("game.rs"),
+            include_str!("camp_ui.rs"),
+            include_str!("trade_ui.rs"),
+        ]
+        .concat();
+        for id in &ids {
+            // A district's bed is played by the district's theme.
+            if let Some(theme) = id.strip_prefix("amb_maze_") {
+                let file = format!(
+                    "{}/../../data/districts/{theme}.ron",
+                    env!("CARGO_MANIFEST_DIR")
+                );
+                assert!(std::path::Path::new(&file).exists(), "{id} has no district");
+                continue;
+            }
+            assert!(code.contains(&format!("\"{id}\"")), "{id} is never played");
+        }
+        // And every district theme has a bed.
+        let dir = format!("{}/../../data/districts", env!("CARGO_MANIFEST_DIR"));
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().to_string();
+            if let Some(theme) = name.strip_suffix(".ron") {
+                let bed = format!("amb_maze_{theme}");
+                assert!(ids.contains(&bed), "the {theme} district has no bed");
+            }
+        }
+        let asked = code
+            .split("play(\"")
+            .chain(code.split("play_at(\""))
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .chain({
+                let audio = include_str!("audio.rs");
+                let mapping = &audio[audio.find("pub fn sound_id").unwrap()..];
+                let mapping = &mapping[..mapping.find("#[cfg(test)]").unwrap()];
+                mapping
+                    .split("=> \"")
+                    .skip(1)
+                    .filter_map(|r| r.split('"').next())
+                    .collect::<Vec<_>>()
+            });
+        for id in asked {
+            if id.chars().all(|c| c.is_ascii_lowercase() || c == '_') && !id.is_empty() {
+                assert!(
+                    ids.iter().any(|known| known == id),
+                    "{id} is played and was never recorded"
+                );
+            }
+        }
+    }
 
     #[test]
     fn music_follows_the_looter() {
