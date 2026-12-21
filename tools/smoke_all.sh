@@ -74,6 +74,7 @@ SECOND=(
   "provisions provisions provisions 7"
   "road road road 7"
   "dead dead dead 7"
+  "gear gear gear 7"
   "story story story 7"
   "depths depths depths 7"
   "ways ways ways 7"

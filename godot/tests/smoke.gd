@@ -209,6 +209,8 @@ func _ready() -> void:
 		await _run_road()
 	elif scenario == "dead":
 		await _run_dead()
+	elif scenario == "gear":
+		await _run_gear()
 	elif scenario == "story":
 		await _run_story()
 	elif scenario == "threads":
@@ -3311,6 +3313,34 @@ func _run_dead() -> void:
 	if line.contains("Hunting"):
 		return _fail("paid back, it leaves the looter be: " + line)
 	await _shot("466_the_wight_goes_home")
+
+# Tools (14b): the climbing and looking gear in the pack; the finch
+# falls quiet two tiles short of a gas trap; a parted rope is spliced.
+func _run_gear() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	var line: String = game.gear_line("kit")
+	print("the gear: ", line)
+	if not line.contains("grapnel true tackle true mirror true finch true") or not line.contains("parted 1"):
+		return _fail("the kit is in the pack: " + line)
+	await _key(KEY_I)
+	if game.screen_line() != "pack":
+		return _fail("I opens the pack")
+	await _shot("467_climbing_and_looking_gear")
+	await _key(KEY_I)
+	game.gear_line("gas")
+	await _key(KEY_KP_5)
+	line = game.gear_line("")
+	print("gas in the floor: ", line)
+	if not line.contains("hushed 1"):
+		return _fail("the finch falls quiet by hidden gas: " + line)
+	await _shot("468_the_finch_falls_quiet")
+	var ropes := int(line.get_slice("rope ", 1))
+	line = game.gear_line("splice")
+	print("spliced: ", line)
+	if not line.contains("parted 0") or int(line.get_slice("rope ", 1)) != ropes + 1:
+		return _fail("the parted rope is spliced whole: " + line)
 
 # The road and the weather (14b): the first day is clear; fog shuts the
 # barrows in to six tiles; rain is told at dawn; footpads on the trail;

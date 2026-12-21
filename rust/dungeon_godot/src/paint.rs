@@ -641,7 +641,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 .width(thick * 1.4)
                 .done();
         }
-        K::Rope => {
+        K::Rope | K::PartedRope => {
             // A coil: rings of hemp with a loose end.
             let hemp = rgb(196, 170, 112);
             for (r, w) in [(0.34, 1.0), (0.24, 1.0), (0.14, 0.8)] {
@@ -831,6 +831,10 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::StrongVenom
         | K::SleepDust
         | K::ProbingPole
+        | K::Grapnel
+        | K::BlockAndTackle
+        | K::HandMirror
+        | K::CagedFinch
         | K::FirePot => {
             c.draw_rect(boxed(0.26, 0.3, 0.48, 0.4), leather);
             c.draw_rect(boxed(0.26, 0.46, 0.48, 0.06), linen);

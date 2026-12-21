@@ -253,6 +253,7 @@ impl World {
         self.perks_home();
         self.refresh_sight();
         self.hire_settle(&mut events);
+        self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
         self.hand_settle(&mut events);
@@ -777,6 +778,10 @@ impl World {
                 self.start_task(s, job, events)
             }
             (InteractionTarget::Structure(s), Interaction::TieRope) => self.tie_rope(s, events),
+            (InteractionTarget::Structure(s), Interaction::ThrowGrapnel) => {
+                self.throw_grapnel(s, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::FreeClimb) => self.free_climb(s, events),
             (InteractionTarget::Structure(s), Interaction::Untie) => self.untie_rope(s, events),
             (InteractionTarget::Structure(s), Interaction::Climb) => self.climb(s, events),
             (InteractionTarget::Structure(s), Interaction::Open | Interaction::Close) => {

@@ -337,6 +337,11 @@
         (trader: Witch, item: Antidote, stage: Camp),
         (trader: Witch, item: GhostSalt, stage: Camp),
         (trader: Witch, item: Scroll, stage: Palisade),
+        // Climbing and looking gear, last so older rows keep their places.
+        (trader: Outfitter, item: Grapnel, stage: Camp),
+        (trader: Outfitter, item: HandMirror, stage: Camp),
+        (trader: Outfitter, item: CagedFinch, stage: Camp),
+        (trader: Outfitter, item: BlockAndTackle, stage: Palisade),
     ],
 
     // The bonesetter. nights is how long the looter lies up. Each rating

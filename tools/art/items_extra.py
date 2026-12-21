@@ -891,6 +891,33 @@ FOLDED_LETTER = """
 ..kkkkkkkkkkkk
 """
 
+PARTED_ROPE = """
+................
+................
+................
+....mmmmm
+..mmnnnnnmm
+.mnlmmmmmlnm
+mnlmn...nmlnm
+mnmn.....nmnm
+mnmn.....nmnm
+mnlmn...nmlnm
+.mnlmmmmmlnm
+..mmnnnnnmm.l
+....mmmmmnmn.l
+.........mnm
+..........m.l
+...........l.
+.......mmmm
+.....mmnnnnm
+....mnlmmmlnm
+...mnmn...nmnm
+...mnmn...nmnm
+....mnlmmmlnm
+.....mmnnnnm.l
+.......mmmmnm.l
+"""
+
 EXTRA = {
     "long_spear": (LONG_SPEAR, ("diag", 7, 28), (1, 5)),
     "great_sword": (GREAT_SWORD, ("diag", 15, 27), (2, 4)),
@@ -934,4 +961,5 @@ EXTRA = {
     "black_jar": (BLACK_JAR, ("same",), (1, 2)),
     "seal_stone": (SEAL_STONE, ("same",), (1, 1)),
     "folded_letter": (FOLDED_LETTER, ("same",), (1, 1)),
+    "parted_rope": (PARTED_ROPE, ("same",), (1, 2)),
 }
