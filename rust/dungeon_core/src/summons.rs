@@ -234,9 +234,10 @@ mod tests {
     use crate::dialogue::Next;
     use crate::{Background, Event, Interaction, InteractionTarget, ItemKind, ItemLocation};
 
-    fn camp() -> (World, GridPos) {
+    fn camp() -> (World, GridPos, GridPos) {
         let b = Background::Thief;
         let mut w = World::new_practice(7, "Ansa", b.character(), Some(b));
+        let field = w.player().pos;
         w.region = Some(crate::region::Region::new(7));
         w.start_at_camp(30);
         let tent = crate::data::data()
@@ -248,7 +249,7 @@ mod tests {
         let (x, y) = tent.outside();
         let door = GridPos::new(w.player().pos.level, x, y);
         stand(&mut w, door);
-        (w, door)
+        (w, door, field)
     }
 
     fn stand(w: &mut World, at: GridPos) {
@@ -259,7 +260,7 @@ mod tests {
 
     #[test]
     fn both_posts_avoid_the_door_and_yield_to_people_goods_and_the_two_approaches() {
-        let (mut w, door) = camp();
+        let (mut w, door, field) = camp();
         w.story.open = Some(1);
         let posts = w.pavilion_guards();
         assert_eq!(posts.len(), 2);
@@ -286,13 +287,13 @@ mod tests {
         assert!(shifted
             .iter()
             .all(|&(at, _)| at != outer && at != inner && at.x != door.x));
-        stand(&mut w, GridPos::new(0, 3, 4));
+        stand(&mut w, field);
         assert!(w.pavilion_guards().is_empty());
     }
 
     #[test]
     fn a_closed_roof_hides_the_bodyguard_and_the_two_introductions_survive_reload() {
-        let (mut w, door) = camp();
+        let (mut w, door, _) = camp();
         let posts = w.pavilion_guards();
         let bodyguard = posts[1].0;
         assert!(w.covered(bodyguard) && w.default_interaction(bodyguard).is_none());
