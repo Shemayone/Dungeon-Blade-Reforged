@@ -531,6 +531,12 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Dividing the silver, 21 December 2026 (save version 55)
+
+Each burglar on shares keeps a separate count of the coin the party picked up while that burglar was out. All denominations count at their silver value. Moving a stack between bags, dropping it or splitting it cannot earn a second share. Spending it cannot cancel an existing claim. A tally follows a partner between fields while the marks on individual stacks stay with the field. The percentage rounds down once on the partner's total, so small handfuls still add up. Sale percentages are unchanged.
+
+Returning partners speak in hiring order. Pay the promised amount from the purse and bank, or put it on the hiring post's books if short. A false count offers half rounded up, with one Hard Bargain roll. A caught lie costs one point of reputation with looters and leaves the full amount due. Refusal costs the same reputation once per dispute, records the debt and applies the post's existing three-expedition hiring ban. The post takes payment as usual. Saving after the reply preserves the outcome. Old worlds and replays start with an empty ledger because earlier pickups cannot be reconstructed. Playtesting is still needed on the cost of a failed bluff.
+
 ### A share of the loot, 21 December 2026 (save version 54)
 
 Passing burglars and peaceful crews accept either a wage or a share for one expedition. Neutral burglars ask for 20%, friends for 15%. One Bargain roll covers both quotes so changing payment methods cannot buy a reroll. Winning reduces the percentage by five points or the wage by a quarter. A failed roll leaves both original offers open. A share requires no money and incurs no overnight charge.

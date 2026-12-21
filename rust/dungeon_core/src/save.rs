@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 54;
+pub const VERSION: u32 = 55;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -93,6 +93,7 @@ const MIGRATIONS: &[Migration] = &[
     before_dealings,
     before_voices,
     before_shares,
+    before_coin_tallies,
 ];
 
 // Only worlds gain a tail. Replays embed the world before the action list.
@@ -699,6 +700,9 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
     if header.version < 54 {
         raw.extend(empty_shares()?);
     }
+    if header.version < 55 {
+        raw.extend(empty_silver()?);
+    }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
@@ -870,6 +874,13 @@ pub fn save_replay(dir: &Path, replay: &Replay) -> Result<(), SaveError> {
     write_atomic(&dir.join(REPLAY_FILE), &bytes)
 }
 
+fn before_coin_tallies(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+fn empty_silver() -> Result<Vec<u8>, SaveError> {
+    postcard::to_allocvec(&crate::silver::Ledger::default())
+        .map_err(|e| SaveError::Corrupt(e.to_string()))
+}
 fn before_shares(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
@@ -920,7 +931,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
                 "this replay was made before the first expedition's hints".into(),
             ))
         }
-        version @ 48..=53 => {
+        version @ 48..=54 => {
             // Locate the end of the old world without interpreting the first
             // action count as a list of deals. Field files use decode_world.
             let (_, mut raw) = unpack(bytes)?;
@@ -928,16 +939,27 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
             let mut tail = vec![];
             let actions = if version < 52 {
                 tail.extend(empty_dealings()?);
-                postcard::take_from_bytes::<World<(), (), ()>>(&raw)
+                postcard::take_from_bytes::<World<(), (), (), ()>>(&raw)
                     .map_err(corrupt)?
                     .1
             } else if version == 52 {
-                postcard::take_from_bytes::<World<crate::burglars::Dealings, (), ()>>(&raw)
+                postcard::take_from_bytes::<World<crate::burglars::Dealings, (), (), ()>>(&raw)
                     .map_err(corrupt)?
                     .1
+            } else if version == 53 {
+                postcard::take_from_bytes::<
+                    World<crate::burglars::Dealings, crate::voices::Voices, (), ()>,
+                >(&raw)
+                .map_err(corrupt)?
+                .1
             } else {
                 postcard::take_from_bytes::<
-                    World<crate::burglars::Dealings, crate::voices::Voices, ()>,
+                    World<
+                        crate::burglars::Dealings,
+                        crate::voices::Voices,
+                        std::collections::BTreeMap<usize, u32>,
+                        (),
+                    >,
                 >(&raw)
                 .map_err(corrupt)?
                 .1
@@ -946,7 +968,10 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
             if version < 53 {
                 tail.extend(empty_voices()?);
             }
-            tail.extend(empty_shares()?);
+            if version < 54 {
+                tail.extend(empty_shares()?);
+            }
+            tail.extend(empty_silver()?);
             raw.splice(end..end, tail);
             let mut replay: Replay = postcard::from_bytes(&raw).map_err(corrupt)?;
             if version < 53 {
@@ -1012,6 +1037,27 @@ mod tests {
     }
 
     #[test]
+    fn version_54_preserves_share_contracts_and_replay_actions() {
+        let (mut old, actions) = played(7, 3);
+        old.loot_shares.insert(1, 15);
+        let mut header = Header::of(&old);
+        header.version = 54;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let mut old_bytes = raw
+            .strip_suffix(empty_silver().unwrap().as_slice())
+            .unwrap()
+            .to_vec();
+        assert_eq!(
+            decode_world(&pack(&header, &old_bytes).unwrap()).unwrap(),
+            old
+        );
+        old_bytes.extend(postcard::to_allocvec(&actions).unwrap());
+        let replay = decode_replay(&pack(&header, &old_bytes).unwrap()).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
+    }
+
+    #[test]
     fn before_shares_worlds_and_replays_keep_accounts_voices_and_actions() {
         let (mut old, _) = played(7, 0);
         old.dealings.street.insert(2, Default::default());
@@ -1020,6 +1066,8 @@ mod tests {
         header.version = 53;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut raw = raw
+            .strip_suffix(empty_silver().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_shares().unwrap().as_slice())
             .unwrap()
             .to_vec();
@@ -1046,6 +1094,7 @@ mod tests {
         let raw = postcard::to_allocvec(&w).unwrap();
         let mut tail = postcard::to_allocvec(&w.voices).unwrap();
         tail.extend(empty_shares().unwrap());
+        tail.extend(empty_silver().unwrap());
         let mut old = raw.strip_suffix(&tail[..]).unwrap().to_vec();
         let loaded = decode_world(&pack(&header, &old).unwrap()).unwrap();
         assert_eq!(loaded.whisperer(), w.whisperer());
@@ -1064,6 +1113,8 @@ mod tests {
         header.version = 51;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut raw = raw
+            .strip_suffix(empty_silver().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_shares().unwrap().as_slice())
             .unwrap()
             .strip_suffix(empty_voices().unwrap().as_slice())
@@ -1091,6 +1142,7 @@ mod tests {
         tail.extend(empty_dealings().unwrap());
         tail.extend(empty_voices().unwrap());
         tail.extend(empty_shares().unwrap());
+        tail.extend(empty_silver().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let (read, _) = split(&bytes).unwrap();
         assert_eq!((read.version, read.forgiving), (46, false));
@@ -1109,6 +1161,7 @@ mod tests {
         tail.extend(empty_dealings().unwrap());
         tail.extend(empty_voices().unwrap());
         tail.extend(empty_shares().unwrap());
+        tail.extend(empty_silver().unwrap());
         let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1139,6 +1192,7 @@ mod tests {
         tail.extend(empty_dealings().unwrap());
         tail.extend(empty_voices().unwrap());
         tail.extend(empty_shares().unwrap());
+        tail.extend(empty_silver().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1158,6 +1212,7 @@ mod tests {
         tail.extend(empty_dealings().unwrap());
         tail.extend(empty_voices().unwrap());
         tail.extend(empty_shares().unwrap());
+        tail.extend(empty_silver().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1196,6 +1251,7 @@ mod tests {
         tail.extend(empty_dealings().unwrap());
         tail.extend(empty_voices().unwrap());
         tail.extend(empty_shares().unwrap());
+        tail.extend(empty_silver().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;

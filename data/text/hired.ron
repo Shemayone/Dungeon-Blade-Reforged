@@ -102,13 +102,13 @@
         "Nobody hires on with a looter who owes the post.",
     ],
     refuse_shunned: [
-        "Nobody will hire on with you. Word has gone round about the kin you did not pay.",
+        "Nobody will hire on with you. Word has gone round about the silver you withheld.",
     ],
     refuse_stage: [
         "Men-at-arms do not come to a camp without a palisade.",
     ],
     settled: [
-        "You pay what you owe: {price} silver. The post will deal with you again.",
+        "You pay the {price} silver you owed at the hiring post.",
     ],
     unpaid: [
         "You leave with {price} silver owed at the hiring post. They will remember.",

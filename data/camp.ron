@@ -243,8 +243,10 @@
     burglars: (
         stock: (Torch, Bandage, Rations),
         buy: (120, 100), sell: (35, 50), purse: 15,
-        // Percent of sales on returning, and percentage points off on a win.
+        // Percent of found coin and return sales, and percentage points off on a win.
         share: (20, 15), share_reduction: 5,
+        // A false count offers this percent of the agreed coin share.
+        silver: (bluff: Hard, offer: 50, reputation_loss: 1),
         bargain: (Hard, Standard), discount: 25, talk_turns: 2,
     ),
     confidence: Standard,

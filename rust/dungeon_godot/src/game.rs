@@ -2102,6 +2102,29 @@ impl Game {
         (0..count).all(|_| self.world.give(kind))
     }
 
+    /// Place a field find, then take it through the ordinary pickup action.
+    #[func]
+    fn qa_take_silver(&mut self, count: u32) -> bool {
+        use dungeon_core::{Find, ItemKind, ItemLocation, Make};
+        let at = self.world.player().pos;
+        let before = self.world.purse();
+        let Some(id) = self.world.put(
+            Find {
+                count,
+                make: Some(Make::Silver),
+                ..Find::plain(ItemKind::Coins)
+            },
+            ItemLocation::Ground(at),
+        ) else {
+            return false;
+        };
+        self.act(Action::Interact(
+            InteractionTarget::Item(id),
+            Interaction::Take,
+        ));
+        self.world.purse() == before + count * 10
+    }
+
     /// Whether the looter still lives. For the test scripts.
     #[func]
     fn is_alive(&self) -> bool {
@@ -4888,6 +4911,9 @@ impl Game {
             camera.set_position(target);
             camera.reset_smoothing();
         }
+        if let Some(topic) = self.world.silver_question() {
+            self.open_dialogue(topic, None);
+        }
     }
 
     /// Keys on the creation screen: up and down pick a background, Enter
@@ -6280,8 +6306,8 @@ impl Game {
         if let Some(trace) = &mut self.probe_trace {
             trace.clone_from(&events);
         }
-        let mut save_due =
-            self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
+        let mut save_due = matches!(action, Action::DivideSilver(..))
+            || self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         let mut dialogue_roll = None;
         let crew = events
@@ -6395,6 +6421,7 @@ impl Game {
                         action,
                         Action::Reply(_)
                             | Action::Confide(_)
+                            | Action::DivideSilver(..)
                             | Action::BargainWith(
                                 _,
                                 dungeon_core::burglars::Offer::Haggle
@@ -6574,6 +6601,7 @@ impl Game {
             Key::UP => ui.bind_mut().cycle(-1),
             Key::DOWN => ui.bind_mut().cycle(1),
             _ if echo => (),
+            Key::ESCAPE if self.world.silver_question().is_some() => (),
             Key::ESCAPE => {
                 let leave = ui.bind().leave_index();
                 if let Some(i) = leave {

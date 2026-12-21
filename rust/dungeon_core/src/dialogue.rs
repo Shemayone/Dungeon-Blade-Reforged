@@ -146,6 +146,7 @@ pub enum Topic {
     Crew(usize, String),
     Dealings(crate::burglars::Partner, crate::burglars::Page, String),
     Ghost(u32, crate::voices::Page),
+    Silver(usize, Option<String>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -228,6 +229,7 @@ impl World {
             Topic::Crew(g, line) => return self.crew_page(*g, line),
             Topic::Dealings(who, page, line) => return self.burglar_page(*who, *page, line),
             Topic::Ghost(id, page) => return self.ghost_page(*id, *page),
+            Topic::Silver(h, response) => return self.silver_page(*h, response.as_deref()),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -242,7 +244,11 @@ impl World {
             check: None,
         };
         let line = match topic {
-            Topic::Visit(..) | Topic::Crew(..) | Topic::Dealings(..) | Topic::Ghost(..) => {
+            Topic::Visit(..)
+            | Topic::Crew(..)
+            | Topic::Dealings(..)
+            | Topic::Ghost(..)
+            | Topic::Silver(..) => {
                 unreachable!()
             }
             Topic::Greeting(greeting) => greeting.clone(),

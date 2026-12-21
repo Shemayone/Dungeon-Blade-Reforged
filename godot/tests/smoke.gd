@@ -107,8 +107,8 @@ func _ready() -> void:
 	# it is begun: the nearest field of a region of twelve.
 	if scenario not in ["region", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
-	if scenario == "shares":
-		await _run_shares()
+	if scenario == "shares" or scenario == "silver":
+		await _run_shares(scenario == "silver")
 		return
 	if scenario == "settlement":
 		game.use_practice_field()
@@ -4064,7 +4064,7 @@ func _run_speakers() -> void:
 	_fail("no burglar called out")
 
 
-func _run_shares() -> void:
+func _run_shares(bluff: bool) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _key(KEY_ENTER)
@@ -4096,6 +4096,8 @@ func _run_shares() -> void:
 	game.restock_line("post")
 	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
 		return _fail("take the new partner out")
+	if not game.qa_take_silver(20):
+		return _fail("pick up twenty silver in the field")
 	if not game.hand_item("grave figurine", 1):
 		return _fail("put the find in the pack")
 	game.restock_line("post")
@@ -4103,6 +4105,38 @@ func _run_shares() -> void:
 		return _fail("bring the loot back")
 	if not game.hired_line().contains("out 0") or not game.hired_line().contains("owed 0"):
 		return _fail("the partner should leave without wages")
+	var demand: String = game.dialogue_line()
+	if not demand.contains("DivideSilver") or not demand.contains("Bluff") or not demand.contains("20 silver"):
+		return _fail("the partner should count the coin " + demand)
+	await _key(KEY_ESCAPE)
+	if demand != game.dialogue_line():
+		return _fail("Escape must not skip the division")
+	purse = _silver("purse")
+	await _shot("02a_coin_demand")
+	var due := 2 * rate
+	if bluff:
+		await _key(KEY_2)
+		var answer: String = game.dialogue_line()
+		if not answer.contains("2d6") or answer.contains("Bluff"):
+			return _fail("a single roll should settle the bluff " + answer)
+		await _shot("02b_bluff")
+		if answer.contains("Refuse"):
+			if _silver("purse") != purse or not answer.contains("Pay"):
+				return _fail("a caught cheat still owes the whole amount")
+			await _key(KEY_2)
+			if not game.hired_line().contains("owed %d shunned 3" % due):
+				return _fail("refusal must reach the post " + game.hired_line())
+			await _shot("02c_refused")
+		elif _silver("purse") != purse - rate:
+			return _fail("the partner should accept half after a successful bluff")
+		await _key(KEY_ENTER)
+		await _finish()
+		return
+	await _key(KEY_1)
+	if _silver("purse") != purse - due or game.dialogue_line().contains("DivideSilver"):
+		return _fail("the partner gets the promised cut exactly once")
+	await _shot("02b_paid")
+	await _key(KEY_ENTER)
 	game.trade_line("open collector")
 	var basket: String = game.trade_line("sell figurine")
 	var gross := _band_number(basket, "selling")
