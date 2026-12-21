@@ -1066,7 +1066,9 @@ The [strips](../godot/art/ART.md#rite-animations-in-magic) use six inks each on 
 
 Two banks of [morning mist](play/mist.png) drift across the turf at different speeds. Both use one ten-colour painting on the ground's pixel grid. The lighter strands catch the wind and the [night mist](play/mist-night.png) takes its colour from the sky so a torch still stands out.
 
-The renderer samples between the centres of cells in the looter's sight map. That lets the fog close behind a mound and soften the boundary without losing the last visible square of ground. Figures, targets and combat text draw above the banks so the player can still read a fight at the edge of sight. The wind advances on the display clock. Sight, actions, random streams and saves are unchanged. No rules work remains.
+The renderer samples between the centres of cells in the looter's sight map. That lets the fog close behind a mound and soften the boundary without losing the last visible square of ground. The wind advances on the display clock. Sight, actions, random streams and saves are unchanged.
+
+The first pass left figures above the banks. At Petr's request, the mist now covers everyone on the moor. Distant clothes and weapons lose colour along with the ground underfoot. Targets, health bars, warnings and combat text stay clear so the player can read a fight. The cairn test compares the gold on the same distant figures with and without the mist. No rules work remains.
 
 ### A voice at the edge of the light, 21 December 2026 (save version 53)
 

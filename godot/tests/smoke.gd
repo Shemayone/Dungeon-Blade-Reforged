@@ -3717,12 +3717,51 @@ func _run_chambers() -> void:
 	await _shot("219_night_mist")
 	if not mist.visible or game.material == null:
 		return _fail("night mist should leave the torch burning")
+	if not await _mist_covers_figures(mist):
+		return _fail("distant figures should fade into the night mist")
 	if game.stand_at_crypt("cairn", true) != "cairn":
 		return _fail("no crypt under the mist")
 	await RenderingServer.frame_post_draw
 	if mist.visible:
 		return _fail("mist followed the looter below ground")
 	await _finish()
+
+
+# The figures below the cairn wear bright gold. Compare their highlights
+# with the same view in clear air, allowing for a change of idle frame.
+func _mist_covers_figures(mist: ColorRect) -> bool:
+	var fog := get_viewport().get_texture().get_image()
+	mist.hide()
+	await RenderingServer.frame_post_draw
+	var plain := get_viewport().get_texture().get_image()
+	mist.show()
+	var dump: String = game.qa_dump(6)
+	var checked := 0
+	for line in dump.split("\n"):
+		if not line.begins_with("A ") or not line.ends_with(" seen"):
+			continue
+		var xy := line.get_slice(" ", 2).split(",")
+		var tile := Vector2(int(xy[0]), int(xy[1])) * 32 + Vector2(16, 16)
+		var centre := Vector2i(game.get_global_transform_with_canvas() * tile)
+		var area := Rect2i(centre - Vector2i(24, 24), Vector2i(48, 48))
+		if not Rect2i(Vector2i.ZERO, plain.get_size()).encloses(area):
+			continue
+		var bright := 0
+		var still_bright := 0
+		for y in range(area.position.y, area.end.y):
+			for x in range(area.position.x, area.end.x):
+				var c := plain.get_pixel(x, y)
+				if c.r > 0.55 and c.r - c.b > 0.2:
+					bright += 1
+				c = fog.get_pixel(x, y)
+				if c.r > 0.55 and c.r - c.b > 0.2:
+					still_bright += 1
+		if bright > 100:
+			print("Bright gold pixels before and under mist ", bright, " ", still_bright)
+			if still_bright > bright * 0.4:
+				return false
+			checked += 1
+	return checked > 0
 
 
 # Move only the apparent flame. The two patches below the boots should
