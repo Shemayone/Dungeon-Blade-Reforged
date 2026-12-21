@@ -3,7 +3,8 @@ name: release
 # A tag such as v0.8 builds the game for Windows and Linux and publishes
 # both zips as a GitHub release. Run by hand (workflow_dispatch) it builds
 # and checks the same zips and keeps them as the run's artifacts, without
-# publishing anything.
+# publishing anything. A release published on the GitHub site with a new
+# tag v* starts the same run, which attaches the zips to that release.
 
 on:
   push:
@@ -144,4 +145,11 @@ jobs:
         run: |
           notes="tools/release/notes/${TAG}.md"
           test -f "$notes"
-          gh release create "$TAG" dist/*.zip --title "Dungeon Blade ${TAG#v}" --notes-file "$notes"
+          # The tag may come from a release drafted on the GitHub site; then
+          # the zips and notes go onto that release instead of a new one.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber
+            gh release edit "$TAG" --title "Dungeon Blade ${TAG#v}" --notes-file "$notes"
+          else
+            gh release create "$TAG" dist/*.zip --title "Dungeon Blade ${TAG#v}" --notes-file "$notes"
+          fi
