@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 735 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 14 front-end tests, 57 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 735 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 14 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -272,7 +272,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
 | `settlement.rs` | Drawing the tent town |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
-| `qa.rs` | Playtest driver queries and the combat probe's practice encounters, state and event formatting |
+| `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
 | `lib.rs` | Registration and `version()` |
 
@@ -343,7 +343,11 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 res://tests/smoke.tscn
 
 Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runner refuses to run if `smoke.gd` has a scenario that neither list names: a new scenario goes on one list with its seed. `continue` follows `save` and `camp` in the same folder. An exported release build runs any scenario too: `DungeonBlade.x86_64 -- /abs/out --scenario=opening --seed=7 --save=/abs/save` (give whole paths; an exported game reads a bare path from its own folder).
 
-**Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. The script samples `qa_combat_frame` after drawing, checks each contact in order and repeats the duel with rapid input. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs. Only the probe enables the last-action trace in `game.rs`.
+**Practice probes.** `godot/tests/probe.gd` and `probe_guide.tscn` share key controls, fresh games and paired screenshots and text captures. Only these probes enable the last-action trace in `game.rs`, read with `qa_probe_events`.
+
+**Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. The script samples `qa_combat_frame` after drawing, checks each contact in order and repeats the duel with rapid input. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs.
+
+**Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 

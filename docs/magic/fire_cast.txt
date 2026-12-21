@@ -1,0 +1,23 @@
+fire_cast seed 7
+tick 100 stamina 12 wounds [Wound { location: Body, severity: Light, treated: false }] alive true facing right | 9 Wight at 39,16 hits_taken 1 Hunting
+marks 0 rites black_fire light 0 dark false wards 0 bound false years 0 dread 0 scrolls 2
+grave false strength 0 weak false shroud false called false lesson false known 1 seen 1597 awake 1 shroud_left 0 bones_left 0
+
+Last action
+You begin Black fire.
+Sound { sound: RiteCast, at: GridPos { level: 0, x: 36, y: 16 } }
+Check(CheckResult { skill: Witchcraft, attribute: Wisdom, attribute_rating: 4, skill_rating: 4, dice: (5, 3), modifiers: [], total: 16, difficulty: None, target: 13, success: true, critical: false, fumble: false, degrees: 1 })
+You open the back of your arm for it. The blood does not fall: it goes somewhere.
+Sound { sound: BloodPrice, at: GridPos { level: 0, x: 36, y: 16 } }
+The rite rings out through the stone, in no sound the living can hear.
+Sound { sound: BlackFire, at: GridPos { level: 0, x: 36, y: 16 } }
+Black fire goes from your hand to the wight and climbs it: 8, and armour is nothing to it. The wight is hurt.
+ActorMoved { actor: ActorId(9), from: GridPos { level: 0, x: 40, y: 16 }, to: GridPos { level: 0, x: 39, y: 16 } }
+Sound { sound: BoneRattle, at: GridPos { level: 0, x: 39, y: 16 } }
+
+Visible log
+You begin Black fire.
+Witchcraft: 2d6 (5+3) + Wisdom 4 + Witchcraft 4 = 16 against 13. Success. 1 degree to spare.
+You open the back of your arm for it. The blood does not fall: it goes somewhere.
+The rite rings out through the stone, in no sound the living can hear.
+Black fire goes from your hand to the wight and climbs it: 8, and armour is nothing to it. The wight is hurt.

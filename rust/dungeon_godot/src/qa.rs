@@ -1,7 +1,7 @@
 //! What the playtest driver (`godot/tests/playtest.gd`) asks of the game:
 //! the ground, the things and the lists as plain text, so that a script,
 //! or whoever reads its output, can find the way without a screen.
-//! The combat probe also sets up a practice field before play begins.
+//! The combat and magic probes set up practice fields before play begins.
 
 use dungeon_core::{
     ActorId, ActorKind, Background, Event, GridPos, OpenState, State, StructureKind, World,
@@ -51,8 +51,75 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
     Some(world)
 }
 
+/// Prepared situations only. Study and casting still go through the first
+/// row of the normal rites screen, with the world's own dice.
+pub(crate) fn magic_arena(case: &str, seed: u64) -> Option<World> {
+    use dungeon_core::rite::RiteId;
+    use dungeon_core::wound::{Location, Severity, Wound};
+    use dungeon_core::{Action, InteractionTarget};
+
+    let kit = Background::Mage;
+    let mut world = World::new_practice(seed, kit.name(), kit.character(), Some(kit));
+    for id in world.actors().skip(1).map(|(id, _)| id).collect::<Vec<_>>() {
+        world.actor_mut(id).alive = false;
+    }
+    let here = if matches!(case, "light" | "critical" | "dark") {
+        GridPos::new(1, 46, 43)
+    } else {
+        GridPos::new(0, 36, 16)
+    };
+    world.player_mut().pos = here;
+    world.player_mut().facing_right = true;
+    world.refresh_sight();
+
+    let rite = match case {
+        "study" => return Some(world),
+        "fire" | "miss" => RiteId::BlackFire,
+        "light" | "critical" | "dark" => RiteId::CorpseLight,
+        "mend" => RiteId::BloodMend,
+        "still" => RiteId::StillTheRestless,
+        "bones" => RiteId::CallTheBones,
+        "shroud" => RiteId::Shroud,
+        _ => return None,
+    };
+    world.teach(rite);
+    match case {
+        "fire" | "miss" | "still" | "shroud" => {
+            let (kind, range) = match case {
+                "fire" | "miss" => (ActorKind::Wight, 4),
+                "still" => (ActorKind::BoneWalker, 2),
+                _ => (ActorKind::BoneWalker, 4),
+            };
+            let id = world.spawn_actor(kind, here.offset(range, 0))?;
+            let now = world.time();
+            let foe = world.actor_mut(id);
+            foe.revealed = true;
+            foe.facing_right = false;
+            foe.mind.state = State::Hunting;
+            foe.mind.last_known = Some(here);
+            foe.mind.seen_at = now;
+            foe.met = true;
+        }
+        "mend" => world.player_mut().health.wounds.push(Wound {
+            location: Location::Legs,
+            severity: Severity::Serious,
+            treated: false,
+        }),
+        "dark" => {
+            let (lamp, command) = world.light_command()?;
+            world.perform(Action::Interact(InteractionTarget::Item(lamp), command));
+        }
+        "bones" => {
+            world.spawn_structure(StructureKind::Remains, here.offset(1, 0));
+        }
+        _ => {}
+    }
+    world.refresh_sight();
+    Some(world)
+}
+
 /// Keep one action, including lines that scrolled off the visible log.
-pub(crate) fn combat_events(events: &[Event]) -> String {
+pub(crate) fn probe_events(events: &[Event]) -> String {
     events
         .iter()
         .map(|event| match event {
@@ -66,6 +133,25 @@ pub(crate) fn combat_events(events: &[Event]) -> String {
 
 #[godot_api(secondary)]
 impl Game {
+    #[func]
+    fn qa_magic_state(&self) -> GString {
+        let w = &self.world;
+        let later = w.later();
+        let line = format!(
+            "{}\n{} dread {} scrolls {}\n{} shroud_left {} bones_left {}",
+            self.qa_combat_state(),
+            w.sorcery_line(),
+            w.player().dread,
+            w.carried_scrolls().len(),
+            w.later_line(),
+            later.shroud_until.saturating_sub(w.turn()),
+            later
+                .called
+                .map_or(0, |(_, until)| until.saturating_sub(w.turn()))
+        );
+        GString::from(line.as_str())
+    }
+
     #[func]
     fn qa_combat_state(&self) -> GString {
         let p = self.world.player();

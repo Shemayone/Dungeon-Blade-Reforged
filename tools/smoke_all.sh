@@ -32,6 +32,7 @@ fi
 FIRST=(
   "expedition expedition expedition 7"
   "combat combat combat 7"
+  "magic magic magic 7"
   "quiet quiet quiet 7"
   "death death death 7"
   "tools tools tools 7"
