@@ -1075,3 +1075,7 @@ Save 53 carries the relationship with the traveller. An object claimed by the de
 ### First public build, 21 December 2026 (save version 57)
 
 The tag is `v0.8` and the Windows and Linux downloads use that name. The version 48 candidate already occupied the `v0.8` test folder, so the release save uses the full workspace version, `v0.8.0`. The test loads both and takes a turn in each. The release notes link directly to the two builds and the quick start explains Radnar’s offer. We still need feedback from first-time players.
+
+### Fullscreen on the release runner, 21 December 2026 (save version 57)
+
+The first Linux opening check reported windowed mode under bare Xvfb. The runner now starts Openbox and checks that the window manager is ready before the same fullscreen assertion runs. A maintainer can ask a fixed workflow to publish an existing tag without moving it. Windows, Linux and the notes all use the commit resolved by the first checkout. Ordinary trial runs on branches still keep their builds as artifacts. No game code or save data changed.
