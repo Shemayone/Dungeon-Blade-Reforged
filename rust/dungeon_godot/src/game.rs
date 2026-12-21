@@ -18,6 +18,7 @@ use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
 use crate::codex_ui::CodexUi;
 use crate::creation_ui::CreationUi;
+use crate::feedback::Feedback;
 use crate::hud_ui::HudUi;
 use crate::inventory_ui::{self, InventoryUi};
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
@@ -36,9 +37,7 @@ pub struct Game {
     pub(crate) world: World,
     pub(crate) art: Art,
     pub(crate) anim_time: f64,
-    /// The looter is drawn striking until the clock of the animation
-    /// passes this.
-    strike_until: f64,
+    feedback: Feedback,
     /// Full playback of the last action, only for tests/combat.tscn.
     combat_trace: Option<Vec<Event>>,
     /// The worn thing the looter has been asked once about selling.
@@ -196,7 +195,7 @@ impl INode2D for Game {
             world: World::empty(0),
             art: Art::default(),
             anim_time: 0.0,
-            strike_until: 0.0,
+            feedback: Feedback::default(),
             combat_trace: None,
             sale_asked: None,
             open_storage: None,
@@ -548,6 +547,7 @@ impl INode2D for Game {
 
     fn process(&mut self, delta: f64) {
         self.anim_time += delta;
+        self.feedback.tick(delta as f32);
         self.audio.tick(delta as f32);
         self.watch_the_making();
         self.keep_the_looter_in_view();
@@ -660,7 +660,9 @@ impl INode2D for Game {
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
                     // A niche under plaster is wall until it is found.
-                    if st.hidden {
+                    if st.hidden
+                        || (st.kind == StructureKind::Remains && self.feedback.falling_at(pos))
+                    {
                         continue;
                     }
                     let laden = st
@@ -1029,12 +1031,26 @@ impl INode2D for Game {
             }
         }
 
-        let p = self.world.player().pos;
         for (id, actor) in self.world.actors() {
-            if id == ActorId::PLAYER || !actor.alive {
+            if id == ActorId::PLAYER {
                 continue;
             }
-            if !self.world.is_visible(actor.pos) {
+            let frame = (self.anim_time * 4.0) as u32 + id.0;
+            let state = actor.mind.state;
+            // A statue stands asleep; the rest of the dead lie.
+            let statue = state == State::Dormant && actor.kind == ActorKind::StoneWarden;
+            let lying = state == State::Dormant && !statue;
+            let rest = if lying {
+                Pose::Fallen
+            } else if statue || frame.is_multiple_of(2) {
+                Pose::Idle
+            } else {
+                Pose::Shift
+            };
+            let Some(figure) = self.feedback.figure(id, &self.world, rest) else {
+                continue;
+            };
+            if !self.world.is_visible(figure.tile) {
                 // Red sight shows blood and thread through the stone.
                 let (x, y) = (actor.pos.x, actor.pos.y);
                 if self.world.red_sighted(id) && x >= x0 && x < x1 && y >= y0 && y < y1 {
@@ -1044,29 +1060,14 @@ impl INode2D for Game {
                 }
                 continue;
             }
-            let (x, y) = (actor.pos.x, actor.pos.y);
+            let (x, y) = (figure.tile.x, figure.tile.y);
             if x < x0 || x >= x1 || y < y0 || y >= y1 {
                 continue;
             }
-            let at = Vector2::new(x as f32, y as f32) * TILE;
-            let frame = (self.anim_time * 4.0) as u32 + id.0;
-            let right = actor.facing_right;
-            let state = actor.mind.state;
-            // A statue stands asleep; the rest of the dead lie.
-            let statue = state == State::Dormant && actor.kind == ActorKind::StoneWarden;
-            let lying = state == State::Dormant && !statue;
-            // It strikes when it has the looter in reach, and shifts its
-            // weight the rest of the time.
-            let pose = if lying {
-                Pose::Fallen
-            } else if state == State::Hunting && actor.pos.is_adjacent(p) && frame.is_multiple_of(4)
-            {
-                Pose::Strike
-            } else if statue || frame.is_multiple_of(2) {
-                Pose::Idle
-            } else {
-                Pose::Shift
-            };
+            let tile = Vector2::new(x as f32, y as f32) * TILE;
+            let at = tile + figure.offset;
+            let right = figure.right;
+            let pose = figure.pose;
             let look = match actor.kind {
                 ActorKind::Torchbearer => "torchbearer",
                 ActorKind::Porter => "porter",
@@ -1104,6 +1105,9 @@ impl INode2D for Game {
                     _ => paint::shambler(&mut canvas, at, right, frame),
                 }
             }
+            if pose == Pose::Fallen && !actor.alive {
+                continue;
+            }
             // What it is about: after the looter, or looking for them.
             let mark = match state {
                 State::Hunting => Some(("!", Color::from_rgba8(235, 80, 60, 255))),
@@ -1123,8 +1127,9 @@ impl INode2D for Game {
                     .done();
             }
             // What it has taken, as notches out of a bar.
-            if let Some(stats) = actor.kind.stats().filter(|_| actor.hits_taken > 0) {
-                let left = stats.hits.saturating_sub(actor.hits_taken) as f32 / stats.hits as f32;
+            if let Some(stats) = actor.kind.stats().filter(|_| figure.hits > 0) {
+                let total = stats.hits + actor.extra_hits + self.world.out_of_tier(id) as u32;
+                let left = total.saturating_sub(figure.hits) as f32 / total as f32;
                 let bar = Rect2::new(at + Vector2::new(4.0, 1.0), Vector2::new(TILE - 8.0, 2.0));
                 canvas.draw_rect(bar, Color::from_rgba8(40, 10, 10, 220));
                 canvas.draw_rect(
@@ -1135,7 +1140,7 @@ impl INode2D for Game {
             if self.target == Some(id) {
                 canvas
                     .draw_rect_ex(
-                        Rect2::new(at, Vector2::splat(TILE)),
+                        Rect2::new(tile, Vector2::splat(TILE)),
                         Color::from_rgba8(220, 70, 60, 200),
                     )
                     .filled(false)
@@ -1143,46 +1148,24 @@ impl INode2D for Game {
                     .done();
             }
         }
-        let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
-        let facing_right = self.world.player().facing_right;
-        let look = self.world.background().map(crate::art::background_slug);
-        let pose = if self.world.death().is_some() {
+        let rest = if self.world.death().is_some() {
             Pose::Fallen
-        } else if self.anim_time < self.strike_until {
-            Pose::Strike
         } else {
             Pose::Idle
         };
-        if self.world.seated() && self.world.death().is_none() {
-            let name = look.as_deref().unwrap_or("wanderer");
-            if self.art.blit_sheet(
-                &mut canvas,
-                &format!("camp/seated_{name}"),
-                (beat / 3) % 2,
-                at,
-                !facing_right,
-            ) {
-                return;
-            }
-        }
-        let frame = (self.anim_time * 6.0) as u32;
-        let (base, layers) = dress(&self.world, look.as_deref().unwrap_or("wanderer"));
-        if let Some(base) = base {
-            let sheets: Vec<&str> = std::iter::once(base.as_str())
-                .chain(layers.iter().map(String::as_str))
-                .collect();
-            if self
-                .art
-                .player_dressed(&mut canvas, at, facing_right, frame, &sheets, pose)
-            {
-                return;
-            }
-        }
-        if !self
-            .art
-            .player(&mut canvas, at, facing_right, frame, look.as_deref(), pose)
+        let player = self
+            .feedback
+            .figure(ActorId::PLAYER, &self.world, rest)
+            .unwrap();
+        let p = player.tile;
+        let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
+        self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+        if let Some(font) = self
+            .theme
+            .as_ref()
+            .and_then(|theme| theme.get_default_font())
         {
-            paint::player(&mut canvas, at, facing_right);
+            self.feedback.draw(&mut canvas, &font, &self.world);
         }
     }
 
@@ -1314,13 +1297,17 @@ impl Game {
         self.world = world;
         self.combat_trace = Some(Vec::new());
         self.anim_time = 0.0;
-        self.strike_until = 0.0;
         self.clear_the_ground();
         self.enter_play();
         self.set_zoom(3.0);
         self.show_log();
         self.refresh_ui();
         true
+    }
+
+    #[func]
+    fn qa_combat_frame(&self) -> GString {
+        GString::from(self.feedback.sample().as_str())
     }
 
     #[func]
@@ -4228,10 +4215,53 @@ impl Game {
 
     /// Forgets every drawn chunk: the world is another one.
     fn clear_the_ground(&mut self) {
+        self.feedback = Feedback::default();
         for (_, (mut node, _)) in self.chunks.drain() {
             node.queue_free();
         }
         self.ground_stale = true;
+    }
+
+    fn draw_looter(
+        &self,
+        mut canvas: Gd<CanvasItem>,
+        at: Vector2,
+        facing_right: bool,
+        pose: Pose,
+        beat: u32,
+    ) {
+        let look = self.world.background().map(crate::art::background_slug);
+        if self.world.seated() && self.world.death().is_none() {
+            let name = look.as_deref().unwrap_or("wanderer");
+            if self.art.blit_sheet(
+                &mut canvas,
+                &format!("camp/seated_{name}"),
+                (beat / 3) % 2,
+                at,
+                !facing_right,
+            ) {
+                return;
+            }
+        }
+        let frame = (self.anim_time * 6.0) as u32;
+        let (base, layers) = dress(&self.world, look.as_deref().unwrap_or("wanderer"));
+        if let Some(base) = base {
+            let sheets: Vec<&str> = std::iter::once(base.as_str())
+                .chain(layers.iter().map(String::as_str))
+                .collect();
+            if self
+                .art
+                .player_dressed(&mut canvas, at, facing_right, frame, &sheets, pose)
+            {
+                return;
+            }
+        }
+        if !self
+            .art
+            .player(&mut canvas, at, facing_right, frame, look.as_deref(), pose)
+        {
+            paint::player(&mut canvas, at, facing_right);
+        }
     }
 
     /// How many chunks of ground are kept drawn: for the test scripts.
@@ -4471,6 +4501,7 @@ impl Game {
 
     /// Hides the menus and hands the keys to the looter.
     fn enter_play(&mut self) {
+        self.feedback = Feedback::default();
         // The ghosts of the place know who died here before.
         let dead = dungeon_core::save::bones(self.save_dir())
             .unwrap_or_default()
@@ -5862,6 +5893,7 @@ impl Game {
             replay.actions.push(action);
         }
         let events = self.world.perform(action);
+        self.feedback.start(&self.world, &events);
         if let Some(trace) = &mut self.combat_trace {
             trace.clone_from(&events);
         }
@@ -5980,21 +6012,22 @@ impl Game {
                     self.log(&roll.describe());
                 }
                 Event::Attack(roll) => {
-                    if roll.label.starts_with("You ") {
-                        self.strike_until = self.anim_time + 0.3;
-                    }
                     self.audio.play("dice_roll");
+                    self.log(&roll.describe());
+                }
+                Event::Strike(s) => {
                     // A blow aimed at the looter rings on a shield it
                     // missed, or on the mail it found.
-                    if roll.label.ends_with(" you") || roll.label.ends_with("unawares") {
+                    if s.defender.id == ActorId::PLAYER {
+                        use dungeon_core::fight::Impact;
+                        let miss = matches!(s.impact, Impact::Miss | Impact::Fumble);
                         let px = self.player_pixel_center();
-                        if !roll.hit && self.world.shield_held() {
+                        if miss && self.world.shield_held() {
                             self.audio.play_at("block_shield", px, 0.0);
-                        } else if roll.hit && self.world.mail_worn() > 0 {
+                        } else if !miss && self.world.mail_worn() > 0 {
                             self.audio.play_at("hit_metal", px, 0.0);
                         }
                     }
-                    self.log(&roll.describe());
                 }
                 Event::Sound { sound, at } => {
                     let px = (Vector2::new(at.x as f32, at.y as f32) + Vector2::splat(0.5)) * TILE;

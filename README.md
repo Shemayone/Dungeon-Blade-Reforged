@@ -60,6 +60,8 @@ The country has twelve fields in three rings; the old diggers sell the way to ea
 
 **Options** on the menu sets the text size, high contrast colours, the window, four volumes, hints and every key. **Forgiving**, on the screen where the first looter of a world is made, makes that world forgive: a looter who goes down wakes in their tent at the next dawn with one wound dressed, and what they carried lies where they fell. F1 lists the keys; F2 opens the encyclopedia of creatures, skills, items and rules.
 
+In a fight, the red square marks your chosen foe. A gold chevron at someone's feet shows who is striking. Watch for the arrow, the flash where a blow lands and the word beside the target. A wound names the part struck. Replies play in order. You can act again at once to skip the rest of the exchange. The log keeps the rolls.
+
 ## Controls
 
 Every key can be changed under **Options**. These are the defaults.

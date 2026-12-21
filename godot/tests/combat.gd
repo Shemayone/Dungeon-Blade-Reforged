@@ -79,6 +79,9 @@ func _fail(reason: String) -> void:
 
 func _snap(label: String) -> void:
 	await RenderingServer.frame_post_draw
+	_save_frame(label)
+
+func _save_frame(label: String) -> void:
 	var path := output.path_join(label)
 	if DirAccess.make_dir_recursive_absolute(output) != OK:
 		return _fail("Cannot create " + output)
@@ -91,6 +94,37 @@ func _snap(label: String) -> void:
 	file.store_line("%s seed %d\n%s\n\nLast action\n%s\n\nVisible log\n%s" % [
 		label, probe_seed, game.qa_combat_state(), game.qa_combat_events(), game.log_markup()])
 	print(label, "  ", game.qa_combat_state())
+
+# Sample the frame Godot actually drew. Do not guess the frame rate or
+# spend another turn waiting for the animation.
+func _exchange(label: String) -> void:
+	var contacts := 0
+	var flight := false
+	var fallen := false
+	var state: String = game.qa_combat_state()
+	var deadline := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < deadline:
+		await RenderingServer.frame_post_draw
+		var frame: String = game.qa_combat_frame()
+		if frame.is_empty():
+			if contacts != game.qa_combat_rolls() or state != game.qa_combat_state():
+				return _fail("Playback lost an attack or changed the world in " + label)
+			return
+		var parts := frame.split(" ")
+		var n := int(parts[0])
+		if parts[1] == "flight" and not flight and label.begins_with("bow"):
+			flight = true
+			_save_frame(label + "_flight")
+		if parts[1] == "contact" and n != contacts:
+			if n != contacts + 1:
+				return _fail("Out of order in " + label + " at " + frame)
+			contacts = n
+			print("Contact ", frame)
+			_save_frame(label + "_contact_%02d" % n)
+		if parts[1] == "settle" and "Fell" in frame and not fallen:
+			fallen = true
+			_save_frame(label + "_fall")
+	_fail("Playback did not finish in " + label)
 
 func _key(code: Key) -> void:
 	for pressed in [true, false]:
@@ -121,7 +155,7 @@ func _capture_all() -> void:
 			for i in 4:
 				await get_tree().create_timer(0.25).timeout
 				await _snap("duel_00_idle_%d" % (i + 1))
-				if game.qa_combat_state() != initial or game.qa_combat_events() != "":
+				if game.qa_combat_state() != initial or game.qa_combat_events() != "" or game.qa_combat_frame() != "":
 					return _fail("Time passed with no input")
 		var opening := ""
 		for step in fight.keys.size():
@@ -138,9 +172,12 @@ func _capture_all() -> void:
 				opening = game.qa_combat_events()
 				if fight.id == "flanks" and game.qa_combat_rolls() < 3:
 					return _fail("Guard should face all three attackers")
-			await get_tree().create_timer(0.45).timeout
+			await _exchange(label)
+			if failed:
+				return
 			await _snap(label + "_after")
 		if fight.id == "duel":
+			var settled: String = game.qa_combat_state()
 			_start(n)
 			await _key(KEY_TAB)
 			if game.qa_combat_state() != initial:
@@ -149,3 +186,14 @@ func _capture_all() -> void:
 			await _snap("duel_01_bump_input")
 			if opening != game.qa_combat_events():
 				return _fail("Stepping into the foe and striking produced different events")
+			await _exchange("duel_01_bump")
+			# Send the same keys before the first swing has finished.
+			_start(n)
+			await _key(KEY_TAB)
+			await _key(KEY_F)
+			if game.qa_combat_frame().is_empty():
+				return _fail("No swing to interrupt")
+			if game.is_standing() and game.in_view("") > 0:
+				await _key(KEY_F)
+			if game.qa_combat_state() != settled:
+				return _fail("Fast input skipped or repeated an action")

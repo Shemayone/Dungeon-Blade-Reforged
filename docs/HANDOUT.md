@@ -920,3 +920,11 @@ Added [five repeatable practice fights](combat/README.md) for interactive compar
 
 Still owed are event-driven facing and timing, distinct impact cues, ordered replies and a review of the balance estimator's treatment of grazes. The report records the baseline before any of those changes.
 
+### Combat feedback, 21 December 2026 (save version 48)
+
+The [five fights](combat/README.md) now show each strike, its result and the reply in order. The core records the participants, visible tiles, pre-blow hits and outcome alongside the roll. A blow keeps its place even when a shot provokes another attack. The resolved outcome distinguishes a miss from a blow that armour or stone stopped. Damage below zero displays as zero. The same rolls, damage calculation, clock and stamina rules still apply.
+
+Godot animates the last action on its own clock. Each new action replaces any unfinished pictures so fast input remains immediate. The red square keeps its targeting meaning. A gold chevron identifies the attacker, and the defender reacts at the original tile before stepping away or leaving remains. The horizontal sprite strips use movement and a directed trail for blows due north or south. Unseen attackers give away no direction. The log and HUD update immediately so players can make the next decision without waiting.
+
+The snapshots belong to the event stream and never enter a save. The estimator's treatment of creature grazes remains a separate balance task. The speed and legibility of long exchanges still need player feedback.
+

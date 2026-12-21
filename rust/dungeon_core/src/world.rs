@@ -245,6 +245,9 @@ pub enum Event {
     /// A word for a new looter, once per world (part 14e): shown only
     /// when hints are on.
     Hint(String),
+    /// One contact in attack order. Carries the tiles and result even if
+    /// the participants move or die before perform returns.
+    Strike(crate::fight::Strike),
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
