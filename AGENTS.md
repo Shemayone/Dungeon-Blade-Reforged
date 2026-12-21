@@ -368,7 +368,7 @@ The `dialogue` run uses `stand_by_trader` and `dialogue_line` to check the red t
 
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
-The `opening` scenario checks playback, Esc, the title music and replay from the menu. `music` checks the same handoff through character creation and `continue` checks it with a living looter.
+The `opening` scenario checks both Prologue choices by mouse and keyboard, the film paths and aspect ratios, Esc and the title music. `music` checks the same handoff through character creation and `continue` checks it with a living looter.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
@@ -407,7 +407,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 **Music.** MIDI in `music/midi`, played by `midi.rs` through one player: a theme per place (title, camp, surface, crypt), stings for death, home, the story's beats and each ending (`tools/music/stings.py`).
 
-**Opening film.** `MenuUi` plays `godot/front/dunmere.ogv` on startup and on request. The 81-second Theora film carries its own Vorbis soundtrack on the Voices bus. The score for editing is `music/midi/mus_dunmere.mid`. Keep the 480×360 frame at 8 fps and use independent frames (`-g 1`) when encoding with libtheora. Check the crown, the king and the final title in Godot after a replacement.
+**Prologue films.** `MenuUi` plays `godot/front/dunmere.ogv` on startup and offers both films under Prologue. The audience is 480×360 at 8 fps for 81 seconds. Its editable score is `music/midi/mus_dunmere.mid`. The animated tale in `godot/front/hollowmoor.ogv` is 1280×720 at 12 fps for 77 seconds. Keep the text at full resolution. The choices use `prologue` in `data/text/hints.ron`. Both films carry Vorbis sound on Voices. Verify a new Theora encode with `ffmpeg -v error -xerror -i <file> -f null -` and check playback in Godot. FFmpeg 7.1 produced clean interframes for the tale. The local 8.1 build needed independent frames (`-g 1`) for the audience.
 
 ## 12. The path a feature takes
 

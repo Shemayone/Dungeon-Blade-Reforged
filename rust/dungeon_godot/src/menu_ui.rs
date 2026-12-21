@@ -29,11 +29,18 @@ const ENTRIES: [(Entry, &str); 6] = [
     (Entry::Quit, "Quit"),
 ];
 
-const PROLOGUE: &str = "res://front/dunmere.ogv";
+#[derive(Clone, Copy)]
+enum Film {
+    Chronicle,
+    Audience,
+}
+
+const FILMS: [Film; 2] = [Film::Chronicle, Film::Audience];
 const SCENE_FRAMES: f32 = 4.0;
 
 enum Screen {
     Title,
+    Films,
     Prologue(Gd<VideoStreamPlayer>),
     Fallen,
     Trail(String, &'static str),
@@ -47,7 +54,7 @@ pub struct MenuUi {
     saved: Option<Header>,
     bones: Vec<Bones>,
     trouble: String,
-    selected: Entry,
+    selected: usize,
     screen: Screen,
     scene_time: f32,
     vault: OnReady<Gd<Texture2D>>,
@@ -65,7 +72,7 @@ impl IControl for MenuUi {
             saved: None,
             bones: Vec::new(),
             trouble: String::new(),
-            selected: Entry::NewLooter,
+            selected: 0,
             screen: Screen::Title,
             scene_time: 0.0,
             vault: OnReady::from_loaded("res://front/vault.webp"),
@@ -85,7 +92,7 @@ impl IControl for MenuUi {
             }
             return;
         }
-        let frame_time = if matches!(self.screen, Screen::Title) {
+        let frame_time = if matches!(self.screen, Screen::Title | Screen::Films) {
             0.28
         } else {
             0.15
@@ -100,11 +107,14 @@ impl IControl for MenuUi {
     fn draw(&mut self) {
         let mut p = Page::new(self.to_gd().upcast());
         match &self.screen {
-            Screen::Title => self.title(&mut p),
+            Screen::Title | Screen::Films => self.title(&mut p),
             Screen::Fallen => self.fallen(&mut p),
-            Screen::Prologue(_) => {
+            Screen::Prologue(player) => {
                 p.c.draw_rect(PAGE, Color::BLACK);
-                p.center(rect(1120., 672., 160., 32.), "Esc to skip", 15, FAINT);
+                // Only the 4:3 film leaves room beside the picture.
+                if player.get_position().x > 0. {
+                    p.center(rect(1120., 672., 160., 32.), "Esc to skip", 15, FAINT);
+                }
             }
             Screen::Trail(name, stage) => {
                 self.scene(&mut p, &self.moor, rect(0., 0., 1280., 496.));
@@ -144,7 +154,7 @@ impl IControl for MenuUi {
                 if let Some(entry) = self.entry_at(button.get_position()) {
                     self.selected = entry;
                     self.base_mut().call_deferred("choose_now", &[]);
-                } else {
+                } else if !matches!(self.screen, Screen::Films) {
                     self.dismiss();
                 }
             }
@@ -157,12 +167,26 @@ impl MenuUi {
     /// Deferred because Continue and New looter call back into Game.
     #[func]
     fn choose_now(&mut self) {
-        if !self.base().is_visible() || !matches!(self.screen, Screen::Title) {
+        if !self.base().is_visible() {
             return;
         }
-        match self.selected {
+        if matches!(self.screen, Screen::Films) {
+            let film = FILMS.get(self.selected).copied();
+            self.dismiss();
+            if let Some(film) = film {
+                self.play_film(film);
+            }
+            return;
+        }
+        if !matches!(self.screen, Screen::Title) {
+            return;
+        }
+        match self.entries()[self.selected].0 {
             Entry::Fallen => self.screen = Screen::Fallen,
-            Entry::Prologue => self.intro(),
+            Entry::Prologue => {
+                self.screen = Screen::Films;
+                self.selected = 0;
+            }
             entry => {
                 if let Some(mut game) = self.game.clone() {
                     if let Some(trouble) = game.bind_mut().menu_chosen(entry) {
@@ -181,23 +205,30 @@ impl MenuUi {
         self.bones = bones;
         self.trouble = trouble;
         self.screen = Screen::Title;
-        self.selected = self.entries()[0].0;
+        self.selected = 0;
         self.base_mut().queue_redraw();
     }
 
     pub(crate) fn intro(&mut self) {
-        let Ok(stream) = try_load::<VideoStream>(PROLOGUE) else {
-            godot_warn!("Could not load {PROLOGUE}, continuing to the title.");
+        self.play_film(Film::Audience);
+    }
+
+    fn play_film(&mut self, film: Film) {
+        let (path, frame) = match film {
+            Film::Chronicle => ("res://front/hollowmoor.ogv", PAGE),
+            Film::Audience => ("res://front/dunmere.ogv", rect(160., 0., 960., 720.)),
+        };
+        let Ok(stream) = try_load::<VideoStream>(path) else {
+            godot_warn!("Could not load {path}, continuing to the title.");
             return;
         };
         let mut player = VideoStreamPlayer::new_alloc();
         player.set_stream(&stream);
         player.set_bus("Voices");
         player.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
-        // Center the 4:3 picture inside the same scaled page as the menu.
         player.set_expand(true);
-        player.set_size(Vector2::new(960., 720.));
-        player.set_position(Vector2::new(160., 0.));
+        player.set_size(frame.size);
+        player.set_position(frame.position);
         self.base_mut().add_child(&player);
         player.play();
         self.screen = Screen::Prologue(player);
@@ -220,14 +251,23 @@ impl MenuUi {
     }
 
     fn dismiss(&mut self) {
-        if let Screen::Prologue(player) = &mut self.screen {
-            player.stop();
-            player.queue_free();
+        match &mut self.screen {
+            Screen::Prologue(player) => {
+                player.stop();
+                player.queue_free();
+            }
+            Screen::Films => {
+                self.selected = self
+                    .entries()
+                    .iter()
+                    .position(|(e, _)| *e == Entry::Prologue)
+                    .unwrap();
+            }
+            Screen::Fallen => {}
+            _ => return,
         }
-        if matches!(self.screen, Screen::Fallen | Screen::Prologue(_)) {
-            self.screen = Screen::Title;
-            self.base_mut().queue_redraw();
-        }
+        self.screen = Screen::Title;
+        self.base_mut().queue_redraw();
     }
 
     fn entries(&self) -> &'static [(Entry, &'static str)] {
@@ -238,7 +278,22 @@ impl MenuUi {
         }
     }
 
+    fn row_count(&self) -> usize {
+        match self.screen {
+            Screen::Title => self.entries().len(),
+            Screen::Films => FILMS.len() + 1, // Back
+            _ => 0,
+        }
+    }
+
     fn row(&self, i: usize) -> Rect2 {
+        if matches!(self.screen, Screen::Films) {
+            return if i == FILMS.len() {
+                rect(112., 563., 354., 44.)
+            } else {
+                rect(104., 390. + i as f32 * 68., 370., 64.)
+            };
+        }
         let top = if self.entries().len() == ENTRIES.len() {
             322.
         } else {
@@ -247,27 +302,20 @@ impl MenuUi {
         rect(112., top + i as f32 * 44., 354., 40.)
     }
 
-    fn entry_at(&self, at: Vector2) -> Option<Entry> {
-        if !matches!(self.screen, Screen::Title) {
-            return None;
-        }
-        self.entries()
-            .iter()
-            .enumerate()
-            .find(|(i, _)| self.row(*i).contains_point(at))
-            .map(|(_, (e, _))| *e)
+    fn entry_at(&self, at: Vector2) -> Option<usize> {
+        (0..self.row_count()).find(|&i| self.row(i).contains_point(at))
     }
 
     pub(crate) fn key(&mut self, key: Key, echo: bool) {
-        if !matches!(self.screen, Screen::Title) {
+        let count = self.row_count();
+        if count == 0 || (matches!(self.screen, Screen::Films) && key == Key::ESCAPE) {
             if !echo && matches!(key, Key::ESCAPE | Key::ENTER | Key::KP_ENTER | Key::SPACE) {
                 self.dismiss();
             }
             return;
         }
-        let entries = self.entries();
         let step = match key {
-            Key::UP | Key::KP_8 => entries.len() - 1,
+            Key::UP | Key::KP_8 => count - 1,
             Key::DOWN | Key::KP_2 => 1,
             Key::ENTER | Key::KP_ENTER if !echo => {
                 self.base_mut().call_deferred("choose_now", &[]);
@@ -275,11 +323,7 @@ impl MenuUi {
             }
             _ => return,
         };
-        let current = entries
-            .iter()
-            .position(|(e, _)| *e == self.selected)
-            .unwrap_or(0);
-        self.selected = entries[(current + step) % entries.len()].0;
+        self.selected = (self.selected + step) % count;
         self.base_mut().queue_redraw();
     }
 
@@ -306,9 +350,13 @@ impl MenuUi {
             FAINT,
         );
         p.window(rect(76., 308., 428., 342.));
-        for (i, &(entry, label)) in self.entries().iter().enumerate() {
+        if matches!(self.screen, Screen::Films) {
+            self.films(p);
+            return;
+        }
+        for (i, &(_, label)) in self.entries().iter().enumerate() {
             let row = self.row(i);
-            let hot = entry == self.selected;
+            let hot = i == self.selected;
             if hot {
                 p.c.draw_rect(row, SELECTED);
                 p.c.draw_texture_rect(
@@ -338,6 +386,45 @@ impl MenuUi {
             15,
             INK,
         );
+    }
+
+    fn films(&self, p: &mut Page) {
+        let words = &dungeon_core::hints::words().prologue;
+        p.center(rect(104., 328., 370., 42.), "Prologue", 32, GOLD);
+        p.rule(158., 376., 264.);
+        for (i, film) in FILMS.iter().enumerate() {
+            let (title, note) = match film {
+                Film::Chronicle => (&words.chronicle, &words.chronicle_note),
+                Film::Audience => (&words.audience, &words.audience_note),
+            };
+            let row = self.row(i);
+            let y = row.position.y;
+            let hot = self.selected == i;
+            if hot {
+                p.c.draw_rect(row, SELECTED);
+                p.c.draw_texture_rect(&*self.pointer, rect(113., y + 13., 46., 14.), false);
+            }
+            p.fit_center(
+                rect(160., y + 1., 258., 36.),
+                &dungeon_core::text::fill(title),
+                25,
+                if hot { GOLD } else { INK },
+            );
+            p.center(
+                rect(104., y + 35., 370., 24.),
+                note,
+                15,
+                if hot { LIGHT } else { FAINT },
+            );
+        }
+        p.rule(158., 543., 264.);
+        let back = self.row(FILMS.len());
+        let hot = self.selected == FILMS.len();
+        if hot {
+            p.c.draw_rect(back, SELECTED);
+        }
+        p.center(back, &words.back, 26, if hot { GOLD } else { INK });
+        p.center(rect(40., 654., 500., 34.), &words.controls, 15, INK);
     }
 
     fn fallen(&self, p: &mut Page) {
