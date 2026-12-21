@@ -54,6 +54,8 @@ pub struct Game {
     camera: Option<Gd<Camera2D>>,
     menu: Option<Gd<PopupMenu>>,
     menu_actions: Vec<(InteractionTarget, Interaction)>,
+    menu_dig: Option<GridPos>,
+    choosing_dig: bool,
     log_label: Option<Gd<godot::classes::RichTextLabel>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
@@ -178,7 +180,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
-L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
+L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
 D: speak to the Whisperer.   O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
@@ -211,6 +213,8 @@ impl INode2D for Game {
             camera: None,
             menu: None,
             menu_actions: Vec::new(),
+            menu_dig: None,
+            choosing_dig: false,
             log_label: None,
             status_label: None,
             hud: None,
@@ -894,6 +898,18 @@ impl INode2D for Game {
                 .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
         if camp {
+            for (p, _) in self.world.pavilion_guards() {
+                if self.world.is_visible(p) && !self.world.covered(p) {
+                    let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
+                    self.art.blit_sheet(
+                        &mut canvas,
+                        "creatures/man_at_arms",
+                        (beat / 2) % 2,
+                        at,
+                        p.x > self.world.player().pos.x,
+                    );
+                }
+            }
             if let Some((at, frame, left)) = self.guard.pose(TILE) {
                 self.art
                     .blit_sheet(&mut canvas, "creatures/man_at_arms", frame, at, left);
@@ -3715,6 +3731,39 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// Stage the shovel smoke run and inspect the real targeting, work
+    /// and completion state without starting the action on the player's behalf.
+    #[func]
+    fn shovel_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let placed = match what.as_str() {
+                "road" | "circle" => self.world.qa_antiquities(&what),
+                _ => self.world.qa_shovel(&what),
+            };
+            if !placed {
+                return GString::from("unavailable");
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        let here = self.world.player().pos;
+        let task = self.world.task().map(|t| t.job);
+        GString::from(
+            format!(
+                "ground {} side {} choosing {} task {task:?}",
+                self.world.can_dig(here),
+                self.world.can_dig(here.offset(0, 1)),
+                self.choosing_dig,
+            )
+            .as_str(),
+        )
+    }
+
     /// Restocking, for the test scripts. With "post" the looter is set
     /// beside the signpost of the camp or of the field, whichever they
     /// are at. With "fill" every room counts as walked and the field is
@@ -4052,6 +4101,18 @@ impl Game {
         qa_trader(&who.to_string()).is_some_and(|t| self.stand_by(t))
     }
 
+    /// Center of a visible sentry's square for the summons smoke run.
+    #[func]
+    fn pavilion_pixel(&self, inside: bool) -> Vector2 {
+        self.world
+            .pavilion_guards()
+            .into_iter()
+            .find(|&(p, post)| post == inside && self.world.is_visible(p) && !self.world.covered(p))
+            .map_or(Vector2::new(-1., -1.), |(p, _)| {
+                Vector2::new(p.x as f32 + 0.5, p.y as f32 + 0.5) * TILE
+            })
+    }
+
     #[func]
     fn guard_pixel(&self) -> Vector2 {
         self.guard
@@ -4193,6 +4254,10 @@ impl Game {
     fn on_menu_index(&mut self, index: i64) {
         if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
             self.perform(target, action);
+        } else if index as usize == self.menu_actions.len() {
+            if let Some(at) = self.menu_dig.take() {
+                self.act(Action::Dig(at));
+            }
         }
     }
 }
@@ -4329,13 +4394,14 @@ impl Game {
                 }
                 let look = self.ground_look(pos, cell);
                 if level == 0
-                    && matches!(
+                    && (matches!(
                         look.tile,
                         dungeon_core::Tile::Grass { .. } | dungeon_core::Tile::Mound(_)
-                    )
+                    ) || self.world.on_old_road(pos))
                     && self.art.field_tile(
                         canvas,
                         &hills,
+                        &self.world,
                         Vector2i::new(x, y),
                         look.tile,
                         look.mound,
@@ -4972,6 +5038,8 @@ impl Game {
 
     /// Hides the menus and hands the keys to the looter.
     fn enter_play(&mut self) {
+        self.choosing_dig = false;
+        self.menu_dig = None;
         self.feedback = Feedback::default();
         // The ghosts of the place know who died here before.
         let dead = dungeon_core::save::bones(self.save_dir())
@@ -5570,6 +5638,7 @@ impl Game {
             fight += match (task.target, task.job) {
                 (Some(_), _) => "   WORKING",
                 (None, dungeon_core::Job::Make) => "   MAKING",
+                (None, dungeon_core::Job::DigGround { .. }) => "   DIGGING",
                 _ => "   RESTING",
             };
         }
@@ -6219,11 +6288,17 @@ impl Game {
                 return;
             }
         }
-        if !echo && matches!(key, Key::KEY_1 | Key::KEY_2) {
+        if self.choosing_dig && echo {
+            return;
+        }
+        if !echo && !self.choosing_dig && matches!(key, Key::KEY_1 | Key::KEY_2) {
             self.belt_key(if key == Key::KEY_1 { 0 } else { 1 });
             return;
         }
-        if !echo && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH)) {
+        if !echo
+            && !self.choosing_dig
+            && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH))
+        {
             if let Some(help) = &mut self.help_panel {
                 help.set_visible(true);
             }
@@ -6231,6 +6306,7 @@ impl Game {
         }
         // The stair underfoot: < or >.
         if !echo
+            && !self.choosing_dig
             && (matches!(key, Key::LESS | Key::GREATER)
                 || (shift && matches!(key, Key::COMMA | Key::PERIOD)))
         {
@@ -6248,6 +6324,19 @@ impl Game {
             Key::KP_9 | Key::PAGEUP => Some(Dir8::NE),
             _ => None,
         };
+        if std::mem::take(&mut self.choosing_dig) {
+            let here = self.world.player().pos;
+            if let Some(dir) = dir {
+                let (dx, dy) = dir.delta();
+                self.act(Action::Dig(here.offset(dx, dy)));
+            } else if matches!(
+                key,
+                Key::KP_5 | Key::KEY_5 | Key::PERIOD | Key::KP_PERIOD | Key::ENTER | Key::KP_ENTER
+            ) {
+                self.act(Action::Dig(here));
+            }
+            return;
+        }
         if let Some(dir) = dir {
             self.act(if shift {
                 Action::StepBack(dir)
@@ -6314,6 +6403,19 @@ impl Game {
                 self.refresh_ui();
             }
             Key::E => self.act(Action::Search),
+            Key::W => {
+                if self.world.at_camp()
+                    || self
+                        .world
+                        .best_tool(dungeon_core::ItemKind::Shovel)
+                        .is_none()
+                {
+                    self.act(Action::Dig(self.world.player().pos));
+                } else {
+                    self.choosing_dig = true;
+                    self.log(dungeon_core::dig::dig_prompt());
+                }
+            }
             Key::R => self.act(Action::Rest),
             Key::D if !echo => self.talk_to_ghost(),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
@@ -7591,7 +7693,7 @@ impl Game {
                     _ => [92, 88, 84],
                 });
         let rgb: [u8; 3] = thing.unwrap_or(match cell.tile {
-            Tile::Grass { .. } => [58, 82, 44],
+            Tile::Grass { .. } => crate::hud_ui::moor_colour(&self.world, pos),
             Tile::Path => [132, 112, 78],
             Tile::Bog { .. } => [52, 66, 52],
             Tile::Water { deep: false } => [58, 96, 122],
@@ -7932,6 +8034,9 @@ impl Game {
                     || !self.world.guide_waiting() && self.world.guide_position() == Some(pos)
                     || self.world.fighter_position() == Some(pos) && self.world.is_visible(pos)
                     || self.world.radnar_at_alehouse() == Some(pos) && self.world.is_visible(pos)
+                    || self.world.pavilion_guard_at(pos).is_some()
+                        && self.world.is_visible(pos)
+                        && !self.world.covered(pos)
                     || self.world.is_visible(pos)
                         && (c.has_entities()
                             || creature
@@ -8017,7 +8122,21 @@ impl Game {
             .get_global_transform_with_canvas()
             .affine_inverse()
             * point;
-        let Some(pos) = self.pointed_at(local) else {
+        let tile = GridPos::new(
+            self.world.player().pos.level,
+            (local.x / TILE).floor() as i32,
+            (local.y / TILE).floor() as i32,
+        );
+        if std::mem::take(&mut self.choosing_dig) {
+            if button == MouseButton::LEFT {
+                self.act(Action::Dig(tile));
+            }
+            return;
+        }
+        let dig = (button == MouseButton::RIGHT)
+            .then(|| self.world.dig_label(tile))
+            .flatten();
+        let Some(pos) = self.pointed_at(local).or(dig.map(|_| tile)) else {
             return;
         };
         if button == MouseButton::LEFT {
@@ -8080,6 +8199,7 @@ impl Game {
             }
         } else if button == MouseButton::RIGHT {
             self.menu_actions = self.world.interactions_at(pos);
+            self.menu_dig = dig.map(|_| pos);
             if let Some(walker) = self
                 .world
                 .walkers()
@@ -8103,6 +8223,7 @@ impl Game {
                 .menu_actions
                 .iter()
                 .map(|(t, a)| self.menu_label(*t, *a))
+                .chain(dig.map(str::to_owned))
                 .collect();
             let at = self
                 .base()
@@ -8231,7 +8352,11 @@ impl Game {
                 dungeon_core::text::text().term("guide")
             }
             InteractionTarget::Walker(p) => {
-                self.world.walker_at(p).map_or("burglar", |bg| bg.name())
+                if let Some(inside) = self.world.pavilion_guard_at(p) {
+                    World::pavilion_guard_name(inside)
+                } else {
+                    self.world.walker_at(p).map_or("burglar", |bg| bg.name())
+                }
             }
             InteractionTarget::Actor(a) => self.world.actor(a).kind.name(),
             InteractionTarget::Trap(t) => self.world.traps()[t as usize].kind.name(),

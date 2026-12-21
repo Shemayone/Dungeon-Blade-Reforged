@@ -795,10 +795,8 @@ impl World {
 
     /// The journal, oldest first: each piece's title and words.
     pub fn journal(&self) -> Vec<(String, String)> {
-        self.lore
-            .journal
-            .iter()
-            .filter_map(|id| {
+        self.raid_pages()
+            .chain(self.lore.journal.iter().filter_map(|id| {
                 text()
                     .lore
                     .fragments
@@ -807,7 +805,7 @@ impl World {
                     .map(|f| (f.title.clone(), f.text.clone()))
                     .or_else(|| World::story_entry(id))
                     .or_else(|| crate::threads::entry(id))
-            })
+            }))
             .collect()
     }
 

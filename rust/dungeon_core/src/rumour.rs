@@ -224,7 +224,7 @@ impl World {
 
     /// A place under the field as the camp would name it: a mound, or a
     /// district of the maze.
-    fn place_said(&self, at: GridPos) -> Option<String> {
+    pub(crate) fn place_said(&self, at: GridPos) -> Option<String> {
         // A door stands in a wall, which is nobody's: the ground beside
         // it says whose it is.
         let around = std::iter::once(at).chain(

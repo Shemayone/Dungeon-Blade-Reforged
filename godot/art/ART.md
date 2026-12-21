@@ -370,6 +370,8 @@ Its entrance coordinates select one of the two paintings and a tint.
 | --- | --- |
 | `moor.png` | One repeating 640×512 patch of grass, stones and heather |
 | `cairn.png` | Two 192×192 hills crowned by loose stone |
+| `crown.png` | A 1536×1536 transparent sheet of wind-cut turf and broken stone courses from `moor.py`. The round hill sits under the richest mounds on a new field. |
+| `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |
 | `great_barrow.png` | Two 512×448 banks with stone circles |
 | `portal.png`, `approach.png` | Fallback portal and path, each 3×2 tiles aligned to the mouth |

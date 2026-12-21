@@ -1,0 +1,14 @@
+// One roll per settled crew for each expedition. Sold secrets override the mound roll.
+(
+    dig: 35,
+    maze: 12,
+    minimum_party: 3,
+    lost_below: 50,
+    // Apply after survival and to live gangs when their work finishes.
+    // Remaining outcomes are full hauls.
+    fail: 15,
+    partial: 25,
+    partial_percent: 50,
+    maze_silver: (100, 300),
+    stories: 6,
+)

@@ -52,6 +52,12 @@ pub enum Job {
     BreakAnchor,
     /// Strike the princess's chains off the rock.
     StrikeChains,
+    /// There is no structure to hold progress on a patch of bare ground.
+    DigGround {
+        at: GridPos,
+        done: u32,
+        total: u32,
+    },
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -73,6 +79,7 @@ impl Job {
             Self::PryCapstone => "Pry loose",
             Self::ClearRubble => "Clear",
             Self::DigOut => "Dig out",
+            Self::DigGround { .. } => crate::dig::dig_command(),
             Self::Rest => "Rest",
             Self::BreakProp => "Knock out",
             Self::LiftSlab => "Heave up",
@@ -109,6 +116,7 @@ impl Job {
             Self::BreakWall => "breaking through the wall",
             Self::ClearRubble => "clearing rubble",
             Self::DigOut => "digging",
+            Self::DigGround { .. } => &crate::dig::words().doing,
             Self::Rest => "resting",
             Self::BreakProp => "knocking out the prop",
             Self::LiftSlab => "heaving at the slab",
@@ -138,6 +146,7 @@ impl Job {
             Self::BreakWall => row(180, Skill::Toil, Difficulty::Standard, 12),
             Self::ClearRubble => row(240, Skill::Toil, Difficulty::Hard, 16),
             Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
+            Self::DigGround { .. } => crate::dig::rules().job,
             Self::Rest | Self::Make => row(0, Skill::Stamina, Difficulty::Easy, 0),
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
@@ -202,7 +211,7 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
 /// How loud a digger's own work at a job is, and what it sounds like.
 pub(crate) fn din_of(job: Job) -> (i32, Sound) {
     match job {
-        Job::ClearRubble | Job::DigOut => (din::SHOVEL, Sound::ShovelDig),
+        Job::ClearRubble | Job::DigOut | Job::DigGround { .. } => (din::SHOVEL, Sound::ShovelDig),
         _ => (din::PICKAXE, Sound::PickStrike),
     }
 }
@@ -424,6 +433,7 @@ impl World {
                 .or_else(pickaxe)
                 .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
+            Job::DigGround { .. } => shovel().ok_or_else(|| crate::dig::words().shovel.clone()),
             Job::Rest | Job::Make => Ok(bare(0)),
             Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
             Job::BreakAnchor => Ok(bare(0)),
@@ -592,6 +602,7 @@ impl World {
                 let (name, done, total) = self.batch_progress()?;
                 (format!("making {name}"), done, total)
             }
+            (None, Job::DigGround { done, total, .. }) => (task.job.doing().into(), done, total),
             (None, Job::Rest) => {
                 let p = self.player();
                 (
@@ -643,6 +654,20 @@ impl World {
         if !self.player().pos.is_adjacent(st.pos) {
             return fail("You can't reach that.".into());
         }
+        self.begin_work(Some(id), job, events)
+    }
+
+    /// The caller has checked that a structure or patch of earth is in reach.
+    pub(crate) fn begin_work(
+        &mut self,
+        target: Option<StructureId>,
+        mut job: Job,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        let mut fail = |text: String| {
+            events.push(Event::Message(text));
+            cost::FREE
+        };
         let kit = match self.kit(job) {
             Ok(kit) => kit,
             Err(why) => return fail(why),
@@ -659,10 +684,26 @@ impl World {
                 self.actor_name(near)
             ));
         }
-        let name = st.kind.name();
-        if st.work_total == 0 {
+        let total = if let Some(st) = target
+            .map(|id| self.structure(id))
+            .filter(|st| st.work_total > 0)
+        {
+            events.push(Event::Message(format!(
+                "You take up where the work was left: {} of {} turns done.",
+                st.work_done, st.work_total
+            )));
+            st.work_total
+        } else {
             let spec = job.spec();
-            let base = self.task_base_turns(job, id);
+            let base = match (target, job) {
+                (Some(id), _) => self.task_base_turns(job, id),
+                (None, Job::DigGround { at, .. })
+                    if self.weather_at(at, crate::road::Weather::Rain) =>
+                {
+                    spec.base_turns * crate::road::rules().rain_dig_percent / 100
+                }
+                _ => spec.base_turns,
+            };
             let character = self.player().character.clone();
             let modifiers = self.task_modifiers(job);
             let result = check::check(
@@ -689,24 +730,28 @@ impl World {
             };
             let (failed, fumbled) = (!result.success, result.fumble);
             events.push(Event::Check(result));
-            events.push(Event::Message(format!(
-                "{outcome} The {name} will take about {turns} turns."
-            )));
-            self.structures[id.0 as usize].work_total = turns;
+            if let Some(id) = target {
+                let name = self.structure(id).kind.name();
+                events.push(Event::Message(format!(
+                    "{outcome} The {name} will take about {turns} turns."
+                )));
+                self.structures[id.0 as usize].work_total = turns;
+            } else if let Job::DigGround { total, .. } = &mut job {
+                *total = turns;
+                events.push(Event::Message(
+                    crate::dig::words()
+                        .start
+                        .replace("{turns}", &turns.to_string()),
+                ));
+            }
             if fumbled || (failed && kit.improvised) {
                 self.task_setback(kit.tool, events);
             }
-        } else {
-            let st = self.structure(id);
-            events.push(Event::Message(format!(
-                "You take up where the work was left: {} of {} turns done.",
-                st.work_done, st.work_total
-            )));
-        }
-        let total = self.structure(id).work_total;
+            turns
+        };
         self.task = Some(Task {
             job,
-            target: Some(id),
+            target,
             tool: kit.tool,
             loudness: kit.loudness,
             sound: kit.sound,
@@ -820,26 +865,32 @@ impl World {
         if task.job == Job::Make {
             return self.make_turn(events);
         }
-        let Some(id) = task.target else {
-            self.task = None;
-            return cost::FREE;
-        };
         let mut stop = |world: &mut World, text: &str| {
             world.task = None;
             events.push(Event::Message(text.to_string()));
             cost::FREE
         };
-        let st = self.structure(id);
-        if st.state != OpenState::Closed || !self.player().pos.is_adjacent(st.pos) {
-            return stop(self, "You leave the work.");
-        }
+        let (done, total) = match (task.target, task.job) {
+            (Some(id), job) => {
+                let st = self.structure(id);
+                let reached = self.player().pos.is_adjacent(st.pos)
+                    || (job == Job::DigOut && self.beside_buried_mound(id));
+                if st.state != OpenState::Closed || !reached {
+                    return stop(self, "You leave the work.");
+                }
+                (st.work_done, st.work_total.max(1))
+            }
+            (None, Job::DigGround { at, done, total }) if self.can_dig(at) && done < total => {
+                (done, total)
+            }
+            _ => return stop(self, "You leave the work."),
+        };
         if task
             .tool
             .is_some_and(|t| !self.carried_items().contains(&t))
         {
             return stop(self, "You have put down what you were working with.");
         }
-        let (done, total) = (st.work_done, st.work_total.max(1));
         // The noise is made where the looter swings, this side of it.
         let at = self.player().pos;
         // The cost of the job is spread evenly over its turns.
@@ -854,11 +905,27 @@ impl World {
         self.toiling = true;
         // A digger alongside does half as much again.
         let step = 1 + self.digger_lends(task.job);
-        self.structures[id.0 as usize].work_done = done + step;
         self.make_noise(at, task.loudness, task.sound, ActorId::PLAYER, true, events);
-        if done + step >= total {
-            self.task = None;
-            self.finish_job(id, task.job, events);
+        if let Some(id) = task.target {
+            self.structures[id.0 as usize].work_done = done + step;
+            if done + step >= total {
+                self.task = None;
+                self.finish_job(id, task.job, events);
+            }
+        } else if let Job::DigGround { at, .. } = task.job {
+            if done + step >= total {
+                self.task = None;
+                self.finish_dig(at, events);
+            } else {
+                self.task = Some(Task {
+                    job: Job::DigGround {
+                        at,
+                        done: done + step,
+                        total,
+                    },
+                    ..task
+                });
+            }
         }
         cost::WAIT
     }
@@ -875,6 +942,9 @@ impl World {
                         st.work_done,
                         st.work_total
                     )
+                }
+                None if matches!(task.job, Job::DigGround { .. }) => {
+                    crate::dig::words().stop.clone()
                 }
                 None => "You get up.".to_string(),
             }));
@@ -998,6 +1068,7 @@ impl World {
                 "Your shovel rings on stone: the lintel. The way in is open.",
             ),
             Job::Rest
+            | Job::DigGround { .. }
             | Job::BreakProp
             | Job::Make
             | Job::SetSeal
@@ -1007,6 +1078,9 @@ impl World {
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
+        if job == Job::DigOut {
+            self.mark_dug_entrance(at, events);
+        }
         if matches!(job, Job::BreakWall | Job::ClearRubble | Job::DigOut) {
             self.shake_the_roof(at, events);
         }

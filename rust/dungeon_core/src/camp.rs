@@ -1497,6 +1497,7 @@ impl World {
                 },
             );
             self.hired_travel(false, events);
+            self.plan_raids(events);
         }
         events.push(Event::Travelled { to_camp });
         self.refresh_sight();

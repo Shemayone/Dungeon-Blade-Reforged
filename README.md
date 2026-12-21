@@ -74,11 +74,17 @@ The fence, figurine collector and goldsmith also split the proceeds of sales wit
 
 Bring home a **burial mask** to get the veiled buyer's attention. If you haven't found one yet, her guard will come looking for you once your sales to the fence, collector and goldsmith total 200 silver. The guard offers directions to the red pavilion. One mask is kept out of sales and settlements until you hand it over. You can sell any extras. Transfer the mask from a porter into your own pack before visiting her.
 
+One sentry stands [by the entrance](docs/play/pavilion-outside.png) to the red pavilion. A second stays [inside with the buyer](docs/play/pavilion-inside.png). Each has a story to tell.
+
 In the red tent, walk up to the veiled buyer and speak to her. Press a reply's number, click it, or use **Up**, **Down** and **Enter**. **Esc** leaves. Stand firm with Willpower and Guts, read or flatter her with Empathy, or negotiate with Bargain. The percentage is your chance of success. Each checked reply gets one try and goes into the journal (**U**). You can always ask about work or choose **Let's do business**.
 
 ![The veiled buyer and the looter discussing a burial mask](docs/play/dialogue.png)
 
-On the field, mounds stand sealed, half-dug or already robbed. A sealed one wants a pickaxe or a shovel and time; a robbed one has a way in and less inside. Days are long and nights are worse, and food and water run down with each dawn.
+Each new field rises to a [round central hill](docs/play/barrow-rings.png). Between cairns you may come across [fragments of a paved road](docs/play/old-road.png) or standing stones set in a [circle](docs/play/stone-circle.png), an arc or two facing rows. Look for the richest burials on its [crown](docs/play/crown.png) and rings of smaller mounds beyond. Some of the outer cairns have already been picked over. A stone cap takes a pickaxe or a crowbar. If the entrance lies buried, bring a shovel.
+
+Stand beside any face of a buried mound and press **W**, then a direction, or right-click the mound and choose **Dig out the buried entrance**. The map records the entrance when you finish. On ordinary soil, press **W** then **5** to dig underfoot. A fresh patch might hold a small find. Pick it up with **,**. Press **E** to search the walls of cairns and crypts for hidden doors.
+
+Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Visit the room before returning to camp to beat them to it. A hasty retreat can leave coins and tools behind.
 
 ![A plundered barrow on the field, its way in dug open](docs/play/field.webp)
 
@@ -134,6 +140,7 @@ Every key can be changed under **Options**. These are the defaults.
 | L | Light or put out a torch or lamp |
 | K | Chalk a mark |
 | E / Q / R | Search / listen / rest |
+| W | Dig with a shovel. Choose a direction, click a tile or press 5 for the ground underfoot. |
 | O | Orders to hired hands |
 | Z | Rites and scrolls |
 | B | Gather, brew and make, and read testaments |

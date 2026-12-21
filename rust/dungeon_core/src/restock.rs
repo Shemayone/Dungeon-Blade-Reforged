@@ -6,9 +6,8 @@
 //! something new that brought goods with it, some are found by rival
 //! looters, and now and then the room itself changes. The dead spread a
 //! little from below. And the other gangs of the camp have their own
-//! expedition: each opens one to three mounds, may lose one of its
-//! number doing it, and sells at the same fence, who then pays less for
-//! what he already has.
+//! expedition. A crew may try one mound, come back empty-handed, hurry
+//! away with part of the goods, or announce a descent into the maze.
 
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +20,7 @@ use crate::gen::MoundState;
 use crate::geom::GridPos;
 use crate::loot::{self, Burial, Find, Rank, TombState};
 use crate::maze::MAZE;
+use crate::raids::{self, Outcome as Raid};
 use crate::text::text;
 use crate::tile::Tile;
 use crate::travel::Mark;
@@ -36,15 +36,6 @@ const LAIR_NEAR: i32 = 20;
 const DEAD_NEAR: i32 = 12;
 /// The fewest and the most gangs a field keeps.
 pub const GANGS: (u32, u32) = (2, 4);
-/// Chance in a hundred, each restock, that a gang of three or more
-/// tries the maze, and that it does not come back.
-const GOES_UNDER: u32 = 12;
-/// Chance in a hundred, each restock, that a gang opens a mound. With
-/// two to four gangs that is about one mound for each expedition of the
-/// looter's, who opens two: the field lasts a campaign, and the gangs
-/// have a third of it.
-pub const DIGS: u32 = 35;
-const DIES_UNDER: u32 = 50;
 
 /// A chamber as it was cut, kept so that it can change behind the
 /// looter's back.
@@ -143,14 +134,6 @@ pub struct Tally {
     pub changed: u32,
     pub risen: u32,
     pub mounds_robbed: u32,
-}
-
-fn words(n: u32) -> &'static str {
-    match n {
-        1 => "one mound",
-        2 => "two mounds",
-        _ => "three mounds",
-    }
 }
 
 impl World {
@@ -458,7 +441,7 @@ impl World {
             .collect()
     }
 
-    fn chalk(&mut self, pos: GridPos, text: String) {
+    pub(crate) fn chalk(&mut self, pos: GridPos, text: String) {
         self.marks.retain(|m| !(m.chalk && m.pos == pos));
         self.marks.push(Mark {
             pos,
@@ -804,7 +787,7 @@ impl World {
     /// else has already opened for it.
     pub(crate) fn rival_targets(&self, r: usize) -> Vec<usize> {
         let home = self.mounds[self.rivals[r].home].0;
-        let mut out: Vec<(u32, usize)> = (0..self.mounds.len())
+        let mut out: Vec<(bool, u32, usize)> = (0..self.mounds.len())
             .filter(|m| self.mounds[*m].1 != MoundState::Plundered)
             .filter(|m| self.zone_at(self.mounds[*m].0) != 0)
             // A mound the keepers' stone shuts is left alone.
@@ -814,18 +797,19 @@ impl World {
                 let far = mouth.distance(home);
                 let fresh =
                     matches!(state, MoundState::Sealed | MoundState::Buried) && self.mouth_open(m);
-                (if fresh { far / 4 } else { far }, m)
+                (
+                    !self.raids.deferred.contains(&m),
+                    if fresh { far / 4 } else { far },
+                    m,
+                )
             })
             .collect();
         out.sort();
-        out.into_iter().map(|(_, m)| m).collect()
+        out.into_iter().map(|(_, _, m)| m).collect()
     }
 
-    /// A gang opens a mound and strips its crypt. Returns the silver it
-    /// came away with.
-    pub(crate) fn rob_mound(&mut self, r: usize, m: usize) -> u32 {
+    fn open_mouth(&mut self, m: usize) {
         let mouth = self.mounds[m].0;
-        let zone = self.zone_at(mouth);
         // The way in.
         let seals: Vec<StructureId> = self.levels[mouth.level]
             .cell(mouth.x, mouth.y)
@@ -841,6 +825,47 @@ impl World {
         for seal in seals {
             self.remove_structure(seal);
         }
+    }
+
+    /// They got no further than the first accessible cache. A closed
+    /// burial is reckoned once and the abandoned share stays in it.
+    fn partial_dig(&mut self, r: usize, m: usize) -> Raid {
+        self.open_mouth(m);
+        let mouth = self.mounds[m].0;
+        let zone = self.zone_at(mouth);
+        let first = self
+            .structures()
+            .filter(|(_, s)| {
+                !s.gone
+                    && !s.hidden
+                    && s.pos.level == CRYPTS
+                    && self.zone_at(s.pos) == zone
+                    && s.burial.is_some()
+            })
+            .min_by_key(|(_, s)| (s.pos.x - mouth.x).abs() + (s.pos.y - mouth.y).abs())
+            .map(|(id, _)| id);
+        let Some(id) = first else {
+            self.raid_trace(r, mouth, Raid::Fail);
+            return Raid::Fail;
+        };
+        let st = &mut self.structures[id.0 as usize];
+        let worth = st.burial.take().unwrap().reckoned().max(2);
+        st.cache = None;
+        st.state = OpenState::Open;
+        st.locked = false;
+        let take = (worth * raids::rules().partial_percent / 100).clamp(1, worth - 1);
+        self.stock(id, loot::coins((worth - take) as i32));
+        self.rivals[r].haul += take;
+        self.raid_trace(r, mouth, Raid::Partial);
+        Raid::Partial
+    }
+
+    /// A gang opens a mound and strips its crypt. Returns the silver it
+    /// came away with.
+    pub(crate) fn rob_mound(&mut self, r: usize, m: usize) -> u32 {
+        let mouth = self.mounds[m].0;
+        let zone = self.zone_at(mouth);
+        self.open_mouth(m);
         // What stood guard below. The gang may leave one of its own.
         let tier = self.mound_info.get(m).map_or(1, |i| i.tier) as u32;
         let guards: Vec<crate::actor::ActorId> = self
@@ -927,19 +952,8 @@ impl World {
 
     /// A gang went below the crypts and did not come back: its gear
     /// lies in a room of the maze, and its people stand there still.
-    pub(crate) fn rival_dies_below(&mut self, r: usize) -> Option<usize> {
-        let deep: Vec<usize> = (0..self.rooms.len())
-            .filter(|n| {
-                let room = &self.rooms[*n];
-                room.level as usize == MAZE && !room.entered && room.news.is_none()
-            })
-            .filter(|n| self.room_tier(*n) >= 2 && self.room_floor(*n).len() >= 6)
-            .collect();
+    pub(crate) fn lose_rival_in(&mut self, r: usize, n: usize) {
         self.rivals[r].lost = true;
-        if deep.is_empty() {
-            return None;
-        }
-        let n = deep[self.play_rng.below_incl(deep.len() as u32 - 1) as usize];
         let members = self.rivals[r].members;
         for i in 0..members {
             let floor = self.room_floor(n);
@@ -978,7 +992,6 @@ impl World {
             self.chalk(at, sign);
         }
         self.rooms[n].news = Some(Change::Grave(name));
-        Some(n)
     }
 
     /// The other gangs' own expedition, while the looter was out on
@@ -988,7 +1001,13 @@ impl World {
     /// goes into a dig whose digger is still about: what was left there
     /// is safe for one walk to camp and back, and after that it is
     /// anyone's.
-    pub(crate) fn rivals_turn(&mut self, worked: &[usize], events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn rivals_turn(
+        &mut self,
+        worked: &[usize],
+        visited: &[usize],
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        self.bring_stories_home(events);
         if self.mounds.is_empty() {
             return 0;
         }
@@ -1028,6 +1047,7 @@ impl World {
             }
         }
         let mut opened = 0;
+        let mut attempted = worked.to_vec();
         for r in 0..self.rivals.len() {
             if self.rivals[r].lost || r >= settled {
                 continue;
@@ -1037,66 +1057,54 @@ impl World {
                 self.rivals[r].members += 1;
             }
             let members = self.rivals[r].members;
+            if self.resolve_plan(r, visited, events) {
+                continue;
+            }
             // A secret sold to the looter was sold to somebody else
             // as well: a gang goes straight for that mound.
-            let sold = self
-                .mounds_sold()
-                .into_iter()
-                .find(|m| !worked.contains(m) && self.zone_at(self.mounds[*m].0) != 0);
-            if sold.is_none()
-                && !self.districts.is_empty()
-                && members >= 3
-                && self.play_rng.percent(GOES_UNDER)
-            {
-                if self.play_rng.percent(DIES_UNDER) {
-                    self.rival_dies_below(r);
-                    say(self, events, &camp.lost, r);
-                } else {
-                    let took = self.play_rng.range(100, 300) as u32;
-                    self.rivals[r].haul += took;
-                    say(self, events, &camp.went_under, r);
+            let sold = self.mounds_sold().into_iter().find(|m| {
+                !attempted.contains(m)
+                    && !self.keeper_sealed(*m)
+                    && self.zone_at(self.mounds[*m].0) != 0
+            });
+            if sold.is_none() && !self.play_rng.percent(raids::rules().dig) {
+                continue;
+            }
+            let Some(shown) = sold.or_else(|| {
+                let targets = self.rival_targets(r);
+                // A crew turns aside while the looter is there. If it
+                // never comes back, the next crew can follow its lead.
+                if let Some(&first) = targets.first().filter(|m| worked.contains(m)) {
+                    self.raids.deferred.insert(first);
                 }
-                continue;
-            }
-            if sold.is_none() && !self.play_rng.percent(DIGS) {
-                continue;
-            }
-            let targets: Vec<usize> = match sold {
-                Some(m) => vec![m],
-                None => self
-                    .rival_targets(r)
-                    .into_iter()
-                    .filter(|m| !worked.contains(m))
-                    .take(1)
-                    .collect(),
-            };
-            let Some(&shown) = targets.first() else {
+                targets.into_iter().find(|m| !attempted.contains(m))
+            }) else {
                 continue;
             };
-            for &m in &targets {
-                self.rob_mound(r, m);
-                opened += 1;
+            attempted.push(shown);
+            let mut result = if sold.is_some() {
+                Raid::Full
+            } else {
+                self.raid_outcome()
+            };
+            match result {
+                Raid::Fail => self.raid_trace(r, self.mounds[shown].0, result),
+                Raid::Partial => result = self.partial_dig(r, shown),
+                Raid::Full => {
+                    self.rob_mound(r, shown);
+                    self.raids.deferred.remove(&shown);
+                    opened += 1;
+                }
             }
-            let line = pick_line(&mut self.play_rng, &camp.robbed)
-                .replace("{gang}", &self.rivals[r].name)
-                .replace("{leader}", &self.rivals[r].leader)
-                .replace("{n}", words(targets.len() as u32))
-                .replace("{mound}", &self.mound_place(shown));
-            events.push(Event::Message(crate::camp::sentence(&line)));
+            let line = self.raid_story(r, &self.mound_place(shown), result);
+            self.report_raid(line.clone(), events);
             // What the camp knows, the journal knows.
             let day =
                 (self.turn() / (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS)) as u32 + 1;
             self.camp.rumours.retain(|rumour| rumour.mound != shown);
-            self.camp.rumours.push(Rumour::known(
-                format!(
-                    "{} opened {} and left it empty.",
-                    self.rivals[r].name,
-                    self.mound_place(shown)
-                ),
-                shown,
-                RumourTier::DiggersWord,
-                day,
-            ));
+            self.camp
+                .rumours
+                .push(Rumour::known(line, shown, RumourTier::DiggersWord, day));
             if self.rivals[r].members < members {
                 say(self, events, &camp.lost_one, r);
             }
@@ -1105,6 +1113,7 @@ impl World {
                 say(self, events, &camp.broke_up, r);
             }
         }
+        self.plan_raids(events);
         opened
     }
 
@@ -1114,6 +1123,12 @@ impl World {
     pub(crate) fn restock(&mut self, events: &mut Vec<Event>) -> Tally {
         let mut tally = Tally::default();
         self.restocks += 1;
+        let visited: Vec<usize> = self
+            .rooms
+            .iter()
+            .enumerate()
+            .filter_map(|(n, room)| (room.entered && room.level as usize == MAZE).then_some(n))
+            .collect();
         // Where the looter has been digging, before the rooms forget.
         let worked: Vec<usize> = (0..self.mounds.len())
             .filter(|m| {
@@ -1159,7 +1174,7 @@ impl World {
         tally.risen = self.dead_spread(events);
         tally.risen += self.hands_restock(events);
         tally.risen += self.fallen_restock(events);
-        tally.mounds_robbed = self.rivals_turn(&worked, events);
+        tally.mounds_robbed = self.rivals_turn(&worked, &visited, events);
         tally
     }
 
@@ -1556,6 +1571,47 @@ mod tests {
     }
 
     #[test]
+    fn a_partial_dig_takes_one_share_and_leaves_the_other_in_the_crypt() {
+        let mut w = field();
+        let r = w.new_rival().unwrap();
+        let target = w
+            .rival_targets(r)
+            .into_iter()
+            .find(|m| {
+                let zone = w.zone_at(w.mounds[*m].0);
+                w.structures().any(|(_, s)| {
+                    !s.gone
+                        && !s.hidden
+                        && s.pos.level == CRYPTS
+                        && w.zone_at(s.pos) == zone
+                        && s.burial.is_some()
+                })
+            })
+            .unwrap();
+        let mouth = w.mounds[target].0;
+        let zone = w.zone_at(mouth);
+        let count = |w: &World| {
+            w.structures()
+                .filter(|(_, s)| {
+                    s.pos.level == CRYPTS && w.zone_at(s.pos) == zone && s.burial.is_some()
+                })
+                .count()
+        };
+        let before = count(&w);
+        let start = w.items.len();
+        assert_eq!(w.partial_dig(r, target), Raid::Partial);
+        assert_eq!(count(&w), before - 1);
+        assert!(w.mouth_open(target));
+        assert_ne!(w.mounds[target].1, MoundState::Plundered);
+        assert!(w.rivals[r].haul > 0);
+        let finds = &w.items[start..];
+        assert!(finds.iter().any(|i| i.kind == ItemKind::Coins));
+        assert!(finds
+            .iter()
+            .any(|i| i.kind == ItemKind::Torch && i.location == ItemLocation::Ground(mouth)));
+    }
+
+    #[test]
     fn a_gang_goes_first_to_a_mound_someone_else_opened() {
         let mut w = field();
         let r = w.new_rival().unwrap();
@@ -1666,7 +1722,8 @@ mod tests {
         let r = w.new_rival().unwrap();
         let members = w.rivals()[r].members as usize;
         let before = creatures(&w);
-        let n = w.rival_dies_below(r).expect("a room in the maze");
+        let n = *w.raid_rooms().first().expect("a room in the maze");
+        w.lose_rival_in(r, n);
         assert!(w.rivals()[r].lost);
         assert_eq!(creatures(&w), before + members);
         let room = w.rooms()[n].clone();

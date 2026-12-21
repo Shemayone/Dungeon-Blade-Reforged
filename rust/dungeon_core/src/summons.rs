@@ -64,16 +64,67 @@ impl World {
         self.visitor_route(Visitor::Guide, Some(from))
     }
 
-    /// The walk and the travelling companion yield to the same people,
-    /// loose goods and usable features.
-    pub(crate) fn visitor_clear(&self) -> impl Fn(GridPos) -> bool + '_ {
+    /// Two standing posts, independent of the courier who brings the
+    /// summons. The flag is true for the bodyguard inside. The renderer
+    /// applies visibility and roof cover, as for other people in camp.
+    pub fn pavilion_guards(&self) -> Vec<(GridPos, bool)> {
+        if !self.at_camp() {
+            return Vec::new();
+        }
+        self.guard_posts(self.free_for_visitor())
+    }
+
+    pub fn pavilion_guard_at(&self, p: GridPos) -> Option<bool> {
+        if Some(p.level) != self.camp.level {
+            return None;
+        }
+        self.pavilion_guards()
+            .into_iter()
+            .find_map(|(at, inside)| (at == p).then_some(inside))
+    }
+
+    fn guard_posts(&self, clear: impl Fn(GridPos) -> bool) -> Vec<(GridPos, bool)> {
+        let mut guards = Vec::new();
+        if !self.at_camp() {
+            return guards;
+        }
+        let Some(tent) = crate::data::data()
+            .camp
+            .plots
+            .iter()
+            .find(|p| p.site == crate::settlement::Site::Buyer)
+        else {
+            return guards;
+        };
+        let (x, y) = tent.outside();
+        let door = GridPos::new(self.player().pos.level, x, y);
+        // Stand beside the flap. Leave both its approach and the aisle
+        // inside free even when the looter steps onto a guard's post.
+        let outside = (0..=1)
+            .flat_map(|dy| [-1, 1, -2, 2].map(|dx| door.offset(dx, dy)))
+            .find(|&p| !self.reserved_entrance(p) && clear(p));
+        if let Some(p) = outside {
+            guards.push((p, false));
+        }
+        let inside = (tent.y..y)
+            .flat_map(|row| [1, -1, 2, -2].map(|dx| door.offset(dx, row - y)))
+            .find(|&p| {
+                self.camp_plot(p) == Some(tent) && self.camp_tile(p) == Some('.') && clear(p)
+            });
+        if let Some(p) = inside {
+            guards.push((p, true));
+        }
+        guards
+    }
+
+    /// The sentries, the walk and the travelling companion yield to the
+    /// same people, loose goods and usable features.
+    fn free_for_visitor(&self) -> impl Fn(GridPos) -> bool + '_ {
         let walkers = self.walkers();
         let ghost = self.whisperer_in_view();
         let fighter = self.fighter_position();
         move |p| {
             self.is_passable(p)
-                && self.is_visible(p)
-                && !self.covered(p)
                 && self.actor_at(p).is_none()
                 && ghost != Some(p)
                 && fighter != Some(p)
@@ -82,6 +133,17 @@ impl World {
                     .current_level()
                     .cell(p.x, p.y)
                     .is_some_and(|c| !c.has_entities())
+        }
+    }
+
+    pub(crate) fn visitor_clear(&self) -> impl Fn(GridPos) -> bool + '_ {
+        let clear = self.free_for_visitor();
+        let guards = self.guard_posts(&clear);
+        move |p| {
+            self.is_visible(p)
+                && !self.covered(p)
+                && clear(p)
+                && !guards.iter().any(|&(at, _)| at == p)
         }
     }
 
@@ -163,5 +225,115 @@ impl World {
             route.push(destination);
         }
         route
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dialogue::Next;
+    use crate::{Background, Event, Interaction, InteractionTarget, ItemKind, ItemLocation};
+
+    fn camp() -> (World, GridPos) {
+        let b = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", b.character(), Some(b));
+        w.region = Some(crate::region::Region::new(7));
+        w.start_at_camp(30);
+        let tent = crate::data::data()
+            .camp
+            .plots
+            .iter()
+            .find(|p| p.site == crate::settlement::Site::Buyer)
+            .unwrap();
+        let (x, y) = tent.outside();
+        let door = GridPos::new(w.player().pos.level, x, y);
+        stand(&mut w, door);
+        (w, door)
+    }
+
+    fn stand(w: &mut World, at: GridPos) {
+        assert!(w.is_passable(at));
+        w.player_mut().pos = at;
+        w.refresh_sight();
+    }
+
+    #[test]
+    fn both_posts_avoid_the_door_and_yield_to_people_goods_and_the_two_approaches() {
+        let (mut w, door) = camp();
+        w.story.open = Some(1);
+        let posts = w.pavilion_guards();
+        assert_eq!(posts.len(), 2);
+        let (outer, inner) = (posts[0].0, posts[1].0);
+        assert!(w.camp_plot(outer).is_none());
+        assert_eq!(
+            w.camp_plot(inner).unwrap().site,
+            crate::settlement::Site::Buyer
+        );
+        assert_ne!(outer.x, door.x);
+        assert_ne!(inner.x, door.x);
+        assert!(w.is_passable(outer) && w.is_passable(inner));
+        assert!(w.guard_waiting() && w.guide_waiting());
+        for path in [w.guard_route(), w.guide_route()] {
+            assert!(!path.is_empty());
+            assert!(!path.contains(&outer) && !path.contains(&inner));
+        }
+        assert_eq!(w.pavilion_guards(), posts);
+        w.spawn_item(ItemKind::Dagger, ItemLocation::Ground(outer))
+            .unwrap();
+        stand(&mut w, inner);
+        let shifted = w.pavilion_guards();
+        assert_eq!(shifted.len(), 2);
+        assert!(shifted
+            .iter()
+            .all(|&(at, _)| at != outer && at != inner && at.x != door.x));
+        stand(&mut w, GridPos::new(0, 3, 4));
+        assert!(w.pavilion_guards().is_empty());
+    }
+
+    #[test]
+    fn a_closed_roof_hides_the_bodyguard_and_the_two_introductions_survive_reload() {
+        let (mut w, door) = camp();
+        let posts = w.pavilion_guards();
+        let bodyguard = posts[1].0;
+        assert!(w.covered(bodyguard) && w.default_interaction(bodyguard).is_none());
+        let before = w.turn();
+        for (at, inside) in posts {
+            if inside {
+                stand(&mut w, at.offset(0, 1));
+            }
+            assert_eq!(w.pavilion_guard_at(at), Some(inside));
+            let talk = (InteractionTarget::Walker(at), Interaction::Talk);
+            assert_eq!(w.default_interaction(at), Some(talk));
+            let topic = w
+                .interact(talk.0, talk.1)
+                .into_iter()
+                .find_map(|e| match e {
+                    Event::Dialogue(t) => Some(t),
+                    _ => None,
+                })
+                .unwrap();
+            let (page, meet) = w.opening_dialogue(&topic).unwrap();
+            assert_eq!(page.name, World::pavilion_guard_name(inside));
+            assert!(page
+                .replies
+                .iter()
+                .any(|r| matches!(r.next, Next::Follow(_))));
+            w.perform(meet.unwrap());
+            let saved = postcard::to_allocvec(&w).unwrap();
+            w = postcard::from_bytes(&saved).unwrap();
+            w.refresh_sight();
+            let (repeat, action) = w.opening_dialogue(&topic).unwrap();
+            assert!(action.is_none());
+            assert_ne!(repeat.line, page.line);
+            let Next::Page(question) = &repeat.replies[0].next else {
+                panic!()
+            };
+            assert!(!w.dialogue(question).unwrap().line.is_empty());
+            stand(&mut w, door.offset(0, 3));
+            assert!(w.dialogue(question).is_none());
+        }
+        assert_eq!(w.turn(), before);
+        assert!(w.meetings.met.contains("inner_guard") && w.meetings.met.contains("outer_guard"));
+        assert!(!w.lore.journal.iter().any(|s| s == "guard_message"));
     }
 }

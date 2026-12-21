@@ -119,6 +119,8 @@ pub enum Action {
     AskFighter(crate::varashi::Choice),
     KeepFinds(usize, u32, crate::silver::Answer),
     Meet(crate::meetings::Contact),
+    /// Explicit shovel use. Walking or using a bare tile never starts work.
+    Dig(GridPos),
 }
 
 /// Costs in hundredths of a turn.
@@ -397,6 +399,7 @@ impl World {
             Action::Parley(approach) => self.player_parley(approach, events),
             Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
+            Action::Dig(at) => self.start_dig(at, events),
             Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
                 self.player_interact(target, interaction, events)

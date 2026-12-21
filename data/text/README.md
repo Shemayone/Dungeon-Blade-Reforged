@@ -4,6 +4,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 
 | File | What it holds |
 | --- | --- |
+| `dig.ron` | Shovel commands, refusal lines and results. `{x}` and `{y}` locate the entrance. |
+| `raids.ron` | The journal heading, warnings, raid accounts and trail marks. Use `{gang}`, `{leader}` and `{place}` for the crew, speaker and destination. |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
 | `meetings.ron` | Each speaker has an opening `line`, optional player `reply` and spoken `follow`. Use `{looter}`, `{name}` for the speaker and `{fee}` for the guide. The [offline editor](../../tools/dialogue/README.md) previews these and other dialogue files. Restart the debug game to try revised introductions. |
 | `tutorial.ron` | The invitation uses `{fee}` in whole silver. The first lesson uses `{way}` for directions from the current location. Each lesson needs a title, speech and four pairs of controls and explanations. Write a rebindable key by its default name in braces, such as `{X}`. Review links use `{topic}`. The `advice` record supplies the free questions, answers and the invitation to find the guide by the alehouse. |

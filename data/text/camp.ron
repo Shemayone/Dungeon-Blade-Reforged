@@ -233,7 +233,7 @@
             id: "patron",
             place: "the red tent",
             name: "the veiled buyer",
-            examine: "A tall woman in a heavy red veil, seated among candles, with a pair of silent guards at the tent flap. Her hands are very white and very still. She does not haggle.",
+            examine: "A tall woman in a heavy red veil, seated among candles. A guard stands beside her and another watches the road outside. Her hands are very white and very still. She does not haggle.",
             greetings: [
                 "Show me what you have brought me.",
                 "You are the one who goes deep. Good. I need someone who goes deep.",

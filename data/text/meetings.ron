@@ -49,6 +49,16 @@
         reply: "Who teaches sword work here?",
         follow: "See [fighter] by the board. Watch her feet when she steps in. She’s taken three of us off ours this morning.",
     ),
+    "outer_guard": (
+        line: "Easy there, friend. A man caught his boot in that rope yesterday and brought half the tent down. My lady will see you.",
+        reply: "Do I need an invitation?",
+        follow: "No. Step in through the middle flap. She’ll tell you herself if you’re wasting her time.",
+    ),
+    "inner_guard": (
+        line: "Welcome. Give your eyes a moment. When I first took this post, all I could see was a hundred little flames.",
+        reply: "Why does she need so many candles?",
+        follow: "She holds a flame behind a burial mask to find the cracks. Sometimes she keeps looking long after she’s set the mask down.",
+    ),
     "patron": (
         line: "Close the flap, {looter}. Some of the things I seek would fetch very little silver in the market. They matter a great deal to me.",
         reply: "Why meet me in private?",

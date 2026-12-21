@@ -121,6 +121,12 @@
     work_done: [
         "A shout {dir}, cut short, and the ring of a lid going over. Somebody has got into something.",
     ],
+    work_failed: [
+        "Iron clatters on the floor {dir}. \"Leave the spike! That lid won't budge.\"",
+    ],
+    work_partial: [
+        "A lid grinds back {dir}. \"Take this lot and run. Leave the loose coin.\"",
+    ],
     gone: [
         "The lights of {gang} go up out of the place and are gone.",
     ],

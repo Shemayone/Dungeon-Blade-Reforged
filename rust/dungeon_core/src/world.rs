@@ -282,6 +282,9 @@ pub struct World<
     Guests = CampGuests,
     Goods = crate::goods::Goods,
     Meetings = Personal,
+    Raids = crate::raids::Reports,
+    Dug = Vec<GridPos>,
+    Crown = Option<(GridPos, u32)>,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -516,6 +519,11 @@ pub struct World<
     pub(crate) goods: Goods,
     /// First meetings, mood and the day's comforts.
     pub(crate) meetings: Meetings,
+    /// What happened on this field stays here when the looter moves on.
+    pub(crate) raids: Raids,
+    pub(crate) dug: Dug,
+    /// Center and radius of the hill. Older fields keep their original terrain.
+    pub(crate) crown: Crown,
 }
 
 impl World {
@@ -636,6 +644,9 @@ impl World {
             guests: Default::default(),
             goods: Default::default(),
             meetings: Default::default(),
+            raids: Default::default(),
+            dug: Vec::new(),
+            crown: None,
         }
     }
 
@@ -1398,6 +1409,7 @@ impl World {
         if near
             && (self.walker_at(pos).is_some()
                 || self.fighter_position() == Some(pos)
+                || self.pavilion_guard_at(pos).is_some()
                 || self.radnar_at_alehouse() == Some(pos))
         {
             out.push((InteractionTarget::Walker(pos), Interaction::Talk));

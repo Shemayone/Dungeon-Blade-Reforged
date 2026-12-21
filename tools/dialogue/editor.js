@@ -32,6 +32,7 @@ function speaker(g) {
 
 function face(g) {
     const key = speaker(g);
+    if (g.key === "outer_guard" || g.key === "inner_guard") return art + "player/knight_portrait.png";
     if (portraits.includes(key)) return art + "portraits/" + key + ".png";
     if (key === "patron") return art + "portraits/ysveth_veiled.png";
     if (["hesk", "bronze", "lost"].includes(key)) {
@@ -48,6 +49,11 @@ function resolve(text) {
 
 function speakerName(g) {
     const key = speaker(g);
+    if (g.key === "outer_guard" || g.key === "inner_guard") {
+        const guard = library.get("conversations")?.groups.find(row => row.key === g.key);
+        const name = guard?.fields.find(f => f.path.at(-1) === "name")?.value;
+        if (name) return resolve(name);
+    }
     const camp = library.get("camp")?.groups.find(row => row.label.toLowerCase() === key);
     const label = camp?.fields.find(f => f.path.at(-1) === "name")?.value;
     if (label) return resolve(label);

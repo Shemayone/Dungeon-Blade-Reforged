@@ -15,6 +15,7 @@ pub enum Speaker {
     Retired(u8),
     Bench(GridPos),
     Walker(GridPos),
+    Sentry(bool), // true for the bodyguard inside the red pavilion
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +25,7 @@ pub enum Subject {
     Confidence,
     Advice,
     More,
+    Raids(usize),
 }
 
 #[derive(Deserialize)]
@@ -40,14 +42,29 @@ struct Visit {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Sentry {
+    name: String,
+    greeting: String,
+    question: String,
+    answer: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Book {
     visits: BTreeMap<String, Visit>,
+    outer_guard: Sentry,
+    inner_guard: Sentry,
     back: String,
     leave: String,
     street: String,
     neutral: String,
     friendly: String,
     warning: String,
+    raids: String,
+    quiet: String,
+    another: String,
+    again: String,
     advice: Vec<String>,
     passers: HashMap<Background, (String, String, String)>,
     retired: (String, String),
@@ -56,6 +73,14 @@ struct Book {
     hail: String,
     news: String,
     aside: String,
+}
+
+fn sentry(inside: bool) -> &'static Sentry {
+    if inside {
+        &book().inner_guard
+    } else {
+        &book().outer_guard
+    }
 }
 
 fn book() -> &'static Book {
@@ -72,6 +97,10 @@ fn book() -> &'static Book {
 
 pub(crate) fn crew_greeting() -> &'static str {
     &book().hail
+}
+
+pub(crate) fn raid_question() -> &'static str {
+    &book().raids
 }
 
 pub(crate) fn has_visit(id: &str) -> bool {
@@ -94,6 +123,28 @@ fn plain(words: &str, next: Next) -> Reply {
 }
 
 impl World {
+    /// One report per page. Listening spends neither a crew's news nor
+    /// a burglar's rumour exchange, and the same story can be heard again.
+    pub(crate) fn raid_answer(
+        &self,
+        n: usize,
+        replies: &mut Vec<Reply>,
+        page: impl Fn(usize) -> Next,
+    ) -> Option<String> {
+        let news = self.raid_news();
+        let b = book();
+        if news.is_empty() && n == 0 {
+            return Some(b.quiet.clone());
+        }
+        let line = news.get(n)?;
+        if n + 1 < news.len() {
+            replies.push(plain(&b.another, page(n + 1)));
+        } else if n > 0 {
+            replies.push(plain(&b.again, page(0)));
+        }
+        Some(line.clone())
+    }
+
     pub(crate) fn welcome(&self, who: Speaker, line: String, events: &mut Vec<Event>) {
         events.push(Event::Dialogue(Topic::Visit(who, Subject::Welcome(line))));
     }
@@ -118,6 +169,10 @@ impl World {
         self.nearby_walker(p).map(|w| w.background)
     }
 
+    pub fn pavilion_guard_name(inside: bool) -> &'static str {
+        &sentry(inside).name
+    }
+
     pub(crate) fn speak_on_road(&self, p: GridPos, events: &mut Vec<Event>) -> u32 {
         if self.fighter_position() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Fighter));
@@ -125,6 +180,12 @@ impl World {
             events.push(Event::Dialogue(Topic::Advice(
                 crate::tutorial::Advice::Welcome,
             )));
+        } else if let Some(inside) = self.pavilion_guard_at(p).filter(|_| self.beside(p)) {
+            self.welcome(
+                Speaker::Sentry(inside),
+                sentry(inside).greeting.clone(),
+                events,
+            );
         } else if let Some(bg) = self.walker_at(p) {
             self.welcome(Speaker::Walker(p), book().passers[&bg].0.clone(), events);
         } else {
@@ -212,6 +273,9 @@ impl World {
         if !self.at_camp() && !matches!(who, Speaker::Walker(_)) {
             return None;
         }
+        if matches!(subject, Subject::Raids(_)) && who != Speaker::Trader(Trader::Keeper) {
+            return None;
+        }
         let b = book();
         let mut replies = Vec::new();
         let more = matches!(subject, Subject::Welcome(_) | Subject::More);
@@ -261,7 +325,13 @@ impl World {
                         Next::Page(Topic::Fighter),
                     ));
                 }
+                if more && t == Trader::Keeper {
+                    replies.push(plain(raid_question(), page(Subject::Raids(0))));
+                }
                 let line = match subject {
+                    Subject::Raids(n) => {
+                        self.raid_answer(*n, &mut replies, |i| page(Subject::Raids(i)))?
+                    }
                     Subject::Confidence => self.remembered(v)?.text.clone(),
                     Subject::More => person.idle.first()?.clone(),
                     _ => v.answer.clone(),
@@ -271,6 +341,28 @@ impl World {
                     person.place.clone(),
                     Portrait::Trader(t),
                     line,
+                )
+            }
+            Speaker::Sentry(inside) => {
+                if !self
+                    .pavilion_guards()
+                    .into_iter()
+                    .any(|(at, post)| post == inside && self.beside(at))
+                {
+                    return None;
+                }
+                let guard = sentry(inside);
+                let line = if more {
+                    replies.push(personal(&guard.question));
+                    &guard.greeting
+                } else {
+                    &guard.answer
+                };
+                (
+                    guard.name.clone(),
+                    Trader::Patron.person().place.clone(),
+                    Portrait::Looter(Some(Background::Knight)),
+                    line.clone(),
                 )
             }
             Speaker::Retired(n) => {
@@ -518,11 +610,57 @@ mod tests {
             if t == Trader::Hiring {
                 assert_eq!(replies.len(), 4);
                 assert_eq!(replies[2].next, Next::Page(Topic::Fighter));
+            } else if t == Trader::Keeper {
+                assert_eq!(replies.len(), 4);
+                assert_eq!(replies[2].words, raid_question());
+                let Next::Page(question) = &replies[2].next else {
+                    panic!()
+                };
+                let answer = w.dialogue(question).unwrap();
+                assert_eq!(answer.line, book().quiet);
+                assert_eq!(answer.replies[0].next, Next::Business(t));
+                assert_eq!(
+                    answer.replies[1].next,
+                    Next::Page(Topic::Visit(Speaker::Trader(t), Subject::More))
+                );
+                assert_eq!(answer.replies[2].next, Next::Leave);
             } else {
                 assert_eq!(replies.len(), 3);
             }
             assert!(w.perform(Action::Confide(t)).contains(&Event::Blocked));
         }
+    }
+
+    #[test]
+    fn a_keeper_tells_the_latest_story_first_and_checks_reach_again() {
+        let mut w = camp();
+        let t = Trader::Keeper;
+        let (id, _) = w.camp_folk().find(|(_, trader)| *trader == t).unwrap();
+        let p = w.structure(id).pos;
+        let bed = w.player().pos;
+        w.player_mut().pos = Dir8::ALL
+            .into_iter()
+            .map(|d| p.offset(d.delta().0, d.delta().1))
+            .find(|&at| w.is_passable(at) && w.camp_edge(at, p))
+            .unwrap();
+        w.refresh_sight();
+        w.raids
+            .stories
+            .extend(["Yesterday.".into(), "Today.".into()]);
+        let who = Speaker::Trader(t);
+        let first = Topic::Visit(who, Subject::Raids(0));
+        let latest = w.dialogue(&first).unwrap();
+        assert_eq!(latest.line, "Today.");
+        let Next::Page(next) = &latest.replies[1].next else {
+            panic!()
+        };
+        let older = w.dialogue(next).unwrap();
+        assert_eq!(older.line, "Yesterday.");
+        assert_eq!(older.replies[1].next, Next::Page(first.clone()));
+        assert!(w.visit(who, &Subject::Raids(2)).is_none());
+        w.player_mut().pos = bed;
+        w.refresh_sight();
+        assert!(w.dialogue(&first).is_none());
     }
 
     #[test]

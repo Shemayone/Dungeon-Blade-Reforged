@@ -90,6 +90,8 @@ impl World {
             Guard => return None, // The buyer's summons is recorded in the world journal.
             Fighter => common("varashi"),
             Visitor(Speaker::Trader(t)) => common(&t.person().id),
+            Visitor(Speaker::Sentry(false)) => common("outer_guard"),
+            Visitor(Speaker::Sentry(true)) => common("inner_guard"),
             Visitor(Speaker::Retired(i)) => ("retired", format!("retired/{i}")),
             Visitor(Speaker::Bench(p)) => match self.camp_tile(p)? {
                 '%' => common("bench"),
@@ -191,8 +193,18 @@ mod tests {
             .into_iter()
             .map(|t| t.person().id.as_str())
             .chain([
-                "radnar", "varashi", "retired", "bench", "rival", "walker", "crew", "hesk",
-                "bronze", "lost",
+                "radnar",
+                "varashi",
+                "retired",
+                "bench",
+                "rival",
+                "walker",
+                "crew",
+                "hesk",
+                "bronze",
+                "lost",
+                "outer_guard",
+                "inner_guard",
             ]);
         for key in all {
             assert!(source.contains_key(key), "missing introduction for {key}");

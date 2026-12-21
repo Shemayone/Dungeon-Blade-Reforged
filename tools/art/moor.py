@@ -99,6 +99,120 @@ def meadow():
     return im
 
 
+def crown():
+    """A low circular scarp under the great barrows. The original turf
+    shows through the summit. Breaks in the stone follow old footpaths."""
+    side = 1536
+    center = side // 2
+    radius = side * .465
+    out = Image.new("RGBA", (side, side))
+    d = ImageDraw.Draw(out)
+    r = Random(29411)
+    broad, fine = [noise(r, out.size, step) for step in (96, 27)]
+    palette = [tuple(bytes.fromhex(tone[1:])) for tone in TURF]
+
+    def contour(x, y):
+        u, v = (x-center)/radius, (y-center)/radius
+        n = broad(x, y) + .36*fine(x, y)
+        height = (u*u + v*v)**.5 + n*.028
+        return height, n, -(u+v)*.7
+
+    for y in range(side):
+        for x in range(side):
+            height, n, facing = contour(x, y)
+            if height > 1.055:
+                continue
+            # A bright inner lip, three cuts of sod and the shadow
+            # under the foot. The south-eastern slope is much darker.
+            bank = min(1., max(0., (height-.73)*7))
+            tone = 7.3 + n*1.5 + facing - bank*(3.3 - facing*2.7)
+            if .793 < height < .814 or .892 < height < .901:
+                tone += 1.3
+            if .818 < height < .837 or .903 < height < .918:
+                tone -= 1.45
+            if height > .97:
+                tone -= 2.2
+            strength = min(1., .42 + bank*.61, (1.055-height)*20)
+            t = max(0, min(11, int(tone + r.uniform(-.75, .75))))
+            d.point((x, y), palette[t]+(int(255*strength),))
+
+    for _ in range(16500):
+        a = r.random()*2*pi
+        dist = radius*r.uniform(.65, 1.01)
+        x, y = round(center+cos(a)*dist), round(center+sin(a)*dist)
+        height, n, facing = contour(x, y)
+        tone = int(max(2, min(8, 6+n+facing*2 - 3*(height > .86))))
+        if r.random() < .35:
+            tuft(d, r, x, y, tone, 3)
+        else:
+            d.line((x, y, x+r.randint(1, 5), y-1), TURF[tone+r.choice([-1, 1])])
+
+    # Broken courses of kerb stones. The gaps are still walkable.
+    for k in range(440):
+        a = 2*pi*k/440
+        if abs(sin(a*4)) < .18 or r.random() < .27:
+            continue
+        dist = radius*(.955+.009*cos(13*a)+.014*sin(7*a))
+        x, y = round(center+cos(a)*dist), round(center+sin(a)*dist)
+        shade = round(-cos(a)-sin(a))
+        for _ in range(r.randint(1, 4)):
+            rock(d, r, x+r.randint(-6, 6), y+r.randint(-4, 5),
+                 r.randint(5, 12), r.randint(3, 8), shade)
+        if k % 5 == 0:
+            heather(d, r, x+6, y+5, r.randint(4, 8), k % 3 == 0)
+    return out
+
+
+def old_road():
+    """Broken paving on worn earth. N, E, S, W are bits 0..3.
+    End fragments trail off into loose stones and heather."""
+    sheet = Image.new("RGBA", (32*16*3, 32))
+    for frame in range(48):
+        tile = Image.new("RGBA", (32, 32))
+        d = ImageDraw.Draw(tile)
+        mask, wear = frame % 16, frame // 16
+        r = Random(737+frame)
+
+        def distance(x, y):
+            u, v = x-15.5, y-15.5
+            dx = abs(u) if mask & (1 if v < 0 else 4) else 32
+            dy = abs(v) if mask & (8 if u < 0 else 2) else 32
+            return min((u*u+v*v)**.5, dx, dy)
+
+        # Mossy wheel ruts broken by coarse, pale flags.
+        for y in range(32):
+            for x in range(32):
+                dist = distance(x, y)
+                edge = 10 + r.randrange(-3, 4)
+                if dist < edge and r.random() > .04*wear:
+                    shade = r.choices([2, 3, 4, 5], [2, 6, 4, 1])[0]
+                    colour = SOIL[shade] if dist < 8 else TURF[shade]
+                    d.point((x, y), tuple(bytes.fromhex(colour[1:]))+(r.randrange(120, 210),))
+        for y in range(-2, 36, 6):
+            for x in range(-4+(y//6 % 2)*4, 38, 9):
+                if distance(x, y) > r.randint(6, 10) or r.random() < .11+.16*wear:
+                    continue
+                u, v = x+r.randint(-1, 0), y+r.randint(0, 1)
+                w, h = r.randint(3, 4), r.randint(1, 2)
+                tone = r.choice([4, 5, 5, 6])
+                slab = [(u-w, v-h+1), (u-w+1, v-h), (u+w-1, v-h),
+                        (u+w, v+h-1), (u+w-1, v+h), (u-w+1, v+h)]
+                d.polygon([(a+1, b+1) for a,b in slab], STONE[1])
+                d.polygon(slab, STONE[tone])
+                d.line(slab[:3], STONE[tone+2])
+                if r.random() < .4:
+                    d.line((u, v-h, u+2, v+h), STONE[3])
+        for _ in range(34):
+            x, y = r.randrange(32), r.randrange(32)
+            if 7 < distance(x, y) < 14:
+                if r.random() < .28:
+                    tuft(d, r, x, y, r.randrange(3, 6))
+                else:
+                    d.line((x, y, x+r.randrange(3), y), STONE[r.choice([3, 4, 6, 7])])
+        sheet.paste(tile, (frame*32, 0))
+    return sheet
+
+
 def hill(w, h, style, variant):
     """The bank has an uneven boss and a low skirt of exposed rock.
     A squarer foot keeps the corner stones over the impassable cells."""
@@ -339,6 +453,8 @@ def pair(w, h, style):
 
 def build():
     return {'surface/moor.png': meadow(),
+            'surface/crown.png': crown(),
+            'surface/old_road.png': old_road(),
             'surface/landmarks.png': scenery(),
             'surface/cairn.png': pair(192, 192, 0),
             'surface/barrow.png': pair(320, 288, 1),

@@ -21,9 +21,29 @@ test("all shipped dialogue books survive an unchanged save byte for byte", () =>
     }
 });
 
+test("rival plans and expedition reports keep their crew and destination slots", () => {
+    for (const [type, group, story] of [
+        ["raids", "warning", "{gang} leave at dusk. {leader} is taking them to {place}."],
+        ["restock", "camp/robbed", "“Too late.” {mound} fell to {gang}."],
+    ]) {
+        const b = load(type);
+        const line = b.groups.find(g => g.key === group).fields[0];
+        line.value = story.replace("{gang}", "{leader}");
+        assert.throws(() => write(b, names), /slots/);
+        line.value = story;
+        const copy = parse(write(b, names), b.name);
+        assert.equal(copy.groups.find(g => g.key === group).fields[0].value, story);
+    }
+});
+
 test("one complete three-part exchange per speaker, including the patron", () => {
     const b = load("meetings");
     assert.ok(b.groups.some(g => g.key === "patron"));
+    for (const key of ["inner_guard", "outer_guard"]) {
+        assert.ok(b.groups.some(g => g.key === key));
+        const lines = load("conversations").groups.find(g => g.key === key);
+        assert.deepEqual(lines.fields.map(f => f.path.at(-1)), ["name", "greeting", "question", "answer"]);
+    }
     for (const g of b.groups) {
         assert.deepEqual(g.fields.map(f => f.path.at(-1)), ["line", "reply", "follow"], g.key);
     }

@@ -23,6 +23,10 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `region.ron` | The region: which kinds of field lie in each ring, how many times the trail a ring's fields are from camp, what the old diggers ask for the way to one, and how fast a field left alone is restocked |
 | `tombs/*.ron` | The hand-made tombs: socket, where each may lie, its map, what stands in it, its named pieces and its puzzle (legend in `tombs/README.md`) |
 | `provisions.ron` | Rations, water, time costs and deprivation. The mood table sets losses and thresholds and assigns Poor, Plain, Good or Fine to food, drink and rest. Each category tracks its best nonzero score until dawn. |
+| `dig.ron` | Shovel search time, Toil difficulty, stamina cost, percent chance and weighted finds for fresh soil. Buried entrances keep their own depth. |
+| `antiquities.ron` | Distance between mounds, clearance at the signpost, spacing of road fragments and groups of monoliths. The circle, arc and avenue lists give offsets in tiles, with the carved stone first. |
+| `secrets.ron` | Placement chances per eligible room and four passage layouts. The first row fits an existing wall. Each layout uses one or two hidden doors and leaves a small find. |
+| `raids.ron` | Rival mound and maze chances, minimum party size, loss below, failure and partial haul chances, the share kept, silver range and number of stories. All chances are percentages. |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

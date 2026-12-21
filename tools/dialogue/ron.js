@@ -3,7 +3,7 @@
 "use strict";
 const DialogueBook = (() => {
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
-        "burglars", "hired", "parley", "keepers", "voices", "whispers"];
+        "burglars", "hired", "parley", "keepers", "voices", "whispers", "raids", "restock"];
     const meetings = ["line", "reply", "follow"];
     const title = s => s.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 
@@ -113,6 +113,7 @@ const DialogueBook = (() => {
             if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron"].includes(path[0])) {
                 depth = 2;
             }
+            if (type === "restock" && path.length > 2) depth = 2;
             const key = path.slice(0, depth).join("/");
             const label = ids.get(key) ?? key.split("/").at(-1);
             const group = key ? title(label) : "General";

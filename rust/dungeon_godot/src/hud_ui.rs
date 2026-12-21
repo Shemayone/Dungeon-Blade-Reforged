@@ -420,6 +420,27 @@ fn day(c: &mut Gd<CanvasItem>, world: &World, centre: Vector2) {
     c.draw_circle(body, 4.0, colour);
 }
 
+/// Show the common slope under the individual barrows at low zoom.
+pub(crate) fn moor_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
+    let Some((center, radius)) = world.crown().filter(|(p, _)| p.level == pos.level) else {
+        return [58, 82, 44];
+    };
+    let (dx, dy) = ((pos.x - center.x) as f32, (pos.y - center.y) as f32);
+    let d = (dx * dx + dy * dy).sqrt() / radius as f32;
+    if d > 1.04 {
+        return [58, 82, 44];
+    }
+    let shade = (dx + dy) / radius as f32;
+    let tone = if d > 0.96 {
+        0.
+    } else if d > 0.8 {
+        24. - shade * 16.
+    } else {
+        41. - 16. * d - 9. * shade
+    } as u8;
+    [42 + tone, 60 + tone, 39 + tone / 3]
+}
+
 /// Raise the crown out of the stone ring on both maps.
 pub(crate) fn hill_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
     // Keep the western shoulder bright and the eastern edge in shade,
@@ -468,7 +489,8 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
                 let [r, g, b] = hill_colour(world, dungeon_core::GridPos::new(here.level, x, y));
                 Color::from_rgba8(r, g, b, 255)
             } else if here.level == 0 && matches!(tile, dungeon_core::Tile::Grass { .. }) {
-                Color::from_rgba8(58, 76, 57, 255)
+                let [r, g, b] = moor_colour(world, dungeon_core::GridPos::new(here.level, x, y));
+                Color::from_rgba8(r, g, b, 255)
             } else if tile.is_walkable() {
                 floor
             } else {

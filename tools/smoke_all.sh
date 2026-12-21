@@ -55,6 +55,7 @@ FIRST=(
 )
 SECOND=(
   "field field field 7"
+  "shovel shovel shovel 7"
   "maze maze maze 7"
   "map map map 7"
   "roster roster roster 7"

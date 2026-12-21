@@ -25,6 +25,7 @@ pub enum Page {
     Rumours,
     Hire,
     Share,
+    Raids(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -215,12 +216,13 @@ struct Contact {
 }
 
 impl Partner {
-    pub(crate) fn invitations(self) -> [Reply; 3] {
+    pub(crate) fn invitations(self) -> [Reply; 4] {
         let t = words();
         [
             self.link(&t.trade, Page::Trade),
             self.link(&t.gossip, Page::Rumours),
             self.link(&t.hire, Page::Hire),
+            self.link(crate::conversations::raid_question(), Page::Raids(0)),
         ]
     }
 
@@ -422,6 +424,12 @@ impl World {
                     d.detail = self.burglar_tip()?;
                     w.swap.clone()
                 }
+            }
+            Page::Raids(n) => {
+                d.detail.clear();
+                self.raid_answer(n, &mut d.replies, |i| {
+                    Next::Page(Topic::Dealings(who, Page::Raids(i), String::new()))
+                })?
             }
             Page::Hire | Page::Share => self.terms_for(who, &c, a, page, &mut d.replies),
         };
@@ -728,6 +736,40 @@ mod tests {
             before,
             (w.turn(), w.purse(), w.play_rng.clone(), w.dealings.clone())
         );
+    }
+
+    #[test]
+    fn asking_for_raid_news_never_spends_a_rumour_or_a_parley_offer() {
+        let (w, g) = crew(Standing::Friends);
+        for (mut w, p) in [street(), (w, Partner::Crew(g))] {
+            w.raids.stories.extend(["First.".into(), "Last.".into()]);
+            let back = w.contact(p).unwrap().back;
+            let before = w.clone();
+            let greeting = w.dialogue(&back).unwrap();
+            let n = greeting.replies.len();
+            assert!(n <= 8);
+            assert_eq!(greeting.replies[n - 3].next, p.link("", Page::Hire).next);
+            let Next::Page(first) = &greeting.replies[n - 2].next else {
+                panic!()
+            };
+            let latest = w.dialogue(first).unwrap();
+            assert_eq!(latest.line, "Last.");
+            let Next::Page(next) = &latest.replies[0].next else {
+                panic!()
+            };
+            let older = w.dialogue(next).unwrap();
+            assert_eq!(older.line, "First.");
+            assert_eq!(older.replies[0].next, Next::Page(first.clone()));
+            assert_eq!(older.replies[1].next, Next::Page(back));
+            assert_eq!(older.replies[2].next, greeting.replies[n - 1].next);
+            assert_eq!(w, before);
+            if let Partner::Crew(g) = p {
+                w.gangs[g].standing = Standing::Foes;
+            } else {
+                w.camp.visit += 1;
+            }
+            assert!(w.dialogue(first).is_none());
+        }
     }
 
     #[test]

@@ -154,16 +154,7 @@ pub fn play(seed: u64, background: Background, trips: usize) -> Campaign {
         &mut |_| {},
     );
     w.start_at_camp(background.silver());
-    let mut bot = Bot {
-        background,
-        shelf: MemoryShelf::default(),
-        out: Campaign::default(),
-        tried: HashSet::new(),
-        acts: 0,
-        own: HashSet::new(),
-        set_out_with: (0, 0),
-    };
-    bot.own.extend(w.carried_items());
+    let mut bot = Bot::new(&w, background);
     for _ in 0..trips.min(MOST_TRIPS) {
         bot.move_on(&mut w);
         let costs = bot.make_ready(&mut w);
@@ -259,6 +250,18 @@ const KEEP_BACK: u32 = 100;
 const MOST_ACTS: u32 = 30_000;
 
 impl Bot {
+    fn new(w: &World, background: Background) -> Self {
+        Self {
+            background,
+            shelf: MemoryShelf::default(),
+            out: Campaign::default(),
+            tried: HashSet::new(),
+            acts: 0,
+            own: w.carried_items().into_iter().collect(),
+            set_out_with: (0, 0),
+        }
+    }
+
     fn say(&mut self, line: String) {
         if std::env::var_os("CAMPAIGN_TRACE").is_some() {
             eprintln!("{line}");
@@ -1410,6 +1413,41 @@ impl Bot {
         self.climb_out(w);
     }
 
+    /// A torch can close a dark vault behind the looter. Repeat the
+    /// answer from inside and cross the threshold before relighting it.
+    fn leave_dark_vault(&mut self, w: &mut World) {
+        let here = w.player().pos;
+        let Some(vault) = w.puzzles().iter().find(|p| {
+            let (x, y, width, height) = p.room;
+            p.template == crate::puzzle::Template::Dark
+                && p.solved
+                && p.level as usize == here.level
+                && (x..x + width).contains(&here.x)
+                && (y..y + height).contains(&here.y)
+                && w.structure(p.seal).blocks_movement()
+        }) else {
+            return;
+        };
+        let door = w.structure(vault.seal).pos;
+        let outside = vault.outside;
+        let light = w.carried_light().map(InteractionTarget::Item);
+        if let Some(item) = light {
+            self.act(w, Action::Interact(item, Interaction::Snuff));
+        }
+        for _ in 0..crate::puzzle::rules().dark_turns {
+            if w.is_passable(door) || w.over.is_some() || self.spent() || foe_beside(w) {
+                break;
+            }
+            self.act(w, Action::Wait);
+        }
+        if !w.is_passable(door) || !self.walk(w, |p| p == outside) {
+            return;
+        }
+        if let Some(item) = light {
+            self.act(w, Action::Interact(item, Interaction::Light));
+        }
+    }
+
     /// Up from where the looter stands: the stair, the rope, or a step.
     fn climb_out(&mut self, w: &mut World) {
         let level = w.player().pos.level;
@@ -1420,6 +1458,7 @@ impl Bot {
         while !self.spent() && self.fight(w) {}
         self.recover(w);
         self.out_of_pit(w);
+        self.leave_dark_vault(w);
         self.act(w, Action::TakeStair);
         if w.player().pos.level != level {
             return;
@@ -1560,5 +1599,33 @@ impl Bot {
             }
         }
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_looter_snuffs_the_torch_to_leave_a_dark_vault() {
+        let mut w = crate::puzzle::tests::halls_at(crate::puzzle::Template::Dark, 2);
+        w.actors.truncate(1);
+        let outside = w.puzzles()[0].outside;
+        let door = w.structure(w.puzzles()[0].seal).pos;
+        w.player_mut().pos = door.offset(1, 0);
+        w.refresh_sight();
+        let mut bot = Bot::new(&w, Background::Gravedigger);
+        for _ in 0..crate::puzzle::rules().dark_turns {
+            bot.act(&mut w, Action::Wait);
+        }
+        assert!(w.is_passable(door));
+        bot.light(&mut w);
+        let torch = w.carried_light().unwrap();
+        assert!(!w.is_passable(door));
+        assert!(bot.route(&w, |p| p == outside).is_none());
+        bot.leave_dark_vault(&mut w);
+        assert_eq!(w.player().pos, outside);
+        assert_eq!(w.carried_light(), Some(torch));
+        assert!(!w.is_passable(door));
     }
 }
