@@ -329,6 +329,9 @@ impl World {
             self.hire.hands[h].lot = crate::hire::Lot::Gone;
         }
         self.hire.owed = 0;
+        self.loot_shares.clear();
+        self.silver.partners.clear();
+        self.hire.sharing.clear();
     }
 
     /// Whether this world forgives a looter who goes down.
@@ -441,6 +444,7 @@ impl World {
         self.camp.visit += 1;
         self.dealings.street.clear();
         self.loot_shares.clear();
+        self.silver = Default::default();
         self.hire.sharing.clear();
         self.settlement.seated = false;
         self.camp.haggled.clear();

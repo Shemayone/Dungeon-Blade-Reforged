@@ -389,6 +389,7 @@ pub struct Traveller {
     hire: Hire,
     street: std::collections::BTreeMap<usize, crate::burglars::Account>,
     shares: std::collections::BTreeMap<usize, u32>,
+    tallies: std::collections::BTreeMap<usize, crate::silver::Tally>,
     camp: CampState,
     settlement: crate::settlement::Settlement,
     time: u64,
@@ -649,6 +650,9 @@ impl World {
 
     /// Why the looter cannot set out for another field, if they cannot.
     pub fn cannot_leave(&self, to: usize) -> Option<String> {
+        if let Some(reason) = self.silver_block() {
+            return Some(reason);
+        }
         let Some(region) = &self.region else {
             return Some("There is one trail out of the camp.".into());
         };
@@ -817,6 +821,7 @@ impl World {
             hire,
             street: std::mem::take(&mut self.dealings.street),
             shares: std::mem::take(&mut self.loot_shares),
+            tallies: std::mem::take(&mut self.silver.partners),
             camp: camp_state,
             settlement: self.settlement,
             time: self.time,
@@ -931,6 +936,7 @@ impl World {
         self.hire = hire;
         self.dealings.street = t.street;
         self.loot_shares = t.shares;
+        self.silver.partners = t.tallies;
 
         // What the camp knows, on this world's ground.
         let rumours = std::mem::take(&mut self.camp.rumours);

@@ -9,7 +9,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `creatures.ron` | Stat blocks |
 | `voices.ron` | Whisperer dispositions, question and scouting intervals in turns, distances in tiles and chances in percent. Each reply changes trust, attachment and resentment in that order. |
 | `backgrounds.ron` | Starting ratings, kits and silver |
-| `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears. Under `burglars`, prices, difficulties and `share` are paired in neutral, friendly order. The purse cap is in silver, the wage discount in percent and `share_reduction` in percentage points. |
+| `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears. Under `burglars`, prices, difficulties and `share` are paired in neutral, friendly order. The purse cap is in silver, the wage discount in percent and `share_reduction` in percentage points. The `silver` row sets the difficulty of a false count, the percentage of the debt offered and the reputation lost when caught. |
 | `camp_walkers.ron` | One background and a route of (x, y, extra turns at this stop) for each passing burglar. Consecutive stops share one axis, including the last and first. |
 | `stamps/*.ron`, `districts/*.ron`, `fields/*.ron` | Read by the game since milestone 9: the chambers crypts and maze districts are built from, the eight district themes, mound sizes and states, and the field's size, mound counts and maze |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |

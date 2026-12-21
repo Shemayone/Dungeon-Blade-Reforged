@@ -76,6 +76,7 @@ pub struct Terms {
     discount: u32,
     share: (u32, u32),
     share_reduction: u32,
+    pub(crate) silver: crate::silver::Terms,
     talk_turns: u32,
 }
 
@@ -100,6 +101,8 @@ impl Terms {
             && (1..100).contains(&self.discount)
             && (1..self.share.1).contains(&self.share_reduction)
             && self.share.1 <= self.share.0
+            && (1..100).contains(&self.silver.offer)
+            && (1..=crate::faction::REPUTE_MAX).contains(&self.silver.reputation_loss)
             && highest.saturating_mul(hired.most) < 100
             && self.talk_turns > 0
     }
@@ -112,6 +115,7 @@ fn terms() -> &'static Terms {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Words {
+    silver: crate::silver::Words,
     trade: String,
     gossip: String,
     hire: String,
@@ -153,6 +157,10 @@ struct Words {
     joined: String,
     already: String,
     absent: String,
+}
+
+pub(crate) fn silver_words() -> &'static crate::silver::Words {
+    &words().silver
 }
 
 fn words() -> &'static Words {
@@ -625,6 +633,9 @@ impl World {
                 let h = self.sign_burglar(id, c.name.clone(), c.trade, wage, events);
                 let line = if by_share {
                     self.loot_shares.insert(h, amount);
+                    if let crate::dialogue::Portrait::Looter(face) = page.portrait {
+                        self.silver.partners.entry(h).or_default().face = face;
+                    }
                     percent(&w.share_joined, amount)
                 } else {
                     w.joined.clone()

@@ -75,6 +75,7 @@ pub mod rumour;
 pub mod save;
 pub mod schedule;
 pub mod settlement;
+pub mod silver;
 pub mod sim;
 pub mod snare;
 pub mod spirit;

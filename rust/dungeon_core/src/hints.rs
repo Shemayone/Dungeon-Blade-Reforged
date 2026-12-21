@@ -138,6 +138,7 @@ pub struct PrologueText {
 pub struct HintText {
     pub prologue: PrologueText,
     pub dialogue_controls: String,
+    pub divide_controls: String,
     pub dialogue_recorded: String,
     pub magic: MagicText,
     pub combat: CombatText,
