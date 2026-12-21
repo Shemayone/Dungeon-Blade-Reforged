@@ -3400,6 +3400,8 @@ func _run_chambers() -> void:
 		if game.stand_at_crypt(size, false) != size:
 			return _fail("missing surface gate for " + size)
 		await _shot("215_" + slug + "_gate")
+		if game.material != null:
+			return _fail("daylight should leave the gate in its original colours")
 		if game.stand_at_crypt(size, true) != size:
 			return _fail("missing landing for " + size)
 		if not game.has_light():
@@ -3408,7 +3410,32 @@ func _run_chambers() -> void:
 		if not game.stand_in_crypt_octagon(size):
 			return _fail("missing eight-sided grave for " + size)
 		await _shot("217_" + slug + "_octagon")
+	if not await _torch_warms_stone():
+		return _fail("torchlight should warm the stone around the looter")
 	await _finish()
+
+
+# Compare the same floor with the torch and with daylight. Skip the moving
+# looter in the middle. Checking actual pixels also catches shader errors.
+func _torch_warms_stone() -> bool:
+	var light := game.material as ShaderMaterial
+	if light == null:
+		return false
+	var warm := get_viewport().get_texture().get_image()
+	var sky: float = light.get_shader_parameter("sky")
+	light.set_shader_parameter("sky", 1.0)
+	await RenderingServer.frame_post_draw
+	var plain := get_viewport().get_texture().get_image()
+	light.set_shader_parameter("sky", sky)
+	var centre := warm.get_size() / 2
+	var changed := 0
+	for y in range(-48, 48, 2):
+		for x in range(48, 128, 2):
+			var p := centre + Vector2i(x, y)
+			var diff := warm.get_pixelv(p) - plain.get_pixelv(p)
+			if diff.r - diff.b > 0.05:
+				changed += 1
+	return changed > 200
 
 
 # Food and water: a dawn takes the day's ration and water from the pack;

@@ -120,6 +120,28 @@ pub fn daylight(turn: u64) -> u8 {
     }
 }
 
+/// The source of a local light, including its dim outer ring.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Light {
+    pub pos: GridPos,
+    pub reach: i32,
+    pub kind: LightKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LightKind {
+    Flame,
+    Lamp,
+    Corpse,
+}
+
+impl Light {
+    /// Brightness at a cell reached by this light.
+    pub fn brightness(self, cell: GridPos) -> u8 {
+        (self.reach - cell.distance(self.pos) as i32 + 1).clamp(1, FULL_LIGHT as i32) as u8
+    }
+}
+
 /// What the looter sees right now on the level they are on, and how
 /// bright each cell is. Rebuilt after every action.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -213,6 +235,78 @@ impl World {
             .max_by_key(|i| self.item(*i).fuel)
     }
 
+    /// Cast the local lights on the current level. Sight and sprite shading
+    /// share exactly the same shadows. A cell can be visited more than once
+    /// by the same light where shadowcasting quadrants meet.
+    pub fn cast_lights(&self, mut mark: impl FnMut(GridPos, Light)) {
+        let here = self.player().pos;
+        if self.darkened() && !self.is_open_sky(here.level) {
+            return;
+        }
+        let mut cast = |pos: GridPos, radius: i32, kind| {
+            let light = Light {
+                pos,
+                reach: radius + DIM_RING,
+                kind,
+            };
+            fov::field_of_view(
+                (pos.x, pos.y),
+                light.reach,
+                |x, y| self.blocks_sight(GridPos::new(here.level, x, y)),
+                |x, y| mark(GridPos::new(here.level, x, y), light),
+            );
+        };
+
+        for (item, pos) in self.light_sources() {
+            if pos.level != here.level {
+                continue;
+            }
+            if let Some(radius) = self.flame_radius(item) {
+                let kind = if self.item(item).kind == ItemKind::OilLamp {
+                    LightKind::Lamp
+                } else {
+                    LightKind::Flame
+                };
+                cast(pos, radius, kind);
+            }
+        }
+        if self.corpse_light() {
+            cast(here, crate::rite::rites().light_radius, LightKind::Corpse);
+        }
+        for fire in self.fires() {
+            if fire.pos.level == here.level {
+                cast(
+                    fire.pos,
+                    crate::brew::recipes().fire_light,
+                    LightKind::Flame,
+                );
+            }
+        }
+        // Only nearby braziers and torchbearers can affect sight.
+        let nearby = |pos: GridPos, radius| {
+            let limit = SIGHT_RADIUS + radius + DIM_RING;
+            pos.level == here.level
+                && (pos.x - here.x).abs() <= limit
+                && (pos.y - here.y).abs() <= limit
+        };
+        for st in &self.structures {
+            if st.kind == StructureKind::Brazier
+                && st.state == OpenState::Open
+                && !st.gone
+                && nearby(st.pos, BRAZIER_LIGHT)
+            {
+                cast(st.pos, BRAZIER_LIGHT, LightKind::Flame);
+            }
+        }
+        if let Some(radius) = ItemKind::Torch.light_radius() {
+            for pos in self.gang_lights().into_iter().chain(self.hired_lights()) {
+                if nearby(pos, radius) {
+                    cast(pos, radius, LightKind::Flame);
+                }
+            }
+        }
+    }
+
     /// Rebuilds what the looter sees and marks it as remembered.
     pub fn refresh_sight(&mut self) {
         let here = self.player().pos;
@@ -226,95 +320,11 @@ impl World {
 
         // Light: the sky everywhere, then each flame over what it can see.
         let mut light = vec![self.ambient_light(here.level); cells];
-        for (item, pos) in self.light_sources() {
-            if pos.level != here.level {
-                continue;
+        self.cast_lights(|cell, source| {
+            if let Some(i) = index(cell.x, cell.y) {
+                light[i] = light[i].max(source.brightness(cell));
             }
-            let Some(radius) = self.flame_radius(item) else {
-                continue;
-            };
-            let reach = radius + DIM_RING;
-            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
-                if let Some(i) = index(x, y) {
-                    let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
-                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
-                    light[i] = light[i].max(level);
-                }
-            });
-        }
-        // The corpse-light: no flame, and it goes where the looter goes.
-        if self.corpse_light() {
-            let reach = crate::rite::rites().light_radius + DIM_RING;
-            fov::field_of_view((here.x, here.y), reach, opaque, |x, y| {
-                if let Some(i) = index(x, y) {
-                    let far = GridPos::new(here.level, x, y).distance(here) as i32;
-                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
-                    light[i] = light[i].max(level);
-                }
-            });
-        }
-        // A fire pot's fire, while it lasts.
-        for fire in self.fires() {
-            let pos = fire.pos;
-            if pos.level != here.level {
-                continue;
-            }
-            let reach = crate::brew::recipes().fire_light + DIM_RING;
-            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
-                if let Some(i) = index(x, y) {
-                    let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
-                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
-                    light[i] = light[i].max(level);
-                }
-            });
-        }
-        // Braziers somebody keeps burning, near enough to matter.
-        for st in &self.structures {
-            if st.kind != StructureKind::Brazier
-                || st.state != OpenState::Open
-                || st.gone
-                || st.pos.level != here.level
-                || (st.pos.x - here.x).abs() > SIGHT_RADIUS + BRAZIER_LIGHT + DIM_RING
-                || (st.pos.y - here.y).abs() > SIGHT_RADIUS + BRAZIER_LIGHT + DIM_RING
-            {
-                continue;
-            }
-            let pos = st.pos;
-            let reach = BRAZIER_LIGHT + DIM_RING;
-            fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
-                if let Some(i) = index(x, y) {
-                    let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
-                    let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
-                    light[i] = light[i].max(level);
-                }
-            });
-        }
-
-        // The torches of the living, who do not dig in the dark.
-        if let Some(radius) = ItemKind::Torch.light_radius() {
-            for pos in self.gang_lights().into_iter().chain(self.hired_lights()) {
-                if pos.level != here.level
-                    || (pos.x - here.x).abs() > SIGHT_RADIUS + radius + DIM_RING
-                    || (pos.y - here.y).abs() > SIGHT_RADIUS + radius + DIM_RING
-                {
-                    continue;
-                }
-                let reach = radius + DIM_RING;
-                fov::field_of_view((pos.x, pos.y), reach, opaque, |x, y| {
-                    if let Some(i) = index(x, y) {
-                        let far = GridPos::new(pos.level, x, y).distance(pos) as i32;
-                        let level = (reach - far + 1).clamp(1, FULL_LIGHT as i32) as u8;
-                        light[i] = light[i].max(level);
-                    }
-                });
-            }
-        }
-
-        // A rite turned inside out: under the earth, every flame burns
-        // and shows nothing.
-        if self.darkened() && !self.is_open_sky(here.level) {
-            light.fill(0);
-        }
+        });
 
         let open_sky = self.is_open_sky(here.level);
         let reach_of_eye = self.sight_reach(here.level);
@@ -616,6 +626,31 @@ mod tests {
         assert!(!w.is_visible(beyond));
         w.interact(InteractionTarget::Structure(door), Interaction::Open);
         assert!(w.is_visible(beyond));
+    }
+
+    #[test]
+    fn cast_light_follows_a_dropped_torch_and_respects_darkness() {
+        let mut w = in_the_barrow();
+        let torch = light_up(&mut w);
+        let floor = w.player().pos;
+        w.perform(Action::MoveItem(torch, ItemDest::Ground));
+        w.perform(Action::Move(Dir8::N));
+        let here = w.player().pos;
+        assert_ne!(here, floor);
+        let mut found = false;
+        w.cast_lights(|cell, source| {
+            if cell == here {
+                assert_eq!(source.pos, floor);
+                assert_eq!(source.kind, LightKind::Flame);
+                assert_eq!(source.brightness(cell), w.sight().brightness(cell));
+                found = true;
+            }
+        });
+        assert!(found);
+        w.sorcery.dark_until = w.turn() + 1;
+        w.refresh_sight();
+        w.cast_lights(|_, _| panic!("the reversal should suppress every source"));
+        assert_eq!(w.sight().brightness(here), 0);
     }
 
     #[test]
