@@ -1115,3 +1115,5 @@ If a crypt falls short of its size after the ordinary sockets run out, try a sid
 Ysveth keeps two sentries at the pavilion. One stands beside the flap and the other stays with her under the roof. They step aside to keep the entrance open. The messenger travels separately so that both posts stay occupied during a summons. Each has an introduction and a repeat greeting, recorded through the existing meeting system.
 
 Restore saved bindings with the same swaps used by the options screen. If a returning player already walks north on W, digging takes the vacated arrow key. This keeps the rest of the player's controls intact.
+
+The new field layout changes what the scripted looter finds. The chambers run uses seed 10 for all five chamber pictures and octagons in all three sizes. The deep run uses seed 8 so the looter has light to see, free and question the blood-bound. The map walk follows a quiet passage on seed 7 so approaching dead do not interrupt the return trip. All three keep the original checks.
