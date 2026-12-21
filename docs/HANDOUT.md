@@ -941,3 +941,9 @@ The [magic probe](magic/README.md) compares ten cases, from studying a scroll to
 
 The core, prices, timing and animation code are unchanged. The main gaps for a future pass are showing the price apart from the effect, the path to the original target and the duration or allegiance of lasting effects.
 
+### Light on sprites, 21 December 2026 (save version 48)
+
+The renderer and sight now share the same shadowcasting for flames, lamps and corpse-light. The renderer keeps the two strongest distinct sources at each visible cell to limit the cost of overlapping lights. It computes the falloff at each sprite pixel so the pool of light crosses the floor smoothly while closed doors still cut it off. Camp keeps its painted glow. Daylight, remembered ground and magical darkness retain their previous appearance.
+
+The shader reads edges and highlights from the existing painted sprites. Bright trim catches sharp reflections and stone takes a softer light. This estimate preserves the original sheets, though a bright painted surface can sometimes shine like metal. [Torchlight in a great barrow](play/torchlight.png) and [corpse-light in the magic probe](play/corpse_light.png) show the two palettes. Flame movement uses the shader clock so it spends no turns and draws no random numbers. Sight, fuel and saved data are unchanged. The strength of the flicker still needs player feedback.
+

@@ -1,0 +1,138 @@
+//! Sprite lighting. Keep the two strongest distinct lights at each visible
+//! cell. The GPU can then shade the pixels between cell centres without
+//! filtering across a wall or a gap in sight.
+
+use dungeon_core::light::{Light, LightKind, SIGHT_RADIUS};
+use dungeon_core::{GridPos, World};
+use godot::classes::{image::Format, Image, ImageTexture, Shader, ShaderMaterial};
+use godot::prelude::*;
+
+use crate::paint::TILE;
+
+const SIDE: i32 = SIGHT_RADIUS * 2 + 1;
+
+fn insert(pair: &mut [Option<Light>; 2], cell: GridPos, source: Light) {
+    // Shadowcasting can reach the same cell from two quadrants.
+    if pair.contains(&Some(source)) {
+        return;
+    }
+    let mut candidate = Some(source);
+    for slot in pair {
+        if candidate.map(|s| s.brightness(cell)) > slot.map(|s| s.brightness(cell)) {
+            std::mem::swap(slot, &mut candidate);
+        }
+    }
+}
+
+/// Adjacent texels give the offset to each source, its reach and its kind.
+/// A zero reach means no light. Only visible cells get entries.
+fn light_map(world: &World, corner: GridPos) -> Option<Vec<u8>> {
+    let sky = world.ambient_light(corner.level);
+    let mut cells = vec![[None; 2]; (SIDE * SIDE) as usize];
+    let mut lit = false;
+    world.cast_lights(|cell, source| {
+        let (x, y) = (cell.x - corner.x, cell.y - corner.y);
+        if (0..SIDE).contains(&x)
+            && (0..SIDE).contains(&y)
+            && world.is_visible(cell)
+            && world.sight().brightness(cell) > sky
+        {
+            insert(&mut cells[(y * SIDE + x) as usize], cell, source);
+            lit = true;
+        }
+    });
+    if !lit {
+        return None;
+    }
+    let mut bytes = vec![0; cells.len() * 8];
+    for (i, pair) in cells.into_iter().enumerate() {
+        let cell = corner.offset(i as i32 % SIDE, i as i32 / SIDE);
+        for (n, source) in pair.into_iter().flatten().enumerate() {
+            let at = i * 8 + n * 4;
+            bytes[at] = (128 + source.pos.x - cell.x) as u8;
+            bytes[at + 1] = (128 + source.pos.y - cell.y) as u8;
+            bytes[at + 2] = source.reach as u8;
+            bytes[at + 3] = match source.kind {
+                LightKind::Flame => 1,
+                LightKind::Lamp => 2,
+                LightKind::Corpse => 3,
+            };
+        }
+    }
+    Some(bytes)
+}
+
+pub(crate) struct Lighting {
+    pub material: Gd<ShaderMaterial>,
+    texture: Gd<ImageTexture>,
+}
+
+impl Lighting {
+    /// Called when sight changes, never for camera motion or flicker.
+    /// The camp has its own painted lights. Full daylight needs no shading.
+    pub fn update(previous: Option<Self>, world: &World) -> Option<Self> {
+        let here = world.player().pos;
+        let sky = world.ambient_light(here.level);
+        if world.at_camp() || sky >= 6 {
+            return None;
+        }
+        let corner = here.offset(-SIGHT_RADIUS, -SIGHT_RADIUS);
+        let bytes = light_map(world, corner)?;
+        let image = Image::create_from_data(
+            SIDE * 2,
+            SIDE,
+            false,
+            Format::RGBA8,
+            &PackedByteArray::from(bytes.as_slice()),
+        )?;
+        let mut lights = if let Some(mut lights) = previous {
+            lights.texture.update(&image);
+            lights
+        } else {
+            let texture = ImageTexture::create_from_image(&image)?;
+            let mut material = ShaderMaterial::new_gd();
+            material.set_shader(&try_load::<Shader>("res://sprite_light.gdshader").ok()?);
+            material.set_shader_parameter("sources", &texture.to_variant());
+            material.set_shader_parameter("tile_size", &TILE.to_variant());
+            Self { material, texture }
+        };
+        let origin = Vector2::new(corner.x as f32, corner.y as f32);
+        lights
+            .material
+            .set_shader_parameter("origin", &origin.to_variant());
+        lights
+            .material
+            .set_shader_parameter("sky", &(sky as f32 / 6.).to_variant());
+        Some(lights)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlapping_lights_keep_two_distinct_directions_in_brightness_order() {
+        let cell = GridPos::new(1, 10, 4);
+        let flame = Light {
+            pos: cell.offset(3, 0),
+            reach: 7,
+            kind: LightKind::Flame,
+        };
+        let lamp = Light {
+            pos: cell.offset(-4, 0),
+            reach: 6,
+            kind: LightKind::Lamp,
+        };
+        let cold = Light {
+            pos: cell,
+            reach: 6,
+            kind: LightKind::Corpse,
+        };
+        let mut pair = [None; 2];
+        for source in [lamp, flame, flame, cold, lamp, cold] {
+            insert(&mut pair, cell, source);
+        }
+        assert_eq!(pair, [Some(cold), Some(flame)]);
+    }
+}
