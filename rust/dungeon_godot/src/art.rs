@@ -91,6 +91,29 @@ fn slug(name: &str) -> String {
         .collect()
 }
 
+/// Broken flags only join the fragments on their four actual edges.
+pub(crate) fn old_road_frame(world: &dungeon_core::World, p: dungeon_core::GridPos) -> u32 {
+    let mut mask = 0;
+    for (i, d) in dungeon_core::Dir8::ALL[..4].iter().enumerate() {
+        let (x, y) = d.delta();
+        if world.on_old_road(p.offset(x, y)) {
+            mask |= 1 << i;
+        }
+    }
+    mask + 16 * (p.x * 17 + p.y * 11 + p.x * p.y).rem_euclid(3) as u32
+}
+
+/// The outer few tiles of the painting are the shadow beyond the bank.
+/// Both the map and the field sample the same rectangle, before the mounds.
+pub(crate) fn crown_area(world: &dungeon_core::World) -> Option<Rect2i> {
+    let (center, radius) = world.crown()?;
+    let r = (radius as f32 / 0.93).round() as i32;
+    Some(Rect2i::new(
+        Vector2i::new(center.x - r, center.y - r),
+        Vector2i::splat(2 * r + 1),
+    ))
+}
+
 /// Slice each hill in world coordinates, even where it crosses a chunk.
 pub(crate) struct Barrow {
     pub(crate) rect: Rect2i,
@@ -161,6 +184,7 @@ impl Art {
         &self,
         c: &mut Gd<CanvasItem>,
         hills: &[Barrow],
+        world: &dungeon_core::World,
         pos: Vector2i,
         tile: Tile,
         mouth: Option<u32>,
@@ -175,6 +199,17 @@ impl Art {
             at.y % moor.get_height() as f32,
         );
         c.draw_texture_rect_region(&moor, dest, Self::cell_rect(source));
+        if let Some(area) = crown_area(world).filter(|area| area.contains_point(pos)) {
+            if let Some(bank) = self.sheet("surface/crown") {
+                let step = bank.get_size() / area.size.to_vector2();
+                let corner = (pos - area.position).to_vector2() * step;
+                c.draw_texture_rect_region(&bank, dest, Rect2::new(corner, step));
+            }
+        }
+        if tile == Tile::Path {
+            let p = dungeon_core::GridPos::new(0, pos.x, pos.y);
+            return self.blit_sheet(c, "surface/old_road", old_road_frame(world, p), at, false);
+        }
         for hill in hills {
             let delta = pos - hill.mouth;
             if matches!(tile, Tile::Mound(_)) && hill.rect.contains_point(pos) {

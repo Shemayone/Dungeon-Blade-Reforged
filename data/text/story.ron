@@ -18,7 +18,7 @@
 (
     beats: {
         "proclamation": "A rain-spoiled proclamation is nailed to the signpost. You read it, and copy what matters into your journal.",
-        "veiled_buyer": "A boy in a red sash finds you at the fire. The buyer in the red tent asks for you, by your name, which you have not told her.",
+        "veiled_buyer": "The buyer in the red tent has sent a guard in a red sash to find you. He knows your name.",
         "second_errand": "The boy in the red sash is waiting by your tent. The buyer has another thing she wants, and has asked for you again.",
         "third_errand": "The red tent's flap is tied open tonight. She wants you, and she wants something that cannot be dug up.",
         "first_whisperer": "Something falls in behind you, a step outside the light. When you stop, it stops. It will not be shaken off now.",
@@ -37,7 +37,22 @@
         "last_tomb": "The stair ends. The air down here has not been breathed in a thousand years, and something vast is breathing it.",
     },
 
+    guard: {
+        "name": "The buyer’s guard",
+        "place": "Red pavilion",
+        "mask": "{looter}? Word is you brought a burial mask back from the hills. My lady wants to see it. Bring it to her in the red pavilion. She pays well.",
+        "work": "{looter}? The woman in the red pavilion has work for you. She wants a burial mask, whole and uncracked. Bring her one and she’ll pay twice the fence’s rate.",
+        "ask": "How did you know my name?",
+        "answer": "She wrote it on my palm this morning. I’ve washed my hands twice.",
+        "go": "Show me the way to the red pavilion.",
+        "later": "I’ll call on her later.",
+    },
     entries: [
+        (
+            id: "guard_message",
+            title: "A guard with my name on his palm",
+            text: "The buyer sent one of her guards to fetch me. I can find her in the red pavilion west of the alehouse. Bring the burial mask in my own pack.",
+        ),
         (
             id: "buyer_summons",
             title: "The buyer in the red tent",

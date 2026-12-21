@@ -16,6 +16,8 @@ extends Node
 ## thief through the first barrow's grave goods: a necklace off a statue,
 ## an urn smashed. `--scenario=traps` walks a thief into the third barrow,
 ## where there is a pit in the floor.
+## `--scenario=shovel` digs underfoot and through a buried mound's north
+## side, visits the open entrance and takes a map of the whole field.
 ## `--scenario=save` starts a thief, walks a little and quits; run
 ## `--scenario=continue` after it, with the same `--save=<folder>`, to take
 ## the same thief up again from the main menu.
@@ -107,6 +109,12 @@ func _ready() -> void:
 	if scenario == "tutorial":
 		await _run_tutorial()
 		return
+	if scenario == "night":
+		await _run_night()
+		return
+	if scenario == "summons":
+		await _run_summons()
+		return
 	if scenario == "trainer":
 		await _run_trainer()
 		return
@@ -137,6 +145,9 @@ func _ready() -> void:
 		return
 	if scenario == "region":
 		await _run_region()
+		return
+	if scenario == "shovel":
+		await _run_shovel()
 		return
 	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
@@ -2270,11 +2281,12 @@ func _run_map() -> void:
 	await _key(KEY_KP_5)
 	if not game.state_line().contains(" at 2,"):
 		return _fail("the stair leads down to the maze")
-	var own: String = game.district_line(0)
-	var middle := Vector2i(int(own.get_slice(" ", 0)), int(own.get_slice(" ", 1)))
-	await _walk_to(middle, 3)
+	# The shambler on the way to the district centre interrupts travel.
+	# Take the passage south of the same landing for a quiet return route.
+	var passage := stair + Vector2i.DOWN * 12
+	await _walk_to(passage, 3)
 	var near := _place()
-	var steps := await _walk_to(middle, 90)
+	var steps := await _walk_to(passage, 90)
 	print("walked ", steps, " ", game.state_line())
 	if _place() == near:
 		return _fail("the looter walks into the district")
@@ -2505,6 +2517,79 @@ func _run_roster() -> void:
 
 func _restock_number(line: String, word: String) -> int:
 	return int(line.get_slice(word + " ", 1).get_slice(" ", 0))
+
+func _run_shovel() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 7)
+	await _key(KEY_ENTER)
+	# The practice map has neither numbered mounds nor a central hill.
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("the gravedigger should leave camp along the trail")
+	var field: String = game.field_line()
+	if not field.contains("level 360x240") or _number(field, "mounds") < 80:
+		return _fail("the shovel test needs a generated field " + field)
+	_alone()
+	var before: String = game.shovel_line("side")
+	if not before.begins_with("ground true side true"):
+		return _fail("need grass against the north face of a buried barrow " + before)
+	var spot := _place()
+	await _shot("01_before_digging")
+	await _key(KEY_W)
+	if not game.shovel_line("").contains("choosing true"):
+		return _fail("W should wait for a direction")
+	await _snap("02_aim_shovel")
+	await _key(KEY_5)
+	for frame in 20:
+		if game.shovel_line("").contains("task None"):
+			break
+		await get_tree().process_frame
+	var after: String = game.shovel_line("")
+	if _place() != spot or after != "ground false side true choosing false task None":
+		return _fail("5 should dig only the ground underfoot " + after)
+	await _shot("03_turned_earth")
+	var cell := Vector2(spot + Vector2i.DOWN)
+	var point: Vector2 = game.get_global_transform_with_canvas() * (cell * 32 + Vector2(16, 16))
+	await _click(point.x, point.y, MOUSE_BUTTON_RIGHT)
+	var menu: PopupMenu = null
+	for node in game.find_children("*", "PopupMenu", true, false):
+		if node is PopupMenu and node.visible:
+			menu = node
+			break
+	if not menu or menu.item_count == 0:
+		return _fail("right-clicking the side should offer the shovel")
+	var dig := menu.item_count - 1
+	if not menu.get_item_text(dig).begins_with("Dig"):
+		return _fail("no shovel action on the side of the mound")
+	await _snap("04_shovel_menu")
+	menu.hide()
+	menu.index_pressed.emit(dig)
+	if not game.shovel_line("").contains("Some(DigOut)"):
+		return _fail("the menu must start work on the buried entrance")
+	await _snap("05_clearing_the_mound")
+	for frame in 100:
+		if game.shovel_line("").contains("task None"):
+			break
+		await get_tree().process_frame
+	if _place() != spot or not game.shovel_line("").contains("side false"):
+		return _fail("the buried entrance should open without moving the looter")
+	if game.shovel_line("mouth") == "unavailable":
+		return _fail("the real entrance should be remembered and open")
+	await _shot("06_entrance_open")
+	if game.shovel_line("hill") == "unavailable":
+		return _fail("the field should have a central hill")
+	await _keys(KEY_MINUS, 4)
+	await _shot("07_hill_edge")
+	for feature in ["road", "circle"]:
+		if game.shovel_line(feature) == "unavailable":
+			return _fail("expected a reachable " + feature + " between the cairns")
+		await _shot("07_" + feature)
+	game.shovel_line("survey")
+	await _key(KEY_M)
+	if not game.map_line().begins_with("open step 0"):
+		return _fail("M should show the entire field")
+	await _shot("08_barrow_rings")
+	await _finish()
 
 func _run_restock() -> void:
 	await _key(KEY_ENTER)
@@ -4147,6 +4232,8 @@ func _run_speakers() -> void:
 		var line: String = game.dialogue_line()
 		if not line.contains("Business(" + who + ")") or not line.contains("Confide(" + who + ")"):
 			return _fail("wrong speaker for " + who + " " + line)
+		if not line.contains("Follow("):
+			return _fail("no first meeting with " + who)
 		await _key(KEY_DOWN)
 		await _key(KEY_DOWN)
 		await _shot(who.to_lower())
@@ -4375,6 +4462,8 @@ func _run_dialogue() -> void:
 	_alone()
 	game.story_line("fence")
 	await _key(KEY_KP_5)
+	await _wait_for_guard(false)
+	await _key(KEY_ESCAPE)
 	if not game.stand_by_trader("patron") or not game.do_in_reach("Talk to"):
 		return _fail("cannot speak to the buyer")
 	var start: String = game.state_line()
@@ -4458,6 +4547,9 @@ func _run_story() -> void:
 	print("fenced: ", line)
 	if not line.contains("veiled_buyer") or not line.contains("open 1") or not line.contains("mood Asking"):
 		return _fail("the buyer calls once the fence has paid out two hundred: " + line)
+	await _wait_for_guard(false)
+	await _shot("guard")
+	await _key(KEY_ESCAPE)
 	game.deal_with("patron", "Hand over a burial mask")
 	if not game.story_line("").contains("errands 0 open 1"):
 		return _fail("no mask, no errand")
@@ -4714,7 +4806,27 @@ func _run_options() -> void:
 	await _finish()
 
 
+func _wait_for_guide(capture := false) -> void:
+	var deadline := Time.get_ticks_msec() + 8000
+	var first := Vector2(-1, -1)
+	var moved := 0.0
+	var before: String = game.state_line()
+	var purse := _silver("purse")
+	while not game.dialogue_line().contains("AnswerGuide(Refuse)") and Time.get_ticks_msec() < deadline:
+		var pos: Vector2 = game.guide_pixel()
+		if pos.x >= 0:
+			if first.x < 0:
+				first = pos
+			moved = maxf(moved, first.distance_to(pos))
+			if capture and moved >= 12:
+				capture = false
+				await _snap("approach")
+		await get_tree().process_frame
+	if moved < 20 or game.state_line() != before or _silver("purse") != purse:
+		return _fail("the guide must walk up before speaking, for free and without spending turns")
+
 func _decline_guide() -> void:
+	await _wait_for_guide()
 	if not game.dialogue_line().contains("AnswerGuide(Refuse)"):
 		return _fail("missing tutorial invitation")
 	var before: String = game.state_line()
@@ -4723,13 +4835,144 @@ func _decline_guide() -> void:
 	if game.screen_line() != "none" or game.state_line() != before or _silver("purse") != purse:
 		return _fail("declining must leave the camp, purse and time unchanged")
 
+func _wait_for_guard(with_mask: bool) -> void:
+	var deadline := Time.get_ticks_msec() + 8000
+	var first := Vector2(-1, -1)
+	var moved := 0.0
+	var before: String = game.state_line()
+	var purse := _silver("purse")
+	while game.screen_line() != "dialogue" and Time.get_ticks_msec() < deadline:
+		var pos: Vector2 = game.guard_pixel()
+		if pos.x >= 0:
+			if first.x < 0:
+				first = pos
+			moved = maxf(moved, first.distance_to(pos))
+		await get_tree().process_frame
+	var line: String = game.dialogue_line()
+	if moved < 20 or not line.contains("guard") or not line.contains("burial mask") or line.contains("you brought") != with_mask:
+		return _fail("wrong summons " + line + " distance " + str(moved))
+	if game.state_line() != before or _silver("purse") != purse:
+		return _fail("a summons cannot spend money or turns")
+
+func _run_summons() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("leave for the first field")
+	if not game.hand_item("burial mask", 1) or game.story_line("").contains("open 1"):
+		return _fail("a mask in the field should wait for homecoming")
+	if not game.do_in_reach("Take the trail") or not game.story_line("").contains("errands 0 open 1"):
+		return _fail("a returning party with a mask should meet the buyer early")
+	await _wait_for_guard(true)
+	await _shot("summons")
+	await _key(KEY_1)
+	if not game.dialogue_line().contains("palm") or not game.dialogue_line().contains("Travel("):
+		return _fail("guard answers a question and offers the way to the pavilion")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(2.0).timeout
+	if game.guard_pixel().x >= 0 or game.screen_line() != "none" or not game.story_line("").contains("errands 0 open 1"):
+		return _fail("the invitation must survive, and the guard should come only once")
+	if not game.deal_with("patron", "Hand over a burial mask") or not game.story_line("").contains("errands 1 open 2"):
+		return _fail("the early mask can be delivered to the buyer")
+	for i in 3:
+		if game.screen_line() == "none":
+			break
+		await _key(KEY_ESCAPE)
+	for inside in [false, true]:
+		if inside:
+			game.camp_checkpoint(25, 47, 0, 0, false)
+		else:
+			game.camp_checkpoint(24, 49, 0, 0, false)
+		await _shot("pavilion_inside" if inside else "pavilion_outside")
+		var post: Vector2 = game.pavilion_pixel(inside)
+		if post.x < 0 or game.guard_pixel().x >= 0:
+			return _fail("the assigned sentry should be visible after the messenger leaves")
+		if not inside and game.pavilion_pixel(true).x >= 0:
+			return _fail("the closed pavilion should hide the bodyguard")
+		var before: String = game.state_line()
+		var point: Vector2 = game.get_global_transform_with_canvas() * post
+		await _click(point.x, point.y)
+		var who := "Sentry(true)" if inside else "Sentry(false)"
+		var line: String = game.dialogue_line()
+		if not line.contains(who) or not line.contains("Follow("):
+			return _fail("each sentry should introduce themselves on the first click " + line)
+		await _key(KEY_ESCAPE)
+		await _click(point.x, point.y)
+		line = game.dialogue_line()
+		if not line.contains(who) or line.contains("Follow(") or game.state_line() != before:
+			return _fail("a repeat conversation should be free and skip the meeting " + line)
+		await _key(KEY_ESCAPE)
+	await _finish()
+
+func _run_night() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	var before: String = game.state_line()
+	var purse := _silver("purse")
+	var here := _here()
+	var bed := Vector2(here + Vector2i.LEFT)
+	var point: Vector2 = game.get_global_transform_with_canvas() * (bed * 32 + Vector2(16, 16))
+	await _click(point.x, point.y)
+	if not game.dialogue_line().contains("SleepHome"):
+		return _fail("clicking the bed in the blue tent must ask first")
+	await _shot("bed")
+	await _key(KEY_ESCAPE)
+	if game.state_line() != before or _silver("purse") != purse:
+		return _fail("closing the prompt must leave the night unspent")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	if not game.dialogue_line().contains("SleepHome"):
+		return _fail("the bed must also be on the Use list")
+	await _key(KEY_1)
+	if _here() != here or not game.state_line().contains(" turn 8640 ") or _silver("purse") != purse:
+		return _fail("sleeping at home is free until dawn " + game.state_line())
+	await _key(KEY_C)
+	await _shot("mood")
+	await _key(KEY_C)
+	await _key(KEY_ESCAPE)
+	if game.state_line().contains("playing true"):
+		return _fail("leave for the main menu before continuing the next dawn")
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(2.0).timeout
+	if game.screen_line() != "none" or game.guide_pixel().x >= 0 or not game.state_line().contains(" turn 8640 "):
+		return _fail("dawn and the guide refusal must survive a reload " + game.screen_line() + str(game.guide_pixel()))
+	game.camp_checkpoint(48, 40, 0, 0, false)
+	await _shot("alehouse")
+	before = game.state_line()
+	purse = _silver("purse")
+	if not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Advice(Magic)"):
+		return _fail("find the sorcerer beside the alehouse after declining " + game.dialogue_line())
+	await _key(KEY_1)
+	if not game.dialogue_line().contains("Advice(Spells)") or not game.dialogue_line().contains("Advice(Risks)"):
+		return _fail("ask how sorcery works")
+	await _shot("magic")
+	await _key(KEY_3)
+	await _key(KEY_2)
+	if not game.dialogue_line().contains("Advice(Companions)") or not game.dialogue_line().contains("Advice(Buyers)"):
+		return _fail("ask about the people of camp")
+	await _shot("people")
+	await _key(KEY_4)
+	if not game.dialogue_line().contains("Varashi") or game.state_line() != before or _silver("purse") != purse:
+		return _fail("advice on hiring is free")
+	await _key(KEY_ESCAPE)
+	await _finish()
+
 func _run_tutorial() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _wait_for_guide(true)
 	if not game.dialogue_line().contains("AnswerGuide(Accept)") or not game.dialogue_line().contains("10 silver"):
 		return _fail("the sorcerer finds the new looter and quotes the fee")
 	await _shot("offer")
 	var start: String = game.state_line()
+	await _key(KEY_3)
+	if not game.dialogue_line().contains("gravedigger") or game.dialogue_line().contains("Follow("):
+		return _fail("the sorcerer answers the introduction without closing the offer")
 	await _click(430, 437)
 	if _silver("purse") != 200 or game.state_line() != start or not game.dialogue_line().contains("two steps south"):
 		return _fail("the first lesson costs ten silver and no turns")
@@ -4744,8 +4987,8 @@ func _run_tutorial() -> void:
 		return _fail("the lesson follows the looter through the flap")
 	await _shot("camp-road")
 	await _key(KEY_2)
-	if not game.dialogue_line().contains("two steps south"):
-		return _fail("the earlier lesson is still available")
+	if not game.dialogue_line().contains("We rob the burial") or not game.dialogue_line().contains("signpost at the south"):
+		return _fail("reviewing the first lesson should give directions from outside the tent")
 	await _key(KEY_ESCAPE)
 	await _shot("companions")
 	await _on_road(KEY_RIGHT, 7)
@@ -4754,6 +4997,14 @@ func _run_tutorial() -> void:
 	if not game.dialogue_line().contains("chalk boards"):
 		return _fail("the guide comes to the moor")
 	await _shot("moor")
+	await _key(KEY_ESCAPE)
+	var walkers: String = game.market_line()
+	await _key(KEY_KP_5)
+	if walkers.is_empty() or game.market_line().is_empty() or walkers == game.market_line():
+		return _fail("a burglar must walk past the trailhead")
+	await _shot("burglars")
+	await _key(KEY_M)
+	await _shot("moor-map")
 	await _key(KEY_ESCAPE)
 	_alone()
 	var post := _here()
@@ -4845,6 +5096,9 @@ func _run_trainer() -> void:
 	if not game.hired_line().contains("Varashi ManAtArms Out") or _silver("purse") + _silver("banked") >= funds:
 		return _fail("the trainer joins as a paid fighter")
 	await _shot("hired")
+	await _key(KEY_O)
+	await _shot("orders")
+	await _key(KEY_ESCAPE)
 	await _finish()
 
 func _run_hints() -> void:

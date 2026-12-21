@@ -34,6 +34,23 @@ fn row(n: usize) -> Rect2 {
     rect(LEFT, TOP + n as f32 * HEIGHT, WIDTH, HEIGHT)
 }
 
+// Keep the familiar hit targets when possible. A full greeting (eight
+// choices plus an introduction) grows upwards instead of covering Esc.
+fn reply_lift(page: &Dialogue) -> f32 {
+    let spare = if page.detail.is_empty() {
+        8
+    } else if page
+        .replies
+        .iter()
+        .any(|r| matches!(r.next, Next::Parley(_)))
+    {
+        5
+    } else {
+        6
+    };
+    page.replies.len().saturating_sub(spare) as f32 * HEIGHT
+}
+
 fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let area = rect(55., 361. - lift, 192., 192.);
     let face = match d.portrait {
@@ -170,7 +187,8 @@ impl IControl for DialogueUi {
             .done()
             .y
             .ceil();
-        let extra = (text_height - 58.).max(0.);
+        let lift = reply_lift(d);
+        let extra = (text_height - 58.).max(0.) + lift;
         let frame = rect(10., 316. - extra, 1260., 394. + extra);
         p.c.draw_rect(PAGE, Color::from_rgba8(9, 5, 14, 82));
         p.c.draw_rect(frame.grow(4.), Color::from_rgba8(7, 4, 9, 190));
@@ -182,9 +200,10 @@ impl IControl for DialogueUi {
             size + 2,
             ink,
         );
-        p.rule(LEFT, TOP - 9., WIDTH);
+        p.rule(LEFT, TOP - 9. - lift, WIDTH);
         for (i, reply) in d.replies.iter().enumerate() {
-            let at = row(i);
+            let mut at = row(i);
+            at.position.y -= lift;
             let y = at.center().y + 6.;
             let hot = i == self.selected;
             if hot {
@@ -225,7 +244,7 @@ impl IControl for DialogueUi {
             guide_panel(&mut p, &game, lesson, d.replies.len(), ink);
         }
         if !d.detail.is_empty() && self.roll.is_none() {
-            let y = row(d.replies.len()).position.y + 21.;
+            let y = row(d.replies.len()).position.y + 21. - lift;
             p.paragraph(rect(LEFT + 10., y, WIDTH - 18., 48.), &d.detail, 15, FAINT);
             if let Some(Next::Parley(o)) = d.replies.get(self.selected).map(|r| &r.next) {
                 p.text(
@@ -239,7 +258,7 @@ impl IControl for DialogueUi {
         }
         let hints = dungeon_core::hints::words();
         if let Some(roll) = &self.roll {
-            let y = row(d.replies.len()).position.y + 32.;
+            let y = row(d.replies.len()).position.y + 32. - lift;
             let col = if roll.success { JADE } else { RED };
             p.paragraph(
                 rect(LEFT + 10., y, WIDTH - 18., 74.),
@@ -319,6 +338,15 @@ fn capital(s: &str) -> String {
 }
 
 impl DialogueUi {
+    pub fn follow(&mut self, line: String) {
+        if let Some(page) = &mut self.page {
+            page.line = line;
+            page.replies.retain(|r| !matches!(r.next, Next::Follow(_)));
+            self.selected = 0;
+            self.base_mut().queue_redraw();
+        }
+    }
+
     pub fn show(&mut self, page: Dialogue, roll: Option<CheckResult>) {
         self.page = Some(page);
         self.roll = roll;
@@ -335,7 +363,9 @@ impl DialogueUi {
     }
 
     fn hit(&self, point: Vector2) -> Option<usize> {
-        (0..self.page.as_ref()?.replies.len()).find(|&n| row(n).contains_point(point))
+        let page = self.page.as_ref()?;
+        let point = point + Vector2::new(0., reply_lift(page));
+        (0..page.replies.len()).find(|&n| row(n).contains_point(point))
     }
 
     pub fn choice(&self, index: i32) -> Option<Next> {

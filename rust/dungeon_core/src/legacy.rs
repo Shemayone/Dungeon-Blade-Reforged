@@ -383,7 +383,7 @@ impl World {
         p.stamina = p.stamina_max();
         self.over = None;
         self.fight_on = false;
-        self.guests.tutorial = Default::default();
+        self.end_guided_trip();
         self.task = None;
         self.pending = None;
         self.kept.0.clear();
@@ -408,6 +408,14 @@ impl World {
         );
         self.refresh_sight();
         events
+    }
+
+    /// The trip ends with the looter. An offer still waiting at camp
+    /// survives if the looter fell before the guide could reach them.
+    fn end_guided_trip(&mut self) {
+        if matches!(self.guests.tutorial, crate::tutorial::Tutorial::Paid { .. }) {
+            self.guests.tutorial = crate::tutorial::Tutorial::Off;
+        }
     }
 
     fn take_the_tent(&mut self, name: &str, character: Character, background: Option<Background>) {
@@ -448,7 +456,11 @@ impl World {
         self.goods = Default::default();
         self.loot_shares.clear();
         self.silver = Default::default();
-        self.guests.tutorial = Default::default();
+        self.end_guided_trip();
+        self.meetings = Default::default();
+        // The camp table should not reward a successor for the dead
+        // looter's hunger or thirst.
+        self.larder = Default::default();
         self.hire.sharing.clear();
         self.settlement.seated = false;
         self.camp.haggled.clear();
@@ -947,6 +959,11 @@ mod tests {
     #[test]
     fn the_next_looter_wakes_in_the_same_camp_and_the_body_lies_where_it_fell() {
         let (mut w, fell, sword) = dead_under_the_barrow();
+        w.meetings.met.insert("smith".into());
+        w.meetings.mood = 2;
+        w.larder.hunger = 1;
+        w.larder.thirst = 1;
+        w.guests.tutorial = crate::tutorial::Tutorial::Offer;
         let chalked = w.marks.len();
         let visit = w.camp.visit;
         let said = messages(&heir(&mut w));
@@ -956,6 +973,9 @@ mod tests {
         );
         assert!(w.death().is_none());
         assert!(w.at_camp());
+        assert!(w.meetings.met.is_empty());
+        assert_eq!(w.mood(), 0);
+        assert!(w.guide_waiting());
         let p = w.player();
         assert_eq!(p.name, "Bera");
         assert!(p.alive);
@@ -999,6 +1019,9 @@ mod tests {
         assert!(w.death().is_some());
         w.set_forgiving(true);
         w.sorcery.marks = 1;
+        w.meetings.met.insert("smith".into());
+        w.meetings.mood = 2;
+        w.guests.tutorial = crate::tutorial::Tutorial::Offer;
         let said = messages(&w.wake_spared());
         assert!(said.contains("Ansa wakes in the tent"), "{said}");
         assert!(w.death().is_none());
@@ -1013,6 +1036,9 @@ mod tests {
         assert!(p.health.wounds[0].treated && !p.health.is_bleeding());
         assert!(p.health.dying.is_none());
         assert!(w.carried_items().is_empty(), "nothing of what they had");
+        assert!(w.meetings.met.contains("smith"));
+        assert_eq!(w.mood(), 2);
+        assert!(w.guide_waiting());
         assert_eq!(w.sorcery.marks, 1, "marks are kept");
         assert_eq!(crate::light::turn_of_day(w.turn()), 0, "at dawn");
         let f = &w.legacy().fallen[0];

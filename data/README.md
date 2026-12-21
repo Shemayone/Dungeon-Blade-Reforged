@@ -11,6 +11,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `backgrounds.ron` | Starting ratings, kits and silver |
 | `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears. Under `burglars`, prices, difficulties and `share` are paired in neutral, friendly order. The purse cap is in silver, the wage discount in percent and `share_reduction` in percentage points. The `silver` row sets the difficulty of a false count, the percentage of the debt offered and the reputation lost when caught. |
 | `camp_walkers.ron` | One background and a route of (x, y, extra turns at this stop) for each passing burglar. Consecutive stops share one axis, including the last and first. |
+| `field_walkers.ron` | `trail` and `barrow` are rows of consecutive (x, y) offsets from the signpost and mound mouths, ordered west to east. The `every` value sets the spacing between selected mounds, starting with the first. Each burglar walks the longest clear stretch in both directions. |
 | `stamps/*.ron`, `districts/*.ron`, `fields/*.ron` | Read by the game since milestone 9: the chambers crypts and maze districts are built from, the eight district themes, mound sizes and states, and the field's size, mound counts and maze |
 | `loot.ron` | Burial ranks, tier scaling, the grave goods table, what lies under a lid, wear by tomb state |
 | `rites.ron` | The rites: what each is rolled against, how long it takes and its prices; the numbers of each effect; the ladder of marks |
@@ -21,7 +22,11 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `rumours.ron` | What the camp tells and how it takes to a looter: rumours held a visit by the camp's stage, what each kind of teller talks about and how often, how often a teller believes what they say, what a true tell or warning is worth, how soon a sold secret reaches a gang, standing with each trader, buying a stall out, and how dear and cheap the two goods of a visit are |
 | `region.ron` | The region: which kinds of field lie in each ring, how many times the trail a ring's fields are from camp, what the old diggers ask for the way to one, and how fast a field left alone is restocked |
 | `tombs/*.ron` | The hand-made tombs: socket, where each may lie, its map, what stands in it, its named pieces and its puzzle (legend in `tombs/README.md`) |
-| `provisions.ron` | Food and water: what a ration gives back, how many days a waterskin holds, how many hungry or dry dawns before they wound, and how long eating, drinking and filling a skin take |
+| `provisions.ron` | Rations, water, time costs and deprivation. The mood table sets losses and thresholds and assigns Poor, Plain, Good or Fine to food, drink and rest. Each category tracks its best nonzero score until dawn. |
+| `dig.ron` | Shovel search time, Toil difficulty, stamina cost, percent chance and weighted finds for fresh soil. Buried entrances keep their own depth. |
+| `antiquities.ron` | Distance between mounds, clearance at the signpost, spacing of road fragments and groups of monoliths. The circle, arc and avenue lists give offsets in tiles, with the carved stone first. |
+| `secrets.ron` | Placement chances per eligible room and four passage layouts. The first row fits an existing wall. Each layout uses one or two hidden doors and leaves a small find. |
+| `raids.ron` | Rival mound and maze chances, minimum party size, loss below, failure and partial haul chances, the share kept, silver range and number of stories. All chances are percentages. |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

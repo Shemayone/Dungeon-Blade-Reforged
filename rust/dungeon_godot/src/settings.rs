@@ -14,7 +14,7 @@ use godot::prelude::*;
 
 /// Every action that can be bound: its name as the options screen shows
 /// it, and the key the game reads for it.
-pub(crate) const BINDINGS: [(&str, Key); 34] = [
+pub(crate) const BINDINGS: [(&str, Key); 35] = [
     ("Step north", Key::UP),
     ("Step south", Key::DOWN),
     ("Step west", Key::LEFT),
@@ -49,6 +49,7 @@ pub(crate) const BINDINGS: [(&str, Key); 34] = [
     ("Pack", Key::I),
     ("Speak to the Whisperer", Key::D),
     ("Review guide lessons", Key::F4),
+    ("Dig with a shovel", Key::W),
 ];
 
 /// Keys that cannot be given to an action: they leave screens, open the
@@ -143,19 +144,10 @@ impl Settings {
                 .try_to::<i64>()
                 .unwrap_or(or)
         };
-        for (i, (name, default)) in BINDINGS.iter().enumerate() {
-            let code = int(&cfg, "keys", name, default.ord() as i64);
-            if let Some(key) = Key::try_from_ord(code as i32).filter(|k| !reserved(*k)) {
-                s.keys[i] = key;
-            }
-        }
-        // A file with two actions on one key falls back to the defaults.
-        let mut seen = s.keys.clone();
-        seen.sort_by_key(|k| k.ord());
-        seen.dedup();
-        if seen.len() != s.keys.len() {
-            s.keys = Self::default().keys;
-        }
+        s.restore_keys(|name| {
+            let code = int(&cfg, "keys", name, -1);
+            Key::try_from_ord(i32::try_from(code).ok()?).filter(|k| k.ord() > 0)
+        });
         s.text = (int(&cfg, "show", "text", 1) as usize).min(TEXT_SIZES.len() - 1);
         s.contrast = int(&cfg, "show", "contrast", 0) != 0;
         s.display =
@@ -165,6 +157,22 @@ impl Settings {
             s.volume[i] = int(&cfg, "sound", name, 10).clamp(0, 10) as u8;
         }
         s
+    }
+
+    // Applying saved keys as swaps gives a new command the displaced
+    // key when a player already uses its default (e.g. W for north).
+    fn restore_keys(&mut self, saved: impl Fn(&str) -> Option<Key>) {
+        let mut seen = Vec::new();
+        for (i, (name, _)) in BINDINGS.iter().enumerate() {
+            if let Some(key) = saved(name).filter(|k| !reserved(*k)) {
+                if seen.contains(&key) {
+                    self.keys = Self::default().keys;
+                    return;
+                }
+                seen.push(key);
+                self.bind(i, key);
+            }
+        }
     }
 
     pub(crate) fn save(&self) {
@@ -297,7 +305,7 @@ mod tests {
         // S now steps south; Down sneaks.
         assert_eq!(s.translate(Key::S), Some(Key::DOWN));
         assert_eq!(s.translate(Key::DOWN), Some(Key::S));
-        assert_eq!(s.translate(Key::W), Some(Key::W), "unbound keys pass");
+        assert_eq!(s.translate(Key::N), Some(Key::N), "unbound keys pass");
         s.unbind(south);
         assert_eq!(s, Settings::default());
     }
@@ -309,13 +317,28 @@ mod tests {
             .iter()
             .position(|(n, _)| *n == "Step north")
             .unwrap();
-        assert!(s.bind(north, Key::W));
-        assert_eq!(s.translate(Key::W), Some(Key::UP));
+        assert!(s.bind(north, Key::N));
+        assert_eq!(s.translate(Key::N), Some(Key::UP));
         assert_eq!(s.translate(Key::UP), None);
         assert!(!s.bind(north, Key::ESCAPE));
         assert!(!s.bind(north, Key::KEY_1));
         assert!(!s.bind(north, Key::KP_8));
-        assert_eq!(s.keys[north], Key::W);
+        assert_eq!(s.keys[north], Key::N);
+    }
+
+    #[test]
+    fn adding_the_shovel_preserves_a_saved_w_for_north() {
+        let mut s = Settings::default();
+        s.restore_keys(|name| match name {
+            "Step north" => Some(Key::W),
+            "Step south" => Some(Key::S),
+            "Sneak" => Some(Key::DOWN),
+            _ => None,
+        });
+        assert_eq!(s.translate(Key::W), Some(Key::UP));
+        assert_eq!(s.translate(Key::UP), Some(Key::W));
+        assert_eq!(s.translate(Key::S), Some(Key::DOWN));
+        assert_eq!(s.translate(Key::DOWN), Some(Key::S));
     }
 
     #[test]

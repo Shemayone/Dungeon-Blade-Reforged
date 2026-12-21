@@ -404,6 +404,7 @@ pub struct Traveller {
     forgiving: bool,
     hints: crate::hints::Hints,
     guests: crate::world::CampGuests,
+    meetings: crate::world::Personal,
     voices: crate::voices::Voices,
     claims: Vec<(ItemId, crate::haunt::Origin)>,
     haunt: Option<crate::Whisperer>,
@@ -846,6 +847,7 @@ impl World {
             forgiving: self.forgiving,
             hints: self.hints.clone(),
             guests: self.guests.clone(),
+            meetings: std::mem::take(&mut self.meetings),
             voices: self.voices.clone(),
             claims,
             haunt: self.haunt.clone(),
@@ -967,6 +969,7 @@ impl World {
         self.forgiving = t.forgiving;
         self.hints = t.hints;
         self.guests = t.guests;
+        self.meetings = t.meetings;
         self.voices = t.voices;
         self.brew.salted_until = t.salted_until;
         self.haunt = t.haunt;
@@ -1382,6 +1385,8 @@ mod tests {
     fn the_looter_walks_to_another_field_with_all_they_have_and_back() {
         let mut w = start(7);
         to_camp(&mut w);
+        w.meetings.met.insert("smith".into());
+        w.meetings.mood = 2;
         w.learn_field(2);
         w.settlement.palisade = Some(0);
         // A sword in hand, a ring in the bag, a torc on the camp's
@@ -1426,6 +1431,9 @@ mod tests {
         assert_eq!(w.carried_weight(), weight);
         assert_eq!(w.carried_count(ItemKind::Ring), 1);
         assert_eq!(w.camp.banked, 55);
+        assert!(w.meetings.met.contains("smith"));
+        assert_eq!(w.mood(), 2);
+        w.meetings.met.insert("keeper".into());
         // The camp is the same camp.
         to_camp(&mut w);
         let camp = w.player().pos.level;
@@ -1475,6 +1483,8 @@ mod tests {
         assert_eq!(w.player().name, name);
         assert_eq!(w.carried_items().len(), carried - 1);
         assert_eq!(w.settlement.town, Some(0));
+        assert!(w.meetings.met.contains("smith") && w.meetings.met.contains("keeper"));
+        assert_eq!(w.mood(), 2);
         assert!(w.player().equipment[EquipSlot::Bag.index()].is_some());
     }
 

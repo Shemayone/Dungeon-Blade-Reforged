@@ -39,6 +39,8 @@ pub struct Game {
     pub(crate) art: Art,
     pub(crate) anim_time: f64,
     feedback: Feedback,
+    approach: crate::approach::Approach,
+    guard: crate::approach::Approach,
     /// Full playback of the last action, only for the practice probes.
     probe_trace: Option<Vec<Event>>,
     /// The worn thing the looter has been asked once about selling.
@@ -52,6 +54,8 @@ pub struct Game {
     camera: Option<Gd<Camera2D>>,
     menu: Option<Gd<PopupMenu>>,
     menu_actions: Vec<(InteractionTarget, Interaction)>,
+    menu_dig: Option<GridPos>,
+    choosing_dig: bool,
     log_label: Option<Gd<godot::classes::RichTextLabel>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
@@ -178,7 +182,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
-L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
+L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
 D: speak to the Whisperer.   O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
@@ -202,6 +206,8 @@ impl INode2D for Game {
             art: Art::default(),
             anim_time: 0.0,
             feedback: Feedback::default(),
+            approach: Default::default(),
+            guard: Default::default(),
             probe_trace: None,
             sale_asked: None,
             open_storage: None,
@@ -209,6 +215,8 @@ impl INode2D for Game {
             camera: None,
             menu: None,
             menu_actions: Vec::new(),
+            menu_dig: None,
+            choosing_dig: false,
             log_label: None,
             status_label: None,
             hud: None,
@@ -601,6 +609,7 @@ impl INode2D for Game {
         }
         self.audio.tick(delta as f32);
         self.watch_the_making();
+        self.advance_visitors(delta as f32);
         self.keep_the_looter_in_view();
         // A looter in a panic runs without being told to, eight steps a
         // second.
@@ -632,28 +641,7 @@ impl INode2D for Game {
             }
         }
         let mouse = self.base().get_global_mouse_position();
-        let cell = (
-            (mouse.x / TILE).floor() as i32,
-            (mouse.y / TILE).floor() as i32,
-        );
-        let level = self.world.current_level();
-        let pos = GridPos::new(self.world.player().pos.level, cell.0, cell.1);
-        let creature = self
-            .world
-            .actor_at(pos)
-            .is_some_and(|a| a != ActorId::PLAYER);
-        self.hover = level
-            .cell(cell.0, cell.1)
-            .filter(|c| {
-                self.world.whisperer_in_view() == Some(pos)
-                    || self.world.guide_position() == Some(pos)
-                    || self.world.fighter_position() == Some(pos) && self.world.is_visible(pos)
-                    || self.world.is_visible(pos)
-                        && (c.has_entities()
-                            || creature
-                            || self.world.camp_walkers().iter().any(|w| w.pos == pos))
-            })
-            .map(|_| cell);
+        self.hover = self.pointed_at(mouse).map(|p| (p.x, p.y));
         // The visible part of the map changes while the camera glides.
         if self.playing {
             self.tend_the_ground();
@@ -899,14 +887,45 @@ impl INode2D for Game {
             }
         }
 
-        if camp {
+        if camp || self.world.player().pos.level == 0 {
             self.art
-                .camp_walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
+                .walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
+        }
+        if camp {
             self.art
                 .camp_glow(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
+        if camp {
+            for (p, _) in self.world.pavilion_guards() {
+                if self.world.is_visible(p) && !self.world.covered(p) {
+                    let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
+                    self.art.blit_sheet(
+                        &mut canvas,
+                        "creatures/man_at_arms",
+                        (beat / 2) % 2,
+                        at,
+                        p.x > self.world.player().pos.x,
+                    );
+                }
+            }
+            if let Some((at, frame, left)) = self.guard.pose(TILE) {
+                self.art
+                    .blit_sheet(&mut canvas, "creatures/man_at_arms", frame, at, left);
+            }
+        }
+        let guide = if self.world.guide_waiting() {
+            if let Some((at, frame, left)) = self.approach.pose(TILE) {
+                self.art
+                    .blit_sheet(&mut canvas, "creatures/radnar", frame, at, left);
+            }
+            None
+        } else {
+            self.world
+                .guide_position()
+                .or_else(|| self.world.radnar_at_alehouse())
+        };
         for (pos, sheet) in [
-            (self.world.guide_position(), "creatures/radnar"),
+            (guide, "creatures/radnar"),
             (self.world.fighter_position(), "creatures/varashi"),
         ] {
             if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
@@ -3499,7 +3518,7 @@ impl Game {
         if let Some(trade) = self.trade.as_ref().filter(|ui| ui.is_visible()) {
             return GString::from(trade.bind().note.as_str());
         }
-        let walkers = self.world.camp_walkers();
+        let walkers = self.world.walkers();
         let line = walkers
             .iter()
             .map(|w| format!("{:?} {},{}", w.background, w.pos.x, w.pos.y))
@@ -3741,6 +3760,39 @@ impl Game {
             }
         };
         GString::from(line.as_str())
+    }
+
+    /// Stage the shovel smoke run and inspect the real targeting, work
+    /// and completion state without starting the action on the player's behalf.
+    #[func]
+    fn shovel_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let placed = match what.as_str() {
+                "road" | "circle" => self.world.qa_antiquities(&what),
+                _ => self.world.qa_shovel(&what),
+            };
+            if !placed {
+                return GString::from("unavailable");
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        let here = self.world.player().pos;
+        let task = self.world.task().map(|t| t.job);
+        GString::from(
+            format!(
+                "ground {} side {} choosing {} task {task:?}",
+                self.world.can_dig(here),
+                self.world.can_dig(here.offset(0, 1)),
+                self.choosing_dig,
+            )
+            .as_str(),
+        )
     }
 
     /// Restocking, for the test scripts. With "post" the looter is set
@@ -4080,6 +4132,32 @@ impl Game {
         qa_trader(&who.to_string()).is_some_and(|t| self.stand_by(t))
     }
 
+    /// Center of a visible sentry's square for the summons smoke run.
+    #[func]
+    fn pavilion_pixel(&self, inside: bool) -> Vector2 {
+        self.world
+            .pavilion_guards()
+            .into_iter()
+            .find(|&(p, post)| post == inside && self.world.is_visible(p) && !self.world.covered(p))
+            .map_or(Vector2::new(-1., -1.), |(p, _)| {
+                Vector2::new(p.x as f32 + 0.5, p.y as f32 + 0.5) * TILE
+            })
+    }
+
+    #[func]
+    fn guard_pixel(&self) -> Vector2 {
+        self.guard
+            .pose(TILE)
+            .map_or(Vector2::new(-1., -1.), |p| p.0)
+    }
+
+    #[func]
+    fn guide_pixel(&self) -> Vector2 {
+        self.approach
+            .pose(TILE)
+            .map_or(Vector2::new(-1., -1.), |p| p.0)
+    }
+
     #[func]
     fn dialogue_line(&self) -> GString {
         let Some(ui) = self.dialogue.as_ref().filter(|d| d.is_visible()) else {
@@ -4100,8 +4178,16 @@ impl Game {
         };
         match next {
             Next::Page(topic) => self.open_dialogue(topic, None),
+            Next::Follow(line) => {
+                if let Some(ui) = &mut self.dialogue {
+                    ui.bind_mut().follow(line);
+                }
+            }
             Next::Unavailable => (),
-            Next::Act(action @ Action::BargainWith(_, Offer::Join(_) | Offer::JoinForShare(_))) => {
+            Next::Act(
+                action @ (Action::BargainWith(_, Offer::Join(_) | Offer::JoinForShare(_))
+                | Action::Travel(..)),
+            ) => {
                 self.close_dialogue();
                 self.act(action);
             }
@@ -4199,6 +4285,10 @@ impl Game {
     fn on_menu_index(&mut self, index: i64) {
         if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
             self.perform(target, action);
+        } else if index as usize == self.menu_actions.len() {
+            if let Some(at) = self.menu_dig.take() {
+                self.act(Action::Dig(at));
+            }
         }
     }
 }
@@ -4335,13 +4425,14 @@ impl Game {
                 }
                 let look = self.ground_look(pos, cell);
                 if level == 0
-                    && matches!(
+                    && (matches!(
                         look.tile,
                         dungeon_core::Tile::Grass { .. } | dungeon_core::Tile::Mound(_)
-                    )
+                    ) || self.world.on_old_road(pos))
                     && self.art.field_tile(
                         canvas,
                         &hills,
+                        &self.world,
                         Vector2i::new(x, y),
                         look.tile,
                         look.mound,
@@ -4985,6 +5076,8 @@ impl Game {
 
     /// Hides the menus and hands the keys to the looter.
     fn enter_play(&mut self) {
+        self.choosing_dig = false;
+        self.menu_dig = None;
         self.feedback = Feedback::default();
         // The ghosts of the place know who died here before.
         let dead = dungeon_core::save::bones(self.save_dir())
@@ -5010,9 +5103,7 @@ impl Game {
         if let Some(creation) = &mut self.creation {
             creation.set_visible(false);
         }
-        if self.world.guide_waiting() {
-            self.open_dialogue(dungeon_core::dialogue::Topic::GuideOffer, None);
-        }
+        self.approach = Default::default();
         let target = self.player_pixel_center();
         if let Some(camera) = &mut self.camera {
             camera.set_position(target);
@@ -5252,7 +5343,12 @@ impl Game {
     fn character_sheet(&self) -> String {
         let player = self.world.player();
         let ch = &player.character;
-        let mut out = format!("  {}\n\n", player.name.to_uppercase());
+        let mood = dungeon_core::text::text()
+            .camp
+            .mood
+            .replace("{feeling}", self.world.mood_label())
+            .replace("{score}", &format!("{:+}", self.world.mood()));
+        let mut out = format!("  {}    {}\n\n", player.name.to_uppercase(), mood);
         for a in Attribute::ALL {
             let skills: Vec<String> = a
                 .skills()
@@ -5580,6 +5676,7 @@ impl Game {
             fight += match (task.target, task.job) {
                 (Some(_), _) => "   WORKING",
                 (None, dungeon_core::Job::Make) => "   MAKING",
+                (None, dungeon_core::Job::DigGround { .. }) => "   DIGGING",
                 _ => "   RESTING",
             };
         }
@@ -6229,11 +6326,17 @@ impl Game {
                 return;
             }
         }
-        if !echo && matches!(key, Key::KEY_1 | Key::KEY_2) {
+        if self.choosing_dig && echo {
+            return;
+        }
+        if !echo && !self.choosing_dig && matches!(key, Key::KEY_1 | Key::KEY_2) {
             self.belt_key(if key == Key::KEY_1 { 0 } else { 1 });
             return;
         }
-        if !echo && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH)) {
+        if !echo
+            && !self.choosing_dig
+            && (key == Key::F1 || key == Key::QUESTION || (shift && key == Key::SLASH))
+        {
             if let Some(help) = &mut self.help_panel {
                 help.set_visible(true);
             }
@@ -6241,6 +6344,7 @@ impl Game {
         }
         // The stair underfoot: < or >.
         if !echo
+            && !self.choosing_dig
             && (matches!(key, Key::LESS | Key::GREATER)
                 || (shift && matches!(key, Key::COMMA | Key::PERIOD)))
         {
@@ -6258,6 +6362,19 @@ impl Game {
             Key::KP_9 | Key::PAGEUP => Some(Dir8::NE),
             _ => None,
         };
+        if std::mem::take(&mut self.choosing_dig) {
+            let here = self.world.player().pos;
+            if let Some(dir) = dir {
+                let (dx, dy) = dir.delta();
+                self.act(Action::Dig(here.offset(dx, dy)));
+            } else if matches!(
+                key,
+                Key::KP_5 | Key::KEY_5 | Key::PERIOD | Key::KP_PERIOD | Key::ENTER | Key::KP_ENTER
+            ) {
+                self.act(Action::Dig(here));
+            }
+            return;
+        }
         if let Some(dir) = dir {
             self.act(if shift {
                 Action::StepBack(dir)
@@ -6324,6 +6441,19 @@ impl Game {
                 self.refresh_ui();
             }
             Key::E => self.act(Action::Search),
+            Key::W => {
+                if self.world.at_camp()
+                    || self
+                        .world
+                        .best_tool(dungeon_core::ItemKind::Shovel)
+                        .is_none()
+                {
+                    self.act(Action::Dig(self.world.player().pos));
+                } else {
+                    self.choosing_dig = true;
+                    self.log(dungeon_core::dig::dig_prompt());
+                }
+            }
             Key::R => self.act(Action::Rest),
             Key::D if !echo => self.talk_to_ghost(),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
@@ -6418,13 +6548,13 @@ impl Game {
                 return;
             }
         }
-        if let Some(replay) = &mut self.replay {
-            replay.actions.push(action);
-        }
-        let events = self.world.perform(action);
+        let events = self.perform_recorded(action);
         if matches!(
             action,
-            Action::AnswerGhost(..) | Action::AnswerGuide(_) | Action::AskFighter(_)
+            Action::AnswerGhost(..)
+                | Action::AnswerGuide(_)
+                | Action::AskFighter(_)
+                | Action::Interact(_, Interaction::SleepHome)
         ) && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
         {
             self.close_dialogue();
@@ -6439,6 +6569,7 @@ impl Game {
                 | Action::KeepFinds(..)
                 | Action::AnswerGuide(_)
                 | Action::AskFighter(_)
+                | Action::Interact(_, Interaction::SleepHome)
         ) || self.world.turn()
             >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
@@ -6691,15 +6822,59 @@ impl Game {
         self.dialogue.as_ref().is_some_and(|d| d.is_visible())
     }
 
+    fn perform_recorded(&mut self, action: Action) -> Vec<Event> {
+        if let Some(replay) = &mut self.replay {
+            replay.actions.push(action);
+        }
+        self.world.perform(action)
+    }
+
+    fn advance_visitors(&mut self, delta: f32) {
+        let guide = self.playing && self.world.guide_waiting();
+        let guard = self.playing && !guide && self.world.guard_waiting();
+        if !guide {
+            self.approach = Default::default();
+        }
+        // The journal entry is made as the guard speaks. Keep his figure
+        // in place until the conversation closes.
+        if !guard && (!self.playing || !self.dialogue_open()) {
+            self.guard = Default::default();
+        }
+        if !guide && !guard {
+            return;
+        }
+        if self.any_panel_open()
+            || self.region_open()
+            || self.options_open()
+            || self.world.task().is_some()
+            || self.world.walk().is_some()
+            || self.world.panicking() > 0
+            || self.world.silver_question().is_some()
+            || self.menu.as_ref().is_some_and(|menu| menu.is_visible())
+            || !self.choices.is_empty()
+            || !self.choice_groups.is_empty()
+        {
+            return;
+        }
+        if guide && self.approach.tick(&self.world, delta, false) {
+            self.open_dialogue(dungeon_core::dialogue::Topic::GuideOffer, None);
+        } else if guard && self.guard.tick(&self.world, delta, true) {
+            self.open_dialogue(dungeon_core::dialogue::Topic::Summons, None);
+        }
+    }
+
     fn open_dialogue(
         &mut self,
         topic: dungeon_core::dialogue::Topic,
         roll: Option<dungeon_core::CheckResult>,
     ) {
-        let Some(page) = self.world.dialogue(&topic) else {
+        let Some((page, first)) = self.world.opening_dialogue(&topic) else {
             self.close_dialogue();
             return;
         };
+        if let Some(action) = first {
+            self.perform_recorded(action);
+        }
         if !self.dialogue_open() {
             self.set_inventory_visible(false);
             self.close_camp();
@@ -7556,7 +7731,7 @@ impl Game {
                     _ => [92, 88, 84],
                 });
         let rgb: [u8; 3] = thing.unwrap_or(match cell.tile {
-            Tile::Grass { .. } => [58, 82, 44],
+            Tile::Grass { .. } => crate::hud_ui::moor_colour(&self.world, pos),
             Tile::Path => [132, 112, 78],
             Tile::Bog { .. } => [52, 66, 52],
             Tile::Water { deep: false } => [58, 96, 122],
@@ -7697,6 +7872,18 @@ impl Game {
         let title = if self.world.at_camp() {
             "The looters' camp".to_string()
         } else {
+            if here.level == 0 {
+                for walker in self.world.walkers() {
+                    pins.push(Pin {
+                        cell: (walker.pos.x, walker.pos.y),
+                        kind: PinKind::Burglar,
+                        text: dungeon_core::text::text()
+                            .camp
+                            .passer_by
+                            .replace("{trade}", walker.background.name()),
+                    });
+                }
+            }
             match here.level {
                 0 => "The moor".to_string(),
                 1 => "Under the mounds".to_string(),
@@ -7867,6 +8054,35 @@ impl Game {
         }
     }
 
+    fn pointed_at(&self, mouse: Vector2) -> Option<GridPos> {
+        let cell = (
+            (mouse.x / TILE).floor() as i32,
+            (mouse.y / TILE).floor() as i32,
+        );
+        let level = self.world.current_level();
+        let pos = GridPos::new(self.world.player().pos.level, cell.0, cell.1);
+        let creature = self
+            .world
+            .actor_at(pos)
+            .is_some_and(|a| a != ActorId::PLAYER);
+        level
+            .cell(cell.0, cell.1)
+            .filter(|c| {
+                self.world.whisperer_in_view() == Some(pos)
+                    || !self.world.guide_waiting() && self.world.guide_position() == Some(pos)
+                    || self.world.fighter_position() == Some(pos) && self.world.is_visible(pos)
+                    || self.world.radnar_at_alehouse() == Some(pos) && self.world.is_visible(pos)
+                    || self.world.pavilion_guard_at(pos).is_some()
+                        && self.world.is_visible(pos)
+                        && !self.world.covered(pos)
+                    || self.world.is_visible(pos)
+                        && (c.has_entities()
+                            || creature
+                            || self.world.walkers().iter().any(|w| w.pos == pos))
+            })
+            .map(|_| pos)
+    }
+
     fn hovered_pos(&self) -> Option<GridPos> {
         self.hover
             .map(|(x, y)| GridPos::new(self.world.player().pos.level, x, y))
@@ -7937,30 +8153,45 @@ impl Game {
     }
 
     fn on_click(&mut self, button: MouseButton, point: Vector2) {
-        // The apparition occupies no entity slot and can move between
-        // frames. Test the actual click against its current tile.
-        if button == MouseButton::LEFT {
-            if let Some(at) = self.world.whisperer_in_view() {
-                let local = self
-                    .base()
-                    .get_global_transform_with_canvas()
-                    .affine_inverse()
-                    * point;
-                let tile = Rect2::new(
-                    Vector2::new(at.x as f32, at.y as f32) * TILE,
-                    Vector2::splat(TILE),
-                );
-                if tile.contains_point(local) && self.world.actor_at(at).is_none() {
-                    self.talk_to_ghost();
-                    return;
-                }
+        // A click can arrive before the next hover update, particularly
+        // while the camera is moving or a panel is closing.
+        let local = self
+            .base()
+            .get_global_transform_with_canvas()
+            .affine_inverse()
+            * point;
+        let tile = GridPos::new(
+            self.world.player().pos.level,
+            (local.x / TILE).floor() as i32,
+            (local.y / TILE).floor() as i32,
+        );
+        if std::mem::take(&mut self.choosing_dig) {
+            if button == MouseButton::LEFT {
+                self.act(Action::Dig(tile));
             }
+            return;
         }
-        let Some(pos) = self.hovered_pos() else {
+        let dig = (button == MouseButton::RIGHT)
+            .then(|| self.world.dig_label(tile))
+            .flatten();
+        let Some(pos) = self.pointed_at(local).or(dig.map(|_| tile)) else {
             return;
         };
         if button == MouseButton::LEFT {
-            if self.world.guide_position() == Some(pos) {
+            if self.world.whisperer_in_view() == Some(pos) && self.world.actor_at(pos).is_none() {
+                self.talk_to_ghost();
+                return;
+            }
+            if !self.world.guide_waiting() && self.world.guide_position() == Some(pos) {
+                if self.world.at_camp() {
+                    self.open_dialogue(
+                        dungeon_core::dialogue::Topic::Advice(
+                            dungeon_core::tutorial::Advice::Welcome,
+                        ),
+                        None,
+                    );
+                    return;
+                }
                 if let Some(topic) = self.world.latest_lesson() {
                     self.open_dialogue(topic, None);
                     return;
@@ -8006,9 +8237,10 @@ impl Game {
             }
         } else if button == MouseButton::RIGHT {
             self.menu_actions = self.world.interactions_at(pos);
+            self.menu_dig = dig.map(|_| pos);
             if let Some(walker) = self
                 .world
-                .camp_walkers()
+                .walkers()
                 .iter()
                 .find(|w| w.pos == pos && self.menu_actions.is_empty())
             {
@@ -8029,6 +8261,7 @@ impl Game {
                 .menu_actions
                 .iter()
                 .map(|(t, a)| self.menu_label(*t, *a))
+                .chain(dig.map(str::to_owned))
                 .collect();
             let at = self
                 .base()
@@ -8153,8 +8386,15 @@ impl Game {
             InteractionTarget::Walker(p) if self.world.fighter_position() == Some(p) => {
                 dungeon_core::text::text().term("fighter")
             }
+            InteractionTarget::Walker(p) if self.world.radnar_at_alehouse() == Some(p) => {
+                dungeon_core::text::text().term("guide")
+            }
             InteractionTarget::Walker(p) => {
-                self.world.walker_at(p).map_or("burglar", |bg| bg.name())
+                if let Some(inside) = self.world.pavilion_guard_at(p) {
+                    World::pavilion_guard_name(inside)
+                } else {
+                    self.world.walker_at(p).map_or("burglar", |bg| bg.name())
+                }
             }
             InteractionTarget::Actor(a) => self.world.actor(a).kind.name(),
             InteractionTarget::Trap(t) => self.world.traps()[t as usize].kind.name(),
@@ -8173,6 +8413,7 @@ impl Game {
 
     fn menu_label(&self, target: InteractionTarget, action: Interaction) -> String {
         match target {
+            InteractionTarget::Structure(_) if action == Interaction::SleepHome => action.label().into(),
             InteractionTarget::Structure(s) if action == Interaction::Force => format!(
                 "Force {} (Might against Standard 10, {}%)",
                 self.world.structure(s).kind.name(),
@@ -8376,6 +8617,10 @@ impl Game {
     }
 
     fn perform(&mut self, target: InteractionTarget, action: Interaction) {
+        if let (InteractionTarget::Structure(s), Interaction::SleepHome) = (target, action) {
+            self.open_dialogue(dungeon_core::dialogue::Topic::Bedroll(s), None);
+            return;
+        }
         self.act(Action::Interact(target, action));
     }
 }

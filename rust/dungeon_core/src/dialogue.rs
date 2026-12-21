@@ -153,6 +153,9 @@ pub enum Topic {
     Goods(usize, Option<String>),
     Appraisal(usize, usize),
     OfferFind(usize, crate::ItemId),
+    Bedroll(crate::entity::StructureId),
+    Advice(crate::tutorial::Advice),
+    Summons,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,6 +166,8 @@ pub enum Next {
     Parley(crate::ParleyOffer),
     Unavailable,
     Leave,
+    /// Ask the speaker's introductory question without spending a turn.
+    Follow(String),
 }
 
 pub struct Preview {
@@ -248,6 +253,9 @@ impl World {
             Topic::GuideOffer => return self.guide_offer(),
             Topic::Lesson(lesson) => return self.guide_lesson(*lesson),
             Topic::Fighter => return self.fighter_page(),
+            Topic::Bedroll(s) => return self.bedroll_page(*s),
+            Topic::Advice(page) => return self.advice_page(*page),
+            Topic::Summons => return self.guard_page(),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -271,6 +279,9 @@ impl World {
             | Topic::Appraisal(..)
             | Topic::OfferFind(..)
             | Topic::GuideOffer
+            | Topic::Bedroll(_)
+            | Topic::Advice(_)
+            | Topic::Summons
             | Topic::Lesson(_)
             | Topic::Fighter => {
                 unreachable!()

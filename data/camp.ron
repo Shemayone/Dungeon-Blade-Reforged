@@ -239,6 +239,7 @@
     // At most one passing burglar may call out in each stretch of turns.
     hail_interval: 24,
     tutorial_silver: 10,
+    varashi_defence: 15,
     // One of each per passer or crew. Percent of list to buy and sell,
     // in order of neutral, friendly. Bids are capped in whole silver.
     burglars: (

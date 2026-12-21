@@ -2,7 +2,9 @@
     name: "[guide] [guide_title]",
     title: "sorcerer",
     label: "Field guide  ·  {F4} to review",
-    offer: "You must be the new looter. I’m [guide], a sorcerer. For {fee} silver I’ll walk to the barrows with you and teach you the trade. One trip, there and back. You keep every find. Shall we go?",
+    offer: "Still thinking it over? I’ll guide you to the barrows and back for {fee} silver. You keep the finds.",
+    in_tent: "Try two steps south through the tent flap.",
+    elsewhere: "Let’s make for the signpost at the south end of camp.",
     accept: "Yes. Teach me the basics. Pay {fee} silver.",
     refuse: "No thanks. I’ll go alone.",
     short: "I haven’t got {fee} silver.",
@@ -12,7 +14,7 @@
     lessons: {
         Basics: (
             title: "Your first steps",
-            speech: "We rob the burial mounds of [region]. Bring treasure back to [camp], sell it and buy better gear for the next trip. Take your time. The world waits for your move. Try two steps south through the tent flap.",
+            speech: "We rob the burial mounds of [region]. Bring treasure back to [camp], sell it and buy better gear for the next trip. Take your time. The world waits for your move. {way}",
             controls: (
                 ("{Up} {Left} {Down} {Right}", "Step one square. The numpad also moves diagonally."),
                 ("{X}", "Use a nearby object or talk to someone within reach."),
@@ -22,7 +24,7 @@
         ),
         Camp: (
             title: "The camp road",
-            speech: "The blue stripe marks your tent. Check your pack for a torch and a bandage. Go east, then south to the signpost. [fighter] teaches sword work at the hiring post on the way.",
+            speech: "The blue stripe marks your tent. Check your pack for a torch and a bandage. The signpost is at the south end of the main road. [fighter] teaches sword work at the hiring post.",
             controls: (
                 ("{I}", "Open your pack. Point at an item to inspect it."),
                 ("{C}", "Check skills, stamina and wounds on your sheet."),
@@ -101,4 +103,27 @@
             ),
         ),
     },
+    advice: (
+        welcome: "Come warm your hands. A word of advice costs you nothing. Shall we talk of sorcery, or the folk of [camp]?",
+        magic: "We call our spells rites. I use Witchcraft to kindle a cold light that leaves both hands free. It costs me a little of my nerve each time.",
+        people: "The old diggers sell the way to new ground. The woman in the red tent has work for a looter. Mind you, she asks for the oddest things.",
+        spells: "Read a scroll by good light. You’ll need Lore to make sense of it. If you know a little Witchcraft, the hedge witch will teach one rite a visit for silver.",
+        supplies: "The outfitter sells torches, rope and bandages. I buy chalk there, too. A white arrow on the way in has saved me many a wrong turn on the way out.",
+        healing: "The bonesetter treats wounds and disease. Keep silver aside for him. For a draught or an antidote to carry down with you, see the witch.",
+        buyers: "Take figurines to [collector] and rings to [goldsmith]. They’re across from the alehouse. The fence at the wagon buys most of the rest.",
+        companions: "[fighter] teaches sword work at the hiring post. She’ll fight beside you for pay and a share. The clerk can find you a porter or a torchbearer.",
+        more_magic: "Some rites draw blood. Others leave a mark that puts up prices in camp. Even a failed rite can exact its price. Fumble it and you may wake the dead.",
+        ask_magic: "How do you work magic?",
+        ask_people: "Who should I meet in camp?",
+        ask_spells: "How can I learn a rite?",
+        ask_supplies: "Where can I buy supplies?",
+        ask_healing: "Who can see to my wounds?",
+        ask_buyers: "Who buys what I bring back?",
+        ask_companions: "Who’ll come with me?",
+        ask_more_magic: "What can go wrong with a rite?",
+        review: "Let’s go over my lessons again.",
+        back: "I had another question.",
+        goodbye: "That’s all I needed. Thank you.",
+        settled: "You can find [guide] beside the red alehouse for free advice on sorcery and the people of [camp].",
+    ),
 )

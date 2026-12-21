@@ -438,7 +438,7 @@ mod tests {
         assert!(w.work_status().into_iter().all(|built| built));
         // And the gangs double.
         let mut events = Vec::new();
-        w.rivals_turn(&[], &mut events);
+        w.rivals_turn(&[], &[], &mut events);
         let live = w.rivals().iter().filter(|r| !r.lost).count() as u32;
         let (least, _) = crate::restock::GANGS;
         assert!(live >= least * 2, "{live}");

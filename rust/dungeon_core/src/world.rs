@@ -126,6 +126,7 @@ pub enum Interaction {
     ThrowGrapnel,
     /// Climb a shaft with no rope in it, by hands and feet.
     FreeClimb,
+    SleepHome,
 }
 
 impl Interaction {
@@ -178,6 +179,7 @@ impl Interaction {
             Self::Parley => "Speak with",
             Self::ThrowGrapnel => "Throw the grapnel up",
             Self::FreeClimb => "Climb bare-handed at",
+            Self::SleepHome => &crate::text::text().camp.bedroll[0],
         }
     }
 }
@@ -263,6 +265,14 @@ pub struct CampGuests {
     pub(crate) fighter: Option<usize>,
 }
 
+/// What travels with this looter and starts afresh for a successor.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Personal {
+    pub(crate) met: std::collections::BTreeSet<String>,
+    pub(crate) mood: i8,
+    pub(crate) comforts: crate::provisions::Comforts,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct World<
     Deals = crate::burglars::Dealings,
@@ -271,6 +281,10 @@ pub struct World<
     Silver = crate::silver::Ledger,
     Guests = CampGuests,
     Goods = crate::goods::Goods,
+    Meetings = Personal,
+    Raids = crate::raids::Reports,
+    Dug = Vec<GridPos>,
+    Crown = Option<(GridPos, u32)>,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -503,6 +517,13 @@ pub struct World<
     pub(crate) silver: Silver,
     pub(crate) guests: Guests,
     pub(crate) goods: Goods,
+    /// First meetings, mood and the day's comforts.
+    pub(crate) meetings: Meetings,
+    /// What happened on this field stays here when the looter moves on.
+    pub(crate) raids: Raids,
+    pub(crate) dug: Dug,
+    /// Center and radius of the hill. Older fields keep their original terrain.
+    pub(crate) crown: Crown,
 }
 
 impl World {
@@ -622,6 +643,10 @@ impl World {
             silver: Default::default(),
             guests: Default::default(),
             goods: Default::default(),
+            meetings: Default::default(),
+            raids: Default::default(),
+            dug: Vec::new(),
+            crown: None,
         }
     }
 
@@ -1381,7 +1406,12 @@ impl World {
         }
         let near = self.player().pos.is_adjacent(pos);
 
-        if near && (self.walker_at(pos).is_some() || self.fighter_position() == Some(pos)) {
+        if near
+            && (self.walker_at(pos).is_some()
+                || self.fighter_position() == Some(pos)
+                || self.pavilion_guard_at(pos).is_some()
+                || self.radnar_at_alehouse() == Some(pos))
+        {
             out.push((InteractionTarget::Walker(pos), Interaction::Talk));
         }
 
@@ -1406,6 +1436,9 @@ impl World {
             }
             if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
                 out.push((target, Interaction::Travel));
+            }
+            if near && self.is_home_bed(s) {
+                out.push((target, Interaction::SleepHome));
             }
             if near && st.kind.is_surface() {
                 out.push((target, Interaction::Rummage));

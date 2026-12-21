@@ -25,6 +25,7 @@ pub enum Page {
     Rumours,
     Hire,
     Share,
+    Raids(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -215,12 +216,13 @@ struct Contact {
 }
 
 impl Partner {
-    pub(crate) fn invitations(self) -> [Reply; 3] {
+    pub(crate) fn invitations(self) -> [Reply; 4] {
         let t = words();
         [
             self.link(&t.trade, Page::Trade),
             self.link(&t.gossip, Page::Rumours),
             self.link(&t.hire, Page::Hire),
+            self.link(crate::conversations::raid_question(), Page::Raids(0)),
         ]
     }
 
@@ -265,8 +267,11 @@ impl World {
                 if visit != self.camp.visit {
                     return None;
                 }
-                let walker = self.camp_walkers().into_iter().find(|w| w.route == route)?;
-                let bg = self.walker_at(walker.pos)?;
+                let walker = self
+                    .walkers()
+                    .into_iter()
+                    .find(|w| w.route == route && self.beside(w.pos))?;
+                let bg = walker.background;
                 let trade = match bg {
                     Background::Ranger => Trade::Torchbearer,
                     Background::Mage | Background::Sorcerer => Trade::LoreReader,
@@ -419,6 +424,12 @@ impl World {
                     d.detail = self.burglar_tip()?;
                     w.swap.clone()
                 }
+            }
+            Page::Raids(n) => {
+                d.detail.clear();
+                self.raid_answer(n, &mut d.replies, |i| {
+                    Next::Page(Topic::Dealings(who, Page::Raids(i), String::new()))
+                })?
             }
             Page::Hire | Page::Share => self.terms_for(who, &c, a, page, &mut d.replies),
         };
@@ -725,6 +736,120 @@ mod tests {
             before,
             (w.turn(), w.purse(), w.play_rng.clone(), w.dealings.clone())
         );
+    }
+
+    #[test]
+    fn asking_for_raid_news_never_spends_a_rumour_or_a_parley_offer() {
+        let (w, g) = crew(Standing::Friends);
+        for (mut w, p) in [street(), (w, Partner::Crew(g))] {
+            w.raids.stories.extend(["First.".into(), "Last.".into()]);
+            let back = w.contact(p).unwrap().back;
+            let before = w.clone();
+            let greeting = w.dialogue(&back).unwrap();
+            let n = greeting.replies.len();
+            assert!(n <= 8);
+            assert_eq!(greeting.replies[n - 3].next, p.link("", Page::Hire).next);
+            let Next::Page(first) = &greeting.replies[n - 2].next else {
+                panic!()
+            };
+            let latest = w.dialogue(first).unwrap();
+            assert_eq!(latest.line, "Last.");
+            let Next::Page(next) = &latest.replies[0].next else {
+                panic!()
+            };
+            let older = w.dialogue(next).unwrap();
+            assert_eq!(older.line, "First.");
+            assert_eq!(older.replies[0].next, Next::Page(first.clone()));
+            assert_eq!(older.replies[1].next, Next::Page(back));
+            assert_eq!(older.replies[2].next, greeting.replies[n - 1].next);
+            assert_eq!(w, before);
+            if let Partner::Crew(g) = p {
+                w.gangs[g].standing = Standing::Foes;
+            } else {
+                w.camp.visit += 1;
+            }
+            assert!(w.dialogue(first).is_none());
+        }
+    }
+
+    #[test]
+    fn a_moor_burglar_can_talk_trade_and_join_only_once() {
+        use crate::{Interaction, InteractionTarget};
+
+        let bg = Background::Thief;
+        let mut w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
+        let walker = w.walkers()[0];
+        let partner = Partner::Walker(w.camp.visit, walker.route);
+        let talk = (InteractionTarget::Walker(walker.pos), Interaction::Talk);
+        assert!(!w.interactions_at(walker.pos).contains(&talk));
+        w.player_mut().pos = walker.pos.offset(0, 1);
+        w.refresh_sight();
+        w.earn(1000, &mut Vec::new());
+        let before = (w.turn(), w.play_rng.clone());
+        assert!(w.interactions_at(walker.pos).contains(&talk));
+        let greeting = w
+            .interact(talk.0, talk.1)
+            .into_iter()
+            .find_map(|e| match e {
+                Event::Dialogue(t @ Topic::Visit(Speaker::Walker(_), _)) => w.dialogue(&t),
+                _ => None,
+            })
+            .unwrap();
+        for invitation in partner.invitations() {
+            assert!(greeting.replies.iter().any(|r| r.next == invitation.next));
+        }
+        let buy = actions(&w, partner, Page::Trade)[0];
+        assert_eq!(before, (w.turn(), w.play_rng.clone()));
+        let Offer::Buy(_, price) = buy else { panic!() };
+        let purse = w.purse();
+        w.perform(Action::BargainWith(partner, buy));
+        assert_eq!(w.purse(), purse - price);
+        blocked(&mut w, partner, buy);
+        let join = actions(&w, partner, Page::Hire)
+            .into_iter()
+            .find(|o| matches!(o, Offer::Join(_)))
+            .unwrap();
+        let here = w.player().pos;
+        w.player_mut().pos = w.camp.trailhead.unwrap();
+        w.refresh_sight();
+        blocked(&mut w, partner, join);
+        w.player_mut().pos = here;
+        w.refresh_sight();
+        let next_visit = Partner::Walker(w.camp.visit + 1, walker.route);
+        blocked(&mut w, next_visit, join);
+        w.perform(Action::BargainWith(partner, join));
+        assert_eq!(w.actor_at(walker.pos), w.hire.hands[w.hands_out()[0]].actor);
+        assert!(!w.walkers().iter().any(|a| a.route == walker.route));
+        assert_eq!(before.0, w.turn());
+        blocked(&mut w, partner, join);
+    }
+
+    #[test]
+    fn a_burglar_cannot_buy_the_last_mask_on_a_stale_quote() {
+        let (mut w, p) = street();
+        w.region = Some(crate::region::Region::new(7));
+        // Even a copper mask normally exceeds a walker's purse. Simulate
+        // wear so that the test exercises the reservation, not the price cap.
+        let mask = Find::plain(ItemKind::BurialMask);
+        let first = w.hand(mask, &mut vec![]).unwrap();
+        let spare = w.hand(mask, &mut vec![]).unwrap();
+        for id in [first, spare] {
+            w.items[id.0 as usize].quality = Some(crate::Quality {
+                material: crate::Material::Iron,
+                condition: crate::Condition::Rusted,
+            });
+        }
+        w.story_settle(&mut vec![]);
+        assert!(!w.burglar_bids(false).iter().any(|r| r.0 == first));
+        let quote = (0..w.burglar_bids(false).len())
+            .step_by(3)
+            .flat_map(|i| actions(&w, p, Page::Sell(i)))
+            .find(|o| matches!(o, Offer::Sell(id, ..) if *id == spare))
+            .unwrap();
+        w.drop_item(first);
+        assert!(w.promised(spare));
+        blocked(&mut w, p, quote);
+        assert!(w.carried_items().contains(&spare));
     }
 
     #[test]

@@ -27,6 +27,7 @@ const BOTTOM: f32 = 52.0;
 /// What a pin on the map stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PinKind {
+    Burglar,
     Chalk,
     Note,
     Rumour,
@@ -74,7 +75,9 @@ impl TerrainStrip {
                         let tile = level.tile(x, y);
                         if level.is_remembered(x, y)
                             && (matches!(tile, Tile::Mound(_))
-                                || (!hill && matches!(tile, Tile::Grass { .. })))
+                                || (!hill
+                                    && (matches!(tile, Tile::Grass { .. })
+                                        || world.on_old_road(GridPos::new(0, x, y)))))
                         {
                             Some(world.is_visible(GridPos::new(0, x, y)))
                         } else {
@@ -122,9 +125,69 @@ impl TerrainStrip {
                 }
             }
         }
+        if let (Some(area), Some(texture)) =
+            (crate::art::crown_area(world), art.sheet("surface/crown"))
+        {
+            sample(
+                area,
+                &texture,
+                Rect2::new(Vector2::ZERO, texture.get_size()),
+                Color::WHITE,
+                false,
+            );
+        }
         for hill in crate::art::Barrow::in_chunk(world, bounds) {
             if let Some((texture, source, tint)) = hill.painting(art) {
                 sample(hill.rect, &texture, source, tint, true);
+            }
+        }
+        // Paving and stones are just terrain. They do not consume cursor
+        // stops, reveal unexplored cells or obscure the route and notes.
+        use dungeon_core::{Scenery, StructureKind};
+        let paving = art.sheet("surface/old_road");
+        let stones = art.sheet("surface/landmarks");
+        for y in 0..level.height {
+            for x in 0..level.width {
+                if !level.is_remembered(x, y) {
+                    continue;
+                }
+                let p = GridPos::new(0, x, y);
+                let (texture, frame) = if world.on_old_road(p) {
+                    (&paving, crate::art::old_road_frame(world, p))
+                } else {
+                    let Some(frame) = level.cell(x, y).and_then(|cell| {
+                        cell.structures.iter().find_map(|&id| {
+                            let s = world.structure(id);
+                            if s.hidden || s.gone {
+                                return None;
+                            }
+                            match s.kind {
+                                StructureKind::Scenery(Scenery::StandingStone) => Some(4),
+                                StructureKind::Scenery(Scenery::CarvedStone) => Some(5),
+                                _ => None,
+                            }
+                        })
+                    }) else {
+                        continue;
+                    };
+                    (&stones, frame)
+                };
+                if let Some(texture) = texture {
+                    let side = texture.get_height() as f32;
+                    strips.push(Self {
+                        texture: texture.clone(),
+                        tiles: Rect2::new(Vector2::new(x as f32, y as f32), Vector2::ONE),
+                        source: Rect2::new(
+                            Vector2::new(side * frame as f32, 0.),
+                            Vector2::splat(side),
+                        ),
+                        tint: if world.is_visible(p) {
+                            Color::WHITE
+                        } else {
+                            Color::from_rgb(0.75, 0.78, 0.85)
+                        },
+                    });
+                }
             }
         }
         strips
@@ -212,7 +275,7 @@ impl IControl for MapUi {
         };
         c.draw_rect(Rect2::new(Vector2::ZERO, size), PANEL);
 
-        let scale = STEPS[self.step];
+        let scale = self.scale_for(size);
         let origin = self.origin(size);
         if let Some(texture) = &self.texture {
             let all = Rect2::new(
@@ -226,9 +289,9 @@ impl IControl for MapUi {
             origin + Vector2::new(cell.0 as f32 + 0.5, cell.1 as f32 + 0.5) * scale
         };
 
-        // Keep the overview schematic. Zoom in to recognise the same
-        // landmarks as on foot, with route and entrance pins on top.
-        if self.step > 0 {
+        // The same painting at every scale keeps the outer cairns and the
+        // common hill recognisable. Route and entrance pins stay on top.
+        if !self.data.terrain.is_empty() {
             let view = Rect2::new(Vector2::ZERO, size);
             for strip in &self.data.terrain {
                 let dest = Rect2::new(
@@ -307,6 +370,19 @@ impl IControl for MapUi {
         for pin in &self.data.pins {
             let at = spot(pin.cell);
             match pin.kind {
+                PinKind::Burglar => {
+                    // A hood and shoulders, only while the person is in sight.
+                    let green = Color::from_rgba8(112, 224, 182, 255);
+                    c.draw_circle(at, r + 1., Color::from_rgba8(12, 26, 32, 255));
+                    c.draw_circle(at - Vector2::new(0., r * 0.36), r * 0.38, green);
+                    c.draw_line_ex(
+                        at + Vector2::new(-r * 0.55, r * 0.42),
+                        at + Vector2::new(r * 0.55, r * 0.42),
+                        green,
+                    )
+                    .width((r * 0.43).max(1.))
+                    .done();
+                }
                 PinKind::Chalk => {
                     let d = Vector2::new(r * 0.7, r * 0.7);
                     let e = Vector2::new(r * 0.7, -r * 0.7);
@@ -388,7 +464,7 @@ impl IControl for MapUi {
             let near = pin.cell == self.cursor;
             if !pin.text.is_empty()
                 && pin.kind != PinKind::Rumour
-                && !matches!(pin.kind, PinKind::Mound(_))
+                && !matches!(pin.kind, PinKind::Mound(_) | PinKind::Burglar)
                 && (self.step >= 2 || near)
             {
                 text(
@@ -515,9 +591,21 @@ impl IControl for MapUi {
 }
 
 impl MapUi {
+    fn scale_for(&self, size: Vector2) -> f32 {
+        if self.step > 0 {
+            return STEPS[self.step];
+        }
+        // Fit the field between the two panels, leaving space for pins.
+        let room = size - Vector2::new(16., TOP + BOTTOM + 16.);
+        STEPS[0]
+            .min(room.x / self.data.width.max(1) as f32)
+            .min(room.y / self.data.height.max(1) as f32)
+            .max(0.1)
+    }
+
     /// Where on the screen the map's corner lies.
     fn origin(&self, size: Vector2) -> Vector2 {
-        let scale = STEPS[self.step];
+        let scale = self.scale_for(size);
         let middle = Vector2::new(size.x / 2.0, TOP + (size.y - TOP - BOTTOM) / 2.0);
         (middle - self.centre * scale).round()
     }
@@ -527,7 +615,7 @@ impl MapUi {
         if at.y < TOP || at.y > size.y - BOTTOM {
             return None;
         }
-        let cell = (at - self.origin(size)) / STEPS[self.step];
+        let cell = (at - self.origin(size)) / self.scale_for(size);
         let cell = (cell.x.floor() as i32, cell.y.floor() as i32);
         ((0..self.data.width).contains(&cell.0) && (0..self.data.height).contains(&cell.1))
             .then_some(cell)
@@ -638,8 +726,8 @@ impl MapUi {
 
     /// Keeps the cursor on screen; `middle` puts it in the middle.
     fn follow(&mut self, middle: bool) {
-        let scale = STEPS[self.step];
         let size = self.base().get_size();
+        let scale = self.scale_for(size);
         let room = Vector2::new(size.x, size.y - TOP - BOTTOM) / scale;
         let at = Vector2::new(self.cursor.0 as f32 + 0.5, self.cursor.1 as f32 + 0.5);
         let whole = Vector2::new(self.data.width as f32, self.data.height as f32);

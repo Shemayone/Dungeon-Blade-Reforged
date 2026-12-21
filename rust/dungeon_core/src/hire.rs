@@ -809,6 +809,20 @@ impl World {
 
     /// What can be said to the hands in earshot.
     pub fn order_rows(&self) -> Vec<OrderRow> {
+        let mut rows = self.available_orders();
+        if let Some((h, stats)) = self.fighter_orders() {
+            for row in rows.iter_mut().filter(|row| row.hand as usize == h) {
+                if !row.note.is_empty() {
+                    row.note.push('\n');
+                }
+                row.note.push_str(&stats);
+            }
+        }
+        rows
+    }
+
+    // Keep stat lines out of the log when an order cannot be followed.
+    fn available_orders(&self) -> Vec<OrderRow> {
         let mut out = Vec::new();
         for h in self.hands_out() {
             if !self.hand_within(h, EARSHOT) {
@@ -891,7 +905,7 @@ impl World {
     /// An order: a talk action, two turns and as loud as talk is.
     pub(crate) fn player_order(&mut self, h: u8, order: Order, events: &mut Vec<Event>) -> u32 {
         let row = self
-            .order_rows()
+            .available_orders()
             .into_iter()
             .find(|r| r.hand == h && r.order == order);
         let Some(row) = row else {
@@ -1093,6 +1107,11 @@ impl World {
 
     // ---- nerve -----------------------------------------------------------
 
+    pub(crate) fn hand_morale(&self, kind: ActorKind, h: Option<usize>) -> i32 {
+        kind.stats().and_then(|s| s.morale).unwrap_or(7)
+            + h.is_some_and(|h| self.is_proven(h)) as i32
+    }
+
     /// Tries a hand's nerve: two dice over their morale and they run.
     /// Returns whether they hold.
     pub(crate) fn hand_nerve(&mut self, h: usize, events: &mut Vec<Event>) -> bool {
@@ -1101,13 +1120,7 @@ impl World {
             return true;
         };
         let name = hand.name.clone();
-        let morale = self
-            .actor(id)
-            .kind
-            .stats()
-            .and_then(|s| s.morale)
-            .unwrap_or(7)
-            + self.is_proven(h) as i32;
+        let morale = self.hand_morale(self.actor(id).kind, Some(h));
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
         let lines = &text().camp.hireling;
         if roll <= morale {
@@ -1400,8 +1413,7 @@ impl World {
 
     /// A hand strikes at a creature beside them.
     fn hand_strikes(&mut self, h: usize, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
-        let (Some(me), Some(them)) = (self.actor(id).kind.stats(), self.actor(foe).kind.stats())
-        else {
+        let (Some(me), Some(them)) = (self.combat_stats(id), self.combat_stats(foe)) else {
             return;
         };
         let name = self.hire.hands[h].name.clone();
@@ -1496,8 +1508,7 @@ impl World {
         let Some(target) = self.hire.hands[h].actor else {
             return;
         };
-        let (Some(me), Some(them)) = (self.actor(id).kind.stats(), self.actor(target).kind.stats())
-        else {
+        let (Some(me), Some(them)) = (self.combat_stats(id), self.combat_stats(target)) else {
             return;
         };
         let name = self.hire.hands[h].name.clone();

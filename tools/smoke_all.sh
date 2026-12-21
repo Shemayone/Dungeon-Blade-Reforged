@@ -55,6 +55,7 @@ FIRST=(
 )
 SECOND=(
   "field field field 7"
+  "shovel shovel shovel 7"
   "maze maze maze 7"
   "map map map 7"
   "roster roster roster 7"
@@ -65,9 +66,9 @@ SECOND=(
   "restock restock restock 7"
   "bands bands bands 7"
   "hired hired hired 7"
-  "deep deep deep 7"
+  "deep deep deep 8"
   "lord lord lord 7"
-  "chambers chambers chambers 2"
+  "chambers chambers chambers 10"
   "hand hand hand 7"
   "puzzles puzzles puzzles 7"
   "region region region 7"
@@ -84,6 +85,8 @@ SECOND=(
   "options options options 7"
   "hints hints hints 7"
   "tutorial tutorial tutorial 7"
+  "night night night 7"
+  "summons summons summons 7"
   "trainer trainer trainer 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"

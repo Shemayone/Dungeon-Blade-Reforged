@@ -197,8 +197,14 @@ impl World {
             return;
         };
         let d = d as u8;
-        // The largest lair with no lord on its seat, or else the
-        // largest room there is.
+        // The roll is made either way, so that what is made after it is
+        // the same whoever settled the kind.
+        let rolled = self.rng.choose(&HandKind::ALL);
+        let kind = settled.unwrap_or(rolled);
+        let retinue = kind.retinue();
+        // The largest unclaimed lair with room for its retinue. The
+        // marshal needs two usable thresholds with a free guard square
+        // just inside each one, even if that means taking another hall.
         let rooms = self.rooms_of_district(d);
         let lorded = |w: &World, n: usize| {
             w.actors().any(|(_, a)| {
@@ -206,32 +212,57 @@ impl World {
             })
         };
         let area = |w: &World, n: usize| w.rooms[n].rect.2 * w.rooms[n].rect.3;
-        let Some(hall) = rooms
+        let Some((hall, home, floor, doors)) = rooms
             .iter()
             .copied()
-            .filter(|n| !lorded(self, *n) && !self.room_floor(*n).is_empty())
-            .max_by_key(|n| (self.rooms[*n].lair, area(self, *n), *n))
+            .filter(|n| !lorded(self, *n))
+            .filter_map(|n| {
+                let (x, y, w, h) = self.rooms[n].rect;
+                let centre = GridPos::new(MAZE, x + w / 2, y + h / 2);
+                let exits = self.doorways(centre);
+                let mut floor = self.room_floor(n);
+                floor.retain(|p| self.creature_can_enter(*p) && !exits.contains(p));
+                floor
+                    .sort_by_key(|p| ((p.x - centre.x).pow(2) + (p.y - centre.y).pow(2), p.y, p.x));
+                let home = *floor.first()?;
+                floor.remove(0);
+                let mut doors = Vec::new();
+                if kind == HandKind::Marshal {
+                    for door in exits {
+                        if !self.creature_can_enter(door) {
+                            continue;
+                        }
+                        let guard = floor
+                            .iter()
+                            .enumerate()
+                            .skip(doors.len())
+                            .find(|(_, p)| p.is_adjacent(door) && p.distance(home) <= 6);
+                        if let Some((i, _)) = guard {
+                            floor.swap(i, doors.len());
+                            doors.push(door);
+                            if doors.len() == MARSHAL_HOLDS {
+                                break;
+                            }
+                        }
+                    }
+                }
+                Some((n, home, floor, doors))
+            })
+            .max_by_key(|(n, home, floor, doors)| {
+                (
+                    floor.iter().filter(|p| p.distance(*home) <= 6).count() >= retinue.len(),
+                    doors.len(),
+                    self.rooms[*n].lair,
+                    area(self, *n),
+                    *n,
+                )
+            })
         else {
-            return;
-        };
-        let (x, y, w, h) = self.rooms[hall].rect;
-        let centre = GridPos::new(MAZE, x + w / 2, y + h / 2);
-        let mut floor: Vec<GridPos> = self
-            .room_floor(hall)
-            .into_iter()
-            .filter(|p| self.creature_can_enter(*p))
-            .collect();
-        floor.sort_by_key(|p| ((p.x - centre.x).pow(2) + (p.y - centre.y).pow(2), p.y, p.x));
-        let Some(&home) = floor.first() else {
             return;
         };
         let Some(actor) = self.spawn_actor(ActorKind::HandOfTheLich, home) else {
             return;
         };
-        // The roll is made either way, so that what is made after it is
-        // the same whoever settled the kind.
-        let rolled = self.rng.choose(&HandKind::ALL);
-        let kind = settled.unwrap_or(rolled);
         let mut hand = Hand {
             actor,
             kind,
@@ -247,28 +278,16 @@ impl World {
             roused: false,
         };
 
-        // Its retinue, nearest the seat first.
-        let retinue = kind.retinue();
-        let mut guard = Vec::new();
-        let mut posts = floor.into_iter().skip(1);
-        for (what, mailed) in retinue {
-            let Some(id) = posts
-                .by_ref()
-                .find(|p| self.creature_can_enter(*p))
-                .and_then(|p| self.spawn_actor(what, p))
-            else {
+        // The door-holders, then the rest of the retinue near the seat.
+        for (i, ((what, mailed), post)) in retinue.into_iter().zip(floor).enumerate() {
+            let Some(id) = self.spawn_actor(what, post) else {
                 break;
             };
             if mailed {
                 self.actors[id.0 as usize].extra_hits = crate::lord::MAIL_HITS;
             }
-            guard.push(id);
-        }
-        if kind == HandKind::Marshal {
-            let mut doors = self.doorways(home);
-            doors.sort_by_key(|p| (p.y, p.x));
-            for (id, door) in guard.iter().zip(doors).take(MARSHAL_HOLDS) {
-                hand.holders.push((*id, door));
+            if let Some(&door) = doors.get(i) {
+                hand.holders.push((id, door));
             }
         }
 

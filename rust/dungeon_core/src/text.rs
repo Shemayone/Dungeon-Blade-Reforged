@@ -155,6 +155,10 @@ pub struct Parley {
     pub leader_falls: Vec<String>,
     pub at_work: Vec<String>,
     pub work_done: Vec<String>,
+    #[serde(default)]
+    pub work_failed: Vec<String>,
+    #[serde(default)]
+    pub work_partial: Vec<String>,
     pub gone: Vec<String>,
     /// The looter gives up everything, and is let go.
     pub yielded: Vec<String>,
@@ -227,6 +231,8 @@ pub struct Carousing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CampText {
+    pub bedroll: [String; 5],
+    pub mood: String,
     pub passer_by: String,
     pub market: [String; 3],
     pub specialist_rate: String,
@@ -539,7 +545,7 @@ fn fill_with(terms: &BTreeMap<String, String>, text: &str) -> String {
 /// Reads a file of parley lines and puts the setting's names in.
 fn load_parley(source: &str, file: &str, fix: &dyn Fn(&mut String)) -> Result<Parley, String> {
     let mut parley: Parley = ron::from_str(source).map_err(|e| format!("data/text/{file}: {e}"))?;
-    for lines in [
+    let mut replies = vec![
         &mut parley.open.wary,
         &mut parley.open.greedy,
         &mut parley.open.friendly,
@@ -571,7 +577,12 @@ fn load_parley(source: &str, file: &str, fix: &dyn Fn(&mut String)) -> Result<Pa
         &mut parley.at_work,
         &mut parley.work_done,
         &mut parley.gone,
-    ] {
+    ];
+    // The cult shares the parley form but never robs a burial.
+    if file == "parley.ron" {
+        replies.extend([&mut parley.work_failed, &mut parley.work_partial]);
+    }
+    for lines in replies {
         if lines.is_empty() {
             return Err(format!("data/text/{file}: a list with nothing in it"));
         }

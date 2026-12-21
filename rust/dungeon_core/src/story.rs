@@ -34,6 +34,8 @@ pub enum When {
     Start,
     /// The fence has paid out this much silver in this world.
     Fenced(u32),
+    /// Just arrived in camp carrying the goods for this errand.
+    ReturnedWithErrand(u8),
     /// This many of the buyer's errands are done.
     Errands(u8),
     /// Under the ground, with dread at half of Nerve or more.
@@ -206,6 +208,7 @@ pub struct CopyText {
 #[serde(deny_unknown_fields)]
 pub struct StoryText {
     pub beats: HashMap<String, String>,
+    pub guard: HashMap<String, String>,
     pub entries: Vec<Entry>,
     pub patron: PatronText,
     pub copy: CopyText,
@@ -230,6 +233,7 @@ impl StoryText {
     fn fill(&mut self) {
         let fix = |s: &mut String| *s = crate::text::fill(s);
         self.beats.values_mut().for_each(fix);
+        self.guard.values_mut().for_each(fix);
         for e in &mut self.entries {
             fix(&mut e.title);
             fix(&mut e.text);
@@ -275,6 +279,16 @@ pub fn parse(rules: &str, words: &str) -> Result<(StoryRules, StoryText), String
     let r: StoryRules = ron::from_str(rules).map_err(|e| located("data/story.ron", e))?;
     let t: StoryText = ron::from_str(words).map_err(|e| located("data/text/story.ron", e))?;
     t.patron.dialogue.validate(&r, &t.entries)?;
+    for key in [
+        "name", "place", "mask", "work", "ask", "answer", "go", "later",
+    ] {
+        if t.guard.get(key).is_none_or(|line| line.trim().is_empty()) {
+            return Err(format!("data/text/story.ron: the guard needs a {key} line"));
+        }
+    }
+    if !t.entries.iter().any(|e| e.id == "guard_message") {
+        return Err("data/text/story.ron: the guard needs a guard_message entry".into());
+    }
     let bad = |why: String| Err(format!("data/story.ron: {why}"));
     let mut seen: Vec<&str> = Vec::new();
     for b in &r.beats {
@@ -306,6 +320,9 @@ pub fn parse(rules: &str, words: &str) -> Result<(StoryRules, StoryText), String
                         "the beat {} waits on {id}, which is not a beat",
                         b.id
                     ));
+                }
+                When::ReturnedWithErrand(n) if *n == 0 || *n as usize > r.errands.len() => {
+                    return bad(format!("the beat {} waits on missing errand {n}", b.id));
                 }
                 When::Any(all) | When::All(all) => stack.extend(all.iter()),
                 _ => {}
@@ -485,6 +502,22 @@ impl World {
         self.region.is_some()
     }
 
+    /// The summons belongs to the camp. A save with the first errand
+    /// already open can still receive it, until the guard has spoken.
+    pub fn guard_waiting(&self) -> bool {
+        self.tells_story()
+            && self.at_camp()
+            && self.over.is_none()
+            && self.story.ending.is_none()
+            && self.story.open == Some(1)
+            && self.story.errands == 0
+            && !self.lore.journal.iter().any(|id| id == "guard_message")
+    }
+
+    pub(crate) fn has_mask_for_buyer(&self) -> bool {
+        self.errand_from(1, self.party_items()).is_some()
+    }
+
     /// Whether her blood-bound walk the fields among the wandering dead.
     pub(crate) fn her_thralls_walk(&self) -> bool {
         self.tells_story() && self.story.strength >= rules().walk_after
@@ -505,11 +538,14 @@ impl World {
         level != SURFACE && Some(level) != self.camp.level
     }
 
-    fn story_holds(&self, when: &When) -> bool {
+    fn story_holds(&self, when: &When, returned: bool) -> bool {
         let s = &self.story;
         match when {
             When::Start => true,
             When::Fenced(n) => self.camp.fenced >= *n,
+            When::ReturnedWithErrand(n) => {
+                returned && self.errand_from(*n, self.party_items()).is_some()
+            }
             When::Errands(n) => s.errands >= *n,
             When::DreadHalf => {
                 let dread = self.player().dread;
@@ -531,8 +567,8 @@ impl World {
                 let level = self.player().pos.level;
                 level > MAZE && Some(level) != self.camp.level
             }
-            When::Any(all) => all.iter().any(|w| self.story_holds(w)),
-            When::All(all) => all.iter().all(|w| self.story_holds(w)),
+            When::Any(all) => all.iter().any(|w| self.story_holds(w, returned)),
+            When::All(all) => all.iter().all(|w| self.story_holds(w, returned)),
         }
     }
 
@@ -546,13 +582,13 @@ impl World {
             self.story.act = 1;
         }
         self.story_watch(events);
+        let returned = events.contains(&Event::Travelled { to_camp: true });
         // A beat that fires may be what the next waits on.
         loop {
             let act = self.story.act;
-            let next = rules()
-                .beats
-                .iter()
-                .find(|b| b.act <= act && !self.story.has(&b.id) && self.story_holds(&b.when));
+            let next = rules().beats.iter().find(|b| {
+                b.act <= act && !self.story.has(&b.id) && self.story_holds(&b.when, returned)
+            });
             let Some(beat) = next else {
                 break;
             };
@@ -719,23 +755,42 @@ impl World {
         }
     }
 
-    /// Whether a thing is promised to the buyer: what her open errand
-    /// asks for is sold to nobody else.
+    /// Keep one mask for the buyer even before the summons. Use her
+    /// actual hand-in order, so the counter and the errand agree about
+    /// which mask is spare. A porter may have the party's only mask.
+    /// Later errands keep their usual lock while they are open.
     pub fn promised(&self, id: ItemId) -> bool {
-        self.story.open.is_some_and(|n| self.answers(n, id))
+        if let Some(n) = self.story.open.filter(|&n| n != 1) {
+            return self.answers(n, id);
+        }
+        if !self.tells_story()
+            || self.story.ending.is_some()
+            || self.story.errands > 0
+            || !self.answers(1, id)
+        {
+            return false;
+        }
+        self.errand_things(1)
+            .or_else(|| self.errand_from(1, self.party_items()))
+            .is_some_and(|things| things.contains(&id))
     }
 
     /// The things carried that an errand wants, if there are enough of
     /// them.
     fn errand_things(&self, n: u8) -> Option<Vec<ItemId>> {
+        self.errand_from(n, self.carried_items())
+    }
+
+    // The guard can spot a porter's load. The buyer only takes goods
+    // the looter carries in to her.
+    fn errand_from(&self, n: u8, goods: Vec<ItemId>) -> Option<Vec<ItemId>> {
         let row = &rules().errands[n as usize - 1];
         let count = match row.wants {
             Want::Kind(_) => row.count as usize,
             Want::Jar | Want::LordsPiece => 1,
             Want::Copy | Want::Vault => return None,
         };
-        let things: Vec<ItemId> = self
-            .carried_items()
+        let things: Vec<ItemId> = goods
             .into_iter()
             .filter(|i| self.answers(n, *i))
             .take(count)
@@ -1277,6 +1332,10 @@ mod tests {
         // A beat that waits on one that is not there is refused.
         let broken = r.replace("Beat(\"buyer_unveils\")", "Beat(\"nobody\")");
         assert!(parse(&broken, &t).is_err());
+        let missing = r.replace("ReturnedWithErrand(1)", "ReturnedWithErrand(0)");
+        assert!(parse(&missing, &t).is_err());
+        let no_guard = t.replace("\"mask\": ", "\"missing\": ");
+        assert!(parse(&r, &no_guard).is_err());
         // So is a beat with no words.
         let silent = t.replace("\"proclamation\": ", "\"proclaimed\": ");
         assert!(parse(&r, &silent).is_err());
@@ -1347,6 +1406,72 @@ mod tests {
     }
 
     #[test]
+    fn an_early_mask_brings_the_guard_only_on_a_successful_homecoming() {
+        let mut w = storied();
+        give(&mut w, ItemKind::BurialMask, 1);
+        assert!(w.has_mask_for_buyer());
+        let field = w.camp.trailhead.unwrap();
+        let post = w
+            .structures()
+            .find(|(_, s)| s.pos == field && s.kind == StructureKind::Signpost)
+            .unwrap()
+            .0;
+        let home = Action::Interact(
+            crate::InteractionTarget::Structure(post),
+            crate::Interaction::Travel,
+        );
+        w.player_mut().pos = field;
+        w.fight_on = true;
+        w.perform(home);
+        assert!(!w.at_camp() && !w.guard_waiting());
+        assert_eq!(w.story().open, None);
+        w.fight_on = false;
+        let events = w.perform(home);
+        assert!(events.contains(&Event::Travelled { to_camp: true }));
+        assert!(events.contains(&Event::Beat("veiled_buyer".into())));
+        assert_eq!(w.camp.fenced, 0);
+        assert_eq!(w.story().open, Some(1));
+        assert!(w.guard_waiting());
+
+        let path = w.guard_route();
+        assert!(path.len() >= 2 && !path[0].is_adjacent(w.player().pos));
+        assert!(path.last().unwrap().is_adjacent(w.player().pos));
+        assert_eq!(w.guard_route_from(path[1]), path[1..]);
+        assert!(path.iter().all(|&p| Some(p) != w.guide_position()));
+        let (page, first) = w
+            .opening_dialogue(&crate::dialogue::Topic::Summons)
+            .unwrap();
+        assert_eq!(page.line, words().guard["mask"].replace("{looter}", "Tess"));
+        assert!(w.guard_waiting());
+        let turn = w.turn();
+        let first = first.unwrap();
+        w.perform(first);
+        w.perform(first);
+        assert_eq!(w.turn(), turn);
+        assert!(!w.guard_waiting() && w.guard_route().is_empty());
+        assert_eq!(
+            w.lore
+                .journal
+                .iter()
+                .filter(|id| *id == "guard_message")
+                .count(),
+            1
+        );
+        assert!(w.has_mask_for_buyer());
+        assert_eq!(w.story().open, Some(1));
+    }
+
+    #[test]
+    fn acquiring_a_mask_in_camp_is_not_a_homecoming() {
+        let mut w = storied();
+        to_camp(&mut w);
+        give(&mut w, ItemKind::BurialMask, 1);
+        w.perform(Action::Wait);
+        assert!(!w.guard_waiting());
+        assert_eq!(w.story().open, None);
+    }
+
+    #[test]
     fn the_three_errands_go_in_order_and_the_third_gives_a_part_of_the_name() {
         let mut w = storied();
         settle(&mut w);
@@ -1372,6 +1497,7 @@ mod tests {
         let funds = w.funds();
         deal(&mut w, Deal::Errand(1));
         assert_eq!(w.story().errands, 1);
+        assert!(!w.guard_waiting());
         assert_eq!(w.story().strength, 1);
         assert!(w.funds() >= funds + 400);
         assert!(!w
@@ -1545,8 +1671,22 @@ mod tests {
             1
         );
         // And a story saved after its beats is the same story loaded.
-        let again = save_and_load(&back);
+        // A pre-guard save can have an open errand and a buyer_summons
+        // entry without the guard_message. The guard still comes once.
+        assert!(!back.guard_waiting());
+        back.player_mut().pos = back.camp.gate.unwrap();
+        back.refresh_sight();
+        let mut again = save_and_load(&back);
         assert_eq!(again.story(), back.story());
+        assert!(again.guard_waiting());
+        let (page, first) = again
+            .opening_dialogue(&crate::dialogue::Topic::Summons)
+            .unwrap();
+        assert_eq!(page.line, words().guard["work"].replace("{looter}", "Tess"));
+        again.perform(first.unwrap());
+        let seen = save_and_load(&again);
+        assert!(!seen.guard_waiting());
+        assert_eq!(seen.story().open, Some(1));
     }
 
     #[test]

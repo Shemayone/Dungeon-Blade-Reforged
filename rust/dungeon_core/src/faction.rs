@@ -5,8 +5,8 @@
 //! earlier gangs have had from them. Met, it can be talked to with
 //! Empathy, paid or haggled with by Bargain, threatened, helped, struck
 //! or left alone, and what is done to one gang is remembered by the
-//! next. Left alone, a gang walks to its tomb, opens it and goes up
-//! with what was in it.
+//! next. Left alone, a gang works at its tomb and either gives it up
+//! or goes home with some or all of the haul.
 
 use crate::action::cost;
 use crate::actor::{ActorId, ActorKind};
@@ -16,6 +16,7 @@ use crate::entity::{ItemKind, OpenState, StructureId, StructureKind};
 use crate::geom::{Dir8, GridPos};
 use crate::loot::{Find, Lying, TombState};
 use crate::noise::Sound;
+use crate::raids::Outcome;
 use crate::rules::Skill;
 use crate::text::text;
 use crate::world::{Event, World};
@@ -978,28 +979,79 @@ impl World {
         cost::WAIT
     }
 
-    /// The lid is off and the gang has what was under it: the tomb is
-    /// left open and robbed for whoever comes after.
+    /// Resolve a single attempt after the last turn at the lid. A failed
+    /// crew cannot come back for another roll at the same burial.
     fn plunder(&mut self, g: usize, tomb: StructureId, events: &mut Vec<Event>) {
         let at = self.structure(tomb).pos;
-        let reckoned = self.structure(tomb).burial.map_or(10, |b| b.reckoned());
-        if let Some(burial) = &mut self.structures[tomb.0 as usize].burial {
-            burial.lying = Some(Lying::Robbed);
-            burial.state = TombState::Plundered;
-        }
-        self.unseal(tomb, &mut Vec::new(), false);
-        self.structures[tomb.0 as usize].state = OpenState::Open;
-        let took = self.play_rng.range(50, 150) as u32 * reckoned / 100;
+        let Some(burial) = self.structure(tomb).burial else {
+            return;
+        };
+        let outcome = self.raid_outcome();
         let gang = &mut self.gangs[g];
-        gang.haul += took;
         gang.goal = None;
         gang.work = 0;
+        gang.stuck = 0;
         gang.told = false;
         let leader = gang.leader;
-        self.make_noise(at, 6, Sound::StoneLid, leader, false, events);
-        if !self.is_visible(at) && at.level == self.player().pos.level {
+        let sound = match outcome {
+            Outcome::Fail => {
+                gang.given_up.push(tomb);
+                let here = self.actor(leader).pos;
+                let spike = Find {
+                    count: 1,
+                    ..Find::plain(ItemKind::Spikes)
+                };
+                self.put(spike, crate::entity::ItemLocation::Ground(here));
+                if let Some(next) = self.tomb_for(here) {
+                    self.gangs[g].goal = Some(next);
+                } else {
+                    self.send_off(g);
+                }
+                Sound::CrowbarPry
+            }
+            Outcome::Partial | Outcome::Full => {
+                let st = &mut self.structures[tomb.0 as usize];
+                st.state = OpenState::Open;
+                if outcome == Outcome::Full {
+                    st.burial = Some(crate::loot::Burial {
+                        lying: Some(Lying::Robbed),
+                        state: TombState::Plundered,
+                        ..burial
+                    });
+                    self.unseal(tomb, &mut Vec::new(), false);
+                } else {
+                    // The remainder replaces the unopened burial. It must
+                    // never roll a second time when the looter rummages.
+                    st.burial = None;
+                }
+                let worth = self.play_rng.range(50, 150) as u32 * burial.reckoned() / 100;
+                let took = if outcome == Outcome::Partial {
+                    let worth = worth.max(1);
+                    let took = worth * crate::raids::rules().partial_percent / 100;
+                    self.stock(tomb, crate::loot::coins((worth - took) as i32));
+                    took
+                } else {
+                    worth
+                };
+                self.gangs[g].haul += took;
+                Sound::StoneLid
+            }
+        };
+        self.record_live_raid(g, at, outcome);
+        let before = events.len();
+        self.make_noise(at, 6, sound, leader, false, events);
+        if at.level == self.player().pos.level
+            && events[before..]
+                .iter()
+                .any(|e| matches!(e, Event::Heard(_) | Event::Sound { .. }))
+        {
             let voice = self.voice(g);
-            let line = pick(&mut self.play_rng, &voice.work_done);
+            let lines = match outcome {
+                Outcome::Fail => &voice.work_failed,
+                Outcome::Partial => &voice.work_partial,
+                Outcome::Full => &voice.work_done,
+            };
+            let line = pick(&mut self.play_rng, lines);
             let dir = self.dir_from_player(at);
             events.push(Event::Message(line.replace("{dir}", &dir)));
         }
@@ -2131,6 +2183,71 @@ mod tests {
             w.perform(Action::Wait);
         }
         assert!(w.actor(leader).pos.distance(at(12, 2)) <= 2 || !w.actor(leader).alive);
+    }
+
+    #[test]
+    fn a_failed_raid_leaves_the_lid_shut_and_a_partial_haul_leaves_real_coin() {
+        let mut hall = hall();
+        let tomb = hall.spawn_structure(StructureKind::Sarcophagus, at(26, 2));
+        hall.bury(tomb, Burial::new(Rank::Warrior, 2, TombState::SealedDry));
+        let g = hall.spawn_gang(at(12, 2), 3).unwrap();
+        let leader = hall.gangs[g].leader;
+        hall.actor_mut(leader).pos = at(25, 2);
+        hall.player_mut().pos = at(24, 2);
+        hall.refresh_sight();
+        let before = hall.structure(tomb).clone();
+        for _ in 1..WORK_TURNS {
+            hall.gang_work(leader, g, &mut Vec::new());
+            assert_eq!(hall.structure(tomb), &before);
+        }
+        for outcome in [Outcome::Fail, Outcome::Partial] {
+            let mut probe = hall.clone();
+            let seed = (0..1000)
+                .find(|&seed| {
+                    probe.play_rng = crate::rng::Rng::new(seed);
+                    probe.raid_outcome() == outcome
+                })
+                .unwrap();
+            let mut w = hall.clone();
+            w.play_rng = crate::rng::Rng::new(seed);
+            let mut events = Vec::new();
+            w.gang_work(leader, g, &mut events);
+            assert_eq!(w.gangs[g].goal, None);
+            assert_eq!(w.gangs[g].work, 0);
+            assert!(events
+                .iter()
+                .any(|e| matches!(e, Event::Message(s) if s.contains("east"))));
+            if outcome == Outcome::Fail {
+                assert_eq!(w.structure(tomb), &before);
+                assert_eq!(w.gangs[g].haul, 0);
+                assert_eq!(w.gangs[g].standing, Standing::Routed);
+                assert!(w.gangs[g].given_up.contains(&tomb));
+                assert_eq!(w.tomb_for(w.gangs[g].home), None);
+                let cell = w.current_level().cell(25, 2).unwrap();
+                assert!(cell
+                    .items
+                    .iter()
+                    .any(|&i| w.item(i).kind == ItemKind::Spikes && w.item(i).count == 1));
+            } else {
+                let worth =
+                    probe.play_rng.range(50, 150) as u32 * before.burial.unwrap().reckoned() / 100;
+                let took = worth * crate::raids::rules().partial_percent / 100;
+                assert!(took > 0 && took < worth);
+                assert_eq!(w.gangs[g].haul, took);
+                let st = w.structure(tomb);
+                assert!(st.burial.is_none() && st.state == OpenState::Open);
+                let c = st.container.unwrap();
+                let stash = w.container(c).clone();
+                let left: u32 = stash
+                    .items()
+                    .into_iter()
+                    .map(|(i, _, _)| w.item(i).value())
+                    .sum();
+                assert_eq!(left, (worth - took) * 10);
+                w.unseal(tomb, &mut Vec::new(), false);
+                assert_eq!(w.container(c), &stash);
+            }
+        }
     }
 
     #[test]

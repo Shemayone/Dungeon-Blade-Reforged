@@ -1,0 +1,25 @@
+// A named crew announces a real district. A story only reaches camp after the expedition.
+// {gang} is the crew, {place} a mound or district, {leader} the speaker.
+(
+    heading: "Rival crews",
+    warning: [
+        "{leader} is buying rope for {gang}. They mean to try the maze at {place} on the next outing.",
+        "I heard {gang} counting out torches. They're bound for {place} in the maze.",
+    ],
+    lost: "No word from {gang}. Their last chalk mark points into {place}.",
+    fail: [
+        "{gang} turned back at {place}. “We heard a second set of footsteps each time we stopped.”",
+        "“Our last light went blue.” {leader} brought {gang} back empty-handed from {place}.",
+    ],
+    partial: [
+        "{gang} fled {place} with half a haul. “You can have what we dropped if you can stand the smell.”",
+        "“We ran when the singing started.” {gang} left part of their haul at {place}.",
+    ],
+    full: [
+        "“Worth every drop of lamp oil.” {gang} came in from {place} with their packs full.",
+        "{leader} paid for a round. {gang} made a good haul at {place}.",
+    ],
+    unknown: "an old tomb",
+    mark: "{gang} turned back",
+    scattered: "{gang} dropped gear",
+)

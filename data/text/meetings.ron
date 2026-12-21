@@ -1,0 +1,122 @@
+{
+    "radnar": (
+        line: "A word, {looter}. I’m [guide], a sorcerer. For {fee} silver I’ll walk to the barrows with you and teach you the trade. You keep the finds. Shall we go?",
+        reply: "Why take a stranger down there?",
+        follow: "My first time down, a gravedigger showed me how to listen through stone. I still owe him a kindness. We part when we get back here.",
+    ),
+    "varashi": (
+        line: "I’m [fighter]. Pick a practice sword. See that chalk line by your heel? I wager I can put you across it before you land a blow.",
+        reply: "How did you get that scar?",
+        follow: "A lad with half my reach stepped inside my guard. I asked him to show me how. That’s your first lesson if you stay.",
+    ),
+    "fence": (
+        line: "{name}. If you’ve got something to sell, lay it on the cloth. I’ll count the silver out where we can both see it.",
+        reply: "Do you ever ask where a piece came from?",
+        follow: "Only if there’s a second one. Then I’ll want directions.",
+    ),
+    "smith": (
+        line: "Mind the sparks. I’m {name}. Set that blade on the stump and let me see how much edge you’ve got left.",
+        reply: "What do you look for first?",
+        follow: "A nick by the hilt. That’s where a blade snaps when you need it most.",
+    ),
+    "outfitter": (
+        line: "{name}, at your service. Tell me how long you mean to be under the hill and I’ll count out the torches.",
+        reply: "How many would you take?",
+        follow: "Enough to get back twice. A man who’s lost will walk the same passage three times and swear it’s new each time.",
+    ),
+    "keeper": (
+        line: "Come in, {looter}. They call me {name}. Hang your wet things by the fire. There’s stew in the pot and room on the bench.",
+        reply: "How did you know my name?",
+        follow: "I ladle out supper here. By the time the pot’s empty I’ve heard every name in camp, usually twice.",
+    ),
+    "diggers": (
+        line: "Pull up a stool. Between us we’ve dug in every corner of [region]. We still know a few good ways across the peat.",
+        reply: "Which way is safest?",
+        follow: "Follow the old cart ruts till they fill with water. Then look for the line of stones on the high ground.",
+    ),
+    "bonesetter": (
+        line: "I’m {name}. Let me see your hands. A steady grip tells me more about a wound than a brave face.",
+        reply: "What should I take into a tomb?",
+        follow: "Clean linen. Put it where either hand can reach it. You won’t get to choose which arm the dead bite.",
+    ),
+    "witch": (
+        line: "Step round the salt, dear. I’m {name}. I teach the old words to anyone willing to hear what they cost.",
+        reply: "Who laid that ring of salt?",
+        follow: "I did. The last thing I called up was very fond of my company. I like a little peace while I eat.",
+    ),
+    "hiring": (
+        line: "Looking for hands? We keep the roll here. Say what you need carried and how much trouble you expect on the way.",
+        reply: "Who teaches sword work here?",
+        follow: "See [fighter] by the board. Watch her feet when she steps in. She’s taken three of us off ours this morning.",
+    ),
+    "outer_guard": (
+        line: "Easy there, friend. A man caught his boot in that rope yesterday and brought half the tent down. My lady will see you.",
+        reply: "Do I need an invitation?",
+        follow: "No. Step in through the middle flap. She’ll tell you herself if you’re wasting her time.",
+    ),
+    "inner_guard": (
+        line: "Welcome. Give your eyes a moment. When I first took this post, all I could see was a hundred little flames.",
+        reply: "Why does she need so many candles?",
+        follow: "She holds a flame behind a burial mask to find the cracks. Sometimes she keeps looking long after she’s set the mask down.",
+    ),
+    "patron": (
+        line: "Close the flap, {looter}. Some of the things I seek would fetch very little silver in the market. They matter a great deal to me.",
+        reply: "Why meet me in private?",
+        follow: "Every other tent has a dozen ears. I should like you to reach the tomb before the rest of the camp does.",
+    ),
+    "keepers": (
+        line: "Stand where we can see your hands. We keep the seals. If you have broken one, tell us now what came out.",
+        reply: "What does a sound seal look like?",
+        follow: "Look closely at the rim. A seam wide enough to take a fingernail is wide enough for a whisper.",
+    ),
+    "collector": (
+        line: "Careful where you put your elbows. I’m [collector]. Each little figure on this rug once stood watch beside a body.",
+        reply: "Why do they all face the road?",
+        follow: "I turn them round every evening. By morning they’re watching the road again.",
+    ),
+    "goldsmith": (
+        line: "I’m [goldsmith]. Let me weigh your rings and look at the stones. You can hold the scale if you like.",
+        reply: "What’s the smallest thing you ever bought?",
+        follow: "A gold bead with a face carved on it. I needed a lens to see that the little fellow was laughing.",
+    ),
+    "retired": (
+        line: "I’m {name}. These days the young ones do the digging. I tell them where the old stairs begin.",
+        reply: "Do you miss it?",
+        follow: "Some mornings. Then my knees start aching and I’m glad of this seat.",
+    ),
+    "bench": (
+        line: "First time on this bench? Move your pack to the end. We keep a space here for anyone who comes in late.",
+        reply: "Who are we waiting for?",
+        follow: "Whoever’s still out when the lamps are lit. There’s always one.",
+    ),
+    "rival": (
+        line: "You’ve found our table. We’re {name}. Sit a moment if you’re willing to stand your round.",
+        reply: "How was the digging?",
+        follow: "We wore through two pairs of gloves. Ask me again once we’ve sold what we found.",
+    ),
+    "crew": (
+        line: "Hold there. I’m {name}. My crew and I have business here. We can spare a moment to hear yours.",
+        reply: "How will I know your people?",
+        follow: "Call my name around a corner. If you hear me swear, it’s us.",
+    ),
+    "walker": (
+        line: "Name’s {name}. I’m going to try my luck under the hills. How’s the road been treating you?",
+        reply: "Do you always travel alone?",
+        follow: "Only till I meet someone who looks like they’d hold a rope steady.",
+    ),
+    "hesk": (
+        line: "You can hear me. At last. I once stood before the wizard-kings of [builders], and now I must beg a living soul for a word.",
+        reply: "How long have you been waiting?",
+        follow: "I counted the years until the stones wore smooth. After that I counted footsteps.",
+    ),
+    "bronze": (
+        line: "Stay a little, living one. The river ran a different course when they laid me down. I would hear its name again.",
+        reply: "Can you still hear the water?",
+        follow: "When you hold your breath I hear it running over the stones.",
+    ),
+    "lost": (
+        line: "Wait. Keep the light there. I came looking for treasure too, once. It’s good to see someone still on their feet.",
+        reply: "Can you walk with me?",
+        follow: "As far as the edge of your light. I’ve forgotten what it feels like to stand in the middle of it.",
+    ),
+}

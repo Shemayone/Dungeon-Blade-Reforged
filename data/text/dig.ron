@@ -1,0 +1,17 @@
+(
+    command: "Dig",
+    prompt: "Dig with a shovel. Click or choose a direction, press 5 to dig underfoot, or Esc to cancel.",
+    ground: "Dig for buried goods",
+    mound: "Dig out the buried entrance",
+    doing: "turning the earth",
+    start: "You cut into the ground. It will take about {turns} turns.",
+    stop: "You put the shovel aside before reaching the bottom.",
+    reach: "Choose ground you can see within arm's reach.",
+    camp: "The camp has enough holes in it already.",
+    shovel: "You need a shovel to dig.",
+    blocked: "You need a clear patch of earth.",
+    spent: "You have already dug here.",
+    empty: "You turn up nothing but earth.",
+    found: "Your shovel turns up a find. On the ground lies {item}.",
+    opened: "You uncover the entrance and mark it on your map at ({x}, {y}).",
+)

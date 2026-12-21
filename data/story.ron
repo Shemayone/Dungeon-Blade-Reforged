@@ -15,6 +15,7 @@
 // Conditions:
 //   Start             the story is under way (fires on the first action)
 //   Fenced(n)         the fence has paid out n silver in this world
+//   ReturnedWithErrand(n) the party just reached camp with the goods for errand n
 //   Errands(n)        n of the buyer's errands are done
 //   DreadHalf         under the ground, with dread at half of Nerve or more
 //   DistrictTier(n)   standing in a district of the maze of tier n or more
@@ -33,7 +34,7 @@
 (
     beats: [
         (id: "proclamation", act: 1, when: Start, journal: Some("proclamation")),
-        (id: "veiled_buyer", act: 1, when: Fenced(200), journal: Some("buyer_summons"), errand: Some(1)),
+        (id: "veiled_buyer", act: 1, when: Any([Fenced(200), ReturnedWithErrand(1)]), journal: Some("buyer_summons"), errand: Some(1)),
         (id: "second_errand", act: 1, when: Errands(1), journal: Some("buyer_jars"), errand: Some(2)),
         (id: "third_errand", act: 1, when: Errands(2), journal: Some("buyer_door"), errand: Some(3)),
         (id: "first_whisperer", act: 1, when: DreadHalf, journal: Some("one_follows"), follow: true),

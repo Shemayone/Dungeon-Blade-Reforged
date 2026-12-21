@@ -41,7 +41,9 @@ A smaller cell cannot hold the rooms the design asks for. A district of 30 to 40
 
 ### Mound packing
 
-At 12 tiles between footprints, 110 mounds use about three quarters of the ground inside the margin. Mounds thrown down at random jam at little over half, so the surface placer must work from a jittered grid and then nudge. The checker allows a profile up to four fifths.
+Every new field has one circular hill at its center. The largest intact graves with the highest burial ranks take the summit. The surrounding mounds follow concentric circles, with smaller graves toward the edge. The outer circles continue as arcs at the long ends of the moor. Small cairns stand by the trail, including a plundered one when the field rolled any.
+
+At 12 tiles between footprints, 110 mounds use about three quarters of the ground inside the margin. The checker allows a profile up to four fifths. The generator derives the hill radius and ring spacing from the footprints and `mound_spacing`. It fills opposite sides of each circle in turn, shifting a footprint a few tiles in or out to leave room for nearby crypts. If a crowded roll leaves a few markers or cairns over, it fits them between bands, reducing their spacing to at least two thirds of the usual distance if needed. The hill stays with its field when the looter travels. Fields generated before save version 59 keep their old terrain.
 
 ## Fields of a profile
 
@@ -74,6 +76,8 @@ At 12 tiles between footprints, 110 mounds use about three quarters of the groun
 A mound has a size and a state.
 
 Size sets the footprint on the surface and how many chambers the crypt has. The crypt starts from an `Entry` stamp of the `crypts` set, placed so that its `<` lies under the mound's way in, and the other chambers hang on its exits by `chamber_roles`. A cairn is a single `Entry`, chosen from those that hold a burial. `may_lead_down` and `lair_chance` are percent chances that the mound may be picked as a maze entrance, which adds a `Descent` chamber, or holds a `Lair`.
+
+Great barrows with more than one way out of their entry can take a hand-made tomb before the surrounding crypts grow. Large sockets get first choice. The tomb counts toward the minimum chamber count. If the remaining passages are blocked, a small cell can open through a bare outer wall of an ordinary chamber.
 
 Which sizes a field has, and in what shares, is set by `mound_sizes` in its profile.
 

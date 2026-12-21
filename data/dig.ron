@@ -1,0 +1,14 @@
+// A short search in loose ground. Buried barrows keep their own depth.
+(
+    job: (base_turns: 12, skill: Toil, difficulty: Standard, stamina: 2),
+    chance: 3, // percent on finishing a fresh square
+    // Each row gives the find, its metal and its relative weight.
+    finds: [
+        ((Coins, Silver), 45),
+        ((Ring, Copper), 20),
+        ((Brooch, Bronze), 15),
+        ((Figurine, Bronze), 12),
+        ((Ring, Silver), 6),
+        ((Torc, Gold), 2),
+    ],
+)

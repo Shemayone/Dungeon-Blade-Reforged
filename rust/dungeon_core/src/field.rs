@@ -17,6 +17,7 @@ use crate::loot::{self, Burial, Find, Rank, TombState};
 use crate::map::Level;
 use crate::maze;
 use crate::picture::ChamberArt;
+use crate::rings::{gap, Plan};
 use crate::stamp::{self, content, Class, Exit, Grid, Role, Stamp};
 use crate::tile::{Tile, WallPiece, MOUND_ENTRANCE};
 use crate::trap::TrapKind;
@@ -151,22 +152,6 @@ pub(crate) fn flood(
     seen
 }
 
-/// A mound before it is built.
-struct Plan {
-    size: usize,
-    state: usize,
-    rect: (i32, i32, i32, i32),
-}
-
-fn gap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> i32 {
-    let (ax1, ay1) = (a.0 + a.2 - 1, a.1 + a.3 - 1);
-    let (bx1, by1) = (b.0 + b.2 - 1, b.1 + b.3 - 1);
-    (a.0 - bx1 - 1)
-        .max(b.0 - ax1 - 1)
-        .max(a.1 - by1 - 1)
-        .max(b.1 - ay1 - 1)
-}
-
 #[cfg(test)]
 pub(crate) fn roll_field_for_test(seed: u64) -> World {
     roll(seed, &FieldParams::default())
@@ -253,6 +238,7 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
         .map(|(i, s)| (i, s.share))
         .collect();
     let mut wanted = Vec::new();
+    let mut ranks = stage_rng(seed, "mound ranks");
     for _ in 0..count {
         let state = pick(&mut world.rng, &state_table);
         let size = pick(&mut world.rng, &size_table);
@@ -266,81 +252,14 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
         } else {
             (1, 1)
         };
-        wanted.push((size, state, mw, mh));
+        wanted.push(Plan {
+            size,
+            state,
+            rect: (0, 0, mw, mh),
+            rank: pick(&mut ranks, &c.mounds.sizes[size].ranks),
+        });
     }
-    wanted.sort_by_key(|(_, _, mw, mh)| std::cmp::Reverse(mw * mh));
-
-    // Set them down: at random while there is room, then wherever a gap
-    // is left, and closer together only when nothing else will do.
-    let mut plans: Vec<Plan> = Vec::new();
-    let fits = |plans: &[Plan], rect: (i32, i32, i32, i32), spacing: i32| {
-        let trail = (trail_x - 5, trail_top - 6, 11, h - trail_top + 6);
-        gap(rect, trail) >= 1 && plans.iter().all(|p| gap(rect, p.rect) >= spacing)
-    };
-    // A lattice with a few more cells than mounds: scattering at random
-    // jams long before the field is full.
-    let cells = wanted.len() as i32 * 108 / 100 + 1;
-    let (inner_w, inner_h) = (w - 2 * margin, h - 2 * margin - 1);
-    let cols = (((cells * inner_w) as f64 / inner_h as f64).sqrt().ceil() as i32).max(1);
-    let rows = (cells + cols - 1) / cols;
-    let (cell_w, cell_h) = (inner_w / cols, inner_h / rows);
-    let mut free_cells: Vec<(i32, i32)> = (0..rows)
-        .flat_map(|cy| (0..cols).map(move |cx| (cx, cy)))
-        .collect();
-    for (size, state, mw, mh) in wanted {
-        let (x0, x1) = (margin, w - margin - mw);
-        let (y0, y1) = (margin, h - margin - mh - 1);
-        // A free cell of the lattice first, shifted about inside it.
-        let mut placed = None;
-        let mut order: Vec<usize> = (0..free_cells.len()).collect();
-        for i in (1..order.len()).rev() {
-            order.swap(i, world.rng.below_incl(i as u32) as usize);
-        }
-        'cells: for slot in order {
-            let (cx, cy) = free_cells[slot];
-            let (left, top) = (margin + cx * cell_w, margin + cy * cell_h);
-            let (slack_x, slack_y) = ((cell_w - mw).max(0), (cell_h - mh).max(0));
-            for _ in 0..12 {
-                let x = (left + (cell_w - mw - slack_x) / 2 + world.rng.range(0, slack_x))
-                    .clamp(x0, x1);
-                let y =
-                    (top + (cell_h - mh - slack_y) / 2 + world.rng.range(0, slack_y)).clamp(y0, y1);
-                if fits(&plans, (x, y, mw, mh), profile.mound_spacing as i32) {
-                    placed = Some((x, y, mw, mh));
-                    free_cells.swap_remove(slot);
-                    break 'cells;
-                }
-            }
-        }
-        for spacing in [
-            profile.mound_spacing as i32,
-            profile.mound_spacing as i32 * 2 / 3,
-        ] {
-            if placed.is_some() {
-                break;
-            }
-            // From a random corner of a coarse lattice, so that the
-            // left-over gaps are not all filled from the same side.
-            let (ox, oy) = (world.rng.range(0, 1), world.rng.range(0, 1));
-            let flip = world.rng.percent(50);
-            'scan: for sy in (y0 + oy..=y1).step_by(2) {
-                for sx in (x0 + ox..=x1).step_by(2) {
-                    let (x, y) = if flip {
-                        (x0 + x1 - sx, y0 + y1 - sy)
-                    } else {
-                        (sx, sy)
-                    };
-                    if fits(&plans, (x, y, mw, mh), spacing) {
-                        placed = Some((x, y, mw, mh));
-                        break 'scan;
-                    }
-                }
-            }
-        }
-        if let Some(rect) = placed {
-            plans.push(Plan { size, state, rect });
-        }
-    }
+    let mut plans = crate::rings::layout(&mut world, seed, profile, wanted);
     // In the order a looter walking in from the trail would number them.
     plans.sort_by_key(|p| {
         let (dx, dy) = (
@@ -435,6 +354,27 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
             raise_mound(&mut world, &mut taken, plan, zones[i], ring_bonus),
         ));
     }
+    // Reserve room for the hand-made tombs before ordinary chambers can
+    // fill the space between mounds. Try every eligible barrow for a large
+    // socket before the small ones. Keep a way out for the rest of the crypt.
+    use crate::tomb::SocketSize;
+    for size in [SocketSize::Large, SocketSize::Small] {
+        for (_, mound) in &mut raised {
+            if sockets.in_crypts == 0 {
+                break;
+            }
+            let crypt = &mut mound.crypt;
+            if crypt.great
+                && crypt.tombs == 0
+                && crypt.open.len() >= 2
+                && cut_crypt_socket(&mut world, &mut taken, crypt, &mut sockets, Some(size))
+            {
+                sockets.in_crypts -= 1;
+                crypt.least = crypt.least.saturating_sub(1);
+                crypt.wants = crypt.wants.saturating_sub(1);
+            }
+        }
+    }
     // Every crypt gets the least its size promises before any spreads.
     for (i, mound) in raised.iter_mut() {
         fill_crypt(&mut world, &mut taken, &mut mound.crypt, &plans[*i]);
@@ -477,7 +417,10 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     // what exits the grown crypts have left.
     if sockets.in_crypts > 0 {
         let mut great: Vec<usize> = (0..raised.len())
-            .filter(|&k| raised[k].1.crypt.great && !raised[k].1.crypt.chambers.is_empty())
+            .filter(|&k| {
+                let crypt = &raised[k].1.crypt;
+                crypt.great && crypt.tombs == 0 && !crypt.chambers.is_empty()
+            })
             .collect();
         for i in (1..great.len()).rev() {
             let j = sockets.rng.below_incl(i as u32) as usize;
@@ -493,7 +436,13 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
             if sockets.in_crypts == 0 {
                 break;
             }
-            if cut_crypt_socket(&mut world, &mut taken, &mut raised[k].1.crypt, &mut sockets) {
+            if cut_crypt_socket(
+                &mut world,
+                &mut taken,
+                &mut raised[k].1.crypt,
+                &mut sockets,
+                None,
+            ) {
                 sockets.in_crypts -= 1;
             }
         }
@@ -534,6 +483,8 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
 
     world.build_camp(trailhead);
     world.player_mut().pos = trailhead;
+    crate::antiquities::place(&mut world, seed);
+    crate::secrets::place(&mut world, seed);
     world
 }
 
@@ -580,7 +531,7 @@ fn raise_mound(
 
     let tier =
         (world.rng.range(size.tiers.0 as i32, size.tiers.1 as i32) as u8 + ring_bonus).min(5);
-    let rank = pick(&mut world.rng, &size.ranks);
+    let rank = plan.rank;
     let lair = world.rng.percent(size.lair_chance);
     let crypt = begin_crypt(world, taken, zone, mouth, plan, tier, lair);
     Raised {
@@ -1153,16 +1104,21 @@ fn force_chamber(
 
 /// Cuts a socket into a great barrow's crypt, on any of its free exits:
 /// a tomb made by hand where one fits, a large one first, and otherwise
-/// the small reserved hall as an ordinary chamber. True when one was cut.
+/// the small reserved hall as an ordinary chamber. The early pass only
+/// takes an authored tomb of the requested size. True when one was cut.
 fn cut_crypt_socket(
     world: &mut World,
     taken: &mut [u16],
     crypt: &mut Crypt,
     plan: &mut crate::tomb::SocketPlan,
+    only: Option<crate::tomb::SocketSize>,
 ) -> bool {
     use crate::tomb::{Fit, SocketSize};
     let mut tries: Vec<(SocketSize, Option<String>)> = Vec::new();
     for size in [SocketSize::Large, SocketSize::Small] {
+        if only.is_some_and(|s| s != size) {
+            continue;
+        }
         let fit = Fit {
             size,
             profile: plan.profile.clone(),
@@ -1174,7 +1130,9 @@ fn cut_crypt_socket(
             tries.push((size, Some(id)));
         }
     }
-    tries.push((SocketSize::Small, None));
+    if only.is_none() {
+        tries.push((SocketSize::Small, None));
+    }
     // The socket is cut on the sockets' own stream, so that the field
     // after it rolls as it would have without it.
     std::mem::swap(&mut world.rng, &mut plan.rng);
@@ -1239,10 +1197,59 @@ fn fill_crypt(world: &mut World, taken: &mut [u16], crypt: &mut Crypt, plan: &Pl
         .filter(|s| matches!(s.role, Role::Cell | Role::Chamber | Role::Tomb) && crypt.suits(s))
         .collect();
     while crypt.chambers.len() < crypt.least {
-        if !force_chamber(world, taken, crypt, &small) {
+        if !force_chamber(world, taken, crypt, &small) && !side_cell(world, taken, crypt, &small) {
             break;
         }
     }
+}
+
+/// When the last passage runs into another burial, try a side cell
+/// through a bare outer wall of an ordinary chamber. Leave picture
+/// walls, furniture and the hand-made tombs themselves alone.
+fn side_cell(world: &mut World, taken: &mut [u16], crypt: &mut Crypt, stamps: &[&Stamp]) -> bool {
+    let marked = |at| {
+        crypt
+            .chambers
+            .iter()
+            .any(|ch| ch.marks.iter().any(|(_, p)| *p == at))
+    };
+    for n in 0..world.rooms.len() {
+        let room = &world.rooms[n];
+        if room.level as usize != CRYPTS || room.zone != crypt.site.zone {
+            continue;
+        }
+        for at in world.room_floor(n) {
+            if marked(at) {
+                continue;
+            }
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let wall = at.offset(dx, dy);
+                let level = &world.levels[CRYPTS];
+                if world.rooms[n].holds(wall.offset(dx, dy))
+                    || level.zone(wall.x, wall.y) != crypt.site.zone
+                    || !matches!(level.tile(wall.x, wall.y), Tile::Wall(_))
+                    || marked(wall)
+                    || world.picture_at(wall).is_some()
+                {
+                    continue;
+                }
+                let mut open = vec![Opening {
+                    tiles: vec![(wall.x, wall.y)],
+                    facing: (dx, dy),
+                    glyph: 'e',
+                }];
+                for stamp in stamps.iter().filter(|s| s.role == Role::Cell) {
+                    if let Some(chamber) =
+                        hang(world, taken, crypt.site, &mut open, 0, stamp, &[0, 1, 2])
+                    {
+                        crypt.chambers.push(chamber);
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Adds the chamber whose stair goes on down to the maze. The stair's
@@ -1766,6 +1773,18 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_near_field_keeps_its_named_sockets_reachable_among_the_rings() {
+        // The field visited by the unique tomb walkthrough needs a large
+        // hall and a small shrine below the mounds, and a choir in the maze.
+        let w = generate(6, &FieldParams::default());
+        let laid = w.tombs_laid();
+        for id in ["weighing_hall", "mothers_ear", "drowned_choir"] {
+            assert!(laid.iter().any(|t| t == id), "missing {id} among {laid:?}");
+        }
+        assert_eq!(w.tomb_problems(), Vec::<String>::new());
+    }
 
     #[test]
     fn a_field_is_big_and_has_about_a_hundred_mounds() {
