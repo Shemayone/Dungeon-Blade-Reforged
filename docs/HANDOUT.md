@@ -531,6 +531,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Conversations across camp and in the barrows, 21 December 2026 (save version 51)
+
+All twelve trader roles use the bottom window. Outside the red tent the first reply opens the customary counter or service list, so regular business takes a single key. The greeting still sets the price once per visit. Each trader has a personal question and one checked reply. A successful or failed answer goes into the journal without changing prices. The red tent keeps its own question order and rewards. Retired looters, hired hands on the bench and seated visitors also speak.
+
+Passing burglars still yield the road. Talk to one in reach or wait for one to call out. The seed, visit and clock choose at most one opportunity per 24 turns, with a quiet half interval to separate meetings. A call requires a visible neighbour and stops automatic travel. This keeps the combat dice independent of how often the player opens a conversation. Friendly passers share advice.
+
+Living looter crews can start the same dialogue or answer a hail. Their existing parley decides the offers, timing, tolls, news, hostility and passage. The cult, scavengers and the dead keep their own menus. The new action and target append to the replay enums. No world fields change. Further encounters will need their own words.
+
 ### Conversations in the red tent, 21 December 2026 (save version 50)
 
 The [bottom window](play/dialogue.png) leaves both speakers on the map above the replies. Its width leaves room for longer questions. Conversation pages carry the speaker, portrait, words and numbered choices. Ysveth is the first speaker. Her name, portrait and personal question change when she unveils. Errands still use the same deals and the business reply leads to her full list, including testaments, letters and the blood rite.

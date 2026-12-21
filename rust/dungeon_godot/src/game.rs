@@ -3262,7 +3262,7 @@ impl Game {
                     to_tomb,
                     gang.haul,
                     self.world.repute(),
-                    self.parleying()
+                    self.parleying() || (self.dialogue_open() && self.world.parley().is_some())
                 )
             }
         };
@@ -3273,6 +3273,17 @@ impl Game {
     /// `label`, as Enter on that row would. For the test scripts.
     #[func]
     fn say_to_gang(&mut self, label: GString) -> bool {
+        if self.dialogue_open() {
+            let choice = self
+                .dialogue
+                .as_ref()
+                .and_then(|d| d.bind().offer_index(&label.to_string()));
+            if let Some(i) = choice {
+                self.choose_reply(i);
+                return true;
+            }
+            return false;
+        }
         if !self.parleying() {
             return false;
         }
@@ -3937,6 +3948,12 @@ impl Game {
         match next {
             Next::Page(topic) => self.open_dialogue(topic, None),
             Next::Act(action) => self.act(action),
+            Next::Parley(offer) => {
+                if offer.live {
+                    self.close_dialogue();
+                    self.act(Action::Parley(offer.approach));
+                }
+            }
             Next::Business(trader) => {
                 self.close_dialogue();
                 if self.world.trades_goods(trader) {
@@ -6221,6 +6238,9 @@ impl Game {
             self.world.turn() >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         let mut dialogue_roll = None;
+        let crew = events
+            .iter()
+            .any(|e| matches!(e, Event::Dialogue(dungeon_core::dialogue::Topic::Crew(..))));
         for event in events {
             match event {
                 Event::Message(text) => self.log(&text),
@@ -6301,15 +6321,8 @@ impl Game {
                     _ => {}
                 },
                 Event::Dialogue(topic) => self.open_dialogue(topic, dialogue_roll.take()),
-                Event::Trade(trader) => {
-                    self.set_inventory_visible(false);
-                    self.audio.play("ui_open");
-                    if self.world.trades_goods(trader) {
-                        self.open_trade(trader);
-                    } else {
-                        self.open_camp(trader);
-                    }
-                }
+                // Trade is available. The business reply opens the counter.
+                Event::Trade(_) => {}
                 Event::Travelled { .. } => {
                     save_due = true;
                     self.close_camp();
@@ -6332,7 +6345,7 @@ impl Game {
                             (false, ..) => "check_fail",
                         });
                     self.log(&roll.describe());
-                    if matches!(action, Action::Reply(_)) {
+                    if matches!(action, Action::Reply(_) | Action::Confide(_)) {
                         dialogue_roll = Some(roll);
                     }
                 }
@@ -6386,6 +6399,7 @@ impl Game {
                         self.audio.play_at("mail_jingle", px, gain);
                     }
                 }
+                Event::Parley if crew => {}
                 Event::Parley => {
                     self.set_inventory_visible(false);
                     self.audio.play("ui_open");
@@ -6498,7 +6512,14 @@ impl Game {
             Key::UP => ui.bind_mut().cycle(-1),
             Key::DOWN => ui.bind_mut().cycle(1),
             _ if echo => (),
-            Key::ESCAPE => self.close_dialogue(),
+            Key::ESCAPE => {
+                let leave = ui.bind().leave_index();
+                if let Some(i) = leave {
+                    self.choose_reply(i);
+                } else {
+                    self.close_dialogue();
+                }
+            }
             Key::ENTER | Key::KP_ENTER | Key::SPACE => self.choose_reply(-1),
             _ => {
                 for one in [Key::KEY_1, Key::KP_1] {
@@ -7702,6 +7723,11 @@ impl Game {
                 }
                 return;
             }
+            // Talking comes before a strike. Explicit attacks remain on the menu.
+            if let Some((target, Interaction::Talk)) = self.world.default_interaction(pos) {
+                self.perform(target, Interaction::Talk);
+                return;
+            }
             // A click on a creature marks it and goes for it.
             let creature = self
                 .world
@@ -7729,7 +7755,12 @@ impl Game {
             }
         } else if button == MouseButton::RIGHT {
             self.menu_actions = self.world.interactions_at(pos);
-            if let Some(walker) = self.world.camp_walkers().iter().find(|w| w.pos == pos) {
+            if let Some(walker) = self
+                .world
+                .camp_walkers()
+                .iter()
+                .find(|w| w.pos == pos && self.menu_actions.is_empty())
+            {
                 let line = dungeon_core::text::text()
                     .camp
                     .passer_by
@@ -7783,10 +7814,11 @@ impl Game {
                     let shown = action == Interaction::Rummage && self.looking_into(target);
                     if hands_on
                         && !shown
-                        && matches!(
-                            target,
-                            InteractionTarget::Structure(_) | InteractionTarget::Trap(_)
-                        )
+                        && (action == Interaction::Talk
+                            || matches!(
+                                target,
+                                InteractionTarget::Structure(_) | InteractionTarget::Trap(_)
+                            ))
                     {
                         choices.push((target, action));
                         sides.push(side_name(dx, dy));
@@ -7867,6 +7899,10 @@ impl Game {
     fn target_name(&self, target: InteractionTarget) -> &'static str {
         match target {
             InteractionTarget::Structure(s) => self.world.structure(s).kind.name(),
+            InteractionTarget::Walker(p) => {
+                self.world.walker_at(p).map_or("burglar", |bg| bg.name())
+            }
+            InteractionTarget::Actor(a) => self.world.actor(a).kind.name(),
             InteractionTarget::Trap(t) => self.world.traps()[t as usize].kind.name(),
             _ => "thing",
         }
@@ -8046,6 +8082,7 @@ impl Game {
                 }
             }
             InteractionTarget::ItemsAt(_) => action.label().to_string(),
+            InteractionTarget::Walker(_) => format!("{} {}",action.label(),self.target_name(target)),
             InteractionTarget::Trap(t) => {
                 let name = self.world.traps()[t as usize].kind.name();
                 if action == Interaction::Disarm {
@@ -8099,6 +8136,8 @@ fn qa_trader(who: &str) -> Option<Trader> {
         "fence" => Trader::Fence,
         "collector" => Trader::Collector,
         "goldsmith" => Trader::Goldsmith,
+        "bonesetter" => Trader::Bonesetter,
+        "hiring" => Trader::Hiring,
         "patron" => Trader::Patron,
         "witch" => Trader::Witch,
         "keepers" => Trader::Keepers,

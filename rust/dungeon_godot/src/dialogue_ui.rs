@@ -37,14 +37,19 @@ fn row(n: usize) -> Rect2 {
 fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let area = rect(55., 361. - lift, 192., 192.);
     let face = match d.portrait {
-        Portrait::VeiledBuyer => "portraits/ysveth_veiled",
-        Portrait::Sorceress => "portraits/ysveth",
+        Portrait::VeiledBuyer => "portraits/ysveth_veiled".to_string(),
+        Portrait::Sorceress => "portraits/ysveth".to_string(),
+        Portrait::Trader(t) => format!("portraits/{}", t.person().id),
+        Portrait::Looter(bg) => format!(
+            "player/{}_portrait",
+            bg.map_or_else(|| "wanderer".into(), crate::art::background_slug)
+        ),
     };
     let frame = area.grow(8.);
     let mid = frame.center();
     p.c.draw_rect(frame, CLARET);
     p.c.draw_circle(mid, 89., Color::from_rgba8(128, 40, 59, 255));
-    if let Some(texture) = game.art.sheet(face) {
+    if let Some(texture) = game.art.sheet(&face) {
         p.c.draw_texture_rect(&texture, area, false);
     }
     p.outline(frame, GOLD);
@@ -62,9 +67,9 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         p.center(rect(28., 566. - lift, 246., 38.), name, 24, GOLD);
         p.center(rect(28., 601. - lift, 246., 22.), title, 16, GOLD);
     } else {
-        p.center(rect(28., 580. - lift, 246., 42.), &name, 24, GOLD);
+        p.fit_center(rect(28., 580. - lift, 246., 42.), &name, 24, GOLD);
     }
-    p.center(
+    p.fit_center(
         rect(28., 623. - lift, 246., 23.),
         &capital(&d.place),
         16,
@@ -142,7 +147,33 @@ impl IControl for DialogueUi {
                     if hot { LIGHT } else { JADE },
                 );
             }
-            p.text(start, y, &reply.words, size, if hot { LIGHT } else { ink });
+            let unavailable = matches!(&reply.next,Next::Parley(o) if !o.live);
+            p.text(
+                start,
+                y,
+                &reply.words,
+                size,
+                if unavailable {
+                    FAINT
+                } else if hot {
+                    LIGHT
+                } else {
+                    ink
+                },
+            );
+        }
+        if !d.detail.is_empty() {
+            let y = row(d.replies.len()).position.y + 21.;
+            p.paragraph(rect(LEFT + 10., y, WIDTH - 18., 48.), &d.detail, 15, FAINT);
+            if let Some(Next::Parley(o)) = d.replies.get(self.selected).map(|r| &r.next) {
+                p.text(
+                    LEFT + 10.,
+                    y + 48.,
+                    &o.note,
+                    15,
+                    if o.live { GOLD } else { RED },
+                );
+            }
         }
         let hints = dungeon_core::hints::words();
         if let Some(roll) = &self.roll {
@@ -266,6 +297,23 @@ impl DialogueUi {
             self.selected + 1,
             choices
         )
+    }
+
+    fn offer_where(&self, matches: impl Fn(&dungeon_core::ParleyOffer) -> bool) -> Option<i32> {
+        self.page
+            .as_ref()?
+            .replies
+            .iter()
+            .position(|r| matches!(&r.next, Next::Parley(o) if o.live && matches(o)))
+            .map(|n| n as i32)
+    }
+
+    pub fn offer_index(&self, label: &str) -> Option<i32> {
+        self.offer_where(|o| o.label.starts_with(label))
+    }
+
+    pub fn leave_index(&self) -> Option<i32> {
+        self.offer_where(|o| o.approach == dungeon_core::Approach::Leave)
     }
 }
 

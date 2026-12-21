@@ -583,6 +583,11 @@ impl World {
         let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
         say(events, format!("{name}: \"{line}\""));
         events.push(Event::Trade(crate::camp::Trader::Diggers));
+        self.welcome(
+            crate::conversations::Speaker::Retired(n as u8),
+            line.clone(),
+            events,
+        );
         cost::FREE
     }
 

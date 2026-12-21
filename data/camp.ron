@@ -236,6 +236,9 @@
     trail_turns: 300,
     // Turns a deal takes: a little talk.
     deal_turns: 2,
+    // At most one passing burglar may call out in each stretch of turns.
+    hail_interval: 24,
+    confidence: Standard,
 
     // The camp grows with silver paid out by the fence and the two
     // roadside buyers to every looter of this world.

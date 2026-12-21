@@ -177,6 +177,11 @@ The [alehouse market](../../docs/play/market.png) adds two strips from
 Each spans two tiles under a single trader. The passers-by use the existing
 background strips in both directions.
 
+The eleven [camp portraits](../../docs/play/camp-portraits.png) in `portraits/<person id>.png`
+are 48×48 on transparent backgrounds. Run `ONLY=camp_portraits python3 tools/art/build.py --extra`
+to draw them from the face patterns in `portraits.py` and the clothing and details in
+`camp_portraits.py`. Retired looters and passing burglars use the background miniatures.
+
 The [sisters’ portraits](../../docs/play/sisters-portraits.png) are 96×96
 with transparent corners. Run `ONLY=maelis_portrait python3 tools/art/build.py --extra`
 for `portraits/maelis_sleeping.png` and `portraits/maelis.png`. Use

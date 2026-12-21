@@ -1,0 +1,526 @@
+//! Numbered replies for people in camp, passers-by and looter crews.
+use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
+use crate::story::Entry;
+use crate::{
+    check, Action, ActorId, Approach, Background, Band, Deal, Event, GridPos, Skill, Standing,
+    StructureKind, Trader, World,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::OnceLock;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Speaker {
+    Trader(Trader),
+    Retired(u8),
+    Bench(GridPos),
+    Walker(GridPos),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Subject {
+    Welcome(String),
+    Personal,
+    Confidence,
+    Advice,
+    More,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Visit {
+    business: String,
+    question: String,
+    answer: String,
+    skill: Skill,
+    reply: String,
+    success: Entry,
+    failure: Entry,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Book {
+    visits: BTreeMap<String, Visit>,
+    back: String,
+    leave: String,
+    street: String,
+    neutral: String,
+    friendly: String,
+    warning: String,
+    advice: Vec<String>,
+    passers: HashMap<Background, (String, String, String)>,
+    retired: (String, String),
+    bench: (String, String, String),
+    rival: (String, String),
+    hail: String,
+    news: String,
+    aside: String,
+}
+
+fn book() -> &'static Book {
+    static BOOK: OnceLock<Book> = OnceLock::new();
+    BOOK.get_or_init(|| {
+        let source = crate::text::fill(include_str!("../../../data/text/conversations.ron"));
+        let b: Book = ron::from_str(&source).expect("data/text/conversations.ron");
+        assert!(
+            !b.advice.is_empty() && Background::ALL.iter().all(|bg| b.passers.contains_key(bg))
+        );
+        b
+    })
+}
+
+pub(crate) fn has_visit(id: &str) -> bool {
+    book().visits.contains_key(id)
+}
+
+pub(crate) fn entries() -> impl Iterator<Item = &'static Entry> {
+    book()
+        .visits
+        .values()
+        .flat_map(|v| [&v.success, &v.failure])
+}
+
+fn plain(words: &str, next: Next) -> Reply {
+    Reply {
+        words: words.into(),
+        next,
+        check: None,
+    }
+}
+
+impl World {
+    pub(crate) fn welcome(&self, who: Speaker, line: String, events: &mut Vec<Event>) {
+        events.push(Event::Dialogue(Topic::Visit(who, Subject::Welcome(line))));
+    }
+
+    fn beside(&self, p: GridPos) -> bool {
+        let here = self.player().pos;
+        here.level == p.level
+            && here.is_adjacent(p)
+            && self.camp_edge(here, p)
+            && !self.covered(p)
+            && self.is_visible(p)
+    }
+
+    pub fn walker_at(&self, p: GridPos) -> Option<Background> {
+        if !self.at_camp() || !self.beside(p) || !matches!(self.camp_tile(p), Some(',' | '.')) {
+            return None;
+        }
+        self.camp_walkers()
+            .into_iter()
+            .find(|w| w.pos == p)
+            .map(|w| w.background)
+    }
+
+    pub(crate) fn speak_on_road(&self, p: GridPos, events: &mut Vec<Event>) -> u32 {
+        if let Some(bg) = self.walker_at(p) {
+            self.welcome(Speaker::Walker(p), book().passers[&bg].0.clone(), events);
+        } else {
+            events.push(Event::Blocked);
+        }
+        0
+    }
+
+    // One possible meeting per interval, in its first half. The intervening
+    // quiet turns prevent back-to-back interruptions. The timetable is part
+    // of the route, independent of the number of times a menu is opened.
+    fn street_seed(&self) -> u64 {
+        self.region().map_or(0, |r| r.seed) ^ (u64::from(self.camp.visit) << 32)
+    }
+
+    pub(crate) fn street_hail(&mut self, events: &mut Vec<Event>) {
+        if self.over.is_some()
+            || self.player().health.is_down()
+            || self.panic_left > 0
+            || self.task.is_some()
+            || events
+                .iter()
+                .any(|e| matches!(e, Event::Dialogue(_) | Event::Parley | Event::Ending))
+        {
+            return;
+        }
+        let interval = crate::data::data().camp.hail_interval;
+        let turn = self.turn();
+        let mut schedule = crate::rng::Rng::new(self.street_seed() ^ (turn / interval));
+        if turn % interval != schedule.next_u64() % (interval / 2) {
+            return;
+        }
+        if let Some(w) = self.camp_walkers().into_iter().find(|w| self.beside(w.pos)) {
+            self.stop_travel(events);
+            self.speak_on_road(w.pos, events);
+        }
+    }
+
+    fn remembered(&self, v: &'static Visit) -> Option<&'static Entry> {
+        [&v.success, &v.failure]
+            .into_iter()
+            .find(|e| self.lore.journal.contains(&e.id))
+    }
+
+    fn confidence(&self, t: Trader) -> Option<&'static Visit> {
+        if !self.at_camp() || !self.person_in_reach(t) || self.mark_bar(t, Deal::Speak(0)).is_some()
+        {
+            return None;
+        }
+        let v = book().visits.get(&t.person().id)?;
+        self.remembered(v).is_none().then_some(v)
+    }
+
+    pub(crate) fn confide(&mut self, t: Trader, events: &mut Vec<Event>) -> u32 {
+        let Some(v) = self.confidence(t) else {
+            events.push(Event::Blocked);
+            return 0;
+        };
+        let modifiers = self.dialogue_modifiers();
+        let character = self.player().character.clone();
+        let roll = check::check(
+            &mut self.play_rng,
+            &character,
+            v.skill,
+            crate::data::data().camp.confidence,
+            modifiers,
+        );
+        let entry = if roll.success { &v.success } else { &v.failure };
+        self.lore.journal.push(entry.id.clone());
+        events.push(Event::Check(roll));
+        events.push(Event::Message(format!("{}: \"{}\"", t.name(), entry.text)));
+        events.push(Event::Dialogue(Topic::Visit(
+            Speaker::Trader(t),
+            Subject::Confidence,
+        )));
+        0
+    }
+
+    pub(crate) fn visit(&self, who: Speaker, subject: &Subject) -> Option<Dialogue> {
+        if !self.at_camp() {
+            return None;
+        }
+        let b = book();
+        let mut replies = Vec::new();
+        let more = matches!(subject, Subject::Welcome(_) | Subject::More);
+        let page = |s| Next::Page(Topic::Visit(who, s));
+        let personal = |s: &str| plain(s, page(Subject::Personal));
+        let inn = Trader::Keeper.person();
+        let (name, place, portrait, answer) = match who {
+            Speaker::Trader(t) => {
+                if !self.person_in_reach(t) {
+                    return None;
+                }
+                let person = t.person();
+                let v = b.visits.get(&person.id)?;
+                replies.push(plain(&v.business, Next::Business(t)));
+                if more {
+                    replies.push(personal(&v.question));
+                    if self.confidence(t).is_some() {
+                        let skill = v.skill;
+                        let difficulty = crate::data::data().camp.confidence;
+                        let c = &self.player().character;
+                        let mods = self.dialogue_modifiers();
+                        let label = if skill == Skill::Guts {
+                            skill.attribute().name()
+                        } else {
+                            skill.name()
+                        };
+                        replies.push(Reply {
+                            words: v.reply.clone(),
+                            next: Next::Act(Action::Confide(t)),
+                            check: Some(Preview {
+                                label,
+                                skill,
+                                difficulty,
+                                chance: check::chance(c, skill, difficulty, &mods),
+                                modifier: check::standing_modifiers(c, skill)
+                                    .iter()
+                                    .chain(&mods)
+                                    .map(|m| m.value)
+                                    .sum(),
+                            }),
+                        });
+                    }
+                }
+                let line = match subject {
+                    Subject::Confidence => self.remembered(v)?.text.clone(),
+                    Subject::More => person.idle.first()?.clone(),
+                    _ => v.answer.clone(),
+                };
+                (
+                    person.name.clone(),
+                    person.place.clone(),
+                    Portrait::Trader(t),
+                    line,
+                )
+            }
+            Speaker::Retired(n) => {
+                if !self.structures().any(|(_, s)| {
+                    s.kind == StructureKind::OldHand(n) && !s.gone && self.beside(s.pos)
+                }) {
+                    return None;
+                }
+                let r = self.old_hand(n)?;
+                let t = Trader::Diggers;
+                replies.push(plain(&b.visits[&t.person().id].business, Next::Business(t)));
+                if more {
+                    replies.push(personal(&b.retired.0));
+                }
+                (
+                    r.name.clone(),
+                    t.person().place.clone(),
+                    Portrait::Looter(r.background),
+                    b.retired.1.replace("{day}", &r.day.to_string()),
+                )
+            }
+            Speaker::Bench(p) => {
+                if !self.beside(p) {
+                    return None;
+                }
+                match self.camp_tile(p)? {
+                    '%' => {
+                        if more {
+                            replies.push(personal(&b.bench.1));
+                        }
+                        (
+                            b.bench.0.clone(),
+                            inn.place.clone(),
+                            Portrait::Trader(Trader::Hiring),
+                            b.bench.2.clone(),
+                        )
+                    }
+                    '~' => {
+                        let rival = self.seated_rival()?;
+                        if more {
+                            replies.push(personal(&b.rival.0));
+                        }
+                        (
+                            rival.name.clone(),
+                            inn.place.clone(),
+                            Portrait::Looter(Some(Background::Thief)),
+                            b.rival.1.replace("{haul}", &rival.haul.to_string()),
+                        )
+                    }
+                    _ => return None,
+                }
+            }
+            Speaker::Walker(p) => {
+                let bg = self.walker_at(p)?;
+                let (greeting, q, answer) = &b.passers[&bg];
+                let mut visitor = crate::rng::Rng::new(self.street_seed() ^ bg as u64);
+                let friendly = self.repute() > 0 || visitor.percent(50);
+                if more || matches!(subject, Subject::Personal) {
+                    if more {
+                        replies.push(personal(q));
+                    }
+                    if friendly {
+                        replies.push(plain(&b.warning, page(Subject::Advice)));
+                    }
+                }
+                let line = match subject {
+                    Subject::Advice if friendly => {
+                        b.advice[visitor.below_incl(b.advice.len() as u32 - 1) as usize].clone()
+                    }
+                    Subject::More => greeting.clone(),
+                    _ => answer.clone(),
+                };
+                let mood = if friendly { &b.friendly } else { &b.neutral };
+                (
+                    bg.name().to_owned(),
+                    format!("{} · {}", b.street, mood),
+                    Portrait::Looter(Some(bg)),
+                    line,
+                )
+            }
+        };
+        if !more && !matches!(who, Speaker::Bench(_)) {
+            replies.push(plain(&b.back, page(Subject::More)));
+        }
+        replies.push(plain(&b.leave, Next::Leave));
+        let line = match subject {
+            Subject::Welcome(s) => s.clone(),
+            _ => answer,
+        };
+        Some(Dialogue {
+            name,
+            place,
+            portrait,
+            line,
+            replies,
+            detail: String::new(),
+        })
+    }
+
+    /// The same hailing rules apply to clicks, Use and walking up to them.
+    pub fn can_hail(&self, a: ActorId) -> bool {
+        let Some(g) = self.gang_of(a) else {
+            return false;
+        };
+        let gang = &self.gangs[g];
+        gang.band == Band::Looters
+            && self.actor(a).alive
+            && self.beside(self.actor(a).pos)
+            && !matches!(gang.standing, Standing::Foes | Standing::Routed)
+    }
+
+    /// Keep the words already rolled for the log. Reading a page must
+    /// neither draw another line nor make a second check.
+    pub(crate) fn crew_says(&self, g: usize, events: &mut Vec<Event>, greeting: bool) {
+        if self.gangs[g].band != Band::Looters || self.talking != Some(g) {
+            return;
+        }
+        let words = events
+            .iter()
+            .rev()
+            .filter_map(|e| match e {
+                Event::Message(s) => Some(s.as_str()),
+                _ => None,
+            })
+            .take(if greeting { 1 } else { 2 })
+            .collect::<Vec<_>>();
+        let line = if words.is_empty() {
+            book().hail.clone()
+        } else {
+            words.into_iter().rev().collect::<Vec<_>>().join(" ")
+        };
+        events.push(Event::Dialogue(Topic::Crew(g, line)));
+    }
+
+    pub(crate) fn crew_page(&self, g: usize, line: &str) -> Option<Dialogue> {
+        let gang = self.gangs.get(g)?;
+        if self.talking_dead.is_some() || self.talking != Some(g) || gang.band != Band::Looters {
+            return None;
+        }
+        let view = self.parley()?;
+        let replies = self
+            .parley_offers()
+            .into_iter()
+            .map(|offer| {
+                let words = match offer.approach {
+                    Approach::News => book().news.clone(),
+                    Approach::Leave
+                        if !offer.note.is_empty()
+                            && matches!(gang.standing, Standing::Friends | Standing::Truce) =>
+                    {
+                        book().aside.clone()
+                    }
+                    _ => offer.label.clone(),
+                };
+                Reply {
+                    words,
+                    check: None,
+                    next: Next::Parley(offer),
+                }
+            })
+            .collect();
+        Some(Dialogue {
+            name: gang.leader_name.clone(),
+            place: gang.name.clone(),
+            portrait: Portrait::Looter(Some(Background::ALL[g % Background::ALL.len()])),
+            line: line.into(),
+            replies,
+            detail: format!("{}\n{}", view.about, view.means),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Dir8, Interaction, InteractionTarget};
+
+    fn camp() -> World {
+        let bg = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", bg.character(), Some(bg));
+        w.start_at_camp(30);
+        w.no_wandering = true;
+        w
+    }
+
+    fn page(w: &World, events: &[Event]) -> Option<Dialogue> {
+        events.iter().find_map(|e| {
+            if let Event::Dialogue(t) = e {
+                w.dialogue(t)
+            } else {
+                None
+            }
+        })
+    }
+
+    #[test]
+    fn every_counter_opens_the_right_business_and_remembers_its_own_answer() {
+        let mut w = camp();
+        let mut ids = std::collections::BTreeSet::new();
+        for e in entries() {
+            assert!(ids.insert(&e.id));
+            assert_eq!(World::story_entry(&e.id).unwrap().1, e.text);
+        }
+        assert_eq!(ids.len(), (Trader::ALL.len() - 1) * 2);
+        for t in Trader::ALL.into_iter().filter(|&t| t != Trader::Patron) {
+            let v = &book().visits[&t.person().id];
+            assert!(matches!(
+                v.skill,
+                Skill::Bargain | Skill::Guts | Skill::Empathy
+            ));
+            let Some((id, _)) = w.camp_folk().find(|(_, trader)| *trader == t) else {
+                assert_eq!(t, Trader::Keepers);
+                continue;
+            };
+            let pos = w.structure(id).pos;
+            let at = Dir8::ALL
+                .into_iter()
+                .map(|d| pos.offset(d.delta().0, d.delta().1))
+                .find(|&p| w.is_passable(p) && w.camp_edge(p, pos))
+                .unwrap();
+            w.player_mut().pos = at;
+            w.refresh_sight();
+            let talk = Action::Interact(InteractionTarget::Structure(id), Interaction::Talk);
+            let e = w.perform(talk);
+            let d = page(&w, &e).unwrap_or_else(|| panic!("no dialogue with {t:?}"));
+            assert_eq!(d.name, t.name());
+            assert_eq!(d.replies[0].next, Next::Business(t));
+            assert_eq!(d.replies[2].check.as_ref().unwrap().skill, v.skill);
+            let before = w.turn();
+            let e = w.perform(Action::Confide(t));
+            assert_eq!(w.turn(), before);
+            assert_eq!(page(&w, &e).unwrap().line, w.journal().last().unwrap().1);
+            let e = w.perform(talk);
+            assert!(!e.iter().any(|e| matches!(e, Event::Check(_))));
+            assert_eq!(page(&w, &e).unwrap().replies.len(), 3);
+            assert!(w.perform(Action::Confide(t)).contains(&Event::Blocked));
+        }
+    }
+
+    #[test]
+    fn a_passer_can_be_asked_or_call_out_and_cannot_be_held_at_a_distance() {
+        let mut w = camp();
+        let mut last = None;
+        let start = w.player().pos;
+        for _ in 0..100 {
+            let p = w.camp_walkers()[0].pos;
+            w.player_mut().pos = p.offset(0, -1);
+            w.refresh_sight();
+            if w.walker_at(p).is_some() {
+                let talk = (InteractionTarget::Walker(p), Interaction::Talk);
+                assert!(w.interactions_at(p).contains(&talk));
+                let turn = w.turn();
+                let events = w.interact(talk.0, talk.1);
+                assert_eq!(w.turn(), turn);
+                assert!(page(&w, &events).is_some());
+                w.player_mut().pos = start.offset(10, 0);
+                assert!(page(&w, &events).is_none());
+                assert!(w.interact(talk.0, talk.1).contains(&Event::Blocked));
+            }
+            w.player_mut().pos = p;
+            w.refresh_sight();
+            let mut twin = w.clone();
+            let events = w.perform(Action::Wait);
+            assert_eq!(twin.perform(Action::Wait), events);
+            if let Some(d) = page(&w, &events) {
+                assert!(matches!(d.replies.last().unwrap().next, Next::Leave));
+                if let Some(turn) = last {
+                    assert!(w.turn() - turn >= crate::data::data().camp.hail_interval / 2);
+                }
+                last = Some(w.turn());
+            }
+        }
+        assert!(last.is_some());
+    }
+}

@@ -95,6 +95,9 @@ func _ready() -> void:
 	if scenario == "dialogue":
 		await _run_dialogue()
 		return
+	if scenario == "speakers":
+		await _run_speakers()
+		return
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
@@ -1744,7 +1747,10 @@ func _run_rumours() -> void:
 	if not line.contains("retired 1") or not line.contains("old hands standing 1") or line.contains("dear None"):
 		return _fail("the old hand sits by the rumour table, and the camp's prices have moved: " + line)
 	game.rumour_line("old")
+	if game.screen_line() != "dialogue" or not game.dialogue_line().contains("Business(Diggers)"):
+		return _fail("the retired looter must speak in person")
 	await _shot("354_asking_the_old_hand")
+	await _key(KEY_1)
 	var held := int(line.get_slice(" ", 1))
 	if not game.deal_with("diggers", "Ask "):
 		return _fail("the old hand can be asked")
@@ -1772,9 +1778,12 @@ func _run_region() -> void:
 		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
 	# Cross the awning and approach the diggers from the aisle.
 	await _to_lane()
-	await _keys(KEY_UP, 18)
-	await _keys(KEY_LEFT, 3)
+	await _on_road(KEY_UP, 18)
+	await _on_road(KEY_LEFT, 3)
 	await _key(KEY_UP)
+	if not game.dialogue_line().contains("Business(Diggers)"):
+		return _fail("the diggers greet the player at the table")
+	await _key(KEY_1)
 	await _shot("330_diggers_sell_the_way")
 	print("rows: ", game.qa_rows())
 	if not game.qa_pick("The way to another field"):
@@ -1796,8 +1805,8 @@ func _run_region() -> void:
 		return _fail("nobody sets out from the middle of the camp")
 	await _key(KEY_ESCAPE)
 	# Down to the gate. The signpost asks which field.
-	await _keys(KEY_RIGHT, 3)
-	await _keys(KEY_DOWN, 24)
+	await _on_road(KEY_RIGHT, 3)
+	await _on_road(KEY_DOWN, 24)
 	await _key(KEY_X)
 	await _shot("333_signpost_asks_which")
 	line = game.region_line("")
@@ -1892,6 +1901,9 @@ func _run_market() -> void:
 		var who: String = pair[1]
 		game.camp_checkpoint(pair[0], 41, 0, 0, false)
 		await _key(KEY_UP)
+		if game.screen_line() != "dialogue":
+			return _fail("the buyer should greet the looter " + who)
+		await _key(KEY_1)
 		if not game.trade_line("").contains("open " + who):
 			return _fail("walk up to " + who)
 		var purse := _silver("purse")
@@ -1958,6 +1970,9 @@ func _run_settlement() -> void:
 	await _shot("11_supper")
 	game.camp_checkpoint(47, 36, 10000, 0, false)
 	await _key(KEY_LEFT)
+	if not game.dialogue_line().contains("Business(Keeper)"):
+		return _fail("a seat at the dice table should open a conversation")
+	await _key(KEY_1)
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the dice table reaches Bruna")
 	await _key(KEY_ESCAPE)
@@ -1965,10 +1980,19 @@ func _run_settlement() -> void:
 	await _shot("12_home")
 	await _finish()
 
+func _on_road(code: Key, count: int) -> void:
+	for step in count:
+		await _key(code)
+		if game.dialogue_line().contains("Walker("):
+			var stood: String = game.state_line()
+			await _key(KEY_ESCAPE)
+			if game.screen_line() != "none" or game.state_line() != stood:
+				return _fail("leaving a passer should take no time and no step")
+
 func _to_lane() -> void:
 	# Leave by the south flap. Only the middle square is an exit.
-	await _keys(KEY_DOWN, 2)
-	await _keys(KEY_RIGHT, 7)
+	await _on_road(KEY_DOWN, 2)
+	await _on_road(KEY_RIGHT, 7)
 
 func _run_camp() -> void:
 	await _key(KEY_ENTER)
@@ -1982,14 +2006,17 @@ func _run_camp() -> void:
 	await _shot("80a_camp_map")
 	await _key(KEY_ESCAPE)
 	await _to_lane()
-	await _keys(KEY_UP, 11)
+	await _on_road(KEY_UP, 11)
 	await _shot("81_camp_middle")
-	await _keys(KEY_RIGHT, 10)
-	await _keys(KEY_UP, 4)
-	await _keys(KEY_RIGHT, 7)
-	await _keys(KEY_UP, 4)
+	await _on_road(KEY_RIGHT, 10)
+	await _on_road(KEY_UP, 4)
+	await _on_road(KEY_RIGHT, 7)
+	await _on_road(KEY_UP, 4)
 	# Walking into the smith is talking to him.
 	await _key(KEY_UP)
+	if not game.dialogue_line().contains("Business(Smith)"):
+		return _fail("the smith greets the player")
+	await _key(KEY_1)
 	await _shot("82_smith_counter")
 	if not game.trade_line("").contains("open smith"):
 		return _fail("the smith's counter is open: " + game.trade_line(""))
@@ -2014,11 +2041,11 @@ func _run_camp() -> void:
 	await _shot("85_pickaxe_in_the_pack")
 	await _key(KEY_I)
 	# Back down to the gate and out by the signpost.
-	await _keys(KEY_DOWN, 4)
-	await _keys(KEY_LEFT, 7)
-	await _keys(KEY_DOWN, 4)
-	await _keys(KEY_LEFT, 10)
-	await _keys(KEY_DOWN, 17)
+	await _on_road(KEY_DOWN, 4)
+	await _on_road(KEY_LEFT, 7)
+	await _on_road(KEY_DOWN, 4)
+	await _on_road(KEY_LEFT, 10)
+	await _on_road(KEY_DOWN, 17)
 	await _key(KEY_X)
 	await _shot("86_the_field")
 	if not game.silver_line().contains("camp false"):
@@ -2037,8 +2064,11 @@ func _run_camp() -> void:
 	if not game.silver_line().contains("visit 2 camp true"):
 		return _fail("the trail leads home, a second visit")
 	# The wagon is east of the gate.
-	await _keys(KEY_UP, 6)
-	await _keys(KEY_RIGHT, 6)
+	await _on_road(KEY_UP, 6)
+	await _on_road(KEY_RIGHT, 6)
+	if not game.dialogue_line().contains("Business(Fence)"):
+		return _fail("the fence greets the player")
+	await _key(KEY_1)
 	await _shot("89_fence_counter")
 	if not game.trade_line("").contains("open fence"):
 		return _fail("the fence's counter is open: " + game.trade_line(""))
@@ -2054,10 +2084,13 @@ func _run_camp() -> void:
 		return _fail("the fence paid for the sword")
 	# Up the centre of the red awning to the bar.
 	await _key(KEY_ESCAPE)
-	await _keys(KEY_LEFT, 5)
-	await _keys(KEY_UP, 18)
+	await _on_road(KEY_LEFT, 5)
+	await _on_road(KEY_UP, 18)
 	await _shot("91a_common_room")
-	await _keys(KEY_UP, 3)
+	await _on_road(KEY_UP, 3)
+	if not game.dialogue_line().contains("Business(Keeper)"):
+		return _fail("the keeper greets the player")
+	await _key(KEY_1)
 	await _shot("92_alehouse_list")
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the keeper's list is open")
@@ -2204,7 +2237,7 @@ func _run_field() -> void:
 	await _key(KEY_ENTER)
 	# Out by the gate and the signpost.
 	await _to_lane()
-	await _keys(KEY_DOWN, 6)
+	await _on_road(KEY_DOWN, 6)
 	await _key(KEY_X)
 	await _shot("100_trailhead")
 	if not game.silver_line().contains("camp false"):
@@ -2572,6 +2605,8 @@ func _run_gang() -> void:
 	print("hailed: ", line)
 	if not line.contains("standing Parley") or not line.ends_with("talk true"):
 		return _fail("a gang that sees the looter hails them and waits")
+	if game.screen_line() != "dialogue" or not game.dialogue_line().contains("Haggle"):
+		return _fail("a crew should hail the looter through numbered dialogue")
 	await _shot("150_toll")
 	var purse: String = game.silver_line()
 	if not game.say_to_gang("Haggle"):
@@ -2587,6 +2622,8 @@ func _run_gang() -> void:
 		return _fail("the toll comes out of the purse")
 	if not game.say_to_gang("Ask what"):
 		return _fail("a gang at truce says where it is bound")
+	if game.screen_line() != "dialogue" or not game.dialogue_line().contains("News"):
+		return _fail("a crew's news should remain on the screen")
 	await _shot("152_truce")
 	game.say_to_gang("Go your way")
 	# Followed: left alone, they go about their tomb.
@@ -3815,6 +3852,56 @@ func _run_threads() -> void:
 	await _shot("395_the_name_said_to_its_face")
 
 
+func _run_speakers() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	for who in ["Smith", "Fence", "Outfitter", "Keeper", "Diggers", "Bonesetter", "Witch", "Hiring", "Collector", "Goldsmith"]:
+		if not game.stand_by_trader(who.to_lower()) or not game.do_in_reach("Talk to"):
+			return _fail("could not reach " + who)
+		var line: String = game.dialogue_line()
+		if not line.contains("Business(" + who + ")") or not line.contains("Confide(" + who + ")"):
+			return _fail("wrong speaker for " + who + " " + line)
+		await _key(KEY_DOWN)
+		await _key(KEY_DOWN)
+		await _shot(who.to_lower())
+		await _key(KEY_2)
+		if game.dialogue_line() == line or game.dialogue_line().contains("2d6"):
+			return _fail("a personal question costs nothing")
+		await _key(KEY_2)
+		await _key(KEY_3)
+		if not game.dialogue_line().contains("2d6"):
+			return _fail("missing personal roll at " + who)
+		await _key(KEY_2)
+		if game.dialogue_line().contains("Confide"):
+			return _fail("a personal check can only happen once")
+		await _key(KEY_1)
+		if not game.silver_line().contains("dealing true"):
+			return _fail("service unreachable at " + who)
+		await _key(KEY_ESCAPE)
+	game.camp_checkpoint(39, 53, 0, 0, false)
+	if not game.do_in_reach("Talk to") or game.screen_line() != "dialogue" or not game.dialogue_line().contains("Walker"):
+		return _fail("a passing burglar should answer")
+	await _shot("on_the_road")
+	await _key(KEY_1)
+	await _shot("road_reply")
+	await _key(KEY_ESCAPE)
+	for turn in 48:
+		var xy: String = game.market_line().get_slice(" ", 1)
+		game.camp_checkpoint(int(xy.get_slice(",", 0)), int(xy.get_slice(",", 1)), 0, 0, false)
+		await _key(KEY_KP_5)
+		if game.screen_line() == "dialogue":
+			if not game.dialogue_line().contains("Walker"):
+				return _fail("unexpected street speaker")
+			await _shot("hailed")
+			await _key(KEY_ESCAPE)
+			await _finish()
+			return
+	_fail("no burglar called out")
+
+
 func _run_dialogue() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -4056,6 +4143,10 @@ func _run_story() -> void:
 	print("keepers: ", line)
 	if not line.begins_with("here true trust 0"):
 		return _fail("the keepers are in camp: " + line)
+	if not game.stand_by_trader("keepers") or not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Business(Keepers)"):
+		return _fail("the Sealkeepers should have a conversation of their own")
+	await _shot("379a_grey_tent")
+	await _key(KEY_ESCAPE)
 	if not game.deal_with("keepers", "Take seal-stones"):
 		return _fail("the keepers hand out seal-stones")
 	await _shot("380_the_sealkeepers")

@@ -8,7 +8,11 @@ Follow the road north from your tent to the alehouse. The plum rug on the west s
 
 Each buyer starts at 75 percent of the visible value. Bargain settles the rate for that visit between 70 and 90 percent. The offer rounds up to whole silver. A red outline in your pack means this buyer fears the object. Point at it to hear why. It may still be safe to wear. Green marks a welcome find. You can buy a sale back at that stall during the same visit.
 
-The other burglars walk on your turns. They pause at the stalls, leave the doorways clear and yield the road. Right-click a passer-by to learn their trade.
+The other burglars walk on your turns. They pause at the stalls, leave the doorways clear and yield the road. Right-click a distant passer-by to learn their trade. Click one next to you to talk. They may stop you on the road and offer a word of advice. Press Esc to leave.
+
+Each stall opens with numbered replies. Choose the first to do business or ask about the person behind the counter. Old hands remember the day they retired. The hands on the bench and visiting crews at supper have their own answers. When the rival table is empty, the chalk marks are all that remain.
+
+See the [smith at her anvil](play/smith-dialogue.png), a [ranger who stops you in the lane](play/burglar-dialogue.png) and a [crew sharing news under the barrows](play/gang-dialogue.png).
 
 ## Walk-in shelters
 

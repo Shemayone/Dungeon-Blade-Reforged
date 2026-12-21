@@ -598,6 +598,7 @@ impl World {
         // Being hailed stops whatever was in hand.
         self.stop_travel(&mut Vec::new());
         events.push(Event::Parley);
+        self.crew_says(g, events, true);
     }
 
     /// The whole gang comes for the looter.
@@ -1225,6 +1226,7 @@ impl World {
                 self.talking = Some(g);
                 self.talking_dead = None;
                 events.push(Event::Parley);
+                self.crew_says(g, events, true);
                 true
             }
         }
@@ -1366,6 +1368,7 @@ impl World {
                     self.gangs[g].standing = Standing::Truce;
                     self.shift_regard(g, 1);
                 }
+                self.crew_says(g, events, false);
                 return self.talked(here, 10, events);
             }
             Approach::News => {
@@ -1463,6 +1466,7 @@ impl World {
                 return cost::FREE;
             }
         }
+        self.crew_says(g, events, false);
         self.talked(here, 2, events)
     }
 
@@ -1980,14 +1984,45 @@ mod tests {
     #[test]
     fn walking_into_one_of_a_gang_at_peace_is_talk_not_a_blow() {
         let (mut w, g) = met(Mood::Friendly);
-        w.perform(Action::Wait);
+        let hail = w.perform(Action::Wait);
+        let popup = |w: &World, events: &[Event]| {
+            events
+                .iter()
+                .find_map(|e| match e {
+                    Event::Dialogue(t) => w.dialogue(t),
+                    _ => None,
+                })
+                .expect("a living crew speaks through numbered dialogue")
+        };
+        let first = popup(&w, &hail);
+        assert_eq!(first.name, w.gangs[g].leader_name);
+        assert!(first.replies.iter().any(|r| matches!(&r.next, crate::dialogue::Next::Parley(o) if o.live && o.approach == Approach::News)));
         w.perform(Action::Parley(Approach::Leave));
         assert!(w.parley().is_none());
         let leader = w.gangs[g].leader;
         w.player_mut().pos = w.actor(leader).pos.offset(-1, 0);
         w.refresh_sight();
+        let pos = w.actor(leader).pos;
+        let talk = (
+            crate::InteractionTarget::Actor(leader),
+            crate::Interaction::Talk,
+        );
+        assert_eq!(w.default_interaction(pos), Some(talk));
+        let mut clicked = w.clone();
+        let response = clicked.interact(talk.0, talk.1);
+        assert_eq!(popup(&clicked, &response).name, first.name);
+        let news = clicked.perform(Action::Parley(Approach::News));
+        assert!(popup(&clicked, &news)
+            .replies
+            .iter()
+            .any(|r| matches!(&r.next,
+            crate::dialogue::Next::Parley(o) if !o.live && o.approach == Approach::News)));
+        clicked.gangs[g].standing = Standing::Foes;
+        assert!(!clicked.can_hail(leader));
+        assert!(!clicked.interactions_at(pos).contains(&talk));
         let events = w.perform(Action::Move(Dir8::E));
         assert!(events.contains(&Event::Parley));
+        assert_eq!(popup(&w, &events).name, first.name);
         assert_eq!(w.actor(leader).hits_taken, 0);
         assert_eq!(w.gangs[g].standing, Standing::Friends);
     }
