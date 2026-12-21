@@ -648,7 +648,9 @@ impl Art {
                             Scenery::CarvedStone => Some(5),
                             Scenery::Reeds => None,
                         };
-                        if feature.is_some_and(|frame| self.blit_sheet(c, "surface/landmarks", frame, at, false)) {
+                        if feature.is_some_and(|frame| {
+                            self.blit_sheet(c, "surface/landmarks", frame, at, false)
+                        }) {
                             return true;
                         }
                         let frame = match scenery {

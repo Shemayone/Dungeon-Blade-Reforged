@@ -106,6 +106,8 @@ cargo test -p dungeon_core
 cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets --test campaign
 ```
 
+To try five repeatable fights, run `build.bat --combat` on Windows or `godot --path godot res://tests/combat.tscn` after building and importing. F5 restarts a fight, F6 changes opponents and F9 captures the screen and rolls. The [combat probe](docs/combat/README.md) shows what to look for.
+
 `tools/smoke_all.sh` plays every scripted scenario of `godot/tests/smoke.gd` in the real game and stops at the first that fails (set `GODOT` to the Godot binary; pass `a` or `b` for one half, or scenario names). Release builds come from `.github/workflows/release.yml` when a `v*` tag is pushed.
 
 How the code is laid out, how to work on it and what each part does: [the handout](docs/HANDOUT.md). How the game was built, milestone by milestone: [the history](docs/HISTORY.md).
