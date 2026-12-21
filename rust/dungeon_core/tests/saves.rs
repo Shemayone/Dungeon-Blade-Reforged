@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use dungeon_core::save;
-use dungeon_core::{Action, Background, World};
+use dungeon_core::{Action, Background, Trader, World};
 
 /// The saves of the released builds: the folder, and the save version
 /// it was written at.
@@ -32,6 +32,13 @@ fn every_released_save_loads_and_plays_on() {
         let mut w = save::load(&dir).unwrap_or_else(|e| panic!("{name} does not load: {e}"));
         assert_eq!(w.player().name, "Keeper of the Old Save", "{name}");
         assert!(w.region().is_some(), "{name} is a region game");
+        for trader in [Trader::Collector, Trader::Goldsmith] {
+            assert_eq!(
+                w.camp_folk().filter(|(_, who)| *who == trader).count(),
+                1,
+                "{name} has exactly one {trader:?}"
+            );
+        }
         let turn = w.turn();
         w.perform(Action::Wait);
         assert!(w.turn() > turn, "{name} plays on");

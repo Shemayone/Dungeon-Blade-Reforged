@@ -26,13 +26,19 @@ Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for
 
 ![The eight backgrounds and the blank slate, shown at twice their pixel size](docs/looters.png)
 
-![The nine people you can trade or talk with in camp, from Garrow Pell to the veiled buyer](docs/camp-folk.png)
+![Familiar faces in camp, from Garrow Pell to the veiled buyer](docs/camp-folk.png)
 
 ## A trip to the barrows
 
 The camp is a tent town on the road: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. Walk into a tent to trade. Leave by the south flap and take the trail at the signpost to the field of mounds.
 
 ![The looters' tent town at dusk, lamps lit along the road](docs/play/camp.webp)
+
+Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.
+
+Other burglars walk the lanes as you take turns. Right-click one to see their trade. They step aside to let you through.
+
+![The two buyers and passing burglars outside the alehouse](docs/play/market.png)
 
 On the field, mounds stand sealed, half-dug or already robbed. A sealed one wants a pickaxe or a shovel and time; a robbed one has a way in and less inside. Days are long and nights are worse, and food and water run down with each dawn.
 
@@ -52,7 +58,7 @@ Below the barrows of the middle fields lie the maze districts: galleries of bone
 
 ![A crossing in the Drowned Halls, water running under the paving](docs/play/maze.webp)
 
-Bring the goods home, sell them to the fence, mend and rest, and go again. Dread builds up as you see things no one should, and at three quarters of your nerve the log itself stops telling the truth. A looter who dies stays where they fell, pack and all, and the next looter of the camp can go and find them, or meet them walking.
+Bring the goods home, sell them in camp, mend and rest, and go again. Dread builds up as you see things no one should, and at three quarters of your nerve the log itself stops telling the truth. A looter who dies stays where they fell, pack and all, and the next looter of the camp can go and find them, or meet them walking.
 
 ![Haggling with the fence over an iron sword at the counter](docs/play/trade.webp)
 

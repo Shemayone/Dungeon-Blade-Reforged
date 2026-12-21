@@ -1,5 +1,8 @@
 //! The camp is drawn on the same square grid as its terrain and people.
-use crate::{art::Art, paint::TILE};
+use crate::{
+    art::{background_slug, Art, Pose},
+    paint::TILE,
+};
 use dungeon_core::{
     data::data,
     light::{day_phase, DayPhase},
@@ -57,6 +60,30 @@ impl Art {
             ("camp/grass", variant % 24)
         };
         self.blit_sheet(c, sheet, frame, origin, false)
+    }
+
+    pub(crate) fn camp_walkers(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        world: &World,
+        beat: u32,
+        bounds: (i32, i32, i32, i32),
+    ) {
+        let (x0, y0, x1, y1) = bounds;
+        for (i, walker) in world.camp_walkers().into_iter().enumerate() {
+            let p = walker.pos;
+            if !(x0..x1).contains(&p.x) || !(y0..y1).contains(&p.y) || !world.is_visible(p) {
+                continue;
+            }
+            self.player(
+                c,
+                at(p.x, p.y),
+                walker.facing_right,
+                beat.wrapping_add(i as u32),
+                Some(&background_slug(walker.background)),
+                Pose::Idle,
+            );
+        }
     }
 
     pub(crate) fn camp_glow(

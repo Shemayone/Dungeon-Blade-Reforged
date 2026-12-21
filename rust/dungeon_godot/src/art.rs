@@ -739,6 +739,24 @@ impl Art {
         )
     }
 
+    pub(crate) fn trader_sheet(trader: Trader, world: &dungeon_core::World) -> &'static str {
+        match trader {
+            Trader::Fence => "creatures/fence",
+            Trader::Smith => "creatures/smith",
+            Trader::Outfitter => "creatures/outfitter",
+            Trader::Keeper => "creatures/alehouse_keeper",
+            Trader::Diggers => "creatures/old_digger",
+            Trader::Bonesetter => "creatures/bonesetter",
+            Trader::Witch => "creatures/hedge_witch",
+            Trader::Hiring => "creatures/hireling",
+            Trader::Patron if world.story().has("buyer_unveils") => "creatures/unveiled_buyer",
+            Trader::Patron => "creatures/veiled_buyer",
+            Trader::Keepers => "creatures/sealkeeper",
+            Trader::Collector => "creatures/figurine_collector",
+            Trader::Goldsmith => "creatures/goldsmith",
+        }
+    }
+
     /// The camp's people, its small furniture and the signpost. `frame`
     /// runs with the clock. `None` for anything that is not of the camp.
     pub fn camp_thing(
@@ -751,21 +769,24 @@ impl Art {
     ) -> Option<bool> {
         Some(match kind {
             StructureKind::CampFolk(trader) => {
-                let sheet = match trader {
-                    Trader::Fence => "creatures/fence",
-                    Trader::Smith => "creatures/smith",
-                    Trader::Outfitter => "creatures/outfitter",
-                    Trader::Keeper => "creatures/alehouse_keeper",
-                    Trader::Diggers => "creatures/old_digger",
-                    Trader::Bonesetter => "creatures/bonesetter",
-                    Trader::Witch => "creatures/hedge_witch",
-                    Trader::Hiring => "creatures/hireling",
-                    Trader::Patron if world.story().has("buyer_unveils") => {
-                        "creatures/unveiled_buyer"
+                let sheet = Self::trader_sheet(trader, world);
+                if matches!(trader, Trader::Collector | Trader::Goldsmith) {
+                    if let Some(rugs) = self.sheet("camp/market") {
+                        let x = if trader == Trader::Collector {
+                            0.
+                        } else {
+                            128.
+                        };
+                        c.draw_texture_rect_region(
+                            &rugs,
+                            Rect2::new(
+                                at - Vector2::RIGHT * (TILE / 2.),
+                                Vector2::new(2. * TILE, TILE),
+                            ),
+                            Rect2::new(Vector2::new(x, 0.), Vector2::new(128., 64.)),
+                        );
                     }
-                    Trader::Patron => "creatures/veiled_buyer",
-                    Trader::Keepers => "creatures/sealkeeper",
-                };
+                }
                 // Each keeps their own time, and now and then makes
                 // the gesture of their trade.
                 let beat = frame / 2 + trader as u32 * 3;
@@ -1079,7 +1100,8 @@ mod every_kind_has_a_picture {
     /// `"structures/urn"`: those built with `format!` are left to the
     /// kind lists below.
     fn named_sheets(source: &str) -> Vec<String> {
-        const FOLDERS: [&str; 11] = [
+        const FOLDERS: [&str; 12] = [
+            "portraits/",
             "magic/",
             "ui/",
             "structures/",

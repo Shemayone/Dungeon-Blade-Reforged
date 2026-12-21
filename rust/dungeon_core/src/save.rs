@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 48;
+pub const VERSION: u32 = 49;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -87,7 +87,34 @@ const MIGRATIONS: &[Migration] = &[
     before_the_later_rites,
     before_forgiving,
     before_the_hints,
+    before_the_market,
 ];
+
+// Two variants were appended to Trader. Existing discriminants and all
+// payload layouts are unchanged. Only a decoded world's camp needs work.
+fn before_the_market(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+fn open_market(world: &mut World) {
+    use crate::{Prop, StructureKind, Trader};
+    let Some(level) = world.camp.level else {
+        return;
+    };
+    // Both pitches replace impassable props on the v48 road. Keep their
+    // structure IDs, the cell indices, loose goods and every route intact.
+    for s in &mut world.structures {
+        if s.pos.level != level {
+            continue;
+        }
+        let trader = match (s.pos.x, s.pos.y, s.kind) {
+            (41, 40, StructureKind::Prop(Prop::Crates)) => Trader::Collector,
+            (55, 40, StructureKind::Prop(Prop::Barrel)) => Trader::Goldsmith,
+            _ => continue,
+        };
+        s.kind = StructureKind::CampFolk(trader);
+    }
+}
 
 // Version 47 kept no record of the first expedition's words. The record
 // is added at the end of a world as it is decoded (nothing said yet).
@@ -645,6 +672,8 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
         world.expand_camp().map_err(SaveError::Corrupt)?
+    } else if header.version < 49 {
+        open_market(&mut world);
     }
     Ok(world)
 }
@@ -995,7 +1024,7 @@ mod tests {
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;
         assert_eq!((p.x, p.y, w.purse()), (41, 50, 300));
-        assert_eq!(w.camp_folk().count(), 9);
+        assert_eq!(w.camp_folk().count(), 11);
         assert!(w.route_to(48, 58).is_some());
         let chest = w
             .structures()

@@ -47,7 +47,7 @@ If you cannot open the Claude Docs, everything you need to keep building is in t
 A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot 4. It remakes a GameMaker prototype (github.com/Shemayone/Dungeon-Blade-old-GML-project) and grows it into a full game on a tabletop-style ruleset.
 
 - **The looter.** One character, built from six attributes and eighteen skills on 40 points (eight ready-made backgrounds or a blank slate). No hit points: a stamina pool soaks grazes, and real harm is wounds by body location and severity. Dread fills toward the character's Nerve; at half and three quarters it bites, and past it the looter panics. Every check is 2d6 plus attribute plus skill plus modifiers against Easy 8, Standard 10, Hard 12, Severe 14 or Heroic 17, printed in full in the log.
-- **The camp.** A walkable tent town on the road with nine people who trade or talk (smith, outfitter, fence, keeper of the alehouse, old diggers, bonesetter, witch, hiring post, the veiled buyer; later the Sealkeepers). It is home between expeditions: selling, mending, resting, carousing, rumours, hiring hands, buying the way to new fields.
+- **The camp.** A walkable tent town with eleven people to trade or talk with. The figurine collector and goldsmith work opposite the alehouse. Other burglars move through the lanes. The Sealkeepers come later.
 - **The field.** A generated moor of about a hundred mounds (360 by 240 tiles) on the surface, each mound a barrow with its crypt below, some sealed, some robbed, some fallen in. Under the barrows of the middle and far fields lies the maze: districts of eight themes, each with its own rooms, dead, lords and hand-made tombs. Under the farthest field lies the deep, and the last tomb.
 - **The region.** Twelve fields in three rings round the camp, each a file on disk once visited; the old diggers sell the way to each. The world persists: a looter who dies stays where they fell, and the next looter of the same camp can find them, or meet them risen.
 - **The story.** Three acts driven by beats: the veiled buyer and her errands, the lore threads and the Wyrm's true name, the Sealkeepers, the spread of the restless dead, a doom clock, the deep and the Wyrm with its captive princess, five ways to be done with it, who comes to the end, four endings and the world after each.
@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 23 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 49.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 743 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 23 front-end tests, 59 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -224,7 +224,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 
 | Module | What it holds |
 | --- | --- |
-| `camp.rs` (4,200) | The camp's people, stock, prices, deals, esteem, revels, idle lines |
+| `camp.rs` | Camp services, stock, prices, esteem, revels and idle lines. Specialist tests cover buying, refusals, unseen gem values and reversing a sale. |
+| `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. |
 | `trade.rs` | The counter: goods laid out, the haggle |
 | `settlement.rs` | The tent town's ground and seats |
 | `rumour.rs` | What the camp says, true and false, and the old hands |
@@ -270,7 +271,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `codex_ui.rs` | The encyclopedia on F2 |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
-| `settlement.rs` | Drawing the tent town |
+| `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
 | `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
 | `shadows.rs`, `godot/cast_shadow.gdshader` | Draws the silhouettes of standing figures and raised furniture between the ground and sprites. A unit test checks which furnishings cast shadows. The `chambers` run checks daylight and moves the apparent torch across the looter to test the shadow direction. |
@@ -376,6 +377,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 **Maelis.** `tools/art/creatures_living.py` draws her chained, asleep without chains and awake. The front-end test `the_princess_can_lose_her_chains_without_waking` checks the three choices in `art::princess_look`. The `depths` and `steal` runs capture captivity and release.
 
+**Portraits and market.** `tools/art/ysveth_portrait.py` and `tools/art/maelis_portrait.py` generate the four story faces. Run `build.py --extra` with `ONLY` set to the module stem, then `test_bestiary.py`. The `story`, `depths` and `steal` runs check `portrait_line` against the reveal and rescue. The market rugs come from `grubstake.py` and both buyers from `creatures_folk.py`.
+
 **Rite sprites.** `ONLY=magic python3 tools/art/build.py --extra` uses `tools/art/magic.py` to rebuild Gravefire, Black Sun and Bloodthorn under `godot/art/magic/`. The sheet test in `art.rs` checks the paths in `magic.rs`. The [art manifest](godot/art/ART.md#rite-animations-in-magic) lists the frame ranges and pivots.
 
 **Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. `crypt::tests::each_gate_matches_the_crypt_below_it` checks every gate and the zone below it on seed 2. On the same seed the `chambers` scenario checks both sheet sizes and surface art, then uses `stand_at_crypt` and `stand_in_crypt_octagon` for three gates, landings and eight-sided graves alongside the five existing chamber pictures.
@@ -400,7 +403,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 48. `save::MIGRATIONS` brings every older version forward one step at a time. From 48 (release 0.8) on, a step may not refuse.
+- `save::VERSION` is 49. The market migration replaces two existing roadside props in place, including in shelved fields. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
 - `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.
 - Saved enums: add variants at the end. A `#[serde(skip)]` field costs no version, but is lost on load.

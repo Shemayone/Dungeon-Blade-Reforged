@@ -11,6 +11,7 @@
 // south-facing floor tiles starting at "door" (zero based). Zero span
 // means a stall or wagon served outside. Dye selects the canvas.
 // A R S O H F W P V T are landmarks. G and g arrive with the Sealkeepers.
+// d and j are the figurine collector and the goldsmith on the inn road.
 // Lowercase letters mark traders. See settlement.rs for furnishings
 // and table service points.
 (
@@ -55,7 +56,7 @@
         "#..........l,,,,,,,,,,,,,,,,,,,,,...,..b........,..........,......,,,,,,,,,....................#",
         "#...........,,,,,,,,,,*,,,,,,,,,,,l,,..........,,.......c.,,,,,,,,,,,*,,,,,,,l,,,,,,,..........#",
         "#...........,,...................,,,,,,,,,,,,,,,,,,,,,,,,,,,l,,,,,,.................,..........#",
-        "#...........,........................,l,,c,,,,,,,,,,,,,b,l,,........................,..........#",
+        "#...........,........................,l,,d,,,,,,,,,,,,,j,l,,........................,..........#",
         "#...........,,.................................,,...................................,..........#",
         "#............,.............................e.e.,,...................................,..........#",
         "#............,.................,,,..........u..,,...................................,..........#",
@@ -236,8 +237,8 @@
     // Turns a deal takes: a little talk.
     deal_turns: 2,
 
-    // How the camp grows, by the silver the fence has paid out to every
-    // looter of this world.
+    // The camp grows with silver paid out by the fence and the two
+    // roadside buyers to every looter of this world.
     stages: [(Camp, 0), (Palisade, 2000), (Town, 10000)],
 
     // Bargain: the target a looter's Bargain check is rolled against, and
@@ -253,7 +254,19 @@
         (id: Hiring, person: "hiring", bargain: 10),
         (id: Patron, person: "patron", bargain: 14),
         (id: Keepers, person: "keepers", bargain: 10),
+        (
+            id: Collector, person: "collector", bargain: 11,
+            buys: [Figurine, BurialMask, Amphora, Chalice, Goblet, Plate, DrinkingHorn, Bowl],
+            avoids: [Ring, GemRing, ArmRing],
+        ),
+        (
+            id: Goldsmith, person: "goldsmith", bargain: 11,
+            buys: [Gem, Ring, GemRing, Necklace, GemNecklace, ArmRing, Torc, Brooch],
+            avoids: [Figurine],
+        ),
     ],
+    // The two roadside buyers haggle up by the same steps the shops come down.
+    specialist_pays: 75,
     buying: (step: 5, most: 15, fumble: 5),
     fence: (
         pays: 50,
@@ -397,7 +410,7 @@
     cleansing: 30,
 
     // Hired help, from the hiring post. Pay is silver a day, in advance;
-    // share is the part of what the fence pays that is theirs, in
+    // share is their cut of sales to the fence or roadside buyers, in
     // percent; carries is in stones. A looter may hire half their
     // Empathy, rounded up, and never more than most. A hand kept out
     // past dawn is owed overnight times the pay for each further day.
@@ -448,7 +461,7 @@
             (
                 id: ManAtArms,
                 name: "man-at-arms",
-                description: "Mail, a shield and a sword that has been used. Fights beside you, holds a doorway when told, and takes a tenth of what the fence pays.",
+                description: "Mail, a shield and a sword that has been used. Fights beside you, holds a doorway when told, and takes a tenth of what the fence and roadside buyers pay.",
                 pay: 25, share: 10, carries: 0, toil: 0, lore: 0, healing: 1, fights: true, stage: Palisade,
                 stats: (tier: 2, attack: 6, defence: 12, damage: 5, armour: 1, threshold: 7, hits: 3, pace_x100: 100, morale: 8, initiative: 7, might: 6, sight: 1, sight_of_light: 20, family: Living),
             ),

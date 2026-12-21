@@ -101,6 +101,10 @@ func _ready() -> void:
 		game.use_practice_field()
 		await _run_settlement()
 		return
+	if scenario == "market":
+		game.use_practice_field()
+		await _run_market()
+		return
 	if scenario == "region":
 		await _run_region()
 		return
@@ -1281,6 +1285,8 @@ func _run_depths() -> void:
 	game.wyrm_line("her")
 	game.dread_line(0)
 	await _key(KEY_KP_5)
+	if game.portrait_line() != "portraits/maelis_sleeping":
+		return _fail("sleeping portrait in chains")
 	await _shot("406_the_princess_in_chains")
 	await _finish()
 
@@ -1376,6 +1382,8 @@ func _run_steal() -> void:
 	game.dread_line(0)
 	if not game.has_light():
 		await _key(KEY_L)
+	if game.portrait_line() != "portraits/maelis":
+		return _fail("awake portrait after release")
 	await _shot("413_the_chains_struck_off")
 	if not game.do_in_reach("Carry"):
 		game.steal_line("carry")
@@ -1860,6 +1868,45 @@ func _run_region() -> void:
 		return _fail("back in the first field: " + line)
 	if game.field_line().get_slice("mounds ", 1) != before:
 		return _fail("the first field is as it was: " + game.field_line() + " / " + before)
+	await _finish()
+
+func _run_market() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	if not game.hand_item("grave figurine", 1) or not game.hand_item("ring", 1):
+		return _fail("put both finds in the pack")
+	game.camp_checkpoint(48, 41, 0, 0, false)
+	var crowd: String = game.market_line()
+	await _shot("01_market_road")
+	await _key(KEY_KP_5)
+	if crowd.is_empty() or crowd == game.market_line():
+		return _fail("other burglars should walk as the turn passes")
+	await _shot("02_passing_burglars")
+	await _key(KEY_M)
+	await _shot("03_camp_map")
+	await _key(KEY_ESCAPE)
+	for pair in [[41, "collector", "ring", "figurine"], [55, "goldsmith", "figurine", "ring"]]:
+		var who: String = pair[1]
+		game.camp_checkpoint(pair[0], 41, 0, 0, false)
+		await _key(KEY_UP)
+		if not game.trade_line("").contains("open " + who):
+			return _fail("walk up to " + who)
+		var purse := _silver("purse")
+		if not game.trade_line("sell " + pair[2]).contains("sells 0") or game.market_line().is_empty():
+			return _fail(who + " must explain the refusal")
+		await _shot(who + "_refuses")
+		var offer: String = game.trade_line("sell " + pair[3])
+		if not offer.contains("sells 1") or offer.contains("selling 0 "):
+			return _fail(who + " did not bid on the right find")
+		await _shot(who + "_offer")
+		await _key(KEY_ENTER)
+		if _silver("purse") <= purse:
+			return _fail(who + " did not pay")
+		await _shot(who + "_buyback")
+		if not game.trade_line("buy " + pair[3]).contains("buys 1"):
+			return _fail("missing buyback at " + who)
+		await _key(KEY_ENTER)
+		await _key(KEY_ESCAPE)
 	await _finish()
 
 func _run_settlement() -> void:
@@ -3789,6 +3836,8 @@ func _run_story() -> void:
 		return _fail("no mask, no errand")
 	await _shot("371_the_buyer_asks_for_a_mask")
 	await _key(KEY_ESCAPE)
+	if game.portrait_line() != "portraits/ysveth_veiled":
+		return _fail("no early reveal at the red tent")
 	await _shot("371a_behind_the_veil")
 	game.hand_item("burial mask", 1)
 	if not game.deal_with("patron", "Hand over a burial mask"):
@@ -3873,6 +3922,8 @@ func _run_story() -> void:
 		return _fail("the jar is given to her")
 	await _shot("378_she_takes_the_jar")
 	await _key(KEY_ESCAPE)
+	if game.portrait_line() != "portraits/ysveth":
+		return _fail("the buyer has lifted her veil")
 	await _shot("378a_without_the_veil")
 	line = game.story_line("")
 	print("four errands: ", line)

@@ -1712,6 +1712,10 @@
                     text: ["The fence starts at half of what a piece is worth. A good roll moves the price up 5% at a time, to at most 65%; a bad one moves it down, to 40% at worst. Goods the camp is already full of fetch less for a while."],
                 ),
                 (
+                    heading: "The road by the alehouse",
+                    text: ["Across the road, [collector] buys grave figurines, masks and vessels. [goldsmith] buys ornaments and stones. They start at three quarters of the value. Each refuses certain finds for fear of a curse. A refusal tells you about the buyer’s beliefs. It tells you nothing about a curse on the object."],
+                ),
+                (
                     heading: "Other uses",
                     list: [
                         "Buying from the smith, outfitter and witch.",
@@ -2515,7 +2519,7 @@
             id: "figurine",
             kind: Item,
             lead: [
-                "Figurines are placed in tombs to serve the dead. Most are clay; the rare few in gold fetch 150 silver.",
+                "Figurines are placed in tombs to serve the dead. Most are clay. A gold figure is worth 150 silver before bargaining. Take one to [collector] across the road from the alehouse.",
             ],
         ),
         (

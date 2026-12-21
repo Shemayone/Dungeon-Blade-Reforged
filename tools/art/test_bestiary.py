@@ -13,6 +13,16 @@ from players import NAMES, build as player_sheets
 
 
 class BestiaryTest(unittest.TestCase):
+    def test_sisters_portraits(self):
+        for module in ("maelis_portrait", "ysveth_portrait"):
+            portraits = importlib.import_module(module).build()
+            self.assertEqual(len(portraits), 2)
+            self.assertEqual(len({p.tobytes() for p in portraits.values()}), 2)
+            for path, face in portraits.items():
+                with self.subTest(path=path), Image.open(ART / path) as stored:
+                    self.assertEqual(stored.size, (96, 96))
+                    self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
+
     def test_strips(self):
         sources = {}
         for module in CREATURE_MODULES:
@@ -24,6 +34,7 @@ class BestiaryTest(unittest.TestCase):
         slugs = {re.sub(r"[- ]", "_", name) for name in names}
         slugs.update(("whisperer", "grave_mold", "blood_sorceress", "princess",
                       "princess_free", "princess_sleeping", "veiled_buyer", "unveiled_buyer",
+                      "figurine_collector", "goldsmith",
                       "torchbearer", "porter", "digger", "lore_reader", "man_at_arms"))
 
         # Art::risen_looter tints the fallen looter's own walk and attack
