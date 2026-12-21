@@ -296,6 +296,8 @@ pub enum Deal {
     Letter,
     /// Speak of her letters: to her (0) or to the keepers about her (1).
     Speak(u8),
+    /// Have the smith beat a rusted iron piece into a bundle of spikes.
+    Spikes(ItemId),
 }
 
 impl Deal {
@@ -321,6 +323,7 @@ impl Deal {
             Self::Errand(_) | Self::BloodRite => Trader::Patron,
             Self::SealStones | Self::Letter | Self::Speak(1) => Trader::Keepers,
             Self::Speak(_) => Trader::Patron,
+            Self::Spikes(_) => Trader::Smith,
         }
     }
 }
@@ -348,6 +351,8 @@ pub struct Buying {
 /// What Fence's friend adds to the fence's rate, in the hundred: 60
 /// where others start at 50.
 pub const FENCE_FRIEND: i32 = 10;
+/// What the smith asks, in tenths, to beat rusted iron into spikes: the coal.
+pub const SPIKE_FEE: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1660,6 +1665,15 @@ impl World {
     }
 
     /// What the smith asks to take a step of wear off, in tenths.
+    /// Iron gone to rust that the smith would rather beat into spikes
+    /// than mend: a rusted iron weapon, tool or piece of mail.
+    pub fn fit_for_spikes(&self, id: ItemId) -> bool {
+        let item = self.item(id);
+        item.quality
+            .is_some_and(|q| q.material == Material::Iron && q.condition == Condition::Rusted)
+            && item.kind.category() != ItemCategory::Loot
+    }
+
     pub fn repair_price(&self, id: ItemId) -> Option<u32> {
         let item = self.item(id);
         let q = item.quality?;
@@ -1825,6 +1839,17 @@ impl World {
                             deal: Deal::Repair(id),
                             live: price <= funds,
                             note: afford(price),
+                        });
+                    }
+                }
+                for id in self.carried_items() {
+                    if self.fit_for_spikes(id) {
+                        out.push(Offer {
+                            label: format!("Beat the {} into spikes", self.item(id).display_name()),
+                            price: Some(SPIKE_FEE),
+                            deal: Deal::Spikes(id),
+                            live: SPIKE_FEE <= funds,
+                            note: afford(SPIKE_FEE),
                         });
                     }
                 }
@@ -2410,6 +2435,20 @@ impl World {
                         "He turns it under his glass. \"{}.\" That is {} silver for the telling.",
                         capital(&what),
                         silver(price)
+                    ),
+                );
+                events.push(Event::Paid);
+            }
+            Deal::Spikes(id) => {
+                self.pay(SPIKE_FEE, events);
+                let what = self.item(id).display_name();
+                self.destroy_item(id);
+                self.hand(Find::plain(ItemKind::Spikes), events);
+                say(
+                    events,
+                    format!(
+                        "She heats the {what} through, cuts it on the hardy and draws out six spikes. {} silver for the coal.",
+                        silver(SPIKE_FEE)
                     ),
                 );
                 events.push(Event::Paid);

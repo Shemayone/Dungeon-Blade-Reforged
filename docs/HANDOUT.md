@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 100, save version 45, 697 core tests pass (3 ignored), 50 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks, the road, the dead and the living of 14b, are in).
+As of 21 December 2026: `main` is at PR 101, save version 45, 704 core tests pass (3 ignored), 51 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks, the road, the dead, the living and the tools of 14b, are in).
 
 ## Contents
 
@@ -485,7 +485,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; gangs and the dead fighting each other; tracking a gang by its marks | 10d | Should |
 | The living | A gang waiting outside a fresh dig; gangs selling rumours; a dead hired hand raised by the cult; cult cells raising what they kill; the bone heap striking gangs | 10d, 10e | Should |
 | Hired help | ~~Hands harmed by gas and traps~~ Done in PR 100 | 10d | Must |
-| Tools | Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits | 6, 11 | Should |
+| Tools | ~~Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits~~ Done in PR 101 (the plank as a bridge is not built: no map has a gap to cross) | 6, 11 | Should |
 | Puzzles | The fourth-tier false clue for the offering, light and lever vaults (built for the name vault only); a test for breaking a name seal by pickaxe and for a warden waking among statues | 11 | Should |
 | Lore | Whispers as a third source of a lord's name | 10e | Should |
 | Body | ~~Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76)~~ Done in PR 78 | 7, 8 | Must |
@@ -528,6 +528,20 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14b tools, 21 December (PR 101, no save change)
+
+- **Built:** `tools.rs` (grapnel, climbing bare-handed, the hand mirror, the caged finch, splicing), the block and tackle in `task.rs` (`Job::tackled`, `din::TACKLE`, a hauled climb), `Deal::Spikes` and `camp::SPIKE_FEE` at the smith. New item kinds appended after `Urn`: `Grapnel`, `BlockAndTackle`, `HandMirror`, `CagedFinch`, `PartedRope` (rows in `data/items.ron`; the outfitter's rows appended at the end of the stock list so older rows keep their numbers). `Interaction::ThrowGrapnel` and `FreeClimb` appended. Sprite `parted_rope` (the other four were already drawn). Codex articles for all five; rope and spikes articles updated. Hooks `game.gear_line(""|kit|gas|splice)`, smoke `gear` (set b, 51 runs; shots 467-468).
+- **Decisions:**
+  - *Grapnel:* thrown from the foot of a shaft with no rope down it, with a rope: Marksmanship at Standard, 2 turns. A bite leaves the rope hanging from the lip as if tied; the grapnel is kept (shaken loose once up). A miss is loud (4). "Across a gap" is not built: no generated map has a gap one could throw across.
+  - *Climbing bare-handed* (the "free climbing outside pits" row): any shaft with no rope, up or down. Unburdened only, 2 stamina, 20 turns, Dodge at Hard. A failure going up is a fall back to the foot (3 damage to the legs, no armour); going down, a fall the rest of the way (5).
+  - *Block and tackle:* lifting a lid or prying a capstone takes twice the base time at loudness 1 and counts +2 (a crowbar's quality adds to it); no crowbar needed. On a tied rope it hauls the pack: a burdened or overloaded looter climbs at 1 stamina in twice the time. Sold at the palisade stage.
+  - *Hand mirror:* used beside a shut door (not on a slant), 2 turns: names what stands within 4 steps beyond it, by the looter's own light; dark without one. Nothing beyond notices. Mirror puzzles are not built (no puzzle template uses a beam).
+  - *Caged finch:* falls quiet once per cause when an unfound armed gas trap or a mold patch is within 2 tiles; says that, not where. Dies in a gas cloud. Its food is too little to count (no ration cost).
+  - *Rope splice:* a gnawed rope now falls to the shaft's foot as a parted rope; Use splices it (Crafting at Standard, 10 turns; a failure wastes the time). Ropes have no length, so the design's "two ropes knot together" has nothing to do.
+  - *Spikes from broken iron:* the smith beats any rusted iron weapon, tool or armour into a bundle of six spikes for 1 silver.
+  - *Flint and steel* stays abstract: every looter has one (lighting already takes 3 turns for it), so it is not an item.
+- **Still owed in this area:** nothing in the Tools row.
 
 ### 14b the living and hired hands, 21 December (PR 100, no save change)
 

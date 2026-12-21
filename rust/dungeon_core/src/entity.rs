@@ -611,6 +611,16 @@ pub enum ItemKind {
     Sack,
     Pack,
     Urn,
+    /// Iron hooks on a ring, thrown on a rope up a shaft.
+    Grapnel,
+    /// Pulleys and a hook: quiet lifting, and hauling a pack up a rope.
+    BlockAndTackle,
+    /// A palm of polished bronze, for looking under a door.
+    HandMirror,
+    /// A songbird in a wicker cage, that falls quiet before bad air.
+    CagedFinch,
+    /// A rope gnawed through, in two lengths, until it is spliced.
+    PartedRope,
 }
 
 impl ItemKind {
@@ -700,6 +710,11 @@ impl ItemKind {
         ItemKind::Sack,
         ItemKind::Pack,
         ItemKind::Urn,
+        ItemKind::Grapnel,
+        ItemKind::BlockAndTackle,
+        ItemKind::HandMirror,
+        ItemKind::CagedFinch,
+        ItemKind::PartedRope,
     ];
 
     /// The kind's row in the item file.

@@ -886,6 +886,24 @@ impl World {
                 true,
             ),
             ItemKind::Waterskin => self.skin_label(),
+            ItemKind::PartedRope => (
+                "Splice the parted rope".to_string(),
+                "Crafting at Standard, ten turns. A failure wastes the time.".to_string(),
+                true,
+            ),
+            ItemKind::HandMirror => {
+                let door = self.door_for_mirror().is_some();
+                (
+                    "Look under the door with the mirror".to_string(),
+                    if door {
+                        "What stands close beyond it, by your own light, and nothing there knows."
+                            .to_string()
+                    } else {
+                        "There is no shut door beside you.".to_string()
+                    },
+                    door,
+                )
+            }
             ItemKind::HealingDraught => (
                 "Drink a healing draught".to_string(),
                 if health.is_down() {
@@ -1094,6 +1112,8 @@ impl World {
                 return cost::WAIT;
             }
             ItemKind::Waterskin => return self.use_skin(events),
+            ItemKind::PartedRope => return self.splice(id, events),
+            ItemKind::HandMirror => return self.look_under(events),
             ItemKind::HealingDraught => {
                 self.use_up(id);
                 let health = &mut self.player_mut().health;

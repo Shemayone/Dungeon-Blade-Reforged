@@ -111,6 +111,7 @@ block_and_tackle (2x2), hand_mirror, flint_and_steel, caged_finch (1x2),
 candle, bedroll (2x2), flask_of_spirits, smoke_pot, ghost_salt,
 vellum_and_ink, burial_cloth (2x2), incense_block, carved_panel (2x4), and
 the gems jet, garnet, pearl, amethyst, sapphire, ruby.
+parted_rope (1x2, a rope gnawed through in two coils; tools/art/items_extra.py) goes with them.
 
 For brewing (`data/recipes.ron`): bog_herbs, spider_gland, grave_mold,
 salt, wax, small_pot, bright_oil, weak_venom, strong_venom, sleep_dust.

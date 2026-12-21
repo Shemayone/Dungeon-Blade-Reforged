@@ -1971,7 +1971,7 @@
             lead: [
                 "Rope is needed to go down a shaft or a fallen-in mound and, more importantly, to get back up. A tied rope stays where it is until the looter takes it back.",
             ],
-            notes: ["[[grave_beetle|Grave beetles]] chew through rope they stand beside."],
+            notes: ["[[grave_beetle|Grave beetles]] chew through rope they stand beside; the [[parted_rope|lengths]] fall to the foot of the shaft and can be spliced.", "Stranded at the foot of a shaft, a looter can throw a rope up with a [[grapnel]], or climb bare-handed: unburdened, two stamina and twice a rope's time, with [[dodge|Dodge]] at Hard. A failure going up is a fall back to the foot, going down a fall the rest of the way."],
         ),
         (
             id: "chalk",
@@ -1987,7 +1987,7 @@
             lead: [
                 "Iron spikes are sold six to a bundle. A spike driven under a closed door holds it shut against anything on the other side, and can be knocked out again. A spike in the threshold of a barrow lord's hall keeps its slab from dropping.",
             ],
-            notes: ["Driving a spike is loud."],
+            notes: ["Driving a spike is loud.", "The smith beats any rusted iron weapon or tool into a bundle of six for a silver's worth of coal."],
             see_also: ["barrow_lord"],
         ),
         (
@@ -2013,6 +2013,52 @@
                 "An alarm line is stretched across a doorway while the looter works or rests. Anything that crosses it sets the bells ringing loud enough to be heard some way off.",
             ],
             notes: ["It stops nothing. It only gives warning."],
+        ),
+        (
+            id: "grapnel",
+            kind: Item,
+            quote: "Four iron hooks forged round a ring, each as long as a finger and sharpened to bite stone.",
+            lead: [
+                "A grapnel throws a rope up a shaft from its foot when nobody is at the top to tie it off. It takes a rope as well, two turns and a [[marksmanship|Marksmanship]] check at Standard. When it bites, the rope hangs from the lip as if it had been tied there; when it does not, it comes back down the shaft with a clatter that carries.",
+            ],
+            notes: ["Once the looter is up, the grapnel is shaken loose and kept. The rope stays knotted at the lip."],
+            see_also: ["rope"],
+        ),
+        (
+            id: "block_and_tackle",
+            kind: Item,
+            quote: "Two wooden blocks with brass sheaves, a hook on each, and enough line to rig them over a lid.",
+            lead: [
+                "A block and tackle lifts a sarcophagus lid or works a capstone loose with hardly a sound, in twice the time, and counts as a crowbar's +2 for it. It does the work without a crowbar.",
+                "On a tied rope it also hauls the pack up or lets it down after the looter, so a load too heavy to climb with goes up the shaft all the same, at the price of a slow climb.",
+            ],
+            see_also: ["crowbar", "rope"],
+        ),
+        (
+            id: "hand_mirror",
+            kind: Item,
+            quote: "A palm-sized disc of polished bronze on a short handle, a little bent.",
+            lead: [
+                "Slid under a shut door, a hand mirror shows what stands close beyond it, about four steps, by the light the looter carries. Nothing on the other side knows it has been looked at. Without a light it shows only dark.",
+            ],
+        ),
+        (
+            id: "caged_finch",
+            kind: Item,
+            quote: "A small brown bird in a wicker cage that sings to itself in the dark.",
+            lead: [
+                "A caged finch carried below falls quiet when the air goes bad: two tiles short of a gas trap no one has found, or of a patch of [[grave_mold_patch|grave mold]]. It says that something is near, not where.",
+                "Caught in a cloud of gas, the bird dies.",
+            ],
+            notes: ["It eats crumbs from the looter's rations, too little to count."],
+        ),
+        (
+            id: "parted_rope",
+            kind: Item,
+            lead: [
+                "What is left of a tied rope a [[grave_beetle]] has chewed through: two lengths at the foot of the shaft. Spliced with [[crafting|Crafting]] at Standard over ten turns it is a whole rope again. A failed splice only wastes the time.",
+            ],
+            see_also: ["rope", "grapnel"],
         ),
         (
             id: "crossbow_works",

@@ -80,6 +80,7 @@ pub mod text;
 pub mod threads;
 pub mod tile;
 pub mod tomb;
+pub mod tools;
 pub mod trap;
 pub mod travel;
 pub mod validate;

@@ -84,6 +84,11 @@ impl Job {
         }
     }
 
+    /// Lifting that a block and tackle does quietly in twice the time.
+    pub fn tackled(self) -> bool {
+        matches!(self, Self::PryLid | Self::PryCapstone)
+    }
+
     /// Work that goes on with something coming for the looter: there is
     /// no waiting for a quiet moment to do it.
     pub fn desperate(self) -> bool {
@@ -262,6 +267,7 @@ pub(crate) mod din {
     pub const GATE: i32 = 8;
     pub const PICKAXE: i32 = 10;
     pub const ROPE: i32 = 1;
+    pub const TACKLE: i32 = 1;
     pub const CLIMB: i32 = 2;
     pub const CAVE_IN: i32 = 9;
 }
@@ -372,6 +378,22 @@ impl World {
                     sound: Sound::PickStrike,
                 })
         };
+        // A block and tackle lifts a lid or a capstone quietly, slowly.
+        if job.tackled() && self.carried_count(ItemKind::BlockAndTackle) > 0 {
+            let mut modifiers = vec![Modifier::new("block and tackle", 2)];
+            if let Some((_, quality)) = self.best_tool(ItemKind::Crowbar) {
+                if quality != 0 {
+                    modifiers.push(Modifier::new("crowbar", quality));
+                }
+            }
+            return Ok(Kit {
+                tool: None,
+                modifiers,
+                improvised: false,
+                loudness: din::TACKLE,
+                sound: Sound::StoneLid,
+            });
+        }
         match job {
             Job::PryLid => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
                 .unwrap_or(bare(din::CROWBAR))),
@@ -496,6 +518,11 @@ impl World {
         let base = match self.structure(id).base_turns {
             0 => job.spec().base_turns,
             own => own,
+        };
+        let base = if job.tackled() && self.carried_count(ItemKind::BlockAndTackle) > 0 {
+            base * 2
+        } else {
+            base
         };
         // Rain makes mud of the earth on the open sky.
         let earth = matches!(job, Job::DigOut | Job::ClearRubble);
@@ -948,7 +975,7 @@ impl World {
 
     /// The shaft a foot belongs to: straight up, through however many
     /// levels the hole goes.
-    fn shaft_over(&self, foot: GridPos) -> Option<StructureId> {
+    pub(crate) fn shaft_over(&self, foot: GridPos) -> Option<StructureId> {
         (0..foot.level).rev().find_map(|level| {
             self.levels[level]
                 .cell(foot.x, foot.y)?
@@ -961,7 +988,7 @@ impl World {
 
     /// Where a shaft comes out below: at its foot if one is marked
     /// further down, else on the level under it.
-    fn shaft_foot(&self, top: GridPos) -> GridPos {
+    pub(crate) fn shaft_foot(&self, top: GridPos) -> GridPos {
         (top.level + 1..self.levels.len())
             .find(|level| {
                 self.levels[*level].cell(top.x, top.y).is_some_and(|c| {
@@ -975,7 +1002,8 @@ impl World {
             })
     }
 
-    /// Parts a tied rope for good: gnawed through, it is no use to anyone.
+    /// Parts a tied rope: gnawed through, it falls to the foot of the
+    /// shaft in two lengths that can be spliced.
     pub(crate) fn cut_rope(&mut self, id: StructureId) {
         let top = match self.structure(id).kind {
             StructureKind::Shaft => Some(id),
@@ -984,7 +1012,12 @@ impl World {
         };
         if let Some(top) = top {
             if let Some(rope) = self.structures[top.0 as usize].rope.take() {
+                // It comes down the shaft in two lengths, to be spliced.
                 self.destroy_item(rope);
+                let foot = self.shaft_foot(self.structure(top).pos);
+                if self.levels.get(foot.level).is_some() && self.is_passable(foot) {
+                    self.spawn_item(ItemKind::PartedRope, ItemLocation::Ground(foot));
+                }
             }
         }
     }
@@ -1073,36 +1106,10 @@ impl World {
     }
 
     /// Down a roped shaft, or up from its foot.
-    pub(crate) fn climb(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
-        let st = self.structure(id);
-        let (kind, at) = (st.kind, st.pos);
-        let mut fail = |text: &str| {
-            events.push(Event::Message(text.to_string()));
-            cost::FREE
-        };
-        let here = self.player().pos;
-        if !(here == at || here.is_adjacent(at)) {
-            return fail("You can't reach that.");
-        }
-        if !self.rope_at(id) {
-            return fail(match kind {
-                StructureKind::ShaftFoot => "No rope hangs here. There is no climbing that.",
-                _ => "There is no rope to climb.",
-            });
-        }
-        if self.held_by().is_some() {
-            return fail("Not while something has hold of you.");
-        }
-        if self.burden() >= crate::carry::Burden::Overloaded {
-            return fail("Not under this load. The rope would hold; your arms would not.");
-        }
-        let loaded = self.is_loaded();
-        let effort = if loaded { 2 } else { 1 };
-        if self.player().stamina < effort {
-            return fail("You are too spent to trust your arms on a rope. Rest first.");
-        }
-        let down = kind == StructureKind::Shaft;
-        let arrival = if down {
+    /// Where a climb at a shaft comes out: at its foot going down, or on
+    /// free ground beside the lip going up.
+    pub(crate) fn climb_arrival(&self, kind: StructureKind, at: GridPos) -> Option<GridPos> {
+        if kind == StructureKind::Shaft {
             let foot = self.shaft_foot(at);
             (self.levels.get(foot.level).is_some()
                 && self.is_passable(foot)
@@ -1131,7 +1138,41 @@ impl World {
                 top.offset(dx, dy)
             })
             .find(|p| self.is_passable(*p) && self.actor_at(*p).is_none())
+        }
+    }
+
+    pub(crate) fn climb(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
+        let st = self.structure(id);
+        let (kind, at) = (st.kind, st.pos);
+        let mut fail = |text: &str| {
+            events.push(Event::Message(text.to_string()));
+            cost::FREE
         };
+        let here = self.player().pos;
+        if !(here == at || here.is_adjacent(at)) {
+            return fail("You can't reach that.");
+        }
+        if !self.rope_at(id) {
+            return fail(match kind {
+                StructureKind::ShaftFoot => "No rope hangs here. There is no climbing that.",
+                _ => "There is no rope to climb.",
+            });
+        }
+        if self.held_by().is_some() {
+            return fail("Not while something has hold of you.");
+        }
+        // A block and tackle hauls the pack on the rope, after or before.
+        let hauled = self.is_loaded() && self.carried_count(ItemKind::BlockAndTackle) > 0;
+        if self.burden() >= crate::carry::Burden::Overloaded && !hauled {
+            return fail("Not under this load. The rope would hold; your arms would not.");
+        }
+        let loaded = self.is_loaded() && !hauled;
+        let effort = if loaded { 2 } else { 1 };
+        if self.player().stamina < effort {
+            return fail("You are too spent to trust your arms on a rope. Rest first.");
+        }
+        let down = kind == StructureKind::Shaft;
+        let arrival = self.climb_arrival(kind, at);
         let Some(arrival) = arrival else {
             return fail("Something is in the way at the other end.");
         };
@@ -1149,6 +1190,9 @@ impl World {
         events.push(Event::LevelChanged { down });
         events.push(Event::Message(
             match (down, loaded) {
+                _ if hauled => {
+                    "You hang the block and tackle off the rope and climb light; the load follows on the line."
+                }
                 (true, false) => "You go down the rope hand under hand.",
                 (true, true) => "You go down the rope slowly, the pack dragging at you.",
                 (false, false) => "You climb the rope and haul yourself over the lip.",
@@ -1159,7 +1203,7 @@ impl World {
             .into(),
         ));
         self.glance_about(events);
-        if loaded {
+        if loaded || hauled {
             CLIMB * 2
         } else {
             CLIMB

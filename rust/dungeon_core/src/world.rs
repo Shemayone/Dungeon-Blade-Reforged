@@ -120,6 +120,10 @@ pub enum Interaction {
     Bargain(crate::gathering::BargainAct),
     /// Speak with one of the dead that claims what the looter carries.
     Parley,
+    /// Throw a grapnel on a rope up a shaft, from its foot.
+    ThrowGrapnel,
+    /// Climb a shaft with no rope in it, by hands and feet.
+    FreeClimb,
 }
 
 impl Interaction {
@@ -170,6 +174,8 @@ impl Interaction {
             Self::SetDown => "Set her down",
             Self::Bargain(act) => act.label(),
             Self::Parley => "Speak with",
+            Self::ThrowGrapnel => "Throw the grapnel up",
+            Self::FreeClimb => "Climb bare-handed at",
         }
     }
 }
@@ -260,6 +266,9 @@ pub struct World {
     /// The dead laid to rest by words, going home. Not saved.
     #[serde(skip)]
     pub(crate) rested: Vec<ActorId>,
+    /// Where the caged finch has already fallen quiet. Not saved.
+    #[serde(skip)]
+    pub(crate) finch_hushed: Vec<GridPos>,
     /// The clock, in ticks. See [`crate::schedule`].
     pub(crate) time: u64,
     pub(crate) actors: Vec<Actor>,
@@ -486,6 +495,7 @@ impl World {
             talking_dead: None,
             unheeding: Vec::new(),
             rested: Vec::new(),
+            finch_hushed: Vec::new(),
             cult_standing: 0,
             hire: crate::hire::Hire::default(),
             withdrawn: Vec::new(),
@@ -1377,6 +1387,12 @@ impl World {
                 && self.rope_at(s)
             {
                 out.push((target, Interaction::Climb));
+            }
+            if (near || self.player().pos == pos) && self.can_throw_grapnel(s) {
+                out.push((target, Interaction::ThrowGrapnel));
+            }
+            if (near || self.player().pos == pos) && self.can_free_climb(s) {
+                out.push((target, Interaction::FreeClimb));
             }
             out.push((target, Interaction::Examine));
         }

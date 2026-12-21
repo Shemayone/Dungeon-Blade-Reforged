@@ -2139,6 +2139,22 @@ impl Game {
         GString::from(self.world.dead_line().as_str())
     }
 
+    /// Climbing and looking gear, for the test scripts: "" reads it, the
+    /// rest as `World::qa_gear` has them.
+    #[func]
+    fn gear_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            for event in self.world.qa_gear(&what) {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.gear_line().as_str())
+    }
+
     /// The road and the sky, for the test scripts: "" reads them, the
     /// rest as `World::qa_road` has them.
     #[func]
@@ -6425,6 +6441,12 @@ impl Game {
             }
             InteractionTarget::Actor(_) if action == Interaction::SpeakName => {
                 "Speak its true name (Lore against Standard 10; it may be tried again)".to_string()
+            }
+            InteractionTarget::Structure(_) if action == Interaction::ThrowGrapnel => {
+                "Throw the grapnel up the shaft on your rope (Marksmanship against Standard, 2 turns, loud on a miss)".to_string()
+            }
+            InteractionTarget::Structure(_) if action == Interaction::FreeClimb => {
+                "Climb the shaft bare-handed (Dodge against Hard, 2 stamina, 20 turns; a fall hurts)".to_string()
             }
             InteractionTarget::Actor(_) if action == Interaction::Parley => {
                 "Speak with it about what you took (it waits to hear)".to_string()
