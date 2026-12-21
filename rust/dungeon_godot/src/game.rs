@@ -88,6 +88,7 @@ pub struct Game {
     /// Something may have changed the look of the ground.
     ground_stale: bool,
     lighting: Option<crate::lighting::Lighting>,
+    shadows: Option<Gd<crate::shadows::Shadows>>,
     /// New looters wake in the field, not in camp: for the test scripts
     /// that go straight to a barrow.
     field_start: bool,
@@ -236,6 +237,7 @@ impl INode2D for Game {
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
             lighting: None,
+            shadows: None,
             in_menu: true,
             save_dir: std::path::PathBuf::new(),
             saved_turn: 0,
@@ -295,6 +297,12 @@ impl INode2D for Game {
             .into();
         self.world = World::new_demo(seed);
         self.art = Art::load();
+        let mut shadows = crate::shadows::Shadows::new_alloc();
+        shadows.set_name("Shadows");
+        shadows.set_z_index(-1);
+        shadows.hide();
+        self.base_mut().add_child(&shadows);
+        self.shadows = Some(shadows);
         self.audio = Audio::new();
         for node in self.audio.nodes() {
             self.base_mut().add_child(&node);
@@ -1053,17 +1061,7 @@ impl INode2D for Game {
             }
             let frame = (self.anim_time * 4.0) as u32 + id.0;
             let state = actor.mind.state;
-            // A statue stands asleep; the rest of the dead lie.
-            let statue = state == State::Dormant && actor.kind == ActorKind::StoneWarden;
-            let lying = state == State::Dormant && !statue;
-            let rest = if lying {
-                Pose::Fallen
-            } else if statue || frame.is_multiple_of(2) {
-                Pose::Idle
-            } else {
-                Pose::Shift
-            };
-            let Some(figure) = self.feedback.figure(id, &self.world, rest) else {
+            let Some(figure) = self.figure(id) else {
                 continue;
             };
             if !self.world.is_visible(figure.tile) {
@@ -1084,32 +1082,8 @@ impl INode2D for Game {
             let at = tile + figure.offset;
             let right = figure.right;
             let pose = figure.pose;
-            let look = match actor.kind {
-                ActorKind::Torchbearer => "torchbearer",
-                ActorKind::Porter => "porter",
-                ActorKind::Digger => "digger",
-                ActorKind::LoreReader => "lore_reader",
-                ActorKind::ManAtArms => "man_at_arms",
-                kind => kind.name(),
-            };
-            let own = (actor.kind == ActorKind::RisenLooter).then(|| {
-                let slug = self
-                    .world
-                    .fallen_risen(id)
-                    .and_then(|f| f.background)
-                    .map(crate::art::background_slug);
-                self.art.risen_looter(
-                    &mut canvas,
-                    at,
-                    right,
-                    (self.anim_time * 6.0) as u32,
-                    slug.as_deref(),
-                    pose == Pose::Strike,
-                )
-            });
-            if own == Some(true) {
-                // Drawn as the looter they were.
-            } else if !self.art.creature(&mut canvas, look, pose, at, right) {
+            if !self.creature_sprite(&mut canvas, id, &figure, at) {
+                let lying = state == State::Dormant && actor.kind != ActorKind::StoneWarden;
                 match actor.kind {
                     ActorKind::RatPack => paint::rat_pack(&mut canvas, at, right, frame),
                     ActorKind::BoneWalker => {
@@ -1165,15 +1139,7 @@ impl INode2D for Game {
                     .done();
             }
         }
-        let rest = if self.world.death().is_some() {
-            Pose::Fallen
-        } else {
-            Pose::Idle
-        };
-        let player = self
-            .feedback
-            .figure(ActorId::PLAYER, &self.world, rest)
-            .unwrap();
+        let player = self.figure(ActorId::PLAYER).unwrap();
         let p = player.tile;
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
         self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
@@ -4282,7 +4248,7 @@ impl Game {
     }
 
     /// The tiles the camera sees, with a margin: x0, y0, x1, y1.
-    fn cells_in_view(&self) -> Option<(i32, i32, i32, i32)> {
+    pub(crate) fn cells_in_view(&self) -> Option<(i32, i32, i32, i32)> {
         let camera = self.camera.as_ref()?;
         let half = self.base().get_viewport_rect().size / camera.get_zoom() / 2.0;
         let center = camera.get_screen_center_position();
@@ -4313,12 +4279,30 @@ impl Game {
             let active = self.lighting.is_some();
             self.lighting = crate::lighting::Lighting::update(self.lighting.take(), &self.world);
             if active != self.lighting.is_some() {
+                if let Some(node) = &mut self.shadows {
+                    if let Some(material) = self.lighting.as_ref().and_then(|l| l.shadows.as_ref())
+                    {
+                        node.set_material(material);
+                        node.show();
+                    } else {
+                        node.hide();
+                        node.set_material(Gd::null_arg());
+                    }
+                }
                 if let Some(lights) = &self.lighting {
                     let material = lights.material.clone();
                     self.base_mut().set_material(&material);
                 } else {
                     self.base_mut().set_material(Gd::null_arg());
                 }
+            }
+        }
+        if let (Some(figure), Some(lights)) = (self.figure(ActorId::PLAYER), &mut self.lighting) {
+            lights.follow_hand(&self.world, figure.right);
+        }
+        if let Some(node) = &mut self.shadows {
+            if node.is_visible() {
+                node.queue_redraw();
             }
         }
         for cy in r0..=r1 {
@@ -4344,7 +4328,7 @@ impl Game {
                             chunk.at = (cx, cy);
                         }
                         // Under what the game draws itself.
-                        node.set_draw_behind_parent(true);
+                        node.set_z_index(-2);
                         node.set_use_parent_material(true);
                         self.base_mut().add_child(&node);
                         self.chunks.insert(key, (node, hash));
@@ -4371,6 +4355,68 @@ impl Game {
             node.queue_free();
         }
         self.ground_stale = true;
+    }
+
+    /// The figure and its projected silhouette must follow the same frame
+    /// of the action, even after the simulation has moved on.
+    pub(crate) fn figure(&self, id: ActorId) -> Option<crate::feedback::Figure> {
+        let actor = self.world.actor(id);
+        let frame = (self.anim_time * 4.0) as u32 + id.0;
+        let rest = if id == ActorId::PLAYER {
+            if self.world.death().is_some() {
+                Pose::Fallen
+            } else {
+                Pose::Idle
+            }
+        } else if actor.mind.state == State::Dormant {
+            if actor.kind == ActorKind::StoneWarden {
+                Pose::Idle
+            } else {
+                Pose::Fallen
+            }
+        } else if frame.is_multiple_of(2) {
+            Pose::Idle
+        } else {
+            Pose::Shift
+        };
+        self.feedback.figure(id, &self.world, rest)
+    }
+
+    pub(crate) fn creature_sprite(
+        &self,
+        canvas: &mut Gd<CanvasItem>,
+        id: ActorId,
+        figure: &crate::feedback::Figure,
+        at: Vector2,
+    ) -> bool {
+        let kind = self.world.actor(id).kind;
+        if kind == ActorKind::RisenLooter {
+            let slug = self
+                .world
+                .fallen_risen(id)
+                .and_then(|f| f.background)
+                .map(crate::art::background_slug);
+            if self.art.risen_looter(
+                canvas,
+                at,
+                figure.right,
+                (self.anim_time * 6.0) as u32,
+                slug.as_deref(),
+                figure.pose == Pose::Strike,
+            ) {
+                return true;
+            }
+        }
+        let look = match kind {
+            ActorKind::Torchbearer => "torchbearer",
+            ActorKind::Porter => "porter",
+            ActorKind::Digger => "digger",
+            ActorKind::LoreReader => "lore_reader",
+            ActorKind::ManAtArms => "man_at_arms",
+            kind => kind.name(),
+        };
+        self.art
+            .creature(canvas, look, figure.pose, at, figure.right)
     }
 
     fn draw_looter(

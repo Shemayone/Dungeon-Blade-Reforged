@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 48.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 21 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 737 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 22 front-end tests, 58 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -273,6 +273,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `settlement.rs` | Drawing the tent town |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
 | `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
+| `shadows.rs`, `godot/cast_shadow.gdshader` | Draws the silhouettes of standing figures and raised furniture between the ground and sprites. A unit test checks which furnishings cast shadows. The `chambers` run checks daylight and moves the apparent torch across the looter to test the shadow direction. |
+| `godot/local_light.gdshaderinc` | Both shaders use the same light map, torch hand, flicker, falloff and frame bounds. The high bit of the source kind marks tiles that block sight and cannot receive floor shadows. |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
 | `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
 | `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. `Family::of` chooses a strip for each rite. Six tests cover aim, recoil, self-casts, movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |
