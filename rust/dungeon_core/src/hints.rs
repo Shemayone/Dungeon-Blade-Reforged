@@ -84,8 +84,27 @@ pub struct PackText {
     pub tight: String,
 }
 
+/// Short map captions for resolved attacks, independent of teaching hints.
+#[derive(Debug, Deserialize)]
+pub struct CombatText {
+    pub miss: String,
+    pub fumble: String,
+    pub deflected: String,
+    pub hit: String,
+    pub hard: String,
+    pub critical: String,
+    pub fell: String,
+    pub held: String,
+    pub freed: String,
+    pub graze: String,
+    pub light: String,
+    pub serious: String,
+    pub mortal: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct HintText {
+    pub combat: CombatText,
     pub pack: PackText,
     pub tips: Vec<String>,
     firsts: Vec<Row>,

@@ -35,6 +35,65 @@ pub enum Blow {
     Opening,
 }
 
+/// A combatant at the instant a blow starts. Never draw an unseen actor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Combatant {
+    pub id: ActorId,
+    pub at: GridPos,
+    pub visible: bool,
+    pub hits_taken: u32,
+}
+
+/// The result of resolving the blow, independent of the words in the log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Impact {
+    Miss,
+    Fumble,
+    Deflected,
+    Hit(u32),
+    Fell,
+    Held,
+    Freed,
+    Graze(i32),
+    Wound(Location, Severity),
+    Mortal(Location),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Strike {
+    pub attacker: Combatant,
+    pub defender: Combatant,
+    pub blow: Blow,
+    pub critical: bool,
+    pub impact: Impact,
+}
+
+/// A shot can provoke other attacks before the arrow lands. Reserve its
+/// place beside its roll and fill in the result at the damage site.
+#[derive(Clone, Copy)]
+pub(crate) struct StrikeSlot(usize);
+
+impl StrikeSlot {
+    pub(crate) fn finish(self, events: &mut [Event], result: Impact) {
+        let Event::Strike(strike) = &mut events[self.0] else {
+            unreachable!("the strike stays beside its roll")
+        };
+        strike.impact = result;
+    }
+
+    pub(crate) fn creature(self, world: &World, events: &mut [Event]) {
+        let Event::Strike(strike) = &mut events[self.0] else {
+            unreachable!("the strike stays beside its roll")
+        };
+        let actor = world.actor(strike.defender.id);
+        if !actor.alive {
+            strike.impact = Impact::Fell;
+        } else if actor.hits_taken > strike.defender.hits_taken {
+            strike.impact = Impact::Hit(actor.hits_taken - strike.defender.hits_taken);
+        }
+    }
+}
+
 /// A failed roll the looter may still push: 3 stamina to roll the lower
 /// die again.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -81,6 +140,42 @@ pub const AMBUSH_DEFENCE: i32 = 6;
 pub const OUT_OF_TIER_MOST: i32 = 2;
 
 impl World {
+    fn combatant(&self, id: ActorId) -> Combatant {
+        let actor = self.actor(id);
+        Combatant {
+            id,
+            at: actor.pos,
+            visible: id == ActorId::PLAYER || self.is_visible(actor.pos),
+            hits_taken: actor.hits_taken,
+        }
+    }
+
+    pub(crate) fn record_attack(
+        &self,
+        from: ActorId,
+        to: ActorId,
+        blow: Blow,
+        roll: &AttackRoll,
+        events: &mut Vec<Event>,
+    ) -> StrikeSlot {
+        events.push(Event::Attack(roll.clone()));
+        let slot = StrikeSlot(events.len());
+        events.push(Event::Strike(Strike {
+            attacker: self.combatant(from),
+            defender: self.combatant(to),
+            blow,
+            critical: roll.critical,
+            impact: if roll.fumble {
+                Impact::Fumble
+            } else if roll.hit {
+                Impact::Deflected
+            } else {
+                Impact::Miss
+            },
+        }));
+        slot
+    }
+
     // ---- what the looter fights with -----------------------------------
 
     /// The weapon in hand: the main hand first, then the other, then fists.
@@ -399,7 +494,7 @@ impl World {
         };
         let parts = self.attack_parts(target, blow);
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
-        events.push(Event::Attack(roll.clone()));
+        let slot = self.record_attack(ActorId::PLAYER, target, blow, &roll, events);
         let here = self.player().pos;
         let swing = match blow {
             Blow::Shot => Sound::BowShot,
@@ -432,7 +527,7 @@ impl World {
             }
         }
         if roll.hit {
-            self.land_blow(target, blow, &roll, unaware, events);
+            self.land_blow(target, blow, &roll, unaware, slot, events);
             self.after_the_blow(target, blow, &roll, events);
         } else {
             let at = self.actor(target).pos;
@@ -559,6 +654,7 @@ impl World {
         blow: Blow,
         roll: &AttackRoll,
         unaware: bool,
+        slot: StrikeSlot,
         events: &mut Vec<Event>,
     ) {
         let stats = self
@@ -570,6 +666,7 @@ impl World {
         let (item, weapon) = self.wielded();
         // An aimed edge at a thrall's wrist is aimed at the thread.
         if matches!(blow, Blow::Aimed(_)) && self.cuts_thread(target, weapon.edge, events) {
+            slot.finish(events, Impact::Freed);
             return;
         }
         let strength = self.player().character.attribute(Attribute::Strength) as i32;
@@ -631,7 +728,7 @@ impl World {
         let with = item.map_or("Your fist".to_string(), |i| {
             format!("Your {}", self.item(i).kind.name())
         });
-        let mut line = format!("{with} does {dealt}");
+        let mut line = format!("{with} does {}", dealt.max(0));
         if stats.traits.spirit && alloy {
             line += " (the old alloy bites what steel cannot)";
         } else if stats.traits.spirit && burning {
@@ -693,6 +790,7 @@ impl World {
             hits
         };
         self.hurt_creature(target, hits, events);
+        slot.creature(self, events);
     }
 
     /// Takes Hits off a creature, and ends it or tests its nerve.
@@ -925,9 +1023,9 @@ impl World {
                 }
                 let dice = spoil(pushed(roll.dice));
                 let roll = combat::resolve_attack(roll.label, roll.parts, roll.defence, dice);
-                events.push(Event::Attack(roll.clone()));
+                let slot = self.record_attack(ActorId::PLAYER, target, blow, &roll, events);
                 if roll.hit {
-                    self.land_blow(target, blow, &roll, unaware, events);
+                    self.land_blow(target, blow, &roll, unaware, slot, events);
                 } else if roll.fumble {
                     self.player_mut().fumbled = true;
                     events.push(Event::Message(
@@ -1092,7 +1190,16 @@ impl World {
                 "{who} has you fast and crushes you."
             )));
             let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
-            self.hurt_player(stats.damage, location, kind, events);
+            let attacker = self.combatant(id);
+            let defender = self.combatant(ActorId::PLAYER);
+            let impact = self.hurt_player_with(stats.damage, location, kind, true, events);
+            events.push(Event::Strike(Strike {
+                attacker,
+                defender,
+                blow: Blow::Strike,
+                critical: false,
+                impact,
+            }));
             return;
         }
         let (defence, _) = self.defence(stats.swarm);
@@ -1121,7 +1228,7 @@ impl World {
             ));
         }
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
-        events.push(Event::Attack(roll.clone()));
+        let slot = self.record_attack(id, ActorId::PLAYER, Blow::Strike, &roll, events);
         if !roll.hit {
             if roll.fumble {
                 self.riposte(id, events);
@@ -1129,6 +1236,7 @@ impl World {
             return;
         }
         if stats.grabs {
+            slot.finish(events, Impact::Held);
             self.actors[id.0 as usize].grabbing = true;
             events.push(Event::Message(format!(
                 "{who} gets its hands on you. You are held: shove it off or kill it."
@@ -1139,7 +1247,9 @@ impl World {
         let damage = stats.damage + 2 * roll.degrees as i32;
         let before = self.wound_tally();
         // A spirit's touch is not turned by mail.
-        self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
+        let impact =
+            self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
+        slot.finish(events, impact);
         if self.over.is_none() {
             self.deep_touch(id, before, events);
         }
@@ -1172,7 +1282,7 @@ impl World {
         from: ActorKind,
         armoured: bool,
         events: &mut Vec<Event>,
-    ) {
+    ) -> Impact {
         // Nothing sleeps through being hurt.
         if self.asleep_until > self.time {
             self.asleep_until = 0;
@@ -1190,10 +1300,8 @@ impl World {
             - self.player().health.scars as i32
             - self.player().health.chilled as i32)
             .max(1);
-        let wounded = matches!(
-            wound::classify(through, threshold),
-            Hurt::Light | Hurt::Serious | Hurt::Mortal
-        );
+        let hurt = wound::classify(through, threshold);
+        let wounded = matches!(hurt, Hurt::Light | Hurt::Serious | Hurt::Mortal);
         // A looter who is already down cannot turn or ride a blow: the
         // first one that wounds ends it.
         if wounded && self.player().health.is_down() && self.over.is_none() {
@@ -1203,7 +1311,7 @@ impl World {
             )));
             let cause = format!("Finished where they lay by {}", from.name());
             self.die(cause, events);
-            return;
+            return Impact::Fell;
         }
         let place = location.name();
         let stopped = if armour > 0 {
@@ -1211,7 +1319,7 @@ impl World {
         } else {
             String::new()
         };
-        match wound::classify(through, threshold) {
+        match hurt {
             Hurt::None => events.push(Event::Message(format!(
                 "A blow to the {place}, and your armour turns it{stopped}."
             ))),
@@ -1256,6 +1364,13 @@ impl World {
         if wounded && self.over.is_none() {
             self.wound_effects(from, events);
         }
+        let impact = match hurt {
+            Hurt::None => Impact::Deflected,
+            Hurt::Graze(n) => Impact::Graze(n),
+            Hurt::Light => Impact::Wound(location, Severity::Light),
+            Hurt::Serious => Impact::Wound(location, Severity::Serious),
+            Hurt::Mortal => Impact::Mortal(location),
+        };
         // A bite that breaks the skin may carry sickness.
         if from == ActorKind::RatPack
             && through * 2 > threshold
@@ -1264,13 +1379,14 @@ impl World {
         {
             if self.perk(Perk::IronGut) {
                 events.push(Event::Message(perk::words().say("iron_gut", &[])));
-                return;
+                return impact;
             }
             self.player_mut().health.diseased = true;
             events.push(Event::Message(
                 "The bite burns. Rat bites carry sickness: you will be weaker each dawn until it is treated.".into(),
             ));
         }
+        impact
     }
 
     pub(crate) fn add_wound(
@@ -1597,6 +1713,83 @@ mod tests {
             InteractionTarget::Actor(target),
             Interaction::Attack(Blow::Strike),
         ))
+    }
+
+    fn strikes(events: &[Event]) -> Vec<Strike> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Strike(s) => Some(*s),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn feedback_follows_the_rolls_including_the_riposte() {
+        let mut w = arena(Background::Warrior, 7);
+        let west = foe(&mut w, ActorKind::BoneWalker, -1, 0);
+        let east = foe(&mut w, ActorKind::BoneWalker, 1, 0);
+        let north = foe(&mut w, ActorKind::BoneWalker, 0, -1);
+        let p = ActorId::PLAYER;
+        w.perform(Action::Guard);
+        strike(&mut w, west);
+        let events = strike(&mut w, west);
+        let blows = strikes(&events);
+        assert_eq!(
+            blows
+                .iter()
+                .map(|s| (s.attacker.id, s.defender.id, s.impact))
+                .collect::<Vec<_>>(),
+            [
+                (p, west, Impact::Hit(1)),
+                (west, p, Impact::Miss),
+                (east, p, Impact::Graze(3)),
+                (north, p, Impact::Fumble),
+                (p, north, Impact::Hit(1)),
+            ]
+        );
+        assert_eq!(blows[0].defender.hits_taken, 1);
+        assert_eq!(blows[1].attacker.hits_taken, 2);
+        assert_eq!((w.time(), w.player().stamina), (300, 10));
+        assert!(blows
+            .iter()
+            .all(|s| s.attacker.visible && s.defender.visible));
+    }
+
+    #[test]
+    fn a_deflected_arrow_keeps_the_tile_before_the_warden_moves() {
+        let mut w = arena(Background::Ranger, 7);
+        let id = foe(&mut w, ActorKind::StoneWarden, 5, 0);
+        w.actor_mut(id).mind.state = State::Dormant;
+        let shot = Action::Interact(
+            InteractionTarget::Actor(id),
+            Interaction::Attack(Blow::Shot),
+        );
+        assert_eq!(strikes(&w.perform(shot))[0].impact, Impact::Hit(1));
+        let s = strikes(&w.perform(shot))[0];
+        assert_eq!((s.blow, s.impact), (Blow::Shot, Impact::Deflected));
+        assert_eq!(s.defender.at, HERE.offset(4, 0));
+        assert_eq!(w.actor(id).pos, HERE.offset(3, 0));
+        assert_eq!(w.actor(id).hits_taken, 1);
+    }
+
+    #[test]
+    fn feedback_identifies_the_actual_wound_and_a_killing_blow() {
+        let mut w = arena(Background::Mage, 7);
+        foe(&mut w, ActorKind::BoneWalker, 1, 0);
+        assert_eq!(
+            strikes(&w.perform(Action::Wait))[0].impact,
+            Impact::Wound(Location::Body, Severity::Light)
+        );
+        let mut w = arena(Background::Barbarian, 7);
+        let id = foe(&mut w, ActorKind::Shambler, 1, 0);
+        let events = w.perform(Action::Interact(
+            InteractionTarget::Actor(id),
+            Interaction::Attack(Blow::Heavy),
+        ));
+        assert_eq!(strikes(&events)[0].impact, Impact::Fell);
+        assert!(!w.actor(id).alive);
     }
 
     /// Fights it out the plain way: strike what is next to you, push a

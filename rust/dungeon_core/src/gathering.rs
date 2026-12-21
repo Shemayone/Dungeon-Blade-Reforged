@@ -568,9 +568,7 @@ impl World {
             them.defence,
         );
         let (hit, degrees) = (roll.hit, roll.degrees as i32);
-        if seen {
-            events.push(Event::Attack(roll));
-        }
+        let slot = seen.then(|| self.record_attack(id, foe, crate::Blow::Strike, &roll, events));
         if !hit {
             return;
         }
@@ -591,17 +589,17 @@ impl World {
         };
         if self.actor(foe).kind != ActorKind::Sealkeeper {
             self.hurt_creature(foe, hits, events);
-            return;
+        } else if hits > 0 {
+            let keeper = &mut self.actors[foe.0 as usize];
+            keeper.hits_taken += hits;
+            if keeper.hits_taken >= them.hits {
+                keeper.alive = false;
+                events.push(Event::ActorDied(foe));
+                events.push(Event::Message(words().end.keeper_falls.clone()));
+            }
         }
-        if hits == 0 {
-            return;
-        }
-        let keeper = &mut self.actors[foe.0 as usize];
-        keeper.hits_taken += hits;
-        if keeper.hits_taken >= them.hits {
-            keeper.alive = false;
-            events.push(Event::ActorDied(foe));
-            events.push(Event::Message(words().end.keeper_falls.clone()));
+        if let Some(slot) = slot {
+            slot.creature(self, events);
         }
     }
 

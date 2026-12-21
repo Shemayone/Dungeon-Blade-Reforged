@@ -1,8 +1,25 @@
 # Combat probe
 
-**Fix the direction and timing of attacks first.** On seed 7 the thief lands a blow on the left while pointing right. The bone-walker beside the thief also swings while the game waits for input. These two cues make it hard to tell who acted, even in a duel.
+**Try the warrior fight.** Run `build.bat --combat`, press F6 three times, then Tab, G, F, F. On the last F, watch the gold chevron move between attackers while the red square stays west. The eastern walker grazes the warrior for three stamina. The northern walker fumbles, and the warrior turns the spear north for a free blow. A new action skips the remaining pictures. The log already has all five rolls.
 
-The five encounters below use the shipping rules, sprites, HUD and log in a controlled patch of daylight. These captures are from the Windows build of Godot 4.8 at 1280 × 720, 3× map zoom, OpenGL, fixed 60 fps. They establish what the game shows. They do not measure how often a player notices it. No combat or playback changes are included.
+| Third blow · graze from the east | Fifth blow · reply to the north |
+| --- | --- |
+| [![Graze and stamina cost](flanks_03_F_contact_03.png)](flanks_03_F_contact_03.png) | [![Spear reply to the north](flanks_03_F_contact_05.png)](flanks_03_F_contact_05.png) |
+
+| Thief · F faces the walker | Ranger · second arrow turned by stone |
+| --- | --- |
+| [![Westward hit](duel_01_F_contact_01.png)](duel_01_F_contact_01.png) | [![Deflection before the warden steps closer](bow_02_F_contact_01.png)](bow_02_F_contact_01.png) |
+| **Mage · body wound at full stamina** | **Barbarian · fall before remains** |
+| [![Wound location and recoil](wound_01_Period_contact_01.png)](wound_01_Period_contact_01.png) | [![Shambler falling](heavy_01_H_fall.png)](heavy_01_H_fall.png) |
+
+Each attack has a [snapshot and resolved outcome](../../rust/dungeon_core/src/fight.rs). [Godot playback](../../rust/dungeon_godot/src/feedback.rs) uses these to face the attacker, show an arrow or a cut, update the hit bar and play the reaction. Waiting for input leaves adjacent hunters idle. The full log and HUD update immediately. A resisted blow now prints zero when the calculation went below zero.
+
+On seed 7 all 30 original text captures matched after removing the new `Strike` records and normalising that one display correction. This includes the roll descriptions, event order, tick, stamina, wound list, facing in the simulation, surviving foes and visible log. The probe also compared fast input with waiting for both exchanges to finish. These checks cover the five encounters. They do not measure how easily players notice each cue.
+
+<details>
+<summary>Original findings before combat playback changed</summary>
+
+The five encounters below used the shipping rules, sprites, HUD and log in a controlled patch of daylight. Both sets of captures used the Windows build of Godot 4.8 at 1280 × 720, 3× map zoom, OpenGL, fixed 60 fps.
 
 ## 1. Make each swing correspond to a real attack
 
@@ -40,6 +57,8 @@ After Tab, G, F, F, the last F produced **five attack rolls in one action**. The
 
 **Then try** playing those five contacts in order with a short, interruptible sequence. Keep the red outline for the selected target. Identify the current attacker and recipient separately. A player should be able to pick out the graze and the riposte without reading all nine lines. Fast input must still submit each action exactly once.
 
+</details>
+
 ## A balance check before tuning
 
 The [balance test](../../rust/dungeon_core/tests/balance.rs) reports **10.8** expected dagger swings for a thief against a bone-walker. Its estimate counts damage up to half the wound threshold as zero hits. [The live rule](../../rust/dungeon_core/src/fight.rs) takes one hit from a creature for a graze. The first dagger strike above did 2 against threshold 5 and removed one hit.
@@ -52,8 +71,8 @@ From the repository root on Windows, run `build.bat --combat`. With a built, imp
 
 | Fight | Input after Tab | What to watch |
 | --- | --- | --- |
-| Thief | Pause, F, F. Restart, Tab, Left | Idle swing, hit, miss and facing |
-| Barbarian | H | First frame of a kill |
+| Thief | Pause, F, F. Restart, Tab, Left | No idle swing, hit, miss and matching direction |
+| Barbarian | H | Recoil, fall and remains |
 | Ranger | F, F | Damage, then deflection and movement |
 | Warrior | G, F, F, F | Guard, graze, riposte and target removal |
 | Mage | Period | Wound and body diagram |
@@ -66,4 +85,4 @@ For comparison captures, run this twice with different output directories, once 
 godot --path godot --rendering-driver opengl3 --fixed-fps 60 res://tests/combat.tscn -- --capture /absolute/path/to/before --seed=7
 ```
 
-Seed 7 writes 30 PNGs with matching text files. Each text file includes the tick, stamina, wounds, facing, living foes, last action's events and visible log. Compare the `_input` frame with `_after` about 0.45 seconds later. The idle samples are about a quarter second apart. Match traces before comparing poses. Other seeds can change the number of frames. The automated checks test the encounters and event sequences. Visual comparisons still need a viewer.
+Seed 7 writes 58 PNGs with matching text files. Each text file includes the tick, stamina, wounds, simulation facing, living foes, last action's events and visible log. Compare `_input`, the numbered `_contact` frames and `_after` once playback finishes. Shots also have a `_flight` frame and kills a `_fall` frame. The idle samples are about a quarter second apart. Match traces before comparing poses. Other seeds can change the number of frames. The automated checks test the encounters and event sequences. Visual comparisons still need a viewer.

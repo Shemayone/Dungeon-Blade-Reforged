@@ -12,6 +12,7 @@ mod chunk;
 mod codex_ui;
 mod creation_ui;
 mod crypt;
+mod feedback;
 mod front;
 mod game;
 mod hud_ui;

@@ -1291,7 +1291,7 @@ impl World {
             vec![Modifier::new("Attack", me.attack)],
             them.defence,
         );
-        events.push(Event::Attack(roll.clone()));
+        let slot = self.record_attack(id, foe, crate::Blow::Strike, &roll, events);
         if !roll.hit {
             return;
         }
@@ -1318,6 +1318,7 @@ impl World {
             dealt.max(0)
         )));
         self.hurt_creature(foe, hits, events);
+        slot.creature(self, events);
     }
 
     /// A hunting creature may go for a hand: the one in its way, or the
@@ -1392,9 +1393,7 @@ impl World {
             them.defence,
         );
         let (hit, degrees) = (roll.hit, roll.degrees as i32);
-        if seen {
-            events.push(Event::Attack(roll));
-        }
+        let slot = seen.then(|| self.record_attack(id, target, crate::Blow::Strike, &roll, events));
         if !hit {
             return;
         }
@@ -1414,6 +1413,9 @@ impl World {
             return;
         }
         self.hand_takes(h, hits, seen, events);
+        if let Some(slot) = slot {
+            slot.creature(self, events);
+        }
     }
 
     /// Hits on a hired hand: it falls at its last, and says so short

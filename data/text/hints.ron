@@ -13,6 +13,15 @@
 // {L} and the like name a key by the letter it has when nothing is
 // rebound; the game shows the key the player bound in its place.
 (
+    // At the point of contact. The full roll stays in the log.
+    combat: (
+        miss: "Miss", fumble: "Fumble", deflected: "Deflected",
+        hit: "Hit", hard: "Hard hit", critical: "Critical",
+        fell: "Slain", held: "Held", freed: "Freed",
+        graze: "Graze  -{n} stamina",
+        light: "Wound · {location}", serious: "Serious · {location}",
+        mortal: "Mortal · {location}",
+    ),
     // The pack's controls are shown even with the teaching hints off.
     pack: (
         choose: "Choose an item with Tab or the pointer",
