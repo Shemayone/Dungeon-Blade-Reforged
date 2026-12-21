@@ -1,5 +1,21 @@
 # Art manifest
 
+## Launch art in `godot/front`
+
+`python3 tools/art/startup.py` draws the crowned lich in `blade.png` (256×256)
+and `blade.ico` (ten sizes from 16 to 256). The Windows export embeds the icon
+in the executable. The native `boot.png` matches the first cell of `lich.png`,
+a ten-by-ten sheet of 160×160 cells read across each row at 20 fps.
+The blue face becomes the crowned skull, the hands rise with the sword and
+the figure dissolves from the hem to the eyes. Frame 99 is black.
+
+The blue face is a pixel-art adaptation of the [Godot icon](https://godotengine.org/press/)
+by Andrea Calabró and the Godot contributors, animated under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The release carries
+the same credit in `PLAYING.txt`.
+
+## Game sprites
+
 Every sprite here is original. The `spr_*` and `UI_*` files at the top level
 are Petr's sprites from the GameMaker project. The subfolders are built
 from the sources in `tools/art/`. Run

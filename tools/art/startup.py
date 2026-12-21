@@ -481,6 +481,7 @@ def generate(folder):
             for size in sizes[:-1]
         ],
     )
+    return [folder / name for name in ("lich.png", "boot.png", "blade.png", "blade.ico")]
 
 
 if __name__ == "__main__":

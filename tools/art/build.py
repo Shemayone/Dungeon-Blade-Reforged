@@ -197,6 +197,10 @@ def build_extra(only: str | None = None) -> list[Path]:
     import importlib
 
     written = []
+    if only in (None, "startup"):
+        import startup
+
+        written.extend(startup.generate(ROOT / "godot" / "front"))
     for name in EXTRA_MODULES:
         if only and only != name:
             continue

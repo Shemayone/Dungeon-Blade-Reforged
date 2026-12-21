@@ -531,6 +531,12 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The crowned lich at launch, 21 December 2026 (save version 56)
+
+Petr chose the crowned skull from six desktop icons. Its crown and bright eyes follow the dead king on the title screen. The native boot card and the first frame of the animation share one drawing so the game can take over without a jump. The blue face becomes the [lich](play/lich.png) and goes dark from the hem upwards, leaving the eyes last. The five-second animation runs once at launch. A key or click skips it to the king's audience. The movie waits for the animation to end so the horn and picture start together. Replaying a film from the menu goes straight to the film.
+
+The Windows executable embeds the icon and the Linux zip includes a PNG for desktop launchers. Exported games start fullscreen unless the player saved a display preference. The editor keeps its window. Resize callbacks run after settings are applied so they can safely refit the menu. The version under the title includes the short Git revision to identify bug reports, with the version alone for builds without Git metadata. No rules or saves changed. No follow-up is owed for this part.
+
 ### Radnar and Varashi, 21 December 2026 (save version 56)
 
 [Radnar the Redhair](play/radnar.png) meets the first looter in camp. Accepting costs 10 silver once. Declining, including with Esc, costs nothing. He stays near the looter through the first trip and yields to actors, objects and narrow passages so a new player can always walk or fight. He takes no share or company slot. He speaks about the moor and the trade. A separate panel shows the controls with the player’s bindings. Movement, interaction and the purpose of the trip come first. Later pages open once, when the looter reaches the place or meets the danger. Click him or use F4 to review them in the order they came. After returning to camp the lessons remain on F4.

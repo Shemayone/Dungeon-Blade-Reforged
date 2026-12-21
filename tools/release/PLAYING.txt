@@ -11,12 +11,16 @@ Starting
 Windows: unzip the folder anywhere and run DungeonBlade.exe. Keep the
          other files beside it (DungeonBlade.pck, dungeon_godot.dll).
 Linux:   unzip, then run ./DungeonBlade.x86_64 (mark it executable if
-         your unzip tool did not).
+         your unzip tool did not). Use DungeonBlade.png for a launcher.
 
 The game needs a graphics card that supports OpenGL 3.3 or Vulkan.
+The first launch uses full screen. Choose a window under Options to
+keep that size on later launches. The version and short build hash
+are under the title.
 
 First steps
 -----------
+Press Esc, Enter or Space, or click, to skip the lich animation.
 Choose Prologue on the main menu to watch The Hollowmoor or replay the
 opening film, The King's Audience. Press Esc to skip either film.
 
@@ -44,5 +48,10 @@ Licence
 PolyForm Noncommercial 1.0.0: see LICENSE.txt. You may play, change and
 share the game for any noncommercial purpose. The fonts are under the
 SIL Open Font License, with their texts in fonts/.
+
+The opening adapts the Godot icon by Andrea Calabró and the Godot
+contributors into pixel art and animates it under CC BY 4.0.
+https://godotengine.org/press/
+https://creativecommons.org/licenses/by/4.0/
 
 Source: https://github.com/Shemayone/Dungeon-Blade-Reforged
