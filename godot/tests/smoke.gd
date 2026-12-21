@@ -3391,6 +3391,20 @@ func _run_chambers() -> void:
 			return _fail("the looter stands unharmed in the " + picture)
 		await _shot("21%d_%s" % [n, picture])
 		n += 1
+	# All three sizes must resolve to the same building on either side of the stair.
+	for size in ["cairn", "barrow", "great barrow"]:
+		var slug: String = size.replace(" ", "_")
+		if game.stand_at_crypt(size, false) != size:
+			return _fail("missing surface gate for " + size)
+		await _shot("215_" + slug + "_gate")
+		if game.stand_at_crypt(size, true) != size:
+			return _fail("missing landing for " + size)
+		if not game.has_light():
+			await _key(KEY_L)
+		await _shot("216_" + slug + "_crypt")
+		if not game.stand_in_crypt_octagon(size):
+			return _fail("missing eight-sided grave for " + size)
+		await _shot("217_" + slug + "_octagon")
 	await _finish()
 
 

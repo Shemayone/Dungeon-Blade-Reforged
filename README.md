@@ -38,6 +38,8 @@ On the field, mounds stand sealed, half-dug or already robbed. A sealed one want
 
 ![A plundered barrow on the field, its way in dug open](docs/play/field.webp)
 
+The hill and its doorway give you a clue to the size of the first level. A low cairn with a rough stone lintel usually holds one chamber. Look for red shields over a barrow with two or three chambers, or a bronze sun over a great barrow with four to six. [Compare the three entrances and their interiors](docs/play/crypts.png).
+
 Open the map with **M** and zoom in with **+**. Look for the same cairns and standing stones you passed on foot. An empty doorway marks an open passage, a slab marks a closed one, a broken post marks a robbed mound and a cross marks a collapse.
 
 ![The explored moor with several burial hills and their entrances](docs/play/moor.webp)
