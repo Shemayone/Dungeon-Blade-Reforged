@@ -79,6 +79,10 @@ impl Trader {
         matches!(self, Self::Collector | Self::Goldsmith)
     }
 
+    pub(crate) fn splits_proceeds(self) -> bool {
+        self == Trader::Fence || self.specialist()
+    }
+
     /// What a roadside buyer wants, and what they fear.
     pub fn specialty(self) -> Option<&'static str> {
         self.specialist().then(|| self.person().specialty.as_str())
@@ -594,7 +598,7 @@ impl CampData {
         if self.hail_interval < 2 {
             return bad("hail_interval needs at least two turns".into());
         }
-        if !self.burglars.valid() {
+        if !self.burglars.valid(&self.hired) {
             return bad("invalid burglar prices or stock".into());
         }
         if self.traders.len() != Trader::ALL.len()
@@ -1673,6 +1677,16 @@ impl World {
     /// What a trader would pay for a carried item, in tenths, and why
     /// that much. `None` if they do not buy such things.
     pub fn bid(&self, trader: Trader, id: ItemId) -> Option<(u32, String)> {
+        self.bid_after(trader, id, 0)
+    }
+
+    /// Include earlier lots of the same kind in a pending basket.
+    pub(crate) fn bid_after(
+        &self,
+        trader: Trader,
+        id: ItemId,
+        earlier: u32,
+    ) -> Option<(u32, String)> {
         let item = self.item(id);
         if item.kind == ItemKind::Coins || !self.carried_items().contains(&id) {
             return None;
@@ -1721,7 +1735,8 @@ impl World {
                     .sold
                     .iter()
                     .find(|(k, _)| *k == item.kind)
-                    .map_or(0, |(_, n)| *n);
+                    .map_or(0, |(_, n)| *n)
+                    + earlier;
                 let flood = (before * d.fence.flood_step).min(d.fence.flood_most);
                 if flood > 0 {
                     why.push_str(&format!(", {flood} less for the {before} he already has"));
@@ -2513,13 +2528,12 @@ impl World {
                 let (kind, what) = (self.item(id).kind, self.item(id).display_name());
                 self.destroy_item(id);
                 self.kept.0.push((trader, id, price));
-                self.earn(price, events);
-                // Credit the gross price before a hired hand takes a share.
+                // Camp growth and esteem use the gross price.
                 if trader.specialist() {
                     self.business(deal, price, events);
                 }
-                if trader == Trader::Fence || trader.specialist() {
-                    self.hired_cut(price, events);
+                if trader.splits_proceeds() {
+                    self.earn_sale(price, events);
                     let before = self.camp_stage();
                     self.camp.fenced += price / 10;
                     if before < Stage::Palisade && self.camp_stage() >= Stage::Palisade {
@@ -2529,6 +2543,8 @@ impl World {
                             "Stakes are going up round the camp. There is enough coming out of the ground now to be worth a fence.".to_string(),
                         );
                     }
+                } else {
+                    self.earn(price, events);
                 }
                 if trader == Trader::Fence {
                     match self.camp.sold.iter_mut().find(|(k, _)| *k == kind) {
@@ -3533,6 +3549,68 @@ mod tests {
         w.travel(&mut Vec::new());
         w.travel(&mut Vec::new());
         assert!(w.camp.sold.is_empty() && w.camp.haggled.is_empty());
+    }
+
+    #[test]
+    fn a_burglars_share_survives_the_night_and_only_splits_return_sales() {
+        use crate::burglars::{Offer, Partner};
+        let mut w = camp(7, Background::Thief);
+        w.no_wandering = true;
+        w.repute = 1;
+        let pos = w.camp_walkers()[0].pos;
+        w.player_mut().pos = pos.offset(0, 1);
+        w.refresh_sight();
+        let p = Partner::Walker(w.camp.visit, 0);
+        let purse = w.purse();
+        w.perform(Action::BargainWith(p, Offer::JoinForShare(15)));
+        assert_eq!(w.purse(), purse);
+        let h = w.hands_out()[0];
+        assert!(w.sale_shares(1000).next().is_none());
+        w.travel(&mut Vec::new());
+        assert!(!w.at_camp());
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        w.skip(
+            crate::light::DAY_TURNS + crate::light::NIGHT_TURNS,
+            &mut Vec::new(),
+        );
+        let mut events = Vec::new();
+        w.travel(&mut events);
+        assert!(w.at_camp());
+        assert_eq!(w.hire.owed, 0);
+        assert_eq!(w.hire.hands[h].lot, crate::Lot::Gone);
+        assert!(messages(&events).contains("15%"));
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        for (buyer, kind) in [
+            (Trader::Fence, ItemKind::Goblet),
+            (Trader::Goldsmith, ItemKind::Ring),
+            (Trader::Collector, ItemKind::Figurine),
+        ] {
+            beside(&mut w, buyer);
+            let id = give(&mut w, Find::plain(kind));
+            let gross = w.bid(buyer, id).unwrap().0;
+            let cut = gross * 15 / 100;
+            let bill = w.reckon(buyer, &[], &[id]);
+            assert_eq!(
+                (bill.selling, bill.shares, bill.net()),
+                (gross, cut, i64::from(cut) - i64::from(gross))
+            );
+            let before = w.funds();
+            let e = w.perform(Action::Deal(Deal::Sell(buyer, id)));
+            assert_eq!(w.funds(), before + gross - cut);
+            assert!(messages(&e).contains("15%"));
+        }
+        beside(&mut w, Trader::Fence);
+        let lots = [
+            give(&mut w, Find::plain(ItemKind::Bowl)),
+            give(&mut w, Find::plain(ItemKind::Bowl)),
+        ];
+        let bill = w.reckon(Trader::Fence, &[], &lots);
+        let before = w.funds();
+        w.strike_basket(Trader::Fence, &[], &lots);
+        assert_eq!(i64::from(before) - i64::from(w.funds()), bill.net());
+        w.travel(&mut Vec::new());
+        assert!(w.dealings.shares.is_empty());
+        assert!(w.sale_shares(1000).next().is_none());
     }
 
     #[test]

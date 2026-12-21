@@ -3938,6 +3938,7 @@ impl Game {
 
     #[func]
     fn choose_reply(&mut self, index: i32) {
+        use dungeon_core::burglars::Offer;
         use dungeon_core::dialogue::Next;
         let Some(ui) = self.dialogue.as_ref().filter(|d| d.is_visible()) else {
             return;
@@ -3948,7 +3949,7 @@ impl Game {
         match next {
             Next::Page(topic) => self.open_dialogue(topic, None),
             Next::Unavailable => (),
-            Next::Act(action @ Action::BargainWith(_, dungeon_core::burglars::Offer::Join(_))) => {
+            Next::Act(action @ Action::BargainWith(_, Offer::Join(_) | Offer::JoinForShare(_))) => {
                 self.close_dialogue();
                 self.act(action);
             }
@@ -6354,7 +6355,11 @@ impl Game {
                         action,
                         Action::Reply(_)
                             | Action::Confide(_)
-                            | Action::BargainWith(_, dungeon_core::burglars::Offer::Haggle)
+                            | Action::BargainWith(
+                                _,
+                                dungeon_core::burglars::Offer::Haggle
+                                    | dungeon_core::burglars::Offer::HaggleShare
+                            )
                     ) {
                         dialogue_roll = Some(roll);
                     }

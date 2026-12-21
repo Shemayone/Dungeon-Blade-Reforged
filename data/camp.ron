@@ -243,6 +243,8 @@
     burglars: (
         stock: (Torch, Bandage, Rations),
         buy: (120, 100), sell: (35, 50), purse: 15,
+        // Percent of sales on returning, and percentage points off on a win.
+        share: (20, 15), share_reduction: 5,
         bargain: (Hard, Standard), discount: 25, talk_turns: 2,
     ),
     confidence: Standard,

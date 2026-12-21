@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 52;
+pub const VERSION: u32 = 53;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -91,7 +91,13 @@ const MIGRATIONS: &[Migration] = &[
     before_dialogue,
     before_conversations,
     before_dealings,
+    before_shares,
 ];
+
+// World and replay readers append the empty contract table in the right place.
+fn before_shares(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Only worlds gain a tail. Replays embed the world before the action list.
 fn before_dealings(body: &[u8]) -> Result<Vec<u8>, String> {
@@ -690,6 +696,8 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
     }
     if header.version < 52 {
         raw.extend(empty_dealings()?);
+    } else if header.version == 52 {
+        raw.extend(empty_shares()?);
     }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
@@ -864,6 +872,11 @@ fn empty_dealings() -> Result<Vec<u8>, SaveError> {
         .map_err(|e| SaveError::Corrupt(e.to_string()))
 }
 
+fn empty_shares() -> Result<Vec<u8>, SaveError> {
+    postcard::to_allocvec(&crate::burglars::Dealings::default().shares)
+        .map_err(|e| SaveError::Corrupt(e.to_string()))
+}
+
 pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
     decode_replay(&fs::read(dir.join(REPLAY_FILE))?)
 }
@@ -895,14 +908,23 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
                 "this replay was made before the first expedition's hints".into(),
             ))
         }
-        48..=51 => {
+        version @ 48..=52 => {
             // Locate the end of the old world without interpreting the first
             // action count as a list of deals. Field files use decode_world.
             let (_, mut raw) = unpack(bytes)?;
             let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
-            let (_, actions) = postcard::take_from_bytes::<World<()>>(&raw).map_err(corrupt)?;
-            let end = raw.len() - actions.len();
-            raw.splice(end..end, empty_dealings()?);
+            let (remaining, tail) = if version == 52 {
+                // In 52 the world ended with street accounts and crew accounts.
+                type Accounts = std::collections::BTreeMap<usize, crate::burglars::Account>;
+                let (_, actions) = postcard::take_from_bytes::<World<(Accounts, Accounts)>>(&raw)
+                    .map_err(corrupt)?;
+                (actions.len(), empty_shares()?)
+            } else {
+                let (_, actions) = postcard::take_from_bytes::<World<()>>(&raw).map_err(corrupt)?;
+                (actions.len(), empty_dealings()?)
+            };
+            let end = raw.len() - remaining;
+            raw.splice(end..end, tail);
             return postcard::from_bytes(&raw).map_err(corrupt);
         }
         _ => {}
@@ -957,6 +979,31 @@ mod tests {
         bytes.remove(12 + len - 1);
         bytes[8..12].copy_from_slice(&(len as u32 - 1).to_le_bytes());
         bytes
+    }
+
+    #[test]
+    fn version_52_keeps_burglar_accounts_and_the_replay_action_list() {
+        let (mut old, _) = played(7, 20);
+        old.dealings.street.insert(2, Default::default());
+        let mut header = Header::of(&old);
+        header.version = 52;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let mut raw = raw
+            .strip_suffix(empty_shares().unwrap().as_slice())
+            .unwrap()
+            .to_vec();
+        assert_eq!(decode_world(&pack(&header, &raw).unwrap()).unwrap(), old);
+        let actions = vec![
+            Action::Wait,
+            Action::BargainWith(
+                crate::burglars::Partner::Walker(1, 2),
+                crate::burglars::Offer::Join(50),
+            ),
+        ];
+        raw.extend(postcard::to_allocvec(&actions).unwrap());
+        let replay = decode_replay(&pack(&header, &raw).unwrap()).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
     }
 
     #[test]

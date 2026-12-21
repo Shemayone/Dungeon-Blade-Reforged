@@ -388,6 +388,7 @@ pub struct Traveller {
     hands: Vec<(usize, Actor, Option<u32>)>,
     hire: Hire,
     street: std::collections::BTreeMap<usize, crate::burglars::Account>,
+    shares: std::collections::BTreeMap<usize, u32>,
     camp: CampState,
     settlement: crate::settlement::Settlement,
     time: u64,
@@ -792,6 +793,7 @@ impl World {
             hands,
             hire,
             street: std::mem::take(&mut self.dealings.street),
+            shares: std::mem::take(&mut self.dealings.shares),
             camp: camp_state,
             settlement: self.settlement,
             time: self.time,
@@ -901,6 +903,7 @@ impl World {
         }
         self.hire = hire;
         self.dealings.street = t.street;
+        self.dealings.shares = t.shares;
 
         // What the camp knows, on this world's ground.
         let rumours = std::mem::take(&mut self.camp.rumours);

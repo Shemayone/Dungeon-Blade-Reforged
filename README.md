@@ -44,9 +44,11 @@ Passing burglars and crews at truce or on friendly terms offer three more replie
 
 - **Trade** for a torch, bandage or rations with the silver in your purse. Show them your pack to sell one lot of supplies or grave goods. Friends give better prices.
 - **Exchange rumours** to pass on your latest lead and get one in return. If you haven't heard anything yet, tell them the price of a torch. You keep both leads.
-- **Invite them along** for one expedition. Check their job and wages, then pay the asking price or try **Bargain** once for a quarter off. You can still accept the original price if the roll fails. They take orders like other hired hands and leave when you return to camp. Staying out past dawn costs extra.
+- **Invite them along** for one expedition. Pay wages or offer a share of the loot. A neutral burglar asks for 20% and a friend asks for 15%. Choose **Bargain** once to lower the share by five percentage points or the wage by a quarter. If you fail, you can still accept the original terms.
 
-![Negotiating an expedition wage on the camp road](docs/play/burglar.png)
+With a share, you pay nothing upfront or overnight. When you get back, the fence, figurine collector and goldsmith split the proceeds with your partners until you set out again. The counter shows the deduction before you sell. Keep the loot and you owe nothing. Wage hires still charge extra for nights out.
+
+![Offering a share of the loot on the camp road](docs/play/loot-share.png)
 
 ![The two buyers and passing burglars outside the alehouse](docs/play/market.png)
 

@@ -106,6 +106,9 @@ func _ready() -> void:
 	# it is begun: the nearest field of a region of twelve.
 	if scenario not in ["region", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
+	if scenario == "shares":
+		await _run_shares()
+		return
 	if scenario == "settlement":
 		game.use_practice_field()
 		await _run_settlement()
@@ -2638,6 +2641,10 @@ func _run_gang() -> void:
 	if not game.dialogue_line().contains("Haggle") or not game.dialogue_line().contains("Join("):
 		return _fail("the crew should offer expedition terms")
 	await _shot("152b_terms")
+	await _key(KEY_3)
+	if not game.dialogue_line().contains("JoinForShare(20)") or not game.dialogue_line().contains("HaggleShare"):
+		return _fail("a crew at truce should negotiate a share")
+	await _shot("152c_share")
 	await _keys(KEY_UP, 2)
 	await _key(KEY_ENTER)
 	game.say_to_gang("Go your way")
@@ -3915,6 +3922,61 @@ func _run_speakers() -> void:
 			await _finish()
 			return
 	_fail("no burglar called out")
+
+
+func _run_shares() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	game.camp_checkpoint(39, 53, 0, 0, false)
+	if not game.do_in_reach("Talk to") or not game.dialogue_line().contains("Walker"):
+		return _fail("no passing burglar for a share")
+	var friendly: bool = game.dialogue_line().contains("Advice")
+	await _key(KEY_5 if friendly else KEY_4)
+	await _key(KEY_3)
+	var asked := 15 if friendly else 20
+	var purse := _silver("purse")
+	if not game.dialogue_line().contains("JoinForShare(%d)" % asked):
+		return _fail("no opening share " + game.dialogue_line())
+	await _key(KEY_DOWN)
+	await _shot("01_share_terms")
+	await _key(KEY_2)
+	var result: String = game.dialogue_line()
+	if not result.contains("2d6") or result.contains("Haggle") or _silver("purse") != purse:
+		return _fail("negotiate a share once at no charge " + result)
+	var rate := asked - 5 if result.to_lower().contains("success") else asked
+	if not result.contains("JoinForShare(%d)" % rate):
+		return _fail("wrong percentage " + result)
+	await _shot("02_share_roll")
+	await _key(KEY_1)
+	if not game.hired_line().contains("Torchbearer Out Follow") or _silver("purse") != purse:
+		return _fail("a share should cost no silver up front")
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("camp false"):
+		return _fail("take the new partner out")
+	if not game.hand_item("grave figurine", 1):
+		return _fail("put the find in the pack")
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail") or not game.silver_line().contains("visit 2 camp true"):
+		return _fail("bring the loot back")
+	if not game.hired_line().contains("out 0") or not game.hired_line().contains("owed 0"):
+		return _fail("the partner should leave without wages")
+	game.trade_line("open collector")
+	var basket: String = game.trade_line("sell figurine")
+	var gross := _band_number(basket, "selling")
+	var net := gross - int(gross * rate / 100.0)
+	if gross <= 0 or _band_number(basket, "net") != -net:
+		return _fail("the counter must deduct the share " + basket)
+	await _shot("03_split")
+	purse = _silver("purse")
+	await _key(KEY_ENTER)
+	if _silver("purse") != purse + net:
+		return _fail("the split should match the quoted amount")
+	await _key(KEY_ESCAPE)
+	await _shot("04_paid")
+	await _finish()
 
 
 func _run_burglar() -> void:
