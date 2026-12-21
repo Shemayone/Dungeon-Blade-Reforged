@@ -189,7 +189,7 @@ if __name__ == "__main__" and "--creatures" in sys.argv:
 # Modules with a build() that returns {path under godot/art: PIL image}.
 EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "structures_extra", "tiles_districts",
                  "surface_camp", "moor", "crypts", "ui_art", "pack_gear", "petr_barrows", "players", "gear", "portraits", "grubstake",
-                 "endings", "magic", "maelis_portrait", "ysveth_portrait", "camp_portraits")
+                 "endings", "magic", "maelis_portrait", "ysveth_portrait", "camp_portraits", "whisperers")
 
 
 def build_extra(only: str | None = None) -> list[Path]:

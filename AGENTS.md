@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8". Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 52.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 754 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 62 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 53.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 761 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 63 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -198,7 +198,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `spirit.rs` | The mourning shade and the urn swarm |
 | `guardian.rs` | Wights and their grave goods; stone wardens |
 | `wight.rs` | Parley with the dead who claim their goods |
-| `haunt.rs` | Whisperers: ghosts that follow and talk |
+| `haunt.rs` | Whisperers at the edge of light, true and false hints, voluntary scouting and camp |
+| `voices.rs` | Three origins, fallen looters, questions and promises. `data/voices.ron` holds the rules, `data/text/voices.ron` the lives and replies. Tests cover each personal story, a former looter, refusal, binding, time, free scouting, grudges, return and release. A region test checks a pledged companion and a stolen ring across two fields and back. |
 | `deep.rs` | The wraith, the bone heap, the blood-bound |
 | `lord.rs` | Barrow lords, their halls and banes |
 | `hand.rs` | The three hands of the lich and their jars |
@@ -274,7 +275,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2 |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
-| `settings.rs` | The player's settings in `user://settings.cfg`: 32 bindable actions, text size, contrast, display, volumes, hints |
+| `settings.rs` | The player's settings in `user://settings.cfg`: 33 bindable actions, text size, contrast, display, volumes, hints |
 | `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
 | `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
@@ -291,6 +292,7 @@ Numbers, in `data/`:
 
 | File | What |
 | --- | --- |
+| `voices.ron` | Whisperer reactions, thresholds, timing and chances |
 | `creatures.ron` | Every creature's row: tier, family, stats, steps, the stairs trait |
 | `items.ron`, `materials.ron` | Items, sizes, weights, slots, stacks; metals and conditions |
 | `backgrounds.ron` | The eight backgrounds |
@@ -304,7 +306,7 @@ Numbers, in `data/`:
 | `fields/` | Mound kinds and field profiles by ring |
 | `tombs/*.ron` | The hand-made tombs |
 
-Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`. Conventions are in `data/text/README.md`. Every new creature, item or skill needs an article in `codex.ron` (a test checks).
+Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`. Conventions are in `data/text/README.md`. Every new creature, item or skill needs an article in `codex.ron` (a test checks).
 
 ## 9. Setting up and checking a change
 
@@ -358,6 +360,8 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Magic probe.** `build.bat --magic` or `godot --path godot res://tests/magic.tscn` opens ten practice cases. `godot/tests/magic.gd` also drives the `magic` smoke scenario on base seed 7. It sends Z and Enter and checks natural rolls, action costs, targets and effects using `qa_magic_check` and `qa_magic_state`. [Rites and capture guide](docs/magic/README.md) lists the seed offsets. `qa_magic_frame` reports each stage. The driver checks the three imported strip sizes and the stage order and saves 61 frame and trace pairs.
 
+The `voices` run calls `whisperer_line` with each era, clicks its tile, reopens with D and asks a name, hears a memory and makes a promise. It completes the Bronze request, answers a question and releases the ghost. `tools/art/whisperers.py` draws four spectral poses and three portrait stages per era, plus one spectral silhouette per looter background in `player/whisperer_fallen.png`. Run it from the root with a `build/` directory for a proof sheet. `test_bestiary.py` checks the generated sheets against the files.
+
 The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits the ranger. The `gang` run also checks a crew's trade and recruitment pages after a truce.
 
 The `dialogue` run uses `stand_by_trader` and `dialogue_line` to check the red tent, camera, numbered choices, checks, mouse selection, delivery, trade and farewell. The `story` run checks her conversation again after the reveal.
@@ -378,6 +382,8 @@ Writing a scenario:
 **The playtest driver** (`godot/tests/playtest.gd`) takes no shortcuts: it plays a text file of `key`, `keys`, `click`, `drag`, `walk X Y`, `bump`, `pick <label>`, `map N`, `dump N`, `shot`, `save`, `wait`, `fuzz N seed` lines and prints the log after each. Use it for QA passes and for reproducing a player's report.
 
 ## 11. Art, sound and music
+
+**Sprite refreshes.** When Petr asks for a sprite refresh, first show him a preview of the proposed sprites in chat, before replacing the current art or integrating the new sprites into the game.
 
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
 
@@ -413,7 +419,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 52. `Action::BargainWith` follows the earlier dialogue actions. Version 52 appends `Dealings` to the world, including in shelved fields and at the end of the starting world in old replays. The version 51 test checks both formats. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
+- `save::VERSION` is 53. Version 53 appends `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration test loads an active ghost in a version 52 world and replay.  `Action::BargainWith` follows the earlier dialogue actions. Version 52 appends `Dealings` to the world, including in shelved fields and at the end of the starting world in old replays. The version 51 test checks both formats. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
 - `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.
 - Saved enums: add variants at the end. A `#[serde(skip)]` field costs no version, but is lost on load.

@@ -177,7 +177,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   Q: listen.   R: rest.
-O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
+D: speak to the Whisperer.   O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
 THE PACK (I)
@@ -610,10 +610,11 @@ impl INode2D for Game {
         self.hover = level
             .cell(cell.0, cell.1)
             .filter(|c| {
-                self.world.is_visible(pos)
-                    && (c.has_entities()
-                        || creature
-                        || self.world.camp_walkers().iter().any(|w| w.pos == pos))
+                self.world.whisperer_in_view() == Some(pos)
+                    || self.world.is_visible(pos)
+                        && (c.has_entities()
+                            || creature
+                            || self.world.camp_walkers().iter().any(|w| w.pos == pos))
             })
             .map(|_| cell);
         // The visible part of the map changes while the camera glides.
@@ -1063,13 +1064,31 @@ impl INode2D for Game {
 
         // What follows: a pale shape at the edge of the light that is
         // never quite still and never quite there.
-        if let Some(pos) = self.world.whisperer_in_view() {
+        if let Some(mut ghost) = self.world.apparition() {
+            if self
+                .dialogue
+                .as_ref()
+                .is_some_and(|d| d.is_visible() && d.bind().speaking_to_ghost())
+            {
+                ghost.pose = 1;
+                ghost.opacity = dungeon_core::voices::Apparition::SPEAKING;
+            }
+            let pos = ghost.pos;
             if pos.x >= x0 && pos.x < x1 && pos.y >= y0 && pos.y < y1 {
-                let sway = (self.anim_time * 1.3).sin() as f32;
-                let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE + Vector2::new(0.0, sway);
-                let alpha = 0.5 + 0.12 * (self.anim_time * 0.9).cos() as f32;
-                let frame = (self.anim_time * 1.5) as u32;
-                if !self.art.ghost(&mut canvas, frame, at, alpha) {
+                let at = Vector2::new(pos.x as f32, pos.y as f32) * TILE;
+                let alpha = ghost.opacity
+                    + if self.settings.contrast {
+                        0.24
+                    } else {
+                        0.015 * (self.anim_time * 0.87).sin() as f32
+                    };
+                if !self.art.ghost(
+                    &mut canvas,
+                    ghost,
+                    at,
+                    alpha,
+                    pos.x > self.world.player().pos.x,
+                ) {
                     paint::ghost(&mut canvas, at, alpha);
                 }
             }
@@ -1261,7 +1280,7 @@ impl INode2D for Game {
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
             if button.is_pressed() {
-                self.on_click(button.get_button_index());
+                self.on_click(button.get_button_index(), button.get_position());
             }
         }
     }
@@ -3118,7 +3137,11 @@ impl Game {
     #[func]
     fn whisperer_line(&mut self, what: GString) -> GString {
         let mut said = "";
+        use dungeon_core::voices::Era;
         match what.to_string().as_str() {
+            "hesk" => self.world.practice_voice(Era::Hesk),
+            "bronze" => self.world.practice_voice(Era::Bronze),
+            "lost" => self.world.practice_voice(Era::Lost),
             "piece" => {
                 let mut torc = dungeon_core::loot::Find::plain(dungeon_core::ItemKind::Torc);
                 torc.notable = true;
@@ -6152,6 +6175,7 @@ impl Game {
             }
             Key::E => self.act(Action::Search),
             Key::R => self.act(Action::Rest),
+            Key::D if !echo => self.talk_to_ghost(),
             Key::V => self.act(Action::SetPace(self.world.chosen_pace().next())),
             Key::Q => self.act(Action::Listen),
             Key::M if !echo => {
@@ -6235,6 +6259,11 @@ impl Game {
             replay.actions.push(action);
         }
         let events = self.world.perform(action);
+        if matches!(action, Action::AnswerGhost(..))
+            && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
+        {
+            self.close_dialogue();
+        }
         self.feedback.start(&self.world, &events);
         if let Some(trace) = &mut self.probe_trace {
             trace.clone_from(&events);
@@ -6472,6 +6501,13 @@ impl Game {
             self.set_inventory_visible(false);
         }
         self.refresh_ui();
+    }
+
+    fn talk_to_ghost(&mut self) {
+        if let Some(topic) = self.world.ghost_topic() {
+            self.audio.play("whisper");
+            self.open_dialogue(topic, None);
+        }
     }
 
     fn dialogue_open(&self) -> bool {
@@ -7720,7 +7756,26 @@ impl Game {
             .map(|(_, path)| path)
     }
 
-    fn on_click(&mut self, button: MouseButton) {
+    fn on_click(&mut self, button: MouseButton, point: Vector2) {
+        // The apparition occupies no entity slot and can move between
+        // frames. Test the actual click against its current tile.
+        if button == MouseButton::LEFT {
+            if let Some(at) = self.world.whisperer_in_view() {
+                let local = self
+                    .base()
+                    .get_global_transform_with_canvas()
+                    .affine_inverse()
+                    * point;
+                let tile = Rect2::new(
+                    Vector2::new(at.x as f32, at.y as f32) * TILE,
+                    Vector2::splat(TILE),
+                );
+                if tile.contains_point(local) && self.world.actor_at(at).is_none() {
+                    self.talk_to_ghost();
+                    return;
+                }
+            }
+        }
         let Some(pos) = self.hovered_pos() else {
             return;
         };
@@ -8187,26 +8242,7 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
             _ => {}
         }
     }
-    let held = main.and_then(|(_, it)| {
-        Some(match it.kind {
-            K::Sword => "sword",
-            K::TwoHandedSword => "greatsword",
-            K::Dagger | K::Knife => "dagger",
-            K::Spear => "spear",
-            K::ProbingPole => "pole",
-            K::Axe | K::Handaxe => "axe",
-            K::TwoHandedAxe => "greataxe",
-            K::Mace => "mace",
-            K::TwoHandedMace => "maul",
-            K::Pickaxe => "pick",
-            K::Shovel => "shovel",
-            K::Crowbar => "crowbar",
-            K::Bow => "bow",
-            K::Torch if it.lit => "torch",
-            K::OilLamp => "lamp",
-            _ => return None,
-        })
-    });
+    let held = main.and_then(|(_, it)| held_sheet(it.kind, it.lit));
     let flame = matches!(look, "mage" | "sorcerer") && main.is_none();
     if flame {
         // The plain figure has the flame in hand, and nothing else in it.
@@ -8259,4 +8295,26 @@ impl Game {
         );
         true
     }
+}
+
+pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'static str> {
+    use dungeon_core::ItemKind as K;
+    Some(match kind {
+        K::Sword => "sword",
+        K::TwoHandedSword => "greatsword",
+        K::Dagger | K::Knife => "dagger",
+        K::Spear => "spear",
+        K::ProbingPole => "pole",
+        K::Axe | K::Handaxe => "axe",
+        K::TwoHandedAxe => "greataxe",
+        K::Mace => "mace",
+        K::TwoHandedMace => "maul",
+        K::Pickaxe => "pick",
+        K::Shovel => "shovel",
+        K::Crowbar => "crowbar",
+        K::Bow => "bow",
+        K::Torch if lit => "torch",
+        K::OilLamp => "lamp",
+        _ => return None,
+    })
 }

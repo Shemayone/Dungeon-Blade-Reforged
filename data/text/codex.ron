@@ -651,11 +651,20 @@
                     text: ["About once in a hundred turns, and more often as the looter's dread grows, it says something. It may be a true thing about the district, a false one, the name of a tomb's owner, something about looters who died in this field before, or nothing. Dread rises for as long as it follows. Whispers appear in the log in their own colour."],
                 ),
                 (
+                    heading: "Speaking to the dead",
+                    text: [
+                        "Press D or click the figure to answer it. A question will wait while you fight. Words cost no turns. Ask its name and listen to a memory to hear its request. Ask again for the next step.",
+                        "A witness from the court of [builders] remembers the wizard-kings. One of the first dead remembers the river before the mounds. A lost adventurer may be a looter you once played.",
+                        "A friend may scout without being ordered and spares you the slow rise of dread. The dark is still dangerous. Broken promises, salt and binding can earn a grudge. A bitter voice lies more often.",
+                    ],
+                ),
+                (
                     heading: "Getting rid of one",
                     list: [
-                        "Lay the wanted piece back in its tomb.",
+                        "A wandering owner will accept its piece at the grave. A voice tied to you by a promise or by the story may return underground.",
+                        "Fulfil its request and say goodbye for good. A bound ghost must first be freed.",
                         "Leave the district it haunts.",
-                        "Go back to [camp]. One in six follows even there, and waits at the edge of the firelight.",
+                        "Go back to [camp]. One in six follows even there. A promise or a jealous attachment can bring one home every time.",
                     ],
                 ),
             ],

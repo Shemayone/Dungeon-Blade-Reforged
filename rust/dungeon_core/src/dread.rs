@@ -112,6 +112,10 @@ impl World {
             return;
         }
         let nerve = self.nerve();
+        let rise = rise - self.shelter(events);
+        if rise <= 0 {
+            return;
+        }
         let player = self.player_mut();
         player.dread += rise;
         events.push(Event::Message(format!(

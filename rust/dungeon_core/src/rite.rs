@@ -521,7 +521,9 @@ impl World {
 
     /// Whether whisperers have stopped weighing on the looter's nerve.
     pub(crate) fn whisperers_are_company(&self) -> bool {
-        self.sorcery.bound || self.mark_rung().is_some_and(|r| r.ignored >= 1)
+        self.sorcery.bound
+            || self.voice_friend()
+            || self.mark_rung().is_some_and(|r| r.ignored >= 1)
     }
 
     /// Whether one of the dead leaves the looter be for the marks on
@@ -1563,10 +1565,12 @@ impl World {
             Miscast::Reversed => self.rite_reversed(rite, target, events),
             Miscast::Whisperer => {
                 if self.haunt.is_none() && self.whisperer_comes(None, events) {
+                    self.voice_binding(false);
                     self.sorcery.unbindable = true;
                     self.sorcery.bound = false;
                 } else if self.haunt.is_some() {
                     self.sorcery.bound = false;
+                    self.voice_binding(false);
                     self.sorcery.unbindable = true;
                     say(
                         events,
@@ -1796,6 +1800,7 @@ impl World {
                 );
             }
             (RiteId::BindAWhisperer, _) => {
+                self.voice_binding(true);
                 self.sorcery.bound = true;
                 let name = self
                     .haunt
@@ -2141,11 +2146,14 @@ impl World {
     /// The bound whisperer goes ahead and tells what is in the nearest
     /// room the looter is not standing in.
     pub(crate) fn ask_scout(&mut self, events: &mut Vec<Event>) -> u32 {
-        let d = rites();
         if !self.sorcery.bound || self.haunt.is_none() {
             say(events, "Nothing is bound to you to ask.");
             return 0;
         }
+        self.scout_room(false, events)
+    }
+    pub(crate) fn scout_room(&mut self, volunteer: bool, events: &mut Vec<Event>) -> u32 {
+        let d = rites();
         let here = self.player().pos;
         let centre = |r: &crate::restock::Room| {
             GridPos::new(
@@ -2164,7 +2172,11 @@ impl World {
             .min_by_key(|n| (centre(&self.rooms[*n]).distance(here), *n));
         let nerve = self.nerve();
         let player = self.player_mut();
-        player.dread += d.ask_dread;
+        if !volunteer {
+            player.dread += d.ask_dread;
+        } else if room.is_none() {
+            return 0;
+        }
         let dread = player.dread.min(nerve);
         let Some(n) = room else {
             say(
@@ -2228,7 +2240,9 @@ impl World {
                 n => format!("{n} things"),
             }
         )));
-        say(events, format!("Dread {dread} of {nerve}."));
+        if !volunteer {
+            say(events, format!("Dread {dread} of {nerve}."));
+        }
         100
     }
 

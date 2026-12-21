@@ -624,23 +624,8 @@ impl World {
 
     /// The one that follows for good attaches itself, or comes back.
     fn follower_comes(&mut self, events: &mut Vec<Event>) {
-        if self.haunt.is_some() {
-            // One already follows: it is the one.
-            if let Some(h) = self.haunt.as_mut() {
-                h.zone = None;
-                self.story.follower = Some(h.name.clone());
-            }
-            return;
-        }
-        if self.whisperer_comes(None, events) {
-            if let Some(h) = self.haunt.as_mut() {
-                // It keeps to no district: it keeps to the looter.
-                h.zone = None;
-                match &self.story.follower {
-                    Some(name) => h.name = name.clone(),
-                    None => self.story.follower = Some(h.name.clone()),
-                }
-            }
+        if self.haunt.is_some() || self.appear(None, true, events) {
+            self.remember_follower();
         }
     }
 
