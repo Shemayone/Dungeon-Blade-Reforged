@@ -187,31 +187,55 @@ def princess(pose, *, bound=True, awake=False):
     elif reach:
         f.stroke("wfDHdfw", (37+x, 22), (45, 28), (51, 19))
         f.stamp(49, 10, """
-            .......H
-            ....H.D
-            ....DDH...H
-            .D..HHD..D
-            .d.DHDdHD
-            .DHHDHDd..HD
-            .dHHDdddDd
-            .dDDdd
-            fdDdf
-            fddf
+            ........H
+            .......DH
+            ......dH..H
+            ..D..dH.dH
+            ..dDDHHDH.D
+            ..fDHHDDDD
+            ..dDHHDDd
+            ..dDDdff
+            .fdDdf
+            .fdDf
         """)
         if bound:
             f.stamp(47, 19, CUFF)
     else:
-        f.stroke("wfDHdfw", (36, 22+y), (41, 32+y), (47, 31+y))
-        f.stamp(45, 28+y, """
-            ......D
-            ....dD
-            ..dDHDDHHHD
-            .dDDHHHDDDdD
-            .fDDDDdddDf.D
-            ..fdddf.dd.D
-            ....df.D..d
-            ........d
+        # A slack hand beyond the cuff. She turns the palm up on waking.
+        f.stamp(37, 22+y, """
+            fdf
+            fDdf
+            fDDdf
+            fdHDf
+            wdHDdf
+            wfDHDf
+            .fdHDdf
+            .wdDHDdf
+            ..fDHHHHDdf
+            ..wdDHHDDDDd
+            ...fdDDDdddf
+            ....ffff
         """)
+        if awake:
+            f.stamp(46, 27+y, """
+                ...........H
+                ....D.....DH
+                ....dH...DH.H
+                ...dDHHDDHDH
+                dDHHDDHHDdd
+                ddDdDDdddf
+                ...ffff
+            """)
+        else:
+            f.stamp(46, 29+y, """
+                ....ddD
+                ..dDDHHDd
+                dDHHDDDDHDd
+                ddDDdfdDdDHd
+                ..fDd..dDfDD
+                ...d....dD.D
+                .........d.d
+            """)
         if bound:
             f.stamp(42, 30+y, CUFF)
     f.stamp(17+x, 17+y, DRESS)
@@ -255,7 +279,8 @@ def princess(pose, *, bound=True, awake=False):
         ..oO
         ..o
     """)
-    f.stroke("wfDHdfw", (22+x, 23+y), (18+x, 31+y), (18+x, 38+y))
+    f.stroke("wfDHdfw", (22+x, 23+y), (18+x, 31+y), (17+x, 35+y))
+    f.stroke("wfDHdf", (17+x, 35+y), (18+x, 38+y))
     f.stamp(15+x, 22+y, """
         ......iI4FII
         ....iIF44Iii
@@ -266,14 +291,17 @@ def princess(pose, *, bound=True, awake=False):
         .ioOGGo
         i
     """)
-    f.stamp(15+x, 38+y, """
-        .fdDDdf
-        .fdDHHd
-        ..dDHHdf
-        ..dDDdwd
-        ..DdDd.wD
-        ..d.dDw.w
-        .....dw
+    f.stamp(12+x, 37+y, """
+        ....fDHdfw
+        ...wfDHdfw
+        ...fDHHdff
+        ..wfDHDDdf
+        ..fdHDdDdD
+        ..dHDdDdfD
+        ..dDfDDf.f
+        ..dfdDdw
+        ...fDd
+        ....f
     """)
     if bound:
         f.stamp(14+x, 35+y, CUFF)

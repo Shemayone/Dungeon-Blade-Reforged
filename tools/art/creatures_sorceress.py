@@ -124,14 +124,14 @@ rrrkkkkrROpRrrrROrrr
 # The close arm turns back towards the face. One raised finger
 # is outlined against dark hair or veil, away from the mouth.
 HAND = """
-................wI
-...............wIFw
-..............wIFw
-.............kIFw..I
-.............kIFwiIw
-............kiIFIIw
-............kiI4Fiw
-...........koGIIi
+................kw
+................kFw
+...............kIFw
+..............kiFikw
+.............kiIFwIFw
+............wiIFFiIiw
+............kIF4Iiiw
+...........koGIIiw
 ..........iRpOGw
 .........iI4Rp
 ........iI4FIo
@@ -185,12 +185,12 @@ def seated(f, veiled):
 # The casting pose leaves both sides of the waist open. Her elbow turns
 # out to lift her hair, the mantle falling behind that arm in a long arc.
 LIFT = """
-..............IF
-............iFI
-..........iIFIIiF
-..........IFiIIi
-.........iI4FIiw
-.........oGIIi
+.............iIFFw
+............iIFwwI
+..........wIFiwkv
+..........IFIIwiF
+.........iI4FIIiw
+.........oGIIiw
 ........wropG
 .......wiIFp
 ......wiIFi
@@ -333,35 +333,33 @@ P...pPppRp...R
 
 def spell(f, pose):
     if pose == 2:
-        f.stroke("kiIFIIiw", (39, 22), (45, 26), (53, 21))
-        f.stamp(50, 16, """
-            ....I...F
-            ...I...FI
-            ..iF..II...I
-            ..IFIIFIiII
-            .iI4FFIIi
-            wiIIFIIi..iI
-            ORpiIIiIiI
-            GOpRooi
-            .GOpr
+        f.stroke("kiIFIiw", (39, 22), (45, 26), (52, 23))
+        f.stamp(49, 17, """
+            .......IF
+            ......IF...F
+            ..F..IF..IFi
+            ..IIIF4FFIi.I
+            ..wiI4FFIiII
+            .OGpIFIIiw
+            .oGpRiiw
+            ...op
         """)
         f.stamp(46, 2, DROP)
         f.stamp(43, 1, "P.........P.....p\n.p.......J......P\n..P....p.......p\n...p..........p")
         f.stamp(42, 8, "PpR...............pP\n..rp\n.................rpR")
-        f.stroke("p", (53, 24), (55, 28), (59, 29), (62, 28))
+        f.stroke("p", (52, 23), (55, 28), (59, 29), (62, 28))
         f.stroke("R", (52, 23), (53, 30), (56, 35), (62, 37))
     else:
-        f.stroke("wiIFIiw", (37, 20+pose), (46, 28+pose), (50, 27+pose))
-        f.stamp(45, 22+pose, """
-            .....I.......F
-            .....F......I
-            .....I....IF..I
-            ....iFI..IF.II
-            ...iI4FIIFII
-            ..wiI4FFIIi
-            .GOpIIIIiw
-            GOopRriw
-            o..Rp
+        f.stroke("wiIFIiw", (37, 20+pose), (45, 28+pose), (48, 28+pose))
+        f.stamp(45, 23+pose, """
+            ............F
+            ....F......IF
+            ....iF....IFi.I
+            ....wIFIIIFiIF
+            ...oGI4FFFIii
+            ..OGopIFIIiw
+            ..o.Rpriiw
+            ....Rp
         """)
         f.stamp(47, 8-pose, DROP if not pose else tint(DROP, "J4pP", "4JPR"))
         f.stamp(48, 5 if pose else 6, "....p......P\n.P" if pose else ".........p\np")
@@ -372,15 +370,15 @@ def spell(f, pose):
 def apparition(f):
     # A pair of echoes behind the living arms, pulling at the veil.
     f.stroke("kvVavk", (25, 24), (16, 21), (10, 14))
-    f.stamp(4, 8, """
-        .a..A
-        .Va.a..A
-        ..aVa.a
-        a.VAaVa
-        .avaAVV
-        ..Vaavv
-        ...vvro
-        ....OOR
+    f.stamp(2, 7, """
+        ...A
+        .A.aA
+        ..AaAa...a
+        ...aaAavaV
+        ....vaAVa
+        .....vaav
+        ......vvR
+        ......vRo
     """)
     f.stamp(1, 15, """
         .......rRr
@@ -406,15 +404,15 @@ def apparition(f):
         ..r.rrr
     """)
     f.stroke("kvVavk", (42, 24), (44, 32), (52, 37))
-    f.stamp(50, 35, """
-        .r
-        RpVVva
-        .rovVaAaa
-        ...vva...aA
-        ...vaVa
-        ....V.Va
-        ....a...A
-        ....A
+    f.stamp(49, 35, """
+        ..r
+        .RpVVva
+        ..rovVaAa
+        ....vvaaAaaaA
+        .....vvaV
+        ......vvaaA
+        .......vvaa
+        ..........A
     """)
 
 
@@ -507,17 +505,18 @@ def buyer(pose, veiled):
     f.stroke("rRpRr", (38, 22), (45, 28), (45, 33))
     seated(f, veiled)
     f.stamp(15, 32, LAP)
-    f.stamp(37, 29, """
-        ......oRppR
-        ......OGooor
-        ......wpOGG
-        ......iRprw
-        ....iI4FFi
-        ..iIF4FFIi
-        .iIFIIIFiw
-        iFiiIIiIi
-        I.iF.I.iI
-        ..I..I..i
+    f.stamp(35, 29, """
+        ........oRppR
+        ........OGooor
+        ........wpOGG
+        .........iRpww
+        .......iI4FIiw
+        .....wIF4FFIiw
+        ...wiIiiIFIIw
+        ..wIiwiIFiIiw
+        ....wIFiiIiw
+        ...wIiwIIw
+        ......wiw
     """)
     flame = ("..p\n.pP\n.pPp\npGJp\npJGp\n.Oo",
              "...p\n..Pp\n.pPp\npGJGp\npJGp\n.Oo",
