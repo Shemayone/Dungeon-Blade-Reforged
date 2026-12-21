@@ -11,7 +11,8 @@ use dungeon_core::{Action, Background, Trader, World};
 
 /// The saves of the released builds: the folder, and the save version
 /// it was written at.
-const RELEASES: &[(&str, u32)] = &[("v0.8", 48)];
+// Keep the original 0.8 candidate alongside the save made for publication.
+const RELEASES: &[(&str, u32)] = &[("v0.8", 48), ("v0.8.0", 57)];
 
 fn folder(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -1071,3 +1071,7 @@ Press D or click the apparition to [talk](play/whisperer.png). The key can be re
 One companion at a time can ask for a promise. Each story needs two acts in the world. The courtier wants a name restored at a grave and spoken in daylight. The first dead seek the old riverbank and a cold hearth in darkness. The adventurer wants a witness at the place of death and a remembrance at the alehouse. The living can keep the company of the dead or release them for good once any binding is undone. Parting eases dread and softens one later fright.
 
 Save 53 carries the relationship with the traveller. An object claimed by the dead gets a new item number when changing fields and keeps its original grave. Older saves and replay starts retain the existing follower’s name and binding. We assign those ghosts a court life because older saves recorded no era. The decision still needing play feedback is how often a question should come and how far a player should have to look to see the figure against different floors.
+
+### First public build, 21 December 2026 (save version 57)
+
+The tag is `v0.8` and the Windows and Linux downloads use that name. The version 48 candidate already occupied the `v0.8` test folder, so the release save uses the full workspace version, `v0.8.0`. The test loads both and takes a turn in each. The release notes link directly to the two builds and the quick start explains Radnar’s offer. We still need feedback from first-time players.
