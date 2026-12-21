@@ -74,6 +74,9 @@ pub const SAVE_TURNS: u32 = 5;
 /// rest of the time is not spent bleeding over it.
 pub const FAILED_DRESSING: u32 = 3;
 
+/// The most a creature gains for lying deeper than its tier.
+pub const OUT_OF_TIER_MOST: i32 = 2;
+
 impl World {
     // ---- what the looter fights with -----------------------------------
 
@@ -258,7 +261,8 @@ impl World {
             .iter()
             .map(|m| m.value)
             .sum();
-        let defence = self.actor(target).kind.stats().map_or(6, |s| s.defence);
+        let defence =
+            self.actor(target).kind.stats().map_or(6, |s| s.defence) + self.out_of_tier(target);
         combat::hit_chance(bonus, defence)
     }
 
@@ -364,7 +368,11 @@ impl World {
         // of 6 and takes the blow a degree harder.
         let state = self.actor(target).mind.state;
         let unaware = state.is_unaware() && !matches!(blow, Blow::Reach | Blow::Opening);
-        let defence = if unaware { 6 } else { stats.defence };
+        let defence = if unaware {
+            6
+        } else {
+            stats.defence + self.out_of_tier(target)
+        };
         // A blow at one of a gang is a blow at all of them.
         self.gang_struck(target, events);
         let name = if unaware && self.actor(target).revealed {
@@ -637,7 +645,8 @@ impl World {
         // is told by the fall and not by how hurt it was.
         let left = {
             let a = self.actor(target);
-            (stats.hits + a.extra_hits).saturating_sub(a.hits_taken)
+            (stats.hits + a.extra_hits + self.out_of_tier(target) as u32)
+                .saturating_sub(a.hits_taken)
         };
         let hits = match wound::classify(dealt, stats.threshold) {
             Hurt::None => {
@@ -662,7 +671,7 @@ impl World {
             }
             Hurt::Mortal => {
                 line += "A killing blow.";
-                stats.hits
+                stats.hits + self.actor(target).extra_hits + self.out_of_tier(target) as u32
             }
         };
         events.push(Event::Message(line));
@@ -692,9 +701,10 @@ impl World {
         if self.actor(target).mind.state.is_unaware() {
             self.start_hunting(target, false, events);
         }
+        let deeper = self.out_of_tier(target) as u32;
         let actor = &mut self.actors[target.0 as usize];
         actor.hits_taken += hits;
-        if actor.hits_taken >= stats.hits + actor.extra_hits {
+        if actor.hits_taken >= stats.hits + actor.extra_hits + deeper {
             actor.alive = false;
             actor.grabbing = false;
             let at = actor.pos;
@@ -960,6 +970,19 @@ impl World {
 
     // ---- creatures act -------------------------------------------------
 
+    /// The out-of-tier bonus: a creature whose home is in a maze
+    /// district deeper than its own tier gains 1 Attack, Defence and Hit
+    /// for each tier of the difference, at most 2.
+    pub fn out_of_tier(&self, id: ActorId) -> i32 {
+        let actor = self.actor(id);
+        let Some(stats) = actor.kind.stats() else {
+            return 0;
+        };
+        self.district_at(actor.mind.home).map_or(0, |d| {
+            (d.tier as i32 - stats.tier as i32).clamp(0, OUT_OF_TIER_MOST)
+        })
+    }
+
     /// True if a creature can see the looter from where it stands.
     pub fn creature_sees_player(&self, id: ActorId) -> bool {
         let actor = self.actor(id);
@@ -1033,6 +1056,10 @@ impl World {
             format!("{who} strikes at you")
         };
         let mut parts = vec![Modifier::new("Attack", stats.attack)];
+        let deeper = self.out_of_tier(id);
+        if deeper > 0 {
+            parts.push(Modifier::new("deeper than its kind", deeper));
+        }
         // The dead of a hand's districts strike as they are told to.
         if self.under_command(id) {
             parts.push(Modifier::new(

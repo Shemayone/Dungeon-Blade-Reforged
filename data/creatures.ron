@@ -49,7 +49,7 @@
         id: Ghoul,
         name: "ghoul",
         description: "Lean, grey and patient. They eat the dead and prefer the dying, and they come from more than one side.",
-        stats: (tier: 2, attack: 5, defence: 10, damage: 5, armour: 0, threshold: 7, hits: 4, pace_x100: 90, initiative: 8, might: 6, sight: 8, sight_of_light: 20, group: (2, 4), traits: (numbing: true, flanks: true)),
+        stats: (tier: 2, attack: 5, defence: 10, damage: 5, armour: 0, threshold: 7, hits: 4, pace_x100: 90, initiative: 8, might: 6, sight: 8, sight_of_light: 20, group: (2, 4), traits: (stairs: true, numbing: true, flanks: true)),
     ),
     (
         id: BogDead,
@@ -85,7 +85,7 @@
         id: Wight,
         name: "wight",
         description: "A lord of the old people, guarding what was buried with it. Its tomb is colder than the corridor, and it knows who has its goods.",
-        stats: (tier: 3, attack: 8, defence: 13, damage: 7, armour: 2, threshold: 10, hits: 6, pace_x100: 100, initiative: 7, might: 8, sight: 10, sight_of_light: 24, dread: 3, traits: (drains: true)),
+        stats: (tier: 3, attack: 8, defence: 13, damage: 7, armour: 2, threshold: 10, hits: 6, pace_x100: 100, initiative: 7, might: 8, sight: 10, sight_of_light: 24, dread: 3, traits: (stairs: true, drains: true)),
     ),
     (
         id: MourningShade,
@@ -103,7 +103,7 @@
         id: MaskedDead,
         name: "masked dead",
         description: "A body of rank under a mask of metal. While the mask is on its face nothing wakes it.",
-        stats: (tier: 3, attack: 8, defence: 12, damage: 7, armour: 2, threshold: 9, hits: 5, pace_x100: 100, initiative: 7, might: 7, sight: 10, sight_of_light: 24),
+        stats: (tier: 3, attack: 8, defence: 12, damage: 7, armour: 2, threshold: 9, hits: 5, pace_x100: 100, initiative: 7, might: 7, sight: 10, sight_of_light: 24, traits: (stairs: true)),
     ),
     (
         id: TombCultist,
@@ -139,7 +139,7 @@
         id: BloodBound,
         name: "blood-bound",
         description: "Living, and not their own: a red thread at the wrist ties them to the sorceress. They do not fear and they do not tire.",
-        stats: (tier: 4, attack: 10, defence: 13, damage: 8, armour: 2, threshold: 11, hits: 6, pace_x100: 100, initiative: 9, might: 7, sight: 1, sight_of_light: 20, family: Living, group: (2, 4)),
+        stats: (tier: 4, attack: 10, defence: 13, damage: 8, armour: 2, threshold: 11, hits: 6, pace_x100: 100, initiative: 9, might: 7, sight: 1, sight_of_light: 20, family: Living, group: (2, 4), traits: (stairs: true)),
     ),
     (
         id: HandOfTheLich,
@@ -157,6 +157,6 @@
         id: RisenLooter,
         name: "risen looter",
         description: "A looter of your own camp who died under the barrows and got up again, in their own coat, with their own steel.",
-        stats: (tier: 2, attack: 6, defence: 10, damage: 6, armour: 1, threshold: 7, hits: 5, pace_x100: 110, initiative: 6, might: 7, sight: 8, sight_of_light: 20, dread: 3, traits: (burns: true)),
+        stats: (tier: 2, attack: 6, defence: 10, damage: 6, armour: 1, threshold: 7, hits: 5, pace_x100: 110, initiative: 6, might: 7, sight: 8, sight_of_light: 20, dread: 3, traits: (stairs: true, burns: true)),
     ),
 ]

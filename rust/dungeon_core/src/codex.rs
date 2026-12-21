@@ -564,6 +564,7 @@ pub fn traits(s: &CreatureStats) -> Vec<&'static str> {
         (t.stone, "stone"),
         (t.spirit, "spirit"),
         (t.ignores_armour, "ignores armour"),
+        (t.stairs, "takes stairs"),
     ] {
         if on {
             out.push(name);

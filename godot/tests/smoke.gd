@@ -207,6 +207,8 @@ func _ready() -> void:
 		await _run_provisions()
 	elif scenario == "road":
 		await _run_road()
+	elif scenario == "dead":
+		await _run_dead()
 	elif scenario == "story":
 		await _run_story()
 	elif scenario == "threads":
@@ -3281,6 +3283,34 @@ func _run_provisions() -> void:
 		return _fail("eating and drinking end hunger and thirst: " + line)
 	await _key(KEY_KP_5)
 	await _shot("372_fed_and_watered")
+
+# The dead (14b): a wight hunting a cup the looter carries is spoken
+# with, and given its cup back; it goes home and leaves the looter be.
+func _run_dead() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	var line: String = game.dead_line("wight")
+	print("a wight after its cup: ", line)
+	if not line.contains("wight Hunting speak true") or not line.contains("carried 1"):
+		return _fail("a wight hunts the looter for its cup and can be spoken to: " + line)
+	await _shot("464_a_wight_claims_its_cup")
+	line = game.dead_line("talk")
+	print("speaking with it: ", line)
+	if not line.contains("talking true"):
+		return _fail("the talk opens: " + line)
+	await _shot("465_speaking_with_the_wight")
+	line = game.dead_line("give")
+	print("given back: ", line)
+	if not line.contains("carried 0") or line.contains("Hunting"):
+		return _fail("given its cup, it stops hunting: " + line)
+	for n in 4:
+		await _key(KEY_KP_5)
+	line = game.dead_line("")
+	print("four turns on: ", line)
+	if line.contains("Hunting"):
+		return _fail("paid back, it leaves the looter be: " + line)
+	await _shot("466_the_wight_goes_home")
 
 # The road and the weather (14b): the first day is clear; fog shuts the
 # barrows in to six tiles; rain is told at dawn; footpads on the trail;

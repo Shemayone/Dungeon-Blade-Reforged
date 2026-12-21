@@ -846,6 +846,7 @@ impl World {
             (InteractionTarget::Actor(_), Interaction::Bargain(act)) => self.withstand(act, events),
             (InteractionTarget::Actor(_), Interaction::SetDown) => self.set_princess_down(events),
             (InteractionTarget::Actor(a), Interaction::SpeakName) => self.speak_name(a, events),
+            (InteractionTarget::Actor(a), Interaction::Parley) => self.hail_dead(a, events),
             (InteractionTarget::Item(i), Interaction::Light) => self.light_item(i, events),
             (InteractionTarget::Structure(s), Interaction::Light) => self.light_brazier(s, events),
             (InteractionTarget::Structure(s), Interaction::Snuff) => self.snuff_brazier(s, events),

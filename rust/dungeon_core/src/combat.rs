@@ -119,6 +119,9 @@ pub struct Traits {
     pub spirit: bool,
     /// Its blows are not turned by armour.
     pub ignores_armour: bool,
+    /// Follows a looter it hunts up and down stairs. The dead among
+    /// them come out under the sky only at night.
+    pub stairs: bool,
 }
 
 /// A creature's stat block, as the bestiary gives it.
