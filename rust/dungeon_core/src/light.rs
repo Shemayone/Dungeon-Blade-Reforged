@@ -132,6 +132,11 @@ pub struct Sight {
 }
 
 impl Sight {
+    /// How many cells are seen.
+    pub fn seen(&self) -> usize {
+        self.visible.iter().filter(|v| **v).count()
+    }
+
     fn index(&self, x: i32, y: i32) -> Option<usize> {
         (x >= 0 && y >= 0 && x < self.width && y < self.height)
             .then(|| (y * self.width + x) as usize)
@@ -344,6 +349,28 @@ impl World {
             }
         }
 
+        // Grave-sight: what lies behind one course of stone is seen, lit
+        // or not.
+        if self.grave_sight() {
+            let reach = crate::rite::rites().grave_reach as i32;
+            for y in (here.y - reach)..=(here.y + reach) {
+                for x in (here.x - reach)..=(here.x + reach) {
+                    let Some(i) = index(x, y) else {
+                        continue;
+                    };
+                    if visible[i] || !fov::in_radius(x - here.x, y - here.y, reach) {
+                        continue;
+                    }
+                    let walls = line_between((here.x, here.y), (x, y))
+                        .filter(|&(lx, ly)| opaque(lx, ly))
+                        .count();
+                    if walls <= 1 {
+                        visible[i] = true;
+                    }
+                }
+            }
+        }
+
         // The camp is home: all of it is known, and nothing in it hides.
         if self.at_camp() {
             visible.fill(true);
@@ -418,6 +445,19 @@ impl World {
         }
         out
     }
+}
+
+/// The cells strictly between two cells on a straight line.
+fn line_between(from: (i32, i32), to: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let steps = dx.abs().max(dy.abs());
+    (1..steps).map(move |k| {
+        let t = k as f32 / steps as f32;
+        (
+            from.0 + (dx as f32 * t).round() as i32,
+            from.1 + (dy as f32 * t).round() as i32,
+        )
+    })
 }
 
 #[cfg(test)]

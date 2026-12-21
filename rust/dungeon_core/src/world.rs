@@ -447,6 +447,8 @@ pub struct World {
     pub(crate) settlement: crate::settlement::Settlement,
     /// What the perks count between turns.
     pub(crate) perks: crate::perk::PerkState,
+    /// What the later rites leave running, and the witch's lessons.
+    pub(crate) later: crate::later::Later,
 }
 
 impl World {
@@ -553,6 +555,7 @@ impl World {
             camp_bed: None,
             settlement: Default::default(),
             perks: Default::default(),
+            later: Default::default(),
         }
     }
 
@@ -1150,8 +1153,17 @@ impl World {
         }
         let container = self.new_container(kind.container_size());
         let quality = kind.has_quality().then_some(quality);
-        // A scroll has one rite on it, settled by which scroll it is.
-        let rite = (kind == ItemKind::Scroll).then(|| crate::rite::RiteId::of_scroll(id.0));
+        // A scroll has one rite on it, settled by which scroll it is and
+        // how deep a place it lies in.
+        let rite = (kind == ItemKind::Scroll).then(|| {
+            let lies = match location {
+                ItemLocation::Ground(pos) => Some(pos),
+                ItemLocation::Container(c) => self.storage_pos(c),
+                _ => None,
+            };
+            let tier = lies.map_or(1, |pos| self.tier_at(pos));
+            crate::rite::RiteId::of_scroll_in(id.0, tier)
+        });
         self.items.push(Item {
             location,
             container,

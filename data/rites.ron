@@ -15,6 +15,9 @@
 //   Attention(n)   a sound of loudness n that only the dead hear
 //   Years          a point of an attribute, chosen by the looter, for good
 //   Mark(n)        n marks, for good
+//   Weakness       strength lent is paid back: less Strength by as much
+//                  as was lent, from when the loan runs out (at once if
+//                  the rite failed) until the next sleep
 (
     rites: [
         (
@@ -108,6 +111,65 @@
             prices: [Blood, Mark(2)],
             about: "Said under the deepest field, it opens the way down to what holds her sister, and binds you to her.",
         ),
+
+        // The later rites. Scrolls of them lie only in tier 3 and
+        // deeper (later_share below), and the witch does not teach them.
+        (
+            id: GraveSight,
+            name: "Grave-sight",
+            hardness: Fixed(Standard),
+            turns: 5,
+            prices: [Nerve(2)],
+            about: "For twenty turns you see through one wall, as the dead see out of their graves: what lies behind a single course of stone is shown to you, lit or not.",
+        ),
+        (
+            id: BorrowedStrength,
+            name: "Borrowed strength",
+            hardness: Fixed(Hard),
+            turns: 5,
+            prices: [Weakness],
+            about: "Two more Strength for two hundred turns, borrowed from your own tomorrow: when it runs out you are two less until you next sleep.",
+        ),
+        (
+            id: NameTheDead,
+            name: "Name the dead",
+            hardness: Fixed(Standard),
+            turns: 10,
+            prices: [Offering(30)],
+            about: "A burial beside you, still shut, tells you who lies in it, how the tomb has kept, and how they lie, without a lid being lifted.",
+        ),
+        (
+            id: CallTheBones,
+            name: "Call the bones",
+            hardness: Fixed(Hard),
+            turns: 10,
+            prices: [Mark(1), Attention(8)],
+            about: "Bones beside you stand up as a bone-walker that fights for you for a hundred turns, and then falls apart.",
+        ),
+        (
+            id: Shroud,
+            name: "Shroud",
+            hardness: Fixed(Hard),
+            turns: 5,
+            prices: [Nerve(2), Blood],
+            about: "For sixty turns the dead do not see you, even those already hunting you, until you strike one of them.",
+        ),
+        (
+            id: SeverTheThread,
+            name: "Sever the thread",
+            hardness: ByTier,
+            turns: 5,
+            prices: [Blood],
+            about: "One of the blood-bound within three tiles is cut loose from her without a blade, and is their own again.",
+        ),
+        (
+            id: TheLongSleep,
+            name: "The long sleep",
+            hardness: Fixed(Severe),
+            turns: 20,
+            prices: [Years, Mark(1)],
+            about: "Every risen dead in the room you stand in lies down at once and sleeps until it is disturbed. The hands of the lich, the lords of the dead and the oldest of them do not sleep.",
+        ),
     ],
 
     // Turns of study a scroll takes.
@@ -137,6 +199,25 @@
     body_knows: 15,
     // A miscast that wakes the dead wakes them this far off.
     miscast_wakes: 10,
+
+    // The later rites.
+    // Percent of the scrolls lying in tier 3 and deeper that carry one.
+    later_share: 40,
+    // Grave-sight: turns, and how far off the wall may be.
+    grave_turns: 20,
+    grave_reach: 6,
+    // Borrowed strength: how much, and for how many turns.
+    strength_lent: 2,
+    strength_turns: 200,
+    shroud_turns: 60,
+    // Call the bones: turns before the bones fall apart.
+    call_turns: 100,
+    sever_reach: 3,
+    // The long sleep: outside a room, the dead this near sleep.
+    sleep_reach: 6,
+    // Silver the witch asks to teach one of the book's eight, for each
+    // step of how hard it is to learn: Standard 1, Hard 2, Severe 3.
+    lesson_silver: 60,
 
     // The ladder of marks. from is the fewest marks of the rung.
     //   prices     percent worse at camp, buying and selling
