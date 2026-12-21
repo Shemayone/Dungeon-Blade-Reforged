@@ -180,7 +180,8 @@ Drag things between the slots, the bag, what stands open, and the strip of what 
 Tab: the next thing. Then W: wear or wield it.   B: into the bag.   D: drop it.
 A: take everything out of what stands open, or up off the ground.
 N: look into the next thing in reach, a chest or a hired hand's pack, even with a thing held.
-Right click turns what you hold. Shift and a click halves a stack.
+Right-click or Enter to transfer. Right-click while dragging to rotate. Shift-click to split.
+F3 tidies the bag. Scroll through a pile at your feet. Esc cancels a drag.
 
 Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
 F2: the encyclopedia of creatures, skills and items.";
@@ -368,7 +369,7 @@ impl INode2D for Game {
         let mut inventory = InventoryUi::new_alloc();
         inventory.set_theme(&theme);
         inventory.bind_mut().game = Some(self.to_gd());
-        inventory.set_position(Vector2::new(12.0, 64.0));
+        inventory.set_position(Vector2::new(12.0, 106.0));
         inventory.set_visible(false);
         hud.add_child(&inventory);
         self.inventory = Some(inventory);
@@ -3679,6 +3680,53 @@ impl Game {
         )
     }
 
+    /// Exercise a long pile at the looter's feet and report the item
+    /// that pack keys would act on. Used by the pack scenario.
+    #[func]
+    fn qa_pack(&mut self, pile: bool) -> GString {
+        let here = self.world.player().pos;
+        if pile {
+            for _ in 0..13 {
+                self.world.spawn_item(
+                    dungeon_core::ItemKind::Axe,
+                    dungeon_core::ItemLocation::Ground(here),
+                );
+            }
+            self.world.spawn_item(
+                dungeon_core::ItemKind::Shovel,
+                dungeon_core::ItemLocation::Ground(here),
+            );
+            self.refresh_ui();
+        }
+        let item = self
+            .inventory
+            .as_ref()
+            .and_then(|inv| inv.bind().pointed(&self.world, self.shown_storage()));
+        let count = self
+            .world
+            .current_level()
+            .cell(here.x, here.y)
+            .map_or(0, |cell| cell.items.len());
+        let name = item.map_or("none", |id| self.world.item(id).kind.name());
+        GString::from(format!("{count} ground / {name}").as_str())
+    }
+
+    /// Called after the inventory has released its borrow of the game.
+    #[func]
+    fn pack_button(&mut self, button: i32) {
+        if !self.inventory_visible() || self.world.death().is_some() {
+            return;
+        }
+        let Some(key) = Key::try_from_ord(button) else {
+            return;
+        };
+        if key == Key::ESCAPE {
+            self.set_inventory_visible(false);
+        } else {
+            self.pack_key(key, false);
+        }
+    }
+
     /// Makes the deal selected in the camp list. Deferred from a click.
     #[func]
     pub(crate) fn camp_deal_now(&mut self) {
@@ -3877,6 +3925,14 @@ impl Game {
             return;
         };
         let (x0, y0, x1, y1) = self.chunk_cells(level, cx, cy);
+        let hills = if level == 0 {
+            crate::art::Barrow::in_chunk(
+                &self.world,
+                Rect2i::new(Vector2i::new(x0, y0), Vector2i::new(x1 - x0, y1 - y0)),
+            )
+        } else {
+            Vec::new()
+        };
         for y in y0..y1 {
             for x in x0..x1 {
                 let Some(cell) = map.cell(x, y) else {
@@ -3894,6 +3950,21 @@ impl Game {
                     continue;
                 }
                 let look = self.ground_look(pos, cell);
+                if level == 0
+                    && matches!(
+                        look.tile,
+                        dungeon_core::Tile::Grass { .. } | dungeon_core::Tile::Mound(_)
+                    )
+                    && self.art.field_tile(
+                        canvas,
+                        &hills,
+                        Vector2i::new(x, y),
+                        look.tile,
+                        look.mound,
+                    )
+                {
+                    continue;
+                }
                 // A chamber drawn whole from one picture: its cell goes
                 // over the tile wherever the tile is still what the
                 // picture shows, stone for stone and floor for floor.
@@ -3948,10 +4019,6 @@ impl Game {
         }
     }
 
-    /// Light and shade on the turf of a mound as the morning sun from
-    /// the north-west would lay them, blended from corner to corner, so
-    /// the mound reads as a round hill and not a walled yard (playtest
-    /// finding 23).
     /// Which of a cell's four neighbours, north, east, south and west, are
     /// open ground and which are walls, as far as the looter remembers.
     fn walls_around(&self, pos: GridPos) -> ([bool; 4], [bool; 4]) {
@@ -3987,6 +4054,7 @@ impl Game {
             })
     }
 
+    /// Fallback lighting for the old tile strip if the hill art is missing.
     fn shade_hill(&self, canvas: &mut Gd<CanvasItem>, pos: GridPos, at: Vector2) {
         if self.world.hill_height(pos) <= 0.0 {
             return;
@@ -4745,6 +4813,11 @@ impl Game {
                 }
             })
             .collect();
+        let visible_lines = if self.inventory_visible() {
+            3
+        } else {
+            LOG_LINES
+        };
         if let Some(label) = &mut self.log_label {
             // A long line folds and takes more than one row: show only as
             // many of the newest as fit, so the last word is never cut off.
@@ -4760,7 +4833,7 @@ impl Game {
             };
             let mut first = lines.len();
             let mut used = 0;
-            while first > 0 && used + rows(first - 1) <= LOG_LINES {
+            while first > 0 && used + rows(first - 1) <= visible_lines {
                 first -= 1;
                 used += rows(first);
             }
@@ -5003,11 +5076,14 @@ impl Game {
         }
         self.refresh_camp();
         self.refresh_trade();
-        let beside = self.shown_storage().is_some();
+        let beside = self
+            .shown_storage()
+            .map(|id| self.world.container(id).width);
         if let Some(inv) = &mut self.inventory {
             inv.set_size(inventory_ui::panel_size(beside));
             inv.queue_redraw();
         }
+        self.show_log();
     }
 
     /// The storage shown beside the pack: the one opened, or else a
@@ -5046,6 +5122,9 @@ impl Game {
                 .min_by_key(|(_, pos)| pos.distance(here));
         }
         if let Some(inv) = &mut self.inventory {
+            if visible && !inv.is_visible() {
+                inv.bind_mut().reset();
+            }
             inv.set_visible(visible);
         }
         self.refresh_ui();
@@ -5057,22 +5136,29 @@ impl Game {
     fn pack_key(&mut self, key: Key, shift: bool) -> bool {
         use dungeon_core::ItemDest;
         let storage = self.shown_storage();
-        let Some(inv) = self.inventory.clone() else {
+        let Some(mut inv) = self.inventory.clone() else {
             return false;
         };
-        let all = InventoryUi::items_in_order(&self.world, storage);
+        if key == Key::ESCAPE && inv.bind_mut().cancel_drag() {
+            return true;
+        }
+        if inv.bind().dragging() && key != Key::N {
+            return matches!(
+                key,
+                Key::TAB | Key::F3 | Key::ENTER | Key::KP_ENTER | Key::W | Key::B | Key::D | Key::A
+            );
+        }
         let pointed = inv.bind().pointed(&self.world, storage);
         match key {
             Key::TAB => {
+                let all = InventoryUi::items_in_order(&self.world, storage);
                 let at = pointed.and_then(|p| all.iter().position(|i| *i == p));
                 let next = match (at, all.len()) {
                     (_, 0) => None,
                     (None, n) => Some(if shift { n - 1 } else { 0 }),
                     (Some(i), n) => Some(if shift { (i + n - 1) % n } else { (i + 1) % n }),
                 };
-                let mut inv = inv;
-                inv.bind_mut().selected = next.map(|i| all[i]);
-                inv.queue_redraw();
+                inv.bind_mut().select(&self.world, next.map(|i| all[i]));
             }
             Key::N => {
                 // The next thing in reach that can be looked into, so
@@ -5124,10 +5210,48 @@ impl Game {
                     self.act(Action::MoveItem(item, ItemDest::Container(bag, None)));
                 }
             }
-            Key::W | Key::B | Key::D => {
+            Key::F3 => {
+                if self.world.player_bag().is_some() {
+                    self.act(Action::TidyBag);
+                    inv.bind_mut().select(&self.world, pointed);
+                } else {
+                    self.log("You have no bag to put it in.");
+                }
+            }
+            Key::W | Key::B | Key::D | Key::ENTER | Key::KP_ENTER => {
                 let Some(item) = pointed else {
                     self.log("Point at a thing, or choose one with Tab, first.");
                     return true;
+                };
+                // Quick transfer never drops an item. With no open storage
+                // the same gesture readies gear or puts it back in the bag.
+                let mut target = None;
+                let key = if matches!(key, Key::ENTER | Key::KP_ENTER) {
+                    let in_bag = self
+                        .world
+                        .player_bag()
+                        .is_some_and(|id| self.world.container(id).contains(item));
+                    if in_bag {
+                        target = storage;
+                        if storage.is_some() {
+                            Key::B
+                        } else {
+                            Key::W
+                        }
+                    } else if self
+                        .world
+                        .item(item)
+                        .kind
+                        .equip_slots()
+                        .contains(&dungeon_core::EquipSlot::Bag)
+                        && self.world.player_bag().is_none()
+                    {
+                        Key::W
+                    } else {
+                        Key::B
+                    }
+                } else {
+                    key
                 };
                 let dest = match key {
                     Key::W => {
@@ -5145,7 +5269,7 @@ impl Game {
                             }
                         }
                     }
-                    Key::B => match self.world.player_bag() {
+                    Key::B => match target.or_else(|| self.world.player_bag()) {
                         Some(bag) => ItemDest::Container(bag, None),
                         None => {
                             self.log("You have no bag to put it in.");
@@ -5155,6 +5279,7 @@ impl Game {
                     _ => ItemDest::Ground,
                 };
                 self.act(Action::MoveItem(item, dest));
+                inv.bind_mut().select(&self.world, Some(item));
             }
             _ => return false,
         }
@@ -5709,6 +5834,9 @@ impl Game {
                             self.pack_for_storage = true;
                         }
                         if let Some(inv) = &mut self.inventory {
+                            if !inv.is_visible() {
+                                inv.bind_mut().reset();
+                            }
                             inv.set_visible(true);
                         }
                     }
@@ -6722,7 +6850,7 @@ impl Game {
             Tile::Water { deep: false } => [58, 96, 122],
             Tile::Water { deep: true } => [34, 60, 96],
             Tile::Mound(piece) if piece == dungeon_core::tile::MOUND_ENTRANCE => [30, 24, 20],
-            Tile::Mound(_) => [88, 104, 60],
+            Tile::Mound(_) => crate::hud_ui::hill_colour(&self.world, pos),
             Tile::Wall(_) => [stone[0] / 3, stone[1] / 3, stone[2] / 3],
             Tile::Pillar => [stone[0] / 2, stone[1] / 2, stone[2] / 2],
             Tile::EarthFloor => [96, 78, 58],

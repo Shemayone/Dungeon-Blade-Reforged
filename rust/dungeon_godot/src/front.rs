@@ -38,6 +38,16 @@ pub struct Page {
 
 impl Page {
     pub fn new(control: Gd<Control>) -> Self {
+        let view = control.get_viewport_rect().size / control.get_global_transform().scale();
+        let mut page = Self::overlay(control);
+        let bars = ((SIZE - view) * 0.5).floor();
+        page.c
+            .draw_rect(Rect2::new(bars, view + Vector2::ONE), Color::BLACK);
+        page
+    }
+
+    /// The same type and ornament on windows over the living map.
+    pub fn overlay(control: Gd<Control>) -> Self {
         let body = control.get_theme_default_font().unwrap();
         let title = control
             .get_theme_font_ex("title")
@@ -46,13 +56,9 @@ impl Page {
             .unwrap();
         let frame = dialog(&control);
         let scale = control.get_global_transform().scale();
-        let view = control.get_viewport_rect().size / scale;
         // Two pixels at the design size, at least one pixel on screen.
         let stroke = (1. / scale.x).max(2.);
-        let mut c = control.upcast::<CanvasItem>();
-        let bars = ((SIZE - view) * 0.5).floor();
-        c.draw_rect(Rect2::new(bars, view + Vector2::ONE), Color::BLACK);
-
+        let c = control.upcast::<CanvasItem>();
         Self {
             c,
             body,

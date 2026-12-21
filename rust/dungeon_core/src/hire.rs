@@ -892,6 +892,13 @@ impl World {
             .sum()
     }
 
+    pub(crate) fn exceeds_pack_limit(&self, c: ContainerId, item: crate::entity::ItemId) -> bool {
+        self.pack_limit(c).is_some_and(|limit| {
+            self.item(item).location != ItemLocation::Container(c)
+                && self.pack_weight(c) + self.loaded_weight(item) > limit
+        })
+    }
+
     /// Whether one more thing would be more than a hand agreed to carry.
     pub(crate) fn pack_refuses(
         &mut self,
@@ -899,12 +906,7 @@ impl World {
         item: crate::entity::ItemId,
         events: &mut Vec<Event>,
     ) -> bool {
-        let Some(limit) = self.pack_limit(c) else {
-            return false;
-        };
-        if self.item(item).location == ItemLocation::Container(c)
-            || self.pack_weight(c) + self.loaded_weight(item) <= limit
-        {
+        if !self.exceeds_pack_limit(c, item) {
             return false;
         }
         let h = self.pack_of(c).expect("a pack with a limit is a hand's");

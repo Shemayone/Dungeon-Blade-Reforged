@@ -2173,7 +2173,8 @@ mod tests {
     #[test]
     fn a_map_off_its_footprint_or_with_a_stray_glyph_is_refused() {
         let words = include_str!("../../../data/text/tombs.ron");
-        let good = include_str!("../../../data/tombs/mothers_ear.ron").to_string();
+        // The multi-line mutation below must also match a Windows checkout.
+        let good = include_str!("../../../data/tombs/mothers_ear.ron").replace("\r\n", "\n");
         let files = |s: String| vec![("mothers_ear".to_string(), s)];
         assert!(parse(&files(good.clone()), words).is_ok());
         let narrow = good.replace("\"#4.........4#\"", "\"#4........4#\"");
@@ -2189,6 +2190,7 @@ mod tests {
             "\"#...........#\",\n        \"#.3...2",
             "\"#....S......#\",\n        \"#.3...2",
         );
+        assert_ne!(stray, good);
         assert!(parse(&files(stray), words).unwrap_err().contains("'S'"));
     }
 

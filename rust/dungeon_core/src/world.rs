@@ -1718,6 +1718,28 @@ impl World {
             .any(|(inner, _, _)| self.is_inside_own_storage(*inner, container))
     }
 
+    fn storage_accepts(&self, id: ItemId, dest: ContainerId) -> bool {
+        !self.is_inside_own_storage(id, dest)
+            && (dest != self.belt || self.item(id).kind.grid_size() == (1, 1))
+    }
+
+    /// Preview a drop without touching a stack, advancing time or rolling
+    /// a hand's reply. A partial pour counts as a successful move.
+    pub fn can_place_at(&self, id: ItemId, dest: ContainerId, x: u32, y: u32) -> bool {
+        if !self.storage_accepts(id, dest)
+            || !self.item_in_reach(id)
+            || !self.storage_in_reach(dest)
+            || self.exceeds_pack_limit(dest, id)
+        {
+            return false;
+        }
+        let grid = self.container(dest);
+        let (w, h) = self.item_size(id);
+        grid.get(x, y)
+            .is_some_and(|other| self.stack_room(id, other) > 0)
+            || grid.fits_at_ignoring(x, y, w, h, id)
+    }
+
     /// Moves an item into a container, at a given cell or the first free
     /// spot. On failure nothing changes.
     pub fn move_to_container(
@@ -1726,11 +1748,7 @@ impl World {
         dest: ContainerId,
         at: Option<(u32, u32)>,
     ) -> bool {
-        if self.is_inside_own_storage(id, dest) {
-            return false;
-        }
-        // The belt takes what a hand closes round, and nothing longer.
-        if dest == self.belt && self.item(id).kind.grid_size() != (1, 1) {
+        if !self.storage_accepts(id, dest) {
             return false;
         }
         let old = self.item(id).location;

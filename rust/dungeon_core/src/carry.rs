@@ -279,6 +279,30 @@ impl World {
         cost::FREE
     }
 
+    /// As with dragging inside one bag, this costs no time. Keep split
+    /// stacks separate and leave every item's orientation alone. First
+    /// fit can lose to a hand-packed layout, so build a spare grid first.
+    pub(crate) fn tidy_bag(&mut self) -> u32 {
+        let Some(bag) = self.player_bag() else {
+            return cost::FREE;
+        };
+        let old = self.container(bag);
+        let mut packed = crate::container::Container::new(old.width, old.height);
+        let mut items = old.items();
+        items.sort_by_key(|&(id, _, _)| {
+            let (w, h) = self.item_size(id);
+            (std::cmp::Reverse((w * h, h)), self.item(id).kind.name(), id)
+        });
+        for (id, _, _) in items {
+            let (w, h) = self.item_size(id);
+            if packed.place_first_fit(id, w, h).is_none() {
+                return cost::FREE;
+            }
+        }
+        self.containers[bag.0 as usize] = packed;
+        cost::FREE
+    }
+
     // ---- stacks --------------------------------------------------------
 
     /// Whether two items are the same thing and go in one cell.
@@ -294,15 +318,21 @@ impl World {
             && !y.notable
     }
 
-    /// Pours as much of `from` into `into` as the cell holds. Returns
-    /// how many went over. An emptied stack is gone.
-    pub(crate) fn pour(&mut self, from: ItemId, into: ItemId) -> u32 {
+    pub(crate) fn stack_room(&self, from: ItemId, into: ItemId) -> u32 {
         if !self.stacks_with(from, into) {
             return 0;
         }
         let limit = self.cell_holds(self.item(from).kind, self.in_the_pack(into));
-        let room = limit.saturating_sub(self.item(into).count);
-        let moved = room.min(self.item(from).count);
+        limit.saturating_sub(self.item(into).count)
+    }
+
+    /// Pours as much of `from` into `into` as the cell holds. Returns
+    /// how many went over. An emptied stack is gone.
+    pub(crate) fn pour(&mut self, from: ItemId, into: ItemId) -> u32 {
+        let moved = self.stack_room(from, into).min(self.item(from).count);
+        if moved == 0 {
+            return 0;
+        }
         self.items[into.0 as usize].count += moved;
         self.items[from.0 as usize].count -= moved;
         if self.item(from).count == 0 {
@@ -848,6 +878,83 @@ mod tests {
         assert_eq!(w.burden(), Burden::Unburdened);
         w.perform(Action::Move(Dir8::E));
         assert_ne!(w.player().pos, at);
+    }
+
+    #[test]
+    fn tidy_keeps_rotations_and_split_stacks_without_spending_a_turn() {
+        let mut w = hall(Background::Thief);
+        let pack = bag(&w);
+        for (id, _, _) in w.container(pack).items() {
+            w.drop_item(id);
+        }
+        let blade = w
+            .spawn_item(ItemKind::Sword, ItemLocation::Ground(w.player().pos))
+            .unwrap();
+        w.perform(Action::Rotate(blade));
+        assert!(w.move_to_container(blade, pack, Some((3, 4))));
+        let coins = ballast(&mut w, 4);
+        w.perform(Action::Split(coins));
+        let before = w.items.clone();
+        let turn = w.turn();
+        w.perform(Action::TidyBag);
+        assert_eq!(w.turn(), turn);
+        assert_eq!(w.items, before);
+        for x in 0..3 {
+            assert_eq!(w.container(pack).get(x, 0), Some(blade));
+        }
+        let tidy = w.container(pack).clone();
+        w.perform(Action::TidyBag);
+        assert_eq!(w.container(pack), &tidy);
+    }
+
+    #[test]
+    fn a_tighter_hand_packed_bag_is_left_alone() {
+        let mut w = hall(Background::Thief);
+        let pack = bag(&w);
+        for (id, _, _) in w.container(pack).items() {
+            w.drop_item(id);
+        }
+        // The coifs must go after the first sword to fit in a 6 by 5 bag.
+        use ItemKind::*;
+        for kind in [
+            TwoHandedAxe,
+            Spear,
+            Sword,
+            ChainmailCoif,
+            ChainmailCoif,
+            Sword,
+        ] {
+            w.spawn_item(kind, ItemLocation::Container(pack)).unwrap();
+        }
+        let tight = w.container(pack).clone();
+        w.perform(Action::TidyBag);
+        assert_eq!(w.container(pack), &tight);
+    }
+
+    #[test]
+    fn drop_preview_obeys_stack_capacity_belt_and_nesting() {
+        let mut w = hall(Background::Thief);
+        let pack = bag(&w);
+        let coins = ballast(&mut w, 10);
+        let more = ballast(&mut w, 1);
+        let (_, x, y) = w
+            .container(pack)
+            .items()
+            .into_iter()
+            .find(|i| i.0 == coins)
+            .unwrap();
+        assert!(!w.can_place_at(more, pack, x, y));
+        w.items[coins.0 as usize].count -= 1;
+        assert!(w.can_place_at(more, pack, x, y));
+        assert_eq!(w.item(coins).count, 99);
+        let bag = w.player().equipment[EquipSlot::Bag.index()].unwrap();
+        assert!(!w.can_place_at(bag, pack, 5, 4));
+        let axe = w
+            .spawn_item(ItemKind::Axe, ItemLocation::Ground(w.player().pos))
+            .unwrap();
+        w.perform(Action::Rotate(axe));
+        assert!(!w.can_place_at(axe, w.belt(), 0, 0));
+        assert!(w.can_place_at(axe, pack, 4, 4));
     }
 
     #[test]

@@ -9,8 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{
-    Dressing, EquipSlot, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind, Tile,
-    Trader, Trap, TrapKind,
+    Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind, Tile, Trader,
+    Trap, TrapKind,
 };
 use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
@@ -48,14 +48,6 @@ pub enum Pose {
     Fallen = 3,
 }
 
-/// Look of an inventory grid cell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CellLook {
-    Plain = 0,
-    Fits = 1,
-    Blocked = 2,
-}
-
 #[derive(Default)]
 pub struct Art {
     sprites: HashMap<&'static str, (Gd<Texture2D>, f32)>,
@@ -87,7 +79,116 @@ fn slug(name: &str) -> String {
         .collect()
 }
 
+/// Slice each hill in world coordinates, even where it crosses a chunk.
+pub(crate) struct Barrow {
+    rect: Rect2i,
+    mouth: Vector2i,
+    sheet: &'static str,
+}
+
+impl Barrow {
+    pub fn in_chunk(world: &dungeon_core::World, chunk: Rect2i) -> Vec<Self> {
+        world
+            .mounds()
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &(pos, _))| {
+                let mouth = Vector2i::new(pos.x, pos.y);
+                let (left, top, w, h) = world.mound_info(i).map(|m| m.rect).unwrap_or_else(|| {
+                    // The small practice field predates the field profiles.
+                    let map = &world.levels[0];
+                    let hill = |x, y| matches!(map.tile(x, y), Tile::Mound(_));
+                    let (mut l, mut r, mut t) = (pos.x, pos.x, pos.y);
+                    while hill(l - 1, pos.y) {
+                        l -= 1;
+                    }
+                    while hill(r + 1, pos.y) {
+                        r += 1;
+                    }
+                    while hill(pos.x, t - 1) {
+                        t -= 1;
+                    }
+                    (l, t, r - l + 1, pos.y - t + 1)
+                });
+                let rect = Rect2i::new(Vector2i::new(left, top), Vector2i::new(w, h));
+                if !rect.grow(2).intersects(chunk) {
+                    return None;
+                }
+                let sheet = match w {
+                    ..=7 => "surface/cairn",
+                    8..=13 => "surface/barrow",
+                    _ => "surface/great_barrow",
+                };
+                Some(Self { rect, mouth, sheet })
+            })
+            .collect()
+    }
+}
+
 impl Art {
+    /// Turf is continuous across the field. The entrance never stretches
+    /// with the mound, so the open passage is exactly one tile wide.
+    pub(crate) fn field_tile(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        hills: &[Barrow],
+        pos: Vector2i,
+        tile: Tile,
+        mouth: Option<u32>,
+    ) -> bool {
+        let Some(moor) = self.sheet("surface/moor") else {
+            return false;
+        };
+        let at = pos.to_vector2() * TILE;
+        let dest = Self::cell_rect(at);
+        let source = Vector2::new(
+            at.x % moor.get_width() as f32,
+            at.y % moor.get_height() as f32,
+        );
+        c.draw_texture_rect_region(&moor, dest, Self::cell_rect(source));
+        for hill in hills {
+            let delta = pos - hill.mouth;
+            if matches!(tile, Tile::Mound(_)) && hill.rect.contains_point(pos) {
+                let Some(texture) = self.sheet(hill.sheet) else {
+                    return false;
+                };
+                let size = texture.get_size() * Vector2::new(0.5, 1.);
+                let variant = Self::look_at(hill.mouth.to_vector2() * TILE, 2);
+                let step = size / hill.rect.size.to_vector2();
+                let corner = (pos - hill.rect.position).to_vector2() * step
+                    + Vector2::new(size.x * variant as f32, 0.);
+                let tint = match (hill.mouth.x * 7 + hill.mouth.y) % 3 {
+                    0 => Color::from_rgb(0.82, 0.94, 0.98),
+                    1 => Color::from_rgb(1., 0.91, 0.83),
+                    _ => Color::WHITE,
+                };
+                c.draw_texture_rect_region_ex(&texture, dest, Rect2::new(corner, step))
+                    .modulate(tint)
+                    .done();
+                if delta.x.abs() <= 1 && (-1..=0).contains(&delta.y) {
+                    let Some(gate) = self.sheet("surface/portal") else {
+                        return false;
+                    };
+                    let src = (delta + Vector2i::ONE).to_vector2() * TILE;
+                    c.draw_texture_rect_region(&gate, dest, Self::cell_rect(src));
+                }
+                return mouth.is_none_or(|frame| {
+                    self.blit_sheet(c, "surface/thresholds", frame, at, false)
+                });
+            }
+            if matches!(tile, Tile::Grass { .. })
+                && delta.x.abs() <= 1
+                && (1..=2).contains(&delta.y)
+            {
+                if let Some(path) = self.sheet("surface/approach") {
+                    let src = (delta + Vector2i::new(1, -1)).to_vector2() * TILE;
+                    c.draw_texture_rect_region(&path, dest, Self::cell_rect(src));
+                }
+            }
+        }
+        matches!(tile, Tile::Grass { .. })
+    }
+
     pub fn load() -> Self {
         let mut sprites = HashMap::new();
         for &(name, frame_width) in SPRITES {
@@ -540,6 +641,16 @@ impl Art {
                     }
                     // Plain frames, no highlighted twin.
                     StructureKind::Scenery(scenery) => {
+                        let feature = match scenery {
+                            Scenery::DeadTree => Some(Self::look_at(at, 3)),
+                            Scenery::Bush => Some(3),
+                            Scenery::StandingStone => Some(4),
+                            Scenery::CarvedStone => Some(5),
+                            Scenery::Reeds => None,
+                        };
+                        if feature.is_some_and(|frame| self.blit_sheet(c, "surface/landmarks", frame, at, false)) {
+                            return true;
+                        }
                         let frame = match scenery {
                             Scenery::StandingStone => 0,
                             Scenery::CarvedStone => 1,
@@ -689,7 +800,7 @@ impl Art {
     /// 3 plundered, 4 collapsed, 5 dug out.
     /// Whether there is a picture of a mound's mouth to draw.
     pub fn has_mound_mouth(&self) -> bool {
-        self.sheet("surface/mound_entrance").is_some()
+        self.sheet("surface/thresholds").is_some() || self.sheet("surface/mound_entrance").is_some()
     }
 
     pub fn mound_entrance(&self, c: &mut Gd<CanvasItem>, look: u32, at: Vector2) -> bool {
@@ -751,7 +862,58 @@ impl Art {
         self.blit(c, name, highlight as u32, Self::cell_rect(at))
     }
 
+    // Each column in ui/kit has a compact silhouette for a hand, belt
+    // or floor cell. Three also have an upright drawing for long grids.
+    fn kit_icon(&self, c: &mut Gd<CanvasItem>, kind: ItemKind, area: Rect2) -> bool {
+        use ItemKind::*;
+        let frame = match kind {
+            Dagger => 0,
+            Sword => 1,
+            Knife => 2,
+            Torch => 3,
+            Bag => 4,
+            Rations => 5,
+            LinenTunic => 6,
+            ChainmailCoat => 7,
+            LeatherCoat => 8,
+            LeatherCap => 9,
+            Bandage => 10,
+            Waterskin => 11,
+            HealingDraught => 12,
+            Sandals => 13,
+            Axe => 14,
+            TwoHandedAxe => 15,
+            Pickaxe => 16,
+            Shovel => 17,
+            _ => return false,
+        };
+        let tall = area.size.y > area.size.x * 1.6;
+        if tall && !matches!(kind, Dagger | Sword | Torch) {
+            return false;
+        }
+        let Some(sheet) = self.sheet("ui/kit") else {
+            return false;
+        };
+        let (top, height) = if tall { (32., 96.) } else { (0., 32.) };
+        let src = crate::front::rect(frame as f32 * 32., top, 32., height);
+        let side = (area.size.x.min(area.size.y) / 32.).floor().max(1.) * 32.;
+        let size = if tall {
+            area.size
+        } else {
+            Vector2::splat(side.min(area.size.x.min(area.size.y)))
+        };
+        c.draw_texture_rect_region(
+            &sheet,
+            Rect2::new((area.center() - size * 0.5).round(), size),
+            src,
+        );
+        true
+    }
+
     pub fn inventory_item(&self, c: &mut Gd<CanvasItem>, item: &Item, area: Rect2) -> bool {
+        if self.kit_icon(c, item.kind, area) {
+            return true;
+        }
         let name = match item.kind {
             ItemKind::Sword => "spr_i_sword_inv",
             ItemKind::Torch => "spr_i_torch_inv",
@@ -862,39 +1024,6 @@ impl Art {
         c.draw_texture_rect(&texture, dest, false);
         true
     }
-
-    /// Equipment slot frame. The strip has the labels painted in; slots it
-    /// has no label for get the blank frame and return `false` from
-    /// `slot_has_label`.
-    /// The frame of a belt cell.
-    pub fn belt_cell(&self, c: &mut Gd<CanvasItem>, dest: Rect2) -> bool {
-        let Some(texture) = self.sheet("ui/slots") else {
-            return false;
-        };
-        c.draw_texture_rect_region(
-            &texture,
-            dest,
-            Rect2::new(Vector2::new(9.0 * 32.0, 0.0), Vector2::splat(32.0)),
-        );
-        true
-    }
-
-    pub fn slot(&self, c: &mut Gd<CanvasItem>, slot: EquipSlot, dest: Rect2) -> bool {
-        let frame = if Self::slot_has_label(slot) {
-            slot.index() as u32 + 1
-        } else {
-            0
-        };
-        self.blit(c, "UI_slots", frame, dest)
-    }
-
-    pub fn slot_has_label(slot: EquipSlot) -> bool {
-        !matches!(slot, EquipSlot::Trinket | EquipSlot::Legs)
-    }
-
-    pub fn grid_cell(&self, c: &mut Gd<CanvasItem>, look: CellLook, dest: Rect2) -> bool {
-        self.blit(c, "UI_cont_slots", look as u32, dest)
-    }
 }
 
 /// Every kind of thing in the game is drawn from a picture in
@@ -918,7 +1047,8 @@ mod every_kind_has_a_picture {
     /// `"structures/urn"`: those built with `format!` are left to the
     /// kind lists below.
     fn named_sheets(source: &str) -> Vec<String> {
-        const FOLDERS: [&str; 9] = [
+        const FOLDERS: [&str; 10] = [
+            "ui/",
             "structures/",
             "obstacles/",
             "creatures/",

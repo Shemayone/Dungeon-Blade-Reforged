@@ -106,6 +106,8 @@ pub enum Action {
     /// Work a carried thing back a step toward sound, away from the
     /// forge (the Field repair perk).
     Mend(ItemId),
+    /// Gather the contents of the equipped bag to one side.
+    TidyBag,
 }
 
 /// Costs in hundredths of a turn.
@@ -332,6 +334,7 @@ impl World {
             Action::MoveItem(item, dest) => self.player_move_item(item, dest, events),
             Action::Rotate(item) => self.rotate_item(item, events),
             Action::Split(item) => self.split_stack(item, events),
+            Action::TidyBag => self.tidy_bag(),
             Action::Deal(deal) => self.deal(deal, events),
         }
     }

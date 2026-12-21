@@ -1,78 +1,144 @@
-//! Inventory window: equipment slots, the bag's grid and, when a chest is
-//! open, its grid. Items are moved between them, or onto the ground, by
-//! drag and drop.
-
+//! Equipment, belt, carried and open storage, and the ground at the looter's feet.
 use dungeon_core::{Action, ContainerId, EquipSlot, ItemDest, ItemId, World};
 use godot::classes::{
     CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
 };
-use godot::global::MouseButton;
+use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
-use crate::art::{Art, CellLook};
-use crate::game::Game;
+use crate::art::{background_slug, Art, Pose};
+use crate::front::{rect, Page, FAINT, GOLD, LIGHT, LINE, RAISED, SELECTED};
+use crate::game::{dress, Game};
 use crate::paint;
 
-const CELL: f32 = 40.0;
-const PAD: f32 = 16.0;
-const HEADER: f32 = 28.0;
-/// Room under the grids for the load and what the pointer is on.
-const FOOTER: f32 = 40.0;
-const SLOT_BLOCK: Vector2 = Vector2::new(92.0, 62.0);
-const EQUIP_ORIGIN: Vector2 = Vector2::new(PAD, PAD + HEADER);
-const BAG_ORIGIN: Vector2 = Vector2::new(PAD + 2.0 * 92.0 + PAD, PAD + HEADER);
-const BAG_AREA_WIDTH: f32 = 7.0 * CELL;
-const CHEST_ORIGIN: Vector2 =
-    Vector2::new(PAD + 2.0 * 92.0 + PAD + BAG_AREA_WIDTH + PAD, PAD + HEADER);
-const CHEST_AREA_WIDTH: f32 = 8.0 * CELL;
-/// The two belt cells sit under the equipment.
-const BELT_ORIGIN: Vector2 = Vector2::new(PAD + 52.0, PAD + HEADER + 4.0 * 62.0);
-/// Where the lines about the load and the item under the pointer start.
-const NOTES_X: f32 = PAD + 2.0 * 92.0 + PAD;
-/// The strip under everything for what lies at the looter's feet.
-const GROUND_TOP: f32 = PAD + HEADER + 4.0 * SLOT_BLOCK.y + FOOTER;
-const GROUND_H: f32 = 62.0;
+const CELL: f32 = 42.;
+const BAG_ORIGIN: Vector2 = Vector2::new(292., 86.);
+const CHEST_ORIGIN: Vector2 = Vector2::new(612., 86.);
+const BELT_ORIGIN: Vector2 = Vector2::new(102., 290.);
+const GROUND_Y: f32 = 405.;
+const WELL: Color = Color::from_rgba8(17, 26, 26, 255);
+const FITS: Color = Color::from_rgba8(133, 209, 137, 255);
+const BLOCKED: Color = Color::from_rgba8(244, 117, 87, 255);
+pub(crate) const COMMANDS: [(Key, &str); 7] = [
+    (Key::W, "W  Equip"),
+    (Key::B, "B  Bag"),
+    (Key::D, "D  Drop"),
+    (Key::F3, "F3  Tidy"),
+    (Key::A, "A  Take all"),
+    (Key::N, "N  Next"),
+    (Key::ESCAPE, "Close"),
+];
 
-pub fn panel_size(storage_open: bool) -> Vector2 {
-    let width = if storage_open {
-        CHEST_ORIGIN.x + CHEST_AREA_WIDTH + PAD
-    } else {
-        CHEST_ORIGIN.x
-    };
-    Vector2::new(width, GROUND_TOP + GROUND_H + PAD)
+pub fn panel_size(storage_width: Option<u32>) -> Vector2 {
+    let width = storage_width.map_or(610., |w| CHEST_ORIGIN.x + w.max(5) as f32 * CELL + 24.);
+    Vector2::new(width, 530.)
 }
 
-/// The cell of the strip that shows what lies at the looter's feet.
+fn command_rect(i: usize, width: f32) -> Rect2 {
+    let step = (width - 42.) / COMMANDS.len() as f32;
+    rect(23. + i as f32 * step, 459., step - 5., 30.)
+}
+
 fn ground_rect(i: usize) -> Rect2 {
-    Rect2::new(
-        Vector2::new(PAD + i as f32 * CELL, GROUND_TOP + 20.0),
-        Vector2::splat(CELL),
-    )
+    rect(104. + i as f32 * CELL, GROUND_Y, CELL, CELL)
 }
 
-/// How many things at the looter's feet the strip can show.
 fn ground_cells(width: f32) -> usize {
-    ((width - 2.0 * PAD) / CELL).floor().max(0.0) as usize
+    ((width - 126.) / CELL).floor() as usize
 }
 
-/// What lies on the looter's own tile.
-fn at_feet(world: &World) -> Vec<ItemId> {
+fn page_button(next: bool) -> Rect2 {
+    rect(if next { 61. } else { 24. }, GROUND_Y + 18., 32., 24.)
+}
+
+fn at_feet(world: &World) -> &[ItemId] {
     let here = world.player().pos;
     world
         .current_level()
         .cell(here.x, here.y)
-        .map(|c| c.items.clone())
-        .unwrap_or_default()
+        .map_or(&[], |c| &c.items)
 }
 
 fn slot_rect(slot: EquipSlot) -> Rect2 {
     let i = slot.index();
-    let corner =
-        EQUIP_ORIGIN + Vector2::new((i % 2) as f32 * SLOT_BLOCK.x, (i / 2) as f32 * SLOT_BLOCK.y);
-    Rect2::new(
-        corner + Vector2::new((SLOT_BLOCK.x - CELL) / 2.0, 0.0),
-        Vector2::splat(CELL),
+    rect(
+        38. + (i % 2) as f32 * 170.,
+        80. + (i / 2) as f32 * 67.,
+        CELL,
+        CELL,
     )
+}
+
+fn capitalised(mut name: String) -> String {
+    if let Some(first) = name.get_mut(0..1) {
+        first.make_ascii_uppercase();
+    }
+    name
+}
+
+fn well(p: &mut Page, area: Rect2, filled: bool) {
+    p.c.draw_rect(area, if filled { RAISED } else { WELL });
+    p.c.draw_rect_ex(area.grow(-0.5), LINE)
+        .filled(false)
+        .width(1.)
+        .done();
+}
+
+fn icon(p: &mut Page, art: &Art, it: &dungeon_core::Item, area: Rect2) {
+    // A multi-cell object has one continuous well, even across seams.
+    if area.size.x > CELL || area.size.y > CELL {
+        p.c.draw_rect(area.grow(-2.), RAISED);
+    }
+    draw_item(&mut p.c, art, it, area.grow(-3.));
+    if it.count > 1 {
+        let n = it.count.to_string();
+        let size = Vector2::new(n.len() as f32 * 8. + 6., 15.);
+        let badge = Rect2::new(area.end() - size - Vector2::ONE, size);
+        p.c.draw_rect(badge, crate::front::PANEL);
+        p.center(badge, &n, 11, LIGHT);
+    }
+    if it.lit {
+        p.jewel(area.position + Vector2::new(7., 7.), 4., GOLD);
+    }
+}
+
+fn item_detail(world: &World, item: ItemId) -> String {
+    let it = world.item(item);
+    let worth = if it.gem.is_some() && !it.identified {
+        "Unknown value".to_string()
+    } else {
+        let n = it.value();
+        if n.is_multiple_of(10) {
+            format!("~{} silver", n / 10)
+        } else {
+            format!("~{}.{} silver", n / 10, n % 10)
+        }
+    };
+    let (w, h) = world.item_size(item);
+    let mut parts = vec![
+        dungeon_core::stones(world.loaded_weight(item)),
+        worth,
+        format!("{w} x {h}"),
+    ];
+    if let Some(weapon) = it.kind.weapon() {
+        parts.push(format!("Base damage {}", weapon.damage));
+        if weapon.two_handed {
+            parts.push("Two hands".into());
+        }
+    } else if let Some((_, stops)) = it.kind.armour() {
+        parts.push(format!("Base armour {stops}"));
+    } else if it.kind.shield_bonus() > 0 {
+        parts.push(format!("Defence +{}", it.kind.shield_bonus()));
+    } else if let Some(id) = it.container {
+        parts.push(format!("{} inside", world.container(id).items().len()));
+    } else if it.kind.stack_limit() > 1 {
+        let carried = matches!(it.location, dungeon_core::ItemLocation::Container(c) if world.carried_storages().contains(&c));
+        parts.push(format!("{} per stack", world.cell_holds(it.kind, carried)));
+    }
+    if it.kind.burn_turns() > 0 {
+        parts.push(format!("Fuel {}", it.fuel));
+    }
+    parts.join("     ")
 }
 
 /// What is under a point of the panel.
@@ -92,6 +158,33 @@ struct Held {
     grab: (u32, u32),
 }
 
+impl Held {
+    fn anchor(&self, x: u32, y: u32) -> (u32, u32) {
+        (x.saturating_sub(self.grab.0), y.saturating_sub(self.grab.1))
+    }
+}
+
+fn grids(
+    world: &World,
+    storage: Option<ContainerId>,
+) -> impl Iterator<Item = (ContainerId, Vector2)> {
+    [
+        (world.player_bag(), BAG_ORIGIN),
+        (storage, CHEST_ORIGIN),
+        (Some(world.belt()), BELT_ORIGIN),
+    ]
+    .into_iter()
+    .filter_map(|(id, origin)| Some((id?, origin)))
+}
+
+fn grid_rect(world: &World, item: ItemId, x: u32, y: u32, origin: Vector2) -> Rect2 {
+    let (w, h) = world.item_size(item);
+    Rect2::new(
+        origin + Vector2::new(x as f32, y as f32) * CELL,
+        Vector2::new(w as f32, h as f32) * CELL,
+    )
+}
+
 #[derive(GodotClass)]
 #[class(base=Control)]
 pub struct InventoryUi {
@@ -100,7 +193,10 @@ pub struct InventoryUi {
     held: Option<Held>,
     mouse: Vector2,
     /// The item the keys act on when the pointer is on none.
-    pub(crate) selected: Option<ItemId>,
+    selected: Option<ItemId>,
+    keyboard: bool,
+    ground_page: usize,
+    pressed_at: Vector2,
 }
 
 #[godot_api]
@@ -112,6 +208,9 @@ impl IControl for InventoryUi {
             held: None,
             mouse: Vector2::ZERO,
             selected: None,
+            keyboard: false,
+            ground_page: 0,
+            pressed_at: Vector2::ZERO,
         }
     }
 
@@ -121,289 +220,389 @@ impl IControl for InventoryUi {
         };
         let game = game.bind();
         let world = &game.world;
-        let mut c = self.to_gd().upcast::<CanvasItem>();
-        let font = self.base().get_theme_default_font();
-        let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32| {
-            if let Some(font) = &font {
-                c.draw_string_ex(font, at, s)
-                    .font_size(size + 4)
-                    .modulate(crate::front::INK)
-                    .done();
-            }
-        };
-
-        let size = self.base().get_size();
-        c.draw_style_box(
-            &crate::front::dialog(&self.base()),
-            Rect2::new(Vector2::ZERO, size),
-        );
-        text(&mut c, Vector2::new(PAD + 10., PAD + 16.0), "Equipment", 16);
-
-        let slot_bg = crate::front::RAISED;
-        let line = crate::front::LINE;
-        let held = self.held.as_ref().map(|h| h.item);
         let art = &game.art;
+        let size = self.base().get_size();
         let storage = game.shown_storage();
+        let mut p = Page::overlay(self.to_gd().upcast());
+        p.window(Rect2::new(Vector2::ZERO, size));
 
+        let look = world
+            .background()
+            .map_or_else(|| "wanderer".into(), background_slug);
+        let face = rect(23., 17., 48., 48.);
+        p.c.draw_rect(face, RAISED);
+        art.portrait(&mut p.c, &look, face);
+        p.outline(face, GOLD);
+        p.c.draw_string_ex(&p.body, Vector2::new(84., 35.), &world.player().name)
+            .width(182.)
+            .font_size(22)
+            .modulate(LIGHT)
+            .done();
+        p.text(
+            84.,
+            56.,
+            &format!("Defence {}", world.defence(false).0),
+            14,
+            FAINT,
+        );
+        p.heading(BAG_ORIGIN.x, 40., "Pack", 23);
+        let load = world.carried_weight();
+        let limit = world.carry_limit();
+        let tone = if load > limit { BLOCKED } else { GOLD };
+        let weight = format!(
+            "{} / {}",
+            dungeon_core::stones(load),
+            dungeon_core::stones(limit)
+        );
+        p.text(362., 38., &weight, 14, tone);
+        let gauge = rect(BAG_ORIGIN.x, 50., CELL * 7., 6.);
+        p.c.draw_rect(gauge, RAISED);
+        p.c.draw_rect(
+            Rect2::new(
+                gauge.position,
+                Vector2::new(
+                    (gauge.size.x * load as f32 / limit.max(1) as f32).min(gauge.size.x),
+                    6.,
+                ),
+            ),
+            tone,
+        );
+        let caption = if world.player_bag().is_none() {
+            "No bag equipped".into()
+        } else if load > limit {
+            capitalised(world.burden().name().into())
+        } else {
+            "Carried".into()
+        };
+        p.text(BAG_ORIGIN.x, 77., &caption, 13, tone);
+
+        // The same equipped layers as the figure on the map.
+        let (base, layers) = dress(world, &look);
+        if let Some(base) = base {
+            let sheets: Vec<_> = std::iter::once(base.as_str())
+                .chain(layers.iter().map(String::as_str))
+                .collect();
+            p.c.draw_set_transform_ex(Vector2::new(81., 111.))
+                .scale(Vector2::splat(4.))
+                .done();
+            art.player_dressed(&mut p.c, Vector2::ZERO, true, 0, &sheets, Pose::Idle);
+            p.c.draw_set_transform(Vector2::ZERO);
+        }
+        p.rule(100., 252., 88.);
+        p.center(rect(96., 265., 96., 21.), "Belt   1   2", 12, GOLD);
+        let held = self.held.as_ref().map(|h| h.item);
+        let spot = self.spot_at(world, storage, self.mouse);
         for slot in EquipSlot::ALL {
-            let rect = slot_rect(slot);
-            let drawn = art.slot(&mut c, slot, rect);
-            if !drawn {
-                c.draw_rect(rect, slot_bg);
-                c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
+            let area = slot_rect(slot);
+            let equipped = world.player().equipment[slot.index()];
+            well(&mut p, area, equipped.is_some());
+            if let Some(item) = equipped.filter(|i| Some(*i) != held) {
+                icon(&mut p, art, world.item(item), area);
             }
-            if !drawn || !Art::slot_has_label(slot) {
-                text(
-                    &mut c,
-                    Vector2::new(rect.position.x - 20.0, rect.position.y + CELL + 14.0),
-                    slot.name(),
-                    12,
-                );
-            }
-            if let Some(item) = world.player().equipment[slot.index()].filter(|i| Some(*i) != held)
-            {
-                let it = world.item(item);
-                let kind = it.kind;
-                let inner = Rect2::new(
-                    rect.position + Vector2::splat(4.0),
-                    rect.size - Vector2::splat(8.0),
-                );
-                // The slot's own word is covered while something is in it.
-                c.draw_rect(inner, slot_bg);
-                if !art.inventory_item(&mut c, it, inner) {
-                    paint::item(&mut c, kind, inner.position, inner.size);
+            if let Some(item) = held {
+                let allowed = world.item(item).kind.equip_slots().contains(&slot);
+                if allowed || spot == Spot::Slot(slot) {
+                    p.outline(area, if allowed { FITS } else { BLOCKED });
                 }
             }
-        }
-
-        // Where the held item would land, to tint those cells.
-        let mut preview: Option<(ContainerId, Rect2i, bool)> = None;
-        if let (Some(h), Spot::Cell(id, x, y)) =
-            (&self.held, self.spot_at(world, storage, self.mouse))
-        {
-            let (w, hh) = world.item_size(h.item);
-            let (x, y) = (x.saturating_sub(h.grab.0), y.saturating_sub(h.grab.1));
-            // Onto its like it pours in; elsewhere it needs the room.
-            let pours = world
-                .container(id)
-                .get(x, y)
-                .is_some_and(|o| world.stacks_with(h.item, o));
-            let fits = pours || world.container(id).fits_at_ignoring(x, y, w, hh, h.item);
-            let cells = Rect2i::new(
-                Vector2i::new(x as i32, y as i32),
-                Vector2i::new(w as i32, hh as i32),
+            p.center(
+                rect(area.position.x - 20., area.end().y + 1., CELL + 40., 19.),
+                slot.name(),
+                12,
+                FAINT,
             );
-            preview = Some((id, cells, fits));
         }
 
-        let mut grids = Vec::new();
-        if let Some(bag) = world.player_bag() {
-            grids.push((bag, BAG_ORIGIN, "Bag"));
+        let preview = if let (Some(h), Spot::Cell(id, x, y)) = (&self.held, spot) {
+            let (w, height) = world.item_size(h.item);
+            let (x, y) = h.anchor(x, y);
+            let fits = world.can_place_at(h.item, id, x, y);
+            Some((
+                id,
+                Rect2i::new(
+                    Vector2i::new(x as i32, y as i32),
+                    Vector2i::new(w as i32, height as i32),
+                ),
+                fits,
+            ))
         } else {
-            text(
-                &mut c,
-                Vector2::new(BAG_ORIGIN.x, PAD + 14.0),
-                "No bag equipped",
-                16,
+            None
+        };
+        if let Some(id) = storage {
+            p.heading(
+                CHEST_ORIGIN.x,
+                40.,
+                &capitalised(world.storage_name(id).into()),
+                21,
             );
+            p.rule(CHEST_ORIGIN.x, 52., size.x - CHEST_ORIGIN.x - 24.);
+            p.text(CHEST_ORIGIN.x, 77., "Open", 13, GOLD);
         }
-        if let Some(storage) = storage {
-            grids.push((storage, CHEST_ORIGIN, world.storage_name(storage)));
-        }
-        grids.push((world.belt(), BELT_ORIGIN, ""));
-        text(&mut c, Vector2::new(PAD, BELT_ORIGIN.y + 25.0), "Belt", 13);
-        for (id, origin, title) in grids {
-            let mut title = title.to_string();
-            if let Some(first) = title.get_mut(0..1) {
-                first.make_ascii_uppercase();
-            }
-            let belt = id == world.belt();
-            if !belt {
-                text(&mut c, Vector2::new(origin.x, PAD + 14.0), &title, 16);
-            }
+        for (id, origin) in grids(world, storage) {
             let cont = world.container(id);
+            let mut free = 0;
             for y in 0..cont.height {
                 for x in 0..cont.width {
-                    let rect = Rect2::new(
-                        origin + Vector2::new(x as f32, y as f32) * CELL,
-                        Vector2::splat(CELL),
-                    );
-                    let look = match preview {
-                        Some((pid, cells, fits))
-                            if pid == id
-                                && cells.contains_point(Vector2i::new(x as i32, y as i32)) =>
-                        {
-                            if fits {
-                                CellLook::Fits
-                            } else {
-                                CellLook::Blocked
-                            }
+                    let pos = Vector2i::new(x as i32, y as i32);
+                    let area = Rect2::new(origin + pos.to_vector2() * CELL, Vector2::splat(CELL));
+                    let full = cont.get(x, y).is_some();
+                    free += u32::from(!full);
+                    well(&mut p, area, full);
+                    if let Some((dest, cells, fits)) = preview {
+                        if id == dest && cells.contains_point(pos) {
+                            p.c.draw_rect(
+                                area.grow(-1.),
+                                if fits {
+                                    Color::from_rgb(0.13, 0.31, 0.20)
+                                } else {
+                                    SELECTED
+                                },
+                            );
+                            p.outline(area, if fits { FITS } else { BLOCKED });
                         }
-                        _ => CellLook::Plain,
-                    };
-                    if belt && look == CellLook::Plain && art.belt_cell(&mut c, rect) {
-                        continue;
-                    }
-                    if !art.grid_cell(&mut c, look, rect) {
-                        c.draw_rect(rect, slot_bg);
-                        c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
                     }
                 }
+            }
+            if id != world.belt() {
+                p.text(
+                    origin.x
+                        + if id == world.belt() || Some(id) != storage {
+                            170.
+                        } else {
+                            96.
+                        },
+                    77.,
+                    &format!("{free} free of {}", cont.width * cont.height),
+                    13,
+                    FAINT,
+                );
             }
             for (item, x, y) in cont.items() {
-                if Some(item) == held {
-                    continue;
-                }
-                let it = world.item(item);
-                let kind = it.kind;
-                let (w, h) = world.item_size(item);
-                let rect = Rect2::new(
-                    origin + Vector2::new(x as f32, y as f32) * CELL + Vector2::splat(2.0),
-                    Vector2::new(w as f32, h as f32) * CELL - Vector2::splat(4.0),
-                );
-                draw_item(&mut c, art, it, rect);
-                // How many, for what comes by the handful.
-                if kind.stack_limit() > 1 {
-                    text(
-                        &mut c,
-                        rect.position + Vector2::new(2.0, rect.size.y - 3.0),
-                        &it.count.to_string(),
-                        11,
+                if Some(item) != held {
+                    icon(
+                        &mut p,
+                        art,
+                        world.item(item),
+                        grid_rect(world, item, x, y, origin),
                     );
                 }
             }
         }
 
-        // The load, and what the pointer rests on.
-        let foot = GROUND_TOP - FOOTER + 16.0;
-        let burden = world.burden();
-        let load = format!(
-            "Load: {} of {}{}",
-            dungeon_core::stones(world.carried_weight()),
-            dungeon_core::stones(world.carry_limit()),
-            if burden == dungeon_core::Burden::Unburdened {
-                String::new()
-            } else {
-                format!(" ({})", burden.name())
-            }
-        );
-        text(&mut c, Vector2::new(NOTES_X, foot), &load, 13);
-        // What lies at the looter's feet, to take up or to wear from
-        // where it lies.
         let feet = at_feet(world);
-        text(
-            &mut c,
-            Vector2::new(PAD, GROUND_TOP + 14.0),
-            "At your feet   Tab next   W equip   B bag   D drop   A take all   N next chest or pack",
-            12,
-        );
         let shown = ground_cells(size.x);
-        for i in 0..shown {
-            let rect = ground_rect(i);
-            if !art.grid_cell(&mut c, CellLook::Plain, rect) {
-                c.draw_rect(rect, slot_bg);
-                c.draw_rect_ex(rect, line).filled(false).width(1.0).done();
-            }
-            let Some(&item) = feet.get(i).filter(|i| Some(**i) != held) else {
-                continue;
-            };
-            let it = world.item(item);
-            let inner = Rect2::new(
-                rect.position + Vector2::splat(4.0),
-                rect.size - Vector2::splat(8.0),
+        let page = self.page(world);
+        let pages = feet.len().div_ceil(shown).max(1);
+        if pages > 1 {
+            p.text(
+                24.,
+                GROUND_Y + 12.,
+                &format!("{} / {pages}", page + 1),
+                12,
+                GOLD,
             );
-            if !art.inventory_item(&mut c, it, inner) {
-                paint::item(&mut c, it.kind, inner.position, inner.size);
-            }
-            if it.kind.stack_limit() > 1 {
-                text(
-                    &mut c,
-                    rect.position + Vector2::new(2.0, rect.size.y - 3.0),
-                    &it.count.to_string(),
-                    11,
+            for next in [false, true] {
+                let area = page_button(next);
+                p.button(
+                    area,
+                    if next { ">" } else { "<" },
+                    12,
+                    area.contains_point(self.mouse),
                 );
             }
-        }
-        if feet.len() > shown {
-            text(
-                &mut c,
-                Vector2::new(size.x - PAD - 30.0, GROUND_TOP + 14.0),
-                &format!("+{}", feet.len() - shown),
+        } else {
+            p.text(24., GROUND_Y + 16., "Ground", 14, GOLD);
+            p.text(
+                24.,
+                GROUND_Y + 36.,
+                &format!("{} here", feet.len()),
                 12,
+                FAINT,
             );
         }
-        // The thing the keys act on.
-        let under = self.pointed(world, storage);
-        if let Some(rect) = under.and_then(|i| self.rect_of(world, storage, i)) {
-            c.draw_rect_ex(rect, Color::from_rgba8(236, 200, 110, 255))
-                .filled(false)
-                .width(2.0)
-                .done();
-        }
-        if let Some(item) = self.held.as_ref().map(|h| h.item).or(under) {
-            let it = world.item(item);
-            let worth = if it.gem.is_some() && !it.identified {
-                "worth unknown until it is named".to_string()
-            } else {
-                let tenths = it.value();
-                if tenths % 10 == 0 {
-                    format!("worth about {} silver", tenths / 10)
-                } else {
-                    format!("worth about {}.{} silver", tenths / 10, tenths % 10)
-                }
-            };
-            let mut name = it.display_name();
-            if let Some(first) = name.get_mut(0..1) {
-                first.make_ascii_uppercase();
+        for i in 0..shown {
+            let area = ground_rect(i);
+            let item = feet.get(page * shown + i).copied();
+            well(&mut p, area, item.is_some());
+            if let Some(item) = item.filter(|id| Some(*id) != held) {
+                icon(&mut p, art, world.item(item), area);
             }
-            let line = format!(
-                "{name}: {}, {worth}",
-                dungeon_core::stones(world.loaded_weight(item))
-            );
-            text(&mut c, Vector2::new(NOTES_X, foot + 18.0), &line, 13);
+        }
+        if held.is_some() && matches!(spot, Spot::Ground(_)) {
+            p.outline(rect(104., GROUND_Y, CELL * shown as f32, CELL), GOLD);
+        }
+        let under = self.pointed(world, storage);
+        if let Some(area) = under.and_then(|id| self.rect_of(world, storage, id)) {
+            p.outline(area, GOLD);
         }
 
+        let info = rect(23., 346., size.x - 46., 51.);
+        p.c.draw_rect(info, WELL);
+        if let Some(item) = held.or(under) {
+            let it = world.item(item);
+            icon(&mut p, art, it, rect(28., 349., 44., 44.));
+            p.text(81., 367., &capitalised(it.display_name()), 17, LIGHT);
+            p.text(81., 388., &item_detail(world, item), 14, FAINT);
+        } else {
+            p.text(
+                35.,
+                367.,
+                "Choose an item with Tab or the pointer",
+                16,
+                LIGHT,
+            );
+            p.text(
+                35.,
+                388.,
+                "Drag to place it. Right-click while dragging to rotate.",
+                14,
+                FAINT,
+            );
+        }
+
+        for (i, &(_, label)) in COMMANDS.iter().enumerate() {
+            let area = command_rect(i, size.x);
+            p.button(area, label, 12, area.contains_point(self.mouse));
+        }
+        let hint = if self.held.is_some() {
+            match (spot, preview) {
+                (Spot::Outside | Spot::Ground(_), _) => "Release to drop at your feet",
+                (_, Some((_, _, false))) => {
+                    "No room here     Right-click to rotate     Esc to cancel"
+                }
+                _ => "Release to place     Right-click to rotate     Esc to cancel",
+            }
+        } else if storage.is_some() {
+            "Tab  Select     Right-click  Transfer     Shift-click  Split     A  Take from storage"
+        } else {
+            "Tab  Select     Right-click  Equip or bag     Shift-click  Split     A  Take from ground"
+        };
+        p.center(rect(20., 493., size.x - 40., 22.), hint, 12, FAINT);
         if let Some(h) = &self.held {
             let it = world.item(h.item);
             let (w, hh) = world.item_size(h.item);
             let size = Vector2::new(w as f32, hh as f32) * CELL;
             let corner = self.mouse
                 - (Vector2::new(h.grab.0 as f32, h.grab.1 as f32) + Vector2::splat(0.5)) * CELL;
-            draw_item(&mut c, art, it, Rect2::new(corner, size));
+            draw_item(&mut p.c, art, it, Rect2::new(corner, size));
         }
     }
 
     fn gui_input(&mut self, event: Gd<InputEvent>) {
         if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
             self.mouse = motion.get_position();
-            // The line at the foot follows the pointer.
+            if self.held.is_none() {
+                self.keyboard = false;
+            }
             self.base_mut().queue_redraw();
-        } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
-            self.mouse = button.get_position();
-            // A right click turns what is held on its side.
-            if button.get_button_index() == MouseButton::RIGHT {
-                if button.is_pressed() {
-                    self.turn_held();
-                    self.base_mut().accept_event();
-                }
-                return;
-            }
-            if button.get_button_index() != MouseButton::LEFT {
-                return;
-            }
-            if button.is_pressed() && button.is_shift_pressed() {
-                self.split_under();
-            } else if button.is_pressed() {
-                self.pick_up();
-            } else {
+            return;
+        }
+        let Ok(button) = event.try_cast::<InputEventMouseButton>() else {
+            return;
+        };
+        self.mouse = button.get_position();
+        let pressed = button.is_pressed();
+        let which = button.get_button_index();
+        self.base_mut().accept_event();
+        if !pressed {
+            if which == MouseButton::LEFT {
                 self.put_down();
             }
-            self.base_mut().accept_event();
+            return;
         }
+        let Some(mut game) = self.game.clone() else {
+            return;
+        };
+        let width = self.base().get_size().x;
+        if self.held.is_some() {
+            if which == MouseButton::RIGHT {
+                self.turn_held();
+            }
+            return;
+        }
+        if which == MouseButton::LEFT {
+            if let Some(i) =
+                (0..COMMANDS.len()).find(|&i| command_rect(i, width).contains_point(self.mouse))
+            {
+                game.call_deferred("pack_button", &[COMMANDS[i].0.ord().to_variant()]);
+                return;
+            }
+        }
+        let game = game.bind();
+        let world = &game.world;
+        let pages = at_feet(world).len().div_ceil(ground_cells(width));
+        if pages > 1 {
+            for next in [false, true] {
+                let wheel = if next {
+                    MouseButton::WHEEL_DOWN
+                } else {
+                    MouseButton::WHEEL_UP
+                };
+                if (which == MouseButton::LEFT && page_button(next).contains_point(self.mouse))
+                    || which == wheel
+                {
+                    self.ground_page =
+                        (self.page(world) + if next { 1 } else { pages - 1 }) % pages;
+                    self.selected = None;
+                    self.keyboard = false;
+                    self.base_mut().queue_redraw();
+                    return;
+                }
+            }
+        }
+        let under = self.under_mouse(world, game.shown_storage());
+        drop(game);
+        self.selected = under;
+        self.keyboard = false;
+        match which {
+            MouseButton::RIGHT if under.is_some() => {
+                if let Some(mut game) = self.game.clone() {
+                    game.call_deferred("pack_button", &[Key::ENTER.ord().to_variant()]);
+                }
+            }
+            MouseButton::LEFT if button.is_shift_pressed() => self.split_under(),
+            MouseButton::LEFT => self.pick_up(),
+            _ => {}
+        }
+        self.base_mut().queue_redraw();
     }
 }
 
 impl InventoryUi {
+    pub(crate) fn reset(&mut self) {
+        self.held = None;
+        self.selected = None;
+        self.keyboard = false;
+        self.mouse = Vector2::ZERO;
+        self.ground_page = 0;
+    }
+
+    pub(crate) fn dragging(&self) -> bool {
+        self.held.is_some()
+    }
+
+    pub(crate) fn cancel_drag(&mut self) -> bool {
+        let cancelled = self.held.take().is_some();
+        if cancelled {
+            self.base_mut().queue_redraw();
+        }
+        cancelled
+    }
+
+    fn page(&self, world: &World) -> usize {
+        let last = at_feet(world).len().saturating_sub(1) / ground_cells(self.base().get_size().x);
+        self.ground_page.min(last)
+    }
+
+    pub(crate) fn select(&mut self, world: &World, item: Option<ItemId>) {
+        self.selected = item;
+        self.keyboard = true;
+        if let Some(i) = item.and_then(|id| at_feet(world).iter().position(|&i| i == id)) {
+            self.ground_page = i / ground_cells(self.base().get_size().x);
+        }
+        self.base_mut().queue_redraw();
+    }
+
     fn spot_at(&self, world: &World, storage: Option<ContainerId>, p: Vector2) -> Spot {
         if !Rect2::new(Vector2::ZERO, self.base().get_size()).contains_point(p) {
             return Spot::Outside;
@@ -413,13 +612,7 @@ impl InventoryUi {
                 return Spot::Slot(slot);
             }
         }
-        let grids = [
-            (world.player_bag(), BAG_ORIGIN),
-            (storage, CHEST_ORIGIN),
-            (Some(world.belt()), BELT_ORIGIN),
-        ];
-        for (id, origin) in grids {
-            let Some(id) = id else { continue };
+        for (id, origin) in grids(world, storage) {
             let cont = world.container(id);
             let rel = (p - origin) / CELL;
             if rel.x >= 0.0
@@ -430,13 +623,10 @@ impl InventoryUi {
                 return Spot::Cell(id, rel.x as u32, rel.y as u32);
             }
         }
-        let feet = at_feet(world)
-            .len()
-            .min(ground_cells(self.base().get_size().x));
-        // One place past the last thing, so there is somewhere to drop.
-        for i in 0..=feet {
+        let shown = ground_cells(self.base().get_size().x);
+        for i in 0..shown {
             if ground_rect(i).contains_point(p) {
-                return Spot::Ground(i);
+                return Spot::Ground(self.page(world) * shown + i);
             }
         }
         Spot::Panel
@@ -459,17 +649,25 @@ impl InventoryUi {
         out
     }
 
-    /// The item under the pointer, or else the one chosen with Tab.
-    pub(crate) fn pointed(&self, world: &World, storage: Option<ContainerId>) -> Option<ItemId> {
-        let under = match self.spot_at(world, storage, self.mouse) {
+    fn under_mouse(&self, world: &World, storage: Option<ContainerId>) -> Option<ItemId> {
+        match self.spot_at(world, storage, self.mouse) {
             Spot::Slot(slot) => world.player().equipment[slot.index()],
             Spot::Cell(id, x, y) => world.container(id).get(x, y),
             Spot::Ground(i) => at_feet(world).get(i).copied(),
             _ => None,
-        };
-        under.or(self
-            .selected
-            .filter(|i| Self::items_in_order(world, storage).contains(i)))
+        }
+    }
+
+    /// Tab owns focus until the mouse actually moves. A mouse click pins
+    /// the item so a button can act on it when the pointer leaves the grid.
+    pub(crate) fn pointed(&self, world: &World, storage: Option<ContainerId>) -> Option<ItemId> {
+        if !self.keyboard {
+            if let Some(item) = self.under_mouse(world, storage) {
+                return Some(item);
+            }
+        }
+        self.selected
+            .filter(|i| Self::items_in_order(world, storage).contains(i))
     }
 
     /// Where an item is drawn on the panel, if it is.
@@ -479,30 +677,22 @@ impl InventoryUi {
                 return Some(slot_rect(slot));
             }
         }
-        let grids = [
-            (world.player_bag(), BAG_ORIGIN),
-            (storage, CHEST_ORIGIN),
-            (Some(world.belt()), BELT_ORIGIN),
-        ];
-        for (id, origin) in grids {
-            let Some(id) = id else { continue };
+        for (id, origin) in grids(world, storage) {
             if let Some((_, x, y)) = world
                 .container(id)
                 .items()
                 .into_iter()
                 .find(|(i, _, _)| *i == item)
             {
-                let (w, h) = world.item_size(item);
-                return Some(Rect2::new(
-                    origin + Vector2::new(x as f32, y as f32) * CELL,
-                    Vector2::new(w as f32, h as f32) * CELL,
-                ));
+                return Some(grid_rect(world, item, x, y, origin));
             }
         }
+        let count = ground_cells(self.base().get_size().x);
         at_feet(world)
             .iter()
+            .skip(self.page(world) * count)
+            .take(count)
             .position(|i| *i == item)
-            .filter(|i| *i < ground_cells(self.base().get_size().x))
             .map(ground_rect)
     }
 
@@ -536,6 +726,7 @@ impl InventoryUi {
     }
 
     fn pick_up(&mut self) {
+        self.pressed_at = self.mouse;
         let Some(game) = self.game.clone() else {
             return;
         };
@@ -569,6 +760,10 @@ impl InventoryUi {
 
     fn put_down(&mut self) {
         let Some(held) = self.held.take() else { return };
+        self.base_mut().queue_redraw();
+        if self.mouse.distance_to(self.pressed_at) < 3. {
+            return;
+        }
         let Some(mut game) = self.game.clone() else {
             return;
         };
@@ -578,7 +773,7 @@ impl InventoryUi {
         let dest = match spot {
             Spot::Slot(slot) => Some(ItemDest::Equip(slot)),
             Spot::Cell(c, x, y) => {
-                let at = (x.saturating_sub(held.grab.0), y.saturating_sub(held.grab.1));
+                let at = held.anchor(x, y);
                 Some(ItemDest::Container(c, Some(at)))
             }
             Spot::Outside | Spot::Ground(_) => Some(ItemDest::Ground),

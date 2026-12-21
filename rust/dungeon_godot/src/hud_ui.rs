@@ -361,6 +361,12 @@ fn day(c: &mut Gd<CanvasItem>, world: &World, centre: Vector2) {
     c.draw_circle(body, 4.0, colour);
 }
 
+/// Raise the crown out of the stone ring on both maps.
+pub(crate) fn hill_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
+    let rise = (world.hill_height(pos) * 60.) as u8;
+    [91 + rise, 89 + rise, 73 + rise / 3]
+}
+
 /// The explored part of the level around the looter, with chalk marks,
 /// known traps and the ways up and down.
 fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
@@ -389,6 +395,11 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             let tile = level.tile(x, y);
             let colour = if tile.level_change().is_some() {
                 stair
+            } else if matches!(tile, dungeon_core::Tile::Mound(_)) {
+                let [r, g, b] = hill_colour(world, dungeon_core::GridPos::new(here.level, x, y));
+                Color::from_rgba8(r, g, b, 255)
+            } else if here.level == 0 && matches!(tile, dungeon_core::Tile::Grass { .. }) {
+                Color::from_rgba8(58, 76, 57, 255)
             } else if tile.is_walkable() {
                 floor
             } else {

@@ -36,6 +36,7 @@ FIRST=(
   "tools tools tools 7"
   "rope rope rope 7"
   "loot loot loot 7"
+  "pack pack pack 7"
   "traps traps traps 7"
   "rites rites rites 7"
   "brew brew brew 7"

@@ -203,6 +203,8 @@ func _ready() -> void:
 		await _run_tools()
 	elif scenario == "rope":
 		await _run_rope()
+	elif scenario == "pack":
+		await _run_pack()
 	elif scenario == "loot":
 		await _run_loot()
 	elif scenario == "traps":
@@ -503,6 +505,50 @@ func _run_rope() -> void:
 		return _fail("the thief goes down the rope with a torch")
 	await _shot("52_down_the_shaft")
 
+# Pack navigation, mouse shortcuts, buttons and a pile wider than the panel.
+func _run_pack() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.hud_line("fill")
+	await _key(KEY_I)
+	await _click(71, 207)
+	if not game.qa_pack(false).ends_with("/ dagger"):
+		return _fail("click selects the main hand: " + game.qa_pack(false))
+	await _key(KEY_TAB)
+	if not game.qa_pack(false).ends_with("/ leather cap"):
+		return _fail("Tab takes focus from a stationary pointer: " + game.qa_pack(false))
+	await _key(KEY_TAB, true)
+	await _shot("65_worn_and_carried")
+	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	if not game.hud_line("").contains("main none"):
+		return _fail("a right click stows the dagger")
+	await _key(KEY_ENTER)
+	if not game.hud_line("").contains("main dagger"):
+		return _fail("Enter readies it from the bag")
+	var before: String = game.state_line()
+	await _key(KEY_F3)
+	if before != game.state_line():
+		return _fail("tidying spends no turn")
+	await _click(238, 579)
+	if not game.hud_line("").contains("main none"):
+		return _fail("Drop sets the selected dagger down")
+	await _click(76, 579)
+	if not game.hud_line("").contains("main dagger"):
+		return _fail("Equip brings it back")
+	var pile: String = game.qa_pack(true)
+	await _key(KEY_TAB, true)
+	if not game.qa_pack(false).ends_with("/ shovel"):
+		return _fail("backwards from the dagger reaches the last ground item")
+	await _shot("66_ground_page")
+	var count := int(pile.get_slice(" ", 0))
+	var last := (count - 1) % 11
+	await _click(137 + last * 42, 531, MOUSE_BUTTON_RIGHT)
+	if not game.qa_pack(false).begins_with(str(count - 1) + " ground / shovel"):
+		return _fail("the last thing on page two goes into the bag: " + game.qa_pack(false))
+	await _click(562, 579)
+	if game.screen_line() == "pack":
+		return _fail("the Close button puts the pack away")
+
 func _run_loot() -> void:
 	# A thief into the first barrow, by torchlight.
 	await _key(KEY_ENTER)
@@ -598,7 +644,7 @@ func _run_traps() -> void:
 		return _fail("I opens the pack")
 	await _shot("73_belt_and_pack")
 
-func _click(x: float, y: float) -> void:
+func _click(x: float, y: float, button := MOUSE_BUTTON_LEFT) -> void:
 	# Coordinates on the 1280 by 720 title page, including its letterbox.
 	var size := get_viewport().get_visible_rect().size
 	var scale := minf(size.x / 1280, size.y / 720)
@@ -607,7 +653,7 @@ func _click(x: float, y: float) -> void:
 		var event := InputEventMouseButton.new()
 		event.position = at
 		event.global_position = at
-		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_index = button
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await get_tree().process_frame
@@ -2070,6 +2116,9 @@ func _run_field() -> void:
 	var steps := await _walk_to(open_mound + Vector2i(0, 2), 400)
 	print("walked ", steps, " to ", open_mound, " ", game.state_line())
 	await _shot("101_plundered_barrow")
+	await _keys(KEY_MINUS, 4)
+	await _shot("101a_barrow_field")
+	await _keys(KEY_EQUAL, 4)
 	await _walk_to(open_mound, 6)
 	if not game.state_line().contains(" at 1,"):
 		return _fail("the mouth leads down")
