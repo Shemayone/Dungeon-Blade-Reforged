@@ -11,6 +11,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `hints.ron` | `tips` holds the boards and `firsts` holds one-time messages. The `pack` section holds persistent controls, drop guidance and feedback for an already tightly packed bag. |
 | `lore.ron` | 28 lore fragments across the three acts, tomb inscriptions, clues for the "name of the dead" puzzle, sealed testament results by band, and the four endings |
 | `rumours.ron` | Fact rumours by fact kind (filled with true or false values from the field), idle talk, and story rumours by act |
+| `voices.ron` | Shared questions, replies and each era’s overrides, lives and murmurs. Keep the order of lives stable for saved games. The Bronze names use matching `name_0`, `name_1` and `name_2` keys. Each question needs kind, frank and cruel replies and warm, plain and cold responses. |
 | `whispers.ron` | What whisperers say: attaching, hints by fact kind, their own name, the player's past deaths, stolen goods, murmurs, high-dread lines, leaving, and false sounds |
 | `parley.ron` | What looter gangs say: the leader's opening by mood, and the answers to talk, payment, haggling, refusal, threats, help and questions. Slots `{gang}`, `{leader}`, `{hurt}`, `{demand}`, `{dir}`, `{what}` |
 | `restock.ron` | What a room that changed behind the looter says when they come back to it, what gangs chalk on a wall, and what the camp says of the days away. Slots `{gang}`, `{leader}`, `{n}`, `{mound}` |

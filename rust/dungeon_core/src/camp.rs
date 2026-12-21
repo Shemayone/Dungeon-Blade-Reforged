@@ -3609,7 +3609,7 @@ mod tests {
         w.strike_basket(Trader::Fence, &[], &lots);
         assert_eq!(i64::from(before) - i64::from(w.funds()), bill.net());
         w.travel(&mut Vec::new());
-        assert!(w.dealings.shares.is_empty());
+        assert!(w.loot_shares.is_empty());
         assert!(w.sale_shares(1000).next().is_none());
     }
 

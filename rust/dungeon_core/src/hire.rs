@@ -386,8 +386,7 @@ impl World {
             .enumerate()
             .filter(|(_, hand)| matches!(hand.lot, Lot::Out | Lot::Home | Lot::Broken))
             .map(|(h, hand)| {
-                self.dealings
-                    .shares
+                self.loot_shares
                     .get(&h)
                     .copied()
                     .unwrap_or(hand.trade.def().share)
@@ -598,8 +597,7 @@ impl World {
     pub(crate) fn sale_shares(&self, price: u32) -> impl Iterator<Item = (usize, u32)> + '_ {
         self.hire.sharing.iter().filter_map(move |&h| {
             let rate = self
-                .dealings
-                .shares
+                .loot_shares
                 .get(&h)
                 .copied()
                 .unwrap_or(self.hire.hands[h].trade.def().share);
@@ -615,7 +613,7 @@ impl World {
         for (h, cut) in self.sale_shares(price).collect::<Vec<_>>() {
             net -= cut;
             let name = &self.hire.hands[h].name;
-            let message = if let Some(&rate) = self.dealings.shares.get(&h) {
+            let message = if let Some(&rate) = self.loot_shares.get(&h) {
                 crate::burglars::share_notice(name, rate, Some(cut))
             } else {
                 let line = pick(&mut self.play_rng, &text().hired.share);
@@ -679,7 +677,7 @@ impl World {
         };
         if !to_camp {
             // End last visit's claims, keeping any new contracts signed in camp.
-            self.dealings.shares.retain(|&h, _| {
+            self.loot_shares.retain(|&h, _| {
                 matches!(self.hire.hands[h].lot, Lot::Out | Lot::Home | Lot::Broken)
             });
             self.hire.sharing.clear();
@@ -733,7 +731,7 @@ impl World {
                     hand.trips += 1;
                     hand.lot = if stray { Lot::Gone } else { Lot::Roll };
                     let trips = hand.trips;
-                    if let Some(&rate) = self.dealings.shares.get(&h) {
+                    if let Some(&rate) = self.loot_shares.get(&h) {
                         self.hire.sharing.push(h);
                         events.push(Event::Message(crate::burglars::share_notice(
                             &name, rate, None,
@@ -760,8 +758,7 @@ impl World {
                 Lot::Roll | Lot::Broken | Lot::Dead | Lot::Gone => {}
             }
         }
-        self.dealings
-            .shares
+        self.loot_shares
             .retain(|h, _| self.hire.sharing.contains(h));
     }
 

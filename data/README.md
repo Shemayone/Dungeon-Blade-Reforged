@@ -7,6 +7,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `items.ron` | Every kind of item: size, weight, price, and what it does as a weapon, armour or container |
 | `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
 | `creatures.ron` | Stat blocks |
+| `voices.ron` | Whisperer dispositions, question and scouting intervals in turns, distances in tiles and chances in percent. Each reply changes trust, attachment and resentment in that order. |
 | `backgrounds.ron` | Starting ratings, kits and silver |
 | `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears. Under `burglars`, prices, difficulties and `share` are paired in neutral, friendly order. The purse cap is in silver, the wage discount in percent and `share_reduction` in percentage points. |
 | `camp_walkers.ron` | One background and a route of (x, y, extra turns at this stop) for each passing burglar. Consecutive stops share one axis, including the last and first. |

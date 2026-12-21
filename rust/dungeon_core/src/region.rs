@@ -402,6 +402,10 @@ pub struct Traveller {
     later: crate::later::Later,
     forgiving: bool,
     hints: crate::hints::Hints,
+    voices: crate::voices::Voices,
+    claims: Vec<(ItemId, crate::haunt::Origin)>,
+    haunt: Option<crate::Whisperer>,
+    salted_until: u64,
     story: crate::story::Story,
     pages: Vec<crate::pages::Page>,
     past_dead: Vec<(String, String)>,
@@ -742,6 +746,25 @@ impl World {
         }
         let (parcel, items, containers) = lift.finish();
 
+        // Keep both numbers until the next field assigns its own. The grave
+        // belongs to the field of origin, even across several journeys.
+        let mut claims = Vec::new();
+        self.origins.retain(|o| {
+            let Some(&n) = items.get(&o.item.0) else {
+                return true;
+            };
+            if o.wanted == Some(true) {
+                claims.push((
+                    o.item,
+                    crate::haunt::Origin {
+                        item: ItemId(n),
+                        ..*o
+                    },
+                ));
+            }
+            false
+        });
+
         // What was lifted is no longer here.
         for old in items.keys() {
             self.destroy_item(ItemId(*old));
@@ -793,7 +816,7 @@ impl World {
             hands,
             hire,
             street: std::mem::take(&mut self.dealings.street),
-            shares: std::mem::take(&mut self.dealings.shares),
+            shares: std::mem::take(&mut self.loot_shares),
             camp: camp_state,
             settlement: self.settlement,
             time: self.time,
@@ -811,6 +834,10 @@ impl World {
             },
             forgiving: self.forgiving,
             hints: self.hints.clone(),
+            voices: self.voices.clone(),
+            claims,
+            haunt: self.haunt.clone(),
+            salted_until: self.brew.salted_until,
             story: self.story.clone(),
             pages: self.pages.clone(),
             past_dead: self.past_dead.clone(),
@@ -903,7 +930,7 @@ impl World {
         }
         self.hire = hire;
         self.dealings.street = t.street;
-        self.dealings.shares = t.shares;
+        self.loot_shares = t.shares;
 
         // What the camp knows, on this world's ground.
         let rumours = std::mem::take(&mut self.camp.rumours);
@@ -926,6 +953,28 @@ impl World {
         self.later = t.later;
         self.forgiving = t.forgiving;
         self.hints = t.hints;
+        self.voices = t.voices;
+        self.brew.salted_until = t.salted_until;
+        self.haunt = t.haunt;
+        let piece = self.haunt.as_mut().and_then(|h| h.piece.take());
+        for (old, mut origin) in t.claims {
+            origin.item.0 += item_base;
+            self.voices
+                .move_claim((t.region.here as u16, old), (to as u16, origin.item));
+            if let Some(h) = self
+                .haunt
+                .as_mut()
+                .filter(|_| piece.is_some_and(|p| p.0 == old))
+            {
+                h.piece = Some((origin.item, origin.tomb));
+            }
+            self.origins.push(origin);
+        }
+        if let Some(h) = &mut self.haunt {
+            h.zone = None;
+            h.pos = self.actors[0].pos;
+            h.at_camp = true;
+        }
         self.story = t.story;
         self.pages = t.pages;
         self.pitch_keepers_tent();
@@ -1009,6 +1058,9 @@ pub fn move_field(
     ))];
     events.extend(told);
     world.travel(&mut events);
+    if world.whisperer().is_some() {
+        world.haunt_settle(&mut events);
+    }
     Ok(events)
 }
 
@@ -1256,6 +1308,58 @@ mod tests {
         let name = w.region().unwrap().slots[2].name.clone();
         assert!(said.contains(&name), "{said}");
         assert!(w.region().unwrap().slots[2].known);
+    }
+
+    #[test]
+    fn a_pledged_ghost_travels_with_the_looter_in_both_directions() {
+        use crate::voices::Choice;
+        let mut w = start(7);
+        to_camp(&mut w);
+        w.learn_field(2);
+        w.travel(&mut vec![]);
+        let tomb = w.player().pos;
+        let bag = w.player_bag().unwrap();
+        let ring = w
+            .spawn_item(ItemKind::Ring, ItemLocation::Container(bag))
+            .unwrap();
+        w.origins.push(crate::haunt::Origin {
+            item: ring,
+            tomb,
+            wanted: Some(true),
+        });
+        w.haunt_settle(&mut vec![]);
+        let Some(crate::dialogue::Topic::Ghost(id, _)) = w.ghost_topic() else {
+            panic!("no follower")
+        };
+        for choice in [Choice::Name, Choice::Listen, Choice::Promise] {
+            assert!(!w.perform(Action::AnswerGhost(id, choice)).is_empty());
+        }
+        let name = w.whisperer().unwrap().name.clone();
+        let mut shelf = MemoryShelf::default();
+        for dest in [2, 0] {
+            to_camp(&mut w);
+            move_field(&mut w, dest, &mut shelf, &mut |_| {}).unwrap();
+            assert_eq!(w.whisperer().unwrap().name, name);
+            let (item, grave) = w.whisperer().unwrap().piece.unwrap();
+            assert_eq!(grave, tomb);
+            assert_eq!(w.item(item).kind, ItemKind::Ring);
+            assert!(w.carried_items().contains(&item));
+            assert_eq!(w.voices.in_home_field(w.here_slot(), item), dest == 0);
+            let d = w.dialogue(&w.ghost_topic().unwrap()).unwrap();
+            assert!(d.replies.iter().any(|r| matches!(
+                r.next,
+                crate::dialogue::Next::Page(crate::dialogue::Topic::Ghost(
+                    _,
+                    crate::voices::Page::Task
+                ))
+            )));
+        }
+        let (item, _) = w.whisperer().unwrap().piece.unwrap();
+        w.detach(item);
+        w.reattach(item, ItemLocation::Ground(tomb), None);
+        w.haunt_settle(&mut vec![]);
+        assert!(w.whisperer().is_none());
+        assert!(!w.origins.iter().any(|o| o.item == item));
     }
 
     #[test]

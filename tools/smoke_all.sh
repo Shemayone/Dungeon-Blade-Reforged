@@ -60,6 +60,7 @@ SECOND=(
   "roster roster roster 7"
   "dread dread dread 7"
   "haunt haunt haunt 7"
+  "voices voices voices 7"
   "gang gang gang 7"
   "restock restock restock 7"
   "bands bands bands 7"

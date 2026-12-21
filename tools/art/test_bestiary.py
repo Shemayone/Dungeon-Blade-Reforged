@@ -23,6 +23,21 @@ class BestiaryTest(unittest.TestCase):
                     self.assertEqual(stored.size, (96, 96))
                     self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
 
+    def test_whisperer_portraits(self):
+        import whisperers
+        sheets = whisperers.build()
+        fallen = sheets.pop("player/whisperer_fallen.png")
+        with Image.open(ART / "player/whisperer_fallen.png") as stored:
+            self.assertEqual(stored.size, (8 * 64, 64))
+            self.assertEqual(stored.convert("RGBA").tobytes(), fallen.tobytes())
+        self.assertEqual(len(sheets), 3)
+        for path, face in sheets.items():
+            with self.subTest(path=path), Image.open(ART / path) as stored:
+                self.assertEqual(stored.size, (288, 96))
+                self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
+                self.assertEqual(len({face.crop((x, 0, x+96, 96)).tobytes()
+                                      for x in (0, 96, 192)}), 3)
+
     def test_strips(self):
         sources = {}
         for module in CREATURE_MODULES:

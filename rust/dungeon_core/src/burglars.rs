@@ -63,9 +63,6 @@ pub(crate) struct Account {
 pub struct Dealings {
     pub(crate) street: BTreeMap<usize, Account>,
     crews: BTreeMap<usize, Account>,
-    /// Negotiated percentages by hand index, travelling with the party.
-    /// Hire::sharing records which hands have earned a cut on returning.
-    pub(crate) shares: BTreeMap<usize, u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -627,7 +624,7 @@ impl World {
                 let wage = if by_share { 0 } else { amount };
                 let h = self.sign_burglar(id, c.name.clone(), c.trade, wage, events);
                 let line = if by_share {
-                    self.dealings.shares.insert(h, amount);
+                    self.loot_shares.insert(h, amount);
                     percent(&w.share_joined, amount)
                 } else {
                     w.joined.clone()
@@ -877,7 +874,7 @@ mod tests {
             assert_eq!(w.funds(), 0);
             let h = w.hands_out()[0];
             assert_eq!(w.hire.hands[h].wage, 0);
-            assert_eq!(w.dealings.shares[&h], rate);
+            assert_eq!(w.loot_shares[&h], rate);
             assert!(w.sale_shares(1000).next().is_none());
             blocked(&mut w, p, join);
             if outcomes == [true, true] {
@@ -908,12 +905,12 @@ mod tests {
             w.perform(Action::BargainWith(p, offer));
             let h = w.hand_of(leader).unwrap();
             assert_eq!(w.purse(), purse);
-            assert_eq!(offer, Offer::JoinForShare(w.dealings.shares[&h]));
+            assert_eq!(offer, Offer::JoinForShare(w.loot_shares[&h]));
             assert_eq!(w.gang_of(leader), None);
             w.hand_dies(h, &mut Vec::new());
             w.hired_travel(true, &mut Vec::new());
             assert!(w.sale_shares(1000).next().is_none());
-            assert!(w.dealings.shares.is_empty());
+            assert!(w.loot_shares.is_empty());
         }
     }
 

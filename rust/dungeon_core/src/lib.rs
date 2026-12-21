@@ -93,6 +93,7 @@ pub mod trade;
 pub mod trap;
 pub mod travel;
 pub mod validate;
+pub mod voices;
 mod wander;
 pub mod ways;
 pub mod wight;

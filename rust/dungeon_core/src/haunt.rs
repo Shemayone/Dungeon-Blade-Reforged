@@ -140,6 +140,14 @@ impl World {
         piece: Option<(ItemId, GridPos)>,
         events: &mut Vec<Event>,
     ) -> bool {
+        self.appear(piece, false, events)
+    }
+    pub(crate) fn appear(
+        &mut self,
+        piece: Option<(ItemId, GridPos)>,
+        returning: bool,
+        events: &mut Vec<Event>,
+    ) -> bool {
         if self.haunt.is_some() || self.at_camp() || self.turn() < self.brew.salted_until {
             return false;
         }
@@ -158,6 +166,7 @@ impl World {
             weighed: 0,
             at_camp: false,
         });
+        self.meet_voice(returning, None);
         self.place_whisperer();
         let line = self.line(&text().whispers.attach);
         events.push(Event::Message(line));
@@ -174,6 +183,7 @@ impl World {
 
     pub(crate) fn whisperer_goes(&mut self, events: &mut Vec<Event>) {
         if self.haunt.take().is_some() {
+            self.pause_voice();
             let line = self.line(&text().whispers.leave);
             events.push(Event::Message(line));
         }
@@ -187,21 +197,31 @@ impl World {
             return;
         };
         let here = self.player().pos;
-        let mut best: Option<((u32, u32), GridPos)> = None;
+        let close =
+            self.fear() == crate::dread::Fear::Haunted && (self.turn() / 4).is_multiple_of(9);
+        let mut best = None;
         for dy in -10..=10 {
             for dx in -10..=10 {
                 let p = here.offset(dx, dy);
-                if p == here || self.actor_at(p).is_some() {
+                if p == here || (!p.is_adjacent(here) && !self.is_visible(p)) {
                     continue;
                 }
                 let walkable = self.levels[p.level]
                     .cell(p.x, p.y)
                     .is_some_and(|c| c.tile.is_walkable());
-                if !walkable || self.sight().brightness(p) > DIM_LIGHT {
+                if !walkable || self.actor_at(p).is_some() {
                     continue;
                 }
+                // A sealed, fully lit room may have no dim tile. Stand at
+                // its far edge instead of hiding underneath the looter.
+                let bright = !close && self.sight().brightness(p) > DIM_LIGHT;
                 let key = (
-                    here.distance(p),
+                    bright,
+                    if bright {
+                        u32::MAX - here.distance(p)
+                    } else {
+                        here.distance(p)
+                    },
                     if was.level == p.level {
                         was.distance(p)
                     } else {
@@ -253,7 +273,9 @@ impl World {
             if let Some(h) = self.haunt.as_mut() {
                 h.quiet = 0;
             }
-            self.whisper(events);
+            if !self.muted() && !self.volunteer(events) {
+                self.whisper(events);
+            }
         }
     }
 
@@ -292,7 +314,7 @@ impl World {
         let here = self.player().pos;
         if self.at_camp() {
             if !h.at_camp {
-                if self.play_rng.below_incl(TO_CAMP_ONE_IN - 1) == 0 {
+                if self.haunt_home() || self.play_rng.below_incl(TO_CAMP_ONE_IN - 1) == 0 {
                     let line = self.line(&text().whispers.follows_to_camp);
                     events.push(Event::Message(line));
                     if let Some(h) = self.haunt.as_mut() {
@@ -326,12 +348,13 @@ impl World {
                         .any(|(_, st)| st.pos == tomb && st.container == Some(c)),
                     _ => false,
                 };
-                if back {
+                if back && self.voices.in_home_field(self.here_slot(), item) {
                     self.origins.retain(|o| o.item != item);
                     events.push(Event::Message(format!(
                         "You lay the {} back where it was given.",
                         self.item(item).display_name()
                     )));
+                    self.returned_goods();
                     self.whisperer_goes(events);
                     let p = self.player_mut();
                     p.dread = (p.dread - RETURN_RELIEF).max(0);
@@ -494,6 +517,9 @@ impl World {
         }
         let (fact, at, slot, word) =
             facts[self.play_rng.below_incl(facts.len() as u32 - 1) as usize].clone();
+        if truly && matches!(fact, WhisperFact::Trap | WhisperFact::SecretDoor) {
+            self.warn_about(at);
+        }
         let lines: Vec<&String> = text()
             .whispers
             .hints
@@ -574,18 +600,19 @@ impl World {
         let haunted = self.fear() == crate::dread::Fear::Haunted;
         let roll = self.play_rng.range(1, 6);
         let (line, said) = match roll {
-            1 => (self.hint(true), Said::True),
-            2 => (
-                self.hint(!haunted),
-                if haunted { Said::False } else { Said::True },
-            ),
-            3 => (self.hint(false), Said::False),
+            1..=3 => {
+                let truth = self.voice_truth(roll == 1 || (roll == 2 && !haunted));
+                (
+                    self.hint(truth),
+                    if truth { Said::True } else { Said::False },
+                )
+            }
             4 => {
                 let line = match h.piece {
                     Some((item, _)) if self.play_rng.percent(50) => self
                         .line(&text().whispers.stolen)
                         .replace("{item}", &self.item(item).plain_name()),
-                    _ => self.line(&text().whispers.owner),
+                    _ => self.voice_murmur(&text().whispers.owner),
                 };
                 (Some(line.replace("{dead}", &h.name)), Said::Other)
             }
@@ -597,14 +624,16 @@ impl World {
         let (line, said) = match line {
             Some(line) => (line, said),
             None if roll == 6 => return Said::Nothing,
-            None => (self.line(&text().whispers.murmur), Said::Other),
+            None => (self.voice_murmur(&text().whispers.murmur), Said::Other),
         };
         events.push(Event::Whisper(line));
+        self.voice_spoke(false, false);
         if said == Said::Other {
             return said;
         }
         // Voice for the dead: one who knows the dead's voice knows a lie.
         if self.perk(crate::perk::Perk::VoiceForTheDead) {
+            self.voice_spoke(said == Said::False, true);
             let key = if said == Said::True {
                 "whisper_true"
             } else {
@@ -628,6 +657,7 @@ impl World {
             Vec::new(),
         );
         let knows = result.success;
+        self.voice_spoke(said == Said::False, knows);
         events.push(Event::Check(result));
         events.push(Event::Message(
             match (knows, said) {
@@ -660,7 +690,7 @@ impl World {
     pub fn whisperer_in_view(&self) -> Option<GridPos> {
         self.haunt
             .as_ref()
-            .filter(|h| h.pos.level == self.player().pos.level)
+            .filter(|h| h.pos.level == self.player().pos.level && h.pos != self.player().pos)
             .filter(|h| self.is_visible(h.pos) || h.pos.is_adjacent(self.player().pos))
             .map(|h| h.pos)
     }

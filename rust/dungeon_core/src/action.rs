@@ -113,6 +113,7 @@ pub enum Action {
     /// Ask a camp speaker their one checked question.
     Confide(crate::Trader),
     BargainWith(crate::burglars::Partner, crate::burglars::Offer),
+    AnswerGhost(u32, crate::voices::Choice),
 }
 
 /// Costs in hundredths of a turn.
@@ -158,6 +159,11 @@ impl World {
     pub fn perform(&mut self, action: Action) -> Vec<Event> {
         let mut events = Vec::new();
         if self.over.is_some() {
+            return events;
+        }
+        // A conversation costs no time and cannot cancel a guard, push or job.
+        if let Action::AnswerGhost(id, reply) = action {
+            self.answer_ghost(id, reply, &mut events);
             return events;
         }
         let before_day = self.day();
@@ -271,6 +277,7 @@ impl World {
         self.depths_settle(&mut events);
         self.ending_settle(&mut events);
         self.hints_settle(&mut events);
+        self.voice_settle(action, before_turn, &mut events);
         if self.at_camp()
             && self.turn() > before_turn
             && before_pos.level == self.player().pos.level
@@ -352,6 +359,7 @@ impl World {
             Action::Reply(challenge) => self.reply(challenge, events),
             Action::Confide(t) => self.confide(t, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
+            Action::AnswerGhost(..) => unreachable!(),
         }
     }
 

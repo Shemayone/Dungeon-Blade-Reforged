@@ -368,20 +368,42 @@ impl Art {
 
     /// The ghost that follows: its sprite, thin enough to see the stone
     /// through, thinner as `alpha` falls.
-    pub fn ghost(&self, c: &mut Gd<CanvasItem>, frame: u32, at: Vector2, alpha: f32) -> bool {
-        let Some(texture) = self.sheet("creatures/whisperer") else {
-            return false;
-        };
-        let side = texture.get_height() as f32;
-        let count = (texture.get_width() as f32 / side).floor().max(1.0) as u32;
-        let src = Rect2::new(
-            Vector2::new((frame % count.min(2)) as f32 * side, 0.0),
-            Vector2::splat(side),
-        );
-        c.draw_texture_rect_region_ex(&texture, Self::cell_rect(at), src)
-            .modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha))
-            .done();
-        true
+    pub fn ghost(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        ghost: dungeon_core::voices::Apparition,
+        at: Vector2,
+        alpha: f32,
+        mirror: bool,
+    ) -> bool {
+        // A cool tint keeps the apparition out of the torch's warm
+        // lighting pass, even when it crosses a bright tile.
+        let tint = Color::from_rgba(0.96, 1., 1., alpha);
+        if let Some(bg) = ghost.background.filter(|_| ghost.pose == 0) {
+            let shade = Color::from_rgba(0.47, 0.59, 1., alpha * 0.76);
+            let side = if mirror { "a" } else { "d" };
+            let bare =
+                self.blit_sheet_tinted(c, "player/whisperer_fallen", bg as u32, at, mirror, tint);
+            if let Some(layer) = ghost.weapon.and_then(|k| crate::game::held_sheet(k, false)) {
+                self.blit_sheet_tinted(
+                    c,
+                    &format!("player/held_{layer}_{side}"),
+                    0,
+                    at,
+                    false,
+                    shade,
+                );
+            }
+            return bare;
+        }
+        self.blit_sheet_tinted(
+            c,
+            &format!("creatures/{}", ghost.era.sheet()),
+            ghost.pose,
+            at,
+            mirror,
+            tint,
+        )
     }
 
     /// The bright patch of grave mold over whatever it grows on.

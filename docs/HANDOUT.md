@@ -531,13 +531,13 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### A share of the loot, 21 December 2026 (save version 53)
+### A share of the loot, 21 December 2026 (save version 54)
 
 Passing burglars and peaceful crews accept either a wage or a share for one expedition. Neutral burglars ask for 20%, friends for 15%. One Bargain roll covers both quotes so changing payment methods cannot buy a reroll. Winning reduces the percentage by five points or the wage by a quarter. A failed roll leaves both original offers open. A share requires no money and incurs no overnight charge.
 
 The existing rule for a man-at-arms determines when to split the loot. Partners who make it home earn a cut of each sale to the fence, collector or goldsmith during that visit. The next departure ends the claim. This lets a looter keep a find without having to buy out a partner. Each cut uses the gross price and rounds down to tenths of silver per item. The counter shows total shares and what the looter keeps, including lower bids on repeated goods. Buyers divide the proceeds before handing over coins so a full pack cannot short a partner.
 
-Version 53 appends a table of agreed percentages to the dealings record. It travels with the hands and starts empty for older saves and replays. The new dialogue offers follow the existing replay variants. Player feedback is still needed on the relative appeal of shares and wages.
+Version 54 appends a table of agreed percentages after the Whisperer record introduced in version 53. It travels with the hands and starts empty for older saves and replays. The new dialogue offers follow the existing replay variants. Player feedback is still needed on the relative appeal of shares and wages.
 
 ### Trading and hiring on the road, 21 December 2026 (save version 52)
 
@@ -1022,3 +1022,12 @@ The [18 rites](magic/README.md#what-appears-on-screen) share three small animati
 
 The [strips](../godot/art/ART.md#rite-animations-in-magic) use six inks each on the actors' pixel grid. Keeping the silhouettes small leaves faces and neighbouring tiles visible. A trail grows from the hand only for a successful outward effect. The impact follows the target's recoil, then stays on the original tile as the actor moves. The remaining question is how well players can distinguish the three families at their usual zoom.
 
+### A voice at the edge of the light, 21 December 2026 (save version 53)
+
+A Whisperer can be a servant of the Hesk wizard-kings, one of the Bronze Age dead who lived before the Wyrm, or a recently slain adventurer. Each has three possible lives. The last can also be a previous looter whose death the field still remembers. Their name, background, cause of death, last weapon and resting place come from the fallen record. Spared and buried looters are excluded. [The portraits and poses](play/whisperer-faces.png) show the three eras in that order. The revised sprites share the proportions and outlines used for the living. The feet dissolve into wisps and the little light in the eyes survives. The courtier is pale blue, the river ghost green and the adventurer violet. The same treatment applies to the eight former looter silhouettes. A still figure at the edge of the light turns to speak. We use 20 to 28 percent opacity at rest and 46 percent during speech, with a higher contrast option. The face emerges as the looter comes to know the dead. A friend whose request has been fulfilled shows the clearest portrait and still looks spectral.
+
+Press D or click the apparition to [talk](play/whisperer.png). The key can be rebound for play in the dark. Reading a page is free. Committed answers go through the action log, take no time and preserve outstanding work. Questions wait in the conversation so that a wound, a meal or the sight of a body never opens a window during a fight. A separate deterministic draw for the ghost’s biography keeps later rolls for fights and loot stable. Questions share the ordinary whisper schedule so an unsolicited question never replaces a warning. The ghost remembers the journey. Trust changes the reliability of advice and can earn an occasional scouting report. Attachment can bring the dead home. Resentment from cruelty, salt, a broken promise or binding makes them less reliable. The player learns how the ghost feels through the words it chooses.
+
+One companion at a time can ask for a promise. Each story needs two acts in the world. The courtier wants a name restored at a grave and spoken in daylight. The first dead seek the old riverbank and a cold hearth in darkness. The adventurer wants a witness at the place of death and a remembrance at the alehouse. The living can keep the company of the dead or release them for good once any binding is undone. Parting eases dread and softens one later fright.
+
+Save 53 carries the relationship with the traveller. An object claimed by the dead gets a new item number when changing fields and keeps its original grave. Older saves and replay starts retain the existing follower’s name and binding. We assign those ghosts a court life because older saves recorded no era. The decision still needing play feedback is how often a question should come and how far a player should have to look to see the figure against different floors.
