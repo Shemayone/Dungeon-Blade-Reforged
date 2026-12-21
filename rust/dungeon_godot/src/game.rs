@@ -2635,6 +2635,14 @@ impl Game {
         };
         self.world.player_mut().pos = free;
         self.world.refresh_sight();
+        // A test deal can cross the whole camp without a walking animation.
+        // Keep the trader in view when the script closes the list.
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
         true
     }
 

@@ -370,6 +370,8 @@ Writing a scenario:
 
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
 
+**The Red Princess.** `tools/art/creatures_sorceress.py` draws the two seated buyers and the blood sorceress. Rebuild with `python3 tools/art/build.py --creatures`. The `story` run captures the tent before and after `buyer_unveils`. `python3 tools/art/test_bestiary.py` checks every creature strip and the player sheets tinted for risen looters.
+
 **Rite sprites.** `ONLY=magic python3 tools/art/build.py --extra` uses `tools/art/magic.py` to rebuild Gravefire, Black Sun and Bloodthorn under `godot/art/magic/`. The sheet test in `art.rs` checks the paths in `magic.rs`. The [art manifest](godot/art/ART.md#rite-animations-in-magic) lists the frame ranges and pivots.
 
 **Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. `crypt::tests::each_gate_matches_the_crypt_below_it` checks every gate and the zone below it on seed 2. On the same seed the `chambers` scenario checks both sheet sizes and surface art, then uses `stand_at_crypt` and `stand_in_crypt_octagon` for three gates, landings and eight-sided graves alongside the five existing chamber pictures.

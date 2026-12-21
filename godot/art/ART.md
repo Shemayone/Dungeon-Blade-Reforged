@@ -169,8 +169,14 @@ python3 tools/art/test_bestiary.py
 The [camp folk](../../docs/camp-folk.png) use the looters' 64×64 figure
 and palette. From left to right they are the fence, smith, outfitter,
 alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
-buyer. Frame 2 shows a trade gesture. The buyer remains still while her
-candles flicker. The Sealkeeper (`creatures/sealkeeper.png`, `tools/art/creatures_folk.py`) wears a grey hood and holds a round seal-stone; their tent is the camp tent drawn grey.
+buyer. Frame 2 shows a trade gesture. The Sealkeeper (`creatures/sealkeeper.png`, `tools/art/creatures_folk.py`) wears a grey hood and holds a round seal-stone in a grey tent.
+
+The [Red Princess](../../docs/play/red-princess.png) has three strips in
+`tools/art/creatures_sorceress.py`. The tent uses `veiled_buyer.png` until
+`buyer_unveils`, then `unveiled_buyer.png`. Her hands stay still as the
+candles flicker in frames 0 to 2. In `blood_sorceress.png` a drop of blood
+rises above her palm. Two spectral arms appear in frame 2 and the spell
+vanishes in frame 3.
 
 The [hired hands and Princess Maelis](../../docs/hirelings.png) have
 their own action poses in frame 2. The hiring-post trader keeps the
