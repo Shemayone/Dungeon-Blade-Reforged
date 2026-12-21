@@ -94,6 +94,10 @@
         "\"Walk in her sight,\" says {leader}.",
         "{leader} turns back to the candles without another word.",
     ],
+    stand_aside: [
+        "The cell draws its robes in and lets you pass, eyes down.",
+        "\"She lets you by,\" says {leader}, and the faithful stand aside.",
+    ],
     walked_off: [
         "You turn your back on the bowl. \"What is not given is taken,\" says {leader}.",
     ],

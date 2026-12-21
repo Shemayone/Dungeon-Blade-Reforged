@@ -148,6 +148,8 @@ pub struct Parley {
     pub news_danger: Vec<String>,
     pub news_quiet: Vec<String>,
     pub farewell: Vec<String>,
+    /// A gang at peace lets the looter by in a narrow way.
+    pub stand_aside: Vec<String>,
     pub walked_off: Vec<String>,
     pub routed: Vec<String>,
     pub leader_falls: Vec<String>,
@@ -552,6 +554,7 @@ fn load_parley(source: &str, file: &str, fix: &dyn Fn(&mut String)) -> Result<Pa
         &mut parley.news_danger,
         &mut parley.news_quiet,
         &mut parley.farewell,
+        &mut parley.stand_aside,
         &mut parley.walked_off,
         &mut parley.routed,
         &mut parley.leader_falls,

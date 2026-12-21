@@ -1537,6 +1537,7 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
             .filter(|(g, _)| *g == 'm')
             .map(|(_, p)| *p)
             .collect();
+        let mut guards = 0usize;
         for &(glyph, pos) in &chamber.marks {
             match glyph {
                 'S' | 'U' | 'N' => {
@@ -1566,11 +1567,16 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                     }
                     world.bury(grave, Burial::new(who, tier, tomb_state));
                     if fate > quiet {
-                        // It does not lie easy. Something waits by it.
+                        // It does not lie easy. Something waits by it: no
+                        // more of them in one chamber than the tier, so
+                        // that a cairn is not a nest.
                         let kind = pick(&mut world.rng, fill.guards);
-                        let post = posts.pop().or_else(|| free_beside(world, pos));
-                        if let Some(post) = post {
-                            world.spawn_actor(kind, post);
+                        if guards < tier as usize {
+                            let post = posts.pop().or_else(|| free_beside(world, pos));
+                            if let Some(post) = post {
+                                world.spawn_actor(kind, post);
+                                guards += 1;
+                            }
                         }
                     }
                 }

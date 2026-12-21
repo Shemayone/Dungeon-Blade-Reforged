@@ -1191,10 +1191,15 @@ impl World {
                 if gang.band == Band::Cult {
                     rows.extend(self.cult_trade(view.gang));
                 }
+                let aside = self.hailed.is_some_and(|m| self.can_pass(view.gang, m));
                 rows.push(offer(
                     Approach::Leave,
                     "Go your way".into(),
-                    String::new(),
+                    if aside {
+                        "They stand aside to let you by.".into()
+                    } else {
+                        String::new()
+                    },
                     true,
                 ));
                 rows
@@ -1216,12 +1221,23 @@ impl World {
                 true
             }
             Standing::Parley | Standing::Truce | Standing::Friends => {
+                self.hailed = Some(id);
                 self.talking = Some(g);
                 self.talking_dead = None;
                 events.push(Event::Parley);
                 true
             }
         }
+    }
+
+    /// Whether one of a gang at peace stands beside the looter, to step
+    /// aside for them.
+    fn can_pass(&self, g: usize, m: ActorId) -> bool {
+        matches!(self.standing(g), Standing::Truce | Standing::Friends)
+            && self.gang_of(m) == Some(g)
+            && self.actor(m).alive
+            && self.actor(m).pos.is_adjacent(self.player().pos)
+            && !self.in_pit()
     }
 
     /// One thing tried with the gang in front of the looter.
@@ -1433,7 +1449,15 @@ impl World {
                         self.gangs[g].standing = Standing::Unmet;
                         self.gangs[g].waited = COOL;
                     }
-                    _ => self.say(g, &p.farewell, events),
+                    _ => {
+                        self.say(g, &p.farewell, events);
+                        // In a narrow way the one walked into stands aside.
+                        if let Some(m) = self.hailed.take().filter(|m| self.can_pass(g, *m)) {
+                            self.say(g, &p.stand_aside, events);
+                            self.talking = None;
+                            return self.swap_places(m, events);
+                        }
+                    }
                 }
                 self.talking = None;
                 return cost::FREE;
@@ -1989,6 +2013,47 @@ mod tests {
         }
         // Two dice over seven: fifteen times in thirty-six.
         assert!((8..=26).contains(&broke), "{broke} of 40 broke");
+    }
+
+    #[test]
+    fn a_gang_at_peace_stands_aside_in_a_narrow_way() {
+        let rows: &[&str] = &[
+            "##############################",
+            "##############################",
+            "#@...........................#",
+            "##############################",
+            "##############################",
+        ];
+        let mut w = World::from_rows(rows, Background::Thief, 5);
+        w.no_wandering = true;
+        let g = w.spawn_gang(at(6, 2), 2).expect("room for a gang");
+        w.gangs[g].mood = Some(Mood::Friendly);
+        w.gangs[g].standing = Standing::Truce;
+        w.gangs[g].goal = None;
+        let first = w
+            .gang_alive(g)
+            .into_iter()
+            .min_by_key(|m| w.actor(*m).pos.x)
+            .expect("one of them");
+        let theirs = w.actor(first).pos;
+        w.player_mut().pos = theirs.offset(-1, 0);
+        w.refresh_sight();
+        let events = w.perform(Action::Move(Dir8::E));
+        assert!(
+            events.contains(&Event::Parley),
+            "walking into one is a word"
+        );
+        let leave = w
+            .parley_offers()
+            .into_iter()
+            .find(|o| o.approach == Approach::Leave)
+            .expect("a way to go on");
+        assert!(leave.note.contains("stand aside"), "{}", leave.note);
+        let events = w.perform(Action::Parley(Approach::Leave));
+        assert!(said(&events, &text().parley.stand_aside, &w, g));
+        assert_eq!(w.player().pos, theirs, "the looter is past");
+        assert_eq!(w.actor(first).pos, theirs.offset(-1, 0));
+        assert!(w.parley().is_none());
     }
 
     #[test]

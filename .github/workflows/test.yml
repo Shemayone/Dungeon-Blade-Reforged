@@ -18,8 +18,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Rules tests
         run: cargo test -p dungeon_core
-      - name: Two hundred fields, what they hold, and the time budgets
-        run: cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets -- --nocapture
+      - name: Two hundred fields, what they hold, the time budgets and whole campaigns
+        run: cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets --test campaign -- --nocapture
       - name: Build everything
         run: cargo build
       - name: Lint

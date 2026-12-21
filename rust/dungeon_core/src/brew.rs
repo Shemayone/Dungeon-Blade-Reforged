@@ -810,7 +810,7 @@ impl World {
                     events,
                     "It goes wrong in the pot, and you have had your face over it the whole time.",
                 );
-                self.last_harm = "A batch gone wrong".into();
+                self.last_harm = "a batch gone wrong".into();
                 self.poison(false, events);
             }
             Fumble::Poisoned => {
@@ -818,7 +818,7 @@ impl World {
                     events,
                     "The venom spits as it thickens, and some of it finds the split in your thumb.",
                 );
-                self.last_harm = "A batch gone wrong".into();
+                self.last_harm = "a batch gone wrong".into();
                 self.poison(true, events);
             }
             Fumble::Scalded => {
@@ -837,7 +837,7 @@ impl World {
                     events,
                     "The pot takes light while you are still stopping it. You get it away from you, not quite fast enough.",
                 );
-                self.last_harm = "A fire pot of your own making".into();
+                self.last_harm = "a fire pot of your own making".into();
                 self.add_wound(Location::Body, Severity::Light, events);
                 if self.player().health.wound_points() >= crate::wound::DOWN_AT {
                     self.fall_dying(events);
@@ -1757,7 +1757,7 @@ impl World {
                         break;
                     }
                     say(events, "You are standing in the fire.");
-                    self.last_harm = "A fire pot's fire".into();
+                    self.last_harm = "a fire pot's fire".into();
                     let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
                     self.hurt_player_with(
                         d.fire_damage,

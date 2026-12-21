@@ -746,7 +746,7 @@ impl World {
                     severity: Severity::Light,
                     treated: false,
                 });
-                self.last_harm = "Wrenched something at heavy work".into();
+                self.last_harm = "the strain of heavy work".into();
                 events.push(Event::Message(
                     "You wrench something in your back: a light wound.".into(),
                 ));

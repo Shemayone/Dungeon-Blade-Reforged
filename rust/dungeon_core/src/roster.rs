@@ -261,7 +261,7 @@ impl World {
         let p = self.player_mut();
         p.health.spore_lung = true;
         p.stamina = p.stamina.min(p.stamina_max());
-        self.last_harm = "Grave mold in the lungs".into();
+        self.last_harm = "grave mold in the lungs".into();
         events.push(Event::Message(format!(
             "You breathe it in. Spore lung: your stamina pool is {SPORE_POOL} smaller and you cough at every step, until a healer sees to it."
         )));
@@ -460,7 +460,7 @@ impl World {
                 events.push(Event::Message(
                     "The poison works in you: a light wound.".into(),
                 ));
-                self.last_harm = "Poison".into();
+                self.last_harm = "poison".into();
                 self.add_wound(Location::Body, Severity::Light, events);
             } else {
                 let p = self.player_mut();

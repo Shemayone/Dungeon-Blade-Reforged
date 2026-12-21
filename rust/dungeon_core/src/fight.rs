@@ -168,6 +168,9 @@ impl World {
         if p.fumbled {
             parts.push(Modifier::new("off balance", -2));
         }
+        if self.in_pit() {
+            parts.push(Modifier::new("down a pit", -2));
+        }
         // A load slows the feet, not the sword arm.
         if !(can_parry && parry > dodge) {
             parts.extend(self.burden_modifier());
@@ -224,6 +227,9 @@ impl World {
         }
         if matches!(blow, Blow::Aimed(_)) {
             parts.push(Modifier::new("aimed", -2));
+        }
+        if self.in_pit() && blow != Blow::Shot {
+            parts.push(Modifier::new("striking up from a pit", -2));
         }
         let hurt = p.health.penalty();
         if hurt > 0 {
