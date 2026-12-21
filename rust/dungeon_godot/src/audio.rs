@@ -23,6 +23,7 @@ const SILENT_DB: f32 = -60.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Place {
+    Prologue,
     Menu,
     Camp,
     Field,
@@ -60,7 +61,7 @@ impl Score {
             Place::Field => Some(Cue::Surface),
             Place::Crypt if self.ashes => Some(Cue::Ashes),
             Place::Crypt => Some(Cue::Crypt),
-            Place::Maze | Place::Deep | Place::Dead => None,
+            Place::Prologue | Place::Maze | Place::Deep | Place::Dead => None,
         }
     }
 }
@@ -326,6 +327,9 @@ impl Audio {
     }
 
     pub fn set_place(&mut self, place: Place, night: bool) {
+        if matches!(place, Place::Menu | Place::Prologue) && self.place == Some(place) {
+            return;
+        }
         self.place = Some(place);
         self.night = night;
         let below = matches!(place, Place::Crypt | Place::Maze | Place::Deep);
@@ -339,7 +343,7 @@ impl Audio {
         let bed: Option<String> = match place {
             // Under the earth, dread drowns out the place's own sounds.
             _ if below && self.fear > Fear::Steady => Some("amb_dread".into()),
-            Place::Menu | Place::Dead => None,
+            Place::Prologue | Place::Menu | Place::Dead => None,
             Place::Camp => Some("amb_camp".into()),
             Place::Field if night => Some("amb_surface_night".into()),
             Place::Field => Some("amb_surface_day".into()),
@@ -629,6 +633,9 @@ mod tests {
     fn music_follows_the_looter() {
         let mut score = Score::default();
         for (place, cue) in [
+            (Place::Prologue, None),
+            (Place::Menu, Some(Cue::Title)),
+            (Place::Prologue, None),
             (Place::Menu, Some(Cue::Title)),
             (Place::Camp, Some(Cue::Riders)),
             (Place::Field, Some(Cue::Surface)),

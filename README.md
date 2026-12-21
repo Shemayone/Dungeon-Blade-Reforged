@@ -16,7 +16,7 @@ Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on 
 
 ## Starting a looter
 
-The [prologue](docs/intro.webp) plays when there is no save or record of the fallen. Click or press Enter, Space or Esc to skip it. Choose **Prologue** on the main menu to see it again. **Continue** appears if you have a living looter.
+The [prologue](docs/intro.webp) plays before the main menu each time you launch the game. Press **Esc** to skip it. Enter, Space and a click also work. Choose **Prologue** on the menu to watch it again. **Continue** appears if you have a living looter.
 
 Choose **New looter** and click a portrait or use ↑ and ↓ to pick a background. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
 

@@ -1,7 +1,8 @@
-//! The title, the names of the fallen and the walk to the barrows.
+//! The opening film, title, names of the fallen and walk to the barrows.
 use dungeon_core::save::{Bones, Header};
 use godot::classes::{
     Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion, Texture2D,
+    VideoStream, VideoStreamPlayer,
 };
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
@@ -28,17 +29,12 @@ const ENTRIES: [(Entry, &str); 6] = [
     (Entry::Quit, "Quit"),
 ];
 
-const STORY: [&str; 3] = [
-    "They buried their kings with gold beneath their tongues.",
-    "Last winter, the frost split a stone on the moor.",
-    "By spring, the dead were asking for their gold.",
-];
-const BEAT: f32 = 4.0;
+const PROLOGUE: &str = "res://front/dunmere.ogv";
 const SCENE_FRAMES: f32 = 4.0;
 
 enum Screen {
     Title,
-    Prologue(f32),
+    Prologue(Gd<VideoStreamPlayer>),
     Fallen,
     Trail(String, &'static str),
 }
@@ -83,6 +79,12 @@ impl IControl for MenuUi {
         if !self.base().is_visible_in_tree() || matches!(self.screen, Screen::Fallen) {
             return;
         }
+        if let Screen::Prologue(player) = &self.screen {
+            if !player.is_playing() {
+                self.dismiss();
+            }
+            return;
+        }
         let frame_time = if matches!(self.screen, Screen::Title) {
             0.28
         } else {
@@ -90,45 +92,23 @@ impl IControl for MenuUi {
         };
         let old_frame = self.scene_time.floor();
         self.scene_time = (self.scene_time + delta as f32 / frame_time) % SCENE_FRAMES;
-        if let Screen::Prologue(t) = &mut self.screen {
-            *t += delta as f32;
-            if *t >= BEAT * STORY.len() as f32 {
-                self.screen = Screen::Title;
-            }
-            self.base_mut().queue_redraw();
-        } else if old_frame != self.scene_time.floor() {
+        if old_frame != self.scene_time.floor() {
             self.base_mut().queue_redraw();
         }
     }
 
     fn draw(&mut self) {
         let mut p = Page::new(self.to_gd().upcast());
-        if matches!(self.screen, Screen::Trail(..) | Screen::Prologue(_)) {
-            self.scene(&mut p, &self.moor, rect(0., 0., 1280., 496.));
-            p.window(rect(16., 496., 1248., 208.));
-        }
         match &self.screen {
             Screen::Title => self.title(&mut p),
             Screen::Fallen => self.fallen(&mut p),
-            Screen::Prologue(t) => {
-                let beat = t / BEAT;
-                let opacity = (beat.fract().min(1.0 - beat.fract()) * 6.0).min(1.0);
-                let mut color = LIGHT;
-                color.a = opacity;
-                p.center(rect(40., 537., 1200., 52.), STORY[beat as usize], 30, color);
-                p.c.draw_rect(rect(435., 615., 410., 1.), LINE);
-                for i in 0..STORY.len() {
-                    let at = Vector2::new(614. + 26. * i as f32, 615.);
-                    p.jewel(at, 6., if i == beat as usize { LIGHT } else { LINE });
-                }
-                p.center(
-                    rect(0., 653., 1280., 32.),
-                    "Enter or click to skip",
-                    15,
-                    FAINT,
-                );
+            Screen::Prologue(_) => {
+                p.c.draw_rect(PAGE, Color::BLACK);
+                p.center(rect(1120., 672., 160., 32.), "Esc to skip", 15, FAINT);
             }
             Screen::Trail(name, stage) => {
+                self.scene(&mut p, &self.moor, rect(0., 0., 1280., 496.));
+                p.window(rect(16., 496., 1248., 208.));
                 p.center(
                     rect(60., 521., 1160., 46.),
                     "The road to the barrows",
@@ -182,7 +162,7 @@ impl MenuUi {
         }
         match self.selected {
             Entry::Fallen => self.screen = Screen::Fallen,
-            Entry::Prologue => self.screen = Screen::Prologue(0.0),
+            Entry::Prologue => self.intro(),
             entry => {
                 if let Some(mut game) = self.game.clone() {
                     if let Some(trouble) = game.bind_mut().menu_chosen(entry) {
@@ -206,9 +186,26 @@ impl MenuUi {
     }
 
     pub(crate) fn intro(&mut self) {
-        if self.saved.is_none() && self.bones.is_empty() && self.trouble.is_empty() {
-            self.screen = Screen::Prologue(0.0);
-        }
+        let Ok(stream) = try_load::<VideoStream>(PROLOGUE) else {
+            godot_warn!("Could not load {PROLOGUE}, continuing to the title.");
+            return;
+        };
+        let mut player = VideoStreamPlayer::new_alloc();
+        player.set_stream(&stream);
+        player.set_bus("Voices");
+        player.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        // Center the 4:3 picture inside the same scaled page as the menu.
+        player.set_expand(true);
+        player.set_size(Vector2::new(960., 720.));
+        player.set_position(Vector2::new(160., 0.));
+        self.base_mut().add_child(&player);
+        player.play();
+        self.screen = Screen::Prologue(player);
+        self.base_mut().queue_redraw();
+    }
+
+    pub(crate) fn showing_prologue(&self) -> bool {
+        matches!(self.screen, Screen::Prologue(_))
     }
 
     pub(crate) fn trail(&mut self, name: &str, stage: &'static str) {
@@ -223,6 +220,10 @@ impl MenuUi {
     }
 
     fn dismiss(&mut self) {
+        if let Screen::Prologue(player) = &mut self.screen {
+            player.stop();
+            player.queue_free();
+        }
         if matches!(self.screen, Screen::Fallen | Screen::Prologue(_)) {
             self.screen = Screen::Title;
             self.base_mut().queue_redraw();
