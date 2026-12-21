@@ -3704,6 +3704,10 @@ impl Game {
         ) {
             self.close_camp();
         }
+        // A testament or a carving read turns a page.
+        if matches!(chosen, Ok(Action::ReadTestament(_) | Action::Study(_))) {
+            self.audio.play("page_turn");
+        }
         // Selling what is worn or in hand is asked for twice.
         if let Ok(Action::Deal(dungeon_core::Deal::Sell(_, item))) = chosen {
             let worn = matches!(
@@ -3893,6 +3897,7 @@ impl Game {
                 // A chamber drawn whole from one picture: its cell goes
                 // over the tile wherever the tile is still what the
                 // picture shows, stone for stone and floor for floor.
+                let mut overlay = None;
                 if let Some(part) = self.world.picture_at(pos) {
                     use dungeon_core::Tile;
                     let agrees = match look.tile {
@@ -3900,7 +3905,11 @@ impl Game {
                         Tile::EarthFloor | Tile::StoneFloor { .. } => part.shows == '.',
                         _ => false,
                     };
-                    if agrees
+                    // Its stone stands on black; its floor is laid over
+                    // the ground below.
+                    if agrees && part.art.floorless() && part.shows == '.' {
+                        overlay = Some(part);
+                    } else if agrees
                         && self
                             .art
                             .chamber_cell(canvas, part.art.file(), part.column, part.row, at)
@@ -3922,8 +3931,18 @@ impl Game {
                 if !drawn && !self.art.tile(canvas, look.tile, look.door_closed, set, at) {
                     paint::tile(canvas, look.tile, at);
                 }
+                if level > 0 && set.is_none() && overlay.is_none() {
+                    if let dungeon_core::Tile::Wall(_) = look.tile {
+                        let (open, wall) = self.walls_around(pos);
+                        self.art.dress_wall(canvas, open, wall, at);
+                    }
+                }
                 if level == 0 && !drawn {
                     self.shade_hill(canvas, pos, at);
+                }
+                if let Some(part) = overlay {
+                    self.art
+                        .chamber_cell(canvas, part.art.file(), part.column, part.row, at);
                 }
             }
         }
@@ -3933,6 +3952,41 @@ impl Game {
     /// the north-west would lay them, blended from corner to corner, so
     /// the mound reads as a round hill and not a walled yard (playtest
     /// finding 23).
+    /// Which of a cell's four neighbours, north, east, south and west, are
+    /// open ground and which are walls, as far as the looter remembers.
+    fn walls_around(&self, pos: GridPos) -> ([bool; 4], [bool; 4]) {
+        let mut open = [false; 4];
+        let mut wall = [false; 4];
+        for (i, (dx, dy)) in [(0, -1), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
+            let at = GridPos::new(pos.level, pos.x + dx, pos.y + dy);
+            if !self.world.is_remembered(at) {
+                continue;
+            }
+            let tile = self.world.levels[pos.level].tile(at.x, at.y);
+            open[i] = tile.is_walkable();
+            wall[i] = matches!(tile, dungeon_core::Tile::Wall(_));
+        }
+        (open, wall)
+    }
+
+    /// Where the nearest cultist in sight stands at its rite, in pixels:
+    /// the chant comes from there.
+    fn chanting(&self) -> Option<Vector2> {
+        let here = self.world.player().pos;
+        self.world
+            .actors()
+            .filter(|(_, a)| {
+                a.alive
+                    && a.kind == ActorKind::TombCultist
+                    && a.pos.level == here.level
+                    && self.world.is_visible(a.pos)
+            })
+            .min_by_key(|(_, a)| a.pos.distance(here))
+            .map(|(_, a)| {
+                (Vector2::new(a.pos.x as f32, a.pos.y as f32) + Vector2::splat(0.5)) * TILE
+            })
+    }
+
     fn shade_hill(&self, canvas: &mut Gd<CanvasItem>, pos: GridPos, at: Vector2) {
         if self.world.hill_height(pos) <= 0.0 {
             return;
@@ -4158,6 +4212,7 @@ impl Game {
     /// An entry of the main menu was chosen. Returns what went wrong, if
     /// something did.
     pub(crate) fn menu_chosen(&mut self, entry: Entry) -> Option<String> {
+        self.audio.play("ui_click");
         match entry {
             Entry::Continue => match dungeon_core::save::load(self.save_dir()) {
                 Ok(world) => {
@@ -4248,6 +4303,7 @@ impl Game {
 
     /// The options screen changed something: it takes effect at once.
     pub(crate) fn settings_changed(&mut self, settings: Settings) {
+        self.audio.play("ui_click");
         self.settings = settings;
         self.apply_settings();
     }
@@ -4738,7 +4794,17 @@ impl Game {
             _ => Place::Deep,
         };
         let night = dungeon_core::light::daylight_left(self.world.turn()) == 0;
+        let fear = if self.playing && self.world.death().is_none() {
+            self.world.fear()
+        } else {
+            dungeon_core::dread::Fear::Steady
+        };
+        self.audio.set_fear(fear);
+        let theme = self.world.district_at(p).map(|d| d.theme().id.clone());
+        self.audio.set_district(theme.as_deref());
         self.audio.set_place(place, night);
+        let chant = self.playing.then(|| self.chanting()).flatten();
+        self.audio.set_chant(chant);
         let burning = self.playing && self.world.carried_light().is_some();
         let feet = self.player_pixel_center();
         self.audio.set_torch(burning, feet);
@@ -5745,6 +5811,16 @@ impl Game {
                         self.strike_until = self.anim_time + 0.3;
                     }
                     self.audio.play("dice_roll");
+                    // A blow aimed at the looter rings on a shield it
+                    // missed, or on the mail it found.
+                    if roll.label.ends_with(" you") || roll.label.ends_with("unawares") {
+                        let px = self.player_pixel_center();
+                        if !roll.hit && self.world.shield_held() {
+                            self.audio.play_at("block_shield", px, 0.0);
+                        } else if roll.hit && self.world.mail_worn() > 0 {
+                            self.audio.play_at("hit_metal", px, 0.0);
+                        }
+                    }
                     self.log(&roll.describe());
                 }
                 Event::Sound { sound, at } => {
@@ -5763,7 +5839,18 @@ impl Game {
                     if toil {
                         self.work_sound_at = self.anim_time;
                     }
-                    self.audio.play_at(sound_id(sound, underground), px, gain);
+                    // Feet in the shallows splash.
+                    let wading = matches!(sound, Sound::Step | Sound::SneakStep)
+                        && matches!(
+                            self.world.levels.get(at.level).map(|l| l.tile(at.x, at.y)),
+                            Some(dungeon_core::Tile::Water { .. })
+                        );
+                    let id = if wading {
+                        "step_water"
+                    } else {
+                        sound_id(sound, underground)
+                    };
+                    self.audio.play_at(id, px, gain);
                     if own_step && self.world.mail_worn() > 0 {
                         self.audio.play_at("mail_jingle", px, gain);
                     }
@@ -5969,6 +6056,7 @@ impl Game {
             self.log("Your journal is empty. What is cut in stone or sealed in clay down here would fill it.");
             return;
         }
+        self.audio.play("page_turn");
         if let Some(camp) = &mut self.camp {
             camp.bind_mut().show(
                 None,
@@ -6243,8 +6331,10 @@ impl Game {
         };
         let place = person.place.clone();
         let counter = self.world.trades_goods(trader);
+        let quiet = self.world.idle_line(trader);
         if let Some(ui) = &mut self.camp {
             ui.bind_mut().counter = counter;
+            ui.bind_mut().quiet = quiet;
             ui.bind_mut().show(Some(trader), title, place, means, rows);
         }
     }
@@ -6401,6 +6491,7 @@ impl Game {
     }
 
     fn open_codex(&mut self) {
+        self.audio.play("page_turn");
         if let Some(codex) = &mut self.codex {
             codex.bind_mut().open();
         }
@@ -6837,6 +6928,8 @@ impl Game {
                 Key::ENTER | Key::KP_ENTER => {
                     self.messages.pop();
                     self.world.chalk_words(&words);
+                    let px = self.player_pixel_center();
+                    self.audio.play_at("chalk_mark", px, 0.0);
                     self.act(Action::Chalk);
                 }
                 Key::ESCAPE => {

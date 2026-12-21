@@ -99,6 +99,33 @@ pub enum Sound {
     CurseToll,
     LockTurn,
     SpikeDriven,
+    /// Many legs, very quick.
+    SpiderSkitter,
+    BeetleClick,
+    /// A ghoul's snarl as it lunges.
+    GhoulSnarl,
+    ShadeMoan,
+    WraithShriek,
+    /// Stone feet.
+    WardenStep,
+    /// A warden stirring as its threshold is crossed.
+    WardenWake,
+    /// Grave mold bursting into spores.
+    MoldPuff,
+    /// The cues below are played and never heard by anything in the
+    /// field: they come with what the looter does, not as noise.
+    RiteCast,
+    RiteFail,
+    BloodPrice,
+    BlackFire,
+    Ward,
+    Unseal,
+    /// Coins or small metal goods gathered up.
+    Coins,
+    /// Iron let fall on stone.
+    MetalDrop,
+    /// Something worth remembering in the hand.
+    NotableFind,
 }
 
 impl Sound {
@@ -140,8 +167,28 @@ impl Sound {
             Self::CurseToll => "a bell, where there is no bell",
             Self::LockTurn => "a lock being worked",
             Self::SpikeDriven => "hammering",
+            Self::SpiderSkitter => "something many-legged and quick",
+            Self::BeetleClick => "a dry clicking",
+            Self::GhoulSnarl => "a snarl",
+            Self::ShadeMoan => "a long, falling moan",
+            Self::WraithShriek => "a shriek that goes through you",
+            Self::WardenStep => "stone feet",
+            Self::WardenWake => "stone grinding awake",
+            Self::MoldPuff => "a soft burst",
+            Self::RiteCast | Self::RiteFail | Self::BloodPrice => "a low drone",
+            Self::BlackFire => "a dull roar",
+            Self::Ward | Self::Unseal => "a hum in the stone",
+            Self::Coins => "coins",
+            Self::MetalDrop => "iron on stone",
+            Self::NotableFind => "something being handled",
         }
     }
+}
+
+/// A sound for the front end to play that nothing in the field hears:
+/// the drone of a rite, coins gathered up.
+pub(crate) fn cue(events: &mut Vec<crate::world::Event>, sound: Sound, at: crate::geom::GridPos) {
+    events.push(crate::world::Event::Sound { sound, at });
 }
 
 /// How far off a heard sound seems.

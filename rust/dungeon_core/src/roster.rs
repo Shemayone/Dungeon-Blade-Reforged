@@ -287,6 +287,7 @@ impl World {
         }
         self.molds.retain(|m| *m != at);
         self.scorched.push(at);
+        crate::noise::cue(events, crate::noise::Sound::MoldPuff, at);
         // What is already lying there burns now; what is still under a
         // lid is found burnt when the lid comes off.
         let burnt: Vec<_> = self

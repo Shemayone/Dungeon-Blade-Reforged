@@ -349,7 +349,7 @@ StampSet(
             role: Chamber,
             tiers: (3, 5),
             weight: 6,
-            tags: ["lore", "lever_for_district"],
+            tags: ["lore", "lever_for_district", "art_hall_open"],
             rows: [
                 "####F####",
                 "#K.t.t.L#",
@@ -424,6 +424,7 @@ StampSet(
             name: "deep stair",
             role: Descent,
             tiers: (3, 5),
+            tags: ["art_hall_open"],
             rows: [
                 "#########",
                 "#T..>..T#",

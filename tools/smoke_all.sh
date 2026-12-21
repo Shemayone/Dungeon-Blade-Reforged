@@ -63,7 +63,7 @@ SECOND=(
   "hired hired hired 7"
   "deep deep deep 7"
   "lord lord lord 7"
-  "chambers chambers chambers 7"
+  "chambers chambers chambers 2"
   "hand hand hand 7"
   "puzzles puzzles puzzles 7"
   "region region region 7"

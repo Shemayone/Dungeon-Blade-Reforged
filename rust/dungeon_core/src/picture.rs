@@ -19,6 +19,12 @@ pub enum ChamberArt {
     OctagonPassage,
     /// The long hall with its carved back wall.
     Hall,
+    /// The eight-sided grave with its floor slabs gone: walls and
+    /// passage only, laid over whatever floor the field has there.
+    OctagonOpen,
+    /// The long hall drawn without a floor, laid over the paving of the
+    /// district it was cut in.
+    HallOpen,
 }
 
 const OCTAGON: [&str; 9] = [
@@ -60,6 +66,8 @@ impl ChamberArt {
             "art_octagon" => Some(Self::Octagon),
             "art_octagon_passage" => Some(Self::OctagonPassage),
             "art_hall" => Some(Self::Hall),
+            "art_octagon_open" => Some(Self::OctagonOpen),
+            "art_hall_open" => Some(Self::HallOpen),
             _ => None,
         }
     }
@@ -70,6 +78,8 @@ impl ChamberArt {
             Self::Octagon => "octagon",
             Self::OctagonPassage => "octagon_passage",
             Self::Hall => "hall",
+            Self::OctagonOpen => "octagon_open",
+            Self::HallOpen => "hall_open",
         }
     }
 
@@ -78,8 +88,25 @@ impl ChamberArt {
     pub fn plan(self) -> &'static [&'static str] {
         match self {
             Self::Octagon => &OCTAGON,
-            Self::OctagonPassage => &OCTAGON_PASSAGE,
-            Self::Hall => &HALL,
+            Self::OctagonPassage | Self::OctagonOpen => &OCTAGON_PASSAGE,
+            Self::Hall | Self::HallOpen => &HALL,
+        }
+    }
+
+    /// Whether the picture leaves its floor out, so that the field's own
+    /// ground is drawn first and the picture laid over it.
+    pub fn floorless(self) -> bool {
+        matches!(self, Self::OctagonOpen | Self::HallOpen)
+    }
+
+    /// The picture a chamber cut at this corner is drawn from. Half the
+    /// eight-sided tombs with a passage have lost their floor slabs to
+    /// robbers long ago, and show the bare ground under the walls: which
+    /// half goes by where the tomb lies, so no roll is spent on it.
+    pub fn as_cut(self, x: i32, y: i32) -> Self {
+        match self {
+            Self::OctagonPassage if (x + y).rem_euclid(2) == 1 => Self::OctagonOpen,
+            other => other,
         }
     }
 
@@ -184,12 +211,14 @@ mod tests {
             "only {} drawn chambers in the field",
             pictures.len()
         );
-        for art in [
-            ChamberArt::Octagon,
-            ChamberArt::OctagonPassage,
-            ChamberArt::Hall,
-        ] {
+        for art in [ChamberArt::Octagon, ChamberArt::Hall] {
             assert!(pictures.iter().any(|p| p.art == art), "no {art:?}");
+        }
+        assert!(pictures
+            .iter()
+            .any(|p| matches!(p.art, ChamberArt::OctagonPassage | ChamberArt::OctagonOpen)));
+        for p in pictures {
+            assert_eq!(p.art, p.art.as_cut(p.x, p.y), "{p:?} was not cut as drawn");
         }
         for p in pictures {
             let (w, h) = p.art.size();

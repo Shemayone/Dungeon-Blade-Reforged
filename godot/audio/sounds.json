@@ -1139,6 +1139,102 @@
    "use": "The maze: larger halls, far rumbles and something dragging in the distance"
   },
   {
+   "id": "amb_maze_ossuary_galleries",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_ossuary_galleries.ogg"
+   ],
+   "use": "Ossuary galleries: dry air, bones shifting in the niches"
+  },
+  {
+   "id": "amb_maze_drowned_halls",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_drowned_halls.ogg"
+   ],
+   "use": "Drowned halls: running water, drips everywhere, a slow slosh"
+  },
+  {
+   "id": "amb_maze_kings_row",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_kings_row.ogg"
+   ],
+   "use": "Kings' row: tall halls, long echoes, a far bronze note"
+  },
+  {
+   "id": "amb_maze_old_diggings",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_old_diggings.ogg"
+   ],
+   "use": "Old diggings: earth trickling, props creaking, a pick far off"
+  },
+  {
+   "id": "amb_maze_warriors_rest",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_warriors_rest.ogg"
+   ],
+   "use": "Warriors' rest: iron settling on stone, a far drumbeat"
+  },
+  {
+   "id": "amb_maze_keepers_quarters",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_keepers_quarters.ogg"
+   ],
+   "use": "Keepers' quarters: draughts under doors, a latch, keys far off"
+  },
+  {
+   "id": "amb_maze_kin_vaults",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_kin_vaults.ogg"
+   ],
+   "use": "Kin vaults: a low hum in the stone, slow breathing of sealed air"
+  },
+  {
+   "id": "amb_maze_shrine",
+   "kind": "ambient",
+   "bus": "Ambience",
+   "loop": true,
+   "positional": false,
+   "volume_db": -6,
+   "files": [
+    "res://audio/ambient/amb_maze_shrine.ogg"
+   ],
+   "use": "Shrine district: a far chant on the edge of hearing, a bell once"
+  },
+  {
    "id": "amb_deep",
    "kind": "ambient",
    "bus": "Ambience",

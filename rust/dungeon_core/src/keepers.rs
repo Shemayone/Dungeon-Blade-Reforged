@@ -458,6 +458,7 @@ impl World {
     pub(crate) fn seal_broken(&mut self, id: StructureId, events: &mut Vec<Event>) {
         let at = self.structure(id).pos;
         let was_set = self.seal_is_set(id);
+        crate::noise::cue(events, crate::noise::Sound::Unseal, at);
         self.remove_structure(id);
         if let Some(m) = self.mound_at_mouth(at) {
             let slot = self.here_slot();
