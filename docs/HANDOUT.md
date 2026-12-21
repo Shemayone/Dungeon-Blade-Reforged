@@ -1062,6 +1062,12 @@ The [18 rites](magic/README.md#what-appears-on-screen) share three small animati
 
 The [strips](../godot/art/ART.md#rite-animations-in-magic) use six inks each on the actors' pixel grid. Keeping the silhouettes small leaves faces and neighbouring tiles visible. A trail grows from the hand only for a successful outward effect. The impact follows the target's recoil, then stays on the original tile as the actor moves. The remaining question is how well players can distinguish the three families at their usual zoom.
 
+### Mist on the moor, 21 December 2026 (save version 57)
+
+Two banks of [morning mist](play/mist.png) drift across the turf at different speeds. Both use one ten-colour painting on the ground's pixel grid. The lighter strands catch the wind and the [night mist](play/mist-night.png) takes its colour from the sky so a torch still stands out.
+
+The renderer samples between the centres of cells in the looter's sight map. That lets the fog close behind a mound and soften the boundary without losing the last visible square of ground. Figures, targets and combat text draw above the banks so the player can still read a fight at the edge of sight. The wind advances on the display clock. Sight, actions, random streams and saves are unchanged. No rules work remains.
+
 ### A voice at the edge of the light, 21 December 2026 (save version 53)
 
 A Whisperer can be a servant of the Hesk wizard-kings, one of the Bronze Age dead who lived before the Wyrm, or a recently slain adventurer. Each has three possible lives. The last can also be a previous looter whose death the field still remembers. Their name, background, cause of death, last weapon and resting place come from the fallen record. Spared and buried looters are excluded. [The portraits and poses](play/whisperer-faces.png) show the three eras in that order. The revised sprites share the proportions and outlines used for the living. The feet dissolve into wisps and the little light in the eyes survives. The courtier is pale blue, the river ghost green and the adventurer violet. The same treatment applies to the eight former looter silhouettes. A still figure at the edge of the light turns to speak. We use 20 to 28 percent opacity at rest and 46 percent during speech, with a higher contrast option. The face emerges as the looter comes to know the dead. A friend whose request has been fulfilled shows the clearest portrait and still looks spectral.
@@ -1079,9 +1085,3 @@ The tag is `v0.8` and the Windows and Linux downloads use that name. The version
 ### Fullscreen on the release runner, 21 December 2026 (save version 57)
 
 The first Linux opening check reported windowed mode under bare Xvfb. The runner now starts Openbox and checks that the window manager is ready before the same fullscreen assertion runs. A maintainer can ask a fixed workflow to publish an existing tag without moving it. Windows, Linux and the notes all use the commit resolved by the first checkout. Ordinary trial runs on branches still keep their builds as artifacts. No game code or save data changed.
-
-### Mist on the moor, 21 December 2026 (save version 57)
-
-Two banks of [morning mist](play/mist.png) drift across the turf at different speeds. Both use one ten-colour painting on the ground's pixel grid. The lighter strands catch the wind and the [night mist](play/mist-night.png) takes its colour from the sky so a torch still stands out.
-
-The renderer samples between the centres of cells in the looter's sight map. That lets the fog close behind a mound and soften the boundary without losing the last visible square of ground. Figures, targets and combat text draw above the banks so the player can still read a fight at the edge of sight. The wind advances on the display clock. Sight, actions, random streams and saves are unchanged. No rules work remains.
