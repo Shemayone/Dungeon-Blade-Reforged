@@ -377,16 +377,29 @@ impl Art {
         mirror: bool,
     ) -> bool {
         let tint = Color::from_rgba(1., 1., 1., alpha);
-        if let Some(bg) = ghost.gear.filter(|_| ghost.pose == 0) {
+        if let Some(bg) = ghost.background.filter(|_| ghost.pose == 0) {
             let look = background_slug(bg);
-            return self.blit_sheet_tinted(
+            let shade = Color::from_rgba(0.61, 0.78, 0.76, alpha);
+            let side = if mirror { "a" } else { "d" };
+            let bare = self.blit_sheet_tinted(
                 c,
-                &format!("player/{look}_d"),
+                &format!("player/{look}_bare_{side}"),
                 0,
                 at,
-                mirror,
-                Color::from_rgba(0.61, 0.78, 0.76, alpha),
+                false,
+                shade,
             );
+            if let Some(layer) = ghost.weapon.and_then(|k| crate::game::held_sheet(k, false)) {
+                self.blit_sheet_tinted(
+                    c,
+                    &format!("player/held_{layer}_{side}"),
+                    0,
+                    at,
+                    false,
+                    shade,
+                );
+            }
+            return bare;
         }
         self.blit_sheet_tinted(
             c,

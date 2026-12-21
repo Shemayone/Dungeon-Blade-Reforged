@@ -197,21 +197,31 @@ impl World {
             return;
         };
         let here = self.player().pos;
-        let mut best: Option<((u32, u32), GridPos)> = None;
+        let close =
+            self.fear() == crate::dread::Fear::Haunted && (self.turn() / 4).is_multiple_of(9);
+        let mut best = None;
         for dy in -10..=10 {
             for dx in -10..=10 {
                 let p = here.offset(dx, dy);
-                if p == here || self.actor_at(p).is_some() {
+                if p == here || (!p.is_adjacent(here) && !self.is_visible(p)) {
                     continue;
                 }
                 let walkable = self.levels[p.level]
                     .cell(p.x, p.y)
                     .is_some_and(|c| c.tile.is_walkable());
-                if !walkable || self.sight().brightness(p) > DIM_LIGHT {
+                if !walkable || self.actor_at(p).is_some() {
                     continue;
                 }
+                // A sealed, fully lit room may have no dim tile. Stand at
+                // its far edge instead of hiding underneath the looter.
+                let bright = !close && self.sight().brightness(p) > DIM_LIGHT;
                 let key = (
-                    here.distance(p),
+                    bright,
+                    if bright {
+                        u32::MAX - here.distance(p)
+                    } else {
+                        here.distance(p)
+                    },
                     if was.level == p.level {
                         was.distance(p)
                     } else {
@@ -338,7 +348,7 @@ impl World {
                         .any(|(_, st)| st.pos == tomb && st.container == Some(c)),
                     _ => false,
                 };
-                if back {
+                if back && self.voices.in_home_field(self.here_slot(), item) {
                     self.origins.retain(|o| o.item != item);
                     events.push(Event::Message(format!(
                         "You lay the {} back where it was given.",
@@ -687,7 +697,7 @@ impl World {
     pub fn whisperer_in_view(&self) -> Option<GridPos> {
         self.haunt
             .as_ref()
-            .filter(|h| h.pos.level == self.player().pos.level)
+            .filter(|h| h.pos.level == self.player().pos.level && h.pos != self.player().pos)
             .filter(|h| self.is_visible(h.pos) || h.pos.is_adjacent(self.player().pos))
             .map(|h| h.pos)
     }

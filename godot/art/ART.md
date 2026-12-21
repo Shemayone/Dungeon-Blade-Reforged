@@ -153,8 +153,14 @@ The filename is `creatures/<slug>.png`. Replace spaces and hyphens in
 The roster comes from [data/creatures.ron](../../data/creatures.ron).
 The gang leader has a horned helm and axe, while rival looters carry a
 lantern and pick. The gallery also includes the blood sorceress, grave
-mold and whisperer. The game draws the mold's first frame and fades the
-whisperer in and out using its two idle frames.
+mold and three whisperers. The game draws the mold's first frame.
+
+`tools/art/whisperers.py` draws the Hesk witness (`whisperer`), first dead
+(`whisperer_bronze`) and adventurer (`whisperer_lost`). Each 64-pixel
+creature strip holds a still figure, a turned head, a kneeling figure and
+a watchful face. Each matching strip in `portraits/` has three 96-pixel
+faces, in shadow, in cold light and in living colour. Run the creature
+build and `ONLY=whisperers python3 tools/art/build.py --extra` to redraw.
 
 Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing
 helpers in `tools/art/bestiary.py` use the same one-character inks as

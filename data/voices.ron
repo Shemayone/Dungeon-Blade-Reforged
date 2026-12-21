@@ -5,5 +5,16 @@
     familiar: 2, trusted: 4, devoted: 5, bitter: 2,
     grudge_lie_percent: 75, friend_lie_percent: 10,
     release_relief: 4, memory_range: 2, watch_radius: 7,
+    // Change to trust, attachment and resentment on a committed reply.
+    reactions: {
+        Name: (1,1,0), Listen: (1,1,0), Renounce: (-2,-1,3),
+        Remember: (1,1,-1), Speak: (2,2,-2),
+        Cruel: (-1,0,2), Frank: (2,0,0), Kind: (1,2,-1),
+        Mock: (-2,0,3), Apologise: (1,0,-2), Offer: (1,1,-3),
+        Confess: (1,1,0), Explain: (1,1,0), Silence: (0,0,1),
+        Challenge: (0,0,-1), Unbind: (1,0,-2),
+    },
+    bronze_kind: (2,2,-1), bronze_frank: (1,0,0),
+    salt_anger: 2, binding_anger: 2, return_trust: 2,
     startled_turns: 3, gift_relief: 1,
 )

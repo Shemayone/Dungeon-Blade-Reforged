@@ -23,6 +23,15 @@ class BestiaryTest(unittest.TestCase):
                     self.assertEqual(stored.size, (96, 96))
                     self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
 
+    def test_whisperer_portraits(self):
+        import whisperers
+        for path, face in whisperers.build().items():
+            with self.subTest(path=path), Image.open(ART / path) as stored:
+                self.assertEqual(stored.size, (288, 96))
+                self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
+                self.assertEqual(len({face.crop((x, 0, x+96, 96)).tobytes()
+                                      for x in (0, 96, 192)}), 3)
+
     def test_strips(self):
         sources = {}
         for module in CREATURE_MODULES:

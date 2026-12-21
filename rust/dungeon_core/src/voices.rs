@@ -21,6 +21,12 @@ struct Rules {
     release_relief: i32,
     memory_range: u32,
     watch_radius: u32,
+    reactions: BTreeMap<Choice, (i16, i16, i16)>,
+    bronze_kind: (i16, i16, i16),
+    bronze_frank: (i16, i16, i16),
+    salt_anger: u8,
+    binding_anger: u8,
+    return_trust: u8,
     startled_turns: u64,
     gift_relief: i32,
 }
@@ -74,7 +80,7 @@ fn book() -> &'static Book {
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Choice {
     Name,
     Listen,
@@ -157,7 +163,7 @@ struct Former {
     pos: GridPos,
     day: u32,
     background: Option<Background>,
-    gear: Option<String>,
+    gear: Option<crate::ItemKind>,
     cause: String,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,7 +208,27 @@ pub struct Voices {
     // Records for the named follower and owners left with their goods.
     waiting: Vec<Voice>,
     companion: Option<u32>,
+    // Only pieces taken to a different field need their birthplace recorded.
+    away: BTreeMap<(u16, ItemId), u16>,
     released: Vec<(u16, GridPos, u32)>,
+    pub(crate) blessing: bool,
+}
+impl Voices {
+    pub(crate) fn move_claim(&mut self, from: (u16, ItemId), to: (u16, ItemId)) {
+        let home = self.away.remove(&from).unwrap_or(from.0);
+        if home != to.0 {
+            self.away.insert(to, home);
+        }
+        for v in self.current.iter_mut().chain(self.waiting.iter_mut()) {
+            if v.claim == Some(from) {
+                v.claim = Some(to);
+            }
+        }
+    }
+
+    pub(crate) fn in_home_field(&self, field: u16, item: ItemId) -> bool {
+        !self.away.contains_key(&(field, item))
+    }
 }
 impl Voice {
     fn script(&self) -> &'static Script {
@@ -361,6 +387,7 @@ impl World {
         self.voices.current = None;
         self.voices.waiting.clear();
         self.voices.companion = None;
+        self.voices.blessing = false;
     }
 
     fn fallen_voice(&self) -> Option<(String, Former)> {
@@ -388,7 +415,7 @@ impl World {
                         gear: f
                             .wielded
                             .and_then(|id| self.items.get(id.0 as usize))
-                            .map(|i| i.plain_name().to_string()),
+                            .map(|i| i.kind),
                         cause: f.cause.clone(),
                     },
                 )
@@ -467,21 +494,21 @@ impl World {
     pub(crate) fn salt_voice(&mut self) {
         if let Some(v) = self.voices.current.as_mut() {
             v.salted = true;
-            v.resentment = v.resentment.saturating_add(2);
+            v.resentment = v.resentment.saturating_add(rules().salt_anger);
         }
     }
     pub(crate) fn returned_goods(&mut self) {
         if let Some(v) = self.voices.current.as_mut() {
             v.returned = true;
             v.claim = None;
-            v.trust = v.trust.saturating_add(2);
+            v.trust = v.trust.saturating_add(rules().return_trust);
             v.resentment = v.resentment.saturating_sub(1);
         }
     }
     pub(crate) fn voice_binding(&mut self, bound: bool) {
         if let Some(v) = self.voices.current.as_mut() {
             v.bound = bound;
-            v.resentment = v.resentment.saturating_add(2);
+            v.resentment = v.resentment.saturating_add(rules().binding_anger);
         }
     }
     pub(crate) fn voice_friend(&self) -> bool {
@@ -708,7 +735,7 @@ impl World {
             Death => {
                 back = Past;
                 if let Some(f) = &v.former {
-                    let gear = f.gear.as_deref().unwrap_or(&book().common["hands"]);
+                    let gear = f.gear.map_or(&book().common["hands"][..], |k| k.name());
                     v.line("former_death")
                         .replace("{cause}", &f.cause)
                         .replace("{gear}", gear)
@@ -920,7 +947,7 @@ impl World {
                         Promise => "accepted",
                         Renounce => "broken",
                         Remember => "found",
-                        Speak => "kept",
+                        Speak => "fulfilled",
                         Stay => "staying",
                         Apologise => "forgiven",
                         Mock => "mocked",
@@ -977,59 +1004,28 @@ impl World {
         if !v.acts.contains(&c) {
             v.acts.push(c);
         }
-        let mut gain = (0i16, 0i16, 0i16);
+        let gain = match (v.era, c) {
+            (Era::Bronze, Kind) => rules().bronze_kind,
+            (Era::Bronze, Frank) => rules().bronze_frank,
+            _ => rules().reactions.get(&c).copied().unwrap_or_default(),
+        };
         match c {
-            Name => gain = (1, 1, 0),
-            Listen => gain = (1, 1, 0),
-            Promise => {
-                v.pledge = Pledge::Given;
-            }
-            Renounce => {
-                v.pledge = Pledge::Broken;
-                gain = (-2, -1, 3);
-            }
-            Remember => {
-                v.pledge = Pledge::Found;
-                gain = (1, 1, -1);
-            }
+            Name | Listen | Mock | Offer | Confess | Explain => {}
+            Promise => v.pledge = Pledge::Given,
+            Renounce => v.pledge = Pledge::Broken,
+            Remember => v.pledge = Pledge::Found,
             Speak => {
                 v.pledge = Pledge::Kept;
-                gain = (2, 2, -2);
-                v.prompt(self::Question::Promise);
+                v.prompt(Question::Promise);
             }
-            Kind | Frank | Cruel => {
-                let q = v.question.take().unwrap();
-                v.heard.push(q);
-                gain = match c {
-                    Cruel => (-1, 0, 2),
-                    Frank if v.era != Era::Bronze => (2, 0, 0),
-                    Kind if v.era == Era::Bronze => (2, 2, -1),
-                    Kind => (1, 2, -1),
-                    _ => (1, 0, 0),
-                };
-            }
-            Mock => gain = (-2, 0, 3),
-            Apologise => {
-                v.forgiven = true;
-                gain = (1, 0, -2);
-            }
-            Offer => gain = (1, 1, -3),
-            Confess | Explain => gain = (1, 1, 0),
-            Silence => {
-                v.muted = true;
-                gain = (0, 0, 1);
-            }
-            Stay => {
-                v.muted = false;
-            }
-            Challenge => {
-                v.lied = false;
-                gain = (0, 0, -1);
-            }
+            Kind | Frank | Cruel => v.heard.push(v.question.take().unwrap()),
+            Apologise => v.forgiven = true,
+            Silence => v.muted = true,
+            Stay => v.muted = false,
+            Challenge => v.lied = false,
             Unbind => {
                 v.bound = false;
                 self.sorcery.bound = false;
-                gain = (1, 0, -2);
             }
             Release => {
                 let line = v.line("released");
@@ -1040,9 +1036,11 @@ impl World {
                     self.voices.companion = None;
                     self.story.follower = None;
                 }
+                self.voices.blessing = true;
                 self.voices.current = None;
                 events.push(Event::Whisper(line));
                 self.lay_whisperer(events);
+                events.push(Event::Message(book().common["blessing"].clone()));
                 self.player_mut().dread = (self.player().dread - rules().release_relief).max(0);
                 return;
             }
@@ -1062,7 +1060,8 @@ pub struct Apparition {
     pub pos: GridPos,
     pub pose: u32,
     pub opacity: f32,
-    pub gear: Option<Background>,
+    pub background: Option<Background>,
+    pub weapon: Option<crate::ItemKind>,
 }
 
 impl World {
@@ -1097,7 +1096,8 @@ impl World {
             pos,
             pose,
             opacity,
-            gear: v.former.as_ref().and_then(|f| f.background),
+            background: v.former.as_ref().and_then(|f| f.background),
+            weapon: v.former.as_ref().and_then(|f| f.gear),
         })
     }
     pub(crate) fn warn_about(&mut self, p: GridPos) {
@@ -1198,6 +1198,15 @@ impl World {
             self.turn() >= v.next_question && v.question != v.announced && v.question.is_some()
         })
     }
+    pub(crate) fn shelter(&mut self, events: &mut Vec<Event>) -> i32 {
+        if std::mem::take(&mut self.voices.blessing) {
+            events.push(Event::Message(book().common["sheltered"].clone()));
+            rules().gift_relief
+        } else {
+            0
+        }
+    }
+
     pub(crate) fn volunteer(&mut self, events: &mut Vec<Event>) -> bool {
         let now = self.turn();
         if !self
@@ -1331,10 +1340,19 @@ mod tests {
             }
             reply(&mut w, Speak);
             assert_eq!(w.ghost_voice().unwrap().stage(), 2);
+            let id = w.ghost_voice().unwrap().id;
+            let question = w.ghost_page(id, Page::Question).unwrap();
+            assert!(question.line.ends_with('?'));
+            reply(&mut w, Frank);
             reply(&mut w, Stay);
             w.player_mut().dread = 5;
             reply(&mut w, Release);
             assert_eq!(w.player().dread, 5 - rules().release_relief);
+            let dread = w.player().dread;
+            w.add_dread(1, &mut vec![]);
+            assert_eq!(w.player().dread, dread);
+            w.add_dread(1, &mut vec![]);
+            assert_eq!(w.player().dread, dread + 1);
             assert!(w.story.follower.is_none());
         }
     }
@@ -1371,6 +1389,35 @@ mod tests {
     }
 
     #[test]
+    fn a_friend_scouts_once_without_spending_dread_and_a_grudge_can_be_mended() {
+        let mut w = hall(Era::Bronze);
+        for c in [Name, Listen, Confess, Explain] {
+            reply(&mut w, c);
+        }
+        w.rooms.push(crate::restock::Room {
+            level: 1,
+            rect: (5, 0, 4, 4),
+            zone: 0,
+            lair: false,
+            entered: false,
+            news: None,
+        });
+        let mut log = vec![];
+        let d = w.player().dread;
+        assert!(w.volunteer(&mut log));
+        assert!(log.iter().any(|e| matches!(e, Event::Whisper(_))));
+        assert!(!w.volunteer(&mut log));
+        assert_eq!(w.player().dread, d);
+        reply(&mut w, Mock);
+        assert!(w.ghost_voice().unwrap().bitter());
+        let mut friend = w.clone();
+        reply(&mut friend, Apologise);
+        assert!(!friend.ghost_voice().unwrap().bitter());
+        let lies = (0..100).filter(|_| !w.voice_truth(true)).count();
+        assert!(lies > 50);
+    }
+
+    #[test]
     fn an_old_looter_knows_the_place_and_the_weapon() {
         let mut w = hall(Era::Lost);
         let pos = w.player().pos;
@@ -1396,7 +1443,7 @@ mod tests {
         let v = w.ghost_voice().unwrap();
         assert!(v.here(&w));
         let d = w.ghost_page(v.id, Page::Death).unwrap();
-        assert!(d.line.contains("ghoul") && d.line.contains(&w.item(gear).plain_name()));
+        assert!(d.line.contains("ghoul") && d.line.contains(w.item(gear).kind.name()));
         assert_eq!(w.whisperer().unwrap().name, "The old thief");
     }
 }

@@ -117,7 +117,7 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2705,7 +2705,7 @@ func _run_voices() -> void:
 	await _walk_to(stair, 4)
 	for origin in ["hesk", "bronze", "lost"]:
 		var line: String = game.whisperer_line(origin)
-		if not line.contains("seen true"):
+		if not line.contains("seen true") or line.contains(" away 0 "):
 			return _fail("missing apparition " + origin + line)
 		await _shot(origin + "_shadow")
 		await _key(KEY_D)

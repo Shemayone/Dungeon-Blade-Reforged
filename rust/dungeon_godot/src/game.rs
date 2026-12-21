@@ -8218,26 +8218,7 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
             _ => {}
         }
     }
-    let held = main.and_then(|(_, it)| {
-        Some(match it.kind {
-            K::Sword => "sword",
-            K::TwoHandedSword => "greatsword",
-            K::Dagger | K::Knife => "dagger",
-            K::Spear => "spear",
-            K::ProbingPole => "pole",
-            K::Axe | K::Handaxe => "axe",
-            K::TwoHandedAxe => "greataxe",
-            K::Mace => "mace",
-            K::TwoHandedMace => "maul",
-            K::Pickaxe => "pick",
-            K::Shovel => "shovel",
-            K::Crowbar => "crowbar",
-            K::Bow => "bow",
-            K::Torch if it.lit => "torch",
-            K::OilLamp => "lamp",
-            _ => return None,
-        })
-    });
+    let held = main.and_then(|(_, it)| held_sheet(it.kind, it.lit));
     let flame = matches!(look, "mage" | "sorcerer") && main.is_none();
     if flame {
         // The plain figure has the flame in hand, and nothing else in it.
@@ -8290,4 +8271,26 @@ impl Game {
         );
         true
     }
+}
+
+pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'static str> {
+    use dungeon_core::ItemKind as K;
+    Some(match kind {
+        K::Sword => "sword",
+        K::TwoHandedSword => "greatsword",
+        K::Dagger | K::Knife => "dagger",
+        K::Spear => "spear",
+        K::ProbingPole => "pole",
+        K::Axe | K::Handaxe => "axe",
+        K::TwoHandedAxe => "greataxe",
+        K::Mace => "mace",
+        K::TwoHandedMace => "maul",
+        K::Pickaxe => "pick",
+        K::Shovel => "shovel",
+        K::Crowbar => "crowbar",
+        K::Bow => "bow",
+        K::Torch if lit => "torch",
+        K::OilLamp => "lamp",
+        _ => return None,
+    })
 }
