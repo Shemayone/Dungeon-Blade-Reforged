@@ -706,7 +706,10 @@ impl INode2D for Game {
                         }
                         continue;
                     }
-                    if let Some(done) = self.art.camp_thing(&mut canvas, st.kind, beat, at) {
+                    if let Some(done) =
+                        self.art
+                            .camp_thing(&mut canvas, st.kind, beat, at, &self.world)
+                    {
                         if !done {
                             paint::structure(&mut canvas, st, at);
                         }

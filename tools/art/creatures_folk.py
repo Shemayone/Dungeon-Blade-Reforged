@@ -1,7 +1,7 @@
 """The people in data/text/camp.ron, in the looters' 64-pixel scale.
 
 Feet and hems stay put on the second idle beat. The third frame is each
-person's trade gesture. The buyer keeps her hands still even then.
+person's trade gesture.
 """
 
 from players import (CLOAK, COAT, FACE, FANGS, FAR, FIST, HOOD, JERKIN, LEGS,
@@ -16,7 +16,6 @@ DYES = {
     "bonesetter": dict(b="q", B="2", a="3", A="4"),
     "hedge_witch": dict(b="q", B="Q", a="h", A="j", d="i", D="I", H="F"),
     "hireling": dict(b="w", B="o", a="O", A="G", f="K", d="f", D="d", H="D"),
-    "veiled_buyer": dict(b="r", B="R", a="p", A="P"),
     "sealkeeper": dict(b="5", B="6", a="7", A="8"),
 }
 
@@ -366,83 +365,6 @@ def hireling(put, y, lift):
         put(40, y+4, "p\n..........G\n...D\n..............p")
 
 
-def buyer(put, y, lift):
-    # The patron sits in the red tent. Only the candle flames move.
-    for x in (11, 48):
-        put(x, 13, ".OGo\nOGJGo\n.OGO\n.woo\n.OGo\n" + ".wOw\n"*36)
-    put(12, 46, "O" * 40 + "\n" + "w" * 40)
-    put(15, 18, CLOAK)
-    put(22, 14, ROBE)
-    put(26, 19, "G.........G\n.O.......O\n..OG...GO\n....OGO\n....GRG\n.....G")
-    put(21, 28, """
-        ....rrRRRRRRRRRRrr
-        ...rRRRppRRRRRRRRRr
-        ..rRRppRRRRrrrrrRRRr
-        .rRRpRRRRrrrRpppRRRRr
-        rRRpRRrrrRRppRRRppRRRr
-        rRRrrrRRRRRRRrrrRRpRRr
-        rrRRRRppRRRrrRRrrRRpRRr
-        .rrRppRRRRrRppRRrrRpRRr
-        ..rRRRRRrrRpRRppRrRpRRr
-    """)
-    put(17, 34, """
-        ......rRRRRRRRRRRRRRRrr
-        .....rRRppRRrrrRpppRRRRrr
-        ....rRRpRRRRrrrRppppRRRRrr
-        ...rRRpRRrrrRrrrRppRRRRRrr
-        ...rRRpRRrRRRrrrRppRRrRRrr
-        ..rRRpRRrRRRrkrRRpRRRrRRRrr
-        ..rRRpRRrRRrrkrRRpRRrRRRRrr
-        ..rRRpRrRRRrkkrrRpRRrRRRRRr
-        .rRRpRRrRRRrkkrrRpRRrrRRRRr
-        .rRRpRRrRRrrkkrrRpRRrrRRRRrr
-        .rRppRrrRRrrkkrrRpRRRrrRRRRr
-        rRRpRRrrRRrrkkrrRRpRRrrRRRRr
-        rRRpRRrrRRrrkkrrRRpRRrrRRRRr
-        rRRpRRrRRRrrkkrrRRpRRrrRRRRr
-        rRpRRrrRRRrrkkrrRRpRRrrrRRRrr
-        rRpRRrrRRRrrkkrrRRpRRrrrRRRRr
-        rRpRRrRRRRrrkkrrRRpRRrrrRRRRr
-        rRpRRrRRRRrrkkrrRRpRRrrrRRRRr
-        rRRRrrRRRRrrkkrrRRRRRRrrrRRRrr
-        rRRRrrRRRrrrkkrrRRRRRRrrrRRRRr
-        oOGGOOOOooorrrrooOOGGOOOOooooo
-        rrRRRRrrrrrrrrrrrrrRRRRrrrrrrr
-        ...wwwww............wwwww
-        ...wGGGGOO..........wGGGGOO
-        ...wwwwwww..........wwwwwww
-    """)
-    put(20, 15, SLEEVE)
-    put(18, 30, "bBaBBbbbb\n.BaBBBBBBbbbbb\n..BBaaaBBBBBBbbb\n....bbbbbbbbbOGGO..4\n............OJGGO44444\n.............bbI4444IIi\n...............iIiIiIi")
-    put(20, 35, "bbbbbbbbb\nbBBBBBBBBbbb\n.bBaBBBBBBBBbbbb\n..bbbBBBBBBBBbbbb\n....bbbbbbbbbbbb")
-    put(22, 4, """
-        .......rRRRRRrr
-        .....rRRpppRRRRr
-        ....rRppRRRRRppRr
-        ...rRpRRrrrRrrRpRr
-        ..rRpRrrOOOOGGOOoRr
-        ..rRRroGkkkkkkkkkOo
-        .rRpRoGkkkkkkkkkkro
-        .rRRrokkkkkkkkkkkro
-        .rRroorrkrrrkkkrrro
-        .rRroorrrrrrrrrrrro
-        .rRroorrRrrrrrrrro
-        rRprooRrrRrRrrrro
-        rRprooRrrRrrRrro
-        rRproorrRrrRrro
-        rRRroo.orrRrro
-        rRrooo..orRro
-        rRrOo....oro
-        rRrGo.....o
-        rRro
-        rrr
-    """)
-    for x, h in ((9, 41), (48, 45), (54, 38)):
-        put(x, h, "IFi\n" * (57-h) + "OGO")
-        put(x-1, h-6, "...p\n..pp\n.ppD\npDGDp\npGJGp\n.DG" if lift or (y and x == 54) else
-            "..p\n.pD\npDDp\npDGp\npGJGp\n.DG")
-
-
 def sealkeeper(put, y, lift):
     # A Sealkeeper in grey under a deep hood, a seal-stone carried on the
     # hip and raised in both hands for the gesture.
@@ -465,7 +387,7 @@ def sealkeeper(put, y, lift):
 TRADES = {
     "fence": fence, "smith": smith, "outfitter": outfitter,
     "alehouse_keeper": keeper, "old_digger": digger, "bonesetter": bonesetter,
-    "hedge_witch": witch, "hireling": hireling, "veiled_buyer": buyer,
+    "hedge_witch": witch, "hireling": hireling,
     "sealkeeper": sealkeeper,
 }
 
@@ -476,9 +398,6 @@ def pose(name, beat):
     y = int(beat == 1)
     lift = 5 if beat == 2 else 0
     trade = TRADES[name]
-    if trade == buyer:
-        trade(put, y, lift)
-        return figure.sprite()
 
     if trade in (fence, witch, hireling, sealkeeper):
         put(7, 17+y, CLOAK)

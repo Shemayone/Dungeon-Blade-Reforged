@@ -1,7 +1,7 @@
 """Barrow robbers, the blood cult and the captive princess."""
 
 from bestiary import Creature, strip_poses, tint
-from players import (BOB, CHEST, CLOAK, COAT, FACE, FAR, FIST, HOOD, JERKIN,
+from players import (CHEST, CLOAK, COAT, FACE, FAR, FIST, HOOD, JERKIN,
                      KILT, LEGS, NEAR, PICK, ROBE, THRUST)
 
 # Maelis and her sister wear the same pointed gold setting. The princess
@@ -370,19 +370,6 @@ rRRppRRRrOGGOrRppRRr
 .rr.R.........r..rR
 .r..r............r
 """
-DIADEM = """
-G..............G
-OG.......G....OG
-.OG.....OJO..GGo
-.oGO...GJOOGOGo
-..oGGGGOPpOGGo
-...oOOGpJpGOo
-....oGGOPOGGO
-.....OooGoGoG
-.....G..o
-....Go
-....G
-"""
 
 
 def cultist(pose):
@@ -526,66 +513,7 @@ def thrall(pose):
     return f
 
 
-def sorceress(pose):
-    f = Creature()
-    x, y = ((0, 0), (0, 1), (3, 0), (0, 0))[pose]
-    f.stamp(5+x, 15+y, tint(CLOAK, "bBaA", "krRp"))
-    f.stamp(14, 37, tint(LEGS, "fdDH", "kvVu"))
-    for i in (11, 18, 24):
-        f.stamp(i, 35, tint(COAT, "bBaA", "krRp"))
-    f.stamp(20+x, 6+y, """
-        .......vVVVVvv
-        .....vVVVVvvvkk
-        ...vVVVvvvvvvkkk
-        ..vVVvvvvkkkkkkkk
-        .vVvvvvvkkkkkkkkkk
-        vVvvvvvkkkkkkkkkkk
-        Vvvvvvkkkkkkkkkkkk
-        vvvvkkkkkkkkkkkkkk
-        vvvkkkkkkkkkkkkkkk
-        vvkkkkkkkkkkkkkkkkk
-        vkkkkkkkkkkkkkkkkkk
-        vkkkkkkkkkkkkkkkkkkk
-        kkkkkkkkkkkkkkkkkkkk
-        kkkkkkkkkkkkkkkkkkkk
-    """)
-    f.stamp(19+x, 14+y, tint(ROBE, "bBaAd", "krRpI"))
-    f.stamp(27+x, 7+y, tint(FACE, "fdDH4", "WiIFp"))
-    f.stamp(25+x, 6+y, BOB)
-    f.stamp(24+x, 1+y, DIADEM)
-    f.stamp(27+x, 14+y, "G......R\no\nG\nO")
-    f.stamp(24+x, 19+y, "G..........G\n.GO.......G\n..OO.....G\n....GOGGO\n.....GpG\n.....GPG\n......G")
-    f.stamp(20, 30, tint(SASH, "rRpO", "oOGJ"))
-    f.stamp(11+x, 17+y, tint(NEAR, "fdDH", "krRp"))
-    if pose == 3:
-        return f.down()
-    u, v = (54, 18) if x else (46, 26+y)
-    f.stroke("krpRRr", (36+x, 19+y), (u-6, v+4), (u-2, v+1))
-    f.stamp(u-4, v, "iI....IFI\niIIIIFII\n.iIIIii\n..wiwi")
-    f.stamp(u-6, v+3, "OG..G\n.GGG")
-    f.stamp(u-5, v-14-y, """
-        ...R
-        ..rR....R
-        ..Rp...p
-        ..RPp..pR
-        R.pPpRRPR
-        .pPpppPPpR
-        .RpPPPJPpR
-        .pPPJJJPPp
-        RPPJJJJJPpR
-        RpPPJJJPPpR
-        .RpPJJJPpR
-        ..RppPppR
-        ...rRRRr
-    """)
-    if x:
-        f.stamp(46, 9, "P...............p\n.R..............R\n.....P.........p\n..R....J")
-        f.stamp(52, 20, ".p....R\n..R....p\n...p....R\n...R....R\n........p")
-    return f
-
-
 CREATURES.update({
     "tomb_cultist": strip_poses(cultist),
     "blood_bound": strip_poses(thrall),
-    "blood_sorceress": strip_poses(sorceress),
 })

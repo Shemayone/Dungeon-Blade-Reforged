@@ -3754,6 +3754,7 @@ func _run_story() -> void:
 		return _fail("no mask, no errand")
 	await _shot("371_the_buyer_asks_for_a_mask")
 	await _key(KEY_ESCAPE)
+	await _shot("371a_behind_the_veil")
 	game.hand_item("burial mask", 1)
 	if not game.deal_with("patron", "Hand over a burial mask"):
 		return _fail("the mask is handed over")
@@ -3837,6 +3838,7 @@ func _run_story() -> void:
 		return _fail("the jar is given to her")
 	await _shot("378_she_takes_the_jar")
 	await _key(KEY_ESCAPE)
+	await _shot("378a_without_the_veil")
 	line = game.story_line("")
 	print("four errands: ", line)
 	if not line.contains("errands 4 open 5 strength 4"):

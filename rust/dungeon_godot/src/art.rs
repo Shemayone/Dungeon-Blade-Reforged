@@ -736,6 +736,7 @@ impl Art {
         kind: StructureKind,
         frame: u32,
         at: Vector2,
+        world: &dungeon_core::World,
     ) -> Option<bool> {
         Some(match kind {
             StructureKind::CampFolk(trader) => {
@@ -748,6 +749,9 @@ impl Art {
                     Trader::Bonesetter => "creatures/bonesetter",
                     Trader::Witch => "creatures/hedge_witch",
                     Trader::Hiring => "creatures/hireling",
+                    Trader::Patron if world.story().has("buyer_unveils") => {
+                        "creatures/unveiled_buyer"
+                    }
                     Trader::Patron => "creatures/veiled_buyer",
                     Trader::Keepers => "creatures/sealkeeper",
                 };
