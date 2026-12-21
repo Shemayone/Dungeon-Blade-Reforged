@@ -1,0 +1,138 @@
+name: release
+
+# A tag such as v0.8 builds the game for Windows and Linux and publishes
+# both zips as a GitHub release. Run by hand (workflow_dispatch) it builds
+# and checks the same zips and keeps them as the run's artifacts, without
+# publishing anything.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  windows-library:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The game library, for Windows
+        run: cargo build --release -p dungeon_godot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-library
+          path: target/release/dungeon_godot.dll
+          if-no-files-found: error
+
+  package:
+    needs: windows-library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: The game library, for Linux
+        run: cargo build --release -p dungeon_godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-library
+          path: target/release
+      - name: Godot and its export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -sSfL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot-bin
+          curl -sSfL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz templates/version.txt templates/linux_release.x86_64 templates/windows_release_x86_64.exe
+          dir="$HOME/.local/share/godot/export_templates/$(cat templates/version.txt)"
+          mkdir -p "$dir"
+          mv templates/* "$dir/"
+          rm -f godot.zip templates.tpz
+      - name: Export
+        run: |
+          cd godot
+          ../godot-bin --headless --import
+          ../godot-bin --headless --export-release "Windows Desktop" ../build/windows/DungeonBlade.exe
+          ../godot-bin --headless --export-release "Linux" ../build/linux/DungeonBlade.x86_64
+          ls -l ../build/windows ../build/linux
+          test -f ../build/windows/dungeon_godot.dll
+          test -f ../build/linux/libdungeon_godot.so
+      - name: The opening, played on the Linux build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri
+          mkdir -p smoke/save
+          xvfb-run -a build/linux/DungeonBlade.x86_64 --rendering-driver opengl3 \
+            -- smoke --seed=7 --scenario=opening --save=smoke/save 2>&1 | tee smoke.log
+          test -f smoke/title.png
+          if grep -q "cannot be created\|SCRIPT ERROR" smoke.log; then exit 1; fi
+      - name: Zip
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          case "$tag" in v*) ;; *) tag="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)-test" ;; esac
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          mkdir -p dist
+          for os in windows linux; do
+            name="DungeonBlade-${tag}-${os}"
+            mkdir -p "pack/$name"
+            cp -r build/$os/. "pack/$name/"
+            cp LICENSE "pack/$name/LICENSE.txt"
+            cp tools/release/PLAYING.txt "pack/$name/PLAYING.txt"
+            mkdir -p "pack/$name/fonts"
+            cp godot/front/*-OFL.txt "pack/$name/fonts/"
+            (cd pack && zip -qr "../dist/$name.zip" "$name")
+          done
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dungeon-blade-${{ env.TAG }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  windows-check:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dungeon-blade-*
+          path: dist
+          merge-multiple: true
+      - name: The Windows build starts and loads its library
+        shell: bash
+        run: |
+          cd dist
+          unzip -q *-windows.zip
+          cd DungeonBlade-*-windows
+          ./DungeonBlade.exe --headless --quit-after 300 --log-file "$PWD/../start.log" || true
+          cat ../start.log
+          grep -q "Godot Engine" ../start.log
+          if grep -q "cannot be created\|Can't open dynamic library\|SCRIPT ERROR" ../start.log; then exit 1; fi
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package, windows-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dungeon-blade-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="tools/release/notes/${TAG}.md"
+          test -f "$notes"
+          gh release create "$TAG" dist/*.zip --title "Dungeon Blade ${TAG#v}" --notes-file "$notes"

@@ -298,6 +298,12 @@ impl MenuUi {
         p.window(PAGE);
         self.scene(p, &self.vault, rect(572., 12., 696., 696.));
         p.c.draw_texture_rect(&*self.logo, rect(42., 74., 498., 192.), false);
+        p.center(
+            rect(42., 268., 498., 28.),
+            &format!("Version {}", crate::version()),
+            15,
+            FAINT,
+        );
         p.window(rect(76., 308., 428., 342.));
         for (i, &(entry, label)) in self.entries().iter().enumerate() {
             let row = self.row(i);
