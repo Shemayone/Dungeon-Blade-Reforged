@@ -554,6 +554,13 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
                 c.draw_rect(part(at, s, 0.5, 0.56, 0.26, 0.2), rgb(120, 84, 50));
             }
         }
+        StructureKind::DiggersTip(_) => {
+            let wood = rgb(130, 85, 45);
+            c.draw_rect(part(at, s, 0.47, 0.5, 0.06, 0.42), wood);
+            c.draw_rect(part(at, s, 0.2, 0.2, 0.6, 0.32), wood);
+            c.draw_rect(part(at, s, 0.26, 0.3, 0.46, 0.04), rgb(235, 228, 205));
+            c.draw_rect(part(at, s, 0.26, 0.38, 0.4, 0.04), rgb(235, 228, 205));
+        }
         StructureKind::Grave => {
             let stone = rgb(130, 130, 135);
             c.draw_rect(part(at, s, 0.18, 0.2, 0.18, 0.4), stone);

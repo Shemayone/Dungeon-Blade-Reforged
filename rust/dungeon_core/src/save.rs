@@ -21,7 +21,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 47;
+pub const VERSION: u32 = 48;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -82,7 +82,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_perks,
     before_the_later_rites,
     before_forgiving,
+    before_the_hints,
 ];
+
+// Version 47 kept no record of the first expedition's words. The record
+// is added at the end of a world as it is decoded (nothing said yet).
+fn before_the_hints(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Version 46 had no word of whether a world forgives. The flag is added
 // at the end of a world as it is decoded (false), and at the end of the
@@ -623,6 +630,13 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
         // Whether the world forgives ends it from version 47 on.
         raw.extend(postcard::to_allocvec(&false).map_err(|e| SaveError::Corrupt(e.to_string()))?);
     }
+    if header.version <= 47 {
+        // What the first expedition has said ends it from version 48 on.
+        raw.extend(
+            postcard::to_allocvec(&crate::hints::Hints::default())
+                .map_err(|e| SaveError::Corrupt(e.to_string()))?,
+        );
+    }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
@@ -812,6 +826,11 @@ pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
                 "this replay was made before the forgiving mode".into(),
             ))
         }
+        47 => {
+            return Err(SaveError::Corrupt(
+                "this replay was made before the first expedition's hints".into(),
+            ))
+        }
         _ => {}
     }
     decode::<Replay>(&bytes).map(|(_, r)| r)
@@ -873,11 +892,24 @@ mod tests {
         let mut header = Header::of(&old);
         header.version = 46;
         let raw = postcard::to_allocvec(&old).unwrap();
-        let tail = postcard::to_allocvec(&false).unwrap();
+        let mut tail = postcard::to_allocvec(&false).unwrap();
+        tail.extend(postcard::to_allocvec(&old.hints).unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let (read, _) = split(&bytes).unwrap();
         assert_eq!((read.version, read.forgiving), (46, false));
         assert_eq!(read.looter, old.player().name);
+        assert_eq!(decode_world(&bytes).unwrap(), old);
+    }
+
+    #[test]
+    fn a_world_from_before_the_hints_loads_with_nothing_said() {
+        let (mut old, _) = played(7, 20);
+        old.hints = crate::hints::Hints::default();
+        let mut header = Header::of(&old);
+        header.version = 47;
+        let raw = postcard::to_allocvec(&old).unwrap();
+        let tail = postcard::to_allocvec(&old.hints).unwrap();
+        let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
 
@@ -903,6 +935,7 @@ mod tests {
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut tail = postcard::to_allocvec(&old.later).unwrap();
         tail.extend(postcard::to_allocvec(&false).unwrap());
+        tail.extend(postcard::to_allocvec(&old.hints).unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -918,6 +951,7 @@ mod tests {
         let mut tail = postcard::to_allocvec(&old.perks).unwrap();
         tail.extend(postcard::to_allocvec(&old.later).unwrap());
         tail.extend(postcard::to_allocvec(&false).unwrap());
+        tail.extend(postcard::to_allocvec(&old.hints).unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -952,6 +986,7 @@ mod tests {
         tail.extend(postcard::to_allocvec(&old.perks).unwrap());
         tail.extend(postcard::to_allocvec(&old.later).unwrap());
         tail.extend(postcard::to_allocvec(&false).unwrap());
+        tail.extend(postcard::to_allocvec(&old.hints).unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;

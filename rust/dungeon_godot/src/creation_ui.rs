@@ -14,7 +14,8 @@ use godot::prelude::*;
 use crate::front::*;
 use crate::game::Game;
 
-const BACK: Rect2 = rect(32., 640., 168., 48.);
+const BACK: Rect2 = rect(32., 640., 150., 48.);
+const QUICK: Rect2 = rect(192., 640., 170., 48.);
 const BEGIN: Rect2 = rect(942., 637., 306., 54.);
 const RESET: Rect2 = rect(1158., 21., 90., 36.);
 const REROLL: Rect2 = rect(1160., 117., 88., 38.);
@@ -35,6 +36,8 @@ enum Hit {
     Begin,
     /// Whether the new world forgives a looter who goes down.
     Forgiving,
+    /// A background at random, a name, and off.
+    Quick,
 }
 
 #[derive(GodotClass)]
@@ -178,6 +181,7 @@ impl IControl for CreationUi {
 
         p.rule(32., 612., 1216.);
         p.button(BACK, "Back  [Esc]", 17, self.hover == Some(Hit::Back));
+        p.button(QUICK, "Quick start", 17, self.hover == Some(Hit::Quick));
         p.button(RESET, "Reset", 15, self.hover == Some(Hit::Reset));
         p.button(REROLL, "Reroll", 15, self.hover == Some(Hit::NewName));
         let label = if self.warned {
@@ -412,22 +416,38 @@ impl CreationUi {
             if left > 0 {
                 warning.push(format!("You will lose {left} unspent points."));
             }
-            p.text(235., 650., &warning.join(" "), 16, GOLD);
-            p.text(235., 677., "Confirm to set out anyway.", 15, INK);
+            p.text(380., 650., &warning.join(" "), 16, GOLD);
+            p.text(380., 677., "Confirm to set out anyway.", 15, INK);
             return;
         }
 
         let (name, desc, cost, level) = match self.hover {
+            Some(Hit::Quick) => {
+                p.text(
+                    380.,
+                    650.,
+                    "Quick start  ·  a looter made for you",
+                    16,
+                    GOLD,
+                );
+                p.paragraph(
+                    rect(380., 669., 540., 36.),
+                    "One of the eight backgrounds at random, as it comes, with a name of its own. You set out at once.",
+                    14,
+                    INK,
+                );
+                return;
+            }
             Some(Hit::Forgiving) => {
                 p.text(
-                    235.,
+                    380.,
                     650.,
                     "A forgiving world  ·  chosen now, kept for the whole world",
                     16,
                     GOLD,
                 );
                 p.paragraph(
-                    rect(235., 669., 685., 36.),
+                    rect(380., 669., 540., 36.),
                     "Go down and you wake in camp at the next dawn with one serious wound and nothing you carried, which lies where you fell. Skills, rites and marks are kept.",
                     14,
                     INK,
@@ -436,8 +456,8 @@ impl CreationUi {
             }
             Some(Hit::Derived(i)) => {
                 let (name, value, desc) = self.derived()[i];
-                p.text(235., 650., &format!("{name}  ·  {value}"), 16, GOLD);
-                p.text(235., 677., desc, 15, INK);
+                p.text(380., 650., &format!("{name}  ·  {value}"), 16, GOLD);
+                p.text(380., 677., desc, 15, INK);
                 return;
             }
             Some(Hit::SkillName(s) | Hit::Skill(s, _)) => (
@@ -462,14 +482,14 @@ impl CreationUi {
             ),
             _ => {
                 p.text(
-                    235.,
+                    380.,
                     650.,
                     "↑  ↓   Choose a background. Hover over a skill to see what it does.",
                     15,
                     INK,
                 );
                 p.text(
-                    235.,
+                    380.,
                     677.,
                     "Any looter can learn any skill later.",
                     15,
@@ -484,13 +504,13 @@ impl CreationUi {
             format!("Next rank costs {} points", cost.unwrap_or_default())
         };
         p.text(
-            235.,
+            380.,
             644.,
             &format!("{name}  ·  {level}  ·  {next}"),
             16,
             GOLD,
         );
-        p.paragraph(rect(235., 669., 685., 36.), &desc, 14, INK);
+        p.paragraph(rect(380., 669., 540., 36.), &desc, 14, INK);
     }
 
     fn layout(&self) -> Vec<(Rect2, Hit)> {
@@ -499,6 +519,7 @@ impl CreationUi {
             (BEGIN, Hit::Begin),
             (BACK, Hit::Back),
             (RESET, Hit::Reset),
+            (QUICK, Hit::Quick),
         ];
         if self.after.is_none() {
             out.push((FORGIVING, Hit::Forgiving));
@@ -581,6 +602,7 @@ impl CreationUi {
             Hit::Reset => self.choose(self.background),
             Hit::Begin => self.begin(),
             Hit::Forgiving => self.forgiving = !self.forgiving,
+            Hit::Quick => self.quick_start(),
         }
         self.base_mut().queue_redraw();
     }
@@ -594,6 +616,17 @@ impl CreationUi {
         }
         self.character = background.map_or_else(Character::default, |b| b.character());
         self.base_mut().queue_redraw();
+    }
+
+    /// One of the eight backgrounds at random, with a new name, and the
+    /// looter sets out (a looter who would replace a living one still
+    /// asks first).
+    pub(crate) fn quick_start(&mut self) {
+        let all = Background::ALL;
+        let pick = all[self.rng.below_incl(all.len() as u32 - 1) as usize];
+        self.choose(Some(pick));
+        self.new_name();
+        self.begin();
     }
 
     /// Turns the forgiving mode of the world about to be made on or off.

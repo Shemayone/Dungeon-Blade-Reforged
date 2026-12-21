@@ -27,6 +27,9 @@ structures/chains.png      (plain, highlighted) pairs: a ring bolted in the rock
 structures/rite_anchor.png (plain, highlighted) pairs: an iron spike in the floor
                            bound in red cord, a ring of old blood round it; the
                            spike snapped and the cord burnt black
+structures/diggers_tip.png (plain, highlighted): a stake driven into the turf with
+                           a weathered board nailed across it, chalked over in
+                           white scrawl, a chalk arrow under the words
 """
 
 from __future__ import annotations
@@ -576,6 +579,46 @@ def _chains(struck: bool) -> str:
     return _text(_outline(g))
 
 
+def _diggers_tip() -> str:
+    """A stake in the turf, a board nailed across it, chalked over."""
+    g = _grid()
+    # The stake, from under the board to the ground, its tip driven in.
+    for y in range(17, 29):
+        g[y][15] = "W"
+        g[y][16] = "w"
+    g[29][15] = "w"
+    # A tuft of turf where it goes in.
+    for x, y in ((12, 28), (13, 27), (18, 28), (19, 27), (14, 29), (17, 29)):
+        g[y][x] = "Q"
+    # The board, a little crooked: one end a pixel higher.
+    for x in range(6, 26):
+        top = 6 if x < 16 else 7
+        for y in range(top, top + 11):
+            g[y][x] = "m" if (y + x) % 7 else "l"
+        g[top][x] = "n"
+        g[top + 10][x] = "l"
+    # Nails.
+    g[8][8] = "6"
+    g[9][23] = "6"
+    # Chalk: three scrawled lines and an arrow.
+    for x in range(8, 22, 1):
+        if x % 4 != 3:
+            g[9][x] = "F"
+    for x in range(9, 24):
+        if x % 5 != 0:
+            g[11][x] = "F"
+    for x in range(8, 18):
+        if x % 3 != 2:
+            g[13][x] = "E"
+    for x in range(18, 23):
+        g[14][x] = "F"
+    g[13][22] = "F"
+    g[15][22] = "F"
+    g[12][21] = "E"
+    g[16][21] = "E"
+    return _text(_outline(g))
+
+
 def _outline_rows(text: str) -> list[list[str]]:
     rows = [list(r) for r in text.strip("\n").split("\n")]
     return _outline(rows)
@@ -628,4 +671,5 @@ def build() -> dict[str, Image.Image]:
         "structures/rite_anchor.png": strip(
             states([_tile(_rite_anchor(False)), _tile(_rite_anchor(True))])
         ),
+        "structures/diggers_tip.png": strip(states([_tile(_diggers_tip()).with_shadow(2, 1)])),
     }

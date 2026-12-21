@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 105, save version 47, 723 core tests pass (3 ignored), 54 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in; 14d, the options screen and the forgiving mode, is in).
+As of 21 December 2026: `main` is at PR 106, save version 48, 727 core tests pass (3 ignored), 55 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp; 14c, the playing screen's strip, hand bar, minimap, dread edges and work bar, the trade screen, the looter drawn in gear and the playtest small items, is in; 14d, the options screen and the forgiving mode, is in; 14e, the diggers' boards, first-time hints and a quick start, is in).
 
 ## Contents
 
@@ -42,7 +42,7 @@ The design plan has 14 milestones in three phases. Milestones 1 to 12 are merged
 | 11 Sorcery, brewing, puzzles, testaments, snares | Done | 56, 58, 66, 68 to 71 |
 | 12 Persistent world | Region (12a), death and the next looter (12b), retirement, rumours and camp reactions (12c) merged. Sockets and the five hand-made tombs (12d) merged. Done | 72, 73, 75, 77, 79, 80 |
 | 13 Story | Story spine and the act 1 errands (13a) merged; her act 2 errands, rites, strength and the Sealkeepers (13b) merged; lore threads, the true name and the creature journal (13c) merged; the spread and the hands in the story (13d) merged; the deep, the Wyrm, the five ways past it, who comes to the end, the doom clock and the four endings (13e) merged; the world after each ending, the lands beyond, the ending pictures and music (13f) merged | 81 to 95 |
-| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b), the screens (14c) and options with the forgiving mode (14d) merged. The rest to come | 96 to 105 |
+| 14 Finish | Sound set (PR 5), art set (PR 7 and later), balance passes (41, 47, 52) and QA passes (32 to 67) done early. Housekeeping (14a), the owed rules (14b), the screens (14c), options with the forgiving mode (14d) and the first expedition (14e) merged. The rest to come | 96 to 106 |
 
 What a player can do today: build a looter from eight backgrounds or a blank slate, buy kit at a camp of nine traders, walk the trail to a generated field of about 100 mounds (360 by 240 tiles), break in with pickaxe, shovel, crowbar or rope, loot burials by rank, meet 24 kinds of creature including rival gangs, cultists, barrow lords and the three hands of the lich, use eight rites and fourteen recipes, solve six kinds of puzzle vault, read sealed testaments, walk a region of twelve fields, die, and carry on as the next looter in the same world.
 
@@ -50,7 +50,7 @@ What is missing, in short:
 
 - **Milestone 12:** done.
 - **Milestone 13:** done.
-- **Milestone 14:** options and key rebinding, forgiving mode, the trade screen and the looter drawn in their gear, a first expedition that teaches, the campaign-length balance run, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub. The performance budget test and the smoke runner are in (14a).
+- **Milestone 14:** the campaign-length balance run, release builds for Windows and Linux, and a final pass for anything still drawn as a fallback shape or written as a stub. The performance budget test and the smoke runner are in (14a).
 
 Open pull requests that are not ours: Petr's own art redraws, PR 59 (ranger and mage portraits) and PR 64 (hirelings and Princess Maelis at 64 by 64). Leave his branches alone and expect `godot/art` to change under you when he merges them.
 
@@ -517,7 +517,7 @@ The design document's "Open questions" section listed defaults to follow until P
 - [x] Options with rebinding, text size, colour, volume and the forgiving mode (PR 105).
 - [ ] Saves from 1.0 load in later builds.
 - [ ] Windows and Linux release builds made by CI from a tag, with the smoke test run on the Linux build.
-- [ ] Someone who has never seen the game finishes a first expedition without help.
+- [ ] Someone who has never seen the game finishes a first expedition without help. (14e: the diggers' boards, first-time hints and a quick start are in, PR 106.)
 
 ## 11. What only Petr can do
 
@@ -528,6 +528,16 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14e a first expedition that teaches by doing, 21 December (PR 106, save 48)
+
+- **Built:** `rust/dungeon_core/src/hints.rs` and `data/text/hints.ron`. A new region lays six of the old diggers' chalked boards (`StructureKind::DiggersTip(n)`, appended after `Chains`; sprite `godot/art/structures/diggers_tip.png` from `tools/art/structures_extra.py`) beside the walk from the trailhead to a mound mouth in the first field (`World::lay_tips`, called from `new_region_game`). Standing beside a board puts its tip in the log once; examining it reads it again. Seven first times (`hints::First`: dark, sealed mound, fight, heavy load, trap found, wound, night out) each say one line the first time they happen (`World::hints_settle`, last of the settle chain in `perform`, only in a region game). What has been said is `World.hints` (`Hints { shown: u32 }`, bits 0-5 the boards, 6 on the first times; last World field, save 48, older worlds load with nothing said; the region `Traveller` carries it). `Event::Hint(text)`; the front end logs it in chalk yellow (`e8d48a`) only when the Hints option is on, and `{X}`-style key names in any log line become the keys the player bound. A Quick start button on the creation screen picks one of the eight backgrounds and a name and begins. Hook `game.hints_line(""|out|board N|read N)`; smoke `hints` (set b, 55 runs; shots h1-h4).
+- **Decisions:**
+  - *Where the boards stand:* along the shortest walk to the nearest mound at least 24 steps from the trailhead (the farthest one if none is that far), so that they stand at least three cells apart and one is read at a time. They are not in the way.
+  - *Hints are kept in the world, not in the settings:* a tip once shown stays shown for every looter of that world, so an heir is not told again; a new world tells again.
+  - *Hints off* silences both the boards' and the first-time lines but they are still marked shown, so turning hints back on later does not bring a burst of old advice.
+  - *Quick start* never picks the blank slate, and a forgiving world stays as the button was set.
+- **Still owed:** nothing in 14e. Next is 14f (a whole campaign played by a scripted looter, and saves that last).
 
 ### 14d options and the forgiving mode, 21 December (PR 105, save 47)
 

@@ -41,6 +41,7 @@ pub mod geom;
 pub mod guardian;
 pub mod hand;
 pub mod haunt;
+pub mod hints;
 pub mod hire;
 pub mod keepers;
 pub mod later;

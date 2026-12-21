@@ -399,6 +399,7 @@ pub struct Traveller {
     sorcery: crate::rite::Sorcery,
     later: crate::later::Later,
     forgiving: bool,
+    hints: crate::hints::Hints,
     story: crate::story::Story,
     pages: Vec<crate::pages::Page>,
     past_dead: Vec<(String, String)>,
@@ -513,6 +514,7 @@ impl World {
         let here = region.here;
         region.slots[here].made_hand = Some(!w.hands.is_empty());
         w.region = Some(region);
+        w.lay_tips();
         w
     }
 
@@ -804,6 +806,7 @@ impl World {
                 ..self.later.clone()
             },
             forgiving: self.forgiving,
+            hints: self.hints.clone(),
             story: self.story.clone(),
             pages: self.pages.clone(),
             past_dead: self.past_dead.clone(),
@@ -916,6 +919,7 @@ impl World {
         self.sorcery.wards = wards;
         self.later = t.later;
         self.forgiving = t.forgiving;
+        self.hints = t.hints;
         self.story = t.story;
         self.pages = t.pages;
         self.pitch_keepers_tent();
