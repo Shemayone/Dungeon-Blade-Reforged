@@ -265,8 +265,11 @@ impl World {
                 if visit != self.camp.visit {
                     return None;
                 }
-                let walker = self.camp_walkers().into_iter().find(|w| w.route == route)?;
-                let bg = self.walker_at(walker.pos)?;
+                let walker = self
+                    .walkers()
+                    .into_iter()
+                    .find(|w| w.route == route && self.beside(w.pos))?;
+                let bg = walker.background;
                 let trade = match bg {
                     Background::Ranger => Trade::Torchbearer,
                     Background::Mage | Background::Sorcerer => Trade::LoreReader,
@@ -725,6 +728,58 @@ mod tests {
             before,
             (w.turn(), w.purse(), w.play_rng.clone(), w.dealings.clone())
         );
+    }
+
+    #[test]
+    fn a_moor_burglar_can_talk_trade_and_join_only_once() {
+        use crate::{Interaction, InteractionTarget};
+
+        let bg = Background::Thief;
+        let mut w = World::new_region_game(7, "Ansa", bg.character(), Some(bg), &mut |_| {});
+        let walker = w.walkers()[0];
+        let partner = Partner::Walker(w.camp.visit, walker.route);
+        let talk = (InteractionTarget::Walker(walker.pos), Interaction::Talk);
+        assert!(!w.interactions_at(walker.pos).contains(&talk));
+        w.player_mut().pos = walker.pos.offset(0, 1);
+        w.refresh_sight();
+        w.earn(1000, &mut Vec::new());
+        let before = (w.turn(), w.play_rng.clone());
+        assert!(w.interactions_at(walker.pos).contains(&talk));
+        let greeting = w
+            .interact(talk.0, talk.1)
+            .into_iter()
+            .find_map(|e| match e {
+                Event::Dialogue(t @ Topic::Visit(Speaker::Walker(_), _)) => w.dialogue(&t),
+                _ => None,
+            })
+            .unwrap();
+        for invitation in partner.invitations() {
+            assert!(greeting.replies.iter().any(|r| r.next == invitation.next));
+        }
+        let buy = actions(&w, partner, Page::Trade)[0];
+        assert_eq!(before, (w.turn(), w.play_rng.clone()));
+        let Offer::Buy(_, price) = buy else { panic!() };
+        let purse = w.purse();
+        w.perform(Action::BargainWith(partner, buy));
+        assert_eq!(w.purse(), purse - price);
+        blocked(&mut w, partner, buy);
+        let join = actions(&w, partner, Page::Hire)
+            .into_iter()
+            .find(|o| matches!(o, Offer::Join(_)))
+            .unwrap();
+        let here = w.player().pos;
+        w.player_mut().pos = w.camp.trailhead.unwrap();
+        w.refresh_sight();
+        blocked(&mut w, partner, join);
+        w.player_mut().pos = here;
+        w.refresh_sight();
+        let next_visit = Partner::Walker(w.camp.visit + 1, walker.route);
+        blocked(&mut w, next_visit, join);
+        w.perform(Action::BargainWith(partner, join));
+        assert_eq!(w.actor_at(walker.pos), w.hire.hands[w.hands_out()[0]].actor);
+        assert!(!w.walkers().iter().any(|a| a.route == walker.route));
+        assert_eq!(before.0, w.turn());
+        blocked(&mut w, partner, join);
     }
 
     #[test]

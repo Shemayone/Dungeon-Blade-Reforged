@@ -84,6 +84,7 @@ SECOND=(
   "options options options 7"
   "hints hints hints 7"
   "tutorial tutorial tutorial 7"
+  "night night night 7"
   "trainer trainer trainer 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"

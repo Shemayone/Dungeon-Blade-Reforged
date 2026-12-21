@@ -4,9 +4,11 @@ From your bedroll, take two steps south to get outside. Follow the road east. Th
 
 ## A guide and a fighter
 
-[Radnar](play/radnar.png) offers to walk with the first looter for 10 silver. He stands on a clear square nearby and gives way in tight passages. He teaches at the tent, along the trail, at the grave and on your return. Choose the second reply or press Esc to decline. His lessons are separate from the ordinary hints.
+[Radnar](play/radnar.png) walks up and offers to join you for 10 silver. He stands on a clear square nearby and gives way in tight passages. He teaches at the tent, along the trail, at the grave and on your return. Choose the second reply or press Esc to decline. On returning or declining, find him just east of the alehouse door for free advice about magic and the people of camp.
 
-[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She takes orders with O. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
+Click the bed inside your tent or press X beside it. Sleep until dawn restores stamina without a fee. Dress bleeding wounds first. Check mood with C. Camp provides free food and water, and extra comforts like a hot meal or a room can lift your spirits.
+
+[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
 
 ## The market
 
@@ -15,6 +17,8 @@ Follow the road north from your tent to the alehouse. The plum rug on the west s
 Each buyer starts at 75 percent of the visible value. Bargain settles the rate for that visit between 70 and 90 percent. The offer rounds up to whole silver. A red outline in your pack means this buyer fears the object. Point at it to hear why. It may still be safe to wear. Green marks a welcome find. You can buy a sale back at that stall during the same visit.
 
 The other burglars walk on your turns. They pause at the stalls, leave the doorways clear and yield the road. Right-click a distant passer-by to learn their trade. Click one next to you to talk. They may stop you on the road and offer a word of advice. Press Esc to leave.
+
+On the moor, look for a ranger just north of the signpost and other burglars walking below the barrow mouths. Step next to one and click or press X to talk, trade supplies, swap rumours or offer work. Once hired, they leave their route and take orders with O.
 
 Each stall opens with numbered replies. Choose the first to do business or ask about the person behind the counter. Old hands remember the day they retired. The hands on the bench and visiting crews at supper have their own answers. When the rival table is empty, the chalk marks are all that remain.
 

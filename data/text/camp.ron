@@ -5,6 +5,14 @@
 // farewell. {name} is the player's looter, {item} an item being traded.
 (
     passer_by: "Passing burglar · {trade}",
+    bedroll: (
+        "Sleep until dawn",
+        "Your bedroll is dry. Sleep here for free until the next dawn? You’ll put out your lights and recover your stamina.",
+        "You’re bleeding. Dress the wound before you sleep.",
+        "Stay awake.",
+        "Daylight filters through the blue stripe of your tent. You wake rested.",
+    ),
+    mood: "Mood  {feeling} ({score})",
     market: ("Wanted here", "Buy back", "Bargain this visit  ·  The buyer pays {rate} in the hundred."),
     specialist_rate: "{name} offers {percent} in the hundred this visit.",
     unknown_stone: "A stone without a name fetches the price of amber.",

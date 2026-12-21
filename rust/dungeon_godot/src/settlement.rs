@@ -62,7 +62,7 @@ impl Art {
         self.blit_sheet(c, sheet, frame, origin, false)
     }
 
-    pub(crate) fn camp_walkers(
+    pub(crate) fn walkers(
         &self,
         c: &mut Gd<CanvasItem>,
         world: &World,
@@ -70,7 +70,7 @@ impl Art {
         bounds: (i32, i32, i32, i32),
     ) {
         let (x0, y0, x1, y1) = bounds;
-        for (i, walker) in world.camp_walkers().into_iter().enumerate() {
+        for (i, walker) in world.walkers().into_iter().enumerate() {
             let p = walker.pos;
             if !(x0..x1).contains(&p.x) || !(y0..y1).contains(&p.y) || !world.is_visible(p) {
                 continue;

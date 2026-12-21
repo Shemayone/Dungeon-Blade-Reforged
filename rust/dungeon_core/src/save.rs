@@ -17,11 +17,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::Action;
 use crate::light;
+use crate::tutorial::Tutorial;
 use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 57;
+pub const VERSION: u32 = 58;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -96,6 +97,7 @@ const MIGRATIONS: &[Migration] = &[
     before_coin_tallies,
     before_guests,
     before_goods,
+    before_meetings,
 ];
 
 // Only worlds gain a tail. Replays embed the world before the action list.
@@ -659,6 +661,10 @@ fn unpack(bytes: &[u8]) -> Result<(Header, Vec<u8>), SaveError> {
 }
 
 fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
+    decode_world_from(bytes, None)
+}
+
+fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveError> {
     let (header, mut raw) = unpack(bytes)?;
     if header.version == 43 {
         // Postcard serializes structs in declaration order. The rest
@@ -711,6 +717,9 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
     if header.version < 57 {
         raw.extend(empty_goods()?);
     }
+    if header.version < 58 {
+        raw.extend(empty_meetings()?);
+    }
     let mut world: World = postcard::from_bytes(&raw)
         .map_err(|_| SaveError::Corrupt("the world cannot be read".into()))?;
     if header.version == 43 {
@@ -721,7 +730,47 @@ fn decode_world(bytes: &[u8]) -> Result<World, SaveError> {
     if header.version < 53 {
         world.restore_voice();
     }
+    restore_invitation(&mut world, header.version, dir);
     Ok(world)
+}
+
+// Before 56 the guide did not exist. In 56 and 57, a migrated game and
+// a refusal both said Off. If there is no record of an answer, offer once.
+// The pending state follows the traveller until they get back to camp.
+fn restore_invitation(world: &mut World, version: u32, dir: Option<&Path>) {
+    if version >= 58 || world.region().is_none() || world.guests.tutorial != Tutorial::Off {
+        return;
+    }
+    if version >= 56 && dir.is_some_and(|dir| recorded_refusal(dir, world)) {
+        return;
+    }
+    world.guests.tutorial = Tutorial::Offer;
+}
+
+// A debug build can still have the session in which the player declined.
+// Check the evidence without running the replay. A stale, unreadable or
+// missing optional file must never prevent loading a world.
+fn recorded_refusal(dir: &Path, world: &World) -> bool {
+    let Ok(bytes) = fs::read(dir.join(REPLAY_FILE)) else {
+        return false;
+    };
+    let Ok((header, _)) = split(&bytes) else {
+        return false;
+    };
+    if !(56..=57).contains(&header.version)
+        || header.turn > world.turn()
+        || header.looter != world.player().name
+    {
+        return false;
+    }
+    let Ok(replay) = read_replay(&bytes, header.version) else {
+        return false;
+    };
+    replay.start.region().map(|r| r.seed) == world.region().map(|r| r.seed)
+        && replay.start.guests.tutorial == Tutorial::Offer
+        && replay
+            .actions
+            .contains(&Action::AnswerGuide(crate::tutorial::Choice::Refuse))
 }
 
 fn decode<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<(Header, T), SaveError> {
@@ -757,7 +806,7 @@ pub fn save(dir: &Path, world: &World) -> Result<(), SaveError> {
 /// Loads the world saved in the folder.
 pub fn load(dir: &Path) -> Result<World, SaveError> {
     let bytes = fs::read(dir.join(WORLD_FILE))?;
-    decode_world(&bytes)
+    decode_world_from(&bytes, Some(dir))
 }
 
 /// Reads only what the save says about itself.
@@ -900,8 +949,18 @@ fn empty_goods() -> Result<Vec<u8>, SaveError> {
         .map_err(|e| SaveError::Corrupt(e.to_string()))
 }
 
+// Only worlds and the initial world of each replay gain personal history.
+fn before_meetings(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+fn empty_meetings() -> Result<Vec<u8>, SaveError> {
+    postcard::to_allocvec(&crate::world::Personal::default())
+        .map_err(|e| SaveError::Corrupt(e.to_string()))
+}
+
 // The camp guests follow the silver ledger. Only worlds and the initial
-// world of each replay gain this field. Existing looters stay unprompted.
+// world of each replay gain this field.
 fn before_guests(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
@@ -935,7 +994,15 @@ pub fn load_replay(dir: &Path) -> Result<Replay, SaveError> {
 }
 
 fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
-    match split(bytes)?.0.version {
+    let version = split(bytes)?.0.version;
+    let mut replay = read_replay(bytes, version)?;
+    restore_invitation(&mut replay.start, version, None);
+    Ok(replay)
+}
+
+// Keep the original answer available when matching a replay to a save.
+fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
+    match version {
         43 => {
             return Err(SaveError::Corrupt(
                 "this replay walks the old camp layout".into(),
@@ -961,7 +1028,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
                 "this replay was made before the first expedition's hints".into(),
             ))
         }
-        version @ 48..=56 => {
+        version @ 48..=57 => {
             // Locate the end of the old world without interpreting the first
             // action count as a list of deals. Field files use decode_world.
             let (_, mut raw) = unpack(bytes)?;
@@ -969,18 +1036,18 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
             let mut tail = vec![];
             let actions = if version < 52 {
                 tail.extend(empty_dealings()?);
-                postcard::take_from_bytes::<World<(), (), (), (), (), ()>>(&raw)
+                postcard::take_from_bytes::<World<(), (), (), (), (), (), ()>>(&raw)
                     .map_err(corrupt)?
                     .1
             } else if version == 52 {
-                postcard::take_from_bytes::<World<crate::burglars::Dealings, (), (), (), (), ()>>(
+                postcard::take_from_bytes::<World<crate::burglars::Dealings, (), (), (), (), (), ()>>(
                     &raw,
                 )
                 .map_err(corrupt)?
                 .1
             } else if version == 53 {
                 postcard::take_from_bytes::<
-                    World<crate::burglars::Dealings, crate::voices::Voices, (), (), (), ()>,
+                    World<crate::burglars::Dealings, crate::voices::Voices, (), (), (), (), ()>,
                 >(&raw)
                 .map_err(corrupt)?
                 .1
@@ -990,6 +1057,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
                         crate::burglars::Dealings,
                         crate::voices::Voices,
                         std::collections::BTreeMap<usize, u32>,
+                        (),
                         (),
                         (),
                         (),
@@ -1006,6 +1074,21 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
                         crate::silver::Ledger,
                         (),
                         (),
+                        (),
+                    >,
+                >(&raw)
+                .map_err(corrupt)?
+                .1
+            } else if version == 56 {
+                postcard::take_from_bytes::<
+                    World<
+                        crate::burglars::Dealings,
+                        crate::voices::Voices,
+                        std::collections::BTreeMap<usize, u32>,
+                        crate::silver::Ledger,
+                        crate::world::CampGuests,
+                        (),
+                        (),
                     >,
                 >(&raw)
                 .map_err(corrupt)?
@@ -1018,6 +1101,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
                         std::collections::BTreeMap<usize, u32>,
                         crate::silver::Ledger,
                         crate::world::CampGuests,
+                        crate::goods::Goods,
                         (),
                     >,
                 >(&raw)
@@ -1037,7 +1121,10 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
             if version < 56 {
                 tail.extend(empty_guests()?);
             }
-            tail.extend(empty_goods()?);
+            if version < 57 {
+                tail.extend(empty_goods()?);
+            }
+            tail.extend(empty_meetings()?);
             raw.splice(end..end, tail);
             let mut replay: Replay = postcard::from_bytes(&raw).map_err(corrupt)?;
             if version < 53 {
@@ -1102,6 +1189,109 @@ mod tests {
         bytes
     }
 
+    // Rebuild a pre-meetings world, optionally followed by replay actions.
+    fn old_visit(w: &World, version: u32, actions: Option<&[Action]>) -> Vec<u8> {
+        let mut header = Header::of(w);
+        header.version = version;
+        let mut tail = Vec::new();
+        if version < 56 {
+            tail.extend(empty_guests().unwrap());
+        }
+        if version < 57 {
+            tail.extend(empty_goods().unwrap());
+        }
+        tail.extend(empty_meetings().unwrap());
+        let raw = postcard::to_allocvec(w).unwrap();
+        let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
+        if let Some(actions) = actions {
+            body.extend(postcard::to_allocvec(actions).unwrap());
+        }
+        pack(&header, &body).unwrap()
+    }
+
+    #[test]
+    fn older_region_games_wait_for_camp_and_offer_only_once() {
+        let (mut old, _) = played(7, 0);
+        old.region = Some(crate::region::Region::new(7));
+        for version in 55..=57 {
+            let mut w = decode_world(&old_visit(&old, version, None)).unwrap();
+            assert!(!w.at_camp() && !w.guide_waiting());
+            assert_eq!(w.guests.tutorial, Tutorial::Offer);
+            let replay = decode_replay(&old_visit(&old, version, Some(&[Action::Wait]))).unwrap();
+            assert_eq!(replay.start, w);
+            assert_eq!(replay.actions, [Action::Wait]);
+
+            w.player_mut().pos = w.camp_bed.unwrap();
+            w.refresh_sight();
+            assert!(w.guide_waiting());
+            w.perform(Action::AnswerGuide(crate::tutorial::Choice::Refuse));
+            w.meetings.met.insert("smith".into());
+            w.meetings.mood = 2;
+            let loaded = decode_world(&encode(&Header::of(&w), &w).unwrap()).unwrap();
+            assert_eq!(loaded.guests.tutorial, Tutorial::Off);
+            assert!(loaded.meetings.met.contains("smith"));
+            assert_eq!(loaded.mood(), 2);
+        }
+    }
+
+    #[test]
+    fn version_57_keeps_guest_progress_and_goods_before_replay_actions() {
+        use crate::tutorial::Lesson;
+        let (mut old, _) = played(7, 0);
+        old.region = Some(crate::region::Region::new(7));
+        old.start_at_camp(30);
+        old.goods.found(crate::ItemId(3), 2, &[1]);
+        old.goods.settled.insert(1);
+        let actions = [Action::KeepFinds(1, 120, crate::silver::Answer::Pay)];
+        for tutorial in [
+            Tutorial::Offer,
+            Tutorial::Paid {
+                pages: vec![Lesson::Basics],
+                behind: None,
+            },
+            Tutorial::Paid {
+                pages: vec![Lesson::Basics, Lesson::Home],
+                behind: None,
+            },
+        ] {
+            old.guests.tutorial = tutorial;
+            let w = decode_world(&old_visit(&old, 57, None)).unwrap();
+            assert_eq!(w, old);
+            let replay = decode_replay(&old_visit(&old, 57, Some(&actions))).unwrap();
+            assert_eq!(replay.start, old);
+            assert_eq!(replay.actions, actions);
+        }
+    }
+
+    #[test]
+    fn a_matching_legacy_replay_can_establish_a_refusal() {
+        let dir = scratch("invitation");
+        fs::create_dir_all(&dir).unwrap();
+        let (mut w, _) = played(7, 0);
+        w.region = Some(crate::region::Region::new(7));
+        w.start_at_camp(30);
+        let mut start = w.clone();
+        let refusal = Action::AnswerGuide(crate::tutorial::Choice::Refuse);
+        w.perform(refusal);
+        fs::write(dir.join(WORLD_FILE), old_visit(&w, 57, None)).unwrap();
+        let path = dir.join(REPLAY_FILE);
+        fs::write(&path, old_visit(&start, 57, Some(&[refusal]))).unwrap();
+        assert_eq!(load(&dir).unwrap().guests.tutorial, Tutorial::Off);
+        assert_eq!(
+            load_replay(&dir).unwrap().run().guests.tutorial,
+            Tutorial::Off
+        );
+
+        fs::write(&path, old_visit(&start, 57, Some(&[Action::Wait]))).unwrap();
+        assert!(load(&dir).unwrap().guide_waiting());
+        start.region = Some(crate::region::Region::new(8));
+        fs::write(&path, old_visit(&start, 57, Some(&[refusal]))).unwrap();
+        assert!(load(&dir).unwrap().guide_waiting());
+        fs::write(&path, b"incomplete replay").unwrap();
+        assert!(load(&dir).unwrap().guide_waiting());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn version_56_keeps_existing_silver_and_adds_no_claims_on_old_items() {
         let (mut old, actions) = played(7, 3);
@@ -1111,6 +1301,8 @@ mod tests {
         header.version = 56;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut bytes = raw
+            .strip_suffix(empty_meetings().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_goods().unwrap().as_slice())
             .unwrap()
             .to_vec();
@@ -1130,6 +1322,8 @@ mod tests {
         header.version = 55;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut raw = raw
+            .strip_suffix(empty_meetings().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_goods().unwrap().as_slice())
             .unwrap()
             .strip_suffix(empty_guests().unwrap().as_slice())
@@ -1154,6 +1348,8 @@ mod tests {
         header.version = 54;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut old_bytes = raw
+            .strip_suffix(empty_meetings().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_goods().unwrap().as_slice())
             .unwrap()
             .strip_suffix(empty_guests().unwrap().as_slice())
@@ -1180,6 +1376,8 @@ mod tests {
         header.version = 53;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut raw = raw
+            .strip_suffix(empty_meetings().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_goods().unwrap().as_slice())
             .unwrap()
             .strip_suffix(empty_guests().unwrap().as_slice())
@@ -1215,6 +1413,7 @@ mod tests {
         tail.extend(empty_silver().unwrap());
         tail.extend(empty_guests().unwrap());
         tail.extend(empty_goods().unwrap());
+        tail.extend(empty_meetings().unwrap());
         let mut old = raw.strip_suffix(&tail[..]).unwrap().to_vec();
         let loaded = decode_world(&pack(&header, &old).unwrap()).unwrap();
         assert_eq!(loaded.whisperer(), w.whisperer());
@@ -1233,6 +1432,8 @@ mod tests {
         header.version = 51;
         let raw = postcard::to_allocvec(&old).unwrap();
         let mut raw = raw
+            .strip_suffix(empty_meetings().unwrap().as_slice())
+            .unwrap()
             .strip_suffix(empty_goods().unwrap().as_slice())
             .unwrap()
             .strip_suffix(empty_guests().unwrap().as_slice())
@@ -1269,6 +1470,7 @@ mod tests {
         tail.extend(empty_silver().unwrap());
         tail.extend(empty_guests().unwrap());
         tail.extend(empty_goods().unwrap());
+        tail.extend(empty_meetings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let (read, _) = split(&bytes).unwrap();
         assert_eq!((read.version, read.forgiving), (46, false));
@@ -1290,6 +1492,7 @@ mod tests {
         tail.extend(empty_silver().unwrap());
         tail.extend(empty_guests().unwrap());
         tail.extend(empty_goods().unwrap());
+        tail.extend(empty_meetings().unwrap());
         let bytes = pack(&header, raw.strip_suffix(tail.as_slice()).unwrap()).unwrap();
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1323,6 +1526,7 @@ mod tests {
         tail.extend(empty_silver().unwrap());
         tail.extend(empty_guests().unwrap());
         tail.extend(empty_goods().unwrap());
+        tail.extend(empty_meetings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1345,6 +1549,7 @@ mod tests {
         tail.extend(empty_silver().unwrap());
         tail.extend(empty_guests().unwrap());
         tail.extend(empty_goods().unwrap());
+        tail.extend(empty_meetings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         assert_eq!(decode_world(&bytes).unwrap(), old);
     }
@@ -1386,6 +1591,7 @@ mod tests {
         tail.extend(empty_silver().unwrap());
         tail.extend(empty_guests().unwrap());
         tail.extend(empty_goods().unwrap());
+        tail.extend(empty_meetings().unwrap());
         let bytes = pack_old(&header, raw.strip_suffix(tail.as_slice()).unwrap());
         let w = decode_world(&bytes).unwrap();
         let p = w.player().pos;

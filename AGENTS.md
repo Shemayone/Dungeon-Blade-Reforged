@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 57.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 783 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 68 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 58.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 799 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 24 front-end tests, 69 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -84,6 +84,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 | `godot/` | The Godot project: `main.tscn` with the `Game` node, `project.godot`, `export_presets.cfg`, `dungeon_blade.gdextension`, art in `godot/art`, sound in `godot/audio`, fonts and opening art in `godot/front`, scripted runs in `godot/tests` |
 | `data/` | The numbers, as RON. `data/text` holds the prose. `data/stamps`, `data/districts`, `data/fields` and `data/tombs` feed the generator |
 | `music/midi` | The MIDI songs and stings the front end plays |
+| `tools/dialogue` | Offline Dialogue desk. Open index.html in a browser. `node --test tools/dialogue/test.js` covers the 22 introductions, round trips through 12 books, escaping, placeholders and protected identifiers. |
 | `tools/art` | Python that draws every generated sprite (`build.py`) |
 | `tools/audio` | Python that synthesises every sound (`build_audio.py`) |
 | `tools/music` | Python that writes the story's MIDI stings |
@@ -151,7 +152,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `wound.rs` | Wounds by location and severity, bleeding, treatment |
 | `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
 | `carry.rs` (1,350) | Weight, burden bands, what a load does, packing |
-| `provisions.rs` | Food and water, a day from dawn to dawn |
+| `provisions.rs` | Food, water and mood. `data/provisions.ron` grades food, drink and rest. `data/text/mood.ron` holds the five labels. Tests cover daily limits, deprivation, recovery and unchanged checks. |
 
 ### Fighting and danger
 
@@ -226,11 +227,12 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `camp.rs` | Camp services, stock, prices, esteem, revels and idle lines. Specialist tests cover buying, refusals, unseen gem values and reversing a sale. |
-| `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. |
+| `meetings.rs` | `opening_dialogue` combines the first meeting in `data/text/meetings.ron` with existing replies. Only `Action::Meet` records it. Coverage includes speaker keys, distance, zero time, replay and reload. |
+| `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. `World::walkers` also follows `data/field_walkers.ron` on the surface. Tests cover routes, sight, obstructions, conversation, trading and recruitment. |
 | `trade.rs` | The counter: goods laid out, the haggle |
 | `settlement.rs` | The tent town's ground and seats |
-| `tutorial.rs` | Radnar’s invitation, nearby square and lesson order. `tutorial_settle` runs after voices and on field changes. Tests cover refusal, payment, replay and a round trip. The fee lives in `camp.ron`, the lessons and key tokens in `data/text/tutorial.ron`. |
-| `varashi.rs` | Varashi’s position, dialogue and contract at the hiring post. Tests cover payment, rehiring, the skill discount and the visit limit. Replies live in `data/text/varashi.ron`. |
+| `tutorial.rs` | Camp approach tests cover entry, retargeting, tight quarters, blocked paths, a free chat by the alehouse and returning after a tour. The advice tree lives in `data/text/tutorial.ron`. Radnar’s invitation, nearby square and lesson order. `tutorial_settle` runs after voices and on field changes. Tests cover refusal, payment, replay and a round trip. The fee lives in `camp.ron`, the lessons and key tokens in `data/text/tutorial.ron`. |
+| `varashi.rs` | Tests check the hiring preview and the Orders footer against current hits, morale and contract terms. Varashi’s position, dialogue and contract at the hiring post. Tests cover payment, rehiring, the skill discount and the visit limit. Replies live in `data/text/varashi.ron`. |
 | `rumour.rs` | What the camp says, true and false, and the old hands |
 | `region.rs` | The twelve fields, rings, trails, moving between fields |
 | `road.rs` | Weather at dawn, the trail's troubles, the night |
@@ -274,6 +276,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `hud_ui.rs` | The status strip, hand bar, minimap, dread edges, work bar |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
+| `approach.rs` | Interpolates Radnar along the visible path to the looter. `guide_pixel` exposes the rendered position to smoke tests. |
 | `dialogue_ui.rs` | Portrait and numbered replies at the foot of the screen. The row test checks mouse targets. Controls and journal confirmation live in `data/text/hints.ron`. |
 | `trade_ui.rs` | The counter screen |
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
@@ -370,7 +373,7 @@ The `burglar` run buys and sells, swaps a rumour, negotiates a wage and recruits
 
 The `dialogue` run uses `stand_by_trader` and `dialogue_line` to check the red tent, camera, numbered choices, checks, mouse selection, delivery, trade and farewell. The `story` run checks her conversation again after the reveal.
 
-The `tutorial` run accepts the offer, checks the fee, walks to a crypt and back, and reopens the guide after loading. The `trainer` run declines, meets Varashi through X and through the clerk, trains and hires her. `tools/art/camp_guests.py` builds both portraits and figure strips with `ONLY=camp_guests python3 tools/art/build.py --extra`. `test_bestiary.py` compares them to the PNGs. Use `ONLY=grubstake` for the overhead tents, board, wagon and fittings.
+The `night` run checks the free bed by mouse and X, cancellation, dawn, the character sheet, a saved refusal and advice by the alehouse. The bed test in `camp.rs` covers reach, stamina, time and bleeding. The `speakers` run checks the optional first question at each counter. The `tutorial` run checks animated approach and field walkers, accepts the offer, checks the fee, walks to a crypt and back, and reopens the guide after loading. The `trainer` run declines, meets Varashi through X and through the clerk, trains and hires her. `tools/art/camp_guests.py` builds both portraits and figure strips with `ONLY=camp_guests python3 tools/art/build.py --extra`. `test_bestiary.py` compares them to the PNGs. Use `ONLY=grubstake` for the overhead tents, board, wagon and fittings.
 
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
@@ -431,7 +434,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 57. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Older saves start with the guide off. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
+- `save::VERSION` is 58. Version 58 appends `Personal` (meetings, mood and daily comforts) after `Goods`, `Meet` at the end of `Action` and `SleepHome` at the end of `Interaction`. Regional saves without an answer get one invitation, deferred until camp. Tests cover v55 through v57, paid lessons, goods, a matching refusal replay, missing or stale replay data, v58 persistence and walking up in both kept release saves. Field changes carry personal history, successors start fresh. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Version 58 restores pending invitations for older saves. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - The `v0.8` tag ships save version 57. Its test save uses the full Cargo version, `tests/saves/v0.8.0/`, because `tests/saves/v0.8/` already holds the version 48 candidate. Keep both files unchanged.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
 - `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.

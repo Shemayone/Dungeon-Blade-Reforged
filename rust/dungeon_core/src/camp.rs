@@ -1348,6 +1348,76 @@ impl World {
         self.player_mut().health.chilled = 0;
     }
 
+    pub(crate) fn is_home_bed(&self, id: crate::entity::StructureId) -> bool {
+        let bed = self.structure(id);
+        self.at_camp()
+            && !bed.gone
+            && bed.kind == StructureKind::Building(Building::PlayerTent)
+            && self.camp_tile(bed.pos) == Some('T')
+            && self.beside(bed.pos)
+    }
+
+    pub(crate) fn bedroll_page(
+        &self,
+        id: crate::entity::StructureId,
+    ) -> Option<crate::dialogue::Dialogue> {
+        use crate::dialogue::{Dialogue, Next, Portrait, Reply};
+        if !self.is_home_bed(id) {
+            return None;
+        }
+        let t = &text().camp.bedroll;
+        let bleeding = self.player().health.is_bleeding();
+        let sleep = crate::Action::Interact(
+            crate::InteractionTarget::Structure(id),
+            crate::Interaction::SleepHome,
+        );
+        Some(Dialogue {
+            name: self.player().name.clone(),
+            place: Building::PlayerTent.name().to_string(),
+            portrait: Portrait::Looter(self.background()),
+            line: t[if bleeding { 2 } else { 1 }].clone(),
+            replies: vec![
+                Reply {
+                    words: t[0].clone(),
+                    next: if bleeding {
+                        Next::Unavailable
+                    } else {
+                        Next::Act(sleep)
+                    },
+                    check: None,
+                },
+                Reply {
+                    words: t[3].clone(),
+                    next: Next::Leave,
+                    check: None,
+                },
+            ],
+            detail: String::new(),
+        })
+    }
+
+    pub(crate) fn sleep_home(
+        &mut self,
+        id: crate::entity::StructureId,
+        events: &mut Vec<Event>,
+    ) -> u32 {
+        let t = &text().camp.bedroll;
+        if !self.is_home_bed(id) || self.player().health.is_down() {
+            events.push(Event::Blocked);
+        } else if self.player().health.is_bleeding() {
+            events.push(Event::Message(t[2].clone()));
+        } else {
+            self.enjoy_lodging(Lodging::Bed);
+            self.sleep(1, events);
+            if self.death().is_none() {
+                self.player_mut().stamina = self.player().stamina_max();
+                events.push(Event::Message(t[4].clone()));
+            }
+        }
+        // sleep advances the clock all the way to dawn itself.
+        0
+    }
+
     pub(crate) fn lit_carried(&self) -> Vec<ItemId> {
         self.carried_items()
             .into_iter()
@@ -2753,6 +2823,7 @@ impl World {
             Deal::Lodge(kind) => {
                 let row = &d.lodging[kind as usize];
                 self.settle(row.price, events);
+                self.enjoy_lodging(kind);
                 self.sleep(1, events);
                 let p = self.player_mut();
                 let pool = p.stamina_max();
@@ -2780,6 +2851,7 @@ impl World {
             }
             Deal::Meal => {
                 self.settle(d.meal.price, events);
+                self.enjoy_meal();
                 let p = self.player_mut();
                 p.dread = (p.dread - d.meal.dread).max(0);
                 say(events, "Hot food, and a bench out of the wind.".into());
@@ -2787,6 +2859,7 @@ impl World {
             }
             Deal::Revel(kind, amount) => {
                 self.settle(amount, events);
+                self.enjoy_revel(kind, amount);
                 events.push(Event::Paid);
                 // From the third mark nobody drinks easy beside the
                 // looter: the same evening costs double.
@@ -3198,6 +3271,26 @@ mod tests {
         let mut w = World::new_practice(seed, "Ansa", background.character(), Some(background));
         w.start_at_camp(background.silver());
         w
+    }
+
+    #[test]
+    fn the_blue_tent_has_a_free_bed_only_in_reach() {
+        let mut w = camp(7, Background::Thief);
+        let bed = w.player().pos.offset(-1, 0);
+        let (target, action) = w.default_interaction(bed).unwrap();
+        assert_eq!(action, Interaction::SleepHome);
+        let purse = w.funds();
+        w.player_mut().stamina = 1;
+        let visit = w.camp.visit;
+        let dawn = w.turn() + w.until_dawn();
+        w.interact(target, action);
+        assert_eq!((w.turn(), w.funds(), w.camp.visit), (dawn, purse, visit));
+        assert_eq!(w.player().stamina, w.player().stamina_max());
+        assert!(w.mood() > 0);
+        w.player_mut().pos = w.camp.gate.unwrap();
+        w.refresh_sight();
+        assert!(w.interact(target, action).contains(&Event::Blocked));
+        assert_eq!(w.turn(), dawn);
     }
 
     /// Stands the looter next to one of the camp's people.

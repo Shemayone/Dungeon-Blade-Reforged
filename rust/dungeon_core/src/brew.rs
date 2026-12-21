@@ -1181,6 +1181,7 @@ impl World {
             }
             ItemKind::FlaskOfSpirits => {
                 self.use_up(id);
+                self.enjoy_spirits();
                 self.brew.drank_day = Some(self.day_number());
                 self.brew.tipsy_until = self.turn() + d.spirits_turns as u64;
                 self.player_mut().character.set_tipsy(true);

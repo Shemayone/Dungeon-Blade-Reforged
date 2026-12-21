@@ -1,0 +1,8 @@
+// One passing burglar at the trail and one for every nth mound.
+// Each lane is a row of cells relative to the signpost or barrow mouth.
+// Walk the longest clear stretch in both directions, away from the doors.
+(
+    every: 4,
+    trail: [(-4,-3), (-3,-3), (-2,-3), (-1,-3), (0,-3), (1,-3), (2,-3), (3,-3), (4,-3)],
+    barrow: [(-3,3), (-2,3), (-1,3), (0,3), (1,3), (2,3), (3,3)],
+)

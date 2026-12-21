@@ -5,6 +5,7 @@
 
 use godot::prelude::*;
 
+mod approach;
 mod art;
 mod audio;
 mod camp_ui;

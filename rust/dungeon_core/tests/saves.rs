@@ -33,6 +33,10 @@ fn every_released_save_loads_and_plays_on() {
         let mut w = save::load(&dir).unwrap_or_else(|e| panic!("{name} does not load: {e}"));
         assert_eq!(w.player().name, "Keeper of the Old Save", "{name}");
         assert!(w.region().is_some(), "{name} is a region game");
+        assert!(w.guide_waiting(), "{name} has no recorded answer in camp");
+        let route = w.guide_route();
+        assert!(route.len() >= 2, "{name} has room for the guide to walk");
+        assert!(route.last().unwrap().is_adjacent(w.player().pos));
         for trader in [Trader::Collector, Trader::Goldsmith] {
             assert_eq!(
                 w.camp_folk().filter(|(_, who)| *who == trader).count(),

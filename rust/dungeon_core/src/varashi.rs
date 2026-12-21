@@ -21,6 +21,9 @@ struct Book {
     train: String,
     mastered: String,
     spent: String,
+    combat: String,
+    skills: String,
+    contract: String,
     points: String,
     short: String,
     joined: String,
@@ -100,6 +103,52 @@ impl World {
         self.hand_wage(TRADE, self.guests.fighter)
     }
 
+    /// A new contract starts at full health. On a trip read the actor
+    /// afresh, as her local actor number can change between fields.
+    fn fighter_stats(&self, actor: Option<ActorId>) -> [String; 2] {
+        let t = book();
+        let def = TRADE.def();
+        let stats = def.stats;
+        let taken = actor.map_or(0, |id| self.actor(id).hits_taken);
+        let morale = self.hand_morale(TRADE.kind(), self.guests.fighter);
+        [
+            t.combat
+                .replace("{left}", &stats.hits.saturating_sub(taken).to_string())
+                .replace("{hits}", &stats.hits.to_string())
+                .replace("{attack}", &format!("{:+}", stats.attack))
+                .replace("{defence}", &stats.defence.to_string())
+                .replace("{damage}", &stats.damage.to_string())
+                .replace("{armour}", &stats.armour.to_string())
+                .replace("{threshold}", &stats.threshold.to_string()),
+            t.skills
+                .replace("{morale}", &morale.to_string())
+                .replace("{initiative}", &stats.initiative.to_string())
+                .replace("{might}", &stats.might.to_string())
+                .replace("{healing}", &def.healing.to_string()),
+        ]
+    }
+
+    /// The orders footer has two lines to spare after the order itself.
+    /// Keep the agreed wage even if today's price at the post has changed.
+    pub(crate) fn fighter_orders(&self) -> Option<(usize, String)> {
+        let h = self.guests.fighter?;
+        let hand = &self.hire.hands[h];
+        if hand.lot != Lot::Out {
+            return None;
+        }
+        let [combat, skills] = self.fighter_stats(hand.actor);
+        let share = self
+            .loot_shares
+            .get(&h)
+            .copied()
+            .unwrap_or(TRADE.def().share);
+        let terms = book()
+            .contract
+            .replace("{wage}", &crate::camp::silver(hand.wage))
+            .replace("{share}", &share.to_string());
+        Some((h, format!("{combat}\n{skills}  ·  {terms}")))
+    }
+
     fn fighter_refusal(&self) -> Option<String> {
         // She already lives here, even before the post recruits other swords.
         self.contract_refusal(TRADE, false)
@@ -145,7 +194,9 @@ impl World {
                 Next::Unavailable
             }
         };
-        let mut detail = t.points.replace("{points}", &self.camp.points.to_string());
+        let [combat, skills] = self.fighter_stats(None);
+        let points = t.points.replace("{points}", &self.camp.points.to_string());
+        let mut detail = format!("{combat}  ·  {skills}\n{points}");
         if let Some(reason) = &refusal {
             detail.push(' ');
             detail.push_str(reason);
@@ -195,6 +246,70 @@ impl World {
 mod tests {
     use super::*;
     use crate::{Background, Interaction, InteractionTarget};
+
+    #[test]
+    fn the_first_meeting_keeps_the_stats_and_the_reason_for_refusal() {
+        let b = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", b.character(), Some(b));
+        w.start_at_camp(0);
+        w.player_mut().pos = w.fighter_position().unwrap().offset(0, 1);
+        w.refresh_sight();
+        let (page, meeting) = w.opening_dialogue(&Topic::Fighter).unwrap();
+        assert!(meeting.is_some());
+        assert!(matches!(page.replies[0].next, Next::Unavailable));
+        assert!(page.replies[0].words.contains("25 silver a day and 10%"));
+        assert!(page.detail.contains(&book().short));
+        assert!(page.detail.contains("development points"));
+        assert_eq!(page.detail.lines().count(), 2);
+        for stat in [
+            "Hits 3/3",
+            "Attack +6",
+            "Defence 12",
+            "Damage 5",
+            "Armour 1",
+            "Threshold 7",
+            "Morale 8",
+            "Initiative 7",
+            "Might 6",
+            "Healing 1",
+        ] {
+            assert!(
+                page.detail.contains(stat),
+                "{stat} missing from {}",
+                page.detail
+            );
+        }
+    }
+
+    #[test]
+    fn orders_show_remaining_hits_proven_morale_and_the_agreed_price() {
+        let b = Background::Thief;
+        let mut w = World::new_practice(7, "Ansa", b.character(), Some(b));
+        w.start_at_camp(50);
+        w.player_mut().pos = w.fighter_position().unwrap().offset(0, 1);
+        w.refresh_sight();
+        w.perform(Action::AskFighter(Choice::Hire));
+        let h = w.guests.fighter.unwrap();
+        let id = w.hire.hands[h].actor.unwrap();
+        assert!(w.order_rows()[0].note.contains("Hits 3/3"));
+        w.actor_mut(id).hits_taken = 1;
+        w.hire.hands[h].trips = crate::data::data().camp.hired.proven;
+        assert!(w.fighter_wage() < w.hire.hands[h].wage);
+        let rows = w.order_rows();
+        assert!(!rows.is_empty());
+        for row in rows {
+            assert!(row.note.lines().count() <= 3);
+            for value in ["Hits 2/3", "Morale 9", "25 silver a day", "10% share"] {
+                assert!(
+                    row.note.contains(value),
+                    "{value} missing from {}",
+                    row.note
+                );
+            }
+        }
+        let events = w.perform(Action::Order(h as u8, crate::Order::Follow));
+        assert!(events.contains(&Event::Message("They are doing that now.".into())));
+    }
 
     #[test]
     fn training_is_local_and_spends_one_discounted_skill_raise() {

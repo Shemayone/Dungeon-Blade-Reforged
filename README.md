@@ -32,7 +32,15 @@ Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for
 
 ## A trip to the barrows
 
-**Radnar the Redhair** meets your first looter at the tent. Pay 10 silver for a guided trip to the barrows or decline for free. His [first lesson](docs/play/radnar.png) explains what you’re after, how to move and how to use **X** and the mouse. He points out dangers as you reach them. Click him to go over a lesson or press **F4** to review the ones you’ve heard, even after you part.
+**Radnar the Redhair** [walks up to you in camp](docs/play/radnar-approach.png). Pay 10 silver for a guided trip to the barrows or decline for free. His [first lesson](docs/play/radnar.png) explains what you’re after, how to move and how to use **X** and the mouse. He points out dangers as you reach them. Click him in the field to go over a lesson or press **F4** to review the ones you’ve heard, even after you part.
+
+For free advice, find Radnar just east of the red alehouse door after you decline or finish the trip. Ask about learning rites, the price of magic or who can help you in camp. During a lesson, click him in camp to ask the same questions.
+
+Loading an older save? If you’re out in the field, he’ll wait until you get back. The game keeps paid lessons and recorded refusals. Some older saves recorded a refusal the same way as an invitation you never got. In that case he may ask once more.
+
+**Sleep in your tent** by clicking the bed on the left or using **X** beside it. Confirm to sleep until dawn for free and regain stamina. Stop any bleeding first. Camp provides food and water. Away from camp, keep rations and water in your pack for dawn. Hunger halves your stamina pool and thirst makes checks harder.
+
+Press **C** to see your mood. A hot meal, good ale or a comfortable bed can lift your spirits. Going hungry or thirsty brings them down. Only the best food, drink and rest of each day count toward good spirits, so buying the same supper twice won’t help.
 
 The camp is a tent town on the road: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. Walk into a tent to trade. Leave by the south flap and take the trail at the signpost to the field of mounds.
 
@@ -40,11 +48,13 @@ The camp is a tent town on the road: the smith, the outfitter, the fence, the bo
 
 Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll train **Melee** for development points earned at the alehouse, or join your party for a daily wage and a share of sales. You can raise one skill per camp visit. If you want a lesson and a travelling companion, train before you hire her.
 
+Check her combat stats in the conversation before hiring. In the field, press **O** and select one of her orders to see her remaining hits and contract. A graze or light wound costs a hired hand one hit, a serious wound costs two and a mortal wound kills. Hired hands die when they run out of hits. They do not bleed.
+
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.
 
-Walk up to a trader to talk. The first reply at a stall opens the counter or the list of services. A personal question is free. A reply marked **Willpower**, **Empathy** or **Bargain** shows your odds before you commit. The answer stays in your journal even if you fail.
+When you first meet someone, you can ask an extra question about them. At a stall the first reply still opens the counter or the list of services. A personal question is free. A reply marked **Willpower**, **Empathy** or **Bargain** shows your odds before you commit. The answer stays in your journal even if you fail.
 
-Passing burglars sometimes call out to you. You can also click one nearby or use **X** and choose **Talk to**. Friendly travellers will share a tip. Press **Esc** to carry on walking. In the barrows, a crew may hail you first. Walk up to a peaceful crew or click a nearby member to speak. You can ask for news or ask them to let you pass. Attacks remain available on the right-click menu.
+Watch for passing burglars on the camp roads, by the trailhead and among the mounds. On the field map (**M**), teal hoods mark those in sight. Some call out to you. You can also click one nearby or use **X** and choose **Talk to**. Friendly travellers will share a tip. Press **Esc** to carry on walking. In the barrows, a crew may hail you first. Walk up to a peaceful crew or click a nearby member to speak. You can ask for news or ask them to let you pass. Attacks remain available on the right-click menu.
 
 Passing burglars and crews at truce or on friendly terms offer three more replies.
 
@@ -182,6 +192,7 @@ How the code is laid out, how to work on it and what each part does: [the handou
 | `rust/dungeon_godot` | GDExtension (godot-rust) that draws the world and handles input. |
 | `godot/` | The Godot project: one scene with a `Game` node. |
 | `data/` | The game's numbers and text as RON files. See `data/README.md`. |
+| [Dialogue desk](tools/dialogue/README.md) | Open `tools/dialogue/index.html` in a browser to write and preview conversations offline. |
 
 Rules go in `dungeon_core` and get a test; the Godot crate only shows state and forwards input.
 

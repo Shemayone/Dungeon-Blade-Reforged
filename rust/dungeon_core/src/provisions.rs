@@ -10,7 +10,9 @@
 //! eaten by choice, once a day, gives stamina back at once. A skin is
 //! filled at any standing water, or at the camp's well.
 //!
-//! The numbers are in `data/provisions.ron`.
+//! Mood tracks comfort separately from dread. Food, drink and rest each
+//! count once per day, with credit for upgrading to a better grade.
+//! The numbers are in `data/provisions.ron`, the labels in `data/text/mood.ron`.
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -18,6 +20,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::action::cost;
+use crate::camp::{Lodging, Revel};
 use crate::entity::{ItemId, ItemKind};
 use crate::tile::Tile;
 use crate::world::{Event, World};
@@ -35,6 +38,39 @@ pub struct ProvisionRules {
     pub eat_turns: u32,
     pub drink_turns: u32,
     pub fill_turns: u32,
+    mood: MoodRules,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+enum Grade {
+    Poor,
+    Plain,
+    Good,
+    Fine,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MoodRules {
+    limit: i8,
+    strong: i8,
+    hunger: i8,
+    thirst: i8,
+    grades: [i8; 4],
+    ration: Grade,
+    water: Grade,
+    table: Grade,
+    hot_meal: Grade,
+    feast: Grade,
+    spirits: Grade,
+    ale: Grade,
+    fine_ale: Grade,
+    excess: Grade,
+    song: Grade,
+    bath: Grade,
+    fire: Grade,
+    bed: Grade,
+    room: Grade,
 }
 
 impl ProvisionRules {
@@ -47,6 +83,16 @@ impl ProvisionRules {
         })?;
         if data.skin_drinks == 0 || data.most_thirst == 0 {
             return Err("data/provisions.ron: a skin holds a drink, and thirst is felt".into());
+        }
+        let m = &data.mood;
+        if m.strong < 2
+            || m.strong > m.limit
+            || m.hunger < 1
+            || m.thirst < 1
+            || m.grades[Grade::Plain as usize] != 0
+            || m.grades.windows(2).any(|g| g[0] >= g[1])
+        {
+            return Err("data/provisions.ron: check mood thresholds, losses and grades".into());
         }
         Ok(data)
     }
@@ -89,11 +135,121 @@ pub struct Larder {
     pub on_trail: bool,
 }
 
+enum Comfort {
+    Food,
+    Drink,
+    Rest,
+}
+
+/// Keep the best fare in each category for one day. Paying for the
+/// same thing twice or taking a second helping grants nothing extra.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Comforts {
+    day: u64,
+    best: [Option<i8>; 3],
+}
+
 fn say(events: &mut Vec<Event>, text: impl Into<String>) {
     events.push(Event::Message(text.into()));
 }
 
 impl World {
+    /// Spirits are distinct from dread and never change a roll.
+    pub fn mood(&self) -> i8 {
+        self.meetings.mood
+    }
+
+    pub fn mood_label(&self) -> &'static str {
+        static LABELS: OnceLock<[String; 5]> = OnceLock::new();
+        let labels = LABELS.get_or_init(|| {
+            ron::from_str(include_str!("../../../data/text/mood.ron")).expect("data/text/mood.ron")
+        });
+        let strong = rules().mood.strong;
+        let index = match self.mood() {
+            n if n <= -strong => 0,
+            n if n < 0 => 1,
+            0 => 2,
+            n if n < strong => 3,
+            _ => 4,
+        };
+        &labels[index]
+    }
+
+    fn change_mood(&mut self, by: i8) {
+        let limit = rules().mood.limit;
+        self.meetings.mood = self.mood().saturating_add(by).clamp(-limit, limit);
+    }
+
+    fn enjoy(&mut self, day: u64, kind: Comfort, grade: Grade) {
+        let score = rules().mood.grades[grade as usize];
+        if score == 0 {
+            return;
+        }
+        let today = &mut self.meetings.comforts;
+        if day != today.day {
+            *today = Comforts {
+                day,
+                ..Default::default()
+            };
+        }
+        let best = &mut today.best[kind as usize];
+        if best.is_some_and(|old| score <= old) {
+            return;
+        }
+        let previous = best.replace(score).unwrap_or(0);
+        self.change_mood(score.saturating_sub(previous));
+    }
+
+    pub(crate) fn enjoy_meal(&mut self) {
+        self.enjoy(self.today(), Comfort::Food, rules().mood.hot_meal);
+    }
+
+    pub(crate) fn enjoy_spirits(&mut self) {
+        self.enjoy(self.today(), Comfort::Drink, rules().mood.spirits);
+    }
+
+    pub(crate) fn enjoy_revel(&mut self, kind: Revel, amount: u32) {
+        let m = &rules().mood;
+        let camp = &crate::data::data().camp;
+        let (kind, grade) = match kind {
+            Revel::Feast => (Comfort::Food, m.feast),
+            Revel::DrinkAndDice if amount > camp.sore_head => (Comfort::Drink, m.excess),
+            Revel::DrinkAndDice if amount >= camp.carouse_from => (Comfort::Drink, m.fine_ale),
+            Revel::DrinkAndDice => (Comfort::Drink, m.ale),
+            Revel::BathHouse => (Comfort::Rest, m.bath),
+            Revel::SongAndStory => (Comfort::Rest, m.song),
+        };
+        self.enjoy(self.today(), kind, grade);
+    }
+
+    pub(crate) fn enjoy_lodging(&mut self, kind: Lodging) {
+        let m = &rules().mood;
+        let grade = match kind {
+            Lodging::Fire => m.fire,
+            Lodging::Bed => m.bed,
+            Lodging::Room => m.room,
+        };
+        self.enjoy(self.today(), Comfort::Rest, grade);
+    }
+
+    fn fed(&mut self, day: u64, food: Grade) {
+        if self.larder.hunger > 0 {
+            self.change_mood(rules().mood.hunger);
+        }
+        self.larder.hunger = 0;
+        self.larder.ate = Some(day);
+        self.enjoy(day, Comfort::Food, food);
+    }
+
+    fn watered(&mut self, day: u64, drink: Grade) {
+        if self.larder.thirst > 0 {
+            self.change_mood(rules().mood.thirst);
+        }
+        self.larder.thirst = 0;
+        self.larder.drank = Some(day);
+        self.enjoy(day, Comfort::Drink, drink);
+    }
+
     pub fn larder(&self) -> &Larder {
         &self.larder
     }
@@ -153,10 +309,8 @@ impl World {
         {
             return;
         }
-        self.larder.ate = Some(today);
-        self.larder.drank = Some(today);
-        self.larder.hunger = 0;
-        self.larder.thirst = 0;
+        self.fed(today, rules().mood.table);
+        self.watered(today, rules().mood.table);
         self.feel_provisions();
     }
 
@@ -201,8 +355,7 @@ impl World {
             match self.skins().into_iter().find(|s| self.item(*s).fuel > 0) {
                 Some(skin) => {
                     self.items[skin.0 as usize].fuel -= 1;
-                    self.larder.drank = Some(day);
-                    self.larder.thirst = 0;
+                    self.watered(day, r.mood.water);
                     let left = self.item(skin).fuel;
                     say(
                         events,
@@ -215,6 +368,7 @@ impl World {
                 }
                 None => {
                     self.larder.thirst = self.larder.thirst.saturating_add(1);
+                    self.change_mood(-r.mood.thirst);
                     let t = self.larder.thirst;
                     say(
                         events,
@@ -240,8 +394,7 @@ impl World {
             {
                 Some(ration) => {
                     self.use_up(ration);
-                    self.larder.ate = Some(day);
-                    self.larder.hunger = 0;
+                    self.fed(day, r.mood.ration);
                     say(
                         events,
                         "You eat a ration from the pack as the day turns. It keeps the hunger off, and no more.",
@@ -249,6 +402,7 @@ impl World {
                 }
                 None => {
                     self.larder.hunger = self.larder.hunger.saturating_add(1);
+                    self.change_mood(-r.mood.hunger);
                     let h = self.larder.hunger;
                     say(
                         events,
@@ -308,9 +462,8 @@ impl World {
     pub(crate) fn eat_ration(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
         let r = rules();
         self.use_up(id);
-        self.larder.ate = Some(self.today());
         let was = self.larder.hunger;
-        self.larder.hunger = 0;
+        self.fed(self.today(), r.mood.ration);
         self.feel_provisions();
         let p = self.player_mut();
         let before = p.stamina;
@@ -390,9 +543,8 @@ impl World {
             return cost::FREE;
         };
         self.items[skin.0 as usize].fuel -= 1;
-        self.larder.drank = Some(self.today());
         let was = self.larder.thirst;
-        self.larder.thirst = 0;
+        self.watered(self.today(), r.mood.water);
         self.feel_provisions();
         say(
             events,
@@ -611,6 +763,7 @@ mod tests {
     #[test]
     fn eating_ends_hunger_and_drinking_ends_thirst() {
         let mut w = world();
+        assert_eq!(w.mood(), 0);
         to_dawn(&mut w);
         let ration = w
             .carried_items()
@@ -623,6 +776,7 @@ mod tests {
         w.items[skin.0 as usize].fuel = 0;
         to_dawn(&mut w);
         assert_eq!((w.larder().hunger, w.larder().thirst), (1, 1));
+        assert_eq!(w.mood(), -3);
         let pool = w.player().stamina_max();
         assert!(w.give(ItemKind::Rations));
         let ration = w
@@ -632,11 +786,13 @@ mod tests {
             .unwrap();
         w.perform(Action::UseItem(ration));
         assert_eq!(w.larder().hunger, 0);
+        assert_eq!(w.mood(), -2);
         assert_eq!(w.player().stamina_max(), pool * 2);
         w.items[skin.0 as usize].fuel = drinks;
         let said = messages(&w.perform(Action::UseItem(skin)));
         assert!(said.contains("head clears"), "{said}");
         assert_eq!(thirsty(&w), 0);
+        assert_eq!(w.mood(), 0);
         assert_eq!(w.item(skin).fuel, drinks - 1);
         // Drunk today: the skin is not drunk from again.
         let (_, note, live) = w.skin_label();
@@ -713,6 +869,7 @@ mod tests {
         to_dawn(&mut w);
         to_dawn(&mut w);
         assert!(w.larder().hunger > 0 && w.larder().thirst > 0);
+        assert_eq!(w.mood(), -3);
         let mut events = Vec::new();
         w.travel(&mut events);
         assert!(w.at_camp());
@@ -723,8 +880,53 @@ mod tests {
         assert_eq!(thirsty(&w), 0);
         // A night in camp is no hungrier.
         to_dawn(&mut w);
+        assert_eq!(w.mood(), 0);
         assert_eq!((w.larder().hunger, w.larder().thirst), (0, 0));
         assert_eq!(water(&w), rules().skin_drinks);
+    }
+
+    #[test]
+    fn the_best_meal_drink_and_rest_count_once_per_day_even_after_loading() {
+        let mut w = world();
+        let rolls = w.play_rng.clone();
+        let neutral = w.mood_label();
+        w.enjoy_meal();
+        assert_eq!(w.mood(), 1);
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        w.enjoy_meal();
+        assert_eq!(w.mood(), 1);
+        w.enjoy_revel(Revel::Feast, 0);
+        w.enjoy_meal();
+        assert_eq!(w.mood(), 2);
+        w.enjoy_spirits();
+        w.enjoy_revel(Revel::DrinkAndDice, 10);
+        assert_eq!(w.mood(), 3);
+        w.enjoy_revel(Revel::DrinkAndDice, crate::data::data().camp.carouse_from);
+        assert_eq!(w.mood(), 4);
+        assert_ne!(w.mood_label(), neutral);
+        w.enjoy_lodging(Lodging::Room);
+        assert_eq!(w.mood(), rules().mood.limit);
+        assert_eq!(w.play_rng, rolls);
+    }
+
+    #[test]
+    fn poor_fare_and_empty_days_lower_mood_without_changing_checks() {
+        let mut w = world();
+        let character = w.player().character.clone();
+        let excess = crate::data::data().camp.sore_head + 1;
+        w.enjoy_revel(Revel::DrinkAndDice, excess);
+        assert_eq!(w.mood(), -1);
+        assert_eq!(w.player().character, character);
+        w.qa_provisions("empty");
+        to_dawn(&mut w);
+        to_dawn(&mut w);
+        assert_eq!(w.mood(), -4);
+        to_dawn(&mut w);
+        assert_eq!(w.mood(), -rules().mood.limit);
+        w.enjoy_meal();
+        w.enjoy_meal();
+        assert_eq!(w.mood(), -4);
+        assert!(!w.mood_label().is_empty());
     }
 
     #[test]
@@ -732,5 +934,7 @@ mod tests {
         let r = rules();
         assert!(r.ration_stamina > 0 && r.skin_drinks >= 1);
         assert!(ProvisionRules::parse("(ration_stamina: 4)").is_err());
+        let invalid = include_str!("../../../data/provisions.ron").replace("limit: 5", "limit: 0");
+        assert!(ProvisionRules::parse(&invalid).is_err());
     }
 }

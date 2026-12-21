@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Speaker {
     Trader(Trader),
     Retired(u8),
@@ -107,19 +107,24 @@ impl World {
             && self.is_visible(p)
     }
 
-    pub fn walker_at(&self, p: GridPos) -> Option<Background> {
-        if !self.at_camp() || !self.beside(p) || !matches!(self.camp_tile(p), Some(',' | '.')) {
+    fn nearby_walker(&self, p: GridPos) -> Option<crate::CampWalker> {
+        if !self.beside(p) || (self.at_camp() && !matches!(self.camp_tile(p), Some(',' | '.'))) {
             return None;
         }
-        self.camp_walkers()
-            .into_iter()
-            .find(|w| w.pos == p)
-            .map(|w| w.background)
+        self.walkers().into_iter().find(|w| w.pos == p)
+    }
+
+    pub fn walker_at(&self, p: GridPos) -> Option<Background> {
+        self.nearby_walker(p).map(|w| w.background)
     }
 
     pub(crate) fn speak_on_road(&self, p: GridPos, events: &mut Vec<Event>) -> u32 {
         if self.fighter_position() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Fighter));
+        } else if self.radnar_at_alehouse() == Some(p) && self.beside(p) {
+            events.push(Event::Dialogue(Topic::Advice(
+                crate::tutorial::Advice::Welcome,
+            )));
         } else if let Some(bg) = self.walker_at(p) {
             self.welcome(Speaker::Walker(p), book().passers[&bg].0.clone(), events);
         } else {
@@ -204,7 +209,7 @@ impl World {
     }
 
     pub(crate) fn visit(&self, who: Speaker, subject: &Subject) -> Option<Dialogue> {
-        if !self.at_camp() {
+        if !self.at_camp() && !matches!(who, Speaker::Walker(_)) {
             return None;
         }
         let b = book();
@@ -319,8 +324,9 @@ impl World {
                 }
             }
             Speaker::Walker(p) => {
-                let bg = self.walker_at(p)?;
-                let route = self.camp_walkers().into_iter().find(|w| w.pos == p)?.route;
+                let walker = self.nearby_walker(p)?;
+                let bg = walker.background;
+                let route = walker.route;
                 let (greeting, q, answer) = &b.passers[&bg];
                 let (friendly, mut visitor) = self.visitor(bg);
                 if more || matches!(subject, Subject::Personal) {

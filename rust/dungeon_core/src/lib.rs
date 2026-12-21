@@ -57,6 +57,7 @@ pub mod loot;
 pub mod lord;
 pub mod map;
 pub mod maze;
+pub mod meetings;
 pub mod names;
 pub mod noise;
 pub mod pages;

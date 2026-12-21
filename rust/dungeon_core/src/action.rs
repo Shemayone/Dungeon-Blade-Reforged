@@ -118,6 +118,7 @@ pub enum Action {
     AnswerGuide(crate::tutorial::Choice),
     AskFighter(crate::varashi::Choice),
     KeepFinds(usize, u32, crate::silver::Answer),
+    Meet(crate::meetings::Contact),
 }
 
 /// Costs in hundredths of a turn.
@@ -182,6 +183,10 @@ impl World {
             return events;
         }
         // A conversation costs no time and cannot cancel a guard, push or job.
+        if let Action::Meet(who) = action {
+            self.remember_meeting(who);
+            return events;
+        }
         if let Action::AnswerGuide(reply) = action {
             self.answer_guide(reply, &mut events);
             return events;
@@ -406,6 +411,7 @@ impl World {
             Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
             Action::AnswerGhost(..)
+            | Action::Meet(_)
             | Action::DivideSilver(..)
             | Action::KeepFinds(..)
             | Action::AnswerGuide(..) => {
@@ -745,6 +751,7 @@ impl World {
         }
         match (target, interaction) {
             (InteractionTarget::Walker(pos), Interaction::Talk) => self.speak_on_road(pos, events),
+            (InteractionTarget::Structure(s), Interaction::SleepHome) => self.sleep_home(s, events),
             (InteractionTarget::Actor(id), Interaction::Talk) => {
                 if self.can_hail(id) {
                     self.hail(id, events);

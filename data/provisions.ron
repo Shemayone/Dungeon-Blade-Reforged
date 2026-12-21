@@ -24,4 +24,18 @@
     eat_turns: 5,
     drink_turns: 1,
     fill_turns: 3,
+
+    // Mood runs from -limit to +limit. Strong feelings start at either
+    // end once their magnitude reaches strong. Going without food or
+    // water costs this much at each dawn. Relief restores one day's loss.
+    mood: (
+        limit: 5, strong: 3, hunger: 1, thirst: 2,
+        // Poor, Plain, Good, Fine. Only the best of each day's food,
+        // drink and other comforts counts. Plain fare keeps you going.
+        grades: (-1, 0, 1, 2),
+        ration: Plain, water: Plain, table: Plain,
+        hot_meal: Good, feast: Fine,
+        spirits: Good, ale: Good, fine_ale: Fine, excess: Poor,
+        song: Good, bath: Good, fire: Plain, bed: Good, room: Fine,
+    ),
 )

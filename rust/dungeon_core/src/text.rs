@@ -227,6 +227,8 @@ pub struct Carousing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CampText {
+    pub bedroll: [String; 5],
+    pub mood: String,
     pub passer_by: String,
     pub market: [String; 3],
     pub specialist_rate: String,
