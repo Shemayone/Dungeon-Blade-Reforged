@@ -118,9 +118,10 @@ jobs:
         shell: bash
         run: |
           cd dist
-          unzip -q *-windows.zip
+          7z x -y -bso0 *-windows.zip
           cd DungeonBlade-*-windows
-          ./DungeonBlade.exe --headless --quit-after 300 --log-file "$PWD/../start.log" || true
+          # The game is a Windows program: it wants a Windows path.
+          ./DungeonBlade.exe --headless --quit-after 300 --log-file "$(cygpath -w "$PWD/../start.log")" || true
           cat ../start.log
           grep -q "Godot Engine" ../start.log
           if grep -q "cannot be created\|Can't open dynamic library\|SCRIPT ERROR" ../start.log; then exit 1; fi
