@@ -1555,6 +1555,23 @@
                     text: ["Every rite adds to the sorcerer's mark. The more marks a looter bears, the less the camp wants to deal with them: prices rise, and at the highest marks the sun itself becomes hard to bear."],
                 ),
                 (
+                    heading: "Learning rites",
+                    text: ["A rite is learned from a [[scroll]], read through with [[lore|Lore]], or taught by the witch in [camp]. She teaches the eight rites of the book, one a visit, to a looter with some Witchcraft in them: 60 silver for a rite learned at Standard, 120 at Hard and 180 at Severe, and more for the marked. She does not teach the later rites."],
+                ),
+                (
+                    heading: "The later rites",
+                    list: [
+                        "Seven more rites are written only on scrolls that lie in tier 3 and deeper, where about two scrolls in five carry one.",
+                        "Grave-sight (Standard, 2 dread): for twenty turns, whatever lies behind one course of stone within six tiles is seen, lit or not.",
+                        "Borrowed strength (Hard): two more Strength for two hundred turns, and two less from then until the next sleep. A failed working asks the loan back at once.",
+                        "Name the dead (Standard, an offering): a shut burial beside the looter tells who lies in it, how the tomb has kept and how they lie. A bow set in the lid is shown.",
+                        "Call the bones (Hard, a mark and a call the dead hear): remains beside the looter stand up as a bone-walker that fights for them for a hundred turns, then fall apart.",
+                        "Shroud (Hard, 2 dread and blood): for sixty turns the dead do not see the looter, even those already hunting, until the looter strikes one.",
+                        "Sever the thread (by tier, blood): one of the blood-bound within three tiles is cut loose with no blade.",
+                        "The long sleep (Severe, years and a mark): every risen dead in the room lies down at once. The hands of the lich, the lords of the dead and the oldest of them do not sleep.",
+                    ],
+                ),
+                (
                     heading: "Her rites",
                     text: ["Three rites are never found on a scroll. [sorceress] teaches them to those who run her errands: Red Sight, which shows the living and the risen through stone for a while; Bind the Risen, which makes one of the risen of a tier Witchcraft can hold follow and fight for the looter until the next day; and the blood rite, said only under the deepest field, which opens the way down and ties the one who says it to her."],
                 ),
@@ -2080,7 +2097,7 @@
             id: "scroll",
             kind: Item,
             lead: [
-                "A scroll holds a rite. A looter can learn the rite with [[lore|Lore]], if they have room among the rites they hold. Scrolls are found in tombs, and the witch sells them once [camp] has a palisade.",
+                "A scroll holds a rite. A looter can learn the rite with [[lore|Lore]], if they have room among the rites they hold. Scrolls are found in tombs, and the witch sells them once [camp] has a palisade. Hers carry only the eight rites of the book; the later rites lie on scrolls in tier 3 and deeper.",
             ],
             see_also: ["witchcraft"],
         ),

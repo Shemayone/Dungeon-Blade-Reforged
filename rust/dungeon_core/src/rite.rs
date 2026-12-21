@@ -36,6 +36,13 @@ pub enum RiteId {
     BindTheRisen,
     RedSight,
     BloodRite,
+    GraveSight,
+    BorrowedStrength,
+    NameTheDead,
+    CallTheBones,
+    Shroud,
+    SeverTheThread,
+    TheLongSleep,
 }
 
 impl RiteId {
@@ -53,9 +60,20 @@ impl RiteId {
     /// The sorceress's own: taught by her and on no scroll.
     pub const HERS: [RiteId; 3] = [Self::BindTheRisen, Self::RedSight, Self::BloodRite];
 
-    /// Every rite there is, scroll-borne and hers.
+    /// The later rites: found on scrolls only in tier 3 and deeper.
+    pub const LATER: [RiteId; 7] = [
+        Self::GraveSight,
+        Self::BorrowedStrength,
+        Self::NameTheDead,
+        Self::CallTheBones,
+        Self::Shroud,
+        Self::SeverTheThread,
+        Self::TheLongSleep,
+    ];
+
+    /// Every rite there is: the book's eight, hers, and the later ones.
     pub fn every() -> impl Iterator<Item = RiteId> {
-        Self::ALL.into_iter().chain(Self::HERS)
+        Self::ALL.into_iter().chain(Self::HERS).chain(Self::LATER)
     }
 
     pub fn def(self) -> &'static RiteDef {
@@ -84,6 +102,13 @@ impl RiteId {
             Self::BindTheRisen => "bind_the_risen",
             Self::RedSight => "red_sight",
             Self::BloodRite => "blood_rite",
+            Self::GraveSight => "grave_sight",
+            Self::BorrowedStrength => "borrowed_strength",
+            Self::NameTheDead => "name_the_dead",
+            Self::CallTheBones => "call_the_bones",
+            Self::Shroud => "shroud",
+            Self::SeverTheThread => "sever_the_thread",
+            Self::TheLongSleep => "the_long_sleep",
         }
     }
 
@@ -95,6 +120,23 @@ impl RiteId {
     pub fn of_scroll(item: u32) -> Self {
         let mixed = (item as u64 ^ 0x9E37_79B9).wrapping_mul(0x2545_F491_4F6C_DD1D);
         Self::ALL[((mixed >> 33) % Self::ALL.len() as u64) as usize]
+    }
+
+    /// The rite on a scroll that lies in a place of this tier: in tier 3
+    /// and deeper some of them carry one of the later rites.
+    pub fn of_scroll_in(item: u32, tier: u8) -> Self {
+        let mixed = (item as u64 ^ 0x7F4A_7C15).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let later = tier >= 3 && (mixed >> 40) % 100 < rites().later_share as u64;
+        if later {
+            Self::LATER[((mixed >> 20) % Self::LATER.len() as u64) as usize]
+        } else {
+            Self::of_scroll(item)
+        }
+    }
+
+    /// Whether it is one of the later rites.
+    pub fn is_later(self) -> bool {
+        Self::LATER.contains(&self)
     }
 }
 
@@ -120,6 +162,9 @@ pub enum Price {
     Attention(i32),
     Years,
     Mark(u8),
+    /// Strength lent now and paid back: a weakness from when the loan
+    /// runs out until the next sleep.
+    Weakness,
 }
 
 impl Price {
@@ -133,6 +178,10 @@ impl Price {
             ),
             Self::Attention(n) => format!("attention: the dead hear it at {n}"),
             Self::Years => "years: a point of an attribute, for good".to_string(),
+            Self::Weakness => format!(
+                "a day of weakness: {} Strength from when it runs out until you next sleep",
+                -rites().strength_lent
+            ),
             Self::Mark(1) => "a mark".to_string(),
             Self::Mark(n) => format!("{n} marks"),
         }
@@ -199,6 +248,19 @@ pub struct RiteData {
     pub ask_reach: u32,
     pub body_knows: u32,
     pub miscast_wakes: u32,
+    /// Percent of the scrolls in tier 3 and deeper that carry a later rite.
+    pub later_share: u32,
+    pub grave_turns: u64,
+    pub grave_reach: u32,
+    pub strength_lent: i32,
+    pub strength_turns: u64,
+    pub shroud_turns: u64,
+    pub call_turns: u64,
+    pub sever_reach: u32,
+    pub sleep_reach: u32,
+    /// Silver the witch asks for a lesson, for each step of how hard
+    /// the rite is to learn.
+    pub lesson_silver: u32,
     pub ladder: Vec<Rung>,
 }
 
@@ -331,8 +393,12 @@ pub struct Sorcery {
 
 /// What a rite is done to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target {
+pub(crate) enum Target {
     Nothing,
+    /// A burial still shut.
+    Grave(StructureId),
+    /// Bones on the floor.
+    Bones(StructureId),
     Body(StructureId),
     Doorway(GridPos),
     Dead(ActorId),
@@ -433,6 +499,9 @@ impl World {
     /// Whether one of the dead leaves the looter be for the marks on
     /// them. It ends when the thing is struck or its goods are touched.
     pub(crate) fn dead_ignore(&self, id: ActorId) -> bool {
+        if self.shrouded_from(id) {
+            return true;
+        }
         let actor = self.actor(id);
         // Laid to rest by the old words, it walks home past the looter.
         if self.rested.contains(&id) && actor.mind.state != State::Hunting {
@@ -476,6 +545,9 @@ impl World {
     /// The risen dead the looter has bound: it follows, and strikes at
     /// what comes for the looter, until its day is out.
     pub(crate) fn bound_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
+        if let Some(spent) = self.called_turn(id, events) {
+            return Some(spent);
+        }
         let (bound, until) = self.sorcery.bound_dead?;
         if bound != id {
             return None;
@@ -495,6 +567,12 @@ impl World {
             );
             return None;
         }
+        Some(self.follow_and_strike(id, events))
+    }
+
+    /// One of the looter's own dead, on a leash: it strikes what hunts
+    /// beside it, and otherwise keeps near the looter.
+    pub(crate) fn follow_and_strike(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
         let here = self.actor(id).pos;
         let player = self.player().pos;
         let foe = self
@@ -513,15 +591,13 @@ impl World {
             .map(|(f, _)| f);
         if let Some(foe) = foe {
             self.bound_strikes(id, foe, events);
-            return Some(crate::action::cost::STEP);
+            return crate::action::cost::STEP;
         }
         if here.level != player.level || here.distance(player) <= 2 {
-            return Some(crate::action::cost::WAIT);
+            return crate::action::cost::WAIT;
         }
-        Some(
-            self.step_toward(id, player, events)
-                .unwrap_or(crate::action::cost::WAIT),
-        )
+        self.step_toward(id, player, events)
+            .unwrap_or(crate::action::cost::WAIT)
     }
 
     fn bound_strikes(&mut self, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
@@ -602,7 +678,11 @@ impl World {
 
     /// The tier of the place the looter stands in.
     pub fn tier_here(&self) -> u8 {
-        let here = self.player().pos;
+        self.tier_at(self.player().pos)
+    }
+
+    /// The tier of the place a cell is in.
+    pub fn tier_at(&self, here: GridPos) -> u8 {
         if here.level == MAZE {
             return self.district_at(here).map_or(1, |d| d.tier).clamp(1, 5);
         }
@@ -679,6 +759,7 @@ impl World {
             && self.is_open_sky(self.player().pos.level)
             && crate::light::daylight(now) > 0;
         self.player_mut().character.set_sun_shy(shy);
+        self.later_turn(events);
     }
 
     // ---- learning ------------------------------------------------------
@@ -796,7 +877,7 @@ impl World {
 
     // ---- targets -------------------------------------------------------
 
-    fn is_the_dead(kind: ActorKind) -> bool {
+    pub(crate) fn is_the_dead(kind: ActorKind) -> bool {
         kind.stats()
             .is_some_and(|s| matches!(s.family, Family::Risen | Family::Spirit))
     }
@@ -827,6 +908,9 @@ impl World {
         let here = self.player().pos;
         let d = rites();
         let near = |p: GridPos| p.level == here.level && p.distance(here) <= 1;
+        if rite.is_later() {
+            return self.later_target(rite);
+        }
         match rite {
             RiteId::CorpseLight | RiteId::RedSight => Ok(Target::Nothing),
             RiteId::BloodRite => {
@@ -986,6 +1070,7 @@ impl World {
                         d.fire_reach
                     )
                 }),
+            _ => Err("That rite is not done that way.".into()),
         }
     }
 
@@ -1074,7 +1159,7 @@ impl World {
                         )
                     })
                     .collect(),
-                RiteId::Unseal => Attribute::ALL
+                _ if def.prices.contains(&Price::Years) => Attribute::ALL
                     .into_iter()
                     .map(|a| {
                         (
@@ -1241,6 +1326,7 @@ impl World {
                 }
             }
             Price::Mark(n) => self.add_marks(n, events),
+            Price::Weakness => self.owe_weakness(events),
         }
     }
 
@@ -1435,6 +1521,9 @@ impl World {
 
     /// The rite turned inside out.
     fn rite_reversed(&mut self, rite: RiteId, target: Target, events: &mut Vec<Event>) {
+        if self.later_reversed(rite, target, events) {
+            return;
+        }
         let d = rites();
         let here = self.player().pos;
         match (rite, target) {
@@ -1504,6 +1593,10 @@ impl World {
         strength: u32,
         events: &mut Vec<Event>,
     ) {
+        if rite.is_later() {
+            self.later_works(rite, target, strength, events);
+            return;
+        }
         let d = rites();
         match (rite, target) {
             (RiteId::RedSight, _) => {
@@ -2120,9 +2213,9 @@ mod tests {
     #[test]
     fn the_file_holds_the_eight_rites_and_every_one_has_a_price() {
         let d = rites();
-        // Eight that anyone may learn, and three of hers.
-        assert_eq!(d.rites.len(), 11);
-        assert_eq!(RiteId::every().count(), 11);
+        // Eight that anyone may learn, three of hers and seven later.
+        assert_eq!(d.rites.len(), 18);
+        assert_eq!(RiteId::every().count(), 18);
         for id in RiteId::every() {
             assert!(!id.def().prices.is_empty(), "{id:?}");
             assert_eq!(RiteId::from_id(id.id()), Some(id));

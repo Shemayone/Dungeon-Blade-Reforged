@@ -2155,6 +2155,27 @@ impl Game {
         GString::from(self.world.gear_line().as_str())
     }
 
+    /// The later rites and the witch's lessons, for the test scripts: ""
+    /// reads them, the rest as `World::qa_later` has them.
+    #[func]
+    fn later_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            for event in self.world.qa_later(&what) {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.later_line().as_str())
+    }
+
     /// The road and the sky, for the test scripts: "" reads them, the
     /// rest as `World::qa_road` has them.
     #[func]
@@ -3136,6 +3157,8 @@ impl Game {
             "death"
         } else if shown(&self.ending_panel) {
             "ending"
+        } else if self.riting && self.camp.as_ref().is_some_and(|c| c.is_visible()) {
+            "rites"
         } else {
             "none"
         };

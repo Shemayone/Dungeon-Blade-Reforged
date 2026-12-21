@@ -340,6 +340,12 @@ impl World {
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.outfit(name, character, background);
         self.sorcery.wards = wards;
+        // The next looter owes nothing the last one borrowed; the witch
+        // still counts her lesson for the visit.
+        self.later = crate::later::Later {
+            lesson_visit: self.later.lesson_visit,
+            ..Default::default()
+        };
         self.lore.cursed.clear();
         self.lore.judged.clear();
         self.lore.blind_until = 0;

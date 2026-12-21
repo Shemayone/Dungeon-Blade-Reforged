@@ -397,6 +397,7 @@ pub struct Traveller {
     background: Option<crate::background::Background>,
     lore: crate::testament::Lore,
     sorcery: crate::rite::Sorcery,
+    later: crate::later::Later,
     story: crate::story::Story,
     pages: Vec<crate::pages::Page>,
     past_dead: Vec<(String, String)>,
@@ -689,6 +690,7 @@ impl World {
     /// Lifts the looter and all that goes with them out of this world,
     /// which is left as the field alone.
     fn depart(&mut self) -> Traveller {
+        self.dismiss_called();
         let camp = self.camp.level.expect("a camp");
         let mut lift = Lift {
             world: self,
@@ -795,6 +797,11 @@ impl World {
             background: self.background,
             lore,
             sorcery,
+            // Bones called up stay in the field they were called in.
+            later: crate::later::Later {
+                called: None,
+                ..self.later.clone()
+            },
             story: self.story.clone(),
             pages: self.pages.clone(),
             past_dead: self.past_dead.clone(),
@@ -905,6 +912,7 @@ impl World {
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.sorcery = t.sorcery;
         self.sorcery.wards = wards;
+        self.later = t.later;
         self.story = t.story;
         self.pages = t.pages;
         self.pitch_keepers_tent();

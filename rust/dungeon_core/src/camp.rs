@@ -298,6 +298,8 @@ pub enum Deal {
     Speak(u8),
     /// Have the smith beat a rusted iron piece into a bundle of spikes.
     Spikes(ItemId),
+    /// Have the witch teach one of the book's eight rites.
+    Lesson(crate::rite::RiteId),
 }
 
 impl Deal {
@@ -318,7 +320,7 @@ impl Deal {
                 Trader::Diggers
             }
             Self::Retire => Trader::Keeper,
-            Self::Cleanse | Self::LiftCurse => Trader::Witch,
+            Self::Cleanse | Self::LiftCurse | Self::Lesson(_) => Trader::Witch,
             Self::Hire(_) | Self::Settle => Trader::Hiring,
             Self::Errand(_) | Self::BloodRite => Trader::Patron,
             Self::SealStones | Self::Letter | Self::Speak(1) => Trader::Keepers,
@@ -1259,6 +1261,7 @@ impl World {
         let turns = self.until_dawn() + whole * (nights.max(1) as u64 - 1);
         self.skip(turns, events);
         self.asleep_until = 0;
+        self.later_slept(events);
         // What a wight took comes back with a night's sleep.
         self.player_mut().health.drained = 0;
         self.player_mut().health.chilled = 0;
@@ -2122,6 +2125,7 @@ impl World {
                         format!("All {dread} of your dread gone.")
                     },
                 });
+                out.extend(self.lesson_offers(funds));
             }
             Trader::Hiring => out.extend(self.hire_offers()),
             Trader::Patron => {
@@ -2737,6 +2741,11 @@ impl World {
                 );
                 self.lay_whisperer(events);
                 events.push(Event::Paid);
+            }
+            Deal::Lesson(rite) => {
+                if !self.take_lesson(rite, events) {
+                    return 0;
+                }
             }
             Deal::LiftCurse => {
                 let price = self.cleansing_price(crate::testament::rules().lift_curse * 10);

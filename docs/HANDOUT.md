@@ -4,7 +4,7 @@ This handout is everything an implementer needs to take Dungeon Blade Reforged f
 
 Work through section 7 in order. Each part there is one pull request (or a small run of them) with its goal, what to build, where the code goes, the tests and the line that says it is done. Section 8 is the backlog of smaller rules still owed from earlier milestones, and section 9 settles the design questions that were still open, so nobody has to stop and ask.
 
-As of 21 December 2026: `main` is at PR 101, save version 45, 704 core tests pass (3 ignored), 51 scripted Godot runs, CI green. Milestone 14 is under way (14a, and the perks, the road, the dead, the living and the tools of 14b, are in).
+As of 21 December 2026: `main` is at PR 102, save version 46, 713 core tests pass (3 ignored), 52 scripted Godot runs, CI green. Milestone 14 is under way (14a, and every Must row of 14b, are in: the perks, the road, the dead, the living, the tools, and the later rites with a teacher at camp).
 
 ## Contents
 
@@ -469,8 +469,8 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | --- | --- | --- | --- |
 | Character | ~~Perks at ratings 4 and 6 for every skill (the Rules reference lists 36; only Trap-smith exists, as a bare rating check)~~ Done in PR 97 | 3 | Must |
 | Character | Healer's wariness of the marked; tier 3 parley with the dead and rising as a wight at six marks | 11 | Should |
-| Sorcery | ~~The Steady rite perk~~ (PR 97), the later rites, a teacher at camp | 11 | Must |
-| Sorcery | Ghost salt against the wraith; Sever the thread at range; salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
+| Sorcery | ~~The Steady rite perk~~ (PR 97), ~~the later rites, a teacher at camp~~ (PR 102) | 11 | Must |
+| Sorcery | Ghost salt against the wraith; ~~Sever the thread at range~~ (the later rite, PR 102); salt and daylight as banes of a barrow lord; parley with a lord by rite | 10e | Should |
 | Road and day | ~~Trail encounters (one roll each way), the harder surface night table, weather at dawn (clear 3 in 6; rain, fog, wind 1 in 6 each, with the effects in the design's road-and-day table)~~ Done in PR 98 | 9, 10 | Must |
 | Field | Hidden buried mounds found by Detection; daylight down entrances and the collapse pit | 9 | Should |
 | Field | ~~Lighting an unlit brazier~~ Done in PR 79 with the Smith-King's Forge | 9 | Must |
@@ -528,6 +528,21 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### 14b the later rites and a teacher at camp, 21 December (PR 102, save 46)
+
+- **Built:** `later.rs` (`Later` record appended as the last field of `World`, carried by the region `Traveller`; `later_target`, `later_works`, `later_reversed`, `later_turn` from `sorcery_turn`, `later_slept` from camp `sleep`, `called_turn` from `bound_turn`, `shrouded_from` from `dead_ignore`, the witch's lessons). Seven `RiteId`s appended (`GraveSight`, `BorrowedStrength`, `NameTheDead`, `CallTheBones`, `Shroud`, `SeverTheThread`, `TheLongSleep`; `RiteId::LATER`, `every()` chains them), rows in `data/rites.ron` with their numbers, `Price::Weakness`, `Target::Grave/Bones`, `RiteId::of_scroll_in(item, tier)` used by `spawn_item` (the tier of the ground or the storage a scroll lies in, `World::tier_at`), `Deal::Lesson(RiteId)` at the witch, grave-sight in `light.rs` (`Sight::seen`). Any rite priced in years now lists one row per attribute (was Unseal only). Save 46: version 45 worlds get an empty record on load; their replays are refused. Codex: Witchcraft gains "Learning rites" and "The later rites"; the scroll article says where they lie. Hooks `game.later_line(""|witchcraft|camp|crypt|learn|grave|strength|shroud|bones|raise|sleep)`, `screen_line` reports "rites"; smoke `later` (set b, 52 runs; shots 469-472).
+- **Decisions:**
+  - *Where the later rites lie:* only on scrolls in tier 3 and deeper, about 2 in 5 of them (`later_share` 40); the witch's own scrolls stay with the book's eight. The witch never teaches them.
+  - *The teacher:* the hedge witch teaches the book's eight, one a camp visit, to a looter with Witchcraft 1 or more and room for a rite: 60 silver a step of how hard it is to learn (Standard 60, Hard 120, Severe 180), plus the mark surcharge. No check and no mark: paying is the price. Refused like her other deals at six marks.
+  - *Grave-sight* (Standard, 2 dread, 5 turns): 20 turns; every cell within 6 whose straight line from the looter crosses at most one opaque cell is seen, lit or not.
+  - *Borrowed strength* (Hard, Weakness, 5 turns): +2 Strength for 200 turns, then -2 until the next night's sleep at camp. A failed working takes the loan back at once. It cannot be worked again while anything is owed. Strength is changed on the sheet and the change is recorded, so carrying and blows feel it; it is undone on sleep and dropped for the next looter.
+  - *Name the dead* (Standard, offering 30 a tier, 10 turns): a shut burial beside the looter gives a name (from the dead names, fixed by the burial), its rank, how the tomb has kept, and how its dead lie; a trapped lid's bow is marked found.
+  - *Call the bones* (Hard, a mark and attention 8, 10 turns): remains beside the looter become a bone-walker on the same leash as bound risen (it strikes what hunts beside it, keeps near), for 100 turns, then falls apart. One at a time; it falls if the looter leaves the field. Reversed, it rises hunting the looter.
+  - *Shroud* (Hard, 2 dread and blood, 5 turns): 60 turns; the dead do not see the looter, and those hunting lose them where they stood, until a given one is struck (hearing still works). Reversed, every awake dead within 10 hunts the looter.
+  - *Sever the thread* (by tier, blood, 5 turns): one blood-bound within 3 tiles, seen, is freed as a blade frees one.
+  - *The long sleep* (Severe, years and a mark, 20 turns): every awake risen dead in the room (or within 6 outside one) goes dormant at once; not the lich's hands, the lords of the dead, the looter's own bound or called dead, nor tier 5. Not under the open sky.
+- **Still owed in this area:** the Should rows of Sorcery (ghost salt against the wraith, salt and daylight as banes of a lord, parley with a lord by rite).
 
 ### 14b tools, 21 December (PR 101, no save change)
 

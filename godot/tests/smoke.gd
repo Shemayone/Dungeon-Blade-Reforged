@@ -211,6 +211,8 @@ func _ready() -> void:
 		await _run_dead()
 	elif scenario == "gear":
 		await _run_gear()
+	elif scenario == "later":
+		await _run_later()
 	elif scenario == "story":
 		await _run_story()
 	elif scenario == "threads":
@@ -3341,6 +3343,57 @@ func _run_gear() -> void:
 	print("spliced: ", line)
 	if not line.contains("parted 0") or int(line.get_slice("rope ", 1)) != ropes + 1:
 		return _fail("the parted rope is spliced whole: " + line)
+
+# The later rites and a teacher at camp (14b): the witch teaches a rite of
+# the book for silver, once a visit; the seven later rites on the rites
+# screen; grave-sight shows what lies behind a wall; called bones stand
+# beside the looter; the long sleep lays the risen of a room down.
+func _run_later() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	var line: String = game.later_line("witchcraft")
+	line = game.later_line("camp")
+	if not game.deal_with("witch", "Learn Corpse-light"):
+		return _fail("the witch lists a lesson in Corpse-light")
+	line = game.later_line("")
+	print("a lesson: ", line)
+	if not line.contains("lesson true"):
+		return _fail("the witch teaches the rite: " + line)
+	await _shot("469_the_witch_teaches_a_rite")
+	if game.deal_with("witch", "Learn Ward the threshold"):
+		if game.later_line("").contains("known 3"):
+			return _fail("only one lesson a visit")
+	await _key(KEY_ESCAPE)
+	line = game.later_line("learn")
+	line = game.later_line("crypt")
+	_alone()
+	await _key(KEY_KP_5)
+	await _key(KEY_Z)
+	if game.screen_line() != "rites":
+		return _fail("Z opens the rites: " + game.screen_line())
+	await _shot("470_the_later_rites")
+	await _key(KEY_ESCAPE)
+	line = game.later_line("")
+	var before := int(line.get_slice("seen ", 1))
+	line = game.later_line("grave")
+	print("grave-sight: ", line)
+	if not line.contains("grave true") or int(line.get_slice("seen ", 1)) <= before:
+		return _fail("grave-sight shows more than the eye: " + line)
+	await _shot("471_grave_sight_through_the_wall")
+	line = game.later_line("bones")
+	print("the bones called: ", line)
+	if not line.contains("called true"):
+		return _fail("the bones stand beside the looter: " + line)
+	await _key(KEY_KP_5)
+	await _shot("472_the_bones_called_up")
+	line = game.later_line("raise")
+	if int(line.get_slice("awake ", 1)) < 2:
+		return _fail("two risen stand near for the long sleep: " + line)
+	line = game.later_line("sleep")
+	print("the long sleep: ", line)
+	if int(line.get_slice("awake ", 1)) != 0:
+		return _fail("the long sleep lays them all down: " + line)
 
 # The road and the weather (14b): the first day is clear; fog shuts the
 # barrows in to six tiles; rain is told at dawn; footpads on the trail;
