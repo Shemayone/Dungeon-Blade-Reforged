@@ -50,6 +50,12 @@ macro_rules! statuses {
                 match self { $(Status::$name => $id,)* }
             }
 
+            /// Its name in `data/text/status.ron`. Empty for one that goes
+            /// by the name of its spell or rite.
+            pub fn name(self) -> &'static str {
+                words().rows.get(self.id()).map_or("", |row| row.name.as_str())
+            }
+
             pub fn tone(self) -> Tone {
                 match self { $(Status::$name => Tone::$tone,)* }
             }

@@ -70,6 +70,39 @@ fn item_slug(item: &Item) -> String {
     }
 }
 
+/// The column of a kind of item in the `ui/kit` sheet, which holds the
+/// compact drawings the pack uses.
+pub fn kit_frame(kind: ItemKind) -> Option<u32> {
+    use ItemKind::*;
+    Some(match kind {
+        Dagger => 0,
+        Sword => 1,
+        Knife => 2,
+        Torch => 3,
+        Bag => 4,
+        Rations => 5,
+        LinenTunic => 6,
+        ChainmailCoat => 7,
+        LeatherCoat => 8,
+        LeatherCap => 9,
+        Bandage => 10,
+        Waterskin => 11,
+        HealingDraught => 12,
+        Sandals => 13,
+        Axe => 14,
+        TwoHandedAxe => 15,
+        Pickaxe => 16,
+        Shovel => 17,
+        _ => return None,
+    })
+}
+
+/// The file with the pack picture of a kind of item, under `godot/art`.
+/// Those in the `ui/kit` sheet are drawn from there instead.
+pub fn pack_picture(kind: ItemKind) -> String {
+    format!("items/{}_inv", slug(kind.name()))
+}
+
 /// The name the player sprites of a background are filed under.
 pub fn background_slug(background: dungeon_core::Background) -> String {
     slug(&background.name().to_lowercase())
@@ -977,26 +1010,8 @@ impl Art {
     // or floor cell. Three also have an upright drawing for long grids.
     fn kit_icon(&self, c: &mut Gd<CanvasItem>, kind: ItemKind, area: Rect2) -> bool {
         use ItemKind::*;
-        let frame = match kind {
-            Dagger => 0,
-            Sword => 1,
-            Knife => 2,
-            Torch => 3,
-            Bag => 4,
-            Rations => 5,
-            LinenTunic => 6,
-            ChainmailCoat => 7,
-            LeatherCoat => 8,
-            LeatherCap => 9,
-            Bandage => 10,
-            Waterskin => 11,
-            HealingDraught => 12,
-            Sandals => 13,
-            Axe => 14,
-            TwoHandedAxe => 15,
-            Pickaxe => 16,
-            Shovel => 17,
-            _ => return false,
+        let Some(frame) = kit_frame(kind) else {
+            return false;
         };
         let tall = area.size.y > area.size.x * 1.6;
         if tall && !matches!(kind, Dagger | Sword | Torch) {
