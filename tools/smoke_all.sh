@@ -138,7 +138,14 @@ case "${1:-all}" in
     ;;
 esac
 
-mkdir -p "$OUT"
+mkdir -p "$OUT/user"
+# The scenarios reset the options. Godot keeps those in the user's own
+# data folder, so give it one here and leave the player's alone.
+if command -v cygpath >/dev/null; then
+  export APPDATA=$(cygpath -aw "$OUT/user")
+else
+  export XDG_DATA_HOME=$(cd "$OUT/user" && pwd)
+fi
 started=$(date +%s)
 for run in "${RUNS[@]}"; do
   set -- $run
