@@ -558,7 +558,8 @@ Petr asked for all dialogue to be reviewed and based on personalities, at the le
 - **Radnar reasons aloud** from what he sees to what it means, and asks one more question so that you stay. He never says he is lonely, and he hides what he is.
 - **One guard is dead, one is alive.** Only the bodyguard inside the pavilion has no pulse. The sentry outside is a living lad.
 - **"Dear" belongs to the figurine collector.** Nobody else says it.
-- **Still owed:** Ysveth's letters in `lore.ron` and her lines in the last hall in `depths.ron` (both wait for the plotline work), and branching conversations with conditions and memory.
+- **Her letters and the last hall** (`lore.ron`, `depths.ron`) follow the same tell. The letters may hint that she knew more than she says, but nothing states what she did until the gate plotline, and speaking against her in the hall sends her away without ending her bid.
+- **Still owed:** branching conversations with conditions and memory, and Vergevil's lines in `leads.ron`.
 
 ### Right-click menus for usable things, 22 December 2026 (no save change)
 
