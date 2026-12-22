@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 62.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 895 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 29 front-end tests, 73 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 896 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 29 front-end tests, 73 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -222,7 +222,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `rite.rs` (2,850) | Rites: targets, prices, checks, miscasts, what each does. Unsaved `Event::Cast` records the cast or study for playback. The test covers refusal and critical prices. |
-| `spells.rs` | School ratings, starting spells, training, spellbooks, scrolls and targeting. Tests cover the repertoire, book and scroll consumption, camp training, prices, replay and expiry. The version 61 fixture in `save.rs` covers pre-school saves and replays. |
+| `spells.rs` | School ratings, starting spells, training, spellbooks, scrolls and targeting. Tests cover the repertoire, book and scroll consumption, camp training, prices, replay and expiry. The teaching stock test in `camp.rs` keeps the witch’s new writing out of the supply bargain draw. The version 61 fixture in `save.rs` covers pre-school saves and replays. |
 | `arcane.rs` | Cones and rays, barriers, mist travel, light, distractions, lightning and telekinesis. Tests cover obstruction, collisions, traps, doors, stairs, charge use, elemental interactions and expiry. |
 | `blood.rs` | Living targets, bleeding, wounds, mirror links, bloodstain spells, strength debt and sight. Tests cover prices, living and bloodless bodies, expiry, armour, healing and exhaustion of a pool. |
 | `necro.rs` | Parts, servants, orders, scouting, corpse spells and cargo. Tests cover raising, construction, guarding, expiry, recovery, region transfer and the companion. |

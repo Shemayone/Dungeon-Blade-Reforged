@@ -2535,7 +2535,9 @@ impl World {
             .stock
             .iter()
             .enumerate()
-            .filter(|(_, r)| r.stage <= stage)
+            // The witch's lesson texts are always listed at their usual rate.
+            // Adding a page must not reshuffle the supply market on old seeds.
+            .filter(|(_, r)| r.stage <= stage && !r.item.spell_text())
             .map(|(n, _)| n as u16)
             .collect();
         self.camp.dear = None;
@@ -4599,6 +4601,28 @@ mod tests {
             "{said}"
         );
         assert!(w.camp.dear.is_some() && w.camp.cheap.is_some() && w.camp.dear != w.camp.cheap);
+    }
+
+    #[test]
+    fn teaching_stock_is_available_but_never_displaces_the_supply_bargains() {
+        let mut w = camp(7, Background::Mage);
+        let stock = &data().camp.stock;
+        let texts = stock
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.item.spell_text())
+            .collect::<Vec<_>>();
+        assert_eq!(texts.len(), 4);
+        for (i, row) in texts {
+            assert_eq!(row.trader, Trader::Witch);
+            assert!(w.buy_price(i).is_some());
+        }
+        for _ in 0..64 {
+            w.camp_stirs(&mut vec![]);
+            for index in [w.camp.dear.unwrap(), w.camp.cheap.unwrap()] {
+                assert!(!stock[index as usize].item.spell_text());
+            }
+        }
     }
 
     #[test]

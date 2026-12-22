@@ -248,6 +248,17 @@ impl Spell {
         }
     }
 }
+impl ItemKind {
+    pub fn spell_text(self) -> bool {
+        matches!(
+            self,
+            Self::SpellScroll
+                | Self::ArcaneSpellbook
+                | Self::BloodSpellbook
+                | Self::NecromancySpellbook
+        )
+    }
+}
 impl Item {
     pub fn scroll_spell(&self) -> Option<Spell> {
         (self.kind == ItemKind::SpellScroll)
@@ -732,13 +743,7 @@ impl World {
             if let Some(s) = item.scroll_spell() {
                 self.spell_rows(s, Some(id), &mut rows);
             }
-            if !matches!(
-                item.kind,
-                ItemKind::SpellScroll
-                    | ItemKind::ArcaneSpellbook
-                    | ItemKind::BloodSpellbook
-                    | ItemKind::NecromancySpellbook
-            ) {
+            if !item.kind.spell_text() {
                 continue;
             }
             for s in Spell::ALL {
