@@ -992,6 +992,7 @@ impl World {
         self.hints = t.hints;
         self.guests = t.guests;
         self.meetings = t.meetings;
+        self.refresh_mood();
         self.voices = t.voices;
         self.brew.salted_until = t.salted_until;
         self.haunt = t.haunt;
@@ -1409,7 +1410,7 @@ mod tests {
         let mut w = start(7);
         to_camp(&mut w);
         w.meetings.met.insert("smith".into());
-        w.meetings.mood = 2;
+        w.enjoy_fine_meal();
         w.learn_field(2);
         w.settlement.palisade = Some(0);
         // A sword in hand, a ring in the bag, a torc on the camp's
@@ -1456,6 +1457,7 @@ mod tests {
         assert_eq!(w.camp.banked, 55);
         assert!(w.meetings.met.contains("smith"));
         assert_eq!(w.mood(), 2);
+        assert_eq!(w.player().character.mood_check(), 1);
         w.meetings.met.insert("keeper".into());
         // The camp is the same camp.
         to_camp(&mut w);
@@ -1508,6 +1510,7 @@ mod tests {
         assert_eq!(w.settlement.town, Some(0));
         assert!(w.meetings.met.contains("smith") && w.meetings.met.contains("keeper"));
         assert_eq!(w.mood(), 2);
+        assert_eq!(w.player().character.mood_check(), 1);
         assert!(w.player().equipment[EquipSlot::Bag.index()].is_some());
     }
 

@@ -94,6 +94,10 @@
         // ---- Supplies and brews ----
         (id: "rations", name: "rations", plural: "rations", noun: "Bread",
          examine: "Hard bread, hard cheese and a strip of hard meat, wrapped in cloth. A day's food if you are not fussy."),
+        (id: "wooden_mug", name: "wooden mug", plural: "wooden mugs", noun: "Mug",
+         examine: "Oak staves held by two iron hoops. Someone has cut a nick in the handle for every friend who never came back."),
+        (id: "beer_skin", name: "beer skin", plural: "beer skins", noun: "Skin",
+         examine: "The keeper ties a yellow cord round the neck so you can tell which skin holds the beer."),
         (id: "bandages", name: "bandages", plural: "rolls of bandages", noun: "Linen",
          examine: "Clean linen strips and a pot of honey salve, for binding wounds before they bind you."),
         (id: "healing_draught", name: "healing draught", plural: "healing draughts", noun: "Draught",

@@ -4,6 +4,7 @@ use crate::{
     paint::TILE,
 };
 use dungeon_core::{
+    camp_walkers::Activity,
     data::data,
     light::{day_phase, DayPhase},
     settlement::{Plot, Site},
@@ -75,14 +76,43 @@ impl Art {
             if !(x0..x1).contains(&p.x) || !(y0..y1).contains(&p.y) || !world.is_visible(p) {
                 continue;
             }
-            self.player(
-                c,
-                at(p.x, p.y),
-                walker.facing_right,
-                beat.wrapping_add(i as u32),
-                Some(&background_slug(walker.background)),
-                Pose::Idle,
-            );
+            let frame = beat.wrapping_add(i as u32);
+            if walker.activity == Activity::Walking {
+                self.player(
+                    c,
+                    at(p.x, p.y),
+                    walker.facing_right,
+                    frame,
+                    Some(&background_slug(walker.background)),
+                    Pose::Idle,
+                );
+            } else {
+                let pair = if walker.activity == Activity::Mug {
+                    0
+                } else {
+                    2
+                };
+                self.blit_sheet(
+                    c,
+                    "camp/customers",
+                    walker.background as u32 * 6 + pair + (frame / 3) % 2,
+                    at(p.x, p.y),
+                    !walker.facing_right,
+                );
+            }
+        }
+        if world.at_camp() {
+            for sleeper in world.camp_sleepers() {
+                let p = sleeper.pos;
+                let frame = beat.wrapping_add(sleeper.route as u32);
+                self.blit_sheet(
+                    c,
+                    "camp/customers",
+                    sleeper.background as u32 * 6 + 4 + (frame / 4) % 2,
+                    at(p.x, p.y),
+                    false,
+                );
+            }
         }
     }
 

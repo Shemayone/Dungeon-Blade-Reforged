@@ -1529,7 +1529,7 @@ impl World {
 
     /// Charges the player `spent` hundredths of a turn and runs every other
     /// actor that is due before the player may act again.
-    fn pass_time(&mut self, spent: u32, events: &mut Vec<Event>) {
+    pub(crate) fn pass_time(&mut self, spent: u32, events: &mut Vec<Event>) {
         let before = self.time;
         let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
         let speed = self.player().speed();

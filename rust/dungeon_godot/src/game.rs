@@ -3857,6 +3857,33 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// What a visitor can see at the bar and under the open roofs.
+    #[func]
+    fn alehouse_line(&self) -> GString {
+        use dungeon_core::ItemKind;
+        let w = &self.world;
+        let mut line = format!(
+            "mood {} checks {}",
+            w.mood(),
+            w.player().character.mood_check()
+        );
+        for id in w.carried_items() {
+            let item = w.item(id);
+            if matches!(
+                item.kind,
+                ItemKind::WoodenMug | ItemKind::Waterskin | ItemKind::BeerSkin
+            ) {
+                line += &format!(" {:?} {}", item.kind, item.fuel);
+            }
+        }
+        for person in w.walkers().into_iter().chain(w.camp_sleepers()) {
+            if w.is_visible(person.pos) {
+                line += &format!(" {:?} {},{}", person.activity, person.pos.x, person.pos.y);
+            }
+        }
+        GString::from(line.as_str())
+    }
+
     /// Test script checkpoints for the different roof and crowd states.
     #[func]
     fn camp_checkpoint(&mut self, x: i32, y: i32, silver: i32, days: i32, dusk: bool) -> GString {
@@ -5710,7 +5737,8 @@ impl Game {
             .camp
             .mood
             .replace("{feeling}", self.world.mood_label())
-            .replace("{score}", &format!("{:+}", self.world.mood()));
+            .replace("{score}", &format!("{:+}", self.world.mood()))
+            .replace("{modifier}", &format!("{:+}", ch.mood_check()));
         let mut out = format!("  {}    {}\n\n", player.name.to_uppercase(), mood);
         for a in Attribute::ALL {
             let skills: Vec<String> = a
@@ -8792,10 +8820,7 @@ impl Game {
                 .iter()
                 .find(|w| w.pos == pos && self.menu_actions.is_empty())
             {
-                let line = dungeon_core::text::text()
-                    .camp
-                    .passer_by
-                    .replace("{trade}", walker.background.name());
+                let line = self.world.walker_description(*walker);
                 self.log(&line);
                 return;
             }

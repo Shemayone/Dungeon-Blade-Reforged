@@ -314,8 +314,21 @@ impl World {
         crate::faction::pick(&mut rng, &crate::text::text().living_given)
     }
 
-    fn burglar_bids(&self, friendly: bool) -> Vec<(ItemId, u32)> {
+    /// What a passing looter can still spend today after visiting the tap.
+    /// Crews underground and travellers on the moor keep their usual limit.
+    fn trading_purse(&self, who: Partner) -> u32 {
+        let spent = match who {
+            Partner::Walker(_, route) if self.at_camp() => {
+                crate::camp_walkers::purchases(route, self.turn())
+            }
+            _ => 0,
+        };
+        (terms().purse * 10).saturating_sub(spent)
+    }
+
+    fn burglar_bids(&self, who: Partner, friendly: bool) -> Vec<(ItemId, u32)> {
         let t = terms();
+        let budget = self.trading_purse(who);
         let rate = if friendly { t.sell.1 } else { t.sell.0 };
         self.carried_items()
             .into_iter()
@@ -339,7 +352,7 @@ impl World {
                     return None;
                 }
                 let price = item.value() * rate / 100;
-                (price > 0 && price <= t.purse * 10).then_some((id, price))
+                (price > 0 && price <= budget).then_some((id, price))
             })
             .collect()
     }
@@ -394,7 +407,7 @@ impl World {
                 w.stock.clone()
             }
             Page::Sell(start) => {
-                let bids = self.burglar_bids(c.friendly);
+                let bids = self.burglar_bids(who, c.friendly);
                 if a.sold || start > bids.len() {
                     return None;
                 }
@@ -411,7 +424,7 @@ impl World {
                 if bids.is_empty() {
                     w.nothing.clone()
                 } else {
-                    priced(&w.bid, t.purse * 10)
+                    priced(&w.bid, self.trading_purse(who))
                 }
             }
             Page::Rumours => {
@@ -827,6 +840,36 @@ mod tests {
     }
 
     #[test]
+    fn a_beer_at_the_counter_comes_out_of_the_customers_trading_silver() {
+        let (mut w, _) = street();
+        let purse = w.purse();
+        let budget = terms().purse * 10;
+        w.skip(100, &mut Vec::new());
+        for (activity, fare) in [
+            (crate::camp_walkers::Activity::Mug, crate::camp::Fare::Mug),
+            (
+                crate::camp_walkers::Activity::BeerSkin,
+                crate::camp::Fare::Beer,
+            ),
+        ] {
+            let customer = w
+                .camp_walkers()
+                .into_iter()
+                .find(|c| c.activity == activity)
+                .unwrap();
+            let who = Partner::Walker(w.camp.visit, customer.route);
+            let left = budget - crate::data::data().camp.fare[fare as usize].tenths;
+            assert_eq!(w.trading_purse(who), left);
+            assert!(w
+                .burglar_bids(who, true)
+                .iter()
+                .all(|(_, price)| *price <= left));
+        }
+        assert_eq!(w.purse(), purse);
+        assert_eq!(w.trading_purse(Partner::Crew(0)), budget);
+    }
+
+    #[test]
     fn a_burglar_cannot_buy_the_last_mask_on_a_stale_quote() {
         let (mut w, p) = street();
         w.region = Some(crate::region::Region::new(7));
@@ -842,8 +885,8 @@ mod tests {
             });
         }
         w.story_settle(&mut vec![]);
-        assert!(!w.burglar_bids(false).iter().any(|r| r.0 == first));
-        let quote = (0..w.burglar_bids(false).len())
+        assert!(!w.burglar_bids(p, false).iter().any(|r| r.0 == first));
+        let quote = (0..w.burglar_bids(p, false).len())
             .step_by(3)
             .flat_map(|i| actions(&w, p, Page::Sell(i)))
             .find(|o| matches!(o, Offer::Sell(id, ..) if *id == spare))
@@ -882,7 +925,7 @@ mod tests {
         let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
         w.refresh_sight();
         blocked(&mut w, p, offers[0]);
-        let (sale, bid) = (0..w.burglar_bids(false).len())
+        let (sale, bid) = (0..w.burglar_bids(p, false).len())
             .step_by(3)
             .flat_map(|i| actions(&w, p, Page::Sell(i)))
             .find_map(|o| match o {

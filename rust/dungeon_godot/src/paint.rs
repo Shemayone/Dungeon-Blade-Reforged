@@ -820,6 +820,8 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::CrossbowWorks
         | K::Rations
         | K::Waterskin
+        | K::WoodenMug
+        | K::BeerSkin
         | K::HealingDraught
         | K::Antidote
         | K::BogHerbs

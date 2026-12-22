@@ -579,6 +579,73 @@ def patron(name, pose):
     return p.image
 
 
+def customer(name, activity, beat):
+    """Unarmed looters at the counter, by the well and under blankets."""
+    import players
+    p = Paint(64, 64)
+    if activity == "sleep":
+        # Leave the pillow and bedstead visible around the shoulders.
+        f = players.Figure(name)
+        # Helmets and the sorcerer's circlet stay by the bed.
+        hair = {"knight": "mage", "warrior": "gravedigger", "sorcerer": "barbarian"}
+        players.head(f, hair.get(name, name), 0, 5)
+        p.image.alpha_composite(f.sprite().image)
+        p.line([(33, 17), (37, 17)], INK, 2)
+        y = 25 - 2*beat
+        edge, wool, fold = (("#183946", "#246274", "#68b3b0") if name == "barbarian"
+                            else ("#542138", "#ac4136", "#eb864a"))
+        p.box(13, y, 35, 54-y, edge, INK, 2)
+        p.box(15, y+1, 28, 48-y, wool)
+        p.line([(18, y+7), (18, 45), (24, 47)], fold, 2)
+        p.line([(35, y+5), (30, 42), (38, 45)], edge, 3)
+        p.box(13, y-2, 35, 7, edge, INK, 2)
+        p.box(16, y, 26, 2, fold)
+        for x in range(17, 44, 5):
+            p.box(x, 49, 2, 3, GOLD)
+        # Fold one hand over the hem.
+        p.oval(22, y+1, 5, 4, WOOD, INK)
+        p.box(19, y-1, 6, 2, "#dfa265")
+        return p.image
+
+    p.image.alpha_composite(players.frame(name, 2*beat, bare=True).sprite().image)
+    if activity == "mug":
+        # Staves, iron bands, froth. Raise the mug from waist to lip.
+        x, y = 47 - 4*beat, 27 - 10*beat
+        p.line([(43, 31), (x+4, y)], INK, 9)
+        p.line([(43, 31), (x+4, y)], WOOD, 5)
+        p.box(x, y-4, 12, 12, OAK, INK, 2)
+        p.box(x+3, y-1, 6, 6, BARK)
+        p.box(x-8, y-6, 16, 16, WOOD, INK, 2)
+        for n in (-5, -1, 3):
+            p.box(x+n, y-4, 2, 12, OAK)
+        for n in (-4, 5):
+            p.box(x-7, y+n, 14, 2, IRON)
+        p.oval(x, y-6, 8, 3, GOLD, INK)
+        for n in (-5, -1, 4):
+            p.oval(x+n, y-7, 3, 2, IVORY)
+        p.box(x-5, y-6, 3, 5, IVORY)
+        p.oval(x+8, y+3, 3, 4, "#d28752", INK)
+    else:
+        # The leather bladder swells beneath the open neck.
+        x, y = 50, 37 - beat
+        p.oval(x, y, 9 + beat, 10 + beat, WOOD, INK)
+        p.oval(x, y, 7 + beat, 8 + beat, OAK, BARK)
+        p.oval(x-3, y-2, 2, 4, "#eeb968")
+        p.box(x-4, y-15, 9, 8, WOOD, INK)
+        p.box(x-5, y-14, 11, 3, GOLD)
+        p.box(x-2, y-4, 5, 3, BARK)
+        p.line([(44, 30), (41, 38), (44, 45), (47, 45)], GOLD, 2)
+        for i in range(2):
+            p.box(x-1+i*3, y-21+3*((i+beat)%2), 3, 3, "#ace4ef")
+    return p.image
+
+
+def customers():
+    import players
+    return strip(customer(name, activity, beat) for name in players.NAMES
+                 for activity in ("mug", "skin", "sleep") for beat in range(2))
+
+
 def moor(seed, road=None):
     """Peat and damp clay. The four road bits join adjacent paths."""
     p = Paint(32, 32, seed+355)
@@ -774,6 +841,7 @@ def glow():
 
 def build():
     result = {"camp/fittings.png": strip(fixture(i) for i in range(6))}
+    result["camp/customers.png"] = customers()
     result["camp/market.png"] = strip(market(smith) for smith in (False, True))
     for name, w, h, door in (("fly", 3, 1, 1), ("bunk", 3, 2, 1),
                               ("pair", 4, 2, 1), ("crew", 5, 3, 2)):

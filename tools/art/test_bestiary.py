@@ -13,6 +13,13 @@ from players import NAMES, build as player_sheets
 
 
 class BestiaryTest(unittest.TestCase):
+    def test_camp_customers(self):
+        import grubstake
+        art = grubstake.customers()
+        with Image.open(ART / "camp/customers.png") as stored:
+            self.assertEqual(stored.size, (len(NAMES) * 6 * 64, 64))
+            self.assertEqual(stored.convert("RGBA").tobytes(), art.tobytes())
+
     def test_camp_guests(self):
         import camp_guests
         assets = camp_guests.build()

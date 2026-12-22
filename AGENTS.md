@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 63.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 928 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 30 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 64.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 939 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -152,7 +152,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `wound.rs` | Wounds by location and severity, bleeding, treatment |
 | `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
 | `carry.rs` (1,350) | Weight, burden bands, what a load does, packing |
-| `provisions.rs` | Food, water and mood. `data/provisions.ron` grades food, drink and rest. `data/text/mood.ron` holds the five labels. Tests cover daily limits, deprivation, recovery and unchanged checks. |
+| `provisions.rs` | Food, water and mood. `data/provisions.ron` grades food, drink and rest. `data/text/mood.ron` holds the five labels, meal preview and check modifier. Tests cover daily limits, the well, deprivation, recovery, actual rolls and odds. `check.rs` reads the modifier restored on load, replay, succession and travel. |
 
 ### Fighting and danger
 
@@ -243,9 +243,11 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `camp.rs` | Camp services, stock, prices, esteem, revels and idle lines. Specialist tests cover buying, refusals, unseen gem values and reversing a sale. |
+| Alehouse | `data/camp.ron` sets the keeper’s fare and drinking time. `data/text/camp.ron` holds the offers. Camp tests cover orders, payment, the clock, light and sleeping separately. `brew.rs` and `data/text/beer.ron` handle drinking. Tests cover multiple mugs, empty skins, saving, the codex prices and the separation of beer from water. |
 | `summons.rs` | Shared paths to the looter for the guard and guide. Two tests cover both permanent pavilion posts, yielding the way, visibility and separate saved meetings. The guard offers an ordinary walk to the pavilion and records delivery through `Meet`. `story.rs` checks the route, return from the field, other ways to obtain the mask, the 200 silver fallback and loading before and after the summons. `camp.rs` and `burglars.rs` check a single reserved mask in baskets, shares and old quotes. |
 | `meetings.rs` | `opening_dialogue` combines the first meeting in `data/text/meetings.ron` with existing replies. Only `Action::Meet` records it. Coverage includes speaker keys, distance, zero time, replay and reload. |
 | `camp_walkers.rs` | `World::camp_walkers` reads the roads in `data/camp_walkers.ron`. Tests walk each circuit and check that passers-by yield to the player and loose items, with no change to the save. `World::walkers` also follows `data/field_walkers.ron` on the surface. Tests cover routes, sight, obstructions, conversation, trading and recruitment. |
+| Camp customers | Each daily route takes a mug, one skin fill and a bed. Tests cover every trip, the cost against trading silver in `burglars.rs`, the greetings in `data/text/conversations.ron`, roof visibility and occupied beds. `World::camp_sleepers` keeps sleepers out of the street crowd. |
 | `trade.rs` | The counter: goods laid out, the haggle |
 | `settlement.rs` | The tent town's ground and seats |
 | `tutorial.rs` | Camp approach tests cover entry, retargeting, tight quarters, blocked paths, a free chat by the alehouse and returning after a tour. The advice tree lives in `data/text/tutorial.ron`. Radnar’s invitation, nearby square and lesson order. `tutorial_settle` runs after voices and on field changes. Tests cover refusal, payment, replay and a round trip. The fee lives in `camp.ron`, the lessons and key tokens in `data/text/tutorial.ron`. |
@@ -384,6 +386,8 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 **Practice probes.** `godot/tests/probe.gd` and `probe_guide.tscn` share key controls, fresh games and paired screenshots and text captures. Only these probes enable the last-action trace in `game.rs`, read with `qa_probe_events`.
 
+The `camp` run checks the price and duration of Drink and dice by keyboard. The `night` run uses `alehouse_line` to check customers, poor and fine meals, mood, reusable mugs, beer and water in an empty skin, both inn bunks and a private bedroll.
+
 **Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. The script samples `qa_combat_frame` after drawing, checks each contact in order and repeats the duel with rapid input. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs.
 
 **Prepared rites.** [The twelve rites](docs/magic/rites.md) lists the recipes, costs and effects. The `rituals` scenario in `godot/tests/rituals.gd` checks the list of twelve, the supply kit, cancelling an attribute sacrifice, stopping work and lighting an eternal flame. The old magic probe uses the historical casts for playback checks.
@@ -431,6 +435,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 **Moor mist.** `ONLY=mist python3 tools/art/build.py --extra` runs `tools/art/mist.py` to rebuild `surface/mist.png`. The front-end sheet test checks the path used by `mist.rs`.
 
+**Alehouse.** `tools/art/items_tools.py` draws the wooden mug, empty mug and beer skin, each with a separate pack picture. The front-end test checks the three states. `ONLY=grubstake python3 tools/art/build.py --extra` generates `camp/customers.png`. The bestiary test compares the six poses per background with the file.
+
 **The Red Princess.** `tools/art/creatures_sorceress.py` draws the two seated buyers and the blood sorceress. Rebuild with `python3 tools/art/build.py --creatures`. The `story` run captures the tent before and after `buyer_unveils`. `python3 tools/art/test_bestiary.py` checks every creature strip and the player sheets tinted for risen looters.
 
 **Maelis.** `tools/art/creatures_living.py` draws her chained, asleep without chains and awake. The front-end test `the_princess_can_lose_her_chains_without_waking` checks the three choices in `art::princess_look`. The `depths` and `steal` runs capture captivity and release.
@@ -465,7 +471,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 63. The rituals record follows magic. The looter carries the kit, scrying and pact between fields. Waiting circles and wards stay on their own field. The version 62 test checks worlds and replays with the older magic record and no prepared rites. Old lessons and scrolls map to the twelve entries on reading.
+- `save::VERSION` is 64. The mug, beer skin and keeper order are appended enum variants. A version 63 test checks old waterskins and replay actions. The saved mood supplies a derived check modifier and the clock supplies the visitor routines.
+- Version 63 added rituals after magic. The looter carries the kit, scrying and pact between fields. Waiting circles and wards stay on their own field. The version 62 test checks worlds and replays with the older magic record and no prepared rites. Old lessons and scrolls map to the twelve entries on reading.
 - Version 62 added magic. Magic follows the version 61 cairn record. Spellbooks, sheets, blood trails, servant equipment and field liquids survive saving and loading. Each field remembers wall checks and gold markers, disturbance scores and partial intervals. Tests cover migration from version 60, reloading and leaving a field on the shelf. Older fields start quiet with no checks used.
 - Version 60 added burial profiles and paired structure IDs for decoys. Earlier worlds and replays get an empty list. Tests check the version 59 tail and a round trip through the field shelf.
 - Version 59 appends field-local raid reports and plans, searched ground and the circular hill, plus the Dig action and DigGround job. World and replay tests restore version 58 with its mood and meetings. Previously made fields keep their ground. Version 58 appends `Personal` (meetings, mood and daily comforts) after `Goods`, `Meet` at the end of `Action` and `SleepHome` at the end of `Interaction`. Regional saves without an answer get one invitation, deferred until camp. Tests cover v55 through v57, paid lessons, goods, a matching refusal replay, missing or stale replay data, v58 persistence and walking up in both kept release saves. Field changes carry personal history, successors start fresh. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Version 58 restores pending invitations for older saves. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.

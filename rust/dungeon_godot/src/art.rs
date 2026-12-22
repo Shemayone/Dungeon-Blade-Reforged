@@ -65,6 +65,7 @@ pub struct Art {
 fn item_slug(item: &Item) -> String {
     match (item.kind, item.gem) {
         (ItemKind::Gem, Some(gem)) if item.identified => slug(gem.name()),
+        (ItemKind::WoodenMug, _) if item.fuel == 0 => "empty_mug".into(),
         (kind, _) => slug(kind.name()),
     }
 }
@@ -1239,6 +1240,26 @@ mod every_kind_has_a_picture {
                 .filter(|p| !has(p)),
         );
         assert!(missing.is_empty(), "no picture for {missing:?}");
+    }
+
+    #[test]
+    fn beer_has_distinct_inventory_and_ground_pictures_until_drained() {
+        let mut mug = super::Item::blank(ItemKind::WoodenMug);
+        let full = super::item_slug(&mug);
+        mug.fuel = 0;
+        let empty = super::item_slug(&mug);
+        let skin = super::item_slug(&super::Item::blank(ItemKind::BeerSkin));
+        assert_ne!(full, empty);
+        assert_ne!(
+            skin,
+            super::item_slug(&super::Item::blank(ItemKind::Waterskin))
+        );
+        for name in [full, empty, skin] {
+            for ending in ["", "_inv"] {
+                let path = format!("items/{name}{ending}");
+                assert!(has(&path), "no picture for {path}");
+            }
+        }
     }
 
     #[test]

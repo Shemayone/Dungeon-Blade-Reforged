@@ -90,8 +90,8 @@ pub struct CheckResult {
     pub degrees: u32,
 }
 
-/// The modifiers a character brings to any check of a skill: +1 for each
-/// supporting skill rated 4 or more.
+/// The modifiers a character brings to any check of a skill, including
+/// conditions and +1 for each supporting skill rated 4 or more.
 pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> {
     let mut all: Vec<Modifier> = Skill::ALL
         .into_iter()
@@ -114,6 +114,12 @@ pub fn standing_modifiers(character: &Character, skill: Skill) -> Vec<Modifier> 
     }
     if character.thirst() > 0 {
         all.push(Modifier::new("thirst", -(character.thirst() as i32)));
+    }
+    if character.mood_check() != 0 {
+        all.push(Modifier::new(
+            &crate::provisions::mood_text().modifier,
+            i32::from(character.mood_check()),
+        ));
     }
     all
 }

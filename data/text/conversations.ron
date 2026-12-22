@@ -117,6 +117,12 @@
     back: "Another question, if I may.",
     leave: "I'll be on my way.",
     street: "Passing burglar",
+    customers: {
+        Mug: ("{name} · {trade} · Buying a wooden mug of beer", "The trick is to keep the mug. Your next beer costs less."),
+        BeerSkin: ("{name} · {trade} · Paying to fill an empty skin with beer", "A skin of beer for the crew. I carry my water on the other hip."),
+        Water: ("{name} · {trade} · Filling an empty waterskin at the well", "Hear it gurgle? Bone dry when I got back. That last mile was a long one."),
+    },
+    sleeper: "{name}, the {trade}, sleeps with a pack for a pillow. You can hear a coin slide in it with each breath.",
     neutral: "A stranger",
     friendly: "Friendly",
     warning: "What should I watch for on the road?",

@@ -113,6 +113,10 @@ necklace, ring, ring_with_a_gem, necklace_with_a_gem.
 take one by two cells. A star, a drop or a skull marks the binding.
 The single-cell `spell_scroll` has a violet seal.
 
+`tools/art/items_tools.py` draws the single-cell `wooden_mug` with foam
+and `empty_mug` without it. The `beer_skin` uses the waterskin with a
+yellow cord at the neck. Draining it restores the ordinary waterskin.
+
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):
@@ -231,6 +235,9 @@ cloth in `fly`, `hut`, `pair`, `crew`, `shop`, `buyer`, `smith`, `healer`, `inn`
 `bunk` and `lodge` uses the noise function from `moor.py` and nine shades per dye.
 Each cell is 32 pixels across. The south threshold matches the plan’s door column.
 The wagon, board and furniture are in `wagon`, `post` and `fittings`.
+`camp/customers.png` holds six 64×64 frames per background in player order.
+The pairs show a wooden mug, a skin being filled and a sleeper in a bedroll.
+`tools/art/grubstake.py` draws them and `test_bestiary.py` checks the strip.
 
 The [sisters’ portraits](../../docs/play/sisters-portraits.png) are 96×96
 with transparent corners. Run `ONLY=maelis_portrait python3 tools/art/build.py --extra`

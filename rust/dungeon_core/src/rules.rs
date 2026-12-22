@@ -237,6 +237,9 @@ pub struct Character {
     /// Dawns gone without water, as many as count: a point off every
     /// check for each.
     thirst: u8,
+    /// Derived from the looter's saved mood when it changes or is loaded.
+    #[serde(skip)]
+    mood_check: i8,
 }
 
 impl Default for Character {
@@ -248,6 +251,7 @@ impl Default for Character {
             sun_shy: false,
             tipsy: false,
             thirst: 0,
+            mood_check: 0,
         }
     }
 }
@@ -289,6 +293,15 @@ impl Character {
 
     pub(crate) fn set_thirst(&mut self, thirst: u8) {
         self.thirst = thirst;
+    }
+
+    /// The signed effect of mood on a skill check.
+    pub fn mood_check(&self) -> i8 {
+        self.mood_check
+    }
+
+    pub(crate) fn set_mood_check(&mut self, modifier: i8) {
+        self.mood_check = modifier;
     }
 
     pub(crate) fn set_fear(&mut self, fear: u8) {

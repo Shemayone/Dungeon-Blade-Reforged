@@ -18,7 +18,7 @@ use serde::Deserialize;
 use crate::actor::ActorKind;
 use crate::background::Background;
 use crate::brew::recipes;
-use crate::camp::Trader;
+use crate::camp::{silver, Fare, Trader};
 use crate::combat::{CreatureStats, Edge, Family};
 use crate::data::data;
 use crate::entity::{Condition, ItemCategory, ItemKind, Material};
@@ -639,7 +639,9 @@ fn item_group(kind: ItemKind) -> &'static str {
         ItemCategory::Loot => "Grave goods",
         ItemCategory::Tool => match kind {
             K::Torch | K::OilLamp | K::OilFlask => "Light",
-            K::Bandage | K::Rations | K::Waterskin | K::Arrows => "Supplies",
+            K::Bandage | K::Rations | K::Waterskin | K::WoodenMug | K::BeerSkin | K::Arrows => {
+                "Supplies"
+            }
             K::HealingDraught
             | K::Antidote
             | K::FirePot
@@ -703,6 +705,9 @@ fn traders(kind: ItemKind) -> Vec<String> {
     // One line a trader: "Hild Ironmouth (the smith): iron; steel from
     // the palisade".
     let mut out: Vec<(Trader, Vec<String>)> = Vec::new();
+    if matches!(kind, ItemKind::WoodenMug | ItemKind::BeerSkin) {
+        out.push((Trader::Keeper, Vec::new()));
+    }
     for row in &data().camp.stock {
         if row.item != kind {
             continue;
@@ -771,6 +776,17 @@ fn difficulty_name(d: crate::check::Difficulty) -> String {
     format!("{d:?}")
 }
 
+// A mug comes with a drink and the looter brings their own skin.
+// The keeper's prices differ from the value of the vessels at the fence.
+fn item_price(kind: ItemKind) -> String {
+    let order = match kind {
+        ItemKind::WoodenMug => Fare::Mug,
+        ItemKind::BeerSkin => Fare::Beer,
+        _ => return kind.def().price.to_string(),
+    };
+    silver(data().camp.fare[order as usize].tenths)
+}
+
 fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
     let d = kind.def();
     let mut rows = vec![
@@ -813,7 +829,7 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
         None if kind == ItemKind::Gem => {
             rows.push(("Value".to_string(), "by the stone: see [[gem]]".to_string()))
         }
-        None => rows.push(("Price".to_string(), format!("{} silver", d.price))),
+        None => rows.push(("Price".to_string(), format!("{} silver", item_price(kind)))),
     }
     if d.bundle > 1 {
         rows.push(("Sold as".to_string(), format!("a bundle of {}", d.bundle)));
@@ -1174,7 +1190,7 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                             link(&item_id(k), &capital(k.name())),
                             format!("{} by {}", d.size.0, d.size.1),
                             stones(d.weight),
-                            d.price.to_string(),
+                            item_price(k),
                         ])
                     })
                     .collect(),
@@ -1542,5 +1558,13 @@ mod tests {
         assert!(sword
             .plain()
             .contains(&format!("{} silver in iron", ItemKind::Sword.def().price)));
+        for (id, order) in [("wooden_mug", Fare::Mug), ("beer_skin", Fare::Beer)] {
+            let price = silver(data().camp.fare[order as usize].tenths);
+            assert!(codex()
+                .get(id)
+                .unwrap()
+                .plain()
+                .contains(&format!("{price} silver")));
+        }
     }
 }

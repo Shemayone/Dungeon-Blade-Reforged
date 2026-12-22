@@ -141,6 +141,19 @@ impl Plot {
         let (x, y) = self.outside();
         (y..y + reach).contains(&p.y) && (x..x + self.plan().span).contains(&p.x)
     }
+    /// Also used when planning a walk before any tents have been pitched.
+    pub(crate) fn connects(a: GridPos, b: GridPos, pa: Option<&Plot>, pb: Option<&Plot>) -> bool {
+        if pa == pb {
+            return true;
+        }
+        let crosses = |p: Option<&Plot>, inside: GridPos, out: GridPos| {
+            p.is_none_or(|p| {
+                p.plan().span == 0
+                    || (inside.x == out.x && inside.y + 1 == out.y && p.approach(out, 1))
+            })
+        };
+        crosses(pa, a, b) && crosses(pb, b, a)
+    }
 }
 
 /// Day at the start of the first qualifying night. Completed work is
@@ -237,6 +250,12 @@ impl World {
     }
     pub(crate) fn camp_fitting(&self, pos: GridPos) -> Option<String> {
         let i = match self.camp_tile(pos)? {
+            '1' if !self.covered(pos) => {
+                if let Some(sleeper) = self.camp_sleepers().find(|w| w.pos == pos) {
+                    return Some(self.walker_description(sleeper));
+                }
+                0
+            }
             ch @ '1'..='5' => ch as usize - '1' as usize,
             'T' => 5,
             '+' | '=' | '!' | '?' | '~' | '%' => {
@@ -309,17 +328,7 @@ impl World {
         if Some(a.level) != self.camp.level {
             return true;
         }
-        let (pa, pb) = (self.camp_plot(a), self.camp_plot(b));
-        if pa == pb {
-            return true;
-        }
-        let crosses = |p: Option<&Plot>, inside: GridPos, out: GridPos| {
-            p.is_none_or(|p| {
-                p.plan().span == 0
-                    || (inside.x == out.x && inside.y + 1 == out.y && p.approach(out, 1))
-            })
-        };
-        crosses(pa, a, b) && crosses(pb, b, a)
+        Plot::connects(a, b, self.camp_plot(a), self.camp_plot(b))
     }
     pub(crate) fn reserved_entrance(&self, p: GridPos) -> bool {
         Some(p.level) == self.camp.level

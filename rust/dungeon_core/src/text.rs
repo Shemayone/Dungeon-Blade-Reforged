@@ -221,12 +221,24 @@ pub struct Person {
     pub farewells: Vec<String>,
 }
 
-/// What the looter remembers of a night at the alehouse.
+/// What the looter remembers of a round at the alehouse.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Carousing {
+    pub duration: String,
+    pub wager: String,
+    pub stolen: String,
+    pub stolen_coin: String,
+    pub legend: String,
     pub modest: Vec<String>,
     pub generous: Vec<String>,
     pub ruinous: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct FareText {
+    pub label: String,
+    pub note: String,
+    pub served: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -243,6 +255,11 @@ pub struct CampText {
     pub arrival: Vec<String>,
     pub people: Vec<Person>,
     pub carousing: Carousing,
+    pub fare: std::collections::HashMap<crate::camp::Fare, FareText>,
+    pub need_mug: String,
+    pub need_skin: String,
+    pub need_water: String,
+    pub well: [String; 2],
     pub epitaphs: Vec<String>,
     pub hireling: Hireling,
     pub old_hand: OldHand,
@@ -762,6 +779,11 @@ fn load() -> Result<Text, String> {
     camp.old_hand.greetings.iter_mut().for_each(fix);
     camp.old_hand.leaving.iter_mut().for_each(fix);
     camp.epitaphs.iter_mut().for_each(fix);
+    for row in camp.fare.values_mut() {
+        fix(&mut row.label);
+        fix(&mut row.note);
+        fix(&mut row.served);
+    }
     for lines in [
         &mut camp.carousing.modest,
         &mut camp.carousing.generous,
