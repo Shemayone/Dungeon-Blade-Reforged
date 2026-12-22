@@ -446,6 +446,20 @@ impl World {
         };
     }
 
+    /// Cups and skins of blood at hand.
+    pub(crate) fn blood_in_reach(&self) -> Vec<ItemId> {
+        let here = self.player().pos;
+        let lying = (-1..=1)
+            .flat_map(|dy| (-1..=1).map(move |dx| here.offset(dx, dy)))
+            .filter_map(|p| self.levels[p.level].cell(p.x, p.y))
+            .flat_map(|c| c.items.iter().copied());
+        self.carried_items()
+            .into_iter()
+            .chain(lying)
+            .filter(|i| self.item(*i).blood().is_some() && self.vessel_in_hand(*i))
+            .collect()
+    }
+
     fn vessel_in_hand(&self, id: ItemId) -> bool {
         self.carried_items().contains(&id)
             || (self.item(id).kind == ItemKind::BurialCup && self.item_in_reach(id))

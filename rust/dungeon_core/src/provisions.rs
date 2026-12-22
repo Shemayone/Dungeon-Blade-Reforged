@@ -221,6 +221,7 @@ impl World {
     pub(crate) fn refresh_mood(&mut self) {
         let adjustment = check_adjustment(self.mood());
         self.player_mut().character.set_mood_check(adjustment);
+        self.refresh_blade_hunger();
     }
 
     fn mood_after(&self, by: i8) -> i8 {

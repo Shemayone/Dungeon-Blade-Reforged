@@ -1047,6 +1047,7 @@ impl World {
                     self.story.follower = None;
                 }
                 self.voices.blessing = true;
+                self.blade_minds(1, "minds_freed", events);
                 self.voices.current = None;
                 events.push(Event::Whisper(line));
                 self.lay_whisperer(events);

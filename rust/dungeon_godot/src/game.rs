@@ -754,7 +754,9 @@ impl INode2D for Game {
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
                     // A concealed recess is plain wall until it is found.
+                    // Nobody stands where one of the camp has walked off.
                     if st.hidden
+                        || (st.gone && matches!(st.kind, StructureKind::CampFolk(_)))
                         || (st.kind == StructureKind::Remains && self.feedback.falling_at(pos))
                     {
                         continue;
@@ -2442,20 +2444,34 @@ impl Game {
             let Some(events) = self.world.qa_elven(&what) else {
                 return GString::from("refused");
             };
-            for event in events {
-                if let Event::Message(text) = event {
-                    self.log(&text);
-                }
-            }
-            self.clear_the_ground();
-            let target = self.player_pixel_center();
-            if let Some(camera) = &mut self.camera {
-                camera.set_position(target);
-                camera.reset_smoothing();
-            }
+            self.qa_moved(events);
         }
         self.refresh_ui();
         GString::from(self.world.elven_line().as_str())
+    }
+
+    /// The Dungeon Blade: `what` moves it on, as `World::qa_blade` tells,
+    /// and "field" walks on until the forge is under the looter's feet.
+    /// For the test scripts.
+    #[func]
+    fn blade_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if what == "field" {
+            // On from one maze field to the next, to the one with the forge.
+            while let Some(to) = self.world.qa_seek_forge() {
+                self.walk_to_field(to);
+                if self.world.region().is_some_and(|r| r.here != to) {
+                    return GString::from("refused");
+                }
+            }
+        } else if !what.is_empty() {
+            let Some(events) = self.world.qa_blade(&what) else {
+                return GString::from("refused");
+            };
+            self.qa_moved(events);
+        }
+        self.refresh_ui();
+        GString::from(self.world.blade_line().as_str())
     }
 
     /// Turns from the leads to what has been read, and back.
@@ -5630,6 +5646,7 @@ impl Game {
             ActorKind::LoreReader => "lore_reader",
             ActorKind::ManAtArms if self.world.is_varashi(id) => "varashi",
             ActorKind::ManAtArms if self.world.is_vergevil(id) => "vergevil",
+            ActorKind::ManAtArms if self.world.is_hild(id) => "smith",
             ActorKind::ManAtArms => "man_at_arms",
             ActorKind::Princess => self
                 .world
@@ -9736,6 +9753,22 @@ fn unsettled(line: &str, fear: dungeon_core::dread::Fear, age: usize) -> String 
 }
 
 impl Game {
+    /// A test hook has moved the looter: what was said goes to the log,
+    /// and the camera follows.
+    fn qa_moved(&mut self, events: Vec<Event>) {
+        for event in events {
+            if let Event::Message(text) = event {
+                self.log(&text);
+            }
+        }
+        self.clear_the_ground();
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+    }
+
     /// Whether this game is the main scene of a run that asked for a
     /// scripted scenario: then it hands over to `res://tests/smoke.tscn`.
     fn hands_over_to_the_runner(&mut self) -> bool {
@@ -9766,6 +9799,9 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
     use dungeon_core::ItemKind as K;
     Some(match kind {
         K::Sword => "sword",
+        K::DungeonBlade => "blade",
+        K::HungryBlade => "hungry",
+        K::SpeakingBlade => "speaking",
         K::TwoHandedSword => "greatsword",
         K::Dagger | K::Knife => "dagger",
         K::Spear => "spear",

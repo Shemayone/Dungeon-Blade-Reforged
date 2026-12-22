@@ -120,6 +120,14 @@ The `burial_cup` is the silver goblet with blood above the rim, and
 becomes that goblet when it is emptied. The `skin_of_blood` has a red
 cloth at the neck, the `foul_skin` is slack and crusted.
 
+`tools/art/blade.py` draws everything of the Dungeon Blade: the items
+`piece_of_a_blade`, `dungeon_blade` (three dark seams where the pieces
+met), `hungry_blade` (black, a red channel, a guard of thorns) and
+`speaking_blade` (pale, with green writing), the sheets `held_blade_*`,
+`held_hungry_*` and `held_speaking_*`, and `portraits/speaking_blade.png`,
+Radnar's own portrait as a polished blade gives it back. Rebuild with
+`ONLY=blade`. Hild on the road is the camp's `creatures/smith.png`.
+
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):
@@ -457,7 +465,7 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 | --- | --- |
 | `armour_leather_*`, `armour_mail_*` | a leather or mail coat is worn |
 | `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
-| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp) | in the main hand |
+| `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking) | in the main hand |
 | `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
 
 `Art::player_dressed` lays them in that order; `game.dress_line()` names

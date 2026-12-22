@@ -126,6 +126,8 @@ pub enum Sound {
     MetalDrop,
     /// Something worth remembering in the hand.
     NotableFind,
+    /// A sword shouting.
+    SwordShout,
 }
 
 impl Sound {
@@ -167,6 +169,7 @@ impl Sound {
             Self::CurseToll => "a bell, where there is no bell",
             Self::LockTurn => "a lock being worked",
             Self::SpikeDriven => "hammering",
+            Self::SwordShout => "a voice like a struck bell",
             Self::SpiderSkitter => "something many-legged and quick",
             Self::BeetleClick => "a dry clicking",
             Self::GhoulSnarl => "a snarl",

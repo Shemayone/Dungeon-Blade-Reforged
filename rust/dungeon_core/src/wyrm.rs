@@ -430,7 +430,7 @@ impl World {
     /// time.
     fn wyrm_renews(&mut self, id: ActorId, now: u64, events: &mut Vec<Event>) {
         let every = rules().wyrm.renew_every;
-        let bound = self.princess_bound();
+        let closes = self.princess_bound() && !self.wound_stays_open(id);
         let Some(d) = self.depths.as_mut() else {
             return;
         };
@@ -438,7 +438,7 @@ impl World {
             return;
         }
         d.wyrm.renew_at = now + every;
-        if !bound || self.actors[id.0 as usize].hits_taken == 0 {
+        if !closes || self.actors[id.0 as usize].hits_taken == 0 {
             return;
         }
         d.wyrm.renewed += 1;

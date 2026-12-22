@@ -180,6 +180,7 @@ impl World {
             }
         }
         lines.extend(self.pouring_lines(id));
+        lines.extend(self.blade_lines(id));
         if !carried {
             return lines;
         }

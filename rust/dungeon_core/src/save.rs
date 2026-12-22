@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 68;
+pub const VERSION: u32 = 69;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -108,7 +108,14 @@ const MIGRATIONS: &[Migration] = &[
     before_treatment,
     before_leads,
     before_the_cups,
+    before_the_blade,
 ];
+
+// Items, topics, interactions and actions are appended.
+// restore_world_tail adds a country where no piece has been found.
+fn before_the_blade(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Items, spells and actions are appended. restore_world_tail adds a camp
 // that has never seen a cup.
@@ -1022,7 +1029,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix =
+            World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1060,6 +1068,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(66, crate::expedition::Expeditions);
     field!(67, crate::leads::Quests);
     field!(68, crate::elven::ElvenCups);
+    field!(69, crate::blade::Blade);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1244,6 +1253,9 @@ mod tests {
         if version < 68 {
             tail.extend(postcard::to_allocvec(&w.elven).unwrap());
         }
+        if version < 69 {
+            tail.extend(postcard::to_allocvec(&w.blade).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1334,6 +1346,18 @@ mod tests {
         assert_eq!(w.elven, crate::elven::ElvenCups::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 67, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_68_starts_with_no_piece_of_the_blade_found() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 68, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.blade, crate::blade::Blade::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 68, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

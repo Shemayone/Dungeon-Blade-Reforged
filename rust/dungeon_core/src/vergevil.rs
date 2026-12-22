@@ -407,7 +407,7 @@ impl World {
             Does::Take | Does::TeachPour => self.leads_full().then(|| t.full.clone()),
             Does::SetOut | Does::Pair => self.contract_refusal(Trade::ManAtArms, false),
             Does::HearGrave => self.grave_mound().is_none().then(|| t.no_grave.clone()),
-            _ => None,
+            _ => self.blade_refusal(does),
         }
     }
 
@@ -470,7 +470,15 @@ impl World {
                 self.quests.camp.vergevil.known.insert(Known::Step);
                 events.push(Event::Advanced);
             }
-            _ => self.elven_deed(does, events),
+            Does::TeachPour
+            | Does::GiveElf
+            | Does::GiveFalse
+            | Does::FalseCaught
+            | Does::SellHer
+            | Does::Search
+            | Does::SearchFails
+            | Does::LearnSpells => self.elven_deed(does, events),
+            _ => return self.blade_deed(does, events),
         }
         false
     }

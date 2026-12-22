@@ -162,6 +162,8 @@ pub enum Topic {
     Talk(crate::talk::Key),
     /// The first page of Varashi's lover.
     Lover,
+    /// Radnar's, from inside the Dungeon Blade.
+    Blade,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,6 +204,8 @@ pub enum Portrait {
     King,
     Maelis,
     Lover,
+    /// Radnar in the steel.
+    Blade,
 }
 
 pub struct Dialogue {
@@ -268,6 +272,7 @@ impl World {
             Topic::Audience(asked) => return self.audience_page(*asked),
             Topic::Talk(key) => return self.talk_page(*key),
             Topic::Lover => return self.lover_page(),
+            Topic::Blade => return self.blade_page(),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -297,6 +302,7 @@ impl World {
             | Topic::Audience(_)
             | Topic::Talk(_)
             | Topic::Lover
+            | Topic::Blade
             | Topic::Lesson(_)
             | Topic::Fighter => {
                 unreachable!()

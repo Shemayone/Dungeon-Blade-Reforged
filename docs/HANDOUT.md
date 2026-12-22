@@ -1330,3 +1330,18 @@ The third part of the plan. Petr set the outline: Radnar is half elf and lonely,
 - **It belongs to the camp.** The next looter finds him as the last one left him, and can still be taught the spells.
 
 Save 68 appends `World::elven`, three items, two spells and two liquid actions. Playtesting should check how many trips three skins take, and whether anybody finds the mug of water.
+
+### The Dungeon Blade, 22 December 2026 (save version 69)
+
+The fourth part of the plan. Petr set the outline: one sword in three pieces, three ways to have it, and a choice that cannot be taken back. Hild makes it whole. Ysveth ties it to the looter with the looter's own blood. Radnar tries to put the last of the elves into it and goes in himself.
+
+- **The pieces** come from the three hands of the lich, one each. A hand that fell in an older save gives its piece up the next time the looter is in its field, and a country without all three hands lets the others give two. Nobody buys a piece or either of the two changed swords, though the plain one sells like any good sword, and crews that strip the dead leave it as scrap, so the quest cannot be sold or lost.
+- **Hild below ground.** She was written as somebody who has never been down there, and she talks because she is afraid. It is loud enough to be heard next door. She is an ordinary hired hand in the rules, free of charge, and she can die. Then the smithy stays shut for good. Without her the forge asks for a severe Crafting check, so losing her makes the sword harder and not impossible.
+- **The Smith-King's hammer** cuts the work from nine heats to four. Every heat is as loud as a spike being driven.
+- **What the sword is for.** A wound from it does not close, so a hand killed with it never stands again, vessel or not, and the Wyrm does not knit while the princess is bound. On those four a wound counts for at least 4 Hits (7 for the bound one, 5 for the speaking one), which brings the Wyrm down in a third of the blows an ordinary sword needs. It still has to be hit.
+- **The bound one** (10 damage) comes back to the hand from anywhere. Each day without blood costs more: spirits, then 1 off every check, then a wound a night. Only the living feed it, so it is easy to keep among looters and hard to keep among the dead. A skin of blood or the looter's own arm will do.
+- **The speaking one** (7 damage, parry 2) names what is behind a shut door and hears hidden rooms. Radnar keeps his opinions in there. Raising the dead and breaking a truce cost his good will, and when it runs out he shouts. Letting him go means breaking the sword.
+- **Three items, not one with a flag,** so each has its own line in `items.ron`, its own picture and its own page.
+- **When a looter dies** the bond ends. A crew takes the sword, and the last of them to fall drops it.
+
+Save 69 appends `World::blade`, four items, a state, two speakers and one action. Playtesting should check whether anybody keeps the plain sword, and how often Hild comes home.
