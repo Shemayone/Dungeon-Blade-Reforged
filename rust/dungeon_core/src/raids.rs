@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Outcome {
     Fail,
     Partial,
@@ -18,7 +18,7 @@ pub(crate) enum Outcome {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reports {
     /// Rival index to intended room. Both lists are stable within a field.
-    plans: BTreeMap<usize, usize>,
+    pub(crate) plans: BTreeMap<usize, usize>,
     planned: Option<u32>,
     /// Word of a blocked dig survives the crew that first wanted it.
     pub(crate) deferred: std::collections::BTreeSet<usize>,
@@ -32,7 +32,9 @@ pub struct Reports {
 pub(crate) struct Rules {
     pub dig: u32,
     maze: u32,
-    minimum_party: u8,
+    pub minimum_party: u8,
+    pub march_turns: u32,
+    pub patience: u32,
     lost_below: u32,
     fail: u32,
     partial: u32,
@@ -60,6 +62,8 @@ impl Rules {
             || r.fail + r.partial > 100
             || !(1..100).contains(&r.partial_percent)
             || r.minimum_party == 0
+            || !(1..=100).contains(&r.march_turns)
+            || r.patience == 0
             || r.stories == 0
             || r.maze_silver.0 < 2
             || r.maze_silver.0 > r.maze_silver.1
@@ -91,6 +95,7 @@ pub(crate) fn rules() -> &'static Rules {
 struct Lines {
     heading: String,
     warning: Vec<String>,
+    expedition: crate::expedition::Lines,
     lost: String,
     fail: Vec<String>,
     partial: Vec<String>,
@@ -114,7 +119,11 @@ fn lines() -> &'static Lines {
     })
 }
 
-fn tell(line: &str, name: &str, leader: &str, place: &str) -> String {
+pub(crate) fn expedition_lines() -> &'static crate::expedition::Lines {
+    &lines().expedition
+}
+
+pub(crate) fn tell(line: &str, name: &str, leader: &str, place: &str) -> String {
     crate::camp::sentence(
         &line
             .replace("{gang}", name)
@@ -143,6 +152,9 @@ impl World {
     }
 
     pub(crate) fn record_live_raid(&mut self, g: usize, at: GridPos, outcome: Outcome) {
+        if outcome != Outcome::Fail {
+            self.expeditions.digs += 1;
+        }
         let place = self
             .place_said(at)
             .unwrap_or_else(|| lines().unknown.clone());
@@ -179,7 +191,7 @@ impl World {
         )
     }
 
-    fn destination(&self, n: usize) -> String {
+    pub(crate) fn destination(&self, n: usize) -> String {
         let room = &self.rooms[n];
         let district = &self.districts[room.zone as usize - 1].name;
         let (x, y, w, h) = room.rect;
@@ -227,11 +239,12 @@ impl World {
             for (r, crew) in self.rivals.iter().enumerate() {
                 if crew.lost
                     || crew.members < rules().minimum_party
+                    || self.rival_in_field(crew)
                     || !self.play_rng.percent(rules().maze)
                 {
                     continue;
                 }
-                let rooms = candidates.get_or_insert_with(|| self.raid_rooms());
+                let rooms = candidates.get_or_insert_with(|| self.reachable_raid_rooms());
                 if !rooms.is_empty() {
                     let index = self.play_rng.below_incl(rooms.len() as u32 - 1);
                     self.raids
@@ -297,29 +310,37 @@ impl World {
             let crew = &self.rivals[r];
             tell(&lines().lost, &crew.name, &crew.leader, &place)
         } else {
-            let outcome = self.raid_outcome();
-            let pos = self.play_rng.choose(&floor);
-            if outcome != Outcome::Full {
-                self.raid_trace(r, pos, outcome);
-            }
-            if outcome != Outcome::Fail {
-                let (min, max) = rules().maze_silver;
-                let gross = self.play_rng.range(min as i32, max as i32) as u32;
-                let dropped = if outcome == Outcome::Partial {
-                    let coins = (gross - gross * rules().partial_percent / 100).clamp(1, gross - 1);
-                    for find in crate::loot::coins(coins as i32) {
-                        self.put(find, ItemLocation::Ground(pos));
-                    }
-                    coins
-                } else {
-                    0
-                };
-                self.rivals[r].haul += gross - dropped;
-            }
+            let (outcome, silver) = self.raid_haul(r, &floor);
+            self.rivals[r].haul += silver;
             self.raid_story(r, &place, outcome)
         };
         self.report_raid(line, events);
         true
+    }
+
+    /// The same single roll and the same recoverable goods whether or
+    /// not the looter stayed in the field to see the end of the dig.
+    pub(crate) fn raid_haul(&mut self, r: usize, floor: &[GridPos]) -> (Outcome, u32) {
+        let outcome = self.raid_outcome();
+        let pos = self.play_rng.choose(floor);
+        if outcome != Outcome::Full {
+            self.raid_trace(r, pos, outcome);
+        }
+        if outcome == Outcome::Fail {
+            return (outcome, 0);
+        }
+        self.expeditions.digs += 1;
+        let (min, max) = rules().maze_silver;
+        let gross = self.play_rng.range(min as i32, max as i32) as u32;
+        let mut carried = gross;
+        if outcome == Outcome::Partial {
+            let coins = (gross - gross * rules().partial_percent / 100).clamp(1, gross - 1);
+            for find in crate::loot::coins(coins as i32) {
+                self.put(find, ItemLocation::Ground(pos));
+            }
+            carried -= coins;
+        }
+        (outcome, carried)
     }
 }
 

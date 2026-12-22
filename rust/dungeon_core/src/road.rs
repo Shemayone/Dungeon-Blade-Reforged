@@ -169,6 +169,7 @@ pub struct RoadText {
     pub hour: String,
     pub minute: String,
     pub recovery: String,
+    pub improving: String,
     pub dawn: Dawn,
     pub names: Names,
     pub trail: TrailWords,

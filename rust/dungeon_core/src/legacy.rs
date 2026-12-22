@@ -971,8 +971,11 @@ mod tests {
         w.die("A fall".into(), &mut Vec::new());
         let mut spared = w.clone();
         spared.set_forgiving(true);
+        let day = (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS) * crate::schedule::TURN;
+        let treated = spared.time();
         spared.wake_spared();
-        assert_eq!(spared.recovery, [None]);
+        assert!(spared.time() > treated);
+        assert_eq!(spared.recovery, [Some(treated + 3 * day)]);
         heir(&mut w);
         assert!(w.recovery.is_empty());
     }

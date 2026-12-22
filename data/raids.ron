@@ -3,6 +3,10 @@
     dig: 35,
     maze: 12,
     minimum_party: 3,
+    // A marching crew takes this many turns per step. If a way stays
+    // blocked for this many attempts, they call off the expedition.
+    march_turns: 2,
+    patience: 20,
     lost_below: 50,
     // Apply after survival and to live gangs when their work finishes.
     // Remaining outcomes are full hauls.

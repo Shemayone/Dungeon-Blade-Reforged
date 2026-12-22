@@ -351,7 +351,7 @@ impl World {
         }
         self.rivals()
             .iter()
-            .find(|r| !r.lost && !self.gangs().iter().any(|g| g.name == r.name))
+            .find(|r| !r.lost && !self.rival_in_field(r))
     }
     pub(crate) fn table_talk(&self, pos: GridPos) -> bool {
         matches!(self.camp_tile(pos), Some('~' | '%')) || self.table_service(pos).is_some()
@@ -439,6 +439,23 @@ impl World {
             severity: crate::wound::Severity::Light,
             treated: false,
         });
+    }
+
+    /// Two dressings at once for the character sheet and time skip checks.
+    #[doc(hidden)]
+    pub fn qa_dressed_wounds(&mut self) {
+        use crate::wound::{Location, Severity, Wound};
+        for (location, severity) in [
+            (Location::Legs, Severity::Serious),
+            (Location::Body, Severity::Light),
+        ] {
+            self.record_wound(Wound {
+                location,
+                severity,
+                treated: false,
+            });
+            self.treat_wound(self.player().health.wounds.len() - 1);
+        }
     }
 
     /// Scripted visual checks advance the ordinary clock, including dawns.

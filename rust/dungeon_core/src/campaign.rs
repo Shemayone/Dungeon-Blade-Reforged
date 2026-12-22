@@ -858,8 +858,16 @@ impl Bot {
                 if w.at_camp() || w.over.is_some() || w.player().pos.level != 0 {
                     break;
                 }
-                self.fight(w);
-                self.act(w, Action::TakeWay(here));
+                if self.fight(w) {
+                    continue;
+                }
+                // A refused trip costs no time. Let a distant pursuer
+                // catch up or lose the trail before trying to leave.
+                if w.fight_on {
+                    self.act(w, Action::Wait);
+                } else {
+                    self.act(w, Action::TakeWay(here));
+                }
             }
             if w.at_camp() || w.over.is_some() {
                 return;
@@ -1711,6 +1719,27 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_looter_faces_a_pursuer_before_taking_the_trail_home() {
+        let b = Background::Knight;
+        let mut w = World::new_practice(7, "Greedy", b.character(), Some(b));
+        let trail = w.camp.trailhead.unwrap();
+        w.player_mut().pos = trail;
+        let hunter = w
+            .spawn_actor(crate::ActorKind::Bogwalker, trail.offset(0, 3))
+            .unwrap();
+        w.refresh_sight();
+        w.start_hunting(hunter, false, &mut Vec::new());
+        w.fight_on = true;
+        let before = w.turn();
+        w.perform(Action::TakeWay(0));
+        assert_eq!(w.turn(), before);
+        assert!(!w.at_camp());
+        Bot::new(&w, b).go_home(&mut w);
+        assert!(!w.actor(hunter).alive);
+        assert!(w.at_camp());
+    }
 
     #[test]
     fn the_looter_waits_out_a_haunting_before_lifting_the_gate() {

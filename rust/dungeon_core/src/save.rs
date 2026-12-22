@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 65;
+pub const VERSION: u32 = 66;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -105,7 +105,14 @@ const MIGRATIONS: &[Migration] = &[
     before_rituals,
     before_alehouse,
     before_recovery,
+    before_treatment,
 ];
+
+// The existing clocks gain new rules after reading the wounds and saved
+// time. restore_world_tail inserts the field's empty expedition record.
+fn before_treatment(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Only worlds and replay starts gain the timer list. Insert it with
 // restore_world_tail, then start the clocks from the saved time.
@@ -765,8 +772,8 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     }
     restore_invitation(&mut world, header.version, dir);
     world.refresh_mood();
-    if header.version < 65 {
-        world.start_recovery();
+    if header.version < 66 {
+        world.restore_treatment(header.version);
     }
     Ok(world)
 }
@@ -1001,7 +1008,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1036,6 +1043,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(62, crate::spells::Magic);
     field!(63, crate::ritual::Rituals);
     field!(65, Vec<Option<u64>>);
+    field!(66, crate::expedition::Expeditions);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1050,8 +1058,8 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     let mut replay = read_replay(bytes, version)?;
     restore_invitation(&mut replay.start, version, None);
     replay.start.refresh_mood();
-    if version < 65 {
-        replay.start.start_recovery();
+    if version < 66 {
+        replay.start.restore_treatment(version);
     }
     Ok(replay)
 }
@@ -1211,6 +1219,9 @@ mod tests {
         if version < 65 {
             tail.extend(postcard::to_allocvec(&w.recovery).unwrap());
         }
+        if version < 66 {
+            tail.extend(postcard::to_allocvec(&w.expeditions).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1231,12 +1242,11 @@ mod tests {
         (w, actions)
     }
 
-    #[test]
-    fn version_64_starts_recovery_at_load_and_later_saves_keep_the_deadline() {
+    fn injured_looter() -> World {
         use crate::wound::{Location, Severity, Wound};
         let (mut old, _) = played(7, 0);
         old.start_at_camp(30);
-        old.skip(17, &mut Vec::new());
+        old.skip((light::DAY_TURNS + light::NIGHT_TURNS) / 2, &mut Vec::new());
         old.player_mut().health.wounds = vec![
             Wound {
                 location: Location::Legs,
@@ -1248,31 +1258,71 @@ mod tests {
                 severity: Severity::Light,
                 treated: false,
             },
+            Wound {
+                location: Location::Body,
+                severity: Severity::Light,
+                treated: true,
+            },
         ];
-        let day = (light::DAY_TURNS + light::NIGHT_TURNS) * crate::schedule::TURN;
-        let deadline = old.time() + day;
-        let actions = [Action::Wait, Action::Search];
-        for version in [48, 64] {
-            let mut w = decode_world(&old_visit(&old, version, None)).unwrap();
-            assert_eq!(w.recovery, [None, Some(deadline)]);
-            let replay = decode_replay(&old_visit(&old, version, Some(&actions))).unwrap();
-            assert_eq!(replay.start, w);
-            assert_eq!(replay.actions, actions);
+        old
+    }
 
-            // A second injury has a later deadline. Neither clock should
-            // restart when we load a current world or replay.
+    fn migrated_patient(old: &World, version: u32) -> World {
+        let w = decode_world(&old_visit(old, version, None)).unwrap();
+        assert_eq!(w.expeditions, crate::expedition::Expeditions::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(old, version, Some(&actions))).unwrap();
+        assert_eq!(replay.start, w);
+        assert_eq!(replay.actions, actions);
+        w
+    }
+
+    fn check_recovery_round_trip(w: &World, expected: &[Option<u64>]) {
+        let header = Header::of(w);
+        let loaded = decode_world(&encode(&header, w).unwrap()).unwrap();
+        assert_eq!(loaded.recovery, expected);
+        assert_eq!(loaded.expeditions, w.expeditions);
+        let mut replay = Replay::new(w);
+        replay.actions.extend([Action::Wait, Action::Search]);
+        let restored = decode_replay(&encode(&header, &replay).unwrap()).unwrap();
+        assert_eq!(restored.start, loaded);
+        assert_eq!(restored.run(), replay.run());
+    }
+
+    #[test]
+    fn version_65_shortens_only_the_remaining_time_of_a_treated_light_wound_once() {
+        let mut old = injured_looter();
+        let day = (light::DAY_TURNS + light::NIGHT_TURNS) * crate::schedule::TURN;
+        let now = old.time();
+        let untreated = Some(now + 3 * day / 4);
+        old.recovery = vec![None, untreated, Some(now + day / 2)];
+        let expected = [Some(now + 3 * day), untreated, Some(now + day / 4)];
+        let mut w = migrated_patient(&old, 65);
+        assert_eq!(w.recovery, expected);
+        w.expeditions.digs = 2;
+        w.skip(60, &mut Vec::new());
+        check_recovery_round_trip(&w, &expected);
+    }
+
+    #[test]
+    fn version_64_starts_recovery_at_load_and_later_saves_keep_the_deadline() {
+        use crate::wound::{Location, Severity};
+        let old = injured_looter();
+        let day = (light::DAY_TURNS + light::NIGHT_TURNS) * crate::schedule::TURN;
+        let serious = Some(old.time() + 3 * day);
+        let untreated = Some(old.time() + day);
+        let treated = Some(old.time() + day / 2);
+        for version in [48, 64] {
+            let mut w = migrated_patient(&old, version);
+            assert_eq!(w.recovery, [serious, untreated, treated]);
+
+            // A later injury gets its own deadline. None of the clocks
+            // should restart when we load a current world or replay.
             w.skip(300, &mut Vec::new());
             w.add_wound(Location::Body, Severity::Light, &mut Vec::new());
-            let second = w.time() + day;
+            let later = Some(w.time() + day);
             w.skip(60, &mut Vec::new());
-            let header = Header::of(&w);
-            let loaded = decode_world(&encode(&header, &w).unwrap()).unwrap();
-            assert_eq!(loaded.recovery, [None, Some(deadline), Some(second)]);
-            let mut replay = Replay::new(&w);
-            replay.actions.extend(actions);
-            let restored = decode_replay(&encode(&header, &replay).unwrap()).unwrap();
-            assert_eq!(restored.start, loaded);
-            assert_eq!(restored.run(), replay.run());
+            check_recovery_round_trip(&w, &[serious, untreated, treated, later]);
         }
     }
 

@@ -27,14 +27,18 @@ impl World {
     fn should_be_awake(&self, id: ActorId, stirred: &[(usize, u16)]) -> bool {
         let a = self.actor(id);
         let p = self.player().pos;
-        // A hired hand left on another level is still on the clock.
-        if self.hand_of(id).is_some() {
+        // Hired hands and crews working a rival dig keep their own clocks.
+        if self.hand_of(id).is_some() || self.expedition_member(id) {
             return true;
         }
-        if a.pos.level == p.level
-            && (a.pos.x - p.x).abs() <= AWAKE_RADIUS
-            && (a.pos.y - p.y).abs() <= AWAKE_RADIUS
-        {
+        let close = if a.kind == ActorKind::Bogwalker {
+            self.bogwalker_nearby(a.pos)
+        } else {
+            a.pos.level == p.level
+                && (a.pos.x - p.x).abs() <= AWAKE_RADIUS
+                && (a.pos.y - p.y).abs() <= AWAKE_RADIUS
+        };
+        if close {
             return true;
         }
         // After something, or on its way back from it.
@@ -84,7 +88,7 @@ impl World {
     }
 
     /// One step for everything parked: those on a round go on to its
-    /// next stop, vermin stray a little.
+    /// next stop, vermin and bogwalkers stray a little.
     fn coarse_step(&mut self) {
         for n in 1..self.actors.len() {
             let actor = &self.actors[n];
@@ -99,6 +103,11 @@ impl World {
                         let actor = &mut self.actors[n];
                         actor.pos = stop;
                         actor.mind.leg = leg;
+                    }
+                }
+                (State::Idle, ActorKind::Bogwalker) => {
+                    if let Some(to) = self.bogwalker_step(ActorId(n as u32)) {
+                        self.actors[n].pos = to;
                     }
                 }
                 (State::Idle, ActorKind::RatPack) => {

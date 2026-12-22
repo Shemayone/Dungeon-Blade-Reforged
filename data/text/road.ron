@@ -9,6 +9,7 @@
     hour: "hr",
     minute: "min",
     recovery: "Next light wound heals around {time}.",
+    improving: "Serious wound becomes light around {time}.",
     dawn: (
         clear: ["The day comes up clear.", "A clear dawn, and the barrows stand sharp against it."],
         rain: ["Dawn comes grey, and the rain with it. Earth will dig heavy today, and the low places will fill.", "It is raining at first light, steady and cold. The wet eats sound."],

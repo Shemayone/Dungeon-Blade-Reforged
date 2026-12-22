@@ -660,6 +660,27 @@
             ],
         ),
         (
+            id: "bogwalker",
+            kind: Creature,
+            lead: [
+                "A bogwalker is a corpse that wanders between the barrows on the outer rings of the moor. Look for a rag of red cloth and a tuft of reeds moving against the wind.",
+            ],
+            sections: [
+                (
+                    heading: "Where they walk",
+                    text: [
+                        "Rain and fog bring more bogwalkers out. Their numbers also grow as you and the rival crews rob the tombs in a field.",
+                        "A bogwalker can cross dry ground far from the water. It stays above ground when you take the stairs.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    text: ["Leave room to walk round one. A bogwalker is slow and has to get close to rake you with its fingers. A lit torch can give you away well before it can see your face."],
+                ),
+            ],
+            see_also: ["the_road", "bog_dead", "shambler"],
+        ),
+        (
             id: "poltergeist",
             kind: Creature,
             lead: [
@@ -1760,7 +1781,8 @@
             brief: "Binding wounds and saving the dying.",
             lead: [
                 "Healing is binding wounds and keeping the dying alive. T treats the worst untreated wound, using [[bandage|bandages]].",
-                "Each light wound closes on its own a full day after you receive it. A successful bandage removes its penalty straight away. Press C to see when the next light wound should heal. Serious wounds need other care.",
+                "A light wound heals in a day. Bandaging it removes its penalty at once and halves the time still to go.",
+                "A serious wound needs treatment before it can mend. Three days after treatment it becomes a bandaged light wound and closes twelve hours later. Press C to see when your wounds will improve.",
             ],
             sections: [
                 (

@@ -326,7 +326,7 @@ impl World {
                     self.remove_wound(i);
                 } else {
                     self.change_wound_severity(i, Severity::Light);
-                    self.player_mut().health.wounds[i].treated = true;
+                    self.treat_wound(i);
                 }
             }
         }
@@ -579,6 +579,21 @@ mod tests {
         w.blood_turn(1, &mut vec![]);
         assert!(w.blood().mirror.is_none());
     }
+    #[test]
+    fn blood_mend_starts_a_dressed_light_recovery_for_each_wound() {
+        let mut w = world();
+        let aim = Aim::new(w.player().pos);
+        w.add_wound(Location::Legs, Severity::Serious, &mut vec![]);
+        w.add_wound(Location::Body, Severity::Serious, &mut vec![]);
+        w.treat_wound(0);
+        work(&mut w, BloodMend, aim, Power::Doubled);
+        let day = crate::light::DAY_TURNS + crate::light::NIGHT_TURNS;
+        for i in 0..2 {
+            assert!(w.player().health.wounds[i].treated);
+            assert_eq!(w.light_wound_due(i), Some(w.turn() + day / 2));
+        }
+    }
+
     #[test]
     fn iron_mending_and_borrowed_strength_keep_wound_and_debt_rules() {
         let mut w = world();

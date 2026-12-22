@@ -154,7 +154,9 @@ impl ActorKind {
         match self {
             Self::RatPack => (Sound::RatScurry, loud::WALK),
             Self::BoneWalker => (Sound::BoneRattle, loud::WALK),
-            Self::Shambler | Self::BogDead | Self::BoneHeap => (Sound::ShamblerDrag, loud::DRAG),
+            Self::Shambler | Self::BogDead | Self::Bogwalker | Self::BoneHeap => {
+                (Sound::ShamblerDrag, loud::DRAG)
+            }
             Self::GraveBeetle => (Sound::BeetleClick, loud::WALK),
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
@@ -173,7 +175,9 @@ impl ActorKind {
         match self {
             Self::RatPack => Sound::RatSqueak,
             Self::BoneWalker => Sound::BoneRattle,
-            Self::Shambler | Self::BogDead | Self::BoneHeap => Sound::ShamblerGroan,
+            Self::Shambler | Self::BogDead | Self::Bogwalker | Self::BoneHeap => {
+                Sound::ShamblerGroan
+            }
             Self::Ghoul => Sound::GhoulSnarl,
             Self::GraveBeetle => Sound::BeetleClick,
             Self::CryptSpider => Sound::SpiderSkitter,
@@ -770,7 +774,8 @@ impl World {
         if state == State::Dormant {
             return cost::WAIT;
         }
-        let sees = self.creature_sees_player(id);
+        let sees = self.creature_sees_player(id)
+            && (kind != ActorKind::Bogwalker || near || self.bogwalker_ground(player));
 
         if state.is_unaware() {
             // Vermin go by blood, not by sight.
@@ -793,13 +798,18 @@ impl World {
         let state = self.actor(id).mind.state;
         match state {
             State::Dormant | State::Guarding => cost::WAIT,
-            State::Idle => {
-                if kind == ActorKind::RatPack {
-                    self.wander(id, events)
-                } else {
-                    cost::WAIT
+            State::Idle => match kind {
+                ActorKind::RatPack => self.wander(id, events),
+                ActorKind::Bogwalker => {
+                    if let Some(to) = self.bogwalker_step(id) {
+                        self.move_creature(id, to, events);
+                        cost::STEP
+                    } else {
+                        cost::WAIT
+                    }
                 }
-            }
+                _ => cost::WAIT,
+            },
             State::Patrolling => {
                 let mind = &self.actor(id).mind;
                 let Some(stop) = mind.route.get(mind.leg).copied() else {
@@ -1053,6 +1063,10 @@ impl World {
             return None;
         }
         let hands = self.actor(id).kind.opens_doors();
+        let on_rim = self.actor(id).kind == ActorKind::Bogwalker;
+        if on_rim && !self.bogwalker_ground(goal) {
+            return None;
+        }
         // Who stands where on this level, gathered once: the search asks
         // of thousands of cells, and asking the actors one by one each
         // time was most of a crowded turn.
@@ -1064,7 +1078,7 @@ impl World {
             .collect();
         let open = |x: i32, y: i32| {
             let cell = GridPos::new(from.level, x, y);
-            if taken.contains(&(x, y)) {
+            if taken.contains(&(x, y)) || (on_rim && !self.bogwalker_ground(cell)) {
                 return false;
             }
             (self.is_passable(cell)

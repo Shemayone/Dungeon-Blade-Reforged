@@ -161,6 +161,190 @@ def bog(pose):
     return f
 
 
+# Out on the moor the dead still wear a scrap of red for the weather.
+# The reed heads stand clear of the bent neck, even at map scale.
+BOGWALKER_HEAD = """
+.....wwwWWww
+...wwWllLllWWw
+..wWllhjjhhhQWw
+.wWQhhjiijhhQhQw
+.WQhjjIijhhhQQQq
+wWQhhhhhQQQQhhQq
+wWQQhhQQQQqqqqqqq
+WlQhhQqkkkkQqqkkk
+WWQhhQkkXYkqQkXkq
+WwqQQQqkkkqQhqqQq
+.wqQhhhQQqqQjhhQ
+.wqqQQQQqkkkQiQq
+..wqqQqkkIFIkiI
+..wqQQqkkwwwkk
+...wqQQqIikiFi
+...wqqQhhQQQq
+....wqqqqqqq
+"""
+BOGWALKER_CLOAK = """
+..........rRRppRRRrr
+.......rRRpPPpppRRRRrr
+.....rRpPppRRRRprrrRRrr
+...rRpPppRRRrrrrrrrrrrrr
+..rRppRRRRRrrRRRRRRrrwrr
+.rRpRRRRrrrRpppRRRRRRrrr
+.rRRRrrrRppRRRRrrrrrrrr
+rRRrrRpppRRrrrwwwwrrROO
+rRrRppRRrrrwww..wwrrOGJO
+rrRpRRrrrww.......rrOGOo
+rRRRrrww...........rrro
+RRrrww..............rr
+rrww.................r
+rw
+"""
+BOGWALKER_HAND = """
+..QhhQq
+.QhjhhQq
+QhhQQQQQQ
+QjQhqQqQhQ
+QhQjqhqqQh
+.hqhQhQ.QQi
+.h.hQhQ..i
+.i.Q.Qh
+...i..i
+"""
+
+
+def bogwalker(pose):
+    f = Creature()
+    strike = pose == 2
+    fell = pose == 3
+    x, y = ((0, 0), (1, 2), (5, 1), (2, 20))[pose]
+    # A torn hem flaps clear of the elbow and settles over the back heel.
+    if not fell:
+        f.stamp(4+x, 25+y, """
+            ...........rRRRr
+            ..........rRpRRr
+            .........rRpRrrr
+            ........rRpRrrr
+            .......rrRRRrrr
+            ......rRRRrrrr
+            .....rRRRrrRrr
+            .....rrRrrRrr
+            ....rRRrrRRrr
+            ...rRRrrRRrr
+            ..rRrrrRrrr
+            .rRrrr.rrr
+            rrrr..rrr
+            rr....rr
+            r....rr
+            .....r
+        """)
+    if fell:
+        # Knees folded under the cloak, a boot jutting out behind.
+        f.stroke("kQhhQQqk", (25, 50), (36, 57), (17, 58))
+        f.stroke("klWWwwk", (13, 57), (5, 53), (4, 57))
+        f.stroke("kIihQqqk", (20, 54), (9, 58))
+    else:
+        # One foot still shod, its fellow bare and stained with peat.
+        f.stroke("kQhQQqqk", (30, 36), (40, 43), (37, 51))
+        f.stamp(33, 47, """
+            ..wwWWWWw
+            .wLllWWWWWw
+            .wwwwwwwww
+            .wlWWWWww
+            wWWWWwww
+            wlWWwww
+            .WWwwww
+            .wWWWWww
+            .wlWWWwwww
+            .wWWWWWWllWWw
+            .wwwwwwwwwwww
+        """)
+        f.stroke("kQhjhQQqk", (24, 37), (18, 45), (15, 56))
+        f.stamp(12, 47, "....QhQq\n...wWwww\n..wiIIiWw\n..wwWWww\n.QhhQQq\n.QhQQq\n.QhQq")
+        f.stamp(11, 55, ".QhhQq\nQhjhhQq\nQhhQQhhQQQ\nQQqQhhQhQhQ\nqqqqqiQiqii")
+
+    # Two tall seed heads rock apart when the shoulder dips.
+    for a, b in ((12-x, 6+y), (20+x//2, 3+y)):
+        f.stroke("hQ", (23+x, 25+y), (a, b+5))
+        f.stamp(a-1, b, ".O\nOlo\nLWo\nlWo\nWww\n.W")
+    f.stroke("Qh", (23+x, 24+y), (14-x, 16+y), (9-x, 15+y))
+    f.stroke("Qhj", (22+x, 23+y), (22+x, 13+y), (25+x, 10+y))
+    # The far hand drags lower as the near one comes up to strike.
+    a, b = ((45, 37), (46, 39), (39, 43), (48, 52))[pose]
+    f.stroke("kQhQQqk", (34+x, 22+y), (42+x, 30+y), (a, b))
+    f.stamp(a-3, b-1, tint(BOGWALKER_HAND, "jhQ", "hQq"))
+    f.stamp(15+x, 19+y, """
+        ....qqqqQQQQQQQQqqq
+        ...qQQQhjjjjjjhhhQQqq
+        ...qQQhhhhhhQQQQQQQqq
+        ...qQQQQQQqqqqqQQqqqq
+        ...qQhhhiiiiIiiiQiiiq
+        ...qQhhiqkwwwwiiqiqq
+        ...qQQhQqqiiiiiQiqQq
+        ...qQhQqkkwwwwiiqQq
+        ...qQQhqqiiiiiQiQq
+        ...qQQQqqqqwwqqQq
+        ...qqQQQQqqqqQQqq
+        ...wWWwwqqqqqqqww
+        ..wwWllLLllllllWww
+        ..wWwwwwwwwWWwwwwW
+        ..wWWWwwwwwwwwwww
+        .wllWWWWwwwWllWWw
+        .wWlWwwwWwwWlWWww
+        wWWWWwwwwwwWWWwwww
+        wWwWw.wWWw.wwWWw.w
+        w.ww..wWw...wwww
+        ...w...ww...w..w
+        .......w
+    """)
+    # Slashed mantle and a bronze fastening.
+    f.stamp(11+x, 19+y, """
+        .....rRRRrr
+        ....rRRRRrrr
+        ...rRRRrrrrr
+        ..rRRRrRrrr
+        ..rRpRrRRrr
+        .rRpRrrRrr
+        .rRRrrRrrr
+        .rRRrrRrr
+        .rRrrrRrr
+        rRRrrRrr
+        rRrrrRrr
+        rRrrRrr
+        rrrRrrr
+        rr.Rrr
+        r.rrr
+        ..rrr
+        ..rr
+        ..r
+    """)
+    f.stamp(14+x, 15+y, BOGWALKER_CLOAK)
+    if fell:
+        f.stamp(29, 34, tint(BOGWALKER_HEAD, "XYj", "kkh"))
+        f.stroke("kQhjhQQqk", (24, 43), (20, 52), (33, 58))
+        f.stamp(32, 54, "QhjhhQQQhhi\nQhhQQQhii\nQQqhQhQQi\n.qqQhhi\n...qqQhi")
+        return f
+    f.stamp(26+x, 6+y, BOGWALKER_HEAD)
+    if strike:
+        f.stroke("kQhjhQQqk", (24, 23), (36, 28), (50, 23))
+        f.stamp(48, 18, """
+            .......Qhjjjhi
+            ...QhhhjQqqq
+            ..QhjhQQQhhhhi
+            .QhjhQQqqqqqq
+            QhjhQQQhhhhQi
+            QhhQQqqqqqq
+            QQqqQQQhhhi
+            .qqQhQq
+            ...Qhhi
+        """)
+        f.stamp(56, 27, "q..X\nQ\nX")
+    else:
+        f.stroke("kQhjhQQqk", (21+x, 23+y), (15+x, 34+y), (25+x, 41+y))
+        f.stamp(12+x, 32+y, ".QhjjhQQ\nQhIihhQq\nQhhQQQq\n.QQqqq")
+        f.stamp(21+x, 40+y, BOGWALKER_HAND)
+        f.stamp(24+x, 49+2*y, "q\nX" if pose else "q\nQ\nX")
+    return f
+
+
 def lurker(pose):
     if pose == 3:
         return bones()
@@ -193,6 +377,7 @@ def lurker(pose):
 CREATURES = {
     "ghoul": strip_poses(ghoul),
     "bog_dead": strip_poses(bog),
+    "bogwalker": strip_poses(bogwalker),
     "niche_lurker": strip_poses(lurker),
 }
 

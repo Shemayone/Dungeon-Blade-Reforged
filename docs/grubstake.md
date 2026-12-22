@@ -20,7 +20,7 @@ Watch [the bar](play/alehouse-customers.png) and the well as the day goes on. Ot
 
 Every round of Drink and dice takes an hour, even at night. Lamps keep burning. A round late enough can run past dawn. Only choosing to sleep gives you the benefits of a night's rest.
 
-A light wound suffered at midday will heal around midday the following day. It still shows on your sheet when you wake at dawn. Check **C** for the next recovery, or use **T** to bandage it and lift the penalty sooner. A serious wound needs care from the bonesetter or another remedy.
+A light wound suffered at midday will heal around midday tomorrow. Bandage it at once with **T** and it should close by midnight. A successful dressing lifts the penalty and halves the time still to go. After three days of treatment, a serious wound becomes a bandaged light wound for its final twelve hours. Check **C** for both dates. The bonesetter can help sooner.
 
 ## The buyer's guard
 

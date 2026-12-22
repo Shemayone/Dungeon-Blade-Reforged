@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 #[derive(serde::Deserialize)]
 pub(crate) struct RecoveryText {
     healed: String,
+    improved: String,
     pub draught: String,
 }
 
@@ -90,28 +91,113 @@ impl Wound {
     }
 }
 
-// Each light wound takes a full day from the moment of injury, even if
-// the looter goes to bed just before dawn. Bandaging leaves the clock alone.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecoveryRules {
+    bandage_speed: u64,
+    serious_days: u64,
+}
+
+static RULES: LazyLock<RecoveryRules> = LazyLock::new(|| {
+    let rules: RecoveryRules =
+        ron::from_str(include_str!("../../../data/recovery.ron")).expect("data/recovery.ron");
+    assert!(
+        rules.bandage_speed > 1 && rules.serious_days > 0,
+        "data/recovery.ron: invalid healing rates"
+    );
+    rules
+});
+
 const HEALING_TICKS: u64 = (DAY_TURNS + NIGHT_TURNS) * TURN;
 
+fn bandaged_deadline(at: u64, old: u64) -> u64 {
+    at.saturating_add(old.saturating_sub(at).div_ceil(RULES.bandage_speed))
+        .min(old)
+}
+
+fn serious_deadline(at: u64) -> u64 {
+    at.saturating_add(HEALING_TICKS.saturating_mul(RULES.serious_days))
+}
+
 impl World {
-    /// Old saves have wounds but no dates. Start them now, preserving
-    /// the dates of any other light wounds already on the clock.
+    /// Version 65 dated every light wound at the untreated rate. Apply
+    /// the new rate once on upgrade, keeping the time already earned.
+    pub(crate) fn restore_treatment(&mut self, version: u32) {
+        if version == 65 {
+            let wounds = &self.actors[crate::ActorId::PLAYER.0 as usize].health.wounds;
+            for (w, due) in wounds.iter().zip(&mut self.recovery) {
+                if w.severity == Severity::Light && w.treated {
+                    *due = due.map(|old| bandaged_deadline(self.time, old));
+                }
+            }
+        }
+        self.start_recovery();
+    }
+
+    /// Fill missing deadlines, including for injuries in older saves.
+    /// Reading the clock again must never speed up or delay a dressing.
     pub(crate) fn start_recovery(&mut self) {
         let wounds = &self.actors[crate::ActorId::PLAYER.0 as usize].health.wounds;
         self.recovery.resize(wounds.len(), None);
         for (wound, due) in wounds.iter().zip(&mut self.recovery) {
-            if wound.severity == Severity::Serious {
+            if wound.severity == Severity::Serious && !wound.treated {
                 *due = None;
             } else if due.is_none() {
-                *due = Some(self.time.saturating_add(HEALING_TICKS));
+                *due = Some(match wound.severity {
+                    Severity::Serious => serious_deadline(self.time),
+                    Severity::Light if wound.treated => self
+                        .time
+                        .saturating_add(HEALING_TICKS.div_ceil(RULES.bandage_speed)),
+                    Severity::Light => self.time.saturating_add(HEALING_TICKS),
+                });
             }
         }
     }
 
-    /// The first whole turn on which the wound will have healed.
+    pub(crate) fn treat_wound(&mut self, index: usize) {
+        self.start_recovery();
+        let at = self.time;
+        let wound = &mut self.player_mut().health.wounds[index];
+        if !wound.treated {
+            wound.treated = true;
+            self.recovery[index] = match wound.severity {
+                Severity::Light => self.recovery[index].map(|old| bandaged_deadline(at, old)),
+                Severity::Serious => Some(serious_deadline(at)),
+            };
+        }
+    }
+
+    /// Thick Blood and a blood pact dress bleeding wounds together.
+    pub(crate) fn dress_body_wounds(&mut self, at: u64) {
+        self.start_recovery();
+        let wounds = &mut self.actors[crate::ActorId::PLAYER.0 as usize].health.wounds;
+        for (w, due) in wounds.iter_mut().zip(&mut self.recovery) {
+            if w.location == Location::Body && w.severity == Severity::Serious && !w.treated {
+                w.treated = true;
+                *due = Some(serious_deadline(at));
+            }
+        }
+    }
+
+    /// The first whole turn on which this light wound will have healed.
     pub fn light_wound_due(&self, index: usize) -> Option<u64> {
+        if self.player().health.wounds.get(index)?.severity != Severity::Light {
+            return None;
+        }
         self.recovery.get(index)?.map(|ticks| ticks.div_ceil(TURN))
+    }
+
+    /// Time of the next change of a given severity on the character sheet.
+    pub fn next_recovery(&self, severity: Severity) -> Option<u64> {
+        self.player()
+            .health
+            .wounds
+            .iter()
+            .zip(&self.recovery)
+            .filter(|(w, _)| w.severity == severity)
+            .filter_map(|(_, &due)| due)
+            .min()
+            .map(|ticks| ticks.div_ceil(TURN))
     }
 
     /// All changes to the wound list also move the corresponding dates.
@@ -139,16 +225,32 @@ impl World {
         self.player_mut().health.wounds.remove(index)
     }
 
-    pub(crate) fn recover_light_wounds(&mut self, events: &mut Vec<Event>) {
+    pub(crate) fn recover_wounds(&mut self, events: &mut Vec<Event>) {
         self.start_recovery();
-        while let Some(index) = self
+        // A long journey can cross both deadlines. Begin the second
+        // stage at the original deadline, not at the end of the journey.
+        while let Some((at, index)) = self
             .recovery
             .iter()
-            .position(|due| due.is_some_and(|t| t <= self.time))
+            .enumerate()
+            .filter_map(|(i, &due)| Some((due.filter(|&t| t <= self.time)?, i)))
+            .min()
         {
-            let wound = self.remove_wound(index);
+            let wound = self.player().health.wounds[index];
+            let line = match wound.severity {
+                Severity::Serious => {
+                    self.player_mut().health.wounds[index].severity = Severity::Light;
+                    self.recovery[index] =
+                        Some(at.saturating_add(HEALING_TICKS.div_ceil(RULES.bandage_speed)));
+                    &RECOVERY.improved
+                }
+                Severity::Light => {
+                    self.remove_wound(index);
+                    &RECOVERY.healed
+                }
+            };
             events.push(Event::Message(
-                RECOVERY.healed.replace("{place}", wound.location.name()),
+                line.replace("{place}", wound.location.name()),
             ));
         }
     }
@@ -390,12 +492,13 @@ mod tests {
     }
 
     #[test]
-    fn bandages_leave_the_original_date_and_a_fumble_cancels_it() {
+    fn bandages_halve_the_remaining_time_and_a_fumble_cancels_it() {
         for die in [6, 1] {
             let mut w = camp();
             w.add_wound(Location::Head, Severity::Light, &mut vec![]);
             let due = w.time() + HEALING_TICKS;
             w.skip(10, &mut vec![]);
+            let dressed = w.time();
             let seed = (0..1000)
                 .find(|&seed| {
                     let mut rng = crate::rng::Rng::new(seed);
@@ -406,7 +509,7 @@ mod tests {
             w.perform(Action::Treat);
             if die == 6 {
                 assert!(w.player().health.wounds[0].treated);
-                assert_eq!(w.recovery, [Some(due)]);
+                assert_eq!(w.recovery, [Some(dressed + (due - dressed) / 2)]);
             } else {
                 assert_eq!(w.player().health.wounds[0].severity, Severity::Serious);
                 assert_eq!(w.recovery, [None]);
@@ -417,6 +520,67 @@ mod tests {
                 if die == 6 { 0 } else { 2 }
             );
         }
+    }
+
+    #[test]
+    fn a_dressing_preserves_elapsed_time_even_between_turns() {
+        let mut w = camp();
+        w.add_wound(Location::Body, Severity::Light, &mut vec![]);
+        let old = w.recovery[0].unwrap();
+        w.skip((DAY_TURNS + NIGHT_TURNS) / 2, &mut vec![]);
+        w.pass_time(1, &mut vec![]);
+        w.treat_wound(0);
+        let due = w.time() + (old - w.time()).div_ceil(2);
+        w.treat_wound(0);
+        assert_eq!(w.recovery, [Some(due)]);
+        assert_eq!(w.player().health.penalty(), 0);
+        w.pass_time((due - w.time() - 1) as u32, &mut vec![]);
+        assert_eq!(w.player().health.wound_points(), 1);
+        w.pass_time(1, &mut vec![]);
+        assert!(w.recovery.is_empty());
+    }
+
+    #[test]
+    fn three_days_from_treatment_restore_the_leg_and_half_a_day_closes_it() {
+        let mut w = camp();
+        let day = DAY_TURNS + NIGHT_TURNS;
+        w.add_wound(Location::Legs, Severity::Serious, &mut vec![]);
+        w.skip(4 * day, &mut vec![]);
+        assert_eq!(w.next_recovery(Severity::Serious), None);
+        assert_eq!(w.player().health.move_cost_percent(), 200);
+        w.treat_wound(0);
+        assert_eq!(w.next_recovery(Severity::Serious), Some(w.turn() + 3 * day));
+        w.skip(3 * day - 1, &mut vec![]);
+        assert_eq!(w.player().health.move_cost_percent(), 150);
+        assert_eq!(w.player().health.penalty(), 1);
+        w.skip(1, &mut vec![]);
+        assert_eq!(w.player().health.summary(), "light legs (treated)");
+        assert_eq!(w.player().health.move_cost_percent(), 100);
+        assert_eq!(w.player().health.penalty(), 0);
+        assert_eq!(w.light_wound_due(0), Some(w.turn() + day / 2));
+        w.skip(day / 2, &mut vec![]);
+        assert!(w.player().health.wounds.is_empty());
+    }
+
+    #[test]
+    fn one_long_journey_can_pass_both_deadlines() {
+        let mut w = camp();
+        w.add_wound(Location::Body, Severity::Serious, &mut vec![]);
+        w.treat_wound(0);
+        let mut events = Vec::new();
+        w.skip(4 * (DAY_TURNS + NIGHT_TURNS), &mut events);
+        let changes: Vec<_> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Message(s) if s.contains("wound to your body") => Some(s),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(changes.len(), 2);
+        assert!(changes[0].contains("eased"));
+        assert!(changes[1].contains("healed"));
+        assert!(w.recovery.is_empty());
+        assert!(w.player().health.wounds.is_empty());
     }
 
     #[test]
