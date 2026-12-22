@@ -385,7 +385,7 @@ mod tests {
             .replies
             .iter()
             .find_map(|r| match &r.next {
-                crate::dialogue::Next::Act(a) => Some(a.clone()),
+                crate::dialogue::Next::Act(a) => Some(*a),
                 _ => None,
             })
             .unwrap();
