@@ -186,6 +186,11 @@ while a bone spins in the air beneath the face. Both claws stretch
 out for the throw. Only dust, stone and bone remain in the last frame.
 Like the mourning shade and wraith, the poltergeist casts no shadow.
 
+`tools/art/creatures_dead.py` draws `creatures/bogwalker.png`. Two tall
+reed heads sway over a torn red cloak as the bogwalker stoops. One foot
+is bare and the other wears a boot. A wet hand reaches ahead in the
+attack frame. In the last frame the knees fold and the eyes go dark.
+
 `tools/art/whisperers.py` draws the Hesk witness (`whisperer`), first dead
 (`whisperer_bronze`) and adventurer (`whisperer_lost`). Each 64-pixel
 creature strip holds a still figure, a turned head, a kneeling figure and

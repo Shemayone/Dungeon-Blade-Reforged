@@ -67,7 +67,7 @@
         (id: "fight", text: "A fight. Strike or shoot with {F}, put weight behind a blow with {H}, hold a guard with {G}. Stamina pays for every blow: when it is gone, step back or run."),
         (id: "load", text: "You are carrying too much: slower, louder, and quicker to tire. Leave something, or bank it at camp. The pack ({I}) shows what weighs most."),
         (id: "trap", text: "A trap, found. It is marked on the ground and the map. Step round it, or use what is in reach ({X}) to try to take it apart."),
-        (id: "wound", text: "A wound. Untreated wounds count against every check and some bleed. A bandage treats one ({T}); nights in camp mend them."),
+        (id: "wound", text: "Untreated wounds count against every check and some bleed. Bandage a light wound to halve the time left to heal. A serious wound needs treatment ({T}) before it can mend."),
         (id: "night", text: "Night is falling on the moor. The trail by night is dangerous and the dead are abroad. The signpost by the trail leads home."),
     ],
 )

@@ -161,6 +161,7 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     let mut world = before_secrets(seed, params, watch);
     crate::secrets::place(&mut world, seed);
     crate::burials::count_defences(&mut world);
+    world.bogwalkers_turn();
     world
 }
 

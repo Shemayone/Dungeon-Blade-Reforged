@@ -298,6 +298,7 @@ pub struct World<
     Magic = crate::spells::Magic,
     Rituals = crate::ritual::Rituals,
     Recovery = Vec<Option<u64>>,
+    Expeditions = crate::expedition::Expeditions,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -545,6 +546,8 @@ pub struct World<
     pub(crate) rituals: Rituals,
     /// Absolute tick of natural recovery, indexed by the looter's wounds.
     pub(crate) recovery: Recovery,
+    /// Rival crews at work in this field. They stay when the looter leaves.
+    pub(crate) expeditions: Expeditions,
 }
 
 impl World {
@@ -673,6 +676,7 @@ impl World {
             magic: Default::default(),
             rituals: Default::default(),
             recovery: Vec::new(),
+            expeditions: Default::default(),
         }
     }
 

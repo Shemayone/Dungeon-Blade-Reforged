@@ -650,11 +650,7 @@ impl World {
         h.dying = None;
         h.stabilised = true;
         h.bleed_clock = 0;
-        for w in &mut h.wounds {
-            if w.location == Location::Body && w.severity == Severity::Serious {
-                w.treated = true;
-            }
-        }
+        self.dress_body_wounds(self.time);
         say(e, "saved");
         true
     }
@@ -957,8 +953,11 @@ mod tests {
         assert!(w.blood_pact(), "{e:?}");
         assert_eq!(w.preserved_blood(), 0);
         assert_eq!(w.sorcerer_marks(), marks + 1);
+        w.add_wound(Location::Body, Severity::Serious, &mut vec![]);
         w.fall_dying(&mut vec![]);
         assert!(!w.blood_pact() && !w.player().health.is_down() && w.player().health.stabilised);
+        assert!(!w.player().health.is_bleeding());
+        assert!(w.next_recovery(Severity::Serious).is_some());
         w.fall_dying(&mut vec![]);
         assert!(w.player().health.is_down());
     }

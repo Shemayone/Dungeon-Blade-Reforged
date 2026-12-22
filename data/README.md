@@ -7,6 +7,8 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `items.ron` | Every kind of item: size, weight, price, and what it does as a weapon, armour or container |
 | `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
 | `creatures.ron` | Stat blocks |
+| `bogwalkers.ron` | Outer radius, terrain search, spacing, trail clearance and wake distance. Starting and maximum totals count the dead. Disturbance, completed digs and wet weather raise the field’s total. |
+| `recovery.ron` | `bandage_speed` divides the time left on a light wound, rounded up to a whole tick. `serious_days` measures full days after treatment. |
 | `voices.ron` | Whisperer dispositions, question and scouting intervals in turns, distances in tiles and chances in percent. Each reply changes trust, attachment and resentment in that order. |
 | `backgrounds.ron` | Starting ratings, kits and silver |
 | `camp.ron` | Camp map, services, prices, specialist bids and the item kinds each buyer accepts or fears. Under `burglars`, prices, difficulties and `share` are paired in neutral, friendly order. The purse cap is in silver, the wage discount in percent and `share_reduction` in percentage points. The `silver` row sets the difficulty of a false count, the percentage of the debt offered and the reputation lost when caught. |
@@ -30,7 +32,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `antiquities.ron` | Distance between mounds, clearance at the signpost, spacing of road fragments and groups of monoliths. The circle, arc and avenue lists give offsets in tiles, with the carved stone first. |
 | `secrets.ron` | Ordinary passages roll first. A separate roll per eligible room tries one of a loose stone, plastered niche or sealed chamber. A failed fit leaves the room alone. The chamber stamp uses `?` for its door, `S` for the coffin and `G` for the possible guard. The guard and lid trap chances share one roll. Wall finds and coffin ranks use relative weights. |
 | `disturbance.ron` | Disturbance per cairn, interval in turns, gains, warning and relief. Each tier gives the percent chance at 100 and ghost share of awakenings. `starter_shade` is the percent of ghosts that are mourning shades below their normal tier. Poltergeist range is in tiles, weight in tenths, interval and lifetime in turns. |
-| `raids.ron` | Rival mound and maze chances, minimum party size, loss below, failure and partial haul chances, the share kept, silver range and number of stories. All chances are percentages. |
+| `raids.ron` | Rival mound and maze chances, minimum party size, turns per marching step, patience at obstructions, loss below, failure and partial haul chances, the share kept, silver range and number of stories. All chances are percentages. |
 | `recipes.ron` | Brewing, poisons and crafting: what each recipe takes and makes, its check, its time and its fumble; gathering times |
 | `districts/`, `fields/`, `stamps/` | The generator's content: read from milestone 9 on |
 | `text/` | Names and prose, joined to the rows above by id |

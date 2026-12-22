@@ -16,7 +16,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **65** and loads saves from version 48 onward.
+The source build writes save version **66** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -44,7 +44,7 @@ Loading an older save? If you’re out in the field, he’ll wait until you get 
 
 **Sleep in your tent** by clicking the bed on the left or using **X** beside it. Confirm to sleep until dawn for free and regain stamina. Stop any bleeding first. Camp provides food and water. Away from camp, keep rations and water in your pack for dawn. Hunger halves your stamina pool and thirst makes checks harder.
 
-**Light wounds heal on their own** one full day after each injury. Sleep, travel and time out in the field all count. Press **T** to bandage a wound. Success removes a light wound's penalty right away. Press **C** to see [when the next one will heal](docs/play/light-wound-recovery.png). Serious wounds still need care. For light wounds already present in an older save, the day starts when you load it.
+**Light wounds heal in one day.** Sleep, travel and exploring all count. Press **T** to bandage a wound. Success lifts a light wound’s penalty at once and halves its remaining healing time. A serious wound needs treatment. After three days it becomes a bandaged light wound and closes twelve hours later. Press **C** to see [both recovery dates](docs/play/dressed-wounds.png).
 
 **At the alehouse**, the keeper shows how each meal will affect you before you pay. Thin broth and stale bread lower mood by 1. A hot meal raises it by 1 and roast mutton by 2. Only the best food, drink and rest of the day count. Hunger and thirst bring your spirits down. Press **C** to check your mood. Positive mood adds 1 to skill checks, negative mood takes 1 off and neutral mood leaves them unchanged.
 
@@ -98,7 +98,9 @@ Even a plundered cairn can hide a loose stone, a plastered niche or a secret doo
 
 Noise, looting and damage raise **Cairn disturbance**. Each cairn remembers its score. Every ten turns inside, a bone-walker may claw up from the floor or a ghost may appear. The higher the score, the greater the risk. In tier 1 and 2 crypts, each ghost has a 98% chance to be a poltergeist and a 2% chance to be a mourning shade. Poltergeists hurl loose goods, stones and bones. Each throw raises Dread. Break their line of sight or wait for them to fade. Pick up any thrown treasure at your feet.
 
-Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Visit the room before returning to camp to beat them to it. A hasty retreat can leave coins and tools behind.
+Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Watch for [their lantern at the signpost](docs/play/rival-expedition.png) on the way out. You can follow them across the moor and down the stairs, stop them to talk or fight, or get to the room first to spoil their dig. A hasty retreat can leave coins and tools behind.
+
+[**Bogwalkers**](docs/play/bogwalker.png) wander among the outer mounds. They move slowly enough to outpace on foot. More rise in rain or fog and as robbers disturb the graves.
 
 ![A plundered barrow on the field, its way in dug open](docs/play/field.webp)
 

@@ -3241,6 +3241,54 @@ impl Game {
         true
     }
 
+    /// Stage the departure or read the same leader's live position.
+    #[func]
+    fn qa_march(&mut self, start: bool) -> Vector2i {
+        if start {
+            for event in self.world.qa_march() {
+                if let Event::Message(s) = event {
+                    self.log(&s);
+                }
+            }
+            self.world.refresh_sight();
+            self.refresh_ui();
+        }
+        let Some((g, _)) = self.world.expedition_gangs().next() else {
+            return Vector2i::new(-1, -1);
+        };
+        let p = self.world.actor(self.world.gangs()[g].leader).pos;
+        Vector2i::new(p.x, p.y)
+    }
+
+    /// Visit an actual moor spawn for the weather and sprite checks.
+    #[func]
+    fn qa_bogwalkers(&mut self, visit: bool) -> i32 {
+        let walkers: Vec<_> = self
+            .world
+            .actors()
+            .filter(|(_, a)| a.alive && a.kind == ActorKind::Bogwalker)
+            .map(|(_, a)| a.pos)
+            .collect();
+        if visit {
+            for at in &walkers {
+                for dir in Dir8::ALL {
+                    let (dx, dy) = dir.delta();
+                    let p = at.offset(3 * dx, 3 * dy);
+                    if self.world.is_passable(p) && self.world.actor_at(p).is_none() {
+                        self.world.player_mut().pos = p;
+                        self.world.refresh_sight();
+                        if self.world.is_visible(*at) {
+                            self.refresh_ui();
+                            return walkers.len() as i32;
+                        }
+                    }
+                }
+            }
+            return -1;
+        }
+        walkers.len() as i32
+    }
+
     /// The road and the sky, for the test scripts: "" reads them, the
     /// rest as `World::qa_road` has them.
     #[func]
@@ -3894,6 +3942,12 @@ impl Game {
         let status = self.status_label.as_ref().unwrap().get_text();
         let sheet = self.sheet_label.as_ref().unwrap().get_text();
         GString::from(format!("{status}\n{sheet}").as_str())
+    }
+
+    #[func]
+    fn qa_dressed_wounds(&mut self) {
+        self.world.qa_dressed_wounds();
+        self.refresh_ui();
     }
 
     /// Test script checkpoints for the different roof and crowd states.
@@ -5784,14 +5838,16 @@ impl Game {
             weapon.damage,
             player.health.summary()
         );
-        if let Some(due) = (0..player.health.wounds.len())
-            .filter_map(|i| self.world.light_wound_due(i))
-            .min()
-        {
-            let note = dungeon_core::road::words()
-                .recovery
-                .replace("{time}", &dungeon_core::road::clock(due));
-            out += &format!("  {note}  \n");
+        use dungeon_core::wound::Severity;
+        let words = dungeon_core::road::words();
+        for (kind, template) in [
+            (Severity::Light, &words.recovery),
+            (Severity::Serious, &words.improving),
+        ] {
+            if let Some(due) = self.world.next_recovery(kind) {
+                let note = template.replace("{time}", &dungeon_core::road::clock(due));
+                out += &format!("  {note}  \n");
+            }
         }
         let camp = self.world.camp();
         let perks: Vec<&str> = ch.perks().iter().map(|p| p.name()).collect();

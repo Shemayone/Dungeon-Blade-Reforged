@@ -698,6 +698,24 @@ mod tests {
     }
 
     #[test]
+    fn a_bogwalker_starts_visible_and_can_range_far_from_water() {
+        let kind = ActorKind::Bogwalker;
+        let walker = crate::actor::Actor::new(kind, GridPos::new(0, 5, 5), 0);
+        assert!(walker.revealed);
+        assert_eq!(walker.mind.state, crate::ai::State::Idle);
+        let stats = kind.stats().unwrap();
+        assert_eq!(
+            (stats.family, stats.tier),
+            (crate::combat::Family::Risen, 1)
+        );
+        assert!(walker.speed() < ActorKind::Looter.speed());
+        assert!(stats.sight < stats.sight_of_light);
+        assert_eq!(stats.traits.water_bound, 0);
+        assert!(!stats.traits.lurks && !stats.traits.stairs && !stats.grabs);
+        assert!(ActorKind::BogDead.stats().unwrap().traits.water_bound > 0);
+    }
+
+    #[test]
     fn the_bog_dead_rises_beside_whoever_wades_close() {
         let mut struck = 0;
         let mut seen_first = 0;

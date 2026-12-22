@@ -1345,7 +1345,7 @@ impl World {
         let before = self.turn();
         self.player_mut().next_time += turns * schedule::TURN;
         self.time = self.player().next_time;
-        self.recover_light_wounds(events);
+        self.recover_wounds(events);
         let now = self.time;
         for actor in self.actors.iter_mut().skip(1) {
             actor.next_time = actor.next_time.max(now);
@@ -1359,6 +1359,8 @@ impl World {
         let dawns = ((before + turns) / whole - before / whole) as u32;
         let elapsed = turns.min(u32::MAX as u64) as u32;
         self.suffer(elapsed, dawns, events);
+        // Thick Blood may have dressed a wound early in the journey.
+        self.recover_wounds(events);
         self.sorcery_turn(events);
         self.arcane_turn(events);
         self.necro_turn(events);
@@ -1538,6 +1540,8 @@ impl World {
             say(events, arrival.replace("{scene}", scene));
             self.hired_travel(false, events);
             self.plan_raids(events);
+            self.start_expeditions(events);
+            self.bogwalkers_turn();
         }
         events.push(Event::Travelled { to_camp });
         self.refresh_sight();

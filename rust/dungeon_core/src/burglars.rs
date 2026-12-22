@@ -4,9 +4,8 @@ use crate::camp::silver;
 use crate::conversations::{Speaker, Subject};
 use crate::dialogue::{Dialogue, Next, Preview, Reply, Topic};
 use crate::{
-    check, Action, ActorKind, Background, Band, Deal, Difficulty, Event, Find, GridPos,
-    ItemCategory, ItemId, ItemKind, ItemLocation, RumourTier, Skill, Standing, Trade, Trader,
-    World,
+    check, Action, Background, Band, Deal, Difficulty, Event, Find, GridPos, ItemCategory, ItemId,
+    ItemKind, ItemLocation, RumourTier, Skill, Standing, Trade, Trader, World,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -647,11 +646,7 @@ impl World {
                         let id = self.gangs[g].leader;
                         self.gangs[g].members.retain(|&m| m != id);
                         if let Some(&member) = self.gang_alive(g).first() {
-                            let name = self.gangs[g].hurt_name.clone();
-                            self.gangs[g].leader = member;
-                            self.gangs[g].leader_name = name.clone();
-                            self.actors[member.0 as usize].kind = ActorKind::GangLeader;
-                            self.actors[member.0 as usize].name = name;
+                            self.pass_lantern(g, member);
                         }
                         self.talking = None;
                         self.hailed = None;
@@ -1119,7 +1114,7 @@ mod tests {
             assert!(w.parley().is_none());
             assert_ne!(w.gangs[g].leader, leader);
             assert!(w.gang_of(leader).is_none());
-            assert_eq!(w.actor(leader).kind, ActorKind::Digger);
+            assert_eq!(w.actor(leader).kind, crate::ActorKind::Digger);
             assert_eq!(w.hire.hands[w.hand_of(leader).unwrap()].name, name);
             w.talking = Some(g);
             assert!(actions(&w, p, Page::Hire).is_empty());

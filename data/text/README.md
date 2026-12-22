@@ -8,14 +8,14 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `secrets.ron` | Wall cache discoveries, descriptions, passing clues with `{dir}` and Use commands before and after the stone is removed. |
 | `disturbance.ron` | Cairn meter, warning, defender arrivals, poltergeist throws with `{item}`, stones, bones and fading. |
 | `burials.ron` | Names and signs in burial kind, wealth and trap order. `{kind}` names the burial and `{way}` gives the bearing from the open decoy to the true coffin. |
-| `raids.ron` | The journal heading, warnings, raid accounts and trail marks. Use `{gang}`, `{leader}` and `{place}` for the crew, speaker and destination. |
+| `raids.ron` | The journal heading, warnings, raid accounts, trail marks and messages when a crew departs, descends or finishes its work. Use `{gang}`, `{leader}` and `{place}` for the crew, speaker and destination. |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
 | `meetings.ron` | Each speaker has an opening `line`, optional player `reply` and spoken `follow`. Use `{looter}`, `{name}` for the speaker and `{fee}` for the guide. The [offline editor](../../tools/dialogue/README.md) previews these and other dialogue files. Restart the debug game to try revised introductions. |
 | `tutorial.ron` | The invitation uses `{fee}` in whole silver. The first lesson uses `{way}` for directions from the current location. Each lesson needs a title, speech and four pairs of controls and explanations. Write a rebindable key by its default name in braces, such as `{X}`. Review links use `{topic}`. The `advice` record supplies the free questions, answers and the invitation to find the guide by the alehouse. |
 | `mood.ron` | Five mood labels, the check modifier and the meal preview with `{before}`, `{after}`, `{modifier}`, `{old}` and `{new}`. In `camp.ron`, the character sheet takes `{feeling}`, `{score}` and `{modifier}`. The five bedroll lines cover sleep, confirmation, bleeding, cancellation and waking. |
 | `beer.ron` | Vessel names and drink actions. In `camp.ron`, `fare` holds the matching menu labels, notes and serving lines. Use `{meal}` for the preview and `{drinks}` for skin capacity. |
 | `road.ron` | Twelve periods from early morning to before dawn. The clock uses `{day}` and `{period}`, the recovery estimate uses `{time}`. `camp.ron` uses `{duration}` for journeys and drinking, plus `{period}` and `{scene}` on arrival. |
-| `recovery.ron` | Natural healing and healing draught messages use `{place}` for the wound location. |
+| `recovery.ron` | Natural healing, serious wound improvement and healing draught messages use `{place}` for the wound location. |
 | `varashi.ron` | The hiring board introduction, contract, combat and skill summaries and training. The orders screen reuses these stats. Keep all the placeholders for the numbers. Keep `{wage}`, `{share}`, `{now}`, `{next}`, `{cost}` and `{points}`. |
 | `story.ron` | Story beats, journal and errands. The `guard` record supplies the red pavilion summons with or without a mask. Preserve `{looter}` and the `guard_message` journal ID. Under `patron.dialogue`, each checked exchange has a reply, success and failure entries, a follow-up question and a further answer. Keep entry IDs stable across saves. The handover uses `{offer}` and `{price}`. |
 | `conversations.ron` | Key each visit by the person's ID in `camp.ron`. Give the speaker a service reply, a free question and a checked reply with two permanent journal IDs. Passers have a greeting, question and answer per background. Old hands use `{day}` and visiting crews use `{haul}`. |
@@ -30,7 +30,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `cult.ron` | What tomb cultists say when met: the same lists as `parley.ron` in the cult's voice |
 | `bands.ron` | Cult cell names and titles, rites, trade and standing; the whole of the scavenger. Slots `{leader}`, `{name}`, `{item}`, `{price}`, `{mound}`, `{state}`, `{n}` |
 | `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
-| `creatures.ron` | The 25 creatures of the roster plus the barrow rat, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
+| `creatures.ron` | The 28 bestiary entries including the barrow rat and Bogwalker, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |
 | `places.ron` | Structures and obstacles with their before and after text, mound sizes and states, district themes, and terrain |
 | `camp.ron` | The nine camp folk with greetings, lines for marked customers, idle talk and farewells; hirelings; carousing nights; epitaphs |

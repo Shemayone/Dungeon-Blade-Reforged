@@ -688,9 +688,13 @@ impl World {
     // ---- the other gangs -----------------------------------------------
 
     /// A gang still working, by chance.
-    fn some_rival(&mut self) -> Option<usize> {
+    pub(crate) fn some_rival(&mut self) -> Option<usize> {
         let live: Vec<usize> = (0..self.rivals.len())
-            .filter(|r| !self.rivals[*r].lost)
+            .filter(|&r| {
+                !self.rivals[r].lost
+                    && !self.expedition_committed(r)
+                    && !self.raids.plans.contains_key(&r)
+            })
             .collect();
         if live.is_empty() {
             return None;
@@ -737,23 +741,35 @@ impl World {
         Some(self.rivals.len() - 1)
     }
 
-    /// A gang of the camp that is not in the field already, to be met
-    /// there: its name and its leader's.
+    /// Completed expeditions leave an empty roster so the indices of
+    /// other crews and their existing trading accounts stay valid.
+    fn rival_party(&self, rival: &Rival) -> Option<usize> {
+        // Unrelated field crews can draw the same name from the short
+        // list. A camp rival is represented by its own leader.
+        self.gangs.iter().position(|g| {
+            !g.members.is_empty() && g.name == rival.name && g.leader_name == rival.leader
+        })
+    }
+
+    pub(crate) fn rival_in_field(&self, rival: &Rival) -> bool {
+        self.rival_party(rival).is_some()
+    }
+
+    /// An announced crew has its own party and must not also turn up
+    /// in an unrelated wandering encounter.
     pub(crate) fn rival_afield(&self) -> Option<(String, String)> {
         self.rivals
             .iter()
-            .filter(|r| !r.lost)
-            .find(|r| !self.gangs.iter().any(|g| g.name == r.name))
-            .map(|r| (r.name.clone(), r.leader.clone()))
+            .enumerate()
+            .find(|(i, r)| !r.lost && !self.raids.plans.contains_key(i) && !self.rival_in_field(r))
+            .map(|(_, r)| (r.name.clone(), r.leader.clone()))
     }
 
     /// A gang of the camp that was met in the field and did not live
     /// through it does not dig again.
     fn count_the_fallen(&mut self) {
         for r in 0..self.rivals.len() {
-            let name = &self.rivals[r].name;
-            let met = (0..self.gangs.len()).find(|g| &self.gangs[*g].name == name);
-            if let Some(g) = met {
+            if let Some(g) = self.rival_party(&self.rivals[r]) {
                 if self.gang_alive(g).is_empty() {
                     self.rivals[r].lost = true;
                 }
@@ -878,6 +894,7 @@ impl World {
         let take = (worth * raids::rules().partial_percent / 100).clamp(1, worth - 1);
         self.stock(id, loot::coins((worth - take) as i32));
         self.rivals[r].haul += take;
+        self.expeditions.digs += 1;
         self.raid_trace(r, mouth, Raid::Partial);
         Raid::Partial
     }
@@ -1031,6 +1048,7 @@ impl World {
         events: &mut Vec<Event>,
     ) -> u32 {
         self.bring_stories_home(events);
+        let already_out = self.finish_expeditions(visited, events);
         if self.mounds.is_empty() {
             return 0;
         }
@@ -1072,7 +1090,7 @@ impl World {
         let mut opened = 0;
         let mut attempted = worked.to_vec();
         for r in 0..self.rivals.len() {
-            if self.rivals[r].lost || r >= settled {
+            if self.rivals[r].lost || r >= settled || already_out.contains(&r) {
                 continue;
             }
             // A gang that is short takes on a new hand when it can.

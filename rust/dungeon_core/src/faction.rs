@@ -334,11 +334,25 @@ impl World {
         if band != Band::Looters {
             return self.form_other(members, band);
         }
+        self.form_looters(members, None)
+    }
+
+    /// Marchers keep the announced crew's identity and destination.
+    /// Only uncommitted parties choose a nearby burial of their own.
+    pub(crate) fn form_looters(
+        &mut self,
+        members: &[ActorId],
+        rival: Option<usize>,
+    ) -> Option<usize> {
         let leader = *members.first()?;
         let home = self.actor(leader).pos;
         self.actors[leader.0 as usize].kind = ActorKind::GangLeader;
         // One of the camp's own gangs, where one is not out already.
-        let (name, leader_name) = match self.rival_afield() {
+        let named = match rival {
+            Some(r) => Some((self.rivals[r].name.clone(), self.rivals[r].leader.clone())),
+            None => self.rival_afield(),
+        };
+        let (name, leader_name) = match named {
             Some(known) => known,
             None => {
                 let leader_name = self.living_name();
@@ -355,7 +369,11 @@ impl World {
             mind.rest = State::Idle;
             mind.home = home;
         }
-        let goal = self.tomb_for(home);
+        let goal = if rival.is_some() {
+            None
+        } else {
+            self.tomb_for(home)
+        };
         self.gangs.push(Gang {
             name,
             leader_name,
@@ -371,7 +389,9 @@ impl World {
             haggled: false,
             told: false,
             read: false,
-            waited: 0,
+            // Give the looter room to set out or approach by choice,
+            // instead of forcing a parley at the signpost.
+            waited: if rival.is_some() { COOL } else { 0 },
             hurt_name,
             stuck: 0,
             given_up: Vec::new(),
@@ -706,7 +726,11 @@ impl World {
             self.send_off(g);
         } else if leader_down {
             // Somebody takes the lantern up.
-            self.gangs[g].leader = alive[0];
+            if self.expedition_member(id) {
+                self.pass_lantern(g, alive[0]);
+            } else {
+                self.gangs[g].leader = alive[0];
+            }
         }
         true
     }
@@ -773,6 +797,7 @@ impl World {
             Standing::Routed => {
                 // Out of sight and well away, they are gone up.
                 if !same || (far > 12 && !self.is_visible(here)) {
+                    self.expedition_escape(g);
                     self.actors[id.0 as usize].alive = false;
                     if self.gang_alive(g).is_empty() && same {
                         let voice = self.voice(g);
@@ -843,6 +868,9 @@ impl World {
 
     /// The gang's own business: to its tomb, the lid off, and out.
     fn gang_work(&mut self, id: ActorId, g: usize, events: &mut Vec<Event>) -> u32 {
+        if let Some(spent) = self.expedition_step(g, id, events) {
+            return spent;
+        }
         match self.gangs[g].band {
             Band::Looters => {}
             Band::Cult => return self.cult_keeps(id, g, events),
@@ -1102,13 +1130,18 @@ impl World {
         if gang.band != Band::Looters {
             return Some(self.band_view(g, alive.len(), &mood, standing));
         }
+        let mut about = format!(
+            "{} of them, with a light of their own. {mood}{standing}",
+            alive.len()
+        );
+        if let Some(destination) = self.expedition_destination(g) {
+            about.push(' ');
+            about.push_str(&destination);
+        }
         Some(ParleyView {
             gang: g,
             title: format!("{} of {}", gang.leader_name, gang.name),
-            about: format!(
-                "{} of them, with a light of their own. {mood}{standing}",
-                alive.len()
-            ),
+            about,
             means: format!(
                 "Your purse: {} silver   Among the gangs you are {}",
                 crate::camp::silver(self.purse()),

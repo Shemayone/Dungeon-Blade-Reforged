@@ -1814,7 +1814,7 @@ impl World {
                         .position(|w| w.severity == Severity::Serious)
                     {
                         self.change_wound_severity(index, Severity::Light);
-                        self.player_mut().health.wounds[index].treated = true;
+                        self.treat_wound(index);
                         closed += 1;
                     }
                 }
@@ -2715,11 +2715,13 @@ mod tests {
         assert_eq!(w.sorcerer_marks(), 1);
         let mut events = Vec::new();
         w.add_wound(Location::Legs, Severity::Serious, &mut events);
+        let cast_at = w.time().div_ceil(crate::schedule::TURN);
         let said = rite(&mut w, RiteId::BloodMend, RiteChoice::None, (5, 4));
         assert!(said.contains("draws shut"), "{said}");
         let wound = w.player().health.wounds[0];
         assert_eq!(wound.severity, Severity::Light);
-        assert!(w.light_wound_due(0).is_some());
+        let day = crate::light::DAY_TURNS + crate::light::NIGHT_TURNS;
+        assert_eq!(w.light_wound_due(0), Some(cast_at + day / 2));
         assert!(wound.treated);
         assert_eq!(w.sorcerer_marks(), 2);
         assert_eq!(w.mark_surcharge(), 10);

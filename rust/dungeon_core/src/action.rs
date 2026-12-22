@@ -301,6 +301,7 @@ impl World {
                 self.player_mut().recover(spent.div_ceil(100), resting);
             }
             self.pass_time(spent, &mut events);
+            self.bogwalkers_turn();
             self.finish_work(before_day);
             self.interrupt_task(&mut events);
             self.interrupt_travel(&mut events);
@@ -1541,7 +1542,7 @@ impl World {
                 break;
             }
             self.time = self.actor(id).next_time;
-            self.recover_light_wounds(events);
+            self.recover_wounds(events);
             let spent = self.creature_turn(id, events);
             let actor = &mut self.actors[id.0 as usize];
             actor.next_time += schedule::ticks(spent, actor.speed());
@@ -1550,7 +1551,7 @@ impl World {
             return;
         }
         self.time = self.player().next_time;
-        self.recover_light_wounds(events);
+        self.recover_wounds(events);
 
         for item in self.burn(before, self.time) {
             let name = self.item(item).kind.name();

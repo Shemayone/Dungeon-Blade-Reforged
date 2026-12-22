@@ -1,0 +1,18 @@
+// Each field has a finite number of dead to wake. Eighty points of
+// unrest, or two rival digs, bring one more to the surface.
+(
+    first: 3,
+    maximum: 12,
+    unrest_per_walker: 80,
+    unrest_per_dig: 40,
+    wet_weather: 2,
+
+    // The outer rings start this far from the centre, as a percentage
+    // of the distance from the centre to the north edge of the field.
+    outer_percent: 66,
+    mouth_radius: 7,
+    spacing: 20,
+    spawn_distance: 36,
+    trail_clearance: 16,
+    wake_distance: 32,
+)

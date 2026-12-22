@@ -1,0 +1,6 @@
+// A light wound takes one day at the ordinary rate. The bandage changes
+// only the work left. A dressed serious wound first needs time to knit.
+(
+    bandage_speed: 2,
+    serious_days: 3,
+)

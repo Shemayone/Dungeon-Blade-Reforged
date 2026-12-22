@@ -2382,6 +2382,12 @@ func _walk_to(cell: Vector2i, most: int) -> int:
 		await get_tree().process_frame
 	return steps
 
+# A scripted jump from a crypt or across the moor takes the camera with it.
+func _centre_on_looter() -> void:
+	var camera := get_viewport().get_camera_2d()
+	camera.position = (Vector2(_here()) + Vector2(0.5, 0.5)) * 32
+	camera.reset_smoothing()
+
 func _run_field() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
@@ -2492,6 +2498,24 @@ func _run_field() -> void:
 	if not game.log_markup().contains(reveal):
 		return _fail("Search should reveal the coffin at " + str(coffin) + " " + game.log_markup())
 	await _shot("108_true_coffin")
+	var leader: Vector2i = game.qa_march(true)
+	if leader.x < 0 or not game.log_markup().contains("You can follow their lantern"):
+		return _fail("a named crew should leave for its announced tomb " + str(leader) + " " + game.log_markup())
+	await _keys(KEY_KP_5, 6)
+	var ahead: Vector2i = game.qa_march(false)
+	if ahead.x < 0 or ahead == leader:
+		return _fail("the crew should be walking away from the signpost")
+	_centre_on_looter()
+	await _key(KEY_EQUAL)
+	await _shot("109_expedition")
+	var dry: int = game.qa_bogwalkers(false)
+	game.road_line("fog")
+	await _key(KEY_KP_5)
+	var wet: int = game.qa_bogwalkers(true)
+	if dry < 1 or wet <= dry or game.in_view("bogwalker") == 0:
+		return _fail("fog should bring out more bogwalkers, got %d then %d" % [dry, wet])
+	_centre_on_looter()
+	await _shot("110_bogwalker")
 	print("state ", game.state_line())
 	await _finish()
 
@@ -5243,6 +5267,20 @@ func _run_night() -> void:
 	if not clock.contains("Day 3 · Midday") or clock.contains("Next light wound") or clock.contains("light body"):
 		return _fail("the wound should be gone at midday " + clock)
 	await _shot("midday")
+	game.qa_dressed_wounds()
+	clock = game.clock_line(false)
+	if not clock.contains("Next light wound heals around Day 3 · Midnight") or not clock.contains("Serious wound becomes light around Day 6 · Midday"):
+		return _fail("both stages should be dated on the sheet " + clock)
+	await _key(KEY_C)
+	await _shot("dressed")
+	await _key(KEY_C)
+	game.camp_checkpoint(46, 32, 0, 3, false)
+	clock = game.clock_line(false)
+	if not clock.contains("light legs (treated)") or clock.contains("light body") or not clock.contains("Next light wound heals around Day 6 · Midnight"):
+		return _fail("the dressing stays on as a serious wound heals " + clock)
+	game.camp_checkpoint(46, 32, 0, 1, false)
+	if game.clock_line(false).contains("light legs"):
+		return _fail("the remaining dressed leg wound should have healed")
 	await _finish()
 
 func _run_tutorial() -> void:

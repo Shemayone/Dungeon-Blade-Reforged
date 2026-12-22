@@ -1,4 +1,5 @@
 (
     healed: "The light wound to your {place} has healed.",
+    improved: "The serious wound to your {place} has eased to a light wound. The dressing still holds.",
     draught: "The draught is bitter and warm all the way down. The light wound to your {place} closes at once.",
 )

@@ -1462,7 +1462,7 @@ impl World {
 
     /// Bleeding, dying and sickness, for each whole turn that passed.
     pub(crate) fn suffer(&mut self, turns: u32, dawns: u32, events: &mut Vec<Event>) {
-        for _ in 0..turns {
+        for remaining in (0..turns).rev() {
             if self.over.is_some() {
                 return;
             }
@@ -1486,13 +1486,10 @@ impl World {
             }
             self.perks.bled += 1;
             if self.perks.bled >= perk::THICK_BLOOD_TURNS && self.perk(Perk::ThickBlood) {
-                // It clots of itself: as good as a dressing.
+                // Date the dressing to the turn it clotted, even on a long journey.
                 self.perks.bled = 0;
-                for w in &mut self.player_mut().health.wounds {
-                    if w.location == Location::Body && w.severity == Severity::Serious {
-                        w.treated = true;
-                    }
-                }
+                let at = self.turn().saturating_sub(u64::from(remaining)) * TURN;
+                self.dress_body_wounds(at);
                 self.player_mut().health.bleed_clock = 0;
                 events.push(Event::Message(perk::words().say("thick_blood", &[])));
                 continue;
@@ -1663,9 +1660,9 @@ impl World {
             return turns * 100;
         }
         let index = health.worst_untreated().expect("checked by treatment()");
+        let wound = health.wounds[index];
         if result.success {
-            health.wounds[index].treated = true;
-            let wound = health.wounds[index];
+            self.treat_wound(index);
             events.push(Event::Message(format!(
                 "The {} wound to the {} is {}.",
                 wound.severity.name(),
@@ -1677,7 +1674,6 @@ impl World {
                 }
             )));
         } else if result.fumble {
-            let wound = health.wounds[index];
             events.push(Event::Message("You make it worse.".into()));
             match wound.severity {
                 Severity::Light => self.change_wound_severity(index, Severity::Serious),
@@ -2147,6 +2143,8 @@ mod tests {
             assert!(events.iter().any(|e| matches!(e, Event::Check(_))));
             if !w.player().health.is_bleeding() {
                 assert_eq!(w.time() - time, TREAT_TURNS as u64 * TURN);
+                let day = crate::light::DAY_TURNS + crate::light::NIGHT_TURNS;
+                assert_eq!(w.recovery[0], Some(time + 3 * day * TURN));
                 bound = true;
                 break;
             }
@@ -2165,6 +2163,21 @@ mod tests {
             w.perform(Action::Wait);
         }
         assert!(w.player().stamina >= stamina);
+    }
+
+    #[test]
+    fn thick_blood_dates_recovery_from_clotting_mid_action() {
+        let mut w = arena(Background::Gravedigger, 2);
+        assert!(w.player_mut().character.set_skill(Skill::Brawn, 4, 1000));
+        w.add_wound(Location::Body, Severity::Serious, &mut vec![]);
+        let clot = w.turn() + u64::from(perk::THICK_BLOOD_TURNS);
+        w.pass_time(
+            (perk::THICK_BLOOD_TURNS + 3) * TURN as u32 + 17,
+            &mut vec![],
+        );
+        assert!(w.turn() > clot);
+        let day = crate::light::DAY_TURNS + crate::light::NIGHT_TURNS;
+        assert_eq!(w.recovery[0], Some((clot + 3 * day) * TURN));
     }
 
     #[test]

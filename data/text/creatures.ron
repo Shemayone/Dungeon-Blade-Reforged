@@ -73,6 +73,18 @@
             death: "The shambler goes down and does not get up, which is all it ever wanted.",
         ),
         (
+            id: "bogwalker",
+            name: "bogwalker",
+            plural: "bogwalkers",
+            family: RisenDead,
+            tier: 1,
+            examine: "A gaunt corpse in a rust-red cloak. A tuft of reeds nods above one shoulder. Black water runs from the tips of its fingers.",
+            tell: "One bare footprint and one boot print, both full of water even on dry ground.",
+            lore: "Bogwalkers roam the outer rings of the moor. Rain, fog and the opening of graves bring more of them out. A brisk walk will leave one behind.",
+            heard: ["A wet foot drags through the grass {dir}.", "You hear a deep groan {dir}."],
+            death: "The bogwalker folds over its knees. The reeds go on nodding.",
+        ),
+        (
             id: "poltergeist",
             name: "poltergeist",
             plural: "poltergeists",
