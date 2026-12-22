@@ -599,6 +599,101 @@ def sarcophagus_open() -> list[G]:
     return [g]
 
 
+def bridal() -> list[G]:
+    """Two stone beds cut from one block, his on the left and hers on the
+    right, standing on neighbouring squares. A carved hand on each lid
+    reaches over the join. His: shut, and with the lid pushed off. Hers:
+    shut, open and empty, and broken. Last, the plank coffin she was
+    really buried in, opened and emptied."""
+
+    def block(left: bool) -> G:
+        g = G()
+        a, b = (3, 31) if left else (0, 28)
+        g.rect(a, 9, b, 26, "k")
+        x0, x1 = (4, 31) if left else (0, 27)
+        g.rect(x0, 10, x1, 19, "|")          # the lids, seen from above
+        g.hline(x0, x1, 10, "<")
+        g.rect(x0, 20, x1, 25, "{")          # the front of the block
+        g.hline(x0, x1, 20, "k")
+        g.hline(x0, x1, 21, "}")
+        for x in range(x0 + 2, x1 - 1, 5):   # a border of rings
+            g.part("}}}\n}k}\n}}}", x, 22)
+        return g
+
+    def lid(g: G, left: bool) -> G:
+        x0, x1 = (6, 29) if left else (2, 25)
+        g.rect(x0, 11, x1, 18, "}")
+        g.rect(x0 + 1, 12, x1 - 1, 17, "<")
+        g.hline(x0 + 1, x1 - 1, 17, "|")
+        # A figure at rest, carved shallow: the head, the folds, the feet.
+        head = x0 + 2
+        g.part(".>>.\n>>>>\n>}>|\n.||.", head, 13)
+        if not left:                          # her hair
+            g.part("}}}\n>..\n", head, 12)
+        for x in range(head + 6, x1 - 2, 3):
+            g.line(x, 13, x + 1, 16, "}")
+        g.hline(head + 5, x1 - 3, 12, ">")
+        return g
+
+    def hand(g: G, left: bool) -> G:
+        if left:
+            g.part("..>>>>>\n>>>>|>>\n.||>>>|", 25, 14)
+        else:
+            g.part(">>>>..\n>|>>>>\n>>>||.", 0, 13)
+        return g
+
+    def hollow(g: G, left: bool, bones: bool) -> G:
+        x0, x1 = (6, 29) if left else (2, 25)
+        g.rect(x0, 11, x1, 18, "k")
+        g.rect(x0 + 1, 12, x1 - 1, 18, "`")
+        g.hline(x0 + 1, x1 - 1, 12, "{")
+        g.hline(x0 + 1, x1 - 1, 18, "{")
+        if not bones:                         # a folded cloth, never used
+            g.part(".EEEE\nEEeEe\neeeee", x0 + 3, 14)
+            g.pts([(x0 + 13, 16), (x0 + 16, 14), (x0 + 19, 16)], "}")
+        return g
+
+    his = hand(lid(block(True), True), True).shadow()
+    his_open = hollow(block(True), True, True)
+    slab = G()                                # his lid, on the floor in front
+    slab.rect(6, 22, 27, 29, "k")
+    slab.rect(7, 23, 26, 28, "|")
+    slab.hline(7, 26, 23, "<")
+    slab.part(".>>.\n>>>>\n>}>|", 9, 24)
+    for x in range(15, 25, 3):
+        slab.line(x, 25, x + 1, 27, "}")
+    his_open = his_open.over(slab).shadow()
+
+    hers = hand(lid(block(False), False), False).shadow()
+    hers_open = hollow(block(False), False, False)
+    slab = G()
+    slab.rect(4, 22, 25, 29, "k")
+    slab.rect(5, 23, 24, 28, "|")
+    slab.hline(5, 24, 23, "<")
+    slab.part(".>>.\n>>>>\n>}>|", 7, 24)
+    for x in range(13, 23, 3):
+        slab.line(x, 25, x + 1, 27, "}")
+    hers_open = hers_open.over(slab).shadow()
+
+    broken = hollow(block(False), False, False)
+    for x, y, w, h in ((5, 10, 9, 5), (15, 15, 9, 5), (3, 21, 8, 6), (12, 23, 10, 6), (22, 21, 6, 5)):
+        broken.rect(x, y, x + w - 1, y + h - 1, "k")
+        broken.rect(x + 1, y + 1, x + w - 2, y + h - 2, "|")
+        broken.hline(x + 1, x + w - 2, y + 1, "<")
+        broken.px(x + w - 2, y + h - 2, "}")
+    broken.line(19, 9, 16, 26, "k")
+    broken.line(18, 9, 15, 26, "`")
+    broken.pts([(1, 28), (2, 28), (10, 28), (27, 28), (25, 27)], "|")
+    broken.pts([(8, 12), (9, 13), (16, 25), (17, 26)], "k")
+    broken.shadow()
+
+    box = _coffin_shape(True)
+    box.part(".Ee\nEeE", 7, 17)               # a thread of her cloak
+    box = box.ink()
+    planks = box.over(_coffin_shape(False, lid_only=True).ink(), 3, 7).shadow()
+    return [his, his_open, hers, hers_open, broken, planks]
+
+
 def sarcophagus_lid_trap() -> list[G]:
     closed = _sarc()        # no tell: exactly the plain sarcophagus
     g = _sarc()
@@ -1404,6 +1499,7 @@ SHEETS = {
     "candles": (candles, False),
     "coffin": (coffin, True),
     "sarcophagus_open": (sarcophagus_open, True),
+    "bridal": (bridal, True),
     "sarcophagus_lid_trap": (sarcophagus_lid_trap, True),
     "stash_chest": (stash_chest, True),
     "niche_wall": (niche_wall, True),

@@ -91,6 +91,7 @@
         (id: "weakened", see: "testament", text: "A testament's harm. A smaller stamina pool for a while."),
         (id: "strength_owed", see: "borrowed_strength", text: "The price of the rite. Strength is lower until a night's sleep."),
         (id: "cursed", see: "testament", text: "A testament's harm. One skill is a point lower until the witch lifts it."),
+        (id: "awaited", see: "waiting_husband", text: "The looter lay down in the coffin kept for a dead man's wife. Each dawn costs dread and mood until his wife lies there or the coffin is broken."),
         (id: "sun_shy", see: "marks", text: "At five marks, -1 to every check in daylight."),
         (id: "scarred", see: "wounds", text: "A mortal wound healed badly. The wound threshold is lower for good."),
         (id: "nerve_lost", see: "dread", text: "Two panics on one expedition. Nerve is lower for good."),
@@ -106,6 +107,7 @@
         (id: "borrowed_eyes", see: "borrowed_eyes"),
         (id: "mistform", see: "mistform"),
         (id: "guarding", see: "combat", text: "+2 to Defence until the next action."),
+        (id: "the_step", see: "leads", text: "Taught in camp by one who owed the looter a great deal. +1 to Defence against blows, with a weapon in hand."),
         (id: "cheerful", see: "ailments", text: "The highest mood. +1 to every check, and one hungry dawn does not spoil it."),
         (id: "good_mood", see: "ailments", text: "+1 to every check. Hunger, thirst, bad food and too much drink wear it down."),
         (id: "blessed", see: "testament", text: "A testament's gift. Each rise in dread is smaller until the looter is back in camp."),
@@ -2029,6 +2031,28 @@
             ],
             notes: ["Fresh boot prints and an emptied coffin with its lid left off mean a scavenger has been through."],
             see_also: ["rival_looter"],
+        ),
+        (
+            id: "waiting_husband",
+            kind: Creature,
+            lead: [
+                "The waiting husband lies in a tomb cut for two. His wife was meant to be laid beside him and never was. He gets up for anyone who comes near her coffin.",
+            ],
+            sections: [
+                (
+                    heading: "Tactics",
+                    list: [
+                        "He is strong and slow. An unburdened looter can walk away from him, and he does not take the stairs.",
+                        "A blunt weapon is best. An edge does half its work on bone.",
+                        "He does not stay down. Whatever the looter came to do has to be done while he lies in pieces.",
+                    ],
+                ),
+                (
+                    heading: "His wife",
+                    text: ["He will not touch anyone who carries his wife's bones. Once she is laid beside him he has no more reason to get up."],
+                ),
+            ],
+            see_also: ["leads", "bone_walker"],
         ),
         (
             id: "ghoul",
@@ -3961,6 +3985,14 @@
             notes: ["The fence will not give a copper for one. They are not his to sell."],
         ),
         (
+            id: "bride_bones",
+            kind: Item,
+            lead: [
+                "A woman's bones and a comb, rolled in the cloak she was buried with. They belong in the empty coffin beside the [[waiting_husband|waiting husband]].",
+                "Nobody in camp buys them. They can be put down, and picked up again where they were left.",
+            ],
+        ),
+        (
             id: "letter",
             kind: Item,
             quote: "A letter folded small and sealed with red wax pressed with a coiled serpent.",
@@ -3991,6 +4023,31 @@
 
         // ================================================================
         // The camp and the road
+        (
+            id: "leads",
+            kind: Page,
+            title: "Leads",
+            group: "The camp and the road",
+            lead: [
+                "People in camp ask things of a looter they have come to know. What the looter agrees to is written under Leads in the journal (U): who asked, what was last heard of it, and where to go.",
+                "A place somebody has told of is marked on the map of its field with a red ring.",
+            ],
+            sections: [
+                (
+                    heading: "Keeping a promise",
+                    list: [
+                        "Nothing starts until the looter agrees to it, and at most three can be open at once.",
+                        "Things left alone go on by themselves. Where the page gives a number of days, somebody is counting them.",
+                        "There is usually more than one way to end a thing, and the people it concerns remember which one was taken. Ask everybody who might know.",
+                    ],
+                ),
+                (
+                    heading: "After a death",
+                    text: ["A promise belongs to the camp. The next looter finds it on the same page and can go on with it. What people thought of the dead one, and what they taught them, is gone."],
+                ),
+            ],
+            see_also: ["the_road"],
+        ),
         (
             id: "the_road",
             kind: Page,

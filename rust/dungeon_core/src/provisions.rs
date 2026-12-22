@@ -228,7 +228,7 @@ impl World {
         self.mood().saturating_add(by).clamp(-limit, limit)
     }
 
-    fn change_mood(&mut self, by: i8) {
+    pub(crate) fn change_mood(&mut self, by: i8) {
         self.meetings.mood = self.mood_after(by);
         self.refresh_mood();
     }

@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 66;
+pub const VERSION: u32 = 67;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -106,7 +106,14 @@ const MIGRATIONS: &[Migration] = &[
     before_alehouse,
     before_recovery,
     before_treatment,
+    before_leads,
 ];
+
+// New kinds of actor, item, structure, topic and action are appended.
+// restore_world_tail adds the camp with nothing asked of it.
+fn before_leads(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // The existing clocks gain new rules after reading the wounds and saved
 // time. restore_world_tail inserts the field's empty expedition record.
@@ -1008,7 +1015,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1044,6 +1051,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(63, crate::ritual::Rituals);
     field!(65, Vec<Option<u64>>);
     field!(66, crate::expedition::Expeditions);
+    field!(67, crate::leads::Quests);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1222,6 +1230,9 @@ mod tests {
         if version < 66 {
             tail.extend(postcard::to_allocvec(&w.expeditions).unwrap());
         }
+        if version < 67 {
+            tail.extend(postcard::to_allocvec(&w.quests).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1287,6 +1298,20 @@ mod tests {
         let restored = decode_replay(&encode(&header, &replay).unwrap()).unwrap();
         assert_eq!(restored.start, loaded);
         assert_eq!(restored.run(), replay.run());
+    }
+
+    #[test]
+    fn version_66_starts_with_no_leads_in_worlds_and_replays() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let actions = [Action::Wait, Action::Search];
+        let w = decode_world(&old_visit(&old, 66, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.quests, crate::leads::Quests::default());
+        assert!(w.leads().is_empty());
+        let replay = decode_replay(&old_visit(&old, 66, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
     }
 
     #[test]

@@ -3,7 +3,8 @@ const $ = selector => document.querySelector(selector);
 const {parse, write, inspect, kind, books, termsOf} = DialogueBook;
 const meetingLabels = {line:"Opening line", reply:"Player’s question", follow:"Speaker’s answer"};
 const portraits = ["fence", "smith", "outfitter", "keeper", "diggers", "bonesetter", "witch",
-    "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar"];
+    "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil"];
+const talkers = {Fighter:"varashi", Lover:"vergevil", Diggers:"diggers", Witch:"witch", Sorceress:"patron"};
 const art = "../../godot/art/";
 const library = new Map();
 let book, group, activeField, names;
@@ -24,6 +25,7 @@ function status(message, error = false) {
 }
 
 function speaker(g) {
+    if (g.who) return talkers[g.who] ?? g.who.toLowerCase();
     if (book.type === "tutorial") return "radnar";
     if (book.type === "varashi") return "varashi";
     if (book.type === "story" && g.key.startsWith("patron/")) return "patron";
@@ -59,6 +61,7 @@ function speakerName(g) {
     if (label) return resolve(label);
     if (key === "radnar") return names?.get("guide") ?? "Radnar";
     if (key === "varashi") return names?.get("fighter") ?? "Varashi";
+    if (key === "vergevil") return names?.get("lover") ?? "Vergevil";
     return g.label;
 }
 
@@ -68,8 +71,8 @@ function preview() {
     const box = $("#preview");
     box.replaceChildren();
     const meeting = book.type === "meetings";
-    for (const f of meeting ? group.fields : [activeField]) {
-        const reply = meeting && f.path[1] === "reply";
+    for (const f of meeting || group.who ? group.fields : [activeField]) {
+        const reply = meeting ? f.path[1] === "reply" : f.path[2] === "ask" && !!group.who;
         let value = resolve(f.value);
         if (meeting) {
             value = value.replaceAll("{looter}", () => $("#looter").value)

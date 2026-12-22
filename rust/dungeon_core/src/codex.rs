@@ -1052,9 +1052,13 @@ fn item_group(kind: ItemKind) -> &'static str {
         ItemCategory::Loot => "Grave goods",
         ItemCategory::Tool => match kind {
             K::Torch | K::OilLamp | K::OilFlask => "Light",
-            K::Bandage | K::Rations | K::Waterskin | K::WoodenMug | K::BeerSkin | K::Arrows => {
-                "Supplies"
-            }
+            K::Bandage
+            | K::Rations
+            | K::Waterskin
+            | K::WoodenMug
+            | K::BeerSkin
+            | K::Arrows
+            | K::BrideBones => "Supplies",
             K::HealingDraught
             | K::Antidote
             | K::FirePot

@@ -40,6 +40,12 @@
         stats: (tier: 1, attack: 3, defence: 8, damage: 3, armour: 0, threshold: 4, hits: 3, pace_x100: 160, initiative: 3, might: 4, sight: 5, sight_of_light: 12),
     ),
     (
+        id: WaitingHusband,
+        name: "waiting husband",
+        description: "A big man in rusted armour with a wedding ring on the bone. He walks with his left hand held out, palm up, to someone he cannot find.",
+        stats: (tier: 2, attack: 6, defence: 10, damage: 6, armour: 1, threshold: 5, hits: 3, pace_x100: 140, initiative: 3, might: 8, bone: true, sight: 8, sight_of_light: 12),
+    ),
+    (
         id: Poltergeist,
         name: "poltergeist",
         description: "A pale figure in a whirl of grave dust. A stone lifts from the floor and hangs beside its head.",

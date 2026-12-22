@@ -1,6 +1,7 @@
 //! The half-orc at the hiring post. Her index on the roll, rather than a
 //! translated name or a field-local actor number, identifies her on a trip.
 use crate::dialogue::{Dialogue, Next, Portrait, Reply, Topic};
+use crate::talk::Who;
 use crate::{Action, ActorId, Event, GridPos, Lot, Rating, Skill, Trade, Trader, World};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
@@ -40,6 +41,10 @@ fn book() -> &'static Book {
     })
 }
 
+pub(crate) fn title() -> &'static str {
+    &book().title
+}
+
 pub(crate) fn introduction() -> &'static str {
     &book().introduce
 }
@@ -63,6 +68,7 @@ impl World {
 
     pub(crate) fn fighter_available(&self) -> bool {
         self.at_camp()
+            && !self.fighter_away()
             && self
                 .guests
                 .fighter
@@ -75,6 +81,11 @@ impl World {
         if !self.fighter_available() {
             return None;
         }
+        self.post_spot(&[0, 1, -1])
+    }
+
+    /// The first free cell in a row just south of the hiring board.
+    pub(crate) fn post_spot(&self, across: &[i32]) -> Option<GridPos> {
         let post = crate::data::data()
             .camp
             .plots
@@ -86,27 +97,24 @@ impl World {
             post.y + post.size().1,
         );
         let walkers = self.camp_walkers();
-        [0, 1, -1]
-            .into_iter()
-            .map(|dx| base.offset(dx, 0))
-            .find(|&p| {
-                self.is_passable(p)
-                    && self.actor_at(p).is_none()
-                    && !walkers.iter().any(|w| w.pos == p)
-                    && self
-                        .current_level()
-                        .cell(p.x, p.y)
-                        .is_some_and(|c| !c.has_entities())
-            })
+        across.iter().map(|&dx| base.offset(dx, 0)).find(|&p| {
+            self.is_passable(p)
+                && self.actor_at(p).is_none()
+                && !walkers.iter().any(|w| w.pos == p)
+                && self
+                    .current_level()
+                    .cell(p.x, p.y)
+                    .is_some_and(|c| !c.has_entities())
+        })
     }
 
-    fn fighter_near(&self) -> bool {
+    pub(crate) fn fighter_near(&self) -> bool {
         self.fighter_available()
             && (self.person_in_reach(Trader::Hiring)
                 || self.fighter_position().is_some_and(|p| self.beside(p)))
     }
 
-    fn fighter_wage(&self) -> u32 {
+    pub(crate) fn fighter_wage(&self) -> u32 {
         self.hand_wage(TRADE, self.guests.fighter)
     }
 
@@ -144,11 +152,7 @@ impl World {
             return None;
         }
         let [combat, skills] = self.fighter_stats(hand.actor);
-        let share = self
-            .loot_shares
-            .get(&h)
-            .copied()
-            .unwrap_or(TRADE.def().share);
+        let share = self.hand_share(h);
         let terms = book()
             .contract
             .replace("{wage}", &crate::camp::silver(hand.wage))
@@ -158,7 +162,8 @@ impl World {
 
     fn fighter_refusal(&self) -> Option<String> {
         // She already lives here, even before the post recruits other swords.
-        self.contract_refusal(TRADE, false)
+        crate::leads::parted(self)
+            .or_else(|| self.contract_refusal(TRADE, false))
             .or_else(|| (self.funds() < self.fighter_wage()).then(|| book().short.clone()))
     }
 
@@ -208,16 +213,20 @@ impl World {
             detail.push(' ');
             detail.push_str(reason);
         }
+        let mut replies = vec![
+            row(hire, choice(Choice::Hire, refusal.is_none())),
+            row(train, choice(Choice::Train, self.training_available())),
+        ];
+        replies.extend(self.talk_roots(Who::Fighter));
+        replies.push(row(t.leave.clone(), Next::Leave));
         Some(Dialogue {
             name: crate::text::text().term("fighter").into(),
             place: t.title.clone(),
             portrait: Portrait::Fighter,
-            line: t.greeting.clone(),
-            replies: vec![
-                row(hire, choice(Choice::Hire, refusal.is_none())),
-                row(train, choice(Choice::Train, self.training_available())),
-                row(t.leave.clone(), Next::Leave),
-            ],
+            line: self
+                .talk_greeting(Who::Fighter)
+                .map_or_else(|| t.greeting.clone(), str::to_string),
+            replies,
             detail,
         })
     }
@@ -237,6 +246,7 @@ impl World {
             }
             Choice::Train if self.training_available() => {
                 let (_, now) = self.advance_rating(MELEE);
+                self.fighter_knows();
                 events.push(Event::Advanced);
                 events.push(Event::Message(t.trained.replace("{now}", &now.to_string())));
             }

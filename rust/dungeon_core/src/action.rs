@@ -130,6 +130,8 @@ pub enum Action {
     Ritual(crate::ritual::RitualAction),
     /// What is asked of the king once his daughter is home.
     Audience(crate::audience::Ask),
+    /// Say something that is remembered, rolls dice or does something.
+    Say(crate::talk::Key),
 }
 
 /// Costs in hundredths of a turn.
@@ -200,6 +202,10 @@ impl World {
         }
         if let Action::Audience(ask) = action {
             self.ask_the_king(ask, &mut events);
+            return events;
+        }
+        if let Action::Say(key) = action {
+            self.say_node(key, &mut events);
             return events;
         }
         if let Action::AnswerGuide(reply) = action {
@@ -337,6 +343,7 @@ impl World {
             }
         }
         self.hire_settle(&mut events);
+        self.vergevil_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -456,6 +463,7 @@ impl World {
             | Action::DivideSilver(..)
             | Action::KeepFinds(..)
             | Action::Audience(..)
+            | Action::Say(..)
             | Action::AnswerGuide(..) => {
                 unreachable!()
             }
@@ -854,7 +862,8 @@ impl World {
                         StructureKind::DiggersTip(n) => Some(self.tip(n)),
                         _ => None,
                     };
-                    let mut text = match self.tomb_note(s) {
+                    let bed = self.bed_note(s).map(str::to_string);
+                    let mut text = match bed.or_else(|| self.tomb_note(s)) {
                         Some(note) => note,
                         None => match self.patron_examine() {
                             Some(face)
@@ -1031,6 +1040,9 @@ impl World {
             (InteractionTarget::Actor(a), Interaction::Shove) => self.player_shove(a, events),
             (InteractionTarget::Structure(s), Interaction::Puzzle(act)) => {
                 self.puzzle_act(s, act, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::Bed(act)) => {
+                self.work_bed(s, act, events)
             }
             (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {
                 self.tomb_act(s, act, events)

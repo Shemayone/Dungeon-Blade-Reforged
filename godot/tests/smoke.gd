@@ -21,6 +21,8 @@ extends Node
 ## `--scenario=discoveries` searches a generated crypt wall for a loose
 ## stone, a plastered niche and the door to a sealed burial chamber.
 ## It also walks into passive range and checks the gold brackets and disturbance.
+## `--scenario=leads` promises to look for Vergevil, finds him, and
+## breaks the coffin that calls him back.
 ## `--scenario=status` reads the icons of what helps and ails the looter:
 ## the card under the pointer, the list on A, and their place beside the
 ## pack, the sheet and work in hand.
@@ -137,6 +139,9 @@ func _ready() -> void:
 		return
 	if scenario == "summons":
 		await _run_summons()
+		return
+	if scenario == "leads":
+		await preload("res://tests/leads.gd").run(self)
 		return
 	if scenario == "trainer":
 		await _run_trainer()

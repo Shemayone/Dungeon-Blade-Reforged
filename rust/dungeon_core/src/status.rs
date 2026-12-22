@@ -109,6 +109,7 @@ statuses! {
     Weakened "weakened" Bad,
     StrengthOwed "strength_owed" Bad,
     Cursed "cursed" Bad,
+    Awaited "awaited" Bad,
     SunShy "sun_shy" Bad,
     Scarred "scarred" Bad,
     NerveLost "nerve_lost" Bad,
@@ -126,6 +127,7 @@ statuses! {
     Mistform "mistform" Plain,
     // What helps.
     Guarding "guarding" Good,
+    TheStep "the_step" Good,
     Cheerful "cheerful" Good,
     GoodMood "good_mood" Good,
     Blessed "blessed" Good,
@@ -590,6 +592,18 @@ impl World {
                     .set("skills", skills.join(", ")),
             );
         }
+        let quest = &crate::leads::rules().vergevil;
+        if self.is_awaited() {
+            add(
+                Status::Awaited,
+                new()
+                    .set("dread", quest.awaited_dread)
+                    .set("mood", quest.awaited_mood),
+            );
+        }
+        if self.knows_the_step() {
+            add(Status::TheStep, new().signed("n", quest.step));
+        }
         if self.blinded() {
             add(Status::Blinded, new().left(lore.blind_until - self.turn()));
         }
@@ -885,6 +899,7 @@ impl World {
         }
         match what {
             "clean" => {
+                self.qa_awaited(false);
                 while !self.player().health.wounds.is_empty() {
                     self.remove_wound(0);
                 }
@@ -915,6 +930,7 @@ impl World {
             }
             "body weak" | "body strong" => {
                 let strong = what == "body strong";
+                self.qa_awaited(true);
                 for (location, severity) in [
                     (Location::Body, Severity::Serious),
                     (Location::Head, Severity::Light),

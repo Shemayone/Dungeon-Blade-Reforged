@@ -186,6 +186,10 @@ while a bone spins in the air beneath the face. Both claws stretch
 out for the throw. Only dust, stone and bone remain in the last frame.
 Like the mourning shade and wraith, the poltergeist casts no shadow.
 
+`tools/art/creatures_dead.py` draws `creatures/waiting_husband.png`, the armoured
+dead man of the couple's tomb. He holds out the hand with the ring on it, palm
+up, and a blow is the same arm swung.
+
 `tools/art/creatures_dead.py` draws `creatures/bogwalker.png`. Two tall
 reed heads sway over a torn red cloak as the bogwalker stoops. One foot
 is bare and the other wears a boot. A wet hand reaches ahead in the
@@ -249,6 +253,9 @@ with transparent corners. Run `ONLY=maelis_portrait python3 tools/art/build.py -
 for `portraits/maelis_sleeping.png` and `portraits/maelis.png`. Use
 `ONLY=ysveth_portrait` for `portraits/ysveth_veiled.png` and `portraits/ysveth.png`.
 The HUD draws them at double size between the minimap and the hand bar.
+`tools/art/vergevil.py` draws `portraits/vergevil.png` and his four 64×64 frames in
+`creatures/vergevil.png`, in moss wool over old mail. Rebuild with `ONLY=vergevil`.
+
 `portraits/taranor.png` is their father, lit from his left as in the prologue film.
 Run `ONLY=king_portrait python3 tools/art/build.py --extra` for him.
 
@@ -289,6 +296,7 @@ she wakes. Her shadow uses the same pose and sheet.
 | urn | intact, cracked, smashed |
 | organ_jars | intact, broken |
 | coffin | closed, open |
+| bridal | his coffin shut, open, hers shut, hers open, hers broken, the bride's own plank coffin open |
 | sarcophagus_open | open (pairs with `spr_sarcophagus` closed) |
 | sarcophagus_lid_trap | closed (identical to the plain sarcophagus), triggered |
 | niche_wall | intact, searched (full wall-face tile) |

@@ -10,6 +10,7 @@ use godot::prelude::*;
 
 use crate::game::Game;
 use crate::grimoire::{self, Grimoire};
+use crate::leads_ui::{self, LeadsPage, ReadPage};
 
 use crate::front::{dialog, FAINT, GOLD, INK, SELECTED};
 const GOOD: Color = Color::from_rgba(0.56, 0.74, 0.5, 1.0);
@@ -52,6 +53,9 @@ pub struct CampUi {
     rows: Vec<Row>,
     selected: usize,
     book: Option<Grimoire>,
+    leads: Option<LeadsPage>,
+    /// The list is what has been read, on the journal's wide page.
+    reading: bool,
     /// The trader also has a counter of goods, a Tab away.
     pub(crate) counter: bool,
     /// What the trader says when there is nothing on the list.
@@ -101,12 +105,32 @@ impl IControl for CampUi {
             rows: Vec::new(),
             selected: 0,
             book: None,
+            leads: None,
+            reading: false,
             counter: false,
             quiet: String::new(),
         }
     }
 
     fn draw(&mut self) {
+        if self.leads.is_some() {
+            let mut page = crate::front::Page::overlay(self.to_gd().upcast());
+            if let Some(leads) = &self.leads {
+                leads.draw(&mut page, self.selected);
+            }
+            return;
+        }
+        if self.reading {
+            let mut page = crate::front::Page::overlay(self.to_gd().upcast());
+            ReadPage {
+                rows: &self.rows,
+                selected: self.selected,
+                read: &self.place,
+                threads: &self.means,
+            }
+            .draw(&mut page);
+            return;
+        }
         if self.book.is_some() {
             let mut page = crate::front::Page::overlay(self.to_gd().upcast());
             if let Some(book) = &self.book {
@@ -242,9 +266,7 @@ impl IControl for CampUi {
         text(
             &mut c,
             Vector2::new(PAD, SIZE.y - 18.0),
-            if self.talk && self.title == "Journal" {
-                "Up and Down turn the pages   Esc: close it"
-            } else if self.talk
+            if self.talk
                 && (self.title == dungeon_core::spells::line("title")
                     || self.title == "Gathering and making")
             {
@@ -275,6 +297,13 @@ impl IControl for CampUi {
             match button.get_button_index() {
                 MouseButton::LEFT => {
                     let at = button.get_position();
+                    if (self.leads.is_some() || self.reading) && leads_ui::SWITCH.contains_point(at)
+                    {
+                        if let Some(mut game) = self.game.clone() {
+                            game.call_deferred("turn_journal", &[]);
+                        }
+                        return;
+                    }
                     if self.book.is_some() && grimoire::SWITCH.contains_point(at) {
                         if let Some(mut game) = self.game.clone() {
                             game.call_deferred("switch_ritual_kit", &[]);
@@ -334,6 +363,41 @@ impl CampUi {
         self.base_mut().queue_redraw();
     }
 
+    /// The Leads page of the journal, over the list of what has been read.
+    pub(crate) fn show_leads(&mut self, page: LeadsPage) {
+        let last = page.leads.len().saturating_sub(1);
+        if std::mem::take(&mut self.reading) {
+            self.selected = 0;
+        }
+        self.leads = Some(page);
+        self.selected = self.selected.min(last);
+        self.base_mut()
+            .set_position((crate::front::SIZE - leads_ui::SIZE) * 0.5);
+        self.base_mut().set_size(leads_ui::SIZE);
+        self.base_mut().queue_redraw();
+    }
+
+    /// What has been read, over the leads.
+    pub(crate) fn show_read(&mut self, read: String, threads: String, rows: Vec<Row>) {
+        if self.leads.take().is_some() || !self.reading {
+            self.selected = 0;
+        }
+        self.reading = true;
+        self.base_mut()
+            .set_position((crate::front::SIZE - leads_ui::SIZE) * 0.5);
+        self.base_mut().set_size(leads_ui::SIZE);
+        self.show(None, String::new(), read, threads, rows);
+    }
+
+    fn hide_journal(&mut self) {
+        let reading = std::mem::take(&mut self.reading);
+        if self.leads.take().is_some() || reading {
+            self.selected = 0;
+            self.base_mut().set_position(Vector2::new(12., 64.));
+            self.base_mut().set_size(SIZE);
+        }
+    }
+
     pub(crate) fn confirming_rite(&self) -> bool {
         self.book.as_ref().is_some_and(|b| b.confirming)
     }
@@ -373,6 +437,7 @@ impl CampUi {
     }
 
     pub(crate) fn close(&mut self) {
+        self.hide_journal();
         if self.book.take().is_some() {
             self.base_mut().set_position(Vector2::new(12., 64.));
             self.base_mut().set_size(SIZE);
@@ -445,10 +510,14 @@ impl CampUi {
     }
 
     pub(crate) fn cycle(&mut self, step: i32) {
-        if self.rows.is_empty() {
+        let rows = self
+            .leads
+            .as_ref()
+            .map_or(self.rows.len(), |l| l.leads.len());
+        if rows == 0 {
             return;
         }
-        let last = self.rows.len() as i32 - 1;
+        let last = rows as i32 - 1;
         let at = self.selected as i32 + step;
         // One step past either end comes round; a page stops at it.
         let selected = if step.abs() > 1 {
@@ -469,6 +538,12 @@ impl CampUi {
     }
 
     fn row_at(&self, at: Vector2) -> Option<usize> {
+        if let Some(leads) = &self.leads {
+            return leads.row_at(at);
+        }
+        if self.reading {
+            return ReadPage::row_at(at, self.selected, self.rows.len());
+        }
         if let Some(book) = &self.book {
             return book.row_at(at, self.rows.len());
         }

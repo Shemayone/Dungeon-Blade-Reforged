@@ -98,6 +98,8 @@
          examine: "Oak staves held by two iron hoops. Someone has cut a nick in the handle for every friend who never came back."),
         (id: "beer_skin", name: "beer skin", plural: "beer skins", noun: "Skin",
          examine: "The keeper ties a yellow cord round the neck so you can tell which skin holds the beer."),
+        (id: "bride_bones", name: "rolled cloak", plural: "rolled cloaks", noun: "Cloak",
+         examine: "[bride]'s bones and her comb, rolled in the cloak she was buried with. She had it under her arm, ready to go."),
         (id: "bandages", name: "bandages", plural: "rolls of bandages", noun: "Linen",
          examine: "Clean linen strips and a pot of honey salve, for binding wounds before they bind you."),
         (id: "healing_draught", name: "healing draught", plural: "healing draughts", noun: "Draught",

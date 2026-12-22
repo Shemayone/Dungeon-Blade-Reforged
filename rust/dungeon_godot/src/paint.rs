@@ -410,6 +410,10 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(110, 82, 52));
             c.draw_rect(part(at, s, 0.08, 0.08, 0.84, 0.84), rgb(142, 108, 70));
         }
+        StructureKind::Bridal(_) => {
+            c.draw_rect(part(at, s, 0.05, 0.3, 0.9, 0.55), rgb(98, 98, 100));
+            c.draw_rect(part(at, s, 0.15, 0.38, 0.7, 0.2), rgb(146, 146, 148));
+        }
         StructureKind::Prop(_) => {
             c.draw_rect(part(at, s, 0.2, 0.3, 0.6, 0.6), rgb(120, 90, 56));
         }
@@ -829,6 +833,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::GraveMold
         | K::Plank
         | K::BurialCloth
+        | K::BrideBones
         | K::Salt
         | K::Wax
         | K::SmallPot

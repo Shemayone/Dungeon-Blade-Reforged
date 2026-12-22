@@ -85,6 +85,18 @@
             death: "The bogwalker folds over its knees. The reeds go on nodding.",
         ),
         (
+            id: "waiting_husband",
+            name: "waiting husband",
+            plural: "waiting husbands",
+            family: RisenDead,
+            tier: 2,
+            examine: "A big man in rusted armour with a wedding ring on the bone. He walks with his left hand held out, palm up, to someone he cannot find.",
+            tell: "Two coffins cut from one block, and dust on only one of them.",
+            lore: "He gets up when anyone comes near his wife's coffin. Struck down, he puts himself together again. He has never lifted a hand to anyone who carried her.",
+            heard: ["Armour drags on stone {dir}, and stops, and drags again.", "Somebody {dir} knocks twice on a stone lid and waits."],
+            death: "The husband comes apart, left hand last.",
+        ),
+        (
             id: "poltergeist",
             name: "poltergeist",
             plural: "poltergeists",

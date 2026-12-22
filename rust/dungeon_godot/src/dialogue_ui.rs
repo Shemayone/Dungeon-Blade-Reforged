@@ -56,6 +56,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let face = match d.portrait {
         Portrait::Guide(_) => "portraits/radnar".into(),
         Portrait::Fighter => "portraits/varashi".into(),
+        Portrait::Lover => "portraits/vergevil".into(),
         Portrait::King => "portraits/taranor".into(),
         Portrait::Maelis => "portraits/maelis".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),
@@ -377,6 +378,13 @@ impl DialogueUi {
             index as usize
         };
         self.page.as_ref()?.replies.get(i).map(|r| r.next.clone())
+    }
+
+    /// The reply whose words hold these, for the test scripts.
+    pub fn index_of(&self, words: &str) -> Option<i32> {
+        let replies = &self.page.as_ref()?.replies;
+        let at = replies.iter().position(|r| r.words.contains(words))?;
+        Some(at as i32)
     }
 
     pub fn speaking_to_ghost(&self) -> bool {

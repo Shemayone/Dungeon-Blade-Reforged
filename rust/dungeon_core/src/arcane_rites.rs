@@ -597,7 +597,12 @@ impl World {
         match rite {
             Ritual::EternalFlame => self.eternal_flame(critical, fumble, events),
             Ritual::WardTheThreshold => self.inscribe_threshold(critical, fumble, events),
-            Ritual::SeverTheThread => self.sever_bond(critical, fumble, events),
+            Ritual::SeverTheThread => {
+                if !fumble {
+                    self.sever_vergevil(events);
+                }
+                self.sever_bond(critical, fumble, events)
+            }
             Ritual::Unseal => self.unseal_chamber(critical, fumble, events),
             _ => unreachable!("expected an arcane rite"),
         }
