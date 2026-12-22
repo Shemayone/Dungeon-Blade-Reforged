@@ -18,7 +18,7 @@
             act: 1,
             medium: Letter,
             title: "A proclamation, rain-spoiled",
-            text: "By the hand of the Regent of [realm]: whereas [princess] was taken from the royal progress upon [region] in the month of first planting, by no hand of man, a reward of ten thousand [coins] and a hall in [crown_city] is promised to any who return her living. The barrows are closed by law. The law is suspended for this purpose.",
+            text: "By the hand of [king] of [realm]: whereas [princess] and her sister were gone from the castle of [crown_city] in one night of mist, and their trail ends upon [region], we promise ten thousand [coins], a hall in [crown_city] and a daughter's hand in marriage to whoever brings them home living. The barrows are closed by law. The law is suspended for this purpose.",
         ),
         (
             id: "camp_charter",
@@ -77,7 +77,7 @@
             act: 1,
             medium: Letter,
             title: "A soldier's letter home, never sent",
-            text: "We camped on the moor because the Regent was in a hurry. In the night all the fires went out at once, and the cold came down like a lid. Nobody saw anything. In the morning her tent was empty and the ground around it was white with frost in the middle of spring. They have hanged the sentries. I was a sentry.",
+            text: "I had the stair below her chambers. A little after midnight every torch in the castle went out at once, and the cold came down like a lid. Nobody saw anything. When we had light again both beds were empty, there was frost on the sheets in the middle of spring, and the postern stood open. It was not forced. They have hanged the sentries. I was a sentry.",
         ),
         (
             id: "builders_count",
@@ -374,12 +374,12 @@
         (
             id: "lost_opposed",
             title: "The last of the line",
-            text: "The rite had already closed on her, and [princess_short] does not wake. [sorceress] is gone. With no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
+            text: "The rite had already closed on her, and [princess_short] does not wake. [sorceress] is gone. [king] waits at [crown_city] with a lamp in her window. He has it lit every night until he dies, and then, with no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
         ),
         (
             id: "rescued_aided",
             title: "Two queens",
-            text: "The rite the Wyrm began is finished in blood, and turned. [princess_short] wakes. So does something in her sister's eyes that will not close again. They ride into [crown_city] together, and the bells ring, and nobody asks why the queens do not age. You are their champion and you carry their mark. The dead of the moor bow when you pass.",
+            text: "The rite the Wyrm began is finished in blood, and turned. [princess_short] wakes. So does something in her sister's eyes that will not close again. They ride into [crown_city] together, and the bells ring. The old king sets his crown down between them before the winter, and nobody asks why the queens do not age. You are their champion and you carry their mark. The dead of the moor bow when you pass.",
         ),
         (
             id: "lost_aided",

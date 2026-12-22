@@ -55,6 +55,11 @@ impl WyrmEnd {
             Self::Held => "held",
         }
     }
+
+    /// Nothing lies coiled in the hall any more.
+    pub fn ended(self) -> bool {
+        matches!(self, Self::Slain | Self::Buried | Self::Unbound)
+    }
 }
 
 /// The numbers of the ways, in `data/depths.ron`.

@@ -81,7 +81,7 @@
         (
             id: "red_princess",
             title: "The buyer's face",
-            text: "The buyer is [sorceress], [sorceress_title], elder sister of [princess_short], who went abroad and did not come back. Everything I carried to the red tent she wanted for one thing: the lore of a life that does not end. She offers rites no scroll teaches. She says she is the only one trying to bring her sister home.",
+            text: "The buyer is [sorceress], [sorceress_title], elder sister of [princess_short], who was gone from [crown_city] the same night. Her father thinks she was taken too. Everything I carried to the red tent she wanted for one thing: the lore of a life that does not end. She offers rites no scroll teaches. She says she is the only one trying to bring her sister home.",
         ),
         (
             id: "lords_piece",
@@ -96,7 +96,7 @@
         (
             id: "keepers_maps",
             title: "The keepers' maps",
-            text: "The Sealkeepers have walked these fields longer than the camp has stood. They know which mounds were emptied before the old king died, and they will mark them on my map in every field I come to, so I do not waste a day digging for nothing.",
+            text: "The Sealkeepers have walked these fields longer than the camp has stood. They know which mounds were emptied before the old king was born, and they will mark them on my map in every field I come to, so I do not waste a day digging for nothing.",
         ),
         (
             id: "keepers_anchors",
@@ -296,6 +296,63 @@
         fallen: "The fallen: {names}.",
         no_fallen: "No looter of the camp died under the barrows.",
         go_on: "Press Enter. The camp is still there in the morning, and so are the barrows.",
+    ),
+
+    // The king rides to the camp once [princess_short] is home, before
+    // the ending. He pays what the proclamation promised. {looter} is the
+    // looter's name, {silver} the sum.
+    audience: (
+        name: "[king], [king_title]",
+        place: "A fire on [trail]",
+        greeting: {
+            "opposed": "So you are {looter}. They told me a grave-robber had her, and I came to see what was left. She walked to me. She asked for bread. I had a speech, and I find I have lost it. Ask me for what I promised.",
+            "aided": "So you are {looter}. I have both my girls at one fire tonight, and neither of them will tell me how. [princess_short] flinches when her sister laughs. I am old, and I shall not ask twice. Ask me for what I promised.",
+        },
+        again: "The fire wants wood and I want my bed. Is there more?",
+        ask_silver: "Your proclamation said ten thousand [coins].",
+        ask_hall: "It said a hall in [crown_city].",
+        ask_hand: "It said a daughter's hand.",
+        ask_leave: "I have all I came for. Ride home, sire.",
+        silver: "It did, and I have carried it here myself, so that no clerk could count it twice. Gold. It is lighter than she was.",
+        hall: "There is a house by the river gate with a red door. It stood empty all the years I was too proud to let it. Take the key. Whoever you raise to your trade can be raised there, under a roof, on something better than turnips.",
+        // [princess_short] answers for herself.
+        hand_yes: "My father promises things that are not his. Look at me when you ask it. There. You came down there for a purse, and you put it on the ground to carry me. Ask me again when I have slept in a bed with the shutters open. I mean to say yes.",
+        hand_no: "My father promised you a hand. It is mine, and I have only just had the iron off it. I will name a ship for you. I will light a lamp for you every winter I am alive. I will not marry you.",
+        leave: "The king has his chair carried back to the cart himself. He leaves nothing owing: what you did not ask for is on the ground by the fire when he has gone. [princess_short] rides beside him, wrapped to the eyes, and does not look at the hills.",
+        // How the fire looks on a roll.
+        wyrm_ended: "the Wyrm is done with",
+        blood: "her sister's blood",
+        // The ending screen.
+        reward: "[king] paid the ten thousand, and there is a house by the river gate of [crown_city] with your name on the deed.",
+        reward_yes: "[princess_short] sends a rider in the autumn with one word on a card. It is yes.",
+        reward_no: "Every winter a lamp burns in a high window there, and you know who lit it.",
+        entries: {
+            Silver: (
+                id: "king_silver",
+                title: "Ten thousand [coins]",
+                text: "[king] rode out from [crown_city] with the reward in his own saddlebags and counted it into my hands. Nobody at [camp] has ever seen so much gold that had not been in a grave.",
+            ),
+            Hall: (
+                id: "king_hall",
+                title: "A house by the river gate",
+                text: "The king gave me a hall in [crown_city]. I shall not sit in it much. But whoever comes to the barrows after me can grow up there first, fed and taught, and that is worth more than the roof.",
+            ),
+            HandYes: (
+                id: "king_hand_yes",
+                title: "What [princess_short] said",
+                text: "I asked for a daughter's hand, because it was written down. [princess_short] answered before her father could. She wants to sleep first, with the shutters open. Then she means to say yes.",
+            ),
+            HandNo: (
+                id: "king_hand_no",
+                title: "What [princess_short] said",
+                text: "I asked for a daughter's hand, because it was written down. [princess_short] answered before her father could. No. She said it kindly, and she will light a lamp for me every winter.",
+            ),
+            Leave: (
+                id: "king_rode_home",
+                title: "The king rode home",
+                text: "[king] came to [camp] to fetch his daughter and paid all he had promised for her. I have been cheated by better-dressed men over a copper ring.",
+            ),
+        },
     ),
 
     // The world after the ending.

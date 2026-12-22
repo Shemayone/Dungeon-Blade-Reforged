@@ -72,7 +72,7 @@
         wyrm_goes_down: "With the dawn [wyrm] turns back to the dark it came from. It will not come up again.",
         she_hurt: "The grey breath catches [princess_short]. She cries out.",
         she_dies: "[princess_short] goes still. The breath that came for you was too much for her.",
-        home: "The Regent's riders are at the camp before the news is. They lift [princess_short] onto a horse wrapped in three cloaks, and she looks back at you once before they take her away.",
+        home: "The king's riders are at the camp before the news is. They wrap [princess_short] in three cloaks and take her up to a fire by the road, where an old man has got down from his horse without waiting to be helped.",
     ),
     // Who comes to the end.
     end: (
@@ -101,7 +101,7 @@
     // The princess, chained at the far end of the hall.
     princess: (
         name: "princess",
-        examine: "[princess] of [royal_house], who was taken from the royal progress. She is chained to the rock by both wrists, alive and asleep. Something of her goes out of her, slowly, into the dark where [wyrm] lies.",
+        examine: "[princess] of [royal_house], who was taken from her own bed in [crown_city]. She is chained to the rock by both wrists, alive and asleep. Something of her goes out of her, slowly, into the dark where [wyrm] lies.",
         bound: "[princess_short] does not wake. The chain between her wrists runs into the rock.",
     ),
 )

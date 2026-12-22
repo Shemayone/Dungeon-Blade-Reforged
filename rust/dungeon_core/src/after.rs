@@ -293,6 +293,7 @@ impl World {
         }
         self.story.ending = Some(a.id().to_string());
         self.story.ended_day = Some(self.today() as u32);
+        self.audience_over();
         self.after_begins(&mut events);
         Some(events)
     }

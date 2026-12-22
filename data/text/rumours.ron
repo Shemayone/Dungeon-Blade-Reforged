@@ -102,11 +102,11 @@
     ],
 
     story: [
-        (act: 1, text: "The Regent's reward still stands. Ten thousand [coins] for [princess_short]. Nobody's tried for it in a month. You can see why."),
-        (act: 1, text: "Whatever took the princess, it didn't use a door. Sentries swear it. Sentries swore it right up the gallows."),
+        (act: 1, text: "The king's reward still stands. Ten thousand [coins], a hall and a wedding, for [princess_short]. Nobody's tried for it in a month. You can see why."),
+        (act: 1, text: "Whatever took the princess walked in by an open gate. Sentries swear they barred it. Sentries swore it right up the gallows."),
         (act: 1, text: "There's a buyer in the red tent who only wants masks and jars. Pays well. Never haggles. That should worry you more than it does."),
         (act: 1, text: "The old moor-folk had a word for the thing under the hills. The Hungry One. They fed it grain. Then they ran out of grain."),
-        (act: 1, text: "[princess_short] had an elder sister, you know. Passed over. Went abroad, they said. Funny how nobody says where."),
+        (act: 1, text: "[princess_short] has an elder sister, you know. Passed over for the crown. Gone the same night, and the king wants them both back. Funny how folk only ever ask after the one."),
         (act: 2, text: "The tombs near the black stair are waking up, a few more every time we come back. Somebody's stirring the pot."),
         (act: 2, text: "The red tent's buyer is the elder sister. [sorceress]. Saw her face when the wind caught the flap. Royal jaw, red mouth. Fine. Don't believe me."),
         (act: 2, text: "Some of the great dead are walking with crowns on and a whole district marching behind them. The keepers called them hands. Hands of what, I don't want to know."),
