@@ -2435,7 +2435,33 @@ func _run_codex() -> void:
 		if game.codex_line("article " + id) != "open " + id:
 			return _fail("article " + id + ": " + game.codex_line(""))
 		await _shot("40%d_codex_%s" % [2 + ["melee", "sword", "bestiary", "brewing", "barrow_lord", "strength"].find(id), id])
+	# The pages on how things work, a spell and a rite with their boxes.
 	game.codex_line("search ")
+	var pages := ["combat", "magic", "arcane_magic", "fire_hands", "unseal", "marks", "cairns", "burials", "traps", "wounds", "bogwalker", "states"]
+	for i in pages.size():
+		if game.codex_line("article " + pages[i]) != "open " + pages[i]:
+			return _fail("article " + pages[i] + ": " + game.codex_line(""))
+		await _shot("41%s_codex_%s" % [char(97 + i), pages[i]])
+	# A search for a subject shows the page about it.
+	for word in ["combat", "magic", "cairns"]:
+		if game.codex_line("search " + word) != "open " + word:
+			return _fail("a search for " + word + " shows its page: " + game.codex_line(""))
+	game.codex_line("search ")
+	# Left folds the chapter being read and Right opens it again. Down
+	# reads on from the front page to the next article.
+	game.codex_line("article encyclopedia")
+	await _key(KEY_LEFT)
+	if "Start here" in game.codex_folds().split("; "):
+		return _fail("Left folds the chapter: " + game.codex_folds())
+	await _shot("42_codex_folded")
+	await _key(KEY_RIGHT)
+	if not "Start here" in game.codex_folds().split("; "):
+		return _fail("Right unfolds the chapter: " + game.codex_folds())
+	await _key(KEY_DOWN)
+	if game.codex_line("") != "open expedition":
+		return _fail("Down opens the next article: " + game.codex_line(""))
+	game.codex_line("article barrow_lord")
+	game.codex_line("article strength")
 	await _key(KEY_BACKSPACE)
 	if game.codex_line("") != "open barrow_lord":
 		return _fail("Backspace goes back a page: " + game.codex_line(""))

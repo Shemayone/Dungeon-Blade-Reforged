@@ -1257,3 +1257,15 @@ The rules supply every number in the text. A state that has no effect at the mom
 The icons are sorted worst first. They start beside the bars and go on in rows below. A green frame and an upward mark mean good, a red frame and a downward mark mean bad, and gold is neither, so the meaning does not rest on colour alone. The number in the corner is the turns left, in hours (h) or days (d) when that is long, or how many there are. Pointing at an icon shows its card. A, or a click on an icon, opens the whole list, which takes no game time.
 
 The status line no longer repeats what the icons say. It keeps the two that need an answer at once, dying and being held. The text list of running rites under the bars is gone.
+
+### The encyclopedia explains the rules, 22 December 2026 (save version 66, unchanged)
+
+Petr asked for a better F2 index with magic, combat and cairns explained, and a review of the monster entries.
+
+- **Index.** Nine chapters in place of one long list: start here, combat and survival, magic, cairns and the maze, bestiary, attributes and skills, items, the camp and the road, and the story. A chapter holds groups, and an article belongs to the chapter that names its group (`contents` in `data/text/codex.ron`). Chapters fold, and opening an article unfolds the index down to it. The two longest chapters, items and the bestiary, fold by group as well. The story chapter comes last and says that it has spoilers.
+- **Pages.** New ones on combat, shooting, wounds, dread, noise and light, ailments, magic, the three schools, rites, servants, marks, cairns, their ways in, reading a cairn, burials, traps, disturbance, puzzle vaults, the maze and restocking. Each spell and rite has its own article with a stat box built from the rules.
+- **Built from data.** Weaknesses and resistances in the creature boxes, perks in the skill articles (from `perks.ron`), and tables of spells, rites, materials, marks, traps, mounds, burials, districts, noises and lights.
+- **Corrections to the bestiary.** The ghoul's numbness allows no check. Grave beetles follow the looter's own light, so putting it out loses them, and a lamp left in a side room does not draw them. The bog-dead are slow on land and in water alike. A buried mound takes 300 to 600 turns to dig out, not 900. Morale, instant kills and what spirits can be hurt by are now stated as the code has them.
+- **States.** A page lists every state that has an icon with what it does and the article that explains it. The rows are in `states` in `codex.ron`, and a test asks for one for each `Status`.
+- **Search.** The article called what was typed comes first, then titles, headings and the text.
+- **House style.** The encyclopedia and the perk texts write about the looter and never to the reader. A test holds them to it.
