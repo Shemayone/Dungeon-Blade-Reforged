@@ -61,7 +61,9 @@ extends Node
 ## `--scenario=story` plays the first act: the proclamation, the veiled
 ## buyer's three errands (a mask, three jars, the name over a marked
 ## door), the dead that follows, and the palisade that opens the second.
-## Exits with code 0 when every step ran.
+## Exits with code 0 and prints "script finished" when every step ran.
+
+const SHIELD := preload("res://tests/shield.gd")
 
 var out_dir := "user://smoke"
 var scenario := "expedition"
@@ -77,9 +79,11 @@ func _ready() -> void:
 			out_dir = arg
 	if scenario == "combat":
 		add_child(preload("res://tests/combat.tscn").instantiate())
+		add_child(SHIELD.new())
 		return
 	if scenario == "magic":
 		add_child(preload("res://tests/magic.tscn").instantiate())
+		add_child(SHIELD.new())
 		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	# Every script but "continue" starts from nothing saved.
@@ -95,6 +99,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	add_child(SHIELD.new())
 	if scenario == "opening":
 		if OS.has_feature("template") and DisplayServer.get_name() != "headless":
 			var settings := ConfigFile.new()
@@ -280,6 +285,8 @@ func _ready() -> void:
 		await _run_rope()
 	elif scenario == "pack":
 		await _run_pack()
+	elif scenario == "context":
+		await _run_context()
 	elif scenario == "status":
 		await preload("res://tests/status.gd").run(self)
 	elif scenario == "loot":
@@ -330,6 +337,8 @@ func _finish() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.3).timeout
+	# tools/smoke_all.sh looks for this: Quit on the title exits 0 too.
+	print("script finished")
 	get_tree().quit(0)
 
 func _key(code: Key, shift := false) -> void:
@@ -339,7 +348,7 @@ func _key(code: Key, shift := false) -> void:
 		ev.physical_keycode = code
 		ev.shift_pressed = shift
 		ev.pressed = pressed
-		Input.parse_input_event(ev)
+		SHIELD.send(ev)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# Both the menu and the creation screen defer the start until the
@@ -624,9 +633,9 @@ func _run_pack() -> void:
 	await _pack_drag(free, hand)
 	if not game.hud_line("").contains("main dagger"):
 		return _fail("dragging back readies the dagger")
-	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	await _double_click(71, 207)
 	if not game.hud_line("").contains("main none"):
-		return _fail("a right click stows the dagger")
+		return _fail("a double click stows the dagger")
 	await _key(KEY_ENTER)
 	if not game.hud_line("").contains("main dagger"):
 		return _fail("Enter readies it from the bag")
@@ -634,10 +643,10 @@ func _run_pack() -> void:
 	await _key(KEY_F3)
 	if before != game.state_line():
 		return _fail("tidying spends no turn")
-	await _click(238, 579)
+	await _click(294, 579)
 	if not game.hud_line("").contains("main none"):
 		return _fail("Drop sets the selected dagger down")
-	await _click(76, 579)
+	await _click(152, 579)
 	if not game.hud_line("").contains("main dagger"):
 		return _fail("Equip brings it back")
 	var pile: String = game.qa_pack(true)
@@ -647,10 +656,10 @@ func _run_pack() -> void:
 	await _shot("66_ground_page")
 	var count := int(pile.get_slice(" ", 0))
 	var last := (count - 1) % 11
-	await _click(137 + last * 42, 531, MOUSE_BUTTON_RIGHT)
+	await _double_click(137 + last * 42, 531)
 	if not game.qa_pack(false).begins_with(str(count - 1) + " ground / shovel"):
 		return _fail("the last thing on page two goes into the bag: " + game.qa_pack(false))
-	await _click(562, 579)
+	await _click(577, 579)
 	if game.screen_line() == "pack":
 		return _fail("the Close button puts the pack away")
 
@@ -689,9 +698,9 @@ func _run_loot() -> void:
 	await _shot("63_urn_looked_into")
 	# Move the silver both ways without dragging or closing the urn.
 	var purse := _silver("purse")
-	await _click(645, 213, MOUSE_BUTTON_RIGHT)
+	await _double_click(645, 213)
 	if _silver("purse") <= purse:
-		return _fail("right-click transfers the silver into the bag")
+		return _fail("a double click transfers the silver into the bag")
 	await _key(KEY_ENTER)
 	if _silver("purse") != purse or game.qa_shown() != "urn":
 		return _fail("Enter transfers it back into the open urn")
@@ -771,7 +780,7 @@ func _pack_drag(start: Vector2, finish: Vector2, cancel := false) -> void:
 			move.position = at
 			move.global_position = at
 			move.button_mask = MOUSE_BUTTON_MASK_LEFT
-			Input.parse_input_event(move)
+			SHIELD.send(move)
 			await get_tree().process_frame
 			if cancel:
 				await _shot("65a_placement")
@@ -781,7 +790,7 @@ func _pack_drag(start: Vector2, finish: Vector2, cancel := false) -> void:
 		event.global_position = at
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		SHIELD.send(event)
 		await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -793,9 +802,154 @@ func _click(x: float, y: float, button := MOUSE_BUTTON_LEFT) -> void:
 		event.global_position = at
 		event.button_index = button
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		SHIELD.send(event)
 		await get_tree().process_frame
 	await get_tree().process_frame
+
+func _double_click(x: float, y: float) -> void:
+	await _click(x, y)
+	var event := InputEventMouseButton.new()
+	event.position = _viewport_point(Vector2(x, y))
+	event.global_position = event.position
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.double_click = true
+	event.pressed = true
+	SHIELD.send(event)
+	await get_tree().process_frame
+	event = event.duplicate()
+	event.double_click = false
+	event.pressed = false
+	SHIELD.send(event)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+# Clicks the line of the right-click window that starts with a label.
+func _choose(label: String) -> void:
+	var at: Vector2 = game.context_point(label)
+	if at.x < 0:
+		return _fail("no line " + label + " in: " + game.context_line())
+	await _click(at.x, at.y)
+
+# Goes round the pack with Tab to a thing and opens its menu.
+func _menu_of(thing: String) -> void:
+	for n in 60:
+		if game.qa_pack(false).ends_with("/ " + thing):
+			break
+		await _key(KEY_TAB)
+	await _key(KEY_SPACE)
+	print(thing, ": ", game.context_line())
+
+# The right-click window: eating and drinking from the pack, off the
+# ground and at a pool, and what hangs at the belt.
+func _run_context() -> void:
+	await _key(KEY_ENTER)
+	_alone()
+	game.dread_line(0)
+	for dawn in 3:
+		game.provisions_line("dawn")
+	if not game.provisions_line("").contains("hunger 1"):
+		return _fail("the looter should be hungry: " + game.provisions_line(""))
+	game.hand_item("rations", 1)
+	game.hand_item("wooden mug", 2)
+	game.dread_line(0)
+	await _key(KEY_I)
+	await _menu_of("rations")
+	if not game.context_line().contains(": Eat a ration |"):
+		return _fail("a ration offers to be eaten first: " + game.context_line())
+	await _shot("480_a_ration_in_the_pack")
+	await _choose("Eat a ration")
+	if not game.provisions_line("").contains("hunger 0"):
+		return _fail("the ration ends the hunger: " + game.provisions_line(""))
+	if game.context_line() != "" or game.screen_line() != "pack":
+		return _fail("the menu goes and the pack stays")
+	# The keyboard's way, and what is barred says why.
+	await _menu_of("wooden mug")
+	if not game.context_line().contains(": Drink beer"):
+		return _fail("a mug offers its beer: " + game.context_line())
+	await _shot("481_a_mug_of_beer")
+	await _key(KEY_ENTER)
+	await _key(KEY_SPACE)
+	if not game.context_line().contains("(x) Drink beer"):
+		return _fail("an emptied mug has nothing in it: " + game.context_line())
+	await _choose("Drink beer")
+	if game.context_line() == "":
+		return _fail("a barred line does nothing")
+	await _shot("482_an_empty_mug")
+	await _key(KEY_ESCAPE)
+	if game.context_line() != "" or game.screen_line() != "pack":
+		return _fail("Escape puts only the menu away")
+	# With the mouse, on what is worn.
+	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	if not game.context_line().contains("Put it in the bag"):
+		return _fail("a right click opens the dagger's menu: " + game.context_line())
+	await _shot("483_a_dagger_in_hand")
+	await _choose("Put it in the bag")
+	if not game.hud_line("").contains("main none"):
+		return _fail("the menu stows the dagger")
+	# The full mug goes on the ground and is drunk where it stands.
+	for n in 60:
+		await _key(KEY_TAB)
+		if not game.qa_pack(false).ends_with("/ wooden mug"):
+			continue
+		await _key(KEY_SPACE)
+		if game.context_line().contains(": Drink beer"):
+			break
+		await _key(KEY_ESCAPE)
+	await _choose("Drop it")
+	await _key(KEY_I)
+	for frame in 60:
+		await get_tree().process_frame
+	await _click(640, 360, MOUSE_BUTTON_RIGHT)
+	print("own tile: ", game.context_line())
+	if not game.context_line().contains("Drink beer from the wooden mug") or not game.context_line().contains("Take "):
+		return _fail("the mug at the looter's feet can be drunk: " + game.context_line())
+	await _shot("484_a_mug_on_the_ground")
+	await _choose("Drink beer")
+	await _click(640, 360, MOUSE_BUTTON_RIGHT)
+	if not game.context_line().contains("(x) Drink beer"):
+		return _fail("the mug on the ground is empty now: " + game.context_line())
+	# A click elsewhere puts the window away and does nothing more.
+	var before: String = game.state_line()
+	await _click(300, 650)
+	if game.context_line() != "" or game.state_line() != before:
+		return _fail("a click outside only closes the menu")
+	# A pool beside the looter fills the skin.
+	game.provisions_line("water")
+	var found := false
+	for step in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		await _click(640 + step.x * 64, 360 + step.y * 64, MOUSE_BUTTON_RIGHT)
+		if game.context_line().contains("Fill the waterskin"):
+			found = true
+			break
+		if game.context_line() != "":
+			await _key(KEY_ESCAPE)
+	if not found:
+		return _fail("a pool offers to fill the waterskin")
+	await _shot("485_a_pool")
+	await _choose("Fill the waterskin")
+	if not game.provisions_line("").contains("water 4"):
+		return _fail("the skin is full again: " + game.provisions_line(""))
+	# The belt, in the corner of the screen.
+	game.hud_line("fill")
+	await _click(1244, 436, MOUSE_BUTTON_RIGHT)
+	print("belt: ", game.context_line())
+	if not game.context_line().contains("raught"):
+		return _fail("the belt's second cell answers a right click: " + game.context_line())
+	await _shot("486_the_belt")
+	await _key(KEY_ESCAPE)
+	# The list of conditions over the pack takes the clicks, not the pack.
+	await _key(KEY_I)
+	game.status_line("mood -1")
+	await _shot("487_an_icon_over_the_pack")
+	var icon: Vector2 = game.status_icon("low_mood")
+	await _click(int(icon.x), int(icon.y))
+	if not game.status_line("").contains("list true"):
+		return _fail("an icon opens the list over the pack: " + game.status_line(""))
+	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	if game.context_line() != "" or not game.status_line("").contains("list false"):
+		return _fail("a click beside the list only closes it: " + game.context_line())
+	if game.screen_line() != "pack":
+		return _fail("the pack stays under the list")
 
 func _midi_playback(song: String) -> AudioStreamPlayback:
 	var players := game.get_children().filter(func(node):
@@ -2305,7 +2459,33 @@ func _run_codex() -> void:
 		if game.codex_line("article " + id) != "open " + id:
 			return _fail("article " + id + ": " + game.codex_line(""))
 		await _shot("40%d_codex_%s" % [2 + ["melee", "sword", "bestiary", "brewing", "barrow_lord", "strength"].find(id), id])
+	# The pages on how things work, a spell and a rite with their boxes.
 	game.codex_line("search ")
+	var pages := ["combat", "magic", "arcane_magic", "fire_hands", "unseal", "marks", "cairns", "burials", "traps", "wounds", "bogwalker", "states"]
+	for i in pages.size():
+		if game.codex_line("article " + pages[i]) != "open " + pages[i]:
+			return _fail("article " + pages[i] + ": " + game.codex_line(""))
+		await _shot("41%s_codex_%s" % [char(97 + i), pages[i]])
+	# A search for a subject shows the page about it.
+	for word in ["combat", "magic", "cairns"]:
+		if game.codex_line("search " + word) != "open " + word:
+			return _fail("a search for " + word + " shows its page: " + game.codex_line(""))
+	game.codex_line("search ")
+	# Left folds the chapter being read and Right opens it again. Down
+	# reads on from the front page to the next article.
+	game.codex_line("article encyclopedia")
+	await _key(KEY_LEFT)
+	if "Start here" in game.codex_folds().split("; "):
+		return _fail("Left folds the chapter: " + game.codex_folds())
+	await _shot("42_codex_folded")
+	await _key(KEY_RIGHT)
+	if not "Start here" in game.codex_folds().split("; "):
+		return _fail("Right unfolds the chapter: " + game.codex_folds())
+	await _key(KEY_DOWN)
+	if game.codex_line("") != "open expedition":
+		return _fail("Down opens the next article: " + game.codex_line(""))
+	game.codex_line("article barrow_lord")
+	game.codex_line("article strength")
 	await _key(KEY_BACKSPACE)
 	if game.codex_line("") != "open barrow_lord":
 		return _fail("Backspace goes back a page: " + game.codex_line(""))
@@ -2323,7 +2503,7 @@ func _type(text: String) -> void:
 		ev.unicode = text.unicode_at(i)
 		ev.keycode = KEY_SPACE if text[i] == " " else (text.to_upper().unicode_at(i) as Key)
 		ev.pressed = true
-		Input.parse_input_event(ev)
+		SHIELD.send(ev)
 		await get_tree().process_frame
 
 func _place() -> Vector2i:
@@ -2808,19 +2988,10 @@ func _run_shovel() -> void:
 	var cell := Vector2(spot + Vector2i.DOWN)
 	var point: Vector2 = game.get_global_transform_with_canvas() * (cell * 32 + Vector2(16, 16))
 	await _click(point.x, point.y, MOUSE_BUTTON_RIGHT)
-	var menu: PopupMenu = null
-	for node in game.find_children("*", "PopupMenu", true, false):
-		if node is PopupMenu and node.visible:
-			menu = node
-			break
-	if not menu or menu.item_count == 0:
-		return _fail("right-clicking the side should offer the shovel")
-	var dig := menu.item_count - 1
-	if not menu.get_item_text(dig).begins_with("Dig"):
-		return _fail("no shovel action on the side of the mound")
+	if not game.context_line().contains("Dig"):
+		return _fail("right-clicking the side should offer the shovel: " + game.context_line())
 	await _snap("04_shovel_menu")
-	menu.hide()
-	menu.index_pressed.emit(dig)
+	await _choose("Dig")
 	if not game.shovel_line("").contains("Some(DigOut)"):
 		return _fail("the menu must start work on the buried entrance")
 	await _snap("05_clearing_the_mound")
@@ -4734,7 +4905,7 @@ func _run_dialogue() -> void:
 			return _fail("a checked reply is missing " + line)
 	var hover := InputEventMouseMotion.new()
 	hover.position = _viewport_point(Vector2(540, 522))
-	Input.parse_input_event(hover)
+	SHIELD.send(hover)
 	await _shot("dialogue_bottom")
 	if get_viewport().get_camera_2d().offset.y <= 0:
 		return _fail("both speakers should be above the choices")

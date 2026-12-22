@@ -189,6 +189,10 @@ impl IControl for StatusUi {
             self.list(&mut page, sheet.as_ref(), &cards, &game);
             return;
         }
+        // The right-click menu has the pointer to itself.
+        if game.context_open() {
+            return;
+        }
         let pointer = self.base().get_local_mouse_position();
         let under = self
             .cells

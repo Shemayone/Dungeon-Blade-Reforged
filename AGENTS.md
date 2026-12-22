@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 66.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 981 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 994 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 76 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -112,7 +112,7 @@ The Cargo workspace root is the repository root (`Cargo.toml`, `Cargo.lock`, `ta
 4. Then the settle chain, in this order: `hire_settle`, `finch_settle`, `deep_settle`, `lord_settle`, `hand_settle`, `haunt_settle`, `settle_dread`, `story_settle`, `depths_settle`, `ending_settle`, `hints_settle`. A new system that must react after every action adds its settle step here, in the place its dependencies need.
 5. Returns the events: messages for the log, checks and attack rolls in full, sounds with their place, things spotted or lost, a trader opened, a beat of the story, the end.
 
-**Interactions.** Most of what the looter does to a thing goes through `World::interactions_at(pos)`, which lists `(InteractionTarget, Interaction)` pairs: Open, Take, Lift, Break, Unlock, Spike, BurnMold, Parley, CopyName and so on. The Use key (X), clicks and the right-click menu all read this list. At a trader, the offers are `Deal`s (`camp.rs`), and a parley's are `Approach`es (`faction.rs`).
+**Interactions.** Most of what the looter does to a thing goes through `World::interactions_at(pos)`, which lists `(InteractionTarget, Interaction)` pairs: Open, Take, Lift, Break, Unlock, Spike, BurnMold, Parley, CopyName and so on. The Use key (X), clicks and the right-click menu all read this list. The right-click menu puts `World::uses_at(pos)` before it, and over a thing in the pack or at the belt it is `World::item_menu` (`menu.rs`). At a trader, the offers are `Deal`s (`camp.rs`), and a parley's are `Approach`es (`faction.rs`).
 
 **Long work.** Digging, prying, breaking and climbing are `Job`s run as a task (`task.rs`) that continues over many turns until done, interrupted or stopped.
 
@@ -153,6 +153,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
 | `status.rs` | Everything that helps, harms or changes the looter, for the icons. `World::statuses(Stride)` reads the live rules and gives each `Status` its words from `data/text/status.ron` with the numbers filled in, worst first. It stores nothing and changes nothing. A new lasting effect needs a line in the `statuses!` list, a row of text, an icon in `tools/art/status.py` in the same place, and a way into `qa_statuses`; the tests fail until all four exist. |
 | `carry.rs` (1,350) | Weight, burden bands, what a load does, packing |
+| `menu.rs` | The lines of the right-click menu: `item_uses` (eat, drink, light, bandage, read, and every row of the B and Z lists that is about the thing, by `about`), `item_menu` (those, then where it can go) and `uses_at` (a tile: food and drink lying there or on a table already looked over, water for a skin, the looter's own things). A barred line stays with its reason. Words in `data/text/menu.ron`. A new use of a thing needs a row in `use_label` or an arm in `about`, no work in the front end. A test walks every item kind. |
 | `provisions.rs` | Food, water and mood. `data/provisions.ron` grades food, drink and rest. `data/text/mood.ron` holds the five labels, meal preview and check modifier. Tests cover daily limits, the well, deprivation, recovery, actual rolls and odds. `check.rs` reads the modifier restored on load, replay, succession and travel. |
 
 ### Fighting and danger
@@ -297,6 +298,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
 | `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap, dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
+| `context_ui.rs` | The right-click window: title, numbered lines, and a note for the chosen one. `game.rs` fills it in `item_menu` and `tile_menu`; `context_pick` carries a line out, and an action that needs a tile goes to aiming by `start_aim`. |
 | `status_ui.rs` | The state icons beside the bars, the card under the pointer and the whole list on A. The first row stays over the pack. Tests cover the layout and compare the sheet with `Status::ALL`. |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
@@ -304,7 +306,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `dialogue_ui.rs` | Portrait and numbered replies at the foot of the screen. The row test checks mouse targets. Controls and journal confirmation live in `data/text/hints.ron`. |
 | `trade_ui.rs` | The counter screen |
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
-| `codex_ui.rs` | The encyclopedia on F2 |
+| `codex_ui.rs` | The encyclopedia on F2: the folding index, the search, the article with its picture |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg` with 35 bindable actions including digging and guide review, text size, contrast, display, volumes and hints. A test restores custom movement on W when the shovel is added. |
 | `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
@@ -341,7 +343,7 @@ Numbers, in `data/`:
 | `fields/` | Mound kinds and field profiles by ring |
 | `tombs/*.ron` | The hand-made tombs |
 
-Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`, `status.ron`. Conventions are in `data/text/README.md`. Every new creature, item or skill needs an article in `codex.ron` (a test checks).
+Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`, `status.ron`. Conventions are in `data/text/README.md`. Every new creature, item, skill, spell or rite needs an article in `codex.ron` (a test checks), and a new state with an icon needs a row in its `states`. Its header comment explains the format, and perks reach the skill articles from `perks.ron`, so both are written without "you".
 
 ## 9. Setting up and checking a change
 
@@ -372,7 +374,7 @@ Pipe long test output through `grep -E "test result|panicked|FAILED"`: a failed 
 
 ## 10. Scripted runs: the smoke test and the playtest driver
 
-**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
+**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `shield.gd` keeps the real mouse and keyboard out, so somebody can work at the same desk: send events with `SHIELD.send(event)`, because any other event is dropped. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
 
 ```sh
 GODOT=/path/to/godot OUT=/tmp/smoke tools/smoke_all.sh          # all
@@ -412,6 +414,8 @@ The `summons` run checks early homecoming, `guard_pixel`, the invitation, reload
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
 The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. It shows the Barbarian and Necromancer before checking the blank slate’s unspent points warning. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
+
+The `context` scenario opens the right-click window by mouse and by Space: a ration and a mug from the pack, a barred line, a mug on the ground, a pool and the belt. `context_line` reads the window and `context_point` says where to click for a line.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
@@ -475,7 +479,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 3. Unit tests beside the code, using the helpers there (for example `dice(w, (a, b))` in the puzzle and thread tests forces the next 2d6; `World::from_rows` builds a small level from text).
 4. `save::VERSION` and a migration step if the saved world changed.
 5. The key in `settings.rs` bindings and `KEY_HELP`, the screen or menu row, the sprite (`tools/art` and `art.rs`), the sound (`tools/audio`, `sounds.json`, `audio.rs`).
-6. A codex article for anything a player can meet or hold.
+6. A codex article for anything a player can meet, hold or cast. If the rule itself changed, the page that explains it too (`combat`, `magic`, `cairns` and the others in `data/text/codex.ron`): numbers in tables and boxes follow the data, numbers in sentences do not.
 7. A smoke scenario with assertions, and a hook in `game.rs` if it needs one.
 8. A paragraph in `README.md` if a player needs to know it.
 9. The decision entry (section 3, rule 6), the pull request with screenshots, CI, merge.
@@ -515,7 +519,7 @@ The Linux opening runs under Xvfb with Openbox. Wait for `wmctrl -m` before star
 | `tests/budgets.rs` (release) | Time budgets for generation and turns; fails at 1.5 times the budget |
 | `tests/campaign.rs` (release) | A greedy looter, six seeds, two backgrounds, 25 expeditions: no stalls, every campaign leaves its first field, the near ring's median haul is 150 to 400 silver, costs at most 60, deaths under a quarter |
 | `tests/saves.rs` | Every release's save loads and plays on |
-| `codex.rs` tests | Every creature, item, skill and rite has an article in house style |
+| `codex.rs` tests | Every creature, item, attribute, skill, spell and rite has an article; every article is in the index; no link is dead; the prose is in house style and never says "you" |
 | `dungeon_godot` `every_kind_has_a_picture` | Every sheet named in code exists; every item, gem, creature and background has its picture |
 | `dungeon_godot` `every_sound_is_heard` | Every recorded sound is played; every sound asked for was recorded; every district has a bed |
 | `carry.rs` tests | Tidy preserves rotations and split stacks at zero turns, retains a tighter hand-packed layout on failure, and checks drop previews for full stacks, belt size and nesting |

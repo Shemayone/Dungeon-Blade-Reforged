@@ -535,6 +535,19 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Right-click menus for usable things, 22 December 2026 (no save change)
+
+Petr asked that things such as beer mugs and rations answer a right click with a context window. Rations, water and beer already had their effects, but only the B list and the belt keys reached them.
+
+- **Built:** `menu.rs` puts together the lines for a thing (`item_menu`) and for a tile (`uses_at`). `context_ui.rs` is the window, in place of Godot's popup: numbered lines, mouse or keys, and a note on what the chosen line does. It opens over anything in the pack, on the belt and hands in the corner, on things lying about, on pools and the well, and on the looter's own tile.
+- **A barred use stays on the menu with its reason**, so a looter who has eaten today reads why the ration waits, instead of wondering whether it can be eaten at all.
+- **Food and drink are taken where they lie.** `UseItem` accepts a ration, skin, mug, draught, antidote or flask within reach on the ground or in an open container. Everything else must still be carried. Taking a drink off a tomb's own table disturbs its owner as picking it up does. The map's menu offers what is on a table only once the looter has looked it over, so it gives nothing away and skips no trap.
+- **The skin under the pointer is the one used**, then the fullest of the others.
+- **Double-click moves things now.** Right-click used to transfer between the pack and open storage. That gesture went to the menu, so double-click has it, beside Enter. Space opens the menu from the keyboard, because X already lists what is in reach.
+- **Work and walking wait while the window is open**, so its lines cannot go out of date.
+- **Looking closely** at a thing now prints its description, which only the encyclopedia showed before.
+- **Owed:** pouring from one vessel into another, which waits on the design of the elven blood errand. `about` in `menu.rs` says where it goes.
+
 ### The crowned lich at launch, 21 December 2026 (save version 56)
 
 Petr chose the crowned skull from six desktop icons. Its crown and bright eyes follow the dead king on the title screen. The native boot card and the first frame of the animation share one drawing so the game can take over without a jump. The blue face becomes the [lich](play/lich.png) and goes dark from the hem upwards, leaving the eyes last. The five-second animation runs once at launch. A key or click skips it to the king's audience. The movie waits for the animation to end so the horn and picture start together. Replaying a film from the menu goes straight to the film.
@@ -1244,6 +1257,18 @@ The rules supply every number in the text. A state that has no effect at the mom
 The icons are sorted worst first. They start beside the bars and go on in rows below. A green frame and an upward mark mean good, a red frame and a downward mark mean bad, and gold is neither, so the meaning does not rest on colour alone. The number in the corner is the turns left, in hours (h) or days (d) when that is long, or how many there are. Pointing at an icon shows its card. A, or a click on an icon, opens the whole list, which takes no game time.
 
 The status line no longer repeats what the icons say. It keeps the two that need an answer at once, dying and being held. The text list of running rites under the bars is gone.
+
+### The encyclopedia explains the rules, 22 December 2026 (save version 66, unchanged)
+
+Petr asked for a better F2 index with magic, combat and cairns explained, and a review of the monster entries.
+
+- **Index.** Nine chapters in place of one long list: start here, combat and survival, magic, cairns and the maze, bestiary, attributes and skills, items, the camp and the road, and the story. A chapter holds groups, and an article belongs to the chapter that names its group (`contents` in `data/text/codex.ron`). Chapters fold, and opening an article unfolds the index down to it. The two longest chapters, items and the bestiary, fold by group as well. The story chapter comes last and says that it has spoilers.
+- **Pages.** New ones on combat, shooting, wounds, dread, noise and light, ailments, magic, the three schools, rites, servants, marks, cairns, their ways in, reading a cairn, burials, traps, disturbance, puzzle vaults, the maze and restocking. Each spell and rite has its own article with a stat box built from the rules.
+- **Built from data.** Weaknesses and resistances in the creature boxes, perks in the skill articles (from `perks.ron`), and tables of spells, rites, materials, marks, traps, mounds, burials, districts, noises and lights.
+- **Corrections to the bestiary.** The ghoul's numbness allows no check. Grave beetles follow the looter's own light, so putting it out loses them, and a lamp left in a side room does not draw them. The bog-dead are slow on land and in water alike. A buried mound takes 300 to 600 turns to dig out, not 900. Morale, instant kills and what spirits can be hurt by are now stated as the code has them.
+- **States.** A page lists every state that has an icon with what it does and the article that explains it. The rows are in `states` in `codex.ron`, and a test asks for one for each `Status`.
+- **Search.** The article called what was typed comes first, then titles, headings and the text.
+- **House style.** The encyclopedia and the perk texts write about the looter and never to the reader. A test holds them to it.
 
 ### The king and his reward, 22 December 2026 (save version 66)
 

@@ -200,6 +200,9 @@ impl Ritual {
     pub fn school(self) -> School {
         self.def().school
     }
+    pub fn prices(self) -> &'static [Price] {
+        &self.def().prices
+    }
     pub fn sacrifice(self) -> bool {
         self.def().prices.contains(&Price::Years)
     }

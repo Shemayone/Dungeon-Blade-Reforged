@@ -97,7 +97,7 @@ Mounds(
             goods_value: 80,
             traps_armed: false,
             condition: ("damaged", "damaged"),
-            tell: "The crown of the mound has fallen in. A ragged hole drops into the dark, wider than you can jump.",
+            tell: "The crown of the mound has fallen in. A ragged hole drops into the dark, too wide to jump.",
         ),
         // A mound with nothing under it. An afternoon with a shovel teaches
         // the looter to read the tell next time.

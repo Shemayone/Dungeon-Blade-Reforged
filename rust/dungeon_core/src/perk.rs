@@ -1059,20 +1059,19 @@ mod tests {
 
     #[test]
     fn every_skill_article_lists_its_perks() {
-        let codex = include_str!("../../../data/text/codex.ron");
+        use crate::codex::{codex, skill_id};
         for perk in Perk::ALL {
-            let line = format!(
-                "At {}, {}: {}",
-                perk.rating(),
-                perk.name().to_lowercase(),
-                {
-                    let t = perk.text();
-                    let mut c = t.chars();
-                    let first = c.next().unwrap().to_lowercase().to_string();
-                    first + c.as_str()
-                }
+            // The article runs the text on after a colon, in small letters.
+            let article = codex()
+                .get(&skill_id(perk.skill()))
+                .unwrap()
+                .plain()
+                .to_lowercase();
+            let line = format!("{} (at {}): {}", perk.name(), perk.rating(), perk.text());
+            assert!(
+                article.contains(&line.to_lowercase()),
+                "the codex lacks \"{line}\""
             );
-            assert!(codex.contains(&line), "the codex lacks \"{line}\"");
         }
     }
 

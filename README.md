@@ -136,7 +136,7 @@ The country has twelve fields in three rings; the old diggers sell the way to ea
 
 ![The map of the barrow country: twelve burial grounds in three rings round the camp](docs/play/region.webp)
 
-**Options** on the menu sets the text size, high contrast colours, the window, four volumes, hints and every key. **Forgiving**, on the screen where the first looter of a world is made, makes that world forgive: a looter who goes down wakes in their tent at the next dawn with one wound dressed, and what they carried lies where they fell. F1 lists the keys; F2 opens the encyclopedia of creatures, skills, items and rules.
+**Options** on the menu sets the text size, high contrast colours, the window, four volumes, hints and every key. **Forgiving**, on the screen where the first looter of a world is made, makes that world forgive: a looter who goes down wakes in their tent at the next dawn with one wound dressed, and what they carried lies where they fell. F1 lists the keys; F2 opens the encyclopedia: combat, magic, cairns, creatures, skills, items and the rest of the rules.
 
 In a fight, the red square marks your chosen foe. A gold chevron at someone's feet shows who is striking. Watch for the arrow, the flash where a blow lands and the word beside the target. A wound names the part struck. Replies play in order. You can act again at once to skip the rest of the exchange. The log keeps the rolls.
 
@@ -196,7 +196,7 @@ Every key can be changed under **Options**. These are the defaults.
 | B | Gather, brew and make, and read testaments |
 | U / C / I | Journal / character sheet / pack |
 | A | Your condition: every icon beside the bars and what it does. Point at an icon to read just that one. |
-| Click / right click | Use or walk / menu of everything you can do there |
+| Click / right click | Use or walk / menu of everything you can do there. Right-click yourself for what you carry, a pool or the well to fill a skin, or the belt and hands in the corner. |
 | + / - | Zoom |
 | F1 or ? | The list of keys |
 | F2 | The encyclopedia |
@@ -211,7 +211,8 @@ Press **I** to see your gear, carrying limit and free space. Point at an item fo
 
 | Control | In the pack |
 | --- | --- |
-| Right-click or Enter | Move between the bag and open storage. With storage closed, equip gear from the bag or stow it. |
+| Right-click or Space | Open the item's menu: eat, drink, light, bandage, read, throw, and every place it can go. A line that is barred says why. |
+| Double-click or Enter | Move between the bag and open storage. With storage closed, equip gear from the bag or stow it. |
 | Drag | Place an item in a slot or grid. Green shows where it fits. Drop on the ground strip or outside the panel to leave it at your feet. |
 | Right-click during a drag / Esc | Rotate the item / cancel placement |
 | Shift-click | Split a stack |

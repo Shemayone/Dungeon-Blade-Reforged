@@ -125,6 +125,10 @@ static WORDS: LazyLock<Text> = LazyLock::new(|| {
 pub fn line(k: &str) -> &'static str {
     &WORDS.lines[k]
 }
+/// The school rating the advanced spells ask for.
+pub fn advanced_rating() -> u8 {
+    RULES.advanced
+}
 fn named(k: &str, n: impl ToString) -> String {
     line(k).replace("{n}", &n.to_string())
 }
@@ -151,7 +155,8 @@ impl School {
             Self::Necromancy => ItemKind::NecromancySpellbook,
         }
     }
-    fn background(self) -> Background {
+    /// The trade that starts out in it.
+    pub fn background(self) -> Background {
         match self {
             Self::Arcane => Background::Mage,
             Self::Blood => Background::Sorcerer,
