@@ -493,6 +493,14 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | Body | ~~Hunger and thirst: rations and the waterskin have no effect in play (found by the encyclopedia work, PR 76)~~ Done in PR 78 | 7, 8 | Must |
 | Art | ~~Sprites for the bronze ear, reliquary and scales of the hand-made tombs (painted shapes until then)~~ Done in PR 79 | 12d | Must |
 
+### Planned work from the magic design, 22 December 2026
+
+**Liquids and spillage.** Give oil, blood and water a shared way to spill onto ground tiles. When an attack draws blood, spatter the wounded character's tile and the ground around them. Misses, blocked blows and hits on bloodless creatures leave no blood.
+
+Let the looter throw a filled amphora. It shatters where it lands and spills what it held, whether oil, blood or water. An empty amphora leaves no liquid. Keep the existing trade and Weighing Hall uses for intact amphoras.
+
+The proposed spells should use those same spills. Fire Hands can ignite oil, Chain Lightning can travel through connected water, and Blood Memory and Crimson Eruption can use bloodstains. Spill size, drying time and what happens when liquids mix are still open.
+
 ## 9. Decisions on the open questions
 
 The design document's "Open questions" section listed defaults to follow until Petr said otherwise. He made the project hands-off and asked for open questions to be decided and recorded. These are decided:
