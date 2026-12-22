@@ -18,6 +18,8 @@ extends Node
 ## where there is a pit in the floor.
 ## `--scenario=shovel` digs underfoot and through a buried mound's north
 ## side, visits the open entrance and takes a map of the whole field.
+## `--scenario=discoveries` searches a generated crypt wall for a loose
+## stone, a plastered niche and the door to a sealed burial chamber.
 ## `--scenario=save` starts a thief, walks a little and quits; run
 ## `--scenario=continue` after it, with the same `--save=<folder>`, to take
 ## the same thief up again from the main menu.
@@ -148,6 +150,9 @@ func _ready() -> void:
 		return
 	if scenario == "shovel":
 		await _run_shovel()
+		return
+	if scenario == "discoveries":
+		await _run_discoveries()
 		return
 	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
@@ -2517,6 +2522,70 @@ func _run_roster() -> void:
 
 func _restock_number(line: String, word: String) -> int:
 	return int(line.get_slice(word + " ", 1).get_slice(" ", 0))
+
+func _run_discoveries() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_alone()
+	for kind in ["stone", "niche", "chamber"]:
+		var wall: Vector2i = game.stand_by_discovery(kind)
+		if wall.x < 0:
+			return _fail("no generated " + kind + " in the crypts")
+		if not game.has_light():
+			await _key(KEY_L)
+		var step := wall - _here()
+		var grave := wall + step * 2
+		if game.discovery_line(wall) != "hidden":
+			return _fail("before searching, the wall should conceal the " + kind)
+		if kind == "chamber" and game.discovery_line(grave) != "unseen":
+			return _fail("the sealed room is visible from outside")
+		await _shot(kind + "_hidden")
+		for attempt in 12:
+			game.dread_line(0)
+			await _key(KEY_E)
+			if game.discovery_line(wall) == "revealed":
+				break
+		if game.discovery_line(wall) != "revealed":
+			return _fail("search should reveal the " + kind + " " + game.discovery_line(wall))
+		await _shot(kind + "_found")
+		if kind == "niche":
+			var point: Vector2 = game.get_global_transform_with_canvas() * (Vector2(wall) * 32 + Vector2(16, 16))
+			await _click(point.x, point.y)
+		else:
+			await _key(KEY_X)
+			# A crowded wall can ask which object and then which action.
+			for prompt in 2:
+				var choice: String = game.discovery_line(wall)
+				if not choice.is_valid_int():
+					break
+				await _key((KEY_0 + int(choice)) as Key)
+		if kind == "chamber":
+			if game.discovery_line(wall) != "open":
+				return _fail("X should open the door into the side chamber")
+			await _step_toward(wall)
+			await _step_toward(wall + step)
+			if _here() != wall + step or game.discovery_line(grave) != "burial":
+				return _fail("the looter should enter and reach the sealed sarcophagus")
+			await _shot("chamber_inside")
+			var lid: Vector2 = game.get_global_transform_with_canvas() * (Vector2(grave) * 32 + Vector2(16, 16))
+			await _click(lid.x, lid.y)
+			for frame in 40:
+				if game.body_line().contains("task false"):
+					break
+				await get_tree().process_frame
+			if game.discovery_line(grave) != "loot":
+				return _fail("prying off the lid should reveal the burial goods")
+			await _shot("chamber_loot")
+		else:
+			var title := "niche" if kind == "niche" else "hollow in the wall"
+			if game.discovery_line(wall) != "loot" or game.qa_shown() != title:
+				return _fail("the " + kind + " should show accessible contents beside the pack")
+			await _shot(kind + "_loot")
+			await _key(KEY_A)
+			if game.discovery_line(wall) != "empty":
+				return _fail("A should transfer the contents of the " + kind + " to the bag")
+			await _key(KEY_I)
+	await _finish()
 
 func _run_shovel() -> void:
 	await _key(KEY_ENTER)

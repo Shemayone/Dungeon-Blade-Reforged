@@ -707,7 +707,7 @@ impl INode2D for Game {
                     self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
                 for s in &cell.structures {
                     let st = self.world.structure(*s);
-                    // A niche under plaster is wall until it is found.
+                    // A concealed recess is plain wall until it is found.
                     if st.hidden
                         || (st.kind == StructureKind::Remains && self.feedback.falling_at(pos))
                     {
@@ -771,6 +771,25 @@ impl INode2D for Game {
                         }
                         continue;
                     }
+                    // Offset the loose stone to expose a strip of its socket.
+                    // After it comes out, only the hollow remains.
+                    let face = if self.world.is_wall_stone(*s) {
+                        let socket = at + Vector2::new(-2., 2.);
+                        if st.state == OpenState::Closed {
+                            self.art.sheet_pair(
+                                &mut canvas,
+                                "structures/flagstone",
+                                1,
+                                false,
+                                socket,
+                            );
+                            at + Vector2::new(2., 4.)
+                        } else {
+                            socket
+                        }
+                    } else {
+                        at
+                    };
                     // What shuts a mound is already in the picture of it.
                     // A keepers' stone is set in the mouth, over its picture.
                     let over = drawn && st.kind != StructureKind::KeepersSeal;
@@ -783,7 +802,7 @@ impl INode2D for Game {
                             hovered,
                             at,
                         )
-                        && !self.art.structure(&mut canvas, st, laden, hovered, at)
+                        && !self.art.structure(&mut canvas, st, laden, hovered, face)
                     {
                         paint::structure(&mut canvas, st, at);
                     }
@@ -2554,6 +2573,112 @@ impl Game {
         }
         self.refresh_ui();
         true
+    }
+
+    /// Face a real hidden feature from inside the room it belongs to.
+    /// The side chamber has a burial across the threshold, outside the
+    /// parent room. A coffin inside a room by a short passage won't do.
+    #[func]
+    fn stand_by_discovery(&mut self, what: GString) -> Vector2i {
+        let w = &self.world;
+        let wanted = match what.to_string().as_str() {
+            "stone" => StructureKind::Flagstone,
+            "niche" => StructureKind::Niche,
+            "chamber" => StructureKind::SecretDoor,
+            _ => return Vector2i::new(-1, -1),
+        };
+        let site = w.structures().find_map(|(_, s)| {
+            let p = s.pos;
+            let level = &w.levels[p.level];
+            if !s.hidden || s.gone || s.kind != wanted || p.level != 1 {
+                return None;
+            }
+            if wanted != StructureKind::SecretDoor
+                && !matches!(level.tile(p.x, p.y), dungeon_core::Tile::Wall(_))
+            {
+                return None;
+            }
+            let room = w.rooms().iter().find(|r| r.holds(p))?;
+            for (dx, dy) in [(0, 1), (0, -1), (-1, 0), (1, 0)] {
+                let at = p.offset(dx, dy);
+                if !room.holds(at) || !w.is_passable(at) || w.actor_at(at).is_some() {
+                    continue;
+                }
+                if wanted == StructureKind::SecretDoor {
+                    let grave = p.offset(-2 * dx, -2 * dy);
+                    if room.holds(grave)
+                        || !level.cell(grave.x, grave.y).is_some_and(|c| {
+                            c.structures.iter().any(|&id| {
+                                let st = w.structure(id);
+                                st.kind == StructureKind::Sarcophagus && st.burial.is_some()
+                            })
+                        })
+                    {
+                        continue;
+                    }
+                }
+                return Some((at, p));
+            }
+            None
+        });
+        let Some((at, p)) = site else {
+            return Vector2i::new(-1, -1);
+        };
+        self.show_chamber(at);
+        Vector2i::new(p.x, p.y)
+    }
+
+    /// Report what the looter can see and use at the chosen wall or
+    /// burial. If X offered several choices, report the actual menu key.
+    #[func]
+    fn discovery_line(&self, tile: Vector2i) -> GString {
+        let w = &self.world;
+        let p = GridPos::new(w.player().pos.level, tile.x, tile.y);
+        if !w.is_visible(p) {
+            return GString::from("unseen");
+        }
+        let Some((_, s)) = w.structures().find(|(_, s)| s.pos == p && !s.gone) else {
+            return GString::from("missing");
+        };
+        if s.hidden {
+            let centre = crate::feedback::center(p);
+            return GString::from(
+                if w.interactions_at(p).is_empty()
+                    && !w.is_passable(p)
+                    && self.pointed_at(centre).is_none()
+                {
+                    "hidden"
+                } else {
+                    "exposed"
+                },
+            );
+        }
+        if let Some((c, at)) = self.open_storage {
+            if at == p && self.inventory_visible() && w.storage_in_reach(c) {
+                return GString::from(if w.container(c).is_empty() {
+                    "empty"
+                } else {
+                    "loot"
+                });
+            }
+        }
+        let Some(choice) = w.default_interaction(p) else {
+            return GString::from("unavailable");
+        };
+        if let Some(i) = self.choices.iter().position(|&a| a == choice).or_else(|| {
+            self.choice_groups
+                .iter()
+                .position(|(g, _)| g.contains(&choice))
+        }) {
+            return GString::from((i + 1).to_string().as_str());
+        }
+        GString::from(match (s.kind, choice.1) {
+            (StructureKind::Door, Interaction::Close) if w.is_passable(p) => "open",
+            (StructureKind::Sarcophagus, Interaction::Open) if s.burial.is_some() => "burial",
+            (StructureKind::Door, Interaction::Open)
+            | (StructureKind::Niche | StructureKind::Flagstone, Interaction::Rummage) => "revealed",
+            _ => "blocked",
+        })
     }
 
     /// Compare a mound and the landing directly below it without a long walk.
@@ -4534,7 +4659,10 @@ impl Game {
             if !self.world.is_remembered(at) {
                 continue;
             }
-            let tile = self.world.levels[pos.level].tile(at.x, at.y);
+            let Some(cell) = self.world.levels[pos.level].cell(at.x, at.y) else {
+                continue;
+            };
+            let tile = crate::crypt::visible_tile(&self.world, cell);
             open[i] = tile.is_walkable();
             wall[i] = matches!(tile, dungeon_core::Tile::Wall(_));
         }
@@ -7715,9 +7843,6 @@ impl Game {
         for s in &cell.structures {
             let st = self.world.structure(*s);
             if st.hidden {
-                if st.kind == StructureKind::SecretDoor {
-                    thing = Some([86, 80, 74]);
-                }
                 continue;
             }
             thing = match st.kind {
@@ -7743,7 +7868,7 @@ impl Game {
                     "kings_row" => [120, 108, 76],
                     _ => [92, 88, 84],
                 });
-        let rgb: [u8; 3] = thing.unwrap_or(match cell.tile {
+        let rgb: [u8; 3] = thing.unwrap_or(match crate::crypt::visible_tile(&self.world, cell) {
             Tile::Grass { .. } => crate::hud_ui::moor_colour(&self.world, pos),
             Tile::Path => [132, 112, 78],
             Tile::Bog { .. } => [52, 66, 52],
@@ -8089,7 +8214,7 @@ impl Game {
                         && self.world.is_visible(pos)
                         && !self.world.covered(pos)
                     || self.world.is_visible(pos)
-                        && (c.has_entities()
+                        && (crate::crypt::has_visible_contents(&self.world, c)
                             || creature
                             || self.world.walkers().iter().any(|w| w.pos == pos))
             })
@@ -8395,7 +8520,7 @@ impl Game {
     /// The plain name of a thing in the Use list.
     fn target_name(&self, target: InteractionTarget) -> &'static str {
         match target {
-            InteractionTarget::Structure(s) => self.world.structure(s).kind.name(),
+            InteractionTarget::Structure(s) => self.world.structure_name(s),
             InteractionTarget::Walker(p) if self.world.fighter_position() == Some(p) => {
                 dungeon_core::text::text().term("fighter")
             }
@@ -8515,7 +8640,7 @@ impl Game {
             }
             InteractionTarget::Structure(s) if action == Interaction::BurnMold => format!(
                 "Burn the mold off the {} ({} turns; linen and parchment burn with it)",
-                self.world.structure(s).kind.name(),
+                self.world.structure_name(s),
                 dungeon_core::roster::BURN_MOLD_TURNS
             ),
             InteractionTarget::Structure(s)
@@ -8559,11 +8684,12 @@ impl Game {
                 }
             }
             InteractionTarget::Structure(s) => {
-                format!(
-                    "{} the {}",
-                    action.label(),
-                    self.world.structure(s).kind.name()
-                )
+                if action == Interaction::Rummage {
+                    if let Some(command) = self.world.masonry_command(s) {
+                        return command.into();
+                    }
+                }
+                format!("{} the {}", action.label(), self.world.structure_name(s))
             }
             InteractionTarget::Item(i) => {
                 format!("{} {}", action.label(), self.world.item(i).display_name())

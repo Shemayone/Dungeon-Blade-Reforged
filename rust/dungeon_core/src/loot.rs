@@ -843,8 +843,8 @@ impl World {
         self.start_hunting(id, false, events);
     }
 
-    /// A search beside a coffin with a false bottom finds it. Returns
-    /// how many were found.
+    /// A successful search reveals nearby hidden structures and the
+    /// false bottoms of open coffins. Returns how many were found.
     pub(crate) fn find_caches(&mut self, events: &mut Vec<Event>) -> u32 {
         let here = self.player().pos;
         let mut found = 0;
@@ -878,7 +878,13 @@ impl World {
                         crate::entity::StructureKind::Phylactery => {
                             "One flagstone is colder than the rest, and it lifts. In the hollow under it sits a jar of black stone, sealed with lead."
                         }
-                        crate::entity::StructureKind::Flagstone => {
+                        StructureKind::Flagstone if self.is_wall_stone(id) => {
+                            &crate::text::text().secrets.found_stone
+                        }
+                        StructureKind::Niche if self.is_wall_cache(id) => {
+                            &crate::text::text().secrets.found_niche
+                        }
+                        StructureKind::Flagstone => {
                             "One flagstone rocks under your hand. There is a hollow beneath it."
                         }
                         _ => "The plaster here rings hollow. Behind it is a niche, walled up with its dead.",

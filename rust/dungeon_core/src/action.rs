@@ -788,7 +788,16 @@ impl World {
                 }
             }
             (InteractionTarget::Structure(s), Interaction::Examine) => {
-                if let Some(note) = self.camp_fitting(self.structure(s).pos) {
+                if self.structure(s).hidden {
+                    events.push(Event::Blocked);
+                } else if self.is_wall_stone(s) {
+                    let words = &crate::text::text().secrets;
+                    let note = match self.structure(s).state {
+                        OpenState::Closed => &words.examine_stone,
+                        OpenState::Open => &words.examine_hollow,
+                    };
+                    events.push(Event::Message(note.clone()));
+                } else if let Some(note) = self.camp_fitting(self.structure(s).pos) {
                     events.push(Event::Message(note));
                 } else if !self.read_testament(s, events) {
                     let kind = self.structure(s).kind;
@@ -822,6 +831,11 @@ impl World {
                 cost::FREE
             }
             (InteractionTarget::Item(i), Interaction::Examine) => {
+                if matches!(self.item(i).location, ItemLocation::Container(c) if !self.storage_in_reach(c))
+                {
+                    events.push(Event::Blocked);
+                    return cost::FREE;
+                }
                 events.push(Event::Message(format!(
                     "You see: {}.",
                     self.item(i).display_name()
@@ -1024,9 +1038,11 @@ impl World {
         if id == self.belt || self.pack_in_reach(id) {
             return true;
         }
-        if let Some(st) = self.structures.iter().find(|s| s.container == Some(id)) {
+        if let Some((s, st)) = self.structures().find(|(_, s)| s.container == Some(id)) {
             let open = st.state == OpenState::Open
-                || (st.kind.is_surface() && st.kind != StructureKind::Niche);
+                || (st.kind.is_surface()
+                    && st.kind != StructureKind::Niche
+                    && !self.is_wall_stone(s));
             return open
                 && !st.hidden
                 && !st.gone

@@ -617,8 +617,8 @@ impl World {
     }
 
     /// Looks over what lies on or in something open to the hand. A
-    /// niche takes two turns to go through the first time; the rest are
-    /// in plain view.
+    /// niche takes two turns to go through the first time. A loose
+    /// wall stone takes one turn to slide out.
     pub(crate) fn rummage(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
         let st = self.structure(id);
         let (kind, at, storage) = (st.kind, st.pos, st.container);
@@ -645,7 +645,20 @@ impl World {
         let first = st.state == OpenState::Closed;
         self.structures[id.0 as usize].state = OpenState::Open;
         let mut spent = cost::FREE;
-        if first && kind == StructureKind::Niche {
+        let wall_stone = self.is_wall_stone(id);
+        if first && wall_stone {
+            events.push(Event::Message(crate::text::text().secrets.removed.clone()));
+            self.make_noise(
+                at,
+                loud::DRAG,
+                Sound::StoneLid,
+                ActorId::PLAYER,
+                true,
+                events,
+            );
+            self.disturb(at, events);
+            spent = cost::OPEN_CLOSE;
+        } else if first && kind == StructureKind::Niche {
             events.push(Event::Message(
                 "You go through the niche: bones, cloth gone to dust, and what was laid with them."
                     .into(),
@@ -663,7 +676,9 @@ impl World {
             spent = self.paced(NICHE_TURNS * 100);
         }
         let empty = storage.is_none_or(|c| self.container(c).is_empty());
-        if empty && lidless {
+        if empty && wall_stone {
+            events.push(Event::Message(crate::text::text().secrets.empty.clone()));
+        } else if empty && lidless {
             events.push(Event::Message(format!(
                 "There is nothing left in the {}.",
                 kind.name()
@@ -1374,6 +1389,115 @@ mod tests {
         }
         assert!(!w.structure(walled).hidden);
         assert!(!w.interactions_at(w.structure(walled).pos).is_empty());
+    }
+
+    #[test]
+    fn searching_a_wall_exposes_its_cache_but_only_rummaging_opens_it() {
+        let words = &crate::text::text().secrets;
+        for (kind, message, turns) in [
+            (StructureKind::Flagstone, &words.found_stone, 1),
+            (StructureKind::Niche, &words.found_niche, 2),
+        ] {
+            let mut w = hall(Background::Thief);
+            let here = w.player().pos;
+            let at = here.offset(0, -1);
+            let id = w.spawn_structure(kind, at);
+            w.structures[id.0 as usize].hidden = true;
+            let storage = w.structure(id).container.unwrap();
+            let ring = w
+                .put(
+                    made(ItemKind::Ring, Make::Silver),
+                    ItemLocation::Container(storage),
+                )
+                .unwrap();
+            let take = Action::MoveItem(ring, ItemDest::Container(bag(&w), None));
+            let search = |w: &mut World, die| {
+                w.play_rng = (0..1000)
+                    .map(crate::rng::Rng::new)
+                    .find(|r| {
+                        let mut r = r.clone();
+                        (r.range(1, 6), r.range(1, 6)) == (die, die)
+                    })
+                    .unwrap();
+                w.perform(Action::Search)
+            };
+            search(&mut w, 1);
+            assert!(w.structure(id).hidden && w.interactions_at(at).is_empty());
+            assert_eq!(w.masonry_command(id), None);
+            assert_eq!(w.storage_name(storage), words.wall);
+            assert!(act(&mut w, id, Interaction::Examine).contains(&Event::Blocked));
+            assert!(w
+                .interact(InteractionTarget::Item(ring), Interaction::Examine)
+                .contains(&Event::Blocked));
+            let t = w.turn();
+            act(&mut w, id, Interaction::Rummage);
+            w.perform(take);
+            assert_eq!(w.turn(), t);
+            assert_eq!(w.item(ring).location, ItemLocation::Container(storage));
+
+            assert!(search(&mut w, 6).contains(&Event::Message(message.clone())));
+            assert_eq!(
+                w.default_interaction(at),
+                Some((InteractionTarget::Structure(id), Interaction::Rummage))
+            );
+            assert!(!w.storages_in_reach().contains(&storage));
+            if kind == StructureKind::Flagstone {
+                assert_eq!(w.masonry_command(id), Some(words.remove.as_str()));
+                assert!(act(&mut w, id, Interaction::Examine)
+                    .contains(&Event::Message(words.examine_stone.clone())));
+            }
+            let t = w.turn();
+            w.perform(take);
+            assert_eq!(w.item(ring).location, ItemLocation::Container(storage));
+            w.player_mut().pos = here.offset(3, 0);
+            w.refresh_sight();
+            act(&mut w, id, Interaction::Rummage);
+            assert_eq!(w.structure(id).state, OpenState::Closed);
+            w.player_mut().pos = here;
+            w.refresh_sight();
+            assert!(
+                act(&mut w, id, Interaction::Rummage).contains(&Event::ContainerOpened(storage))
+            );
+            assert_eq!(w.turn() - t, turns);
+            assert!(w.item_in_reach(ring));
+            w.player_mut().pos = here.offset(3, 0);
+            w.refresh_sight();
+            w.perform(take);
+            assert_eq!(w.item(ring).location, ItemLocation::Container(storage));
+            w.player_mut().pos = here;
+            w.refresh_sight();
+            w.perform(take);
+            assert_eq!(w.item(ring).location, ItemLocation::Container(bag(&w)));
+
+            let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+            w.refresh_sight();
+            assert!(!w.is_passable(at) && !w.structure(id).hidden);
+            assert!(w.storage_in_reach(storage));
+            if kind == StructureKind::Flagstone {
+                assert_eq!(w.masonry_command(id), Some(words.look.as_str()));
+                assert_eq!(w.storage_name(storage), words.hollow);
+                assert!(act(&mut w, id, Interaction::Examine)
+                    .contains(&Event::Message(words.examine_hollow.clone())));
+            }
+            let t = w.turn();
+            act(&mut w, id, Interaction::Rummage);
+            assert!(w.container(storage).is_empty());
+            assert_eq!(w.turn(), t);
+        }
+    }
+
+    #[test]
+    fn a_loose_flagstone_in_the_floor_still_opens_on_discovery() {
+        let mut w = hall(Background::Thief);
+        let id = w.spawn_structure(StructureKind::Flagstone, w.player().pos.offset(1, 0));
+        w.structures[id.0 as usize].hidden = true;
+        assert_eq!(w.find_caches(&mut Vec::new()), 1);
+        assert_eq!(w.masonry_command(id), None);
+        assert_eq!(w.structure_name(id), StructureKind::Flagstone.name());
+        assert!(w.storage_in_reach(w.structure(id).container.unwrap()));
+        let t = w.turn();
+        act(&mut w, id, Interaction::Rummage);
+        assert_eq!(w.turn(), t);
     }
 
     #[test]

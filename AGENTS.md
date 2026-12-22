@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 59.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 827 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 25 front-end tests, 71 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 834 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 26 front-end tests, 72 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -186,7 +186,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `field.rs` (2,000) | Cutting a barrow's crypt from stamps; populating it |
 | `antiquities.rs` | `data/antiquities.ron` places broken stretches of old paving, stone circles, arcs and avenues between mounds. Two tests check gaps, existing scenery, the trail and all mound approaches. The `shovel` run uses `qa_antiquities` to show a road and a stone circle. `tools/art/moor.py` draws `surface/old_road.png`. |
 | `rings.rs` | Circular mound placement, ranking and `World::crown`. Profile tests check spacing and the summit. The field, minimap and map share the center and radius. `tools/art/moor.py` draws `surface/crown.png`. |
-| `secrets.rs` | Rotates the four layouts in `data/secrets.ron` into unused rock after population. Tests cover generated crypts, cairns, maze rooms, reachability and opening both ends. |
+| `secrets.rs` | Fits four ordinary passages, then rolls for masonry, hidden niches and sealed side chambers from `data/secrets.ron`. Tests check original streams, reachability, both doorways, a guard and a trapped lid. `restock.rs` checks rival digs and the dead in unseen chambers. |
+| Wall finds | `data/text/secrets.ron` supplies names and messages. A wall flagstone holds a removable block. `carry.rs` tests both recesses, access, repeat visits, saves and ordinary floor stones. `haunt.rs` tests hints, `rite.rs` magical discovery. |
 | `dig.rs` | Shovel targeting and real buried entrances, with `data/dig.ron` and `data/text/dig.ron`. Tests exercise every side, gear, range, soil, interruption, saving and a rare drop. The `shovel` smoke run uses W and the context menu and surveys the ring layout. |
 | `maze.rs` (2,700) | The maze districts |
 | `tomb.rs` (2,900) | Hand-made tombs in kept sockets (`data/tombs`) |
@@ -275,7 +276,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | --- | --- |
 | `game.rs` (7,500) | The `Game` node: owns the world, input (`on_key`, `play_key` translates bound keys), event playback, drawing the map, the log, `KEY_HELP`, and every `#[func]` test hook the smoke script calls (`state_line`, `*_line` per system, `stand_in_chamber`, `use_lone_field`, `deal_with` and many more) |
 | `art.rs` | Sprites: the original GameMaker strips and the generated sheets; `tile`, `structure`, `dress_wall`, `chamber_cell`, item and creature pictures. Test `every_kind_has_a_picture` |
-| `crypt.rs` | Selects matching surface gates and depth-one stonework by mound size, draws octagons, furniture and burial emblems, and masks secret passages for wall shading. |
+| `crypt.rs` | Selects matching surface gates and depth-one stonework by mound size, draws octagons, furniture and burial emblems, and masks secret passages for wall shading. Tests hidden recesses and doors on maps and under the pointer. |
 | `paint.rs` | Fallback shapes, for anything without a sprite. Nothing should reach them now |
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
@@ -387,6 +388,8 @@ The `speakers` run visits the other starting traders and tests both ways a stree
 The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
+
+The `discoveries` scenario uses `stand_by_discovery` and `discovery_line` on seed 7. It checks hidden walls, searches with E, uses keys and clicks to take both wall finds, then enters a secret chamber and opens the sarcophagus.
 
 Use `await _finish()` to end a successful scenario that exits directly. It lets the audio thread release the game's streams before quitting. Keep `_fail` for failed assertions.
 

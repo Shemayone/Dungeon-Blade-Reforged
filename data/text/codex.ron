@@ -1660,7 +1660,7 @@
                     heading: "Uses",
                     list: [
                         "Passive Detection: when a hidden thing first comes within 2 tiles the game rolls for the looter at -2, and says so only on a success.",
-                        "Searching (E): a full check against the district's difficulty, for traps and hidden doors nearby.",
+                        "Search (E) checks for traps, hidden doors and [[hidden_burials|hollows in the walls]] nearby.",
                         "Spotting a lurker, such as a [[crypt_spider]] or [[niche_lurker]], at Hard as the looter comes beside it.",
                         "Noticing a [[scavenger]] before it reaches the pack.",
                         "Not being caught unawares by a creature that strikes first from the dark.",
@@ -1675,6 +1675,29 @@
                 ),
             ],
             notes: ["A [[probing_pole]] adds 2 to finding traps in the tile ahead."],
+        ),
+        (
+            id: "hidden_burials",
+            kind: Page,
+            title: "Hidden burials and wall caches",
+            lead: [
+                "Even a plundered cairn can have a sealed chamber or a small cache in the wall. Stand beside the wall with a light and press E to search. A successful [[detection|Detection]] check reveals nearby hiding places.",
+            ],
+            sections: [
+                (
+                    heading: "Wall caches",
+                    text: [
+                        "Press X or click a loose stone to slide it out. This takes one turn and makes noise. The hollow may hold coins, jewellery or a small possession.",
+                        "A patch of hollow plaster can cover a burial niche. Searching breaks the plaster. It takes two turns to go through the bones for an offering. Occasionally it is silver.",
+                    ],
+                ),
+                (
+                    heading: "Sealed chambers",
+                    text: [
+                        "A door faced with stone can lead to a passage or a burial chamber. Open the door and look inside before stepping through. A [[bone_walker]] may be standing guard. Search again beside the coffin for a trap in the lid.",
+                    ],
+                ),
+            ],
         ),
         (
             id: "healing",

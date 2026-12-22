@@ -119,19 +119,45 @@ pub(crate) fn furnishing(
     true
 }
 
-/// A secret passage must also look solid to the painter of the next cell.
+/// A hidden recess alone must not attract the mouse highlight or open a menu.
+pub(crate) fn has_visible_contents(world: &World, cell: &dungeon_core::Cell) -> bool {
+    !cell.items.is_empty()
+        || cell.structures.iter().any(|&id| {
+            let st = world.structure(id);
+            !st.hidden && !st.gone
+        })
+}
+
+fn hidden_way(world: &World, cell: &dungeon_core::Cell) -> Option<GridPos> {
+    cell.structures.iter().find_map(|&id| {
+        let st = world.structure(id);
+        (st.hidden
+            && matches!(
+                st.kind,
+                StructureKind::SecretDoor | StructureKind::VaultSeal
+            ))
+        .then_some(st.pos)
+    })
+}
+
+/// The map, the mouse and the painter of the next cell must all see a wall.
+/// Face the original room even when only a corner of it has been seen.
 pub(crate) fn visible_tile(world: &World, cell: &dungeon_core::Cell) -> Tile {
-    if cell.structures.iter().any(|s| {
-        let st = world.structure(*s);
-        matches!(
-            st.kind,
-            StructureKind::SecretDoor | StructureKind::VaultSeal
-        ) && st.hidden
-    }) {
-        Tile::Wall(dungeon_core::tile::WallPiece::Horizontal(0))
-    } else {
-        cell.tile
-    }
+    let Some(p) = hidden_way(world, cell) else {
+        return cell.tile;
+    };
+    let level = &world.levels[p.level];
+    let room = world.rooms().iter().find(|r| r.holds(p));
+    Tile::Wall(dungeon_core::field::wall_piece(p.x, p.y, |x, y| {
+        let inside = room.map_or_else(
+            || level.is_remembered(x, y),
+            |r| r.holds(GridPos::new(p.level, x, y)),
+        );
+        inside
+            && level
+                .cell(x, y)
+                .is_some_and(|c| c.tile.is_walkable() && hidden_way(world, c).is_none())
+    }))
 }
 
 pub(crate) struct Crypts<'a> {
@@ -305,6 +331,30 @@ impl<'a> Crypts<'a> {
 mod tests {
     use super::*;
     use dungeon_core::{field, FieldParams};
+
+    #[test]
+    fn hidden_recesses_and_doors_have_no_map_or_mouse_tell() {
+        let world = field::generate(2, &FieldParams::default());
+        let mut seen = [false; 4];
+        for (id, st) in world.structures() {
+            let index = match st.kind {
+                StructureKind::Flagstone if world.is_wall_stone(id) => 0,
+                StructureKind::Niche if st.hidden => 1,
+                StructureKind::SecretDoor => 2,
+                StructureKind::Niche => 3,
+                _ => continue,
+            };
+            let p = st.pos;
+            let cell = world.levels[p.level].cell(p.x, p.y).unwrap();
+            if !cell.items.is_empty() || cell.structures != [id] {
+                continue;
+            }
+            assert_eq!(has_visible_contents(&world, cell), index == 3);
+            assert!(matches!(visible_tile(&world, cell), Tile::Wall(_)));
+            seen[index] = true;
+        }
+        assert!(seen.into_iter().all(|found| found));
+    }
 
     #[test]
     fn each_gate_matches_the_crypt_below_it() {

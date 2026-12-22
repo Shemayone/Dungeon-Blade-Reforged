@@ -580,7 +580,8 @@ impl World {
         let mut found = Vec::new();
         for cy in y..y + h {
             for cx in x..x + w {
-                if !matches!(self.levels[level].tile(cx, cy), Tile::Wall(_)) {
+                if !matches!(self.levels[level].tile(cx, cy), Tile::Wall(_)) || !wall(self, cx, cy)
+                {
                     continue;
                 }
                 for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -618,6 +619,13 @@ impl World {
                     && !s.hidden
                     && (CRYPTS..=MAZE).contains(&s.pos.level)
                     && s.state == OpenState::Closed
+            })
+            // Until the side chamber has been seen, its seal keeps the
+            // dead inside quiet. A camp visit must not add another guard.
+            .filter(|(_, s)| {
+                s.kind != StructureKind::Sarcophagus
+                    || self.levels[s.pos.level].is_remembered(s.pos.x, s.pos.y)
+                    || self.in_recorded_room(self.zone_at(s.pos), s.pos)
             })
             .filter_map(|(id, s)| s.burial.map(|b| (b.tier, id)))
             // The dead under a keepers' seal stay down.
@@ -827,6 +835,14 @@ impl World {
         }
     }
 
+    // The expedition follows the same rooms that rob_mound strips.
+    // A coffin or guard in an annex behind a false wall is outside them.
+    fn in_recorded_room(&self, zone: u16, pos: GridPos) -> bool {
+        self.rooms
+            .iter()
+            .any(|room| room.zone == zone && room.holds(pos))
+    }
+
     /// They got no further than the first accessible cache. A closed
     /// burial is reckoned once and the abandoned share stays in it.
     fn partial_dig(&mut self, r: usize, m: usize) -> Raid {
@@ -841,6 +857,7 @@ impl World {
                     && s.pos.level == CRYPTS
                     && self.zone_at(s.pos) == zone
                     && s.burial.is_some()
+                    && self.in_recorded_room(zone, s.pos)
             })
             .min_by_key(|(_, s)| (s.pos.x - mouth.x).abs() + (s.pos.y - mouth.y).abs())
             .map(|(id, _)| id);
@@ -876,6 +893,7 @@ impl World {
                     && a.pos.level == CRYPTS
                     && self.zone_at(a.pos) == zone
                     && self.gang_of(*id).is_none()
+                    && self.in_recorded_room(zone, a.pos)
             })
             .map(|(id, _)| id)
             .collect();
@@ -1568,6 +1586,64 @@ mod tests {
         assert!(mark.chalk && !mark.text.is_empty());
         // It is not gone to twice.
         assert!(!w.rival_targets(r).contains(&target));
+    }
+
+    #[test]
+    fn an_unseen_side_burial_stays_quiet_on_a_camp_visit() {
+        let mut w = rooms();
+        let pos = at(17, 1);
+        assert!(!w.levels[CRYPTS].is_remembered(pos.x, pos.y));
+        let id = w.spawn_structure(StructureKind::Sarcophagus, pos);
+        w.bury(id, Burial::new(Rank::Freeholder, 1, TombState::SealedDry));
+        assert_eq!(w.dead_spread(&mut Vec::new()), 0);
+        w.levels[CRYPTS].remember_at(pos.x, pos.y);
+        assert_eq!(w.dead_spread(&mut Vec::new()), 1);
+    }
+
+    #[test]
+    fn a_crew_cannot_strip_a_sealed_chamber_or_its_wall_caches() {
+        let mut w = field();
+        let r = w.new_rival().unwrap();
+        let (id, st) = w
+            .structures()
+            .find(|(_, s)| {
+                s.pos.level == CRYPTS
+                    && s.kind == StructureKind::Sarcophagus
+                    && s.burial.is_some()
+                    && !w.rooms().iter().any(|room| room.holds(s.pos))
+            })
+            .expect("a sealed chamber");
+        let zone = w.zone_at(st.pos);
+        let m = w
+            .mounds()
+            .iter()
+            .position(|(p, _)| w.zone_at(*p) == zone)
+            .unwrap();
+        let original = st.burial;
+        // Even when every accessible grave is empty, the gang must not
+        // reach through the false wall for the last coffin in this zone.
+        let others: Vec<_> = w
+            .structures()
+            .filter(|(other, s)| *other != id && s.pos.level == CRYPTS && w.zone_at(s.pos) == zone)
+            .map(|(id, _)| id)
+            .collect();
+        for other in others {
+            w.structures[other.0 as usize].burial = None;
+        }
+        assert_eq!(w.partial_dig(r, m), Raid::Fail);
+        w.rob_mound(r, m);
+        assert_eq!(w.structure(id).burial, original);
+
+        let (cache, st) = w
+            .structures()
+            .find(|(id, s)| s.pos.level == CRYPTS && s.hidden && w.is_wall_cache(*id))
+            .expect("a hidden wall cache");
+        let stash = st.container.unwrap();
+        let finds = w.container(stash).items();
+        assert!(!finds.is_empty());
+        let (silver, _) = w.strip(&[cache], &[]);
+        assert_eq!(silver, 0);
+        assert_eq!(w.container(stash).items(), finds);
     }
 
     #[test]

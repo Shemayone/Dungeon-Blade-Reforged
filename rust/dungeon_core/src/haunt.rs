@@ -485,7 +485,11 @@ impl World {
             .filter(|(_, st)| st.hidden && !st.gone && near(st.pos))
             .min_by_key(|(_, st)| st.pos.distance(here))
         {
-            out.push((WhisperFact::SecretDoor, st.pos, "", String::new()));
+            let fact = match st.kind {
+                StructureKind::Flagstone | StructureKind::Niche => WhisperFact::Cache,
+                _ => WhisperFact::SecretDoor,
+            };
+            out.push((fact, st.pos, "", String::new()));
         }
         // The way up, if it is near enough to know.
         let level = &self.levels[here.level];
@@ -517,7 +521,12 @@ impl World {
         }
         let (fact, at, slot, word) =
             facts[self.play_rng.below_incl(facts.len() as u32 - 1) as usize].clone();
-        if truly && matches!(fact, WhisperFact::Trap | WhisperFact::SecretDoor) {
+        if truly
+            && matches!(
+                fact,
+                WhisperFact::Trap | WhisperFact::SecretDoor | WhisperFact::Cache
+            )
+        {
             self.warn_about(at);
         }
         let lines: Vec<&String> = text()
@@ -866,6 +875,22 @@ mod tests {
             lies += 1;
         }
         assert!(truths > 0 && lies > 0);
+    }
+
+    #[test]
+    fn a_whisper_distinguishes_wall_caches_from_doors_without_opening_them() {
+        for (kind, fact) in [
+            (StructureKind::Niche, WhisperFact::Cache),
+            (StructureKind::Flagstone, WhisperFact::Cache),
+            (StructureKind::SecretDoor, WhisperFact::SecretDoor),
+        ] {
+            let mut w = hall();
+            let id = w.spawn_structure(kind, at(1, 0));
+            w.structures[id.0 as usize].hidden = true;
+            assert_eq!(w.facts()[0].0, fact);
+            assert!(w.hint(true).unwrap().contains("to the north"));
+            assert!(w.structure(id).hidden);
+        }
     }
 
     #[test]

@@ -2516,6 +2516,29 @@ mod tests {
     }
 
     #[test]
+    fn asking_the_dead_reveals_wall_caches_but_leaves_the_goods_out_of_reach() {
+        let mut w = world(Background::Sorcerer);
+        w.spawn_structure(StructureKind::Remains, GridPos::new(1, 2, 1));
+        let stone = w.spawn_structure(StructureKind::Flagstone, GridPos::new(1, 1, 0));
+        let niche = w.spawn_structure(StructureKind::Niche, GridPos::new(1, 0, 1));
+        for id in [stone, niche] {
+            w.structures[id.0 as usize].hidden = true;
+        }
+        rite(
+            &mut w,
+            RiteId::SpeakWithTheDead,
+            RiteChoice::Ask(Question::WhatDidYouGuard),
+            (5, 4),
+        );
+        for id in [stone, niche] {
+            let st = w.structure(id);
+            assert!(!st.hidden);
+            assert!(!w.storage_in_reach(st.container.unwrap()));
+        }
+        assert!(w.masonry_command(stone).is_some());
+    }
+
+    #[test]
     fn an_offering_is_burned_and_the_ward_holds_the_lesser_dead() {
         let mut w = world(Background::Sorcerer);
         put(&mut w, 4, 1);

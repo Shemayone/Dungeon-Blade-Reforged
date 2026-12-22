@@ -1325,6 +1325,48 @@ impl World {
             .or_else(|| self.pack_pos(id))
     }
 
+    pub(crate) fn is_wall_cache(&self, id: StructureId) -> bool {
+        let st = self.structure(id);
+        let p = st.pos;
+        matches!(st.kind, StructureKind::Flagstone | StructureKind::Niche)
+            && matches!(self.levels[p.level].tile(p.x, p.y), crate::Tile::Wall(_))
+    }
+
+    /// Loose wall stones use the same storage as floor flagstones.
+    /// The wall stays solid when the stone is removed.
+    pub fn is_wall_stone(&self, id: StructureId) -> bool {
+        self.structure(id).kind == StructureKind::Flagstone && self.is_wall_cache(id)
+    }
+
+    /// The name for the Use list, context menu and storage window.
+    pub fn structure_name(&self, id: StructureId) -> &'static str {
+        let st = self.structure(id);
+        if st.hidden && self.is_wall_cache(id) {
+            &crate::text::text().secrets.wall
+        } else if self.is_wall_stone(id) {
+            let words = &crate::text::text().secrets;
+            match st.state {
+                OpenState::Closed => &words.stone,
+                OpenState::Open => &words.hollow,
+            }
+        } else {
+            st.kind.name()
+        }
+    }
+
+    /// What rummaging does to a discovered wall stone.
+    pub fn masonry_command(&self, id: StructureId) -> Option<&'static str> {
+        let st = self.structure(id);
+        if st.hidden || st.gone || !self.is_wall_stone(id) {
+            return None;
+        }
+        let words = &crate::text::text().secrets;
+        Some(match st.state {
+            OpenState::Closed => &words.remove,
+            OpenState::Open => &words.look,
+        })
+    }
+
     /// Name of the structure a storage belongs to, for window titles.
     pub fn storage_name(&self, id: ContainerId) -> &'static str {
         if id == self.belt {
@@ -1333,10 +1375,9 @@ impl World {
         if self.pack_pos(id).is_some() {
             return "hired hand's pack";
         }
-        self.structures
-            .iter()
-            .find(|s| s.container == Some(id))
-            .map(|s| s.kind.name())
+        self.structures()
+            .find(|(_, s)| s.container == Some(id))
+            .map(|(s, _)| self.structure_name(s))
             .or_else(|| {
                 self.items
                     .iter()

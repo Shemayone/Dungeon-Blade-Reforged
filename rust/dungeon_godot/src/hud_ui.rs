@@ -482,7 +482,10 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             if !level.is_remembered(x, y) {
                 continue;
             }
-            let tile = level.tile(x, y);
+            let Some(cell) = level.cell(x, y) else {
+                continue;
+            };
+            let tile = crate::crypt::visible_tile(world, cell);
             let colour = if tile.level_change().is_some() {
                 stair
             } else if matches!(tile, dungeon_core::Tile::Mound(_)) {
