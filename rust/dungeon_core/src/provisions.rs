@@ -39,7 +39,7 @@ pub struct ProvisionRules {
     pub eat_turns: u32,
     pub drink_turns: u32,
     pub fill_turns: u32,
-    mood: MoodRules,
+    pub(crate) mood: MoodRules,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -52,9 +52,9 @@ enum Grade {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct MoodRules {
+pub(crate) struct MoodRules {
     limit: i8,
-    strong: i8,
+    pub(crate) strong: i8,
     check_step: i8,
     hunger: i8,
     thirst: i8,

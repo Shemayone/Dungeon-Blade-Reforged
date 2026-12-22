@@ -1247,3 +1247,13 @@ Save 66 appends the field’s expedition state and adds Bogwalker at the end of 
 ### Preparing 0.81, 22 December 2026 (save version 66)
 
 Petr chose 0.81 for the update after 0.8. Use 0.81.0 in both Rust crates so the existing menu formatter gives 0.81. Godot uses 0.81 and the Windows file and product versions use 0.81.0.0. Keep save format 66 and record one fixture under the tag name v0.81. Both original fixtures stay in the compatibility test. The release notes and packaged instructions explain the changes to water, wound care and existing fields. Use an unpublished workflow trial to check both platforms before a separate tag push.
+
+### States as icons, 22 December 2026 (save version 66)
+
+Petr asked for buffs and debuffs as icons with a description of what they mean. Every state that helps, harms or changes the looter now has one, 79 in all: wounds, venoms, hunger and thirst, four moods, dread, light and darkness, load, pace, weather, the marks of sorcery, and every spell and rite that lasts. `World::statuses` in `status.rs` reads them from the live world each time it is asked, so nothing is saved and the save format stays at 66.
+
+The rules supply every number in the text. A state that has no effect at the moment, such as a steady mood or full daylight, has no icon. Blindness hides the two darkness icons, because the one penalty covers both. No rule changed.
+
+The icons are sorted worst first. They start beside the bars and go on in rows below. A green frame and an upward mark mean good, a red frame and a downward mark mean bad, and gold is neither, so the meaning does not rest on colour alone. The number in the corner is the turns left, in hours (h) or days (d) when that is long, or how many there are. Pointing at an icon shows its card. A, or a click on an icon, opens the whole list, which takes no game time.
+
+The status line no longer repeats what the icons say. It keeps the two that need an answer at once, dying and being held. The text list of running rites under the bars is gone.

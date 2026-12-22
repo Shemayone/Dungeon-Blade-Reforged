@@ -14,8 +14,10 @@ use crate::game::Game;
 const STRIP: Vector2 = Vector2::new(6.0, 62.0);
 const BAR_W: f32 = 138.0;
 const BAR_H: f32 = 5.0;
+/// The bar of the work in hand, under the strip.
+pub(crate) const WORK_W: f32 = 420.0;
 /// The minimap's box in the top right corner.
-const MINI: Rect2 = front::rect(1280.0 - 6.0 - 232.0, 4.0, 232.0, 160.0);
+pub(crate) const MINI: Rect2 = front::rect(1280.0 - 6.0 - 232.0, 4.0, 232.0, 160.0);
 /// Pixels a cell takes on the minimap.
 const MINI_CELL: f32 = 4.0;
 /// The hand bar, over the log at the right.
@@ -101,8 +103,10 @@ impl IControl for HudUi {
 
         // ---- the strip --------------------------------------------------
         let bars = strip(world);
-        let width = bars.len() as f32 * (BAR_W + 8.0) + 8.0 + 64.0 + 52.0;
-        c.draw_rect(Rect2::new(STRIP, Vector2::new(width, 40.0)), BACKING);
+        c.draw_rect(
+            Rect2::new(STRIP, Vector2::new(strip_width(world), 40.0)),
+            BACKING,
+        );
         let mut x = STRIP.x + 8.0;
         for bar in &bars {
             let top = STRIP.y + 1.0;
@@ -131,37 +135,6 @@ impl IControl for HudUi {
         wounds(&mut c, world, figure);
         // The sun or the moon, and how far it has gone.
         day(&mut c, world, Vector2::new(x + 64.0, STRIP.y + 20.0));
-
-        // The clock already includes the turns spent casting. Read it again on
-        // each draw so a loaded game shows the same durations as a fresh cast.
-        if let Some(font) = &font {
-            let mut x = STRIP.x;
-            let mut y = STRIP.y + 43.;
-            let pact = world
-                .blood_pact()
-                .then(|| dungeon_core::ritual::Ritual::BloodPact.name().to_owned());
-            for words in crate::magic::durations(world)
-                .map(|(name, left)| format!("{name}  {left}"))
-                .chain(pact)
-            {
-                let w = font
-                    .get_string_size_ex(words.as_str())
-                    .font_size(17)
-                    .done()
-                    .x
-                    + 16.;
-                if x + w > MINI.position.x {
-                    x = STRIP.x;
-                    y += 24.;
-                }
-                c.draw_rect(
-                    Rect2::new(Vector2::new(x, y), Vector2::new(w, 22.)),
-                    BACKING,
-                );
-                text(&mut c, Vector2::new(x + 8., y + 16.), &words, 17, COLD);
-                x += w + 3.;
-            }
-        }
 
         if let Some(path) = game.sister_portrait() {
             if let Some(portrait) = game.art.sheet(path) {
@@ -252,7 +225,7 @@ impl IControl for HudUi {
 
         // ---- the work in hand -------------------------------------------
         if let Some(work) = world.task_progress() {
-            let size = Vector2::new(420.0, 46.0);
+            let size = Vector2::new(WORK_W, 46.0);
             let at = STRIP + Vector2::new(0.0, 46.0);
             c.draw_rect(Rect2::new(at, size), BACKING);
             let mut head = capitalised(&work.doing);
@@ -319,6 +292,12 @@ fn capitalised(s: &str) -> String {
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => String::new(),
     }
+}
+
+/// How far the strip reaches: four bars or five, the figure and the day.
+pub(crate) fn strip_width(world: &World) -> f32 {
+    let bars = 4 + usize::from(world.cairn_disturbance().is_some());
+    bars as f32 * (BAR_W + 8.0) + 8.0 + 64.0 + 52.0
 }
 
 /// One bar of the strip.

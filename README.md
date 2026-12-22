@@ -195,6 +195,7 @@ Every key can be changed under **Options**. These are the defaults.
 | Z | Cast or study, train a school in camp, manage undead, fill, pour or throw amphoras |
 | B | Gather, brew and make, and read testaments |
 | U / C / I | Journal / character sheet / pack |
+| A | Your condition: every icon beside the bars and what it does. Point at an icon to read just that one. |
 | Click / right click | Use or walk / menu of everything you can do there. Right-click yourself for what you carry, a pool or the well to fill a skin, or the belt and hands in the corner. |
 | + / - | Zoom |
 | F1 or ? | The list of keys |

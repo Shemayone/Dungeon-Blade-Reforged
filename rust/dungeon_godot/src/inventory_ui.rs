@@ -504,6 +504,15 @@ impl IControl for InventoryUi {
         let Some(mut game) = self.game.clone() else {
             return;
         };
+        // The list of conditions lies over the pack and takes its clicks.
+        if game.bind().states_open() {
+            let point = self.base().get_position() + self.mouse;
+            game.call_deferred(
+                "states_click",
+                &[which.ord().to_variant(), point.to_variant()],
+            );
+            return;
+        }
         let width = self.base().get_size().x;
         if self.held.is_some() {
             if which == MouseButton::RIGHT {

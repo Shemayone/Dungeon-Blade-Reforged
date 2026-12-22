@@ -21,6 +21,9 @@ extends Node
 ## `--scenario=discoveries` searches a generated crypt wall for a loose
 ## stone, a plastered niche and the door to a sealed burial chamber.
 ## It also walks into passive range and checks the gold brackets and disturbance.
+## `--scenario=status` reads the icons of what helps and ails the looter:
+## the card under the pointer, the list on A, and their place beside the
+## pack, the sheet and work in hand.
 ## `--scenario=schools` fills and throws an amphora, then ignites the
 ## oil by aiming a spell scroll with the keyboard.
 ## `--scenario=rituals` checks the kit, permanent sacrifices, stopping a
@@ -279,6 +282,8 @@ func _ready() -> void:
 		await _run_pack()
 	elif scenario == "context":
 		await _run_context()
+	elif scenario == "status":
+		await preload("res://tests/status.gd").run(self)
 	elif scenario == "loot":
 		await _run_loot()
 	elif scenario == "traps":
@@ -925,6 +930,19 @@ func _run_context() -> void:
 		return _fail("the belt's second cell answers a right click: " + game.context_line())
 	await _shot("486_the_belt")
 	await _key(KEY_ESCAPE)
+	# The list of conditions over the pack takes the clicks, not the pack.
+	await _key(KEY_I)
+	game.status_line("mood -1")
+	await _shot("487_an_icon_over_the_pack")
+	var icon: Vector2 = game.status_icon("low_mood")
+	await _click(int(icon.x), int(icon.y))
+	if not game.status_line("").contains("list true"):
+		return _fail("an icon opens the list over the pack: " + game.status_line(""))
+	await _click(71, 207, MOUSE_BUTTON_RIGHT)
+	if game.context_line() != "" or not game.status_line("").contains("list false"):
+		return _fail("a click beside the list only closes it: " + game.context_line())
+	if game.screen_line() != "pack":
+		return _fail("the pack stays under the list")
 
 func _midi_playback(song: String) -> AudioStreamPlayback:
 	var players := game.get_children().filter(func(node):
@@ -5492,7 +5510,7 @@ func _run_tutorial() -> void:
 	game.options_line("open")
 	game.options_line("select 0")
 	game.options_line("key Right")
-	game.options_line("select 41") # Review guide lessons
+	game.options_line("select 42") # Review guide lessons
 	game.options_line("key Enter")
 	game.options_line("key F5")
 	game.options_line("key Escape")
