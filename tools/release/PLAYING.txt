@@ -1,5 +1,5 @@
-DUNGEON BLADE REFORGED, version 0.8
-===================================
+DUNGEON BLADE REFORGED, version 0.81
+====================================
 
 A turn-based game of robbing the old barrows on a haunted moor. You are
 a looter: walk out from the camp, break into the mounds, take what the
@@ -29,6 +29,18 @@ screen to pick one for you. Radnar offers to guide your first trip
 for 10 silver. Press F4 to review his lessons. In the field, follow
 the chalked boards to the nearest mound. Choose a forgiving world
 when you start to wake up in camp if you fall.
+
+Returning from 0.8
+------------------
+Choose Continue to load your old game. Make a copy of the save folder
+first if you want to go back to 0.8. The new game writes save format 66.
+Explore an unvisited field to find the new rings and hidden burials.
+
+Fill empty skins at the well or ask the keeper for free water before
+you leave camp. Beer lifts your spirits but will not quench thirst.
+Press C for mood and wound recovery times. Press T to treat a wound.
+Press U to check where a rival crew is heading. Look for its lantern
+near the signpost. More Bogwalkers rise in rain or fog on the outer moor.
 
 Keys
 ----
