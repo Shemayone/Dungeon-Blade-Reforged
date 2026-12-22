@@ -131,6 +131,9 @@ pub enum Interaction {
     Bed(crate::vergevil::BedAct),
     /// Put the pieces of the Dungeon Blade in a burning brazier.
     Reforge,
+    /// Wrap a body, leave one at the three skulls, or lie down in the lit
+    /// room.
+    Below(crate::below::BelowAct),
 }
 
 impl Interaction {
@@ -172,6 +175,7 @@ impl Interaction {
             Self::Tomb(act) => act.label(),
             Self::Bed(act) => act.label(),
             Self::Reforge => "Work the pieces of the Blade at",
+            Self::Below(act) => act.label(),
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -308,6 +312,7 @@ pub struct World<
     Leads = crate::leads::Quests,
     Elven = crate::elven::ElvenCups,
     Sword = crate::blade::Blade,
+    Below = crate::below::Below,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -563,6 +568,9 @@ pub struct World<
     pub(crate) elven: Elven,
     /// The Dungeon Blade, and what it has done in this field (`blade.rs`).
     pub(crate) blade: Sword,
+    /// The people below, and their two rooms if this is their field
+    /// (`below.rs`).
+    pub(crate) below: Below,
 }
 
 impl World {
@@ -695,6 +703,7 @@ impl World {
             quests: Default::default(),
             elven: Default::default(),
             blade: Default::default(),
+            below: Default::default(),
         }
     }
 
@@ -1522,6 +1531,7 @@ impl World {
             && (self.walker_at(pos).is_some()
                 || self.fighter_position() == Some(pos)
                 || self.vergevil_position() == Some(pos)
+                || self.lighter_position() == Some(pos)
                 || self.pavilion_guard_at(pos).is_some()
                 || self.radnar_at_alehouse() == Some(pos))
         {
@@ -1543,9 +1553,17 @@ impl World {
                     || matches!(
                         st.kind,
                         StructureKind::CampFolk(_) | StructureKind::OldHand(_)
-                    ))
+                    )
+                    || matches!(st.kind, StructureKind::Dweller(d) if d.talks() && !st.gone))
             {
                 out.push((target, Interaction::Talk));
+            }
+            if near || self.player().pos == pos {
+                out.extend(
+                    self.below_acts(s)
+                        .into_iter()
+                        .map(|act| (target, Interaction::Below(act))),
+                );
             }
             if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
                 out.push((target, Interaction::Travel));

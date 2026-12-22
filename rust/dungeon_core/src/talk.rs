@@ -15,6 +15,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
+use crate::below::People;
 use crate::blade::Steel;
 use crate::camp::Trader;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
@@ -36,10 +37,17 @@ pub enum Who {
     Smith,
     /// Radnar, once he is in the Dungeon Blade.
     Blade,
+    /// The people below: she who keeps the lamps, the king of the ghouls,
+    /// and the lamplighter who comes up to camp.
+    Elder,
+    King,
+    Lighter,
+    /// He who keeps the roll at the hiring post.
+    Clerk,
 }
 
 impl Who {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
@@ -48,11 +56,27 @@ impl Who {
         Self::Guide,
         Self::Smith,
         Self::Blade,
+        Self::Elder,
+        Self::King,
+        Self::Lighter,
+        Self::Clerk,
     ];
+
+    /// Who of these has the stall.
+    pub(crate) fn of(trader: Trader) -> Option<Self> {
+        Self::ALL.into_iter().find(|w| w.trader() == Some(trader))
+    }
 
     fn trader(self) -> Option<Trader> {
         match self {
-            Self::Fighter | Self::Lover | Self::Guide | Self::Blade => None,
+            Self::Fighter
+            | Self::Lover
+            | Self::Guide
+            | Self::Blade
+            | Self::Elder
+            | Self::King
+            | Self::Lighter => None,
+            Self::Clerk => Some(Trader::Hiring),
             Self::Smith => Some(Trader::Smith),
             Self::Diggers => Some(Trader::Diggers),
             Self::Witch => Some(Trader::Witch),
@@ -115,6 +139,20 @@ pub enum If {
     /// The Smith-King's own hammer.
     Hammer,
     Holds(ItemKind),
+    /// How things stand with the people below.
+    People(Vec<People>),
+    /// The elder has not filled a flask today.
+    OilDue,
+    /// The passages have not been drawn yet: by her here, by him in camp.
+    WaysUnknown,
+    WaysUnsold,
+    /// Something in the pack was buried with somebody.
+    GraveGood,
+    /// The king has had what he asked for, or has not.
+    TableFull,
+    TableHungry,
+    /// The share for the lit room lies ready.
+    ShareDue,
 }
 
 impl If {
@@ -152,6 +190,19 @@ pub enum Does {
     ImbueElf,
     ListenThrough,
     FreeHim,
+    SitDown,
+    HearCourt,
+    ShowWays,
+    OilGift,
+    GiveBack,
+    KingAgrees,
+    KingPleased,
+    Duel,
+    TheirLamp,
+    SellThem,
+    TakeShare,
+    BuyOil,
+    BuyWays,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -325,6 +376,7 @@ impl World {
             If::Before(beat) => !self.story.has(beat),
             If::After(beat) => self.story.has(beat),
             If::Any(of) => of.iter().any(|c| self.condition(who, c)),
+            _ => self.below_condition(c),
         }
     }
 
@@ -338,7 +390,7 @@ impl World {
     }
 
     fn talk_reply(&self, n: &'static Node) -> Reply {
-        let mut words = n.ask.clone();
+        let mut words = self.below_words(&n.ask);
         if let Some(price) = n
             .does
             .and_then(|d| self.deed_price(d).or_else(|| self.deed_pays(d)))
@@ -416,13 +468,16 @@ impl World {
         if speaks && matches!(who, Who::Blade | Who::Guide) {
             return true;
         }
+        if matches!(who, Who::Elder | Who::King | Who::Lighter) {
+            return self.within_below(who);
+        }
         self.at_camp()
             && match who {
                 Who::Fighter => self.fighter_near(),
                 Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
                 Who::Guide => self.guide_near(),
-                Who::Blade => false,
-                Who::Diggers | Who::Witch | Who::Sorceress | Who::Smith => {
+                Who::Blade | Who::Elder | Who::King | Who::Lighter => false,
+                Who::Diggers | Who::Witch | Who::Sorceress | Who::Smith | Who::Clerk => {
                     self.person_in_reach(who.trader().expect("a trader"))
                 }
             }
@@ -455,7 +510,8 @@ impl World {
                 crate::blade::text().inside.clone(),
                 Portrait::Blade,
             ),
-            Who::Diggers | Who::Witch | Who::Smith => {
+            Who::Elder | Who::King | Who::Lighter => self.below_speaker(who),
+            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk => {
                 let t = who.trader().expect("a trader");
                 let person = t.person();
                 (
@@ -477,7 +533,8 @@ impl World {
             Who::Guide if self.guide_gone() => Topic::Blade,
             Who::Guide => Topic::Advice(crate::tutorial::Advice::Welcome),
             Who::Sorceress => Topic::Questions,
-            Who::Diggers | Who::Witch | Who::Smith => Topic::Visit(
+            Who::Elder | Who::King | Who::Lighter => Topic::Below(who),
+            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
                 Subject::More,
             ),
@@ -531,7 +588,7 @@ impl World {
             name,
             place,
             portrait,
-            line: n.answer.clone(),
+            line: self.below_words(&n.answer),
             replies,
             detail: [self.talk_refusals(n.who, Some(&n.then)), self.kept(n)]
                 .into_iter()

@@ -405,7 +405,9 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.3, 0.15, 0.4, 0.75), rgb(128, 126, 122));
             c.draw_rect(part(at, s, 0.3, 0.15, 0.12, 0.75), rgb(156, 154, 150));
         }
-        StructureKind::CampFolk(_) | StructureKind::OldHand(_) => player(c, at, true),
+        StructureKind::CampFolk(_) | StructureKind::OldHand(_) | StructureKind::Dweller(_) => {
+            player(c, at, true)
+        }
         StructureKind::Building(_) | StructureKind::BuildingPart => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(110, 82, 52));
             c.draw_rect(part(at, s, 0.08, 0.08, 0.84, 0.84), rgb(142, 108, 70));
@@ -842,6 +844,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Plank
         | K::BurialCloth
         | K::BrideBones
+        | K::WrappedBody
         | K::BladePiece
         | K::Salt
         | K::Wax

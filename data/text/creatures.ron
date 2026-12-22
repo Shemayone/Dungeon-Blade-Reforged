@@ -151,6 +151,18 @@
             death: "The ghoul curls up like a burnt leaf.",
         ),
         (
+            id: "ghoul_king",
+            name: "ghoul king",
+            plural: "ghoul kings",
+            family: RisenDead,
+            tier: 3,
+            examine: "An old ghoul with good shoulders in a carver's apron. He has folded his napkin. He knows where every joint in you is, and he comes round the table to them in order.",
+            tell: "Three skulls in a row on a doorstep, and the floor in front of them scrubbed.",
+            lore: "He carved for a living king, and went on carving when the king was dead and there was nothing else in the larder. The gold on his head is the king's. The others obey him because he serves them first.",
+            heard: ["A small glass is rung with a knife {dir}.", "Somebody {dir} begs somebody's pardon."],
+            death: "The king sits down on the floor with one hand behind him, feeling for the chair.",
+        ),
+        (
             id: "bog_dead",
             name: "bog-dead",
             plural: "bog-dead",

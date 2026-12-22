@@ -1062,7 +1062,8 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::FoulSkin
             | K::Arrows
             | K::BrideBones
-            | K::BladePiece => "Supplies",
+            | K::BladePiece
+            | K::WrappedBody => "Supplies",
             K::HealingDraught
             | K::Antidote
             | K::FirePot

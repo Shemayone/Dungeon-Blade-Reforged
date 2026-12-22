@@ -155,6 +155,8 @@ pub enum Topic {
     Lover,
     /// Radnar's, from inside the Dungeon Blade.
     Blade,
+    /// The first page of one of the people below.
+    Below(crate::talk::Who),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -197,6 +199,11 @@ pub enum Portrait {
     Lover,
     /// Radnar in the steel.
     Blade,
+    /// She who keeps the lamps, the king of the ghouls, and the boy who
+    /// comes up to camp.
+    Elder,
+    Carver,
+    Lighter,
 }
 
 pub struct Dialogue {
@@ -264,6 +271,7 @@ impl World {
             Topic::Talk(key) => return self.talk_page(*key),
             Topic::Lover => return self.lover_page(),
             Topic::Blade => return self.blade_page(),
+            Topic::Below(who) => return self.below_page(*who),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -294,6 +302,7 @@ impl World {
             | Topic::Talk(_)
             | Topic::Lover
             | Topic::Blade
+            | Topic::Below(_)
             | Topic::Lesson(_)
             | Topic::Fighter => {
                 unreachable!()
@@ -429,7 +438,7 @@ impl World {
         }
         events.push(Event::Message(format!(
             "{}: \"{}\"",
-            self.patron_name(),
+            crate::camp::sentence(&self.patron_name()),
             answer.text
         )));
         self.warm(crate::talk::Who::Sorceress, feels, events);

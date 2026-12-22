@@ -646,7 +646,7 @@ impl World {
         match does {
             Does::TeachPour | Does::GiveElf | Does::GiveFalse => Some(next * 10),
             Does::SellHer => Some(r.her_price * 10),
-            _ => None,
+            _ => self.below_pays(does),
         }
     }
 

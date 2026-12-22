@@ -126,6 +126,8 @@ pub(crate) fn expedition_lines() -> &'static crate::expedition::Lines {
 pub(crate) fn tell(line: &str, name: &str, leader: &str, place: &str) -> String {
     crate::camp::sentence(
         &line
+            // After somebody's words the gang's name starts a sentence.
+            .replace("” {gang}", &format!("” {}", crate::camp::sentence(name)))
             .replace("{gang}", name)
             .replace("{leader}", leader)
             .replace("{place}", place),

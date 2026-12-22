@@ -123,6 +123,8 @@ pub enum StructureKind {
     DiggersTip(u8),
     /// A coffin of the couple's tomb, or the bride's own (`vergevil.rs`).
     Bridal(crate::vergevil::Bed),
+    /// The people below, and what stands in their two rooms (`below.rs`).
+    Dweller(crate::below::Dweller),
 }
 
 /// Small things that dress a chamber.
@@ -210,6 +212,7 @@ impl StructureKind {
             Self::Bridal(crate::vergevil::Bed::His) => "husband's coffin",
             Self::Bridal(crate::vergevil::Bed::Hers) => "wife's coffin",
             Self::Bridal(crate::vergevil::Bed::Planks) => "plank coffin",
+            Self::Dweller(who) => who.name(),
         }
     }
 
@@ -272,6 +275,7 @@ impl StructureKind {
             Self::MarkedPillar => &crate::depths::words().ways.pillar_examine,
             Self::RiteAnchor => &crate::depths::words().ways.anchor_examine,
             Self::Chains => &crate::depths::words().steal.chains_examine,
+            Self::Dweller(who) => who.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -427,6 +431,7 @@ impl Structure {
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
             // Nobody walks onto a hole.
             StructureKind::Shaft => true,
+            StructureKind::Dweller(who) => !self.gone && who.stands_in_the_way(),
             StructureKind::CampFolk(_)
             | StructureKind::OldHand(_)
             | StructureKind::Building(_)
@@ -458,6 +463,7 @@ impl Structure {
                     | StructureKind::Statue
                     | StructureKind::Throne
                     | StructureKind::Bridal(_)
+                    | StructureKind::Dweller(_)
             )
     }
 
@@ -667,6 +673,9 @@ pub enum ItemKind {
     HungryBlade,
     /// With Radnar in it.
     SpeakingBlade,
+    /// One of the fallen in its own cloak. The fuel tells one that walked
+    /// from one of ours (`below.rs`).
+    WrappedBody,
 }
 
 impl ItemKind {
@@ -775,6 +784,7 @@ impl ItemKind {
         ItemKind::DungeonBlade,
         ItemKind::HungryBlade,
         ItemKind::SpeakingBlade,
+        ItemKind::WrappedBody,
     ];
 
     /// The kind's row in the item file.
@@ -1137,6 +1147,9 @@ impl Item {
     /// Name as shown to the player, e.g. "rusted bronze sword", "gold
     /// chalice", "silver pieces (40)".
     pub(crate) fn plain_name(&self) -> String {
+        if let Some((name, _)) = self.body_words() {
+            return name.clone();
+        }
         if self.eternal() {
             return self.eternal_name();
         }

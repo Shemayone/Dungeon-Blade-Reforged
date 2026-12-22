@@ -5,7 +5,7 @@
     most_open: 3,
     // How each speaker feels about a new looter, 0 to 10. A node of talk
     // moves it with `feels` and asks for it with `AtLeast` and `Below`.
-    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5 },
+    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5, Elder: 4, King: 4, Lighter: 6, Clerk: 5 },
     // What moves the veiled buyer's regard besides talk, and where her
     // tone changes: cold below the first, playful from the second,
     // flirting from the third.
@@ -98,5 +98,30 @@
         chatter_noise: 4,
         // Dread that goes when he is let out.
         freed_relief: 4,
+    ),
+    // The people below: the lit room and the king's table.
+    below: (
+        // Walking dead he wants served before he will write to them.
+        wants: 3,
+        // Turns the ghouls stand aside for one body, and turns they
+        // remember a blow.
+        pass: 600,
+        offended: 900,
+        // Silver: a flask of oil and the ways of the maze from the
+        // lamplighter in camp, and the share for leading a crew there.
+        oil: 3,
+        ways: 25,
+        share: 600,
+        // Regard for a grave good that goes back.
+        given: 1,
+        // How far a lamp of theirs shines, and the candles on his table.
+        lamp: 6,
+        candles: 3,
+        // Cells a carried flame loses in a maze where the lamps are out.
+        gloom: 1,
+        // Low spirits for one of ours at the skulls, and for the share.
+        shame: 2,
+        // How near one of the great dead has to come to be carved.
+        carve: 7,
     ),
 )

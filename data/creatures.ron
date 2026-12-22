@@ -70,6 +70,12 @@
         stats: (tier: 2, attack: 5, defence: 10, damage: 5, armour: 0, threshold: 7, hits: 4, pace_x100: 90, initiative: 8, might: 6, sight: 8, sight_of_light: 20, group: (2, 4), traits: (stairs: true, numbing: true, flanks: true)),
     ),
     (
+        id: GhoulKing,
+        name: "ghoul king",
+        description: "An old ghoul with good shoulders in a carver's apron. He has folded his napkin. He knows where every joint in you is, and he comes round the table to them in order.",
+        stats: (tier: 3, attack: 7, defence: 12, damage: 6, armour: 1, threshold: 8, hits: 6, pace_x100: 90, initiative: 9, might: 8, sight: 10, sight_of_light: 20, traits: (stairs: true, numbing: true, flanks: true)),
+    ),
+    (
         id: BogDead,
         name: "bog-dead",
         description: "A body the peat kept. It lies under the water until someone wades close, and then it takes hold.",

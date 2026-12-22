@@ -202,6 +202,8 @@ impl World {
             events.push(Event::Dialogue(Topic::Fighter));
         } else if self.vergevil_position() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Lover));
+        } else if self.lighter_position() == Some(p) && self.beside(p) {
+            events.push(Event::Dialogue(Topic::Below(crate::talk::Who::Lighter)));
         } else if self.radnar_at_alehouse() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Advice(
                 crate::tutorial::Advice::Welcome,
@@ -353,13 +355,7 @@ impl World {
                         Next::Page(Topic::Fighter),
                     ));
                 }
-                let who = match t {
-                    Trader::Diggers => Some(Who::Diggers),
-                    Trader::Witch => Some(Who::Witch),
-                    Trader::Smith => Some(Who::Smith),
-                    _ => None,
-                };
-                if let Some(who) = who.filter(|_| more) {
+                if let Some(who) = Who::of(t).filter(|_| more) {
                     replies.extend(self.talk_roots(who));
                 }
                 if more && t == Trader::Keeper {

@@ -756,7 +756,11 @@ impl INode2D for Game {
                     // A concealed recess is plain wall until it is found.
                     // Nobody stands where one of the camp has walked off.
                     if st.hidden
-                        || (st.gone && matches!(st.kind, StructureKind::CampFolk(_)))
+                        || (st.gone
+                            && matches!(
+                                st.kind,
+                                StructureKind::CampFolk(_) | StructureKind::Dweller(_)
+                            ))
                         || (st.kind == StructureKind::Remains && self.feedback.falling_at(pos))
                     {
                         continue;
@@ -795,6 +799,14 @@ impl INode2D for Game {
                             .and_then(|r| r.background)
                             .map(crate::art::background_slug);
                         if !self.art.old_hand(&mut canvas, at, look.as_deref()) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Dweller(who) = st.kind {
+                        // Each of them on a beat of their own.
+                        let own = beat / 2 + pos.x as u32 * 3 + pos.y as u32;
+                        if !self.art.dweller(&mut canvas, who, own, hovered, at) {
                             paint::structure(&mut canvas, st, at);
                         }
                         continue;
@@ -998,6 +1010,7 @@ impl INode2D for Game {
             (guide, "creatures/radnar"),
             (self.world.fighter_position(), "creatures/varashi"),
             (self.world.vergevil_position(), "creatures/vergevil"),
+            (self.world.lighter_position(), "creatures/hollow_boy"),
         ] {
             if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
                 let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
@@ -2448,6 +2461,21 @@ impl Game {
         }
         self.refresh_ui();
         GString::from(self.world.elven_line().as_str())
+    }
+
+    /// The people below: `what` moves it on, as `World::qa_below` tells.
+    /// For the test scripts.
+    #[func]
+    fn below_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_below(&what) else {
+                return GString::from("refused");
+            };
+            self.qa_moved(events);
+        }
+        self.refresh_ui();
+        GString::from(self.world.below_line().as_str())
     }
 
     /// The Dungeon Blade: `what` moves it on, as `World::qa_blade` tells,
@@ -9092,8 +9120,12 @@ impl Game {
             .filter(|c| {
                 self.world.whisperer_in_view() == Some(pos)
                     || !self.world.guide_waiting() && self.world.guide_position() == Some(pos)
-                    || [self.world.fighter_position(), self.world.vergevil_position()]
-                        .contains(&Some(pos))
+                    || [
+                        self.world.fighter_position(),
+                        self.world.vergevil_position(),
+                        self.world.lighter_position(),
+                    ]
+                    .contains(&Some(pos))
                         && self.world.is_visible(pos)
                     || self.world.radnar_at_alehouse() == Some(pos) && self.world.is_visible(pos)
                     || self.world.pavilion_guard_at(pos).is_some()
@@ -9433,6 +9465,9 @@ impl Game {
             }
             InteractionTarget::Walker(p) if self.world.vergevil_position() == Some(p) => {
                 dungeon_core::text::text().term("lover")
+            }
+            InteractionTarget::Walker(p) if self.world.lighter_position() == Some(p) => {
+                dungeon_core::text::text().term("hollow_boy")
             }
             InteractionTarget::Walker(p) if self.world.radnar_at_alehouse() == Some(p) => {
                 dungeon_core::text::text().term("guide")

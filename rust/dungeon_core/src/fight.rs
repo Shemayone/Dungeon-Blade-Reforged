@@ -485,6 +485,7 @@ impl World {
         };
         // A blow at one of a gang is a blow at all of them.
         self.gang_struck(target, events);
+        self.court_struck(target, events);
         let name = if unaware && self.actor(target).revealed {
             format!("unsuspecting {name}")
         } else {
@@ -836,12 +837,14 @@ impl World {
                 }
                 ActorKind::Shambler => "The shambler sags, splits and lies still.".into(),
                 ActorKind::WaitingHusband => crate::leads::line("groom_falls").into(),
+                ActorKind::GhoulKing => crate::below::text().king_falls.clone(),
                 _ => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
             self.guardian_falls(target, events);
             self.lord_falls(target, events);
             self.hand_falls(target, events);
+            self.king_falls(target);
             if self.groom_falls(target) {
                 // He is not done yet.
             } else if self.risen_falls(target, at, events) {
@@ -903,6 +906,7 @@ impl World {
             return fail("You are too spent to shove anything.");
         }
         self.player_mut().stamina -= 2;
+        self.court_struck(target, events);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let defence = 7 + stats.might;
         let character = self.player().character.clone();

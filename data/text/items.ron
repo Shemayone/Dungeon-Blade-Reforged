@@ -104,6 +104,8 @@
          examine: "Oak staves held by two iron hoops. Someone has cut a nick in the handle for every friend who never came back."),
         (id: "beer_skin", name: "beer skin", plural: "beer skins", noun: "Skin",
          examine: "The keeper ties a yellow cord round the neck so you can tell which skin holds the beer."),
+        (id: "wrapped_body", name: "wrapped body", plural: "wrapped bodies", noun: "Body",
+         examine: "Somebody, rolled in their own cloak and tied at both ends. The tie at the foot end has been done twice."),
         (id: "bride_bones", name: "rolled cloak", plural: "rolled cloaks", noun: "Cloak",
          examine: "[bride]'s bones and her comb, rolled in the cloak she was buried with. She had it under her arm, ready to go."),
         (id: "blade_piece", name: "piece of a broken blade", plural: "pieces of a broken blade", noun: "Shard",

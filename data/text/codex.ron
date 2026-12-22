@@ -2110,6 +2110,25 @@
             notes: ["Cracked bones with the marrow sucked out are the sign of a ghoul lair."],
         ),
         (
+            id: "ghoul_king",
+            kind: Creature,
+            lead: [
+                "The king of [faction_court] carved for a living king once, and still wears the apron. He keeps the [[ghoul|ghouls]] of one maze at one table with nothing except good manners. There is one of him.",
+                "He is spoken to like anybody else, from beside his table. He fights only when a looter draws on him, and then the guests get up too.",
+            ],
+            sections: [
+                (
+                    heading: "Tactics",
+                    list: [
+                        "He numbs as a ghoul does, and he and his guests work round to a side nobody holds. A doorway takes most of that away.",
+                        "The guests are ordinary ghouls. Killing them first leaves him alone with the looter, and he does not run.",
+                        "Drawing on him ends the truce. Every ghoul in the maze remembers it for some hundreds of turns.",
+                    ],
+                ),
+            ],
+            see_also: ["people_below", "ghoul"],
+        ),
+        (
             id: "bog_dead",
             kind: Creature,
             lead: [
@@ -4087,6 +4106,15 @@
             notes: ["The fence will not give a copper for one. They are not his to sell."],
         ),
         (
+            id: "wrapped_body",
+            kind: Item,
+            lead: [
+                "One of the fallen, rolled in its own cloak to be carried. It can be made of anybody with flesh on them once the three skulls of [faction_court] have been seen.",
+                "Left at the skulls, it buys a walk past the [[ghoul|ghouls]] of that maze. The name of the bundle says whether it walked before it was wrapped, or whether it was one of the living. The ghouls do not mind which. The looter's own mood does, and so do the people who live down there.",
+            ],
+            see_also: ["people_below"],
+        ),
+        (
             id: "bride_bones",
             kind: Item,
             lead: [
@@ -4168,6 +4196,40 @@
 
         // ================================================================
         // The camp and the road
+        (
+            id: "people_below",
+            kind: Page,
+            title: "The people below",
+            group: "The camp and the road",
+            lead: [
+                "[faction_hollow_cap] live in the maze under one of the fields, in a room that is always lit. They are small, pale and very polite. Their forebears were told to keep the lamps burning until somebody came back, and nobody has.",
+                "[faction_court_cap] lives in the same maze: ghouls who keep the manners of a king's table. Which field it is depends on the looter. It is the first one whose maze they walk into.",
+            ],
+            sections: [
+                (
+                    heading: "The lit room",
+                    list: [
+                        "The dead do not step into it. They stop at the edge of the light.",
+                        "The pallet there is a bed for the night, as good as one in camp. It is the only one underground.",
+                        "The old woman fills one flask with [[oil_flask|oil]] each day, and draws the ways of the district underfoot and of those beside it on the map.",
+                        "She likes grave goods to go back. Anything storied will do, and she never asks who took it.",
+                    ],
+                ),
+                (
+                    heading: "The three skulls",
+                    list: [
+                        "They stand by the door of the ghouls' room. A [[wrapped_body|wrapped body]] left there buys 600 turns in which no ghoul in that field raises a hand.",
+                        "Striking or shoving a ghoul ends it at once. They hold it against the looter for 900 turns, or until the next body is left.",
+                        "One of the living left at the skulls costs mood.",
+                    ],
+                ),
+                (
+                    heading: "How it can end",
+                    text: ["The ghouls have begun to eat their neighbours. Their king can be talked to, or fought. There is also a clerk at the hiring post who pays for the way to a room that nobody has emptied. The lamps burn as long as there are people to trim them."],
+                ),
+            ],
+            see_also: ["leads", "ghoul_king"],
+        ),
         (
             id: "leads",
             kind: Page,

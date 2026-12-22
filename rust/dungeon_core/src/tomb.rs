@@ -672,7 +672,10 @@ fn texts() -> &'static HashMap<String, TombText> {
 
 /// The name of a named piece, wherever it was laid.
 pub fn piece_text(id: &str) -> Option<&'static PieceText> {
-    texts().values().find_map(|t| t.pieces.get(id))
+    texts()
+        .values()
+        .find_map(|t| t.pieces.get(id))
+        .or_else(|| crate::below::piece_text(id))
 }
 
 // ---- sockets in a field --------------------------------------------------

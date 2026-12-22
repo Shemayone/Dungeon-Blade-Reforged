@@ -348,6 +348,7 @@ impl World {
         self.vergevil_settle(&mut events);
         self.elven_settle(&mut events);
         self.blade_settle(before_pos, &mut events);
+        self.below_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -570,7 +571,9 @@ impl World {
             // into the signpost a setting out.
             if let Some(door) = door {
                 match self.structure(door).kind {
-                    StructureKind::CampFolk(_) | StructureKind::OldHand(_) => {
+                    StructureKind::CampFolk(_)
+                    | StructureKind::OldHand(_)
+                    | StructureKind::Dweller(_) => {
                         return self.player_interact(
                             InteractionTarget::Structure(door),
                             Interaction::Talk,
@@ -833,6 +836,9 @@ impl World {
                     StructureKind::CampFolk(trader) if self.player().pos.is_adjacent(st.pos) => {
                         self.talk(trader, events)
                     }
+                    StructureKind::Dweller(_) if self.player().pos.is_adjacent(st.pos) => {
+                        self.talk_below(s, events)
+                    }
                     StructureKind::OldHand(n) if self.player().pos.is_adjacent(st.pos) => {
                         self.talk_old_hand(n as usize, events)
                     }
@@ -908,7 +914,9 @@ impl World {
                     "You see: {}.",
                     self.item(i).display_name()
                 )));
-                if let Some(text) = crate::codex::examine_item(self.item(i).kind) {
+                if let Some((_, text)) = self.item(i).body_words() {
+                    events.push(Event::Message(text.clone()));
+                } else if let Some(text) = crate::codex::examine_item(self.item(i).kind) {
                     events.push(Event::Message(text.to_string()));
                 }
                 let history = self
@@ -1055,6 +1063,9 @@ impl World {
                 self.work_bed(s, act, events)
             }
             (InteractionTarget::Structure(s), Interaction::Reforge) => self.reforge(s, events),
+            (InteractionTarget::Structure(s), Interaction::Below(act)) => {
+                self.below_act(s, act, events)
+            }
             (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {
                 self.tomb_act(s, act, events)
             }
