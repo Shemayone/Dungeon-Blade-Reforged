@@ -49,8 +49,8 @@
         drop_here: "Release to drop at your feet     Esc to cancel",
         blocked: "Cannot place here     Right-click to rotate     Esc to cancel",
         place: "Release to place     Right-click to rotate     Esc to cancel",
-        transfer: "Tab  Select     Right-click  Transfer     Shift-click  Split     A  Take from storage",
-        ready: "Tab  Select     Right-click  Equip or bag     Shift-click  Split     A  Take from ground",
+        transfer: "Right-click  Use     Double-click  Transfer     Shift-click  Split     A  Take all",
+        ready: "Right-click  Use     Double-click  Equip or bag     Shift-click  Split     A  Take all",
         tight: "Your things fit better as you packed them. Everything stays in place.",
     ),
     tips: [

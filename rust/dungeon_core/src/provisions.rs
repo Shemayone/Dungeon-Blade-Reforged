@@ -354,6 +354,18 @@ impl World {
         })
     }
 
+    /// The skins a use of this one draws on: it first, then the others
+    /// carried. One lying on the ground is used alone.
+    fn skins_from(&self, id: ItemId) -> Vec<ItemId> {
+        let mut skins = self.skins();
+        if !skins.contains(&id) {
+            return vec![id];
+        }
+        skins.retain(|&s| s != id);
+        skins.insert(0, id);
+        skins
+    }
+
     /// Hunger and thirst as the looter's body shows them: the halved
     /// pool, and the point off every check for each dawn of thirst.
     fn feel_provisions(&mut self) {
@@ -559,9 +571,9 @@ impl World {
 
     /// What the waterskin would do now: fill it where there is water and
     /// room in it, otherwise drink.
-    pub(crate) fn skin_label(&self) -> (String, String, bool) {
+    pub(crate) fn skin_label(&self, id: ItemId) -> (String, String, bool) {
         let r = rules();
-        let skins = self.skins();
+        let skins = self.skins_from(id);
         let held = skins.iter().map(|s| self.item(*s).fuel).sum::<u32>();
         if self.at_well() && skins.iter().any(|&s| self.item(s).fuel == 0) {
             return (
@@ -600,9 +612,9 @@ impl World {
         (label, note, true)
     }
 
-    pub(crate) fn use_skin(&mut self, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn use_skin(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
         let r = rules();
-        let skins = self.skins();
+        let skins = self.skins_from(id);
         if self.at_well() {
             if let Some(&skin) = skins.iter().find(|&&id| self.item(id).fuel == 0) {
                 self.items[skin.0 as usize].fuel = r.skin_drinks;
@@ -888,7 +900,7 @@ mod tests {
         assert_eq!(w.player().character.mood_check(), 0);
         assert_eq!(w.item(skin).fuel, drinks - 1);
         // Drunk today: the skin is not drunk from again.
-        let (_, note, live) = w.skin_label();
+        let (_, note, live) = w.skin_label(w.skins()[0]);
         assert!(!live, "{note}");
     }
 
@@ -927,12 +939,12 @@ mod tests {
         let mut w = world();
         let skin = w.skins()[0];
         w.items[skin.0 as usize].fuel = 0;
-        let (label, _, live) = w.skin_label();
+        let (label, _, live) = w.skin_label(w.skins()[0]);
         assert_eq!(label, "Drink from the waterskin");
         assert!(!live);
         let at = w.player().pos;
         w.levels[at.level].set_tile(at.x + 1, at.y, Tile::Water { deep: false });
-        let (label, _, live) = w.skin_label();
+        let (label, _, live) = w.skin_label(w.skins()[0]);
         assert_eq!(label, "Fill the waterskin");
         assert!(live);
         let before = w.turn();

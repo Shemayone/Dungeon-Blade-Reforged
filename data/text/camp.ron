@@ -383,17 +383,17 @@
         ),
         Mug: (
             label: "Beer in a wooden mug",
-            note: "Keep the mug. Drink from it under B, then bring it back for a cheaper refill.",
+            note: "Keep the mug. Right-click it to drink, then bring it back for a cheaper refill.",
             served: "The keeper draws a foaming beer. The wooden mug is yours to keep.",
         ),
         RefillMug: (
             label: "Refill a wooden mug",
-            note: "A fresh beer in your own empty mug. Drink it under B.",
+            note: "A fresh beer in your own empty mug. Right-click it to drink.",
             served: "She rinses your mug and fills it to the brim.",
         ),
         Beer: (
             label: "Fill a waterskin with beer",
-            note: "{drinks} servings. Drink under B for better spirits. Keep water for thirst.",
+            note: "{drinks} servings. Right-click it to drink, for better spirits. Keep water for thirst.",
             served: "She draws the beer slowly and ties the neck of your skin tight.",
         ),
         Water: (

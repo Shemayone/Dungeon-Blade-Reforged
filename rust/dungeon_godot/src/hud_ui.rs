@@ -35,6 +35,28 @@ const WOUND_LIGHT: Color = Color::from_rgba8(220, 170, 70, 255);
 const WOUND_SERIOUS: Color = Color::from_rgba8(200, 50, 40, 255);
 const WHOLE: Color = Color::from_rgba8(110, 130, 120, 255);
 
+/// A cell of the hand bar: main hand, off hand, then the belt's two.
+fn hand_cell(n: usize) -> Rect2 {
+    Rect2::new(
+        HAND_ORIGIN + Vector2::new(n as f32 * 52.0, 0.0),
+        Vector2::splat(HAND_CELL),
+    )
+}
+
+/// The cell of the hand bar under a point of the screen.
+pub(crate) fn hand_at(point: Vector2) -> Option<usize> {
+    (0..4).find(|&n| hand_cell(n).contains_point(point))
+}
+
+/// What a cell of the hand bar holds.
+pub(crate) fn in_hand(world: &World, n: usize) -> Option<dungeon_core::ItemId> {
+    match n {
+        0 => world.player().equipment[EquipSlot::MainHand.index()],
+        1 => world.player().equipment[EquipSlot::OffHand.index()],
+        n => world.belt_slot(n - 2),
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base=Control)]
 pub struct HudUi {
@@ -179,14 +201,7 @@ impl IControl for HudUi {
         // The pack already draws both hands and the belt beside the figure.
         if !game.inventory_visible() {
             let art = &game.art;
-            let player = world.player();
-            let mut cells: Vec<(String, Option<dungeon_core::ItemId>)> = vec![
-                ("Main".into(), player.equipment[EquipSlot::MainHand.index()]),
-                ("Off".into(), player.equipment[EquipSlot::OffHand.index()]),
-            ];
-            for n in 0..2 {
-                cells.push((format!("{}", n + 1), world.belt_slot(n)));
-            }
+            let cells = ["Main", "Off", "1", "2"].map(String::from);
             c.draw_rect(
                 Rect2::new(
                     HAND_ORIGIN - Vector2::new(6.0, 18.0),
@@ -194,9 +209,9 @@ impl IControl for HudUi {
                 ),
                 BACKING,
             );
-            for (n, (label, item)) in cells.iter().enumerate() {
-                let at = HAND_ORIGIN + Vector2::new(n as f32 * 52.0, 0.0);
-                let area = Rect2::new(at, Vector2::splat(HAND_CELL));
+            for (n, label) in cells.iter().enumerate() {
+                let area = hand_cell(n);
+                let at = area.position;
                 c.draw_rect(area, front::RAISED);
                 c.draw_rect_ex(area, if n >= 2 { front::GOLD } else { front::LINE })
                     .filled(false)
@@ -209,8 +224,8 @@ impl IControl for HudUi {
                     13,
                     front::FAINT,
                 );
-                if let Some(item) = item {
-                    let it = world.item(*item);
+                if let Some(item) = in_hand(world, n) {
+                    let it = world.item(item);
                     if !art.inventory_item(&mut c, it, area.grow(-4.0)) {
                         crate::paint::item(
                             &mut c,
