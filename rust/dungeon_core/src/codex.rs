@@ -29,6 +29,7 @@ use crate::ritual::{Grade, Ritual};
 use crate::ritual_kit;
 use crate::rules::{self, Attribute, Skill};
 use crate::spells::{self, School, Spell};
+use crate::status::{Status, Tone};
 use crate::text::fill;
 use crate::trap::TrapKind;
 
@@ -194,7 +195,23 @@ fn lower_first(s: &str) -> String {
 struct File {
     /// The index: each heading with the groups under it, in order.
     contents: Vec<(String, Vec<String>)>,
+    /// The looter's states, for the page on their icons.
+    states: Vec<State>,
     articles: Vec<Written>,
+}
+
+/// A line on one of the looter's states.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct State {
+    /// `Status::id`.
+    id: String,
+    /// The article that explains it.
+    see: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -391,7 +408,10 @@ fn build(source: &str) -> Result<Codex, String> {
     let mut quotes = examines(include_str!("../../../data/text/items.ron"));
     quotes.extend(examines(include_str!("../../../data/text/creatures.ron")));
     // The titles and table lines first, for the pages that list others.
-    let mut known = Known::default();
+    let mut known = Known {
+        states: file.states,
+        ..Known::default()
+    };
     for w in &file.articles {
         let title = title_of(w, &subject(w.kind, &w.id)?)?;
         if known.titles.insert(w.id.clone(), title).is_some() {
@@ -552,6 +572,33 @@ fn subject(kind: Kind, id: &str) -> Result<Subject, String> {
 struct Known {
     titles: BTreeMap<String, String>,
     briefs: BTreeMap<String, String>,
+    states: Vec<State>,
+}
+
+impl Known {
+    /// The rows of the table of states with one tone.
+    fn states(&self, tone: Tone) -> Vec<Vec<String>> {
+        let of = |state: &State| Status::ALL.iter().copied().find(|s| s.id() == state.id);
+        self.states
+            .iter()
+            .filter_map(|state| Some((state, of(state)?)))
+            .filter(|(_, status)| status.tone() == tone)
+            .map(|(state, status)| {
+                let title = self.titles.get(&state.see).cloned().unwrap_or_default();
+                // Those that come from a spell or rite go by its name.
+                let name = match (&state.name, status.name()) {
+                    (Some(name), _) => name.clone(),
+                    (None, "") => title.clone(),
+                    (None, name) => name.to_string(),
+                };
+                let text = match &state.text {
+                    Some(text) => fill(text),
+                    None => self.briefs.get(&state.see).cloned().unwrap_or_default(),
+                };
+                row(&[name, text, link(&state.see, &title)])
+            })
+            .collect()
+    }
 }
 
 fn title_of(w: &Written, subject: &Subject) -> Result<String, String> {
@@ -1822,6 +1869,14 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                 })
                 .collect(),
         ),
+        "states_bad" | "states_plain" | "states_good" => (
+            vec![s("State"), s("What it does"), s("See")],
+            known.states(match name {
+                "states_bad" => Tone::Bad,
+                "states_plain" => Tone::Plain,
+                _ => Tone::Good,
+            }),
+        ),
         "mound_states" => (
             vec![s("State"), s("Share"), s("How it looks")],
             crate::stamp::content()
@@ -2218,6 +2273,29 @@ mod tests {
                     assert!(!lower.contains(tic), "{}: \"{tic}\" in: {line}", a.id);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn every_state_with_an_icon_is_explained() {
+        // These come only from rites that a world saved before the
+        // rituals can still have running.
+        let old = ["corpse_light", "shroud", "grave_sight", "called_bones"];
+        let page = codex().get("states").unwrap();
+        let rows: Vec<&Vec<String>> = page
+            .blocks
+            .iter()
+            .filter_map(|b| match b {
+                Block::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert_eq!(rows.len(), Status::ALL.len() - old.len());
+        let ron = include_str!("../../../data/text/codex.ron");
+        for status in Status::ALL {
+            let written = ron.contains(&format!("(id: \"{}\", see:", status.id()));
+            assert_ne!(written, old.contains(&status.id()), "{}", status.id());
         }
     }
 

@@ -1,0 +1,523 @@
+// The state of the looter, one row for each icon under the bars: the
+// name, what it is, what it does to the rules and how it ends. The rows
+// are keyed by `Status::id` in `rust/dungeon_core/src/status.rs`, which
+// also fills the `{slot}`s from the live rules, so that no number is
+// written here. A line that starts with `{?flag}` is shown only when that
+// flag is set. A row with an empty `name` takes the name of its spell or
+// rite.
+//
+// A single capital in braces, such as {T}, names a key by the letter it
+// has when nothing is rebound.
+(
+    headings: (
+        title: "Your condition",
+        none: "Nothing ails you, and nothing is helping you either.",
+        good: "Good", bad: "Bad", plain: "Neutral",
+        ends: "Ends",
+        left: "{turns} turns left ({time}).",
+        last_turn: "1 turn left.",
+        hint: "Click it or press {A} to see every state at once.",
+        controls: "Esc or {A} to close",
+        pages: "Up and Down turn the page     {page} of {pages}",
+        more: "+{n}",
+    ),
+    rows: {
+        // ---- the body ----------------------------------------------------
+        "light_wound": (
+            name: "Lightly wounded",
+            about: "Cuts, bruises and strains. Where: {where}.",
+            effects: ["{?penalty}{penalty} to attacks, Defence and most skill checks.", "{?dressed}It is dressed, and costs you nothing."],
+            ends: ["Heals by itself in a day, and faster once it is dressed ({T}).", "The next one closes on {heals}."],
+        ),
+        "serious_wound": (
+            name: "Seriously wounded",
+            about: "A deep wound. Where: {where}.",
+            effects: [
+                "{penalty} to attacks, Defence and most skill checks. Dressing a serious wound halves what it costs.",
+                "{?walk}Walking takes {walk}% of the usual time.",
+            ],
+            ends: ["{?open}It does not start to heal until it is dressed ({T}). After that it takes {days} days to knit to a light wound.", "{?heals}It knits to a light wound on {heals}.", "The bonesetter in camp can close it."],
+        ),
+        "bleeding": (
+            name: "Bleeding",
+            about: "An open wound in the body that nobody has bound.",
+            effects: ["Costs 1 stamina every {every} turns.", "At 0 stamina it opens a new light wound every {wound} turns instead."],
+            ends: ["Dress the wound ({T}). It does not stop by itself."],
+        ),
+        "dying": (
+            name: "Dying",
+            about: "Struck down, and bleeding out on the floor.",
+            effects: ["You can crawl, and do little else.", "When the turns run out you die."],
+            ends: ["Stop the bleeding ({T}), or have a companion do it."],
+        ),
+        "pulled_back": (
+            name: "Pulled back from death",
+            about: "You were dying and were saved. You are in no state to fight.",
+            effects: ["You cannot attack."],
+            ends: ["Go back to camp and see the bonesetter."],
+        ),
+        "scarred": (
+            name: "Scarred",
+            about: "A mortal wound that healed, and will always be the weak place.",
+            effects: ["Wound threshold {n}: less damage is needed to wound you seriously."],
+            ends: ["Never."],
+        ),
+        "hungry": (
+            name: "Hungry",
+            about: "A dawn came and you had nothing to eat.",
+            effects: ["Your stamina pool is halved.", "After {after} hungry dawns, each further one gives a light wound.", "Each hungry dawn lowers your mood."],
+            ends: ["Eat a ration, or eat in camp."],
+        ),
+        "thirsty": (
+            name: "Thirsty",
+            about: "A dawn came and you had nothing to drink.",
+            effects: ["{n} to every skill check, and 1 more for each dry dawn, up to {most}.", "After {after} dry dawns, each further one gives a light wound.", "Each dry dawn lowers your mood."],
+            ends: ["Drink from a waterskin, or in camp."],
+        ),
+        "poisoned": (
+            name: "Poisoned",
+            about: "A weak venom is in your blood.",
+            effects: ["Costs 1 stamina every {every} turns, unless you pass a Brawn check, which throws it off."],
+            ends: ["Runs its course, or take an antidote ({T})."],
+        ),
+        "strong_poison": (
+            name: "Badly poisoned",
+            about: "A strong venom is in your blood.",
+            effects: ["Gives a light wound every {every} turns, unless you pass a hard Brawn check, which throws it off."],
+            ends: ["Runs its course, or take an antidote ({T})."],
+        ),
+        "numb": (
+            name: "Numbed",
+            about: "A dead hand touched you, and the cold has stayed.",
+            effects: ["Agility {n}. Each further touch takes {each} more, and at no Agility at all you cannot move."],
+            ends: ["The feeling comes back in time."],
+        ),
+        "paralysed": (
+            name: "Paralysed",
+            about: "The cold has reached your spine.",
+            effects: ["You cannot move."],
+            ends: ["Passes in a few turns."],
+        ),
+        "spore_lung": (
+            name: "Spore lung",
+            about: "Grave mold has taken root in your chest.",
+            effects: ["Your stamina pool is {pool} smaller.", "You cough: each step is heard {noise} further off."],
+            ends: ["The bonesetter in camp can clear it."],
+        ),
+        "sick": (
+            name: "Sick from a bite",
+            about: "Rats carry worse things than fleas.",
+            effects: ["Your stamina pool is {lost} smaller.", "{?worse}Each dawn takes another 2 from the pool."],
+            ends: ["The bonesetter in camp can cure it. It does not pass by itself."],
+        ),
+        "drained": (
+            name: "Drained",
+            about: "One of the old dead has drawn some of the life out of you.",
+            effects: ["Your stamina pool is {n} smaller."],
+            ends: ["A night's sleep in camp."],
+        ),
+        "chilled": (
+            name: "Chilled to the bone",
+            about: "A wraith's hand went through you.",
+            effects: ["Your stamina pool is {pool} smaller.", "Wound threshold {n}."],
+            ends: ["A night's sleep in camp."],
+        ),
+        "sore_head": (
+            name: "Sore head",
+            about: "Last night's drink is still with you.",
+            effects: ["-1 to attacks, Defence and most skill checks."],
+            ends: ["Passes during the day."],
+        ),
+        "tipsy": (
+            name: "Tipsy",
+            about: "Strong spirits are warming you.",
+            effects: ["-1 to checks of Wits."],
+            ends: ["Wears off."],
+        ),
+        "exhausted": (
+            name: "Exhausted",
+            about: "You have no stamina left.",
+            effects: ["Your Defence is 6, whatever you wear or hold.", "No heavy or aimed blows, no running, and no backing off with your guard up."],
+            ends: ["Rest ({R}). Standing still gives stamina back six times faster than walking."],
+        ),
+        "burdened": (
+            name: "Burdened",
+            about: "You carry more than you can carry well.",
+            effects: ["{n} to dodging, sneaking and climbing.", "Each step takes {step}% of the usual time and is louder."],
+            ends: ["Put something down, or into a companion's pack."],
+        ),
+        "overloaded": (
+            name: "Overloaded",
+            about: "You carry far more than you should.",
+            effects: ["{n} to dodging, sneaking and climbing.", "Each step takes {step}% of the usual time and is louder.", "Every {haul} steps cost 1 stamina."],
+            ends: ["Put something down, or into a companion's pack."],
+        ),
+        "pinned": (
+            name: "Pinned by the load",
+            about: "The load is more than twice what you can carry.",
+            effects: ["You cannot walk.", "{n} to dodging, sneaking and climbing."],
+            ends: ["Put something down."],
+        ),
+        "weakened": (
+            name: "Weakened",
+            about: "Something you read has made your arms heavy.",
+            effects: ["Your stamina pool is {n} smaller."],
+            ends: ["Passes in time."],
+        ),
+        "strength_owed": (
+            name: "Strength owed",
+            about: "You borrowed strength from tomorrow, and it has been asked back.",
+            effects: ["Strength {n}."],
+            ends: ["A night's sleep."],
+        ),
+
+        // ---- the mind ----------------------------------------------------
+        "miserable": (
+            name: "Miserable",
+            about: "Your spirits are as low as they go ({score}).",
+            effects: ["{n} to every skill check.", "One good meal or one drink will not be enough to lift it."],
+            ends: ["Good food, a drink, a bath, a song or a proper bed. The best of each counts once a day."],
+        ),
+        "low_mood": (
+            name: "Low mood",
+            about: "Your spirits are low ({score}).",
+            effects: ["{n} to every skill check."],
+            ends: ["Good food, a drink, a bath, a song or a proper bed. The best of each counts once a day."],
+        ),
+        "good_mood": (
+            name: "Good mood",
+            about: "You are content ({score}).",
+            effects: ["{n} to every skill check."],
+            ends: ["Hunger, thirst, bad food and too much drink wear it down."],
+        ),
+        "cheerful": (
+            name: "Cheerful",
+            about: "Your spirits could hardly be higher ({score}).",
+            effects: ["{n} to every skill check.", "One hungry dawn will not spoil it."],
+            ends: ["Hunger, thirst, bad food and too much drink wear it down."],
+        ),
+        "shaken": (
+            name: "Shaken",
+            about: "Your dread has reached half of your Nerve.",
+            effects: ["-1 to checks of Willpower.", "Underground, you hear whispers."],
+            ends: ["Daylight and the camp take dread away."],
+        ),
+        "haunted": (
+            name: "Haunted",
+            about: "Your dread has reached three quarters of your Nerve.",
+            effects: ["-1 to attacks and to every skill check.", "Underground, you hear things that are not there.", "When dread reaches your Nerve you drop what you hold and run."],
+            ends: ["Daylight and the camp take dread away."],
+        ),
+        "panic": (
+            name: "Panic",
+            about: "Your nerve has broken.",
+            effects: ["You do not choose where you go."],
+            ends: ["Passes in a few turns."],
+        ),
+        "nerve_lost": (
+            name: "Broken nerve",
+            about: "You panicked twice on one expedition, and something in you did not mend.",
+            effects: ["Nerve {n}."],
+            ends: ["Never."],
+        ),
+        "blessed": (
+            name: "Blessed",
+            about: "A keeper of the old tombs wished you well, long ago.",
+            effects: ["Every rise in dread is {n} smaller."],
+            ends: ["When you are back in camp."],
+        ),
+        "cursed": (
+            name: "Cursed",
+            about: "A testament took something from you when you read it.",
+            effects: ["1 point lower: {skills}."],
+            ends: ["The witch in camp can lift it, one skill at a time."],
+        ),
+        "blinded": (
+            name: "Blinded",
+            about: "You see only grey, light or no light.",
+            effects: ["-3 to attacks, Defence and any work that needs eyes."],
+            ends: ["Your sight comes back in time."],
+        ),
+        "marked": (
+            name: "Sorcerer's mark",
+            about: "{sign}",
+            effects: [
+                "{?prices}Camp prices are {prices}% worse for you.",
+                "{?hired}Hired hands will not follow you.",
+                "{?most}Only the fence and the witch in camp will deal with you.",
+                "{?all}Nobody in camp will deal with you.",
+                "The sleeping dead do not wake as easily for you.",
+                "{?ignored}The dead of tier {ignored} or less leave you alone until you strike them.",
+            ],
+            ends: ["Never. Some rites and spells add another mark."],
+        ),
+        "sun_shy": (
+            name: "Daylight hurts",
+            about: "The mark on you does not bear the sun.",
+            effects: ["-1 to every skill check."],
+            ends: ["Go underground, or wait for night."],
+        ),
+
+        // ---- the place ---------------------------------------------------
+        "in_the_dark": (
+            name: "In the dark",
+            about: "No light falls where you stand.",
+            effects: [
+                "-3 to Defence and to any work that needs eyes, and -3 to strike at what stands in the dark.",
+                "{?unlit}+2 to sneaking.",
+                "{?below}Dread rises every {every} turns you go without light.",
+            ],
+            ends: ["Light a torch or a lamp ({L})."],
+        ),
+        "dim_light": (
+            name: "Dim light",
+            about: "You stand at the edge of the light.",
+            effects: ["-1 to searching and to any work that needs eyes."],
+            ends: ["Step closer to a light, or light one ({L})."],
+        ),
+        "darkened": (
+            name: "Unnatural dark",
+            about: "A rite or a spell went wrong and took the light with it.",
+            effects: ["No torch, lamp or magic light shines for you underground."],
+            ends: ["Lifts in time. Daylight is not affected."],
+        ),
+        "in_a_pit": (
+            name: "In a pit",
+            about: "The floor is above your head.",
+            effects: ["-2 to Defence, and -2 to strike at anything from down here."],
+            ends: ["Move in any direction to climb out. A rope makes it sure."],
+        ),
+        "held": (
+            name: "Held",
+            about: "The {holder} has hold of you.",
+            effects: ["You cannot walk away or take a stair."],
+            ends: ["Move away to tear free, Might against Might, or kill it."],
+        ),
+        "in_gas": (
+            name: "In {gas}",
+            about: "The air here is poisoned.",
+            effects: ["{?choking}Each turn you breathe it costs 3 stamina, unless your Brawn holds.", "{?sleeping}You may fall asleep where you stand.", "{?panic}Your dread may rise sharply."],
+            ends: ["Walk out of it. It thins after {turns} turns."],
+        ),
+        "fog": (
+            name: "Fog",
+            about: "Fog lies on the moor today.",
+            effects: ["On the surface nobody sees further than {sight} tiles.", "{trail} to every check on the trail."],
+            ends: ["At dawn, or underground."],
+        ),
+        "rain": (
+            name: "Rain",
+            about: "It rains today.",
+            effects: ["Sounds on the surface do not carry as far.", "Digging earth takes {dig}% of the usual time.", "Shallow water in the crypts runs higher and slows you."],
+            ends: ["At dawn, or underground."],
+        ),
+        "wind": (
+            name: "Wind",
+            about: "A strong wind blows over the moor today.",
+            effects: ["Sounds on the surface carry further.", "In the open a torch burns at {burn}% of the usual rate."],
+            ends: ["At dawn, or underground."],
+        ),
+
+        // ---- what the looter is doing ------------------------------------
+        "sneaking": (
+            name: "Sneaking",
+            about: "You place each foot with care.",
+            effects: ["Your steps are hardly heard, and what has not noticed you may miss you.", "Each step takes {step}% of the usual time."],
+            ends: ["Press {S} to walk again."],
+        ),
+        "running": (
+            name: "Running",
+            about: "You run wherever you go.",
+            effects: ["Each step takes half the usual time and costs stamina.", "Your steps are loud."],
+            ends: ["Press {J} to walk again."],
+        ),
+        "guarding": (
+            name: "Guarding",
+            about: "Your guard is up.",
+            effects: ["+2 to Defence."],
+            ends: ["With your next action."],
+        ),
+        "off_balance": (
+            name: "Off balance",
+            about: "A clumsy blow has left you open.",
+            effects: ["-2 to Defence."],
+            ends: ["With your next action."],
+        ),
+        "outnumbered": (
+            name: "Outnumbered",
+            about: "{foes} enemies stand beside you.",
+            effects: ["{n} to Defence: 2 for each enemy after the first."],
+            ends: ["Back into a doorway or a corridor, where only one can reach you."],
+        ),
+        "careful": (
+            name: "Taking care",
+            about: "You take your time over everything you do.",
+            effects: ["+2 to work, searching and traps, which take twice as long.", "Set aside while you fight."],
+            ends: ["Press {V} to change your pace."],
+        ),
+        "hasty": (
+            name: "In haste",
+            about: "You hurry everything you do.",
+            effects: ["-2 to work, searching and traps, which take half as long.", "Set aside while you fight."],
+            ends: ["Press {V} to change your pace."],
+        ),
+
+        // ---- magic -------------------------------------------------------
+        "corpse_light": (
+            name: "",
+            about: "A cold light follows you and leaves both hands free.",
+            effects: ["Lights {radius} tiles around you. No draught puts it out."],
+            ends: ["Burns out."],
+        ),
+        "light_orb": (
+            name: "",
+            about: "A light floats beside you and leaves both hands free.",
+            effects: ["Lights {radius} tiles around you."],
+            ends: ["Fades."],
+        ),
+        "shroud": (
+            name: "",
+            about: "The dead look past you.",
+            effects: ["The dead do not see you, even those already hunting you.", "One that you strike sees you again."],
+            ends: ["Slips from you."],
+        ),
+        "dead_shroud": (
+            name: "",
+            about: "You smell and move like one of the dead.",
+            effects: ["The dead that have not noticed you let you pass.", "Violence breaks the disguise."],
+            ends: ["Wears off."],
+        ),
+        "grave_sight": (
+            name: "",
+            about: "You see as the dead see out of their graves.",
+            effects: ["You see through one wall, {reach} tiles away at most, lit or not."],
+            ends: ["The walls close again."],
+        ),
+        "red_sight": (
+            name: "",
+            about: "You see blood, and the thread that holds up the risen.",
+            effects: ["The living and the risen show through stone within {reach} tiles. Spirits do not."],
+            ends: ["Fades."],
+        ),
+        "scrying": (
+            name: "",
+            about: "The blood in the bowl shows you what moves nearby.",
+            effects: ["The living and the risen show through stone within {reach} tiles. Spirits do not."],
+            ends: ["Fades."],
+        ),
+        "borrowed_strength": (
+            name: "",
+            about: "Strength borrowed from your own tomorrow.",
+            effects: ["Strength {n}."],
+            ends: ["Runs out.", "{?owed}Then you are {owed} weaker until you sleep."],
+        ),
+        "mistform": (
+            name: "",
+            about: "You are mist, and nothing solid can touch you.",
+            effects: ["You pass through bodies, doors and blocked ways.", "Only spirits can strike you.", "You cannot fight or handle anything."],
+            ends: ["You take shape again on open ground."],
+        ),
+        "dizzy": (
+            name: "Dizzy",
+            about: "The mist took you apart and did not put you back together well.",
+            effects: ["You can do nothing but wait."],
+            ends: ["Passes in a few turns."],
+        ),
+        "force_wall": (
+            name: "",
+            about: "A wall that cannot be seen stands where you put it.",
+            effects: ["Nothing walks, shoots or casts through it, and neither do you."],
+            ends: ["Falls in time."],
+        ),
+        "footsteps": (
+            name: "",
+            about: "Footsteps that are not yours lead away from you.",
+            effects: ["Whatever is listening goes after them."],
+            ends: ["Die away."],
+        ),
+        "spell_shield": (
+            name: "",
+            about: "A shield turns in the air around you.",
+            effects: ["The next {n} hits that beat your Defence do nothing."],
+            ends: ["When the last charge is spent."],
+        ),
+        "shield_broken": (
+            name: "Shield turned",
+            about: "The shield you called faces the wrong way.",
+            effects: ["{n} to Defence."],
+            ends: ["Fades."],
+        ),
+        "ironblood": (
+            name: "",
+            about: "Your blood has set hard under the skin.",
+            effects: ["+{armour} to armour all over, and you do not bleed.", "{?n}{n} to dodging."],
+            ends: ["Your blood runs again."],
+        ),
+        "heavy_blood": (
+            name: "Heavy blood",
+            about: "Your blood has thickened and drags at your legs.",
+            effects: ["Each step takes twice the usual time."],
+            ends: ["Thins again."],
+        ),
+        "blood_mirror": (
+            name: "",
+            about: "Your blood and that of {foe} are one.",
+            effects: ["It takes a share of the damage that gets past your armour, as long as it is within {reach} tiles."],
+            ends: ["Fades, or when it dies."],
+        ),
+        "blood_pact": (
+            name: "",
+            about: "You have paid in advance.",
+            effects: ["The next time you are struck down, you do not start dying."],
+            ends: ["When it saves you, or when you are back in camp."],
+        ),
+        "called_bones": (
+            name: "",
+            about: "A bone-walker you called up fights for you.",
+            effects: ["It follows you and strikes at what comes for you."],
+            ends: ["Falls apart."],
+        ),
+        "bound_risen": (
+            name: "",
+            about: "One of the risen is bound to you.",
+            effects: ["It follows you and strikes at what comes for you."],
+            ends: ["The binding ends, and it is free again. Be somewhere else."],
+        ),
+        "raised_dead": (
+            name: "",
+            about: "The dead you raised serve you.",
+            effects: ["They follow you and obey your orders."],
+            ends: ["Lie down again."],
+        ),
+        "pallbearers": (
+            name: "",
+            about: "The dead carry a bier behind you.",
+            effects: ["What you put on the bier does not weigh on you."],
+            ends: ["Set the bier down and are gone."],
+        ),
+        "last_service": (
+            name: "",
+            about: "One of your servants is pledged to take your place.",
+            effects: ["If you are struck down with the servant close by, it dies and you do not."],
+            ends: ["The pledge runs out."],
+        ),
+        "borrowed_eyes": (
+            name: "",
+            about: "You look through other eyes than your own.",
+            effects: ["You see what they see. Your body stays where you left it."],
+            ends: ["You see through your own eyes again."],
+        ),
+        "ghost_salt": (
+            name: "Salted",
+            about: "Ghost salt hangs in the air about you.",
+            effects: ["No whisperer will come near you."],
+            ends: ["Blows away."],
+        ),
+        "breath_stilled": (
+            name: "Its breath is stilled",
+            about: "You have spoken the true name of [wyrm] to its face.",
+            effects: ["It cannot breathe on you."],
+            ends: ["Its breath comes back."],
+        ),
+    },
+)

@@ -283,6 +283,41 @@ fn around(p: GridPos) -> impl Iterator<Item = GridPos> {
 fn near(p: GridPos, q: GridPos, r: u32) -> bool {
     p.level == q.level && p.distance(q) <= r
 }
+impl Necro {
+    /// For the test scripts: every one of these spells at once, with
+    /// `foe` as the servant.
+    pub(crate) fn qa_all(&mut self, foe: ActorId, at: GridPos, cargo: ContainerId, now: u64) {
+        self.shroud = now + 60;
+        self.bier = Some(Bier {
+            at,
+            until: now + 500,
+            waiting: false,
+            cargo,
+            body: None,
+            cap: 0,
+        });
+        self.service = Some(Service {
+            target: foe,
+            until: now + 100,
+            critical: false,
+            reversed: false,
+        });
+        self.eyes = Some(Eyes {
+            target: Some(foe),
+            at,
+            until: now + 30,
+            reach: 30,
+        });
+        self.servants.push(Servant {
+            id: foe,
+            until: Some(now + 500),
+            order: Order::Follow,
+            source: ActorKind::RatPack,
+            body: Body::default(),
+            pack: None,
+        });
+    }
+}
 impl World {
     pub(crate) fn necro_starter(&mut self) {
         self.magic.necro.parts.skull += 1;

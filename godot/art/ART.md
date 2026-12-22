@@ -516,6 +516,12 @@ tunic, mail coat, leather coat, cap, bandage, waterskin, healing draught,
 sandals, axe, two-handed axe, pickaxe and shovel. The dagger, sword and
 torch columns also have 32×96 drawings below for tall grid spaces.
 
+`ui/status.png` holds the state icons, 16×16 each, in the order of
+`Status::ALL` in `rust/dungeon_core/src/status.rs`. They have no frame or
+outline: the game draws a dark ground and a coloured frame behind them and
+shows them at twice their size. `tools/art/status.py` writes them as text;
+rebuild with `ONLY=status python3 tools/art/build.py --extra`.
+
 `ui/slots.png` preserves the old equipment slot frames in the `EquipSlot` order with every
 label, in the original frame and lettering: 0 blank, 1 main hand, 2 head,
 3 body, 4 bag, 5 off hand, 6 trinket, 7 legs, 8 feet, 9 belt. The pack now draws

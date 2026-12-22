@@ -3,7 +3,7 @@
 use dungeon_core::{ritual::RitualAction, spells};
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
-    GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Pace, Sound, State,
+    GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Sound, State,
     StructureKind, Trader, World,
 };
 use godot::classes::{
@@ -29,6 +29,7 @@ use crate::options_ui::{OptionsUi, Outcome};
 use crate::paint::{self, TILE};
 use crate::region_ui::{Ground, RegionData, RegionUi, Spot};
 use crate::settings::Settings;
+use crate::status_ui::StatusUi;
 
 const LOG_LINES: usize = 9;
 
@@ -64,6 +65,8 @@ pub struct Game {
     sheet_panel: Option<Gd<godot::classes::PanelContainer>>,
     inventory: Option<Gd<InventoryUi>>,
     hud: Option<Gd<HudUi>>,
+    /// The icons of what the looter is under, and the list of them.
+    states: Option<Gd<StatusUi>>,
     creation: Option<Gd<CreationUi>>,
     main_menu: Option<Gd<MenuUi>>,
     options: Option<Gd<OptionsUi>>,
@@ -191,6 +194,7 @@ X: use what is in reach. Escape leaves the list.   , : pick up what lies at your
 L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
 D: speak to the Whisperer.   O: orders to hired hands.   Z: {magic}.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
+A: your condition, every icon beside the bars with what it does. Or point at one icon. Green helps, red harms.
 
 THE PACK (I)
 Drag things between the slots, the bag, what stands open, and the strip of what lies at your feet.
@@ -227,6 +231,7 @@ impl INode2D for Game {
             log_label: None,
             status_label: None,
             hud: None,
+            states: None,
             sheet_label: None,
             sheet_panel: None,
             inventory: None,
@@ -424,6 +429,16 @@ impl INode2D for Game {
         inventory.set_visible(false);
         hud.add_child(&inventory);
         self.inventory = Some(inventory);
+
+        // The icons stay in sight over the pack and the sheet.
+        let mut states = StatusUi::new_alloc();
+        states.set_theme(&theme);
+        states.bind_mut().game = Some(self.to_gd());
+        states.set_size(crate::front::SIZE);
+        states.set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        states.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        hud.add_child(&states);
+        self.states = Some(states);
 
         let mut camp = CampUi::new_alloc();
         camp.set_theme(&theme);
@@ -663,6 +678,9 @@ impl INode2D for Game {
         if let Some(hud) = &mut self.hud {
             hud.bind_mut().mini = mini;
             hud.queue_redraw();
+        }
+        if let Some(states) = &mut self.states {
+            states.queue_redraw();
         }
     }
 
@@ -1398,6 +1416,24 @@ impl Game {
             }
             return;
         }
+        if self.states_open() {
+            // The list reads the keys by what they do, so that the key
+            // that opened it shuts it wherever it is bound.
+            if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
+                if key.is_pressed() {
+                    let key = key.get_keycode();
+                    let key = self.settings.translate(key).unwrap_or(key);
+                    if let Some(states) = &mut self.states {
+                        states.bind_mut().list_key(key);
+                    }
+                }
+            } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
+                if button.is_pressed() {
+                    self.click_states(button.get_button_index(), button.get_position());
+                }
+            }
+            return;
+        }
         if let Ok(key) = event.clone().try_cast::<InputEventKey>() {
             if key.is_pressed() && self.region_open() {
                 self.region_key(key.get_keycode(), key.is_echo());
@@ -1427,10 +1463,90 @@ impl Game {
                 }
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
-            if button.is_pressed() {
+            if button.is_pressed()
+                && !self.click_states(button.get_button_index(), button.get_position())
+            {
                 self.on_click(button.get_button_index(), button.get_position());
             }
         }
+    }
+
+    fn states_open(&self) -> bool {
+        self.states.as_ref().is_some_and(|s| s.bind().is_open())
+    }
+
+    /// Gives a click to the icons first. The map, a trader's list and an
+    /// aimed throw keep theirs.
+    fn click_states(&mut self, button: MouseButton, point: Vector2) -> bool {
+        if self.map_open()
+            || self.region_open()
+            || self.aim.is_some()
+            || self.choosing_dig
+            || self.camp.as_ref().is_some_and(|c| c.is_visible())
+            || self.trade.as_ref().is_some_and(|t| t.is_visible())
+        {
+            return false;
+        }
+        self.states
+            .as_mut()
+            .is_some_and(|s| s.bind_mut().click(button, point))
+    }
+
+    /// How the looter goes about, for the icons.
+    pub(crate) fn stride(&self) -> dungeon_core::status::Stride {
+        use dungeon_core::status::Stride;
+        if self.sneaking {
+            Stride::Sneak
+        } else if self.running {
+            Stride::Run
+        } else {
+            Stride::Walk
+        }
+    }
+
+    /// Where the character sheet begins, while it is shown.
+    pub(crate) fn sheet_left(&self) -> Option<f32> {
+        self.sheet_panel
+            .as_ref()
+            .filter(|s| s.is_visible())
+            .map(|s| s.get_global_rect().position.x)
+    }
+
+    /// The icons under the bars, for the test scripts: "body weak", "body
+    /// strong", "magic", "mood N" and "clean" change the looter, "show
+    /// ID" holds the card of one of them open and "hide" lets it go.
+    /// Reads "shown IDS list BOOL page N of N".
+    #[func]
+    fn status_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        let Some(mut states) = self.states.clone() else {
+            return GString::new();
+        };
+        if let Some(id) = what.strip_prefix("show ") {
+            let status = dungeon_core::status::Status::ALL
+                .iter()
+                .find(|s| s.id() == id);
+            states.bind_mut().pinned = status.copied();
+        } else if what == "hide" {
+            states.bind_mut().pinned = None;
+        } else if !what.is_empty() && !self.world.qa_statuses(&what) {
+            return GString::from("refused");
+        }
+        self.refresh_ui();
+        let line = states.bind().line();
+        GString::from(line.as_str())
+    }
+
+    /// The middle of an icon on the screen, for the test scripts; far
+    /// away when it is not shown.
+    #[func]
+    fn status_icon(&self, id: GString) -> Vector2 {
+        let id = id.to_string();
+        dungeon_core::status::Status::ALL
+            .iter()
+            .find(|s| s.id() == id)
+            .and_then(|s| self.states.as_ref()?.bind().cell_of(*s))
+            .unwrap_or(Vector2::new(-1000.0, -1000.0))
     }
 
     /// Whether a new looter's field is still being made: the test
@@ -5555,6 +5671,9 @@ impl Game {
         self.world.remember_the_dead(dead);
         self.in_menu = false;
         self.playing = true;
+        if let Some(states) = &mut self.states {
+            states.bind_mut().close_list();
+        }
         self.target = None;
         self.sneaking = false;
         self.running = false;
@@ -6064,7 +6183,9 @@ impl Game {
             _ => day,
         };
         let player = self.world.player();
-        // Stamina, dread, light, the load and the wounds are on the bars.
+        // Stamina, dread, light and the load are on the bars, and what ails
+        // or helps the looter is on the icons beside them. Only what needs
+        // an answer now is said here as well.
         let mut fight = format!("Defence {}", self.world.defence(false).0);
         if self.world.death().is_some() {
             fight += "   DEAD";
@@ -6073,29 +6194,9 @@ impl Game {
                 "   DYING: {turns} turn{} left (T to stop the bleeding)",
                 if turns == 1 { "" } else { "s" }
             );
-        } else if player.health.is_bleeding() {
-            fight += "   BLEEDING";
         }
         if let Some(holder) = self.world.held_by() {
             fight += &format!("   HELD by the {}", self.world.actor_name(holder));
-        }
-        if player.health.paralysed > 0 {
-            fight += &format!("   PARALYSED ({} turns)", player.health.paralysed);
-        } else if !player.health.numb.is_empty() {
-            fight += &format!(
-                "   NUMBED (Agility -{})",
-                player.health.numb.len() as u32 * u32::from(dungeon_core::roster::NUMB_AGILITY)
-            );
-        }
-        if let Some(poison) = &player.health.poison {
-            fight += if poison.strong {
-                "   POISONED (strong)"
-            } else {
-                "   POISONED"
-            };
-        }
-        if player.health.spore_lung {
-            fight += "   SPORE LUNG";
         }
         if let Some(target) = self.live_target().filter(|_| !player.health.is_down()) {
             let actor = self.world.actor(target);
@@ -6116,32 +6217,6 @@ impl Game {
                 if blow == Blow::Shot { "shot" } else { "strike" }
             );
         }
-        if self.sneaking {
-            fight += "   SNEAKING";
-        }
-        if self.running {
-            fight += "   RUNNING";
-        }
-        if self.world.blinded() {
-            fight += "   BLINDED";
-        }
-        if !self.world.lore().cursed.is_empty() {
-            fight += "   CURSED";
-        }
-        if self.world.in_pit() {
-            fight += "   IN A PIT (move to climb out)";
-        }
-        if let Some(gas) = self.world.cloud_here() {
-            fight += &format!("   IN {}", gas.name().to_uppercase());
-        }
-        let burden = self.world.burden();
-        if burden != dungeon_core::Burden::Unburdened {
-            fight += &format!("   {}", burden.name().to_uppercase());
-        }
-        match self.world.chosen_pace() {
-            Pace::Usual => {}
-            pace => fight += &format!("   Pace: {}", pace.name()),
-        }
         if let Some(task) = self.world.task() {
             fight += "   ";
             fight += match (task.target, task.job) {
@@ -6151,24 +6226,6 @@ impl Game {
                 (None, Job::Ritual { .. }) => spells::line("ritual_ui_work"),
                 _ => "RESTING",
             };
-        }
-        if self.world.panicking() > 0 {
-            fight += "   PANIC";
-        }
-        if player.health.hungry {
-            fight += "   HUNGRY";
-        }
-        if player.character.thirst() > 0 {
-            fight += &format!("   THIRSTY (-{})", player.character.thirst());
-        }
-        match self.world.sorcerer_marks() {
-            0 => {}
-            1 => fight += "   1 mark",
-            n => fight += &format!("   {n} marks"),
-        }
-        match self.world.fear() {
-            dungeon_core::dread::Fear::Steady => {}
-            fear => fight += &format!("   {}", fear.name().to_uppercase()),
         }
         let camp = self.world.camp();
         fight += &format!(
@@ -6484,6 +6541,7 @@ impl Game {
             || self.trade.as_ref().is_some_and(|c| c.is_visible())
             || self.map.as_ref().is_some_and(|m| m.is_visible())
             || self.codex.as_ref().is_some_and(|m| m.is_visible())
+            || self.states_open()
     }
 
     /// The belt's keys: 1 and 2 use what hangs there, or draw it into a
@@ -6898,6 +6956,11 @@ impl Game {
                 }
                 if let Some(sheet) = &mut self.sheet_panel {
                     sheet.set_visible(show);
+                }
+            }
+            Key::A => {
+                if let Some(states) = &mut self.states {
+                    states.bind_mut().open_list();
                 }
             }
             Key::L => match self.world.light_command() {
