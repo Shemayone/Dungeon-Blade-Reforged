@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 66.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 994 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 76 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 998 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 34 front-end tests, 76 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -275,6 +275,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `goods.rs` | Unsold finds by stack and partner. At the signpost, `silver.rs` handles payment, false appraisals and refusal. The `camp.rs` tests cover sales, dropped bags, mixed gems, saved claims, stale quotes and payment in kind with two hands. |
 | `silver.rs` | Tracks loose coins already counted and each partner's finds. The homecoming dialogue settles the cut, resolves one bluff or records debt. Tests cover partial pours, splitting, dropping, spending, porters, late hires, saved bluffs, payment and refusal. |
 | `burglars.rs` | Dealings with passing burglars and peaceful crews. Terms live in `data/camp.ron` and replies in `data/text/burglars.ron`. Tests exercise finite trade, rumour exchange, wages or shares, orders, homecoming, changing sides and rejected offers. The sale test in `camp.rs` covers the overnight trip, saving and reloading, both specialists, the fence and split basket totals. |
+| `temperament.rs` | How people without a fixed name talk, from `data/text/temperaments.ron`: three temperaments for each class of burglar, four for everyone else. A hash of the name and the region's seed picks one, so it is never saved, and changing the hash or the order of entries changes who people are. Crew and cult lines are laid over `parley.ron` and `cult.ron`. |
 | `conversations.rs` | Other traders, retired looters, occupied benches, passing burglars and looter parley. `data/text/conversations.ron` holds the questions and journal entries. `data/camp.ron` sets the check difficulty and spacing of hails. Tests cover the counters, one-time checks and both ways to meet burglars. The friendly crew test in `faction.rs` checks clicks, hails, news and hostile exclusions. |
 | `keepers.rs` | The Sealkeepers, their seals and letters |
 | `spread.rs` | The spread of the dead from act two |
