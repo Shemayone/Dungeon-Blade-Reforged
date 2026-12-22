@@ -1208,17 +1208,16 @@ impl World {
                 let wound = health.wounds[index];
                 match wound.severity {
                     Severity::Light => {
-                        health.wounds.remove(index);
+                        self.remove_wound(index);
                         say(
                             events,
-                            format!(
-                                "The draught is bitter and warm all the way down. The light wound to the {} closes as if a week had gone by.",
-                                wound.location.name()
-                            ),
+                            crate::wound::RECOVERY
+                                .draught
+                                .replace("{place}", wound.location.name()),
                         );
                     }
                     Severity::Serious => {
-                        health.wounds[index].severity = Severity::Light;
+                        self.change_wound_severity(index, Severity::Light);
                         say(
                             events,
                             format!(
@@ -2598,13 +2597,19 @@ mod tests {
         w.add_wound(Location::Legs, Severity::Light, &mut events);
         w.add_wound(Location::Body, Severity::Serious, &mut events);
         assert!(w.player().health.is_bleeding());
+        let first = w.recovery[0].unwrap();
+        let injured = w.time();
+        w.perform(Action::Wait);
+        let later = first + (w.time() - injured);
         let said = messages(&w.perform(Action::UseItem(draught(&w))));
         assert!(said.contains("the bleeding stops"), "{said}");
         assert!(!w.player().health.is_bleeding());
         assert_eq!(w.player().health.wound_points(), 2);
+        assert_eq!(w.recovery, [Some(first), Some(later)]);
         // Then a light one goes altogether.
         w.perform(Action::UseItem(draught(&w)));
         assert_eq!(w.player().health.wounds.len(), 1);
+        assert_eq!(w.recovery, [Some(later)]);
 
         // And it stops the dying.
         w.player_mut().health.dying = Some(20);

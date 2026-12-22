@@ -242,6 +242,16 @@ pub struct FareText {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct TrailText {
+    pub walk: String,
+    pub outward: String,
+    pub homeward: String,
+    pub arrival: String,
+    pub daylight: String,
+    pub dark: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CampText {
     pub bedroll: [String; 5],
     pub mood: String,
@@ -252,6 +262,7 @@ pub struct CampText {
     pub fittings: [String; 6],
     pub work_news: [String; 7],
     pub bench: [String; 3],
+    pub trail: TrailText,
     pub arrival: Vec<String>,
     pub people: Vec<Person>,
     pub carousing: Carousing,
@@ -772,6 +783,16 @@ fn load() -> Result<Text, String> {
     camp.market.iter_mut().for_each(fix);
     fix(&mut camp.specialist_rate);
     fix(&mut camp.unknown_stone);
+    for line in [
+        &mut camp.trail.walk,
+        &mut camp.trail.outward,
+        &mut camp.trail.homeward,
+        &mut camp.trail.arrival,
+        &mut camp.trail.daylight,
+        &mut camp.trail.dark,
+    ] {
+        fix(line);
+    }
     camp.arrival.iter_mut().for_each(fix);
     if camp.old_hand.greetings.is_empty() || camp.old_hand.leaving.is_empty() {
         return Err("data/text/camp.ron: the old hand has nothing to say".into());

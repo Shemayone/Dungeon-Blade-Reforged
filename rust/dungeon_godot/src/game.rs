@@ -3884,6 +3884,18 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// Read the actual status and character sheet after a scripted injury.
+    #[func]
+    fn clock_line(&mut self, strain: bool) -> GString {
+        if strain && self.world.at_camp() {
+            self.world.qa_camp_strain();
+            self.refresh_ui();
+        }
+        let status = self.status_label.as_ref().unwrap().get_text();
+        let sheet = self.sheet_label.as_ref().unwrap().get_text();
+        GString::from(format!("{status}\n{sheet}").as_str())
+    }
+
     /// Test script checkpoints for the different roof and crowd states.
     #[func]
     fn camp_checkpoint(&mut self, x: i32, y: i32, silver: i32, days: i32, dusk: bool) -> GString {
@@ -5772,6 +5784,15 @@ impl Game {
             weapon.damage,
             player.health.summary()
         );
+        if let Some(due) = (0..player.health.wounds.len())
+            .filter_map(|i| self.world.light_wound_due(i))
+            .min()
+        {
+            let note = dungeon_core::road::words()
+                .recovery
+                .replace("{time}", &dungeon_core::road::clock(due));
+            out += &format!("  {note}  \n");
+        }
         let camp = self.world.camp();
         let perks: Vec<&str> = ch.perks().iter().map(|p| p.name()).collect();
         out += &if perks.is_empty() {
@@ -5971,16 +5992,7 @@ impl Game {
                 },
             }
         };
-        let turn = self.world.turn();
-        let left = dungeon_core::light::daylight_left(turn);
-        let day = if left > 0 {
-            format!(
-                "{}, {left} turns of daylight left",
-                dungeon_core::light::day_phase(turn).name()
-            )
-        } else {
-            "Night".to_string()
-        };
+        let day = dungeon_core::road::clock(self.world.turn());
         // The sky's weather, where there is a sky.
         let day = match self.world.weather_here() {
             Some(w) if w != dungeon_core::road::Weather::Clear => format!("{day}, {}", w.name()),
@@ -6128,10 +6140,7 @@ impl Game {
         if self.world.can_push() {
             fight += "   P: push the roll (3 stamina)";
         }
-        let text = format!(
-            "{place}  ({}, {})   Turn {turn}   {day}   Keys: F1\n{fight}",
-            p.x, p.y,
-        );
+        let text = format!("{place}  ({}, {})   {day}   Keys: F1\n{fight}", p.x, p.y,);
         let sheet = self.character_sheet();
         if let Some(label) = &mut self.sheet_label {
             label.set_text(&sheet);
@@ -6522,9 +6531,9 @@ impl Game {
             )
         };
         let text = format!(
-            "\n   {} {title}   \n\n   {cause}, on turn {} of the expedition.   \n\n   {left}:   \n   {}   \n\n   {next}   \n",
+            "\n   {} {title}   \n\n   {cause}.   {}   \n\n   {left}:   \n   {}   \n\n   {next}   \n",
             player.name.to_uppercase(),
-            self.world.turn(),
+            dungeon_core::road::clock(self.world.death().map_or_else(|| self.world.turn(), |d| d.turn)),
             if carried.is_empty() {
                 "nothing".to_string()
             } else {
@@ -8080,11 +8089,13 @@ impl Game {
                 known: slot.known,
                 visited: slot.visited,
                 here,
-                walk: format!(
-                    "{}, in the {}. {turns} turns on the trail.",
-                    slot.kind(),
-                    slot.ring_name()
-                ),
+                walk: dungeon_core::text::text()
+                    .camp
+                    .trail
+                    .walk
+                    .replace("{kind}", slot.kind())
+                    .replace("{ring}", slot.ring_name())
+                    .replace("{duration}", &dungeon_core::road::duration(turns)),
                 note: if here {
                     "The camp's trail leads there now, and what you left there is as you left it.".to_string()
                 } else if slot.visited {
@@ -9090,15 +9101,15 @@ impl Game {
                 "Lift the {} and carry it (needs a free hand)",
                 self.world.structure(s).kind.name()
             ),
-            InteractionTarget::Structure(_) if action == Interaction::Travel => format!(
-                "Take the trail {} ({} turns)",
-                if self.world.at_camp() {
-                    "out to the barrows"
+            InteractionTarget::Structure(_) if action == Interaction::Travel => {
+                let trail = &dungeon_core::text::text().camp.trail;
+                let label = if self.world.at_camp() {
+                    &trail.outward
                 } else {
-                    "home to camp"
-                },
-                dungeon_core::data::data().camp.trail_turns
-            ),
+                    &trail.homeward
+                };
+                label.replace("{duration}", &dungeon_core::road::duration(self.world.trail_turns()))
+            }
             InteractionTarget::Structure(s) if action == Interaction::Talk => {
                 match self.world.camp_tile(self.world.structure(s).pos) {
                     Some('=' | '!') => {

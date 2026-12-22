@@ -297,6 +297,7 @@ pub struct World<
     Cairns = crate::disturbance::Cairns,
     Magic = crate::spells::Magic,
     Rituals = crate::ritual::Rituals,
+    Recovery = Vec<Option<u64>>,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -542,6 +543,8 @@ pub struct World<
     pub(crate) cairns: Cairns,
     pub(crate) magic: Magic,
     pub(crate) rituals: Rituals,
+    /// Absolute tick of natural recovery, indexed by the looter's wounds.
+    pub(crate) recovery: Recovery,
 }
 
 impl World {
@@ -669,6 +672,7 @@ impl World {
             cairns: Default::default(),
             magic: Default::default(),
             rituals: Default::default(),
+            recovery: Vec::new(),
         }
     }
 

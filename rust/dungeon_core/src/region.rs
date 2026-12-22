@@ -376,6 +376,7 @@ struct Parcel {
 #[derive(Debug, Clone)]
 pub struct Traveller {
     player: Actor,
+    recovery: Vec<Option<u64>>,
     /// The looter's hands and slots, as numbers of the parcel.
     equipment: [Option<u32>; 8],
     parcel: Parcel,
@@ -547,7 +548,7 @@ impl World {
                 FieldRow {
                     slot: n,
                     label: s.name.clone(),
-                    price: format!("{turns} turns"),
+                    price: crate::road::duration(turns),
                     note: format!(
                         "{}, in the {}. {}",
                         s.kind(),
@@ -827,6 +828,7 @@ impl World {
         let region = self.region.clone().expect("a region");
         Traveller {
             player: self.player().clone(),
+            recovery: std::mem::take(&mut self.recovery),
             equipment,
             parcel,
             lying,
@@ -912,6 +914,7 @@ impl World {
             player.equipment[slot] = item.map(|n| ItemId(n + item_base));
         }
         self.actors[0] = player;
+        self.recovery = t.recovery;
 
         for ((x, y), n) in t.lying {
             let id = ItemId(n + item_base);
@@ -1407,10 +1410,13 @@ mod tests {
 
     #[test]
     fn the_looter_walks_to_another_field_with_all_they_have_and_back() {
+        use crate::wound::{Location, Severity};
         let mut w = start(7);
         to_camp(&mut w);
         w.meetings.met.insert("smith".into());
         w.enjoy_fine_meal();
+        w.add_wound(Location::Body, Severity::Light, &mut Vec::new());
+        let first = w.recovery[0].unwrap();
         w.learn_field(2);
         w.settlement.palisade = Some(0);
         // A sword in hand, a ring in the bag, a torc on the camp's
@@ -1456,6 +1462,7 @@ mod tests {
         assert_eq!(w.carried_count(ItemKind::Ring), 1);
         assert_eq!(w.camp.banked, 55);
         assert!(w.meetings.met.contains("smith"));
+        assert_eq!(w.recovery, [Some(first)]);
         assert_eq!(w.mood(), 2);
         assert_eq!(w.player().character.mood_check(), 1);
         w.meetings.met.insert("keeper".into());
@@ -1490,6 +1497,7 @@ mod tests {
         assert_eq!(w.carried_count(ItemKind::Ring), 0);
         // The first field is on the shelf without the looter's things.
         let kept = shelf.0.get(&0).expect("the first field is kept");
+        assert!(kept.recovery.is_empty());
         assert_eq!(kept.mounds().len(), first_mounds);
         let old_chest = kept
             .structures()
@@ -1501,7 +1509,11 @@ mod tests {
             && matches!(i.location, ItemLocation::Ground(p) if Some(p.level) == kept.camp.level)));
 
         // And back: the first field is as it was left.
+        w.add_wound(Location::Head, Severity::Light, &mut Vec::new());
+        let second = w.recovery[1].unwrap();
+        assert!(first < second);
         let events = move_field(&mut w, 0, &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.recovery, [Some(first), Some(second)]);
         assert!(messages(&events).contains("You take the way to"));
         assert_eq!(w.region().unwrap().here, 0);
         assert_eq!(w.mounds().len(), first_mounds);

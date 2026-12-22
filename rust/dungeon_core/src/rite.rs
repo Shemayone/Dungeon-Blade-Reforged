@@ -1806,14 +1806,15 @@ impl World {
             (RiteId::BloodMend, _) => {
                 let mut closed = 0;
                 for _ in 0..strength {
-                    let health = &mut self.player_mut().health;
-                    if let Some(w) = health
+                    if let Some(index) = self
+                        .player()
+                        .health
                         .wounds
-                        .iter_mut()
-                        .find(|w| w.severity == Severity::Serious)
+                        .iter()
+                        .position(|w| w.severity == Severity::Serious)
                     {
-                        w.severity = Severity::Light;
-                        w.treated = true;
+                        self.change_wound_severity(index, Severity::Light);
+                        self.player_mut().health.wounds[index].treated = true;
                         closed += 1;
                     }
                 }
@@ -2718,6 +2719,7 @@ mod tests {
         assert!(said.contains("draws shut"), "{said}");
         let wound = w.player().health.wounds[0];
         assert_eq!(wound.severity, Severity::Light);
+        assert!(w.light_wound_due(0).is_some());
         assert!(wound.treated);
         assert_eq!(w.sorcerer_marks(), 2);
         assert_eq!(w.mark_surcharge(), 10);

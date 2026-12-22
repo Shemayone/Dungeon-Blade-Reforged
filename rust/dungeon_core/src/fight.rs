@@ -1420,13 +1420,12 @@ impl World {
         events: &mut Vec<Event>,
     ) {
         self.spill_actor_wound(ActorId::PLAYER, severity != Severity::Light, events);
-        let health = &mut self.player_mut().health;
-        health.wounds.push(Wound {
+        self.record_wound(Wound {
             location,
             severity,
             treated: false,
         });
-        if health.wound_points() >= wound::DOWN_AT {
+        if self.player().health.wound_points() >= wound::DOWN_AT {
             self.fall_dying(events);
         }
     }
@@ -1681,7 +1680,7 @@ impl World {
             let wound = health.wounds[index];
             events.push(Event::Message("You make it worse.".into()));
             match wound.severity {
-                Severity::Light => health.wounds[index].severity = Severity::Serious,
+                Severity::Light => self.change_wound_severity(index, Severity::Serious),
                 Severity::Serious => self.add_wound(wound.location, Severity::Light, events),
             }
             if self.player().health.wound_points() >= wound::DOWN_AT {

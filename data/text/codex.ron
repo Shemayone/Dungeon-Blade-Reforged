@@ -111,7 +111,7 @@
                     list: [
                         "The quality of the tool or weapon: its metal and its condition, from -3 to +5. See [[metals_and_condition]].",
                         "A careful attempt outside a fight: +2, and it takes twice as long. A hasty one: -2, in half the time.",
-                        "-1 for each light wound and -2 for each untreated serious wound.",
+                        "-1 for each untreated light wound. A serious wound costs 2 until treated, then 1.",
                         "-1 in dim light and -3 in darkness, for anything done by sight.",
                         "-2 to Agility checks when burdened, -4 when overloaded.",
                         "+1 from a supporting skill rated 4 or more. [[packing|Packing]] supports [[bargain|Bargain]], and [[poisons|Poisons]] supports [[healing|Healing]] and [[witchcraft|Witchcraft]].",
@@ -449,6 +449,7 @@
             title: "The road and the weather",
             group: "Pages",
             lead: [
+                "The day begins at dawn. The clock names the time of day, even underground. The sun and moon trace the hours above the bars. At dusk the light fades, and by evening the moor is dark.",
                 "The weather is rolled at each dawn and holds until the next. It is clear on three days in six, and rain, fog and wind come one day in six each. The first day of a game is always clear. Only the open sky has weather: under the earth only the rain is felt, in the water of the crypts.",
                 "The trail between the camp and a field can bring one meeting each way: on one walk in six by day, and on two in six when the middle of the walk falls after dark.",
             ],
@@ -1759,6 +1760,7 @@
             brief: "Binding wounds and saving the dying.",
             lead: [
                 "Healing is binding wounds and keeping the dying alive. T treats the worst untreated wound, using [[bandage|bandages]].",
+                "Each light wound closes on its own a full day after you receive it. A successful bandage removes its penalty straight away. Press C to see when the next light wound should heal. Serious wounds need other care.",
             ],
             sections: [
                 (

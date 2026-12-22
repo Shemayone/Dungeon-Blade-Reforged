@@ -3,6 +3,9 @@
 // harder table the surface uses after dark. Words are in
 // data/text/road.ron.
 (
+    // Display periods in turns from dawn. Dusk and evening begin as the
+    // light starts to fade and as the last daylight goes, respectively.
+    period_starts: (0, 720, 1080, 1440, 2160, 2880, 3480, 3600, 4680, 5760, 6480, 7920),
     // Weather, in sixths: clear 3, rain 1, fog 1, wind 1. The first day
     // of a game is always clear.
     weather: (clear: 3, rain: 1, fog: 1, wind: 1),

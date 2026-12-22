@@ -1531,6 +1531,7 @@ impl World {
     /// actor that is due before the player may act again.
     pub(crate) fn pass_time(&mut self, spent: u32, events: &mut Vec<Event>) {
         let before = self.time;
+        self.start_recovery();
         let fuel_before = self.carried_light().map(|i| (i, self.item(i).fuel));
         let speed = self.player().speed();
         self.player_mut().next_time += schedule::ticks(spent, speed);
@@ -1540,6 +1541,7 @@ impl World {
                 break;
             }
             self.time = self.actor(id).next_time;
+            self.recover_light_wounds(events);
             let spent = self.creature_turn(id, events);
             let actor = &mut self.actors[id.0 as usize];
             actor.next_time += schedule::ticks(spent, actor.speed());
@@ -1548,6 +1550,7 @@ impl World {
             return;
         }
         self.time = self.player().next_time;
+        self.recover_light_wounds(events);
 
         for item in self.burn(before, self.time) {
             let name = self.item(item).kind.name();

@@ -497,9 +497,8 @@ impl MenuUi {
                 x,
                 y + 21.,
                 &format!(
-                    "Day {}   ·   Turn {}   ·   {} carried",
-                    b.day,
-                    b.turn,
+                    "{}   ·   {} carried",
+                    dungeon_core::road::clock(b.turn),
                     b.carried.len()
                 ),
                 14,
