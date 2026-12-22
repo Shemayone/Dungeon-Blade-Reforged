@@ -1048,7 +1048,7 @@ impl World {
                 .iter()
                 .position(|w| w.severity == Severity::Light)
             {
-                player.health.wounds.remove(i);
+                self.remove_wound(i);
             }
         }
         say(events, "sacrifice");

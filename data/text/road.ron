@@ -1,6 +1,14 @@
 // Words for the road and the day (rust/dungeon_core/src/road.rs).
-// {silver} is a sum, {turns} a count of turns.
+// The clock follows the periods in data/road.ron, from dawn to dawn.
 (
+    periods: (
+        "Early morning", "Morning", "Late morning", "Midday", "Afternoon", "Late afternoon",
+        "Dusk", "Evening", "Night", "Midnight", "Late night", "Before dawn",
+    ),
+    clock: "Day {day} · {period}",
+    hour: "hr",
+    minute: "min",
+    recovery: "Next light wound heals around {time}.",
     dawn: (
         clear: ["The day comes up clear.", "A clear dawn, and the barrows stand sharp against it."],
         rain: ["Dawn comes grey, and the rain with it. Earth will dig heavy today, and the low places will fill.", "It is raining at first light, steady and cold. The wet eats sound."],
@@ -19,7 +27,7 @@
         lost: (
             meet: "The causeway forks where it should not, and the markers are down.",
             pass: "You read the ground and find the way again.",
-            fail: "You walk an hour the wrong way before you know it: {turns} turns more.",
+            fail: "By the time you find the right fork, you have lost another {duration}.",
         ),
         fellow: (
             meet: "A digger from another camp is sitting by the road with a broken spade.",

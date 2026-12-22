@@ -5174,6 +5174,14 @@ func _run_night() -> void:
 	if not bar.contains(" Mug 47,32") or not bar.contains(" BeerSkin 49,32"):
 		return _fail("customers at the taps " + bar)
 	await _shot("customers")
+	var clock: String = game.clock_line(true)
+	if not clock.contains("Day 2 · Early morning") or clock.contains("Turn ") or clock.contains("turns of daylight"):
+		return _fail("the clock should name the morning on the second day " + clock)
+	if not clock.contains("Next light wound heals around Day 3 · Early morning") or not clock.contains("light body"):
+		return _fail("a light wound should show its recovery time " + clock)
+	await _key(KEY_C)
+	await _shot("recovery")
+	await _key(KEY_C)
 	if not game.deal_with("keeper", "Thin broth") or not game.alehouse_line().contains("mood 0 checks 0"):
 		return _fail("poor food undoes the good rest " + game.alehouse_line())
 	if not game.qa_pick("Roast mutton") or not game.alehouse_line().contains("mood 3 checks 1"):
@@ -5217,6 +5225,24 @@ func _run_night() -> void:
 	if not game.alehouse_line().contains("Sleep 37,54"):
 		return _fail("the ranger sleeps at home " + game.alehouse_line())
 	await _shot("sleeping")
+	if not game.clock_line(false).contains("Day 2 · Evening"):
+		return _fail("two rounds should leave the looter awake in the evening")
+	if not game.deal_with("keeper", "Sleep: a bed"):
+		return _fail("the keeper should offer a bed")
+	await _key(KEY_ESCAPE)
+	clock = game.clock_line(false)
+	if not clock.contains("Day 3 · Early morning") or not clock.contains("light body"):
+		return _fail("the night was shorter than a full day of recovery " + clock)
+	for i in 4:
+		if not game.deal_with("keeper", "Drink and dice: 10 silver"):
+			return _fail("spend the morning at dice")
+		await _key(KEY_ESCAPE)
+		if i == 0 and game.clock_line(false).contains("light body"):
+			return _fail("the last hour of recovery should close the wound")
+	clock = game.clock_line(false)
+	if not clock.contains("Day 3 · Midday") or clock.contains("Next light wound") or clock.contains("light body"):
+		return _fail("the wound should be gone at midday " + clock)
+	await _shot("midday")
 	await _finish()
 
 func _run_tutorial() -> void:

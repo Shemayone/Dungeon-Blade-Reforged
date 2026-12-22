@@ -381,6 +381,8 @@ impl World {
             ..Default::default()
         };
         p.stamina = p.stamina_max();
+        self.recovery.clear();
+        self.start_recovery();
         self.end_pact_in_camp(&mut events);
         self.over = None;
         self.fight_on = false;
@@ -425,6 +427,7 @@ impl World {
         let mut looter = Actor::new(ActorKind::Looter, bed, self.time);
         looter.next_time = self.time;
         self.actors[0] = looter;
+        self.recovery.clear();
         self.over = None;
         self.fight_on = false;
         self.task = None;
@@ -956,6 +959,22 @@ mod tests {
         w.player_mut().pos = beside;
         w.player_mut().dread = 0;
         w.refresh_sight();
+    }
+
+    #[test]
+    fn returning_to_the_tent_after_death_discards_the_old_injury_clock() {
+        use crate::wound::{Location, Severity};
+        let background = Background::Warrior;
+        let mut w = World::new_practice(7, "Ansa", background.character(), Some(background));
+        w.add_wound(Location::Head, Severity::Light, &mut Vec::new());
+        assert!(w.recovery[0].is_some());
+        w.die("A fall".into(), &mut Vec::new());
+        let mut spared = w.clone();
+        spared.set_forgiving(true);
+        spared.wake_spared();
+        assert_eq!(spared.recovery, [None]);
+        heir(&mut w);
+        assert!(w.recovery.is_empty());
     }
 
     #[test]

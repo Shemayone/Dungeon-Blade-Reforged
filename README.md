@@ -16,7 +16,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **64** and loads saves from version 48 onward.
+The source build writes save version **65** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -40,13 +40,17 @@ For free advice, find Radnar just east of the red alehouse door after you declin
 
 Loading an older save? If you’re out in the field, he’ll wait until you get back. The game keeps paid lessons and recorded refusals. Some older saves recorded a refusal the same way as an invitation you never got. In that case he may ask once more.
 
+**[Read the clock](docs/play/clock-midday.png)** at the top of the screen. Each day starts in early morning and ends just before dawn. The sun and moon show how far the day or night has gone. At dusk the light fades. By evening the moor is dark. Trail times are shown in hours and minutes.
+
 **Sleep in your tent** by clicking the bed on the left or using **X** beside it. Confirm to sleep until dawn for free and regain stamina. Stop any bleeding first. Camp provides food and water. Away from camp, keep rations and water in your pack for dawn. Hunger halves your stamina pool and thirst makes checks harder.
+
+**Light wounds heal on their own** one full day after each injury. Sleep, travel and time out in the field all count. Press **T** to bandage a wound. Success removes a light wound's penalty right away. Press **C** to see [when the next one will heal](docs/play/light-wound-recovery.png). Serious wounds still need care. For light wounds already present in an older save, the day starts when you load it.
 
 **At the alehouse**, the keeper shows how each meal will affect you before you pay. Thin broth and stale bread lower mood by 1. A hot meal raises it by 1 and roast mutton by 2. Only the best food, drink and rest of the day count. Hunger and thirst bring your spirits down. Press **C** to check your mood. Positive mood adds 1 to skill checks, negative mood takes 1 off and neutral mood leaves them unchanged.
 
 Buy a beer in a wooden mug and press **B** to drink it. Keep the mug for a cheaper refill. Bring an empty waterskin for four servings of beer or free water. The keeper has a wash tub if you want to pour out spare water. You can also use **B** beside the camp well for free water. Check your supplies before setting out. Skins stay empty until you fill them, and beer lifts your spirits but leaves you thirsty.
 
-Passing burglars stop for a drink, fill their skins and turn in at the inn or in their own tents after dark. **Drink and dice** takes an hour (360 turns). You can leave the table and keep playing. Choose a bed or the fireside to sleep until dawn.
+Passing burglars stop for a drink, fill their skins and turn in at the inn or in their own tents after dark. **Drink and dice** takes an hour. You can leave the table and keep playing. Choose a bed or the fireside to sleep until dawn.
 
 The camp is a tent town on the road: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. Walk into a tent to trade. Leave by the south flap and take the trail at the signpost to the field of mounds.
 

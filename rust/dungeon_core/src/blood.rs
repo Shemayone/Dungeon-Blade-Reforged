@@ -312,7 +312,7 @@ impl World {
                 .iter()
                 .position(|w| w.severity == Severity::Light)
             {
-                p.health.wounds.remove(i);
+                self.remove_wound(i);
             }
         }
         e.push(Event::Message(
@@ -322,12 +322,11 @@ impl World {
     fn mend(&mut self, option: u8, power: Power, e: &mut Vec<Event>) {
         for _ in 0..if power == Power::Doubled { 2 } else { 1 } {
             if let Some(i) = self.mend_index(option) {
-                let wounds = &mut self.player_mut().health.wounds;
                 if power == Power::Critical {
-                    wounds.remove(i);
+                    self.remove_wound(i);
                 } else {
-                    wounds[i].severity = Severity::Light;
-                    wounds[i].treated = true;
+                    self.change_wound_severity(i, Severity::Light);
+                    self.player_mut().health.wounds[i].treated = true;
                 }
             }
         }
@@ -593,6 +592,7 @@ mod tests {
         work(&mut w, BloodMend, a, Power::Critical);
         assert_eq!(w.player().health.wounds[0].location, Location::Legs);
         assert_eq!(w.player().health.wounds.len(), 1);
+        assert_eq!(w.recovery, [None]);
         a.option = 0;
         // Above the attribute floor, observe both points of repayment.
         w.player_mut()

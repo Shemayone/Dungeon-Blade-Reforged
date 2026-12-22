@@ -431,6 +431,16 @@ impl World {
 }
 
 impl World {
+    /// Give the scripted camp visitor a minor strain at the current time.
+    #[doc(hidden)]
+    pub fn qa_camp_strain(&mut self) {
+        self.record_wound(crate::wound::Wound {
+            location: crate::wound::Location::Body,
+            severity: crate::wound::Severity::Light,
+            treated: false,
+        });
+    }
+
     /// Scripted visual checks advance the ordinary clock, including dawns.
     #[doc(hidden)]
     pub fn qa_camp_advance(&mut self, silver: u32, days: u32, dusk: bool) {

@@ -1341,9 +1341,11 @@ impl World {
     pub(crate) fn skip(&mut self, turns: u64, events: &mut Vec<Event>) {
         // The day the skip begins on is the one the larder counts from.
         self.provisions_turn(events);
+        self.start_recovery();
         let before = self.turn();
         self.player_mut().next_time += turns * schedule::TURN;
         self.time = self.player().next_time;
+        self.recover_light_wounds(events);
         let now = self.time;
         for actor in self.actors.iter_mut().skip(1) {
             actor.next_time = actor.next_time.max(now);
@@ -1487,7 +1489,6 @@ impl World {
         }
         let to_camp = !self.at_camp();
         let mut turns = self.trail_turns();
-        let trail = text().term("trail").to_string();
         self.task = None;
         for light in self.lit_carried() {
             self.items[light.0 as usize].lit = false;
@@ -1500,6 +1501,11 @@ impl World {
         if self.over.is_some() {
             return 0;
         }
+        let trail = &text().camp.trail;
+        let arrival = trail
+            .arrival
+            .replace("{period}", crate::road::time_of_day(self.turn()))
+            .replace("{duration}", &crate::road::duration(turns));
         if to_camp {
             self.end_pact_in_camp(events);
             self.magic.arcane.shield = 0;
@@ -1518,21 +1524,18 @@ impl World {
             }
             let lines = &text().camp.arrival;
             let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
-            say(events, format!("{turns} turns on {trail}. {line}"));
+            say(events, arrival.replace("{scene}", line));
             self.hired_travel(true, events);
             self.restock(events);
             self.camp_stirs(events);
         } else {
             self.camp.feast = false;
-            let left = light::daylight_left(self.turn());
-            say(
-                events,
-                if left > 0 {
-                    format!("{turns} turns on {trail}, and the barrows lie before you. {left} turns of daylight are left.")
-                } else {
-                    format!("{turns} turns on {trail}. You come among the barrows in the dark.")
-                },
-            );
+            let scene = if light::daylight_left(self.turn()) > 0 {
+                &trail.daylight
+            } else {
+                &trail.dark
+            };
+            say(events, arrival.replace("{scene}", scene));
             self.hired_travel(false, events);
             self.plan_raids(events);
         }
@@ -2314,9 +2317,10 @@ impl World {
                                 }
                                 Revel::DrinkAndDice => {
                                     let t = &text().camp.carousing;
-                                    let mut note = t
-                                        .duration
-                                        .replace("{turns}", &d.drinking_turns.to_string());
+                                    let mut note = t.duration.replace(
+                                        "{duration}",
+                                        &crate::road::duration(d.drinking_turns),
+                                    );
                                     if amount >= d.carouse_from {
                                         note.push_str(&t.wager);
                                     }
@@ -2916,6 +2920,7 @@ impl World {
                 };
                 self.pay(price, events);
                 let scar = parts.contains(&Treatment::Mortal);
+                self.recovery.clear();
                 let health = &mut self.player_mut().health;
                 health.wounds.clear();
                 health.dying = None;
@@ -4310,6 +4315,8 @@ mod tests {
             treated: true,
         };
         w.player_mut().health.wounds = vec![wound(Severity::Light), wound(Severity::Serious)];
+        w.start_recovery();
+        assert!(w.light_wound_due(0).is_some());
         w.player_mut().stamina = 2;
         w.camp.banked = 1000;
         let (price, nights, parts) = w.healing_bill().unwrap();
@@ -4324,6 +4331,7 @@ mod tests {
             messages(&events)
         );
         assert!(w.player().health.wounds.is_empty());
+        assert!(w.recovery.is_empty());
         assert_eq!(w.player().stamina, w.player().stamina_max());
         assert_eq!(day(&w), before + 3);
         assert!(light::turn_of_day(w.turn()) < 5, "it is dawn");
@@ -4582,11 +4590,40 @@ mod tests {
     }
 
     #[test]
+    fn a_late_cut_survives_a_short_sleep_and_heals_on_the_road() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        let day = light::DAY_TURNS + light::NIGHT_TURNS;
+        let mut events = Vec::new();
+        w.skip(day - 10, &mut events);
+        w.add_wound(Location::Legs, Severity::Light, &mut events);
+        w.add_wound(Location::Head, Severity::Serious, &mut events);
+        let deadline = w.turn() + day;
+        assert_eq!(w.light_wound_due(0), Some(deadline));
+        w.perform(Action::Deal(Deal::Lodge(Lodging::Bed)));
+        assert_eq!(w.today(), 1);
+        assert_eq!(w.player().health.wound_points(), 3);
+        w.skip(deadline - w.turn() - 1, &mut events);
+        assert_eq!(w.player().health.wound_points(), 3);
+        w.skip(1, &mut events);
+        assert_eq!(w.player().health.wound_points(), 2);
+        assert_eq!(w.player().health.wounds[0].severity, Severity::Serious);
+        assert!(messages(&events).contains("legs has healed"));
+    }
+
+    #[test]
     fn drinking_can_end_after_dark_or_cross_dawn_without_sleeping() {
         let mut w = camp(7, Background::Thief);
         beside(&mut w, Trader::Keeper);
         let duration = data().camp.drinking_turns;
-        let round = Action::Deal(Deal::Revel(Revel::DrinkAndDice, 10));
+        let deal = Deal::Revel(Revel::DrinkAndDice, 10);
+        let offer = w
+            .offers(Trader::Keeper)
+            .into_iter()
+            .find(|o| o.deal == deal)
+            .unwrap();
+        assert_eq!(offer.note, "1 hr at the dice table. You stay awake.");
+        let round = Action::Deal(deal);
         w.skip(light::DAY_TURNS, &mut Vec::new());
         let lamp = give(&mut w, Find::plain(ItemKind::OilLamp));
         w.items[lamp.0 as usize].fuel = duration as u32 + 10;
@@ -4966,7 +5003,10 @@ mod tests {
         assert!(!w.at_camp());
         assert_eq!(w.player().pos, GridPos::new(0, 3, 4));
         assert_eq!(w.turn(), turn + 300);
-        assert!(messages(&events).contains("turns of daylight are left"));
+        let outward = messages(&events);
+        assert!(outward.contains("Early morning · 50 min on "));
+        assert!(outward.contains("The barrows lie before you."));
+        assert!(!outward.contains("turns of daylight"));
         assert_eq!(
             creatures(&w),
             before,
@@ -4983,6 +5023,12 @@ mod tests {
         assert!(w.at_camp());
         assert_eq!(w.camp.visit, 2);
         assert_eq!(w.turn(), turn + 601);
+        let home = messages(&events);
+        assert!(home.contains(&format!(
+            "Early morning · 50 min on {}.",
+            text().term("trail")
+        )));
+        assert!(text().camp.arrival.iter().any(|scene| home.contains(scene)));
 
         // Not with something at your heels.
         w.fight_on = true;
@@ -4991,6 +5037,20 @@ mod tests {
         let events = w.interact(InteractionTarget::Structure(sign), Interaction::Travel);
         assert!(messages(&events).contains("at your heels"));
         assert!(w.at_camp());
+    }
+
+    #[test]
+    fn a_walk_through_dusk_reports_darkness_and_the_arrival_period() {
+        let mut w = camp(7, Background::Thief);
+        w.skip(light::DAY_TURNS - w.trail_turns() / 2, &mut Vec::new());
+        let departure = w.turn();
+        assert!(light::daylight_left(departure) > 0);
+        let mut events = Vec::new();
+        w.travel(&mut events);
+        let arrival = messages(&events);
+        let elapsed = crate::road::duration(w.turn() - departure);
+        assert!(arrival.contains(&format!("Evening · {elapsed} on ")));
+        assert!(arrival.contains("You come among the barrows in the dark."));
     }
 
     #[test]

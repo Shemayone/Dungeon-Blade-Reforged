@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 64.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 939 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 65.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 946 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -149,7 +149,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `check.rs` | 2d6 checks, criticals, fumbles, degrees, supporting skills, the push |
 | `background.rs` | The nine backgrounds and their kit |
 | `perk.rs` (1,100) | What a skill at rating 4 and at rating 6 lets a looter do |
-| `wound.rs` | Wounds by location and severity, bleeding, treatment |
+| `wound.rs` | Wounds by location and severity, bleeding, treatment and one-day light wound recovery. Use `record_wound`, `change_wound_severity` and `remove_wound` to keep the player's deadlines aligned. `data/text/recovery.ron` holds the messages. Tests cover exact timing, independent wounds, bandaging, fumbles, medicine and magic. |
 | `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
 | `carry.rs` (1,350) | Weight, burden bands, what a load does, packing |
 | `provisions.rs` | Food, water and mood. `data/provisions.ron` grades food, drink and rest. `data/text/mood.ron` holds the five labels, meal preview and check modifier. Tests cover daily limits, the well, deprivation, recovery, actual rolls and odds. `check.rs` reads the modifier restored on load, replay, succession and travel. |
@@ -254,7 +254,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `varashi.rs` | `World::combat_stats` applies `camp.ron`'s `varashi_defence` only to her. A test checks an actual hostile roll and a regular man-at-arms. Tests check the hiring preview and the Orders footer against current hits, morale and contract terms. Varashi’s position, dialogue and contract at the hiring post. Tests cover payment, rehiring, the skill discount and the visit limit. Replies live in `data/text/varashi.ron`. |
 | `rumour.rs` | What the camp says, true and false, and the old hands |
 | `region.rs` | The twelve fields, rings, trails, moving between fields |
-| `road.rs` | Weather at dawn, the trail's troubles, the night |
+| `road.rs` | Weather at dawn, trail troubles and the night. `clock`, `time_of_day` and `duration` supply the HUD, menus and travel text. Tests check all twelve period boundaries in `data/road.ron`, dawn rollover and duration rounding. |
 | `legacy.rs` | The fallen, the next looter, retirement, the forgiving mode |
 | `hints.rs` | The diggers' boards and first-time hints |
 | `save.rs` | Saving, loading, the migration chain, field files, bones |
@@ -388,6 +388,8 @@ Screenshots go to `$OUT/<scenario>/`, the log to `$OUT/<scenario>.log`. The runn
 
 The `camp` run checks the price and duration of Drink and dice by keyboard. The `night` run uses `alehouse_line` to check customers, poor and fine meals, mood, reusable mugs, beer and water in an empty skin, both inn bunks and a private bedroll.
 
+The `night` run uses `clock_line` and `qa_camp_strain` to check the HUD and sheet from early morning through evening, a light wound that lasts past the next dawn, and its recovery by midday.
+
 **Combat probe.** `build.bat --combat` or `godot --path godot res://tests/combat.tscn` opens five interactive fights. `godot/tests/combat.gd` also drives the `combat` smoke scenario on seed 7, checking idle time, opponent counts, attack rolls, restart and the same duel by F and by bump. The script samples `qa_combat_frame` after drawing, checks each contact in order and repeats the duel with rapid input. [Captures and instructions](docs/combat/README.md) cover the PNG and text pairs.
 
 **Prepared rites.** [The twelve rites](docs/magic/rites.md) lists the recipes, costs and effects. The `rituals` scenario in `godot/tests/rituals.gd` checks the list of twelve, the supply kit, cancelling an attribute sacrifice, stopping work and lighting an eternal flame. The old magic probe uses the historical casts for playback checks.
@@ -471,7 +473,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 64. The mug, beer skin and keeper order are appended enum variants. A version 63 test checks old waterskins and replay actions. The saved mood supplies a derived check modifier and the clock supplies the visitor routines.
+- `save::VERSION` is 65. Recovery deadlines in ticks travel with the looter. Old worlds and replay starts give existing light wounds a full day. Tests cover formats 48 and 64, two deadlines across fields, forgiving rescue and a new looter. Version 64 appended the mug, beer skin and keeper order. A version 63 test checks old waterskins and replay actions.
 - Version 63 added rituals after magic. The looter carries the kit, scrying and pact between fields. Waiting circles and wards stay on their own field. The version 62 test checks worlds and replays with the older magic record and no prepared rites. Old lessons and scrolls map to the twelve entries on reading.
 - Version 62 added magic. Magic follows the version 61 cairn record. Spellbooks, sheets, blood trails, servant equipment and field liquids survive saving and loading. Each field remembers wall checks and gold markers, disturbance scores and partial intervals. Tests cover migration from version 60, reloading and leaving a field on the shelf. Older fields start quiet with no checks used.
 - Version 60 added burial profiles and paired structure IDs for decoys. Earlier worlds and replays get an empty list. Tests check the version 59 tail and a round trip through the field shelf.

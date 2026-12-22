@@ -18,7 +18,9 @@ Two silver buys a beer and the wooden mug it comes in. A refill costs one. Drink
 
 Watch [the bar](play/alehouse-customers.png) and the well as the day goes on. Other looters buy beer from their own trading money and carry their skins to be filled. After dark, two take [the bunks inside the inn](play/alehouse-bunks.png) and the others head back to [their own tents](play/alehouse-sleeping.png). A sleeping looter cannot be hired or hailed. The keeper stays up to serve late arrivals.
 
-Every round of Drink and dice costs 360 turns, even at night. Lamps keep burning. A round late enough can run past dawn. Only choosing to sleep gives you the benefits of a night's rest.
+Every round of Drink and dice takes an hour, even at night. Lamps keep burning. A round late enough can run past dawn. Only choosing to sleep gives you the benefits of a night's rest.
+
+A light wound suffered at midday will heal around midday the following day. It still shows on your sheet when you wake at dawn. Check **C** for the next recovery, or use **T** to bandage it and lift the penalty sooner. A serious wound needs care from the bonesetter or another remedy.
 
 ## The buyer's guard
 

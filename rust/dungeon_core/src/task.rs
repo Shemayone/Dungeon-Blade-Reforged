@@ -795,7 +795,7 @@ impl World {
                 "Something gives that should not have. It is a {name} now."
             ))),
             None => {
-                self.player_mut().health.wounds.push(Wound {
+                self.record_wound(Wound {
                     location: Location::Body,
                     severity: Severity::Light,
                     treated: false,

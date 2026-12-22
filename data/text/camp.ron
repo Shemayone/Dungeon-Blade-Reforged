@@ -38,9 +38,17 @@
         "{crew} have marked the table in chalk. ‘{haul} silver so far, and the mud came free.’",
         "Someone has wiped the chalk away. Only a heel of bread remains.",
     ),
+    trail: (
+        walk: "{kind}, in the {ring}. {duration} on [trail].",
+        outward: "Take the trail out to the barrows ({duration})",
+        homeward: "Take the trail home to camp ({duration})",
+        arrival: "{period} · {duration} on [trail]. {scene}",
+        daylight: "The barrows lie before you.",
+        dark: "You come among the barrows in the dark.",
+    ),
     arrival: [
         "[camp_cap] smells of woodsmoke, wet canvas and too many people. Somebody is singing badly. Somebody is always singing badly.",
-        "You come back into [camp] with the light going. The cook-fires are lit and nobody looks up, which is how you know you are welcome.",
+        "You come back into [camp]. The cook-fires are lit and nobody looks up, which is how you know you are welcome.",
         "Tents, wagons, a gallows nobody uses, an alehouse everybody does. [camp_cap], the last place on [trail] where anyone will sell you rope.",
     ],
 
@@ -407,7 +415,7 @@
     // What the looter remembers of a round at the alehouse, by how much
     // was spent. The rules decide what it buys; this is only the story.
     carousing: (
-        duration: "{turns} turns at the dice table. You stay awake.",
+        duration: "{duration} at the dice table. You stay awake.",
         wager: " The stakes are high enough to make a story.",
         stolen: "Robbed. Someone at the table has slipped away with your {item}.",
         stolen_coin: "Robbed. Someone at the table has lifted all {amount} silver from your purse.",

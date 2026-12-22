@@ -1,6 +1,21 @@
 //! Wounds. A looter has no hit points: a stamina pool soaks up grazes and
 //! effort, and six wound points fill with real injuries.
 
+use crate::light::{DAY_TURNS, NIGHT_TURNS};
+use crate::schedule::TURN;
+use crate::world::{Event, World};
+use std::sync::LazyLock;
+
+#[derive(serde::Deserialize)]
+pub(crate) struct RecoveryText {
+    healed: String,
+    pub draught: String,
+}
+
+pub(crate) static RECOVERY: LazyLock<RecoveryText> = LazyLock::new(|| {
+    ron::from_str(include_str!("../../../data/text/recovery.ron")).expect("data/text/recovery.ron")
+});
+
 /// Where a blow lands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Location {
@@ -71,6 +86,70 @@ impl Wound {
             (Severity::Light, true) => 0,
             (Severity::Serious, false) => 2,
             (Severity::Serious, true) => 1,
+        }
+    }
+}
+
+// Each light wound takes a full day from the moment of injury, even if
+// the looter goes to bed just before dawn. Bandaging leaves the clock alone.
+const HEALING_TICKS: u64 = (DAY_TURNS + NIGHT_TURNS) * TURN;
+
+impl World {
+    /// Old saves have wounds but no dates. Start them now, preserving
+    /// the dates of any other light wounds already on the clock.
+    pub(crate) fn start_recovery(&mut self) {
+        let wounds = &self.actors[crate::ActorId::PLAYER.0 as usize].health.wounds;
+        self.recovery.resize(wounds.len(), None);
+        for (wound, due) in wounds.iter().zip(&mut self.recovery) {
+            if wound.severity == Severity::Serious {
+                *due = None;
+            } else if due.is_none() {
+                *due = Some(self.time.saturating_add(HEALING_TICKS));
+            }
+        }
+    }
+
+    /// The first whole turn on which the wound will have healed.
+    pub fn light_wound_due(&self, index: usize) -> Option<u64> {
+        self.recovery.get(index)?.map(|ticks| ticks.div_ceil(TURN))
+    }
+
+    /// All changes to the wound list also move the corresponding dates.
+    /// A strained back is recorded here just like a cut, without spilling blood.
+    pub(crate) fn record_wound(&mut self, wound: Wound) {
+        self.recovery.truncate(self.player().health.wounds.len());
+        self.player_mut().health.wounds.push(wound);
+        self.start_recovery();
+    }
+
+    pub(crate) fn change_wound_severity(&mut self, index: usize, severity: Severity) {
+        let wound = &mut self.player_mut().health.wounds[index];
+        if wound.severity != severity {
+            wound.severity = severity;
+            if let Some(due) = self.recovery.get_mut(index) {
+                *due = None;
+            }
+        }
+        self.start_recovery();
+    }
+
+    pub(crate) fn remove_wound(&mut self, index: usize) -> Wound {
+        self.start_recovery();
+        self.recovery.remove(index);
+        self.player_mut().health.wounds.remove(index)
+    }
+
+    pub(crate) fn recover_light_wounds(&mut self, events: &mut Vec<Event>) {
+        self.start_recovery();
+        while let Some(index) = self
+            .recovery
+            .iter()
+            .position(|due| due.is_some_and(|t| t <= self.time))
+        {
+            let wound = self.remove_wound(index);
+            events.push(Event::Message(
+                RECOVERY.healed.replace("{place}", wound.location.name()),
+            ));
         }
     }
 }
@@ -263,6 +342,82 @@ impl Health {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Action, Background};
+
+    fn camp() -> World {
+        let b = Background::Thief;
+        let mut world = World::new_practice(7, "Ansa", b.character(), Some(b));
+        world.start_at_camp(b.silver());
+        world
+    }
+
+    #[test]
+    fn a_day_for_each_light_wound_from_its_own_tick_even_across_dawn() {
+        let mut w = camp();
+        let day = DAY_TURNS + NIGHT_TURNS;
+        w.skip(day - 1, &mut vec![]);
+        w.pass_time(1, &mut vec![]);
+        w.add_wound(Location::Head, Severity::Light, &mut vec![]);
+        let first = w.time() + HEALING_TICKS;
+        assert_eq!(w.light_wound_due(0), Some(2 * day));
+        w.skip(1, &mut vec![]);
+        assert_eq!(w.player().health.wound_points(), 1);
+        w.add_wound(Location::Legs, Severity::Serious, &mut vec![]);
+        w.task_setback(None, &mut vec![]);
+        assert_eq!(w.recovery, [Some(first), None, Some(first + TURN)]);
+        assert_eq!(w.light_wound_due(1), None);
+        assert_eq!(w.light_wound_due(3), None);
+
+        w.skip(day - 2, &mut vec![]);
+        w.pass_time((TURN - 1) as u32, &mut vec![]);
+        assert_eq!(w.time(), first - 1);
+        assert_eq!(w.player().health.wound_points(), 4);
+        let mut events = Vec::new();
+        w.pass_time(1, &mut events);
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Message(s) if s.contains("head has healed"))));
+        assert_eq!(w.player().health.penalty(), 3);
+        assert_eq!(w.recovery, [None, Some(first + TURN)]);
+        let events = w.perform(Action::Wait);
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Message(s) if s.contains("body has healed"))));
+        assert_eq!(w.player().health.wound_points(), 2);
+        assert_eq!(w.recovery, [None]);
+        w.skip(day, &mut vec![]);
+        assert_eq!(w.player().health.wounds[0].severity, Severity::Serious);
+    }
+
+    #[test]
+    fn bandages_leave_the_original_date_and_a_fumble_cancels_it() {
+        for die in [6, 1] {
+            let mut w = camp();
+            w.add_wound(Location::Head, Severity::Light, &mut vec![]);
+            let due = w.time() + HEALING_TICKS;
+            w.skip(10, &mut vec![]);
+            let seed = (0..1000)
+                .find(|&seed| {
+                    let mut rng = crate::rng::Rng::new(seed);
+                    (rng.range(1, 6), rng.range(1, 6)) == (die, die)
+                })
+                .unwrap();
+            w.play_rng = crate::rng::Rng::new(seed);
+            w.perform(Action::Treat);
+            if die == 6 {
+                assert!(w.player().health.wounds[0].treated);
+                assert_eq!(w.recovery, [Some(due)]);
+            } else {
+                assert_eq!(w.player().health.wounds[0].severity, Severity::Serious);
+                assert_eq!(w.recovery, [None]);
+            }
+            w.skip(DAY_TURNS + NIGHT_TURNS, &mut vec![]);
+            assert_eq!(
+                w.player().health.wound_points(),
+                if die == 6 { 0 } else { 2 }
+            );
+        }
+    }
 
     #[test]
     fn damage_against_threshold_gives_the_wound() {

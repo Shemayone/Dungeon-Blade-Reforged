@@ -66,6 +66,7 @@ pub struct Odds {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoadRules {
+    pub period_starts: [u64; 12],
     pub weather: Odds,
     pub fog_sight: i32,
     pub rain_noise: i32,
@@ -94,6 +95,15 @@ impl RoadRules {
                 e.span.start.line, e.span.start.col, e.code
             )
         })?;
+        let starts = &r.period_starts;
+        if starts[0] != 0
+            || starts.windows(2).any(|s| s[0] >= s[1])
+            || starts[6] != light::DAY_TURNS - light::DUSK_TURNS
+            || starts[7] != light::DAY_TURNS
+            || starts[11] >= light::DAY_TURNS + light::NIGHT_TURNS
+        {
+            return Err("data/road.ron: check period order, dawn, dusk and nightfall".into());
+        }
         let o = &r.weather;
         if o.clear + o.rain + o.fog + o.wind == 0 || r.trail_day > 6 || r.trail_night > 6 {
             return Err("data/road.ron: the weather needs a chance, and a d6 has six sides".into());
@@ -154,6 +164,11 @@ pub struct TrailWords {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoadText {
+    pub periods: [String; 12],
+    pub clock: String,
+    pub hour: String,
+    pub minute: String,
+    pub recovery: String,
     pub dawn: Dawn,
     pub names: Names,
     pub trail: TrailWords,
@@ -168,6 +183,12 @@ impl RoadText {
                 e.span.start.line, e.span.start.col, e.code
             )
         })?;
+        if t.periods.iter().any(|s| s.trim().is_empty())
+            || !t.clock.contains("{day}")
+            || !t.clock.contains("{period}")
+        {
+            return Err("data/text/road.ron: incomplete clock labels".into());
+        }
         let d = &t.dawn;
         if [&d.clear, &d.rain, &d.fog, &d.wind, &t.night_signs]
             .iter()
@@ -224,6 +245,40 @@ pub fn words() -> &'static RoadText {
             RoadText::parse,
         )
     })
+}
+
+/// The clock is more descriptive than the five phases used by the
+/// simulation. In particular, evening is already dark on the moor.
+pub fn time_of_day(turn: u64) -> &'static str {
+    let within = light::turn_of_day(turn);
+    let period = rules()
+        .period_starts
+        .partition_point(|&start| start <= within)
+        - 1;
+    &words().periods[period]
+}
+
+/// Calendar days start with the sun, even when the looter is underground.
+pub fn clock(turn: u64) -> String {
+    let day = turn / (light::DAY_TURNS + light::NIGHT_TURNS) + 1;
+    words()
+        .clock
+        .replace("{day}", &day.to_string())
+        .replace("{period}", time_of_day(turn))
+}
+
+/// A trail or an evening at the table, rounded to the nearest minute.
+/// Combat, fuel and other tactical timers retain their exact turn counts.
+pub fn duration(turns: u64) -> String {
+    const PER_MINUTE: u64 = (light::DAY_TURNS + light::NIGHT_TURNS) / (24 * 60);
+    let minutes = turns.saturating_add(PER_MINUTE / 2) / PER_MINUTE;
+    let t = words();
+    match (minutes / 60, minutes % 60) {
+        (0, 0) if turns > 0 => format!("<1 {}", t.minute),
+        (0, m) => format!("{m} {}", t.minute),
+        (h, 0) => format!("{h} {}", t.hour),
+        (h, m) => format!("{h} {} {m} {}", t.hour, t.minute),
+    }
 }
 
 /// The seed weather is drawn from where there is no region.
@@ -397,7 +452,7 @@ impl World {
                 let share = if night { r.lost_night } else { r.lost_day };
                 let more = (*turns * share as u64 / 100).max(1);
                 *turns += more;
-                say(events, &t.lost.fail.replace("{turns}", &more.to_string()));
+                say(events, &t.lost.fail.replace("{duration}", &duration(more)));
             }
             Trouble::Fellow => {
                 say(events, &t.fellow.meet);
@@ -683,6 +738,40 @@ mod tests {
         assert_eq!(rules().fog_sight, 6);
         assert!(!words().night_signs.is_empty());
         assert_eq!(Weather::Fog.name(), "fog");
+    }
+
+    #[test]
+    fn the_clock_turns_over_at_dawn_and_names_both_sides_of_every_change() {
+        let day = light::DAY_TURNS + light::NIGHT_TURNS;
+        let names = [
+            "Early morning",
+            "Morning",
+            "Late morning",
+            "Midday",
+            "Afternoon",
+            "Late afternoon",
+            "Dusk",
+            "Evening",
+            "Night",
+            "Midnight",
+            "Late night",
+            "Before dawn",
+        ];
+        let mut previous = "Before dawn";
+        for (start, name) in rules().period_starts.into_iter().zip(names) {
+            assert_eq!(time_of_day(day + start - 1), previous);
+            assert_eq!(time_of_day(day + start), name);
+            previous = name;
+        }
+        assert_eq!(clock(0), "Day 1 · Early morning");
+        assert_eq!(clock(light::DAY_TURNS / 2), "Day 1 · Midday");
+        assert_eq!(clock(light::DAY_TURNS), "Day 1 · Evening");
+        assert_eq!(clock(day - 1), "Day 1 · Before dawn");
+        assert_eq!(clock(day), "Day 2 · Early morning");
+        assert_eq!(duration(300), "50 min");
+        assert_eq!(duration(360), "1 hr");
+        assert_eq!(duration(3000), "8 hr 20 min");
+        assert_eq!(duration(75), "13 min");
     }
 
     #[test]

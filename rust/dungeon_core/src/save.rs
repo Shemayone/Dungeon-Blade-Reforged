@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 64;
+pub const VERSION: u32 = 65;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -104,7 +104,14 @@ const MIGRATIONS: &[Migration] = &[
     before_schools,
     before_rituals,
     before_alehouse,
+    before_recovery,
 ];
+
+// Only worlds and replay starts gain the timer list. Insert it with
+// restore_world_tail, then start the clocks from the saved time.
+fn before_recovery(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // New item kinds and keeper orders are appended. Old skins contain water
 // and old meals retain their action ID, so no existing payload changes.
@@ -577,8 +584,14 @@ impl Header {
     /// One line for the menu.
     pub fn line(&self) -> String {
         let line = match &self.dead_of {
-            Some(cause) => format!("{}, dead on day {}: {}", self.looter, self.day, cause),
-            None => format!("{}, day {}, turn {}", self.looter, self.day, self.turn),
+            Some(cause) => format!(
+                "{}, dead on day {}, {}: {}",
+                self.looter,
+                self.day,
+                crate::road::time_of_day(self.turn),
+                cause
+            ),
+            None => format!("{}, {}", self.looter, crate::road::clock(self.turn)),
         };
         if self.forgiving {
             format!("{line} (a forgiving world)")
@@ -752,6 +765,9 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     }
     restore_invitation(&mut world, header.version, dir);
     world.refresh_mood();
+    if header.version < 65 {
+        world.start_recovery();
+    }
     Ok(world)
 }
 
@@ -985,7 +1001,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1019,6 +1035,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(61, crate::disturbance::Cairns);
     field!(62, crate::spells::Magic);
     field!(63, crate::ritual::Rituals);
+    field!(65, Vec<Option<u64>>);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1033,6 +1050,9 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     let mut replay = read_replay(bytes, version)?;
     restore_invitation(&mut replay.start, version, None);
     replay.start.refresh_mood();
+    if version < 65 {
+        replay.start.start_recovery();
+    }
     Ok(replay)
 }
 
@@ -1188,6 +1208,9 @@ mod tests {
         if version < 63 {
             tail.extend(postcard::to_allocvec(&w.rituals).unwrap());
         }
+        if version < 65 {
+            tail.extend(postcard::to_allocvec(&w.recovery).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1206,6 +1229,51 @@ mod tests {
         let (mut w, actions) = played(7, steps);
         w.magic.liquids = Default::default();
         (w, actions)
+    }
+
+    #[test]
+    fn version_64_starts_recovery_at_load_and_later_saves_keep_the_deadline() {
+        use crate::wound::{Location, Severity, Wound};
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        old.skip(17, &mut Vec::new());
+        old.player_mut().health.wounds = vec![
+            Wound {
+                location: Location::Legs,
+                severity: Severity::Serious,
+                treated: true,
+            },
+            Wound {
+                location: Location::Head,
+                severity: Severity::Light,
+                treated: false,
+            },
+        ];
+        let day = (light::DAY_TURNS + light::NIGHT_TURNS) * crate::schedule::TURN;
+        let deadline = old.time() + day;
+        let actions = [Action::Wait, Action::Search];
+        for version in [48, 64] {
+            let mut w = decode_world(&old_visit(&old, version, None)).unwrap();
+            assert_eq!(w.recovery, [None, Some(deadline)]);
+            let replay = decode_replay(&old_visit(&old, version, Some(&actions))).unwrap();
+            assert_eq!(replay.start, w);
+            assert_eq!(replay.actions, actions);
+
+            // A second injury has a later deadline. Neither clock should
+            // restart when we load a current world or replay.
+            w.skip(300, &mut Vec::new());
+            w.add_wound(Location::Body, Severity::Light, &mut Vec::new());
+            let second = w.time() + day;
+            w.skip(60, &mut Vec::new());
+            let header = Header::of(&w);
+            let loaded = decode_world(&encode(&header, &w).unwrap()).unwrap();
+            assert_eq!(loaded.recovery, [None, Some(deadline), Some(second)]);
+            let mut replay = Replay::new(&w);
+            replay.actions.extend(actions);
+            let restored = decode_replay(&encode(&header, &replay).unwrap()).unwrap();
+            assert_eq!(restored.start, loaded);
+            assert_eq!(restored.run(), replay.run());
+        }
     }
 
     #[test]
@@ -1675,7 +1743,7 @@ mod tests {
         assert_eq!(header.version, VERSION);
         assert_eq!(header.day, 1);
         assert_eq!(header.data_hash, crate::data::data().hash);
-        assert!(header.line().starts_with("Ansa, day 1, turn "));
+        assert_eq!(header.line(), "Ansa, Day 1 · Early morning");
         let _ = fs::remove_dir_all(&dir);
     }
 
