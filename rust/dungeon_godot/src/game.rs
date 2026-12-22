@@ -2911,6 +2911,19 @@ impl Game {
         GString::from(self.world.later_line().as_str())
     }
 
+    /// Put a pair of torchbearers toward the edge of the fog for the
+    /// chambers smoke test, independent of the night's wandering rolls.
+    #[func]
+    fn qa_mist_crew(&mut self) -> bool {
+        let at = self.world.player().pos.offset(5, 2);
+        if self.world.spawn_gang(at, 2).is_none() {
+            return false;
+        }
+        self.world.refresh_sight();
+        self.refresh_ui();
+        true
+    }
+
     /// The road and the sky, for the test scripts: "" reads them, the
     /// rest as `World::qa_road` has them.
     #[func]

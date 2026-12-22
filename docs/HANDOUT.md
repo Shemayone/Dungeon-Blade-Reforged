@@ -1125,3 +1125,5 @@ Ysveth keeps two sentries at the pavilion. One stands beside the flap and the ot
 Restore saved bindings with the same swaps used by the options screen. If a returning player already walks north on W, digging takes the vacated arrow key. This keeps the rest of the player's controls intact.
 
 The new field layout changes what the scripted looter finds. The chambers run uses seed 10 for all five chamber pictures and octagons in all three sizes. The deep run uses seed 8 so the looter has light to see, free and question the blood-bound. The map walk follows a quiet passage on seed 7 so approaching dead do not interrupt the return trip. All three keep the original checks.
+
+The night mist check needs distant figures in sight. The cairn in the new layout can be empty, so the chambers script places a torchlit pair at the edge of sight after the usual night checks. Keep the same brightness comparison and threshold. This affects the scripted test only and keeps save version 59.
