@@ -34,6 +34,8 @@
         (id: Noble, share: 5, rolls: (3, 5), value: (60, 240), notable: 20),
         (id: Royal, share: 1, rolls: (6, 8), value: (120, 340), notable: 100),
     ],
+    // (tier, rank) pairs where a storied mask is bronze. The others are silver.
+    bronze_masks: [(1, Commoner), (1, Freeholder)],
     coin: (pays: 50, more: 2, change: (25, 50)),
     tiers: [
         (value_x10: 10, metals: (35, 40, 25, 0, 0, 0)),

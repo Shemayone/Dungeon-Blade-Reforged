@@ -193,6 +193,7 @@ pub struct CoinDef {
 pub struct LootData {
     pub ranks: Vec<RankDef>,
     pub tiers: Vec<TierDef>,
+    pub bronze_masks: Vec<(u8, Rank)>,
     pub coin: CoinDef,
     pub goods: Vec<(Good, u32)>,
     pub lying: Vec<(Lying, u32)>,

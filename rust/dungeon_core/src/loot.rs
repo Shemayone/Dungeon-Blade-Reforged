@@ -571,7 +571,16 @@ pub fn notable(rng: &mut Rng, burial: Burial) -> Find {
             rng.choose(&[ItemKind::Torc, ItemKind::Goblet, ItemKind::Chalice]),
             Make::Gold,
         ),
-        4 => Find::made(ItemKind::BurialMask, Make::Silver),
+        4 => {
+            let bronze = crate::data::data()
+                .loot
+                .bronze_masks
+                .contains(&(burial.tier, burial.rank));
+            Find::made(
+                ItemKind::BurialMask,
+                if bronze { Make::Bronze } else { Make::Silver },
+            )
+        }
         _ => Find {
             quality: Some(Quality {
                 material: if burial.tier >= 3 {
@@ -999,6 +1008,28 @@ mod tests {
 
     fn total(finds: &[Find]) -> i32 {
         finds.iter().filter(|f| !f.notable).map(Find::value).sum()
+    }
+
+    #[test]
+    fn storied_masks_follow_the_burial_without_changing_the_draw() {
+        let seed = (0..100).find(|&s| Rng::new(s).range(1, 6) == 4).unwrap();
+        let mut control = Rng::new(seed);
+        control.range(1, 6);
+        let next = control.next_u64();
+        for rank in Rank::ALL {
+            for tier in 1..=5 {
+                let mut rng = Rng::new(seed);
+                let find = notable(&mut rng, Burial::new(rank, tier, TombState::SealedDry));
+                assert!(find.notable && find.kind == ItemKind::BurialMask);
+                let expected = if tier == 1 && rank <= Rank::Freeholder {
+                    Make::Bronze
+                } else {
+                    Make::Silver
+                };
+                assert_eq!(find.make, Some(expected));
+                assert_eq!(rng.next_u64(), next);
+            }
+        }
     }
 
     #[test]
