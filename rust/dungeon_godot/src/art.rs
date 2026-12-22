@@ -9,8 +9,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::{
-    Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind, Tile, Trader,
-    Trap, TrapKind,
+    vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
+    Tile, Trader, Trap, TrapKind,
 };
 use godot::classes::{AtlasTexture, CanvasItem, ResourceLoader, Texture2D};
 use godot::prelude::*;
@@ -683,6 +683,26 @@ impl Art {
                     StructureKind::Statue => staged("structures/statue_necklace", !laden as u32),
                     StructureKind::Urn => staged("structures/urn", 0),
                     StructureKind::Coffin => staged("structures/coffin", opened as u32),
+                    // Two stone beds from one block, and her plank coffin
+                    // on the moor. `broken` is hers, taken to with a pick.
+                    StructureKind::Bridal(bed) => {
+                        let state = match bed {
+                            Bed::His => opened as u32,
+                            Bed::Hers if st.broken => 4,
+                            Bed::Hers => 2 + opened as u32,
+                            Bed::Planks if opened => 5,
+                            Bed::Planks => {
+                                return self.blit_sheet(
+                                    c,
+                                    "structures/coffin",
+                                    highlight as u32,
+                                    at,
+                                    false,
+                                )
+                            }
+                        };
+                        staged("structures/bridal", state)
+                    }
                     StructureKind::Niche => staged("structures/niche_wall", opened as u32),
                     StructureKind::Altar => staged("structures/altar", laden as u32),
                     StructureKind::OfferingTable => {

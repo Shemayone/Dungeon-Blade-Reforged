@@ -158,6 +158,10 @@ pub enum Topic {
     Summons,
     /// The king: his greeting, or the answer to what was asked.
     Audience(Option<crate::audience::Ask>),
+    /// The answer to a node of the conversation tree.
+    Talk(crate::talk::Key),
+    /// The first page of Varashi's lover.
+    Lover,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -197,6 +201,7 @@ pub enum Portrait {
     Fighter,
     King,
     Maelis,
+    Lover,
 }
 
 pub struct Dialogue {
@@ -261,6 +266,8 @@ impl World {
             Topic::Advice(page) => return self.advice_page(*page),
             Topic::Summons => return self.guard_page(),
             Topic::Audience(asked) => return self.audience_page(*asked),
+            Topic::Talk(key) => return self.talk_page(*key),
+            Topic::Lover => return self.lover_page(),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -288,6 +295,8 @@ impl World {
             | Topic::Advice(_)
             | Topic::Summons
             | Topic::Audience(_)
+            | Topic::Talk(_)
+            | Topic::Lover
             | Topic::Lesson(_)
             | Topic::Fighter => {
                 unreachable!()
@@ -374,6 +383,7 @@ impl World {
                     next: Next::Act(Action::Reply(c)),
                 });
             }
+            replies.extend(self.talk_roots(crate::talk::Who::Sorceress));
         } else {
             replies.push(plain(&t.again, Next::Page(Topic::Questions)));
         }

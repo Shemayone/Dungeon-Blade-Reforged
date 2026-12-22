@@ -307,7 +307,7 @@ impl Game {
                         StructureKind::Chest => 'c',
                         StructureKind::Sarcophagus => 's',
                         StructureKind::Urn => 'u',
-                        StructureKind::Coffin => 'k',
+                        StructureKind::Coffin | StructureKind::Bridal(_) => 'k',
                         StructureKind::Niche => 'n',
                         StructureKind::SecretDoor => 'S',
                         StructureKind::Shaft | StructureKind::ShaftFoot => 'o',

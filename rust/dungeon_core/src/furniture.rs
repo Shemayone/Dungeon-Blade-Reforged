@@ -21,6 +21,7 @@ pub fn is_furniture(kind: StructureKind) -> bool {
             | StructureKind::Altar
             | StructureKind::Statue
             | StructureKind::Throne
+            | StructureKind::Bridal(crate::vergevil::Bed::His | crate::vergevil::Bed::Hers)
     )
 }
 

@@ -264,6 +264,9 @@ impl World {
         if shield > 0 && !dodge_only {
             parts.push(Modifier::new("shield", shield));
         }
+        if self.step_bonus() != 0 && !dodge_only {
+            parts.push(Modifier::new("the step", self.step_bonus()));
+        }
         if p.guarding {
             parts.push(Modifier::new("guarding", 2));
         }
@@ -829,13 +832,16 @@ impl World {
                     "The bone-walker falls apart in a clatter of bones.".into()
                 }
                 ActorKind::Shambler => "The shambler sags, splits and lies still.".into(),
+                ActorKind::WaitingHusband => crate::leads::line("groom_falls").into(),
                 _ => format!("The {name} falls."),
             }));
             events.push(Event::ActorDied(target));
             self.guardian_falls(target, events);
             self.lord_falls(target, events);
             self.hand_falls(target, events);
-            if self.risen_falls(target, at, events) {
+            if self.groom_falls(target) {
+                // He is not done yet.
+            } else if self.risen_falls(target, at, events) {
                 // The looter it was lies there again.
             } else if !self.necro_servant(target) && !self.gang_drops(target, at) {
                 let remains = self.leave_remains(at, kind);

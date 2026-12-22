@@ -1,0 +1,39 @@
+// Quests that belong to the camp rather than to one looter: the Leads
+// page of the journal. Words are in text/leads.ron.
+(
+    // Quests that may be open at once.
+    most_open: 3,
+    // How each speaker feels about a new looter, 0 to 10. A node of talk
+    // moves it with `feels` and asks for it with `AtLeast` and `Below`.
+    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3 },
+    // Varashi's lover and the couple's tomb.
+    vergevil: (
+        // Days from his homecoming until he walks back to the tomb.
+        walks: 10,
+        // Days each of the witch's salve and Sever the Thread adds.
+        quiet: 3,
+        // What the witch asks for the salve, in silver.
+        salve: 30,
+        // Days he and Varashi can still be found there.
+        last_chance: 6,
+        // Turns the groom stays down before his bones come together.
+        down: 14,
+        // Turns it takes to break the bride's coffin, lay her bones in
+        // it, and lie down in it.
+        break_turns: 5,
+        lay_turns: 2,
+        // How near the looter comes before the groom hears them.
+        wakes_within: 5,
+        // The red thread: days until Varashi sees it, and what it adds
+        // to the strength of the one who ties it.
+        thread_seen: 3,
+        thread_strength: 1,
+        // Each dawn for a looter who took the place: dread, and mood.
+        awaited_dread: 2,
+        awaited_mood: 1,
+        // The step Varashi teaches: Defence with a weapon in hand.
+        step: 1,
+        // What the pair ask, in hundredths of her wage alone.
+        pair: 150,
+    ),
+)

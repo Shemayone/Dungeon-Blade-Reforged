@@ -121,6 +121,8 @@ pub enum StructureKind {
     /// One of the old diggers' six chalked boards on a stake, along the
     /// way into the first field (part 14e). The number is its tip.
     DiggersTip(u8),
+    /// A coffin of the couple's tomb, or the bride's own (`vergevil.rs`).
+    Bridal(crate::vergevil::Bed),
 }
 
 /// Small things that dress a chamber.
@@ -205,6 +207,9 @@ impl StructureKind {
             Self::RiteAnchor => "anchor of the rite",
             Self::Chains => "chains",
             Self::DiggersTip(_) => "chalked board",
+            Self::Bridal(crate::vergevil::Bed::His) => "husband's coffin",
+            Self::Bridal(crate::vergevil::Bed::Hers) => "wife's coffin",
+            Self::Bridal(crate::vergevil::Bed::Planks) => "plank coffin",
         }
     }
 
@@ -267,6 +272,7 @@ impl StructureKind {
             Self::MarkedPillar => &crate::depths::words().ways.pillar_examine,
             Self::RiteAnchor => &crate::depths::words().ways.anchor_examine,
             Self::Chains => &crate::depths::words().steal.chains_examine,
+            Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
         }
@@ -451,6 +457,7 @@ impl Structure {
                     | StructureKind::Altar
                     | StructureKind::Statue
                     | StructureKind::Throne
+                    | StructureKind::Bridal(_)
             )
     }
 
@@ -644,6 +651,8 @@ pub enum ItemKind {
     WoodenMug,
     /// A waterskin set aside for beer until the last serving is gone.
     BeerSkin,
+    /// What is left of the bride, in her own cloak (`vergevil.rs`).
+    BrideBones,
 }
 
 impl ItemKind {
@@ -744,6 +753,7 @@ impl ItemKind {
         ItemKind::SpellScroll,
         ItemKind::WoodenMug,
         ItemKind::BeerSkin,
+        ItemKind::BrideBones,
     ];
 
     /// The kind's row in the item file.

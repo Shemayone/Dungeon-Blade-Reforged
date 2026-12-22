@@ -131,7 +131,7 @@ fn anchor(canvas: &mut Gd<CanvasItem>, pos: GridPos, offset: Vector2, base: f32)
 fn prop_base(kind: StructureKind) -> Option<f32> {
     use StructureKind::*;
     match kind {
-        Sarcophagus | Coffin => Some(25.),
+        Sarcophagus | Coffin | Bridal(_) => Some(25.),
         Chest | Altar | OfferingTable | Plinth | Reliquary | Scales => Some(27.),
         Statue
         | PivotStatue

@@ -345,6 +345,7 @@ impl World {
             .enumerate()
             .filter(|(i, h)| {
                 Some(*i) != self.guests.fighter
+                    && !self.is_vergevil_hand(*i)
                     && h.lot == Lot::Roll
                     && h.trade == trade
                     && !h.stray
@@ -394,14 +395,21 @@ impl World {
             .iter()
             .enumerate()
             .filter(|(_, hand)| matches!(hand.lot, Lot::Out | Lot::Home | Lot::Broken))
-            .map(|(h, hand)| {
-                self.loot_shares
-                    .get(&h)
-                    .copied()
-                    .unwrap_or(hand.trade.def().share)
-            })
+            .map(|(h, _)| self.hand_share(h))
             .sum();
         promised + rate < 100
+    }
+
+    /// A hand's part of a sale, in percent. One who came for neither wage
+    /// nor share has none.
+    pub(crate) fn hand_share(&self, h: usize) -> u32 {
+        let hand = &self.hire.hands[h];
+        let usual = if hand.wage > 0 {
+            hand.trade.def().share
+        } else {
+            0
+        };
+        self.loot_shares.get(&h).copied().unwrap_or(usual)
     }
 
     /// A private arrangement still counts against the same company limit.
@@ -418,7 +426,12 @@ impl World {
             Some(t.refuse_shunned[0].clone())
         } else if require_stage && self.camp_stage() < trade.def().stage {
             Some(t.refuse_stage[0].clone())
-        } else if self.hands_out().len() as u32 >= limit
+        } else if self
+            .hands_out()
+            .into_iter()
+            .filter(|h| !self.is_vergevil_hand(*h))
+            .count() as u32
+            >= limit
             || !self.can_promise_share(trade.def().share)
         {
             Some(t.refuse_count[0].replace("{n}", &limit.to_string()))
@@ -470,7 +483,7 @@ impl World {
     }
 
     /// Puts a hand on the map beside the looter.
-    fn muster_hand(&mut self, h: usize) -> bool {
+    pub(crate) fn muster_hand(&mut self, h: usize) -> bool {
         let Some(at) = self.free_near(self.player().pos, 4) else {
             return false;
         };
@@ -499,7 +512,7 @@ impl World {
     }
 
     /// A new hand, at the post or for a single expedition.
-    fn new_hand(&mut self, name: String, trade: Trade, wage: u32) -> usize {
+    pub(crate) fn new_hand(&mut self, name: String, trade: Trade, wage: u32) -> usize {
         self.hire.hands.push(Hand {
             name,
             trade,
@@ -582,7 +595,7 @@ impl World {
         true
     }
 
-    fn start_contract(&mut self, h: usize, wage: u32, events: &mut Vec<Event>) {
+    pub(crate) fn start_contract(&mut self, h: usize, wage: u32, events: &mut Vec<Event>) {
         let trade = self.hire.hands[h].trade;
         let pack = match (self.hire.hands[h].pack, trade.def().carries) {
             (Some(pack), _) => Some(pack),
@@ -784,10 +797,10 @@ impl World {
                         events.push(Event::Message(crate::burglars::share_notice(
                             &name, rate, None,
                         )));
-                    } else if hand.trade.def().share > 0 && !stray {
+                    } else if hand.trade.def().share > 0 && hand.wage > 0 && !stray {
                         self.hire.sharing.push(h);
                     }
-                    if trips == d.proven && !stray {
+                    if trips == d.proven && !stray && !self.is_vergevil_hand(h) {
                         say(self, events, &t.proven, &name, 0, trips);
                     }
                 }
@@ -1121,6 +1134,10 @@ impl World {
     /// Tries a hand's nerve: two dice over their morale and they run.
     /// Returns whether they hold.
     pub(crate) fn hand_nerve(&mut self, h: usize, events: &mut Vec<Event>) -> bool {
+        // He has lain next to worse, and would not leave anybody.
+        if self.is_vergevil_hand(h) {
+            return true;
+        }
         let hand = &self.hire.hands[h];
         let Some(id) = hand.actor.filter(|_| hand.lot == Lot::Out) else {
             return true;
@@ -1199,7 +1216,7 @@ impl World {
         let hand = &mut self.hire.hands[h];
         hand.lot = Lot::Dead;
         hand.actor = None;
-        if !stray {
+        if !stray && wage > 0 {
             let due = wage.max(trade.def().pay * 10) * data().camp.hired.kin_days;
             self.hire.owed += due;
             let line = pick(&mut self.play_rng, &t.kin);
@@ -1475,7 +1492,7 @@ impl World {
             .hands_out()
             .into_iter()
             .filter_map(|h| Some((h, self.hand_pos(h)?)))
-            .filter(|(_, p)| p.level == here.level)
+            .filter(|(h, p)| p.level == here.level && !self.groom_spares(id, *h))
             .collect();
         // What goes to the light goes to whoever carries it.
         if stats.traits.drawn_to_light && self.carried_light().is_none() {

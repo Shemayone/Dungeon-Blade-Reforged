@@ -1,0 +1,474 @@
+//! Conversations as a tree of nodes, written in data.
+//!
+//! A node is one thing the looter can say or do and what comes back. The
+//! speaker's first page offers the nodes marked `root`, and each answer
+//! leads to the nodes in its `then`. A node is offered only while all of
+//! its `when` holds. Talk that changes nothing is a page and costs
+//! nothing; a node that is remembered, rolls dice or does something goes
+//! through [`Action::Say`], so that it is in the replay.
+//!
+//! The nodes are `talk` in `data/text/leads.ron`, where the fields are
+//! explained. What a node `does` is in the quest's own module.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+
+use crate::camp::Trader;
+use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
+use crate::leads::{text, Known, Stage};
+use crate::{check, Action, Background, Difficulty, Event, Skill, World};
+
+/// Who is spoken with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Who {
+    Fighter,
+    Lover,
+    Diggers,
+    Witch,
+    /// The veiled buyer, under whichever name she goes by.
+    Sorceress,
+}
+
+impl Who {
+    pub const ALL: [Self; 5] = [
+        Self::Fighter,
+        Self::Lover,
+        Self::Diggers,
+        Self::Witch,
+        Self::Sorceress,
+    ];
+
+    fn trader(self) -> Option<Trader> {
+        match self {
+            Self::Fighter | Self::Lover => None,
+            Self::Diggers => Some(Trader::Diggers),
+            Self::Witch => Some(Trader::Witch),
+            Self::Sorceress => Some(Trader::Patron),
+        }
+    }
+}
+
+/// The name of a node as the save and the replay hold it: a hash of its
+/// id, so that nodes can be added and moved without touching either.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Key(pub u32);
+
+impl Key {
+    pub fn of(id: &str) -> Self {
+        Self(id.bytes().fold(0x811c_9dc5, |h, b| {
+            (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+        }))
+    }
+}
+
+/// Something that must be true for a node to be offered.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub enum If {
+    /// The quest of Varashi's lover has come to one of these.
+    Stage(Vec<Stage>),
+    Knows(Known),
+    Lacks(Known),
+    Heard(String),
+    Unheard(String),
+    /// Heard, and the looter has been out and come back since.
+    Away(String),
+    /// The speaker's regard for the looter.
+    AtLeast(i8),
+    Below(i8),
+    Class(Vec<Background>),
+}
+
+/// The one thing in the rules that a node changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+pub enum Does {
+    Take,
+    SetOut,
+    HearName,
+    HearGrave,
+    Salve,
+    Thread,
+    Lesson,
+    Pair,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Test {
+    pub skill: Skill,
+    pub difficulty: Difficulty,
+    /// The node that answers a failure.
+    pub fail: String,
+}
+
+/// A page the journal gains when the node is heard.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Note {
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Node {
+    pub id: String,
+    pub who: Who,
+    pub ask: String,
+    pub answer: String,
+    #[serde(default)]
+    pub root: bool,
+    #[serde(default)]
+    pub when: Vec<If>,
+    #[serde(default)]
+    pub needs: Option<(Skill, u8)>,
+    #[serde(default)]
+    pub check: Option<Test>,
+    #[serde(default)]
+    pub marks: bool,
+    #[serde(default)]
+    pub feels: i8,
+    #[serde(default)]
+    pub page: Option<Note>,
+    #[serde(default)]
+    pub does: Option<Does>,
+    #[serde(default)]
+    pub then: Vec<String>,
+}
+
+impl Node {
+    /// Whether saying it changes anything.
+    fn acts(&self) -> bool {
+        self.marks
+            || self.feels != 0
+            || self.page.is_some()
+            || self.does.is_some()
+            || self.check.is_some()
+    }
+}
+
+fn index() -> &'static BTreeMap<Key, &'static Node> {
+    static INDEX: OnceLock<BTreeMap<Key, &'static Node>> = OnceLock::new();
+    INDEX.get_or_init(|| text().talk.iter().map(|n| (Key::of(&n.id), n)).collect())
+}
+
+pub(crate) fn node(key: Key) -> Option<&'static Node> {
+    index().get(&key).copied()
+}
+
+/// A journal page left by a node.
+pub(crate) fn entry(id: &str) -> Option<(String, String)> {
+    let page = node(Key::of(id))?.page.as_ref()?;
+    Some((page.title.clone(), page.text.clone()))
+}
+
+/// Every id is its own, and every road leads somewhere.
+pub(crate) fn validate(nodes: &[Node]) -> Result<(), String> {
+    let mut keys = BTreeMap::new();
+    for n in nodes {
+        if let Some(other) = keys.insert(Key::of(&n.id), n) {
+            return Err(format!("talk: {} and {} share a key", other.id, n.id));
+        }
+    }
+    let find = |id: &str| keys.get(&Key::of(id)).filter(|n| n.id == id);
+    let mut reached: std::collections::BTreeSet<&str> =
+        nodes.iter().filter(|n| n.root).map(|n| &*n.id).collect();
+    for n in nodes {
+        let fail = n.check.iter().map(|c| &c.fail);
+        for id in n.then.iter().chain(fail) {
+            let Some(to) = find(id) else {
+                return Err(format!("talk: {} leads to {id}, which is not there", n.id));
+            };
+            if to.who != n.who {
+                return Err(format!("talk: {} and {id} have two speakers", n.id));
+            }
+            reached.insert(id);
+        }
+        for c in &n.when {
+            if let If::Heard(id) | If::Unheard(id) | If::Away(id) = c {
+                if !find(id).is_some_and(|n| n.acts()) {
+                    return Err(format!("talk: {} waits for {id}, never recorded", n.id));
+                }
+            }
+        }
+    }
+    match nodes.iter().find(|n| !reached.contains(&*n.id)) {
+        Some(n) => Err(format!("talk: nothing leads to {}", n.id)),
+        None => Ok(()),
+    }
+}
+
+impl World {
+    /// How a speaker feels about the looter, 0 to 10.
+    pub fn fondness(&self, who: Who) -> i8 {
+        self.quests
+            .camp
+            .regard
+            .get(&who)
+            .copied()
+            .unwrap_or_else(|| crate::leads::rules().regard[&who])
+    }
+
+    fn heard_node(&self, id: &str) -> Option<u32> {
+        self.quests.camp.heard.get(&Key::of(id)).copied()
+    }
+
+    fn condition(&self, who: Who, c: &If) -> bool {
+        let q = &self.quests.camp;
+        match c {
+            If::Stage(any) => self.vergevil_stage().is_some_and(|s| any.contains(&s)),
+            If::Knows(k) => q.vergevil.known.contains(k),
+            If::Lacks(k) => !q.vergevil.known.contains(k),
+            If::Heard(id) => self.heard_node(id).is_some(),
+            If::Unheard(id) => self.heard_node(id).is_none(),
+            If::Away(id) => self.heard_node(id).is_some_and(|v| v < self.camp.visit),
+            If::AtLeast(n) => self.fondness(who) >= *n,
+            If::Below(n) => self.fondness(who) < *n,
+            If::Class(any) => self.background.is_some_and(|b| any.contains(&b)),
+        }
+    }
+
+    /// Whether a node can be reached now, leaving aside whether what it
+    /// does can be done.
+    fn open_node(&self, n: &Node) -> bool {
+        n.when.iter().all(|c| self.condition(n.who, c))
+            && n.needs
+                .is_none_or(|(s, least)| self.player().character.skill(s) >= least)
+            && (n.check.is_none() || self.heard_node(&n.id).is_none())
+    }
+
+    fn talk_reply(&self, n: &'static Node) -> Reply {
+        let mut words = n.ask.clone();
+        if let Some(price) = n.does.and_then(|d| self.deed_price(d)) {
+            words = words.replace("{price}", &crate::camp::silver(price));
+        }
+        if let Some((skill, _)) = n.needs {
+            words = text()
+                .skill
+                .replace("{skill}", skill.name())
+                .replace("{ask}", &words);
+        }
+        let next = if n.does.is_some_and(|d| self.deed_refusal(d).is_some()) {
+            Next::Unavailable
+        } else if n.acts() {
+            Next::Act(Action::Say(Key::of(&n.id)))
+        } else {
+            Next::Page(Topic::Talk(Key::of(&n.id)))
+        };
+        let check = n.check.as_ref().map(|t| {
+            let (c, mods) = (&self.player().character, self.dialogue_modifiers());
+            Preview {
+                label: t.skill.name(),
+                skill: t.skill,
+                difficulty: t.difficulty,
+                chance: check::chance(c, t.skill, t.difficulty, &mods),
+                modifier: check::standing_modifiers(c, t.skill)
+                    .iter()
+                    .chain(&mods)
+                    .map(|m| m.value)
+                    .sum(),
+            }
+        });
+        Reply { words, check, next }
+    }
+
+    /// What there is to say on a speaker's first page.
+    pub(crate) fn talk_roots(&self, who: Who) -> Vec<Reply> {
+        text()
+            .talk
+            .iter()
+            .filter(|n| n.root && n.who == who && self.open_node(n))
+            .map(|n| self.talk_reply(n))
+            .collect()
+    }
+
+    /// Why the replies that cannot be chosen are shut.
+    pub(crate) fn talk_refusals(&self, who: Who, ids: Option<&[String]>) -> String {
+        let mut out: Vec<String> = text()
+            .talk
+            .iter()
+            .filter(|n| n.who == who && ids.map_or(n.root, |ids| ids.contains(&n.id)))
+            .filter(|n| self.open_node(n))
+            .filter_map(|n| self.deed_refusal(n.does?))
+            .collect();
+        out.dedup();
+        out.join(" ")
+    }
+
+    /// The speaker's line for how things stand, if they have one.
+    pub(crate) fn talk_greeting(&self, who: Who) -> Option<&'static str> {
+        text()
+            .greetings
+            .get(&who)?
+            .get(&self.vergevil_stage()?)
+            .map(|s| s.as_str())
+    }
+
+    pub(crate) fn within_talk(&self, who: Who) -> bool {
+        self.death().is_none()
+            && self.at_camp()
+            && match who {
+                Who::Fighter => self.fighter_near(),
+                Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
+                Who::Diggers | Who::Witch | Who::Sorceress => {
+                    self.person_in_reach(who.trader().expect("a trader"))
+                }
+            }
+    }
+
+    fn speaker(&self, who: Who) -> (String, String, Portrait) {
+        let term = |k| crate::text::text().term(k).to_string();
+        match who {
+            Who::Fighter => (
+                term("fighter"),
+                crate::varashi::title().into(),
+                Portrait::Fighter,
+            ),
+            Who::Lover => (term("lover"), text().lover_title.clone(), Portrait::Lover),
+            Who::Sorceress => (
+                self.patron_name(),
+                Trader::Patron.person().place.clone(),
+                if self.story.has("buyer_unveils") {
+                    Portrait::Sorceress
+                } else {
+                    Portrait::VeiledBuyer
+                },
+            ),
+            Who::Diggers | Who::Witch => {
+                let t = who.trader().expect("a trader");
+                let person = t.person();
+                (
+                    person.name.clone(),
+                    person.place.clone(),
+                    Portrait::Trader(t),
+                )
+            }
+        }
+    }
+
+    /// The speaker's first page, to come back to.
+    fn first_page(who: Who) -> Topic {
+        use crate::conversations::{Speaker, Subject};
+        match who {
+            Who::Fighter => Topic::Fighter,
+            Who::Lover => Topic::Lover,
+            Who::Sorceress => Topic::Questions,
+            Who::Diggers | Who::Witch => Topic::Visit(
+                Speaker::Trader(who.trader().expect("a trader")),
+                Subject::More,
+            ),
+        }
+    }
+
+    /// [lover]'s first page. The others' are their own.
+    pub(crate) fn lover_page(&self) -> Option<Dialogue> {
+        if !self.within_talk(Who::Lover) {
+            return None;
+        }
+        let (name, place, portrait) = self.speaker(Who::Lover);
+        let mut replies = self.talk_roots(Who::Lover);
+        replies.push(Reply {
+            words: text().leave.clone(),
+            check: None,
+            next: Next::Leave,
+        });
+        Some(Dialogue {
+            name,
+            place,
+            portrait,
+            line: self.talk_greeting(Who::Lover)?.to_string(),
+            replies,
+            detail: String::new(),
+        })
+    }
+
+    /// The answer to a node, and where it leads.
+    pub(crate) fn talk_page(&self, key: Key) -> Option<Dialogue> {
+        let n = node(key)?;
+        if !self.within_talk(n.who) {
+            return None;
+        }
+        let (name, place, portrait) = self.speaker(n.who);
+        let mut replies: Vec<Reply> = n
+            .then
+            .iter()
+            .filter_map(|id| node(Key::of(id)))
+            .filter(|n| self.open_node(n))
+            .map(|n| self.talk_reply(n))
+            .collect();
+        let plain = |words: &str, next| Reply {
+            words: words.into(),
+            check: None,
+            next,
+        };
+        replies.push(plain(&text().back, Next::Page(Self::first_page(n.who))));
+        replies.push(plain(&text().leave, Next::Leave));
+        Some(Dialogue {
+            name,
+            place,
+            portrait,
+            line: n.answer.clone(),
+            replies,
+            detail: self.talk_refusals(n.who, Some(&n.then)),
+        })
+    }
+
+    /// Says a node that does something. Nothing rolls or changes twice
+    /// for a node that is remembered.
+    pub(crate) fn say_node(&mut self, key: Key, events: &mut Vec<Event>) {
+        let Some(n) = node(key).filter(|n| {
+            self.within_talk(n.who)
+                && self.open_node(n)
+                && n.does.is_none_or(|d| self.deed_refusal(d).is_none())
+        }) else {
+            events.push(Event::Blocked);
+            return;
+        };
+        let first = self
+            .quests
+            .camp
+            .heard
+            .insert(key, self.camp.visit)
+            .is_none();
+        if let Some(t) = &n.check {
+            let character = self.player().character.clone();
+            let modifiers = self.dialogue_modifiers();
+            let roll = check::check(
+                &mut self.play_rng,
+                &character,
+                t.skill,
+                t.difficulty,
+                modifiers,
+            );
+            let success = roll.success;
+            events.push(Event::Check(roll));
+            if !success {
+                events.push(Event::Dialogue(Topic::Talk(Key::of(&t.fail))));
+                return;
+            }
+        }
+        if first {
+            let regard = (self.fondness(n.who) + n.feels).clamp(0, 10);
+            if n.feels != 0 {
+                self.quests.camp.regard.insert(n.who, regard);
+            }
+            if n.page.is_some() && !self.lore.journal.contains(&n.id) {
+                self.lore.journal.push(n.id.clone());
+            }
+        }
+        // The page is shown even where the speaker has just walked off to
+        // stand beside the looter.
+        let (name, ..) = self.speaker(n.who);
+        let away = match n.does {
+            Some(does) => self.do_deed(does, events),
+            None => false,
+        };
+        if away {
+            events.push(Event::Message(format!("{name}: \"{}\"", n.answer)));
+        } else {
+            events.push(Event::Dialogue(Topic::Talk(key)));
+        }
+        self.refresh_sight();
+    }
+}

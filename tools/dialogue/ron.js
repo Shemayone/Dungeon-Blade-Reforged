@@ -3,7 +3,7 @@
 "use strict";
 const DialogueBook = (() => {
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
-        "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock"];
+        "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads"];
     const meetings = ["line", "reply", "follow"];
     const title = s => s.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 
@@ -57,16 +57,19 @@ const DialogueBook = (() => {
         }
 
         const fields = [];
+        const speakers = new Map();
         const close = {"(": ")", "[": "]", "{": "}"};
-        function read(path) {
-            const v = take();
+        function read(path, first) {
+            let v = first ?? take();
             if (v.original !== undefined) {
                 fields.push({...v, path});
                 return;
             }
             if (!Object.hasOwn(close, v.text)) {
-                if (/^\w+$/.test(v.text)) return; // Skill enum, number, etc.
-                error("Expected a text value or group.");
+                if (!/^\w+$/.test(v.text)) error("Expected a text value or group.");
+                if (path.at(-1) === "who") speakers.set(path.slice(0, -1).join("/"), v.text);
+                if (current.text !== "(") return; // Skill enum, number, etc.
+                v = take(); // An enum with contents: Some(..), Stage([..]).
             }
             const seen = new Set();
             let index = 0;
@@ -74,14 +77,20 @@ const DialogueBook = (() => {
                 // A quoted map key is data, never an editable field. Tuples
                 // inside parentheses can be named records or positional.
                 let key = index++;
+                let value;
                 if (v.text === "{" || (v.text === "(" && /^\w+$/.test(current.text))) {
                     const k = take();
                     if (k.value === undefined && !/^\w+$/.test(k.text)) error("Expected a key.");
                     if (type === "meetings" && !path.length && !k.value) error("Expected a quoted speaker ID.");
                     key = k.value ?? k.text;
-                    if (seen.has(key)) error("Duplicate key " + key + ".");
-                    seen.add(key);
-                    if (take().text !== ":") error("Expected a colon after " + key + ".");
+                    if (v.text === "(" && [",", ")", "("].includes(current.text)) {
+                        value = k; // A bare word in a tuple: Some(Take).
+                        key = index - 1;
+                    } else {
+                        if (seen.has(key)) error("Duplicate key " + key + ".");
+                        seen.add(key);
+                        if (take().text !== ":") error("Expected a colon after " + key + ".");
+                    }
                 }
                 if (type === "meetings") {
                     if (!path.length && current.text !== "(") error("Expected a speaker record.");
@@ -89,7 +98,7 @@ const DialogueBook = (() => {
                         error("A meeting needs line, reply and follow as quoted strings.");
                     }
                 }
-                read([...path, key]);
+                read([...path, key], value);
                 if (current.text === ",") take();
                 else if (current.text !== close[v.text]) error("Expected a comma or " + close[v.text]);
             }
@@ -108,9 +117,11 @@ const DialogueBook = (() => {
         for (const field of fields) {
             const path = field.path;
             if (path.at(-1) === "id") continue;
+            // The links between nodes of talk are IDs too.
+            if (path[0] === "talk" && ["when", "check", "then"].includes(path[2])) continue;
             if (type === "tutorial" && path.includes("controls") && path.at(-1) === 0) continue;
             let depth = path.length === 1 ? 0 : 1;
-            if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron", "basic"].includes(path[0])) {
+            if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron", "basic", "quests", "talk"].includes(path[0])) {
                 depth = 2;
             }
             if (type === "restock" && path.length > 2) depth = 2;
@@ -118,7 +129,7 @@ const DialogueBook = (() => {
             const key = path.slice(0, depth).join("/");
             const label = ids.get(key) ?? key.split("/").at(-1);
             const group = key ? title(label) : "General";
-            if (!groups.has(key)) groups.set(key, {key, label: group, fields: []});
+            if (!groups.has(key)) groups.set(key, {key, label: group, who: speakers.get(key), fields: []});
             field.label = path.slice(depth).map(x => typeof x === "number" ? x + 1 : title(x)).join(" / ");
             groups.get(key).fields.push(field);
         }

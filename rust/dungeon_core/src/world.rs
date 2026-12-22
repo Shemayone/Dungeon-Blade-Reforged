@@ -127,6 +127,8 @@ pub enum Interaction {
     /// Climb a shaft with no rope in it, by hands and feet.
     FreeClimb,
     SleepHome,
+    /// Work at one of the coffins of the couple's tomb.
+    Bed(crate::vergevil::BedAct),
 }
 
 impl Interaction {
@@ -166,6 +168,7 @@ impl Interaction {
             Self::TakeMask => "Take the mask from",
             Self::Puzzle(act) => act.label(),
             Self::Tomb(act) => act.label(),
+            Self::Bed(act) => act.label(),
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -299,6 +302,7 @@ pub struct World<
     Rituals = crate::ritual::Rituals,
     Recovery = Vec<Option<u64>>,
     Expeditions = crate::expedition::Expeditions,
+    Leads = crate::leads::Quests,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -548,6 +552,8 @@ pub struct World<
     pub(crate) recovery: Recovery,
     /// Rival crews at work in this field. They stay when the looter leaves.
     pub(crate) expeditions: Expeditions,
+    /// The quests of the camp, and what they have laid in this field.
+    pub(crate) quests: Leads,
 }
 
 impl World {
@@ -677,6 +683,7 @@ impl World {
             rituals: Default::default(),
             recovery: Vec::new(),
             expeditions: Default::default(),
+            quests: Default::default(),
         }
     }
 
@@ -1503,6 +1510,7 @@ impl World {
         if near
             && (self.walker_at(pos).is_some()
                 || self.fighter_position() == Some(pos)
+                || self.vergevil_position() == Some(pos)
                 || self.pavilion_guard_at(pos).is_some()
                 || self.radnar_at_alehouse() == Some(pos))
         {
@@ -1603,6 +1611,11 @@ impl World {
                     self.tomb_acts(s)
                         .into_iter()
                         .map(|act| (target, Interaction::Tomb(act))),
+                );
+                out.extend(
+                    self.bed_acts(s)
+                        .into_iter()
+                        .map(|act| (target, Interaction::Bed(act))),
                 );
             }
             if near

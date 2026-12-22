@@ -24,6 +24,7 @@ use crate::dialogue_ui::DialogueUi;
 use crate::feedback::Feedback;
 use crate::hud_ui::HudUi;
 use crate::inventory_ui::{self, InventoryUi};
+use crate::leads_ui::LeadsPage;
 use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
 use crate::options_ui::{OptionsUi, Outcome};
@@ -95,6 +96,8 @@ pub struct Game {
     qa_old_rites: bool,
     /// The journal is up on the list screen.
     journaling: bool,
+    /// And of its two pages, the leads.
+    leads_page: bool,
     /// The list is what can be gathered, used and made.
     crafting: bool,
     /// The ground as it was last drawn, by level and place in the grid
@@ -259,6 +262,7 @@ impl INode2D for Game {
             ritual_kit: false,
             qa_old_rites: false,
             journaling: false,
+            leads_page: false,
             crafting: false,
             chunks: std::collections::HashMap::new(),
             ground_stale: true,
@@ -630,6 +634,12 @@ impl INode2D for Game {
                 .set_place(if intro { Place::Prologue } else { Place::Menu }, false);
         }
         self.audio.tick(delta as f32);
+        // Talk and the journal lie over where the log is written.
+        let reading = self.dialogue_open()
+            || self.journaling && self.camp.as_ref().is_some_and(|c| c.is_visible());
+        if let Some(log) = &mut self.log_label {
+            log.set_visible(!reading);
+        }
         self.watch_the_making();
         self.advance_visitors(delta as f32);
         self.keep_the_looter_in_view();
@@ -985,6 +995,7 @@ impl INode2D for Game {
         for (pos, sheet) in [
             (guide, "creatures/radnar"),
             (self.world.fighter_position(), "creatures/varashi"),
+            (self.world.vergevil_position(), "creatures/vergevil"),
         ] {
             if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
                 let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
@@ -2386,6 +2397,50 @@ impl Game {
         let done = self.world.lay_snare(&what.to_string());
         self.refresh_ui();
         done
+    }
+
+    /// The Leads page and the quest on it. `what` moves the quest on, as
+    /// `World::qa_vergevil` tells. For the test scripts.
+    #[func]
+    fn leads_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_vergevil(&what) else {
+                return GString::from("refused");
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.clear_the_ground();
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+        }
+        self.refresh_ui();
+        let line = format!(
+            "{} page {}",
+            self.world.vergevil_line(),
+            if self.journaling && self.leads_page {
+                self.world.leads().len() as i32
+            } else {
+                -1
+            }
+        );
+        GString::from(line.as_str())
+    }
+
+    /// Turns from the leads to what has been read, and back.
+    #[func]
+    fn turn_journal(&mut self) {
+        if self.journaling {
+            self.audio.play("page_turn");
+            self.leads_page = !self.leads_page;
+            self.refresh_journal();
+        }
     }
 
     /// Opens the journal, as U would. For the test scripts.
@@ -4728,6 +4783,17 @@ impl Game {
         GString::from(ui.bind().summary().as_str())
     }
 
+    /// The number of the reply that holds these words, or -1: for the
+    /// test scripts.
+    #[func]
+    fn reply_index(&self, words: GString) -> i32 {
+        self.dialogue
+            .as_ref()
+            .filter(|d| d.is_visible())
+            .and_then(|d| d.bind().index_of(&words.to_string()))
+            .unwrap_or(-1)
+    }
+
     #[func]
     fn choose_reply(&mut self, index: i32) {
         use dungeon_core::burglars::Offer;
@@ -5538,6 +5604,7 @@ impl Game {
             ActorKind::Digger => "digger",
             ActorKind::LoreReader => "lore_reader",
             ActorKind::ManAtArms if self.world.is_varashi(id) => "varashi",
+            ActorKind::ManAtArms if self.world.is_vergevil(id) => "vergevil",
             ActorKind::ManAtArms => "man_at_arms",
             ActorKind::Princess => self
                 .world
@@ -7309,6 +7376,7 @@ impl Game {
                 | Action::AnswerGuide(_)
                 | Action::Audience(_)
                 | Action::AskFighter(_)
+                | Action::Say(_)
                 | Action::Interact(_, Interaction::SleepHome)
         ) && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
         {
@@ -7325,6 +7393,7 @@ impl Game {
                 | Action::AnswerGuide(_)
                 | Action::Audience(_)
                 | Action::AskFighter(_)
+                | Action::Say(_)
                 | Action::Interact(_, Interaction::SleepHome)
         ) || self.world.turn()
             >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
@@ -7939,7 +8008,8 @@ impl Game {
 
     /// U: the pieces of the story the looter has read.
     fn open_journal(&mut self) {
-        if self.world.journal().is_empty() {
+        self.leads_page = self.world.leads().iter().any(|l| l.open);
+        if self.world.journal().is_empty() && self.world.leads().is_empty() {
             self.log("Your journal is empty. What is cut in stone or sealed in clay down here would fill it.");
             return;
         }
@@ -7959,6 +8029,13 @@ impl Game {
     }
 
     fn refresh_journal(&mut self) {
+        if self.leads_page {
+            let leads = self.world.leads();
+            if let Some(ui) = &mut self.camp {
+                ui.bind_mut().show_leads(LeadsPage { leads });
+            }
+            return;
+        }
         let pieces = self.world.journal().len();
         let pages: Vec<(String, String)> = self
             .world
@@ -7981,7 +8058,7 @@ impl Game {
                 act: Action::Wait,
             })
             .collect();
-        if rows.is_empty() || !self.playing {
+        if !self.playing || rows.is_empty() && self.world.leads().is_empty() {
             self.close_camp();
             return;
         }
@@ -7997,14 +8074,9 @@ impl Game {
             },
             self.world.wyrm_name()
         );
+        let threads = self.world.threads_summary();
         if let Some(ui) = &mut self.camp {
-            ui.bind_mut().show(
-                None,
-                "Journal".to_string(),
-                means,
-                self.world.threads_summary(),
-                rows,
-            );
+            ui.bind_mut().show_read(means, threads, rows);
         }
     }
 
@@ -8367,6 +8439,11 @@ impl Game {
                 self.close_camp();
             }
             Key::TAB if !echo && self.riting => self.switch_ritual_kit(),
+            Key::TAB if !echo && self.journaling => self.turn_journal(),
+            Key::U if !echo && self.journaling => {
+                self.audio.play("ui_close");
+                self.close_camp();
+            }
             Key::TAB if !echo => {
                 if let Some(trader) = self.dealing().filter(|t| self.world.trades_goods(*t)) {
                     self.close_camp();
@@ -8743,6 +8820,15 @@ impl Game {
                 }
             }
         }
+        if here.level == 0 {
+            for pin in self.world.lead_pins() {
+                pins.push(Pin {
+                    cell: (pin.at.x, pin.at.y),
+                    kind: PinKind::Lead,
+                    text: pin.text,
+                });
+            }
+        }
         let mut names = Vec::new();
         if self.world.district_at(here).is_some() {
             for d in self.world.districts().iter().filter(|d| d.visited) {
@@ -8963,7 +9049,9 @@ impl Game {
             .filter(|c| {
                 self.world.whisperer_in_view() == Some(pos)
                     || !self.world.guide_waiting() && self.world.guide_position() == Some(pos)
-                    || self.world.fighter_position() == Some(pos) && self.world.is_visible(pos)
+                    || [self.world.fighter_position(), self.world.vergevil_position()]
+                        .contains(&Some(pos))
+                        && self.world.is_visible(pos)
                     || self.world.radnar_at_alehouse() == Some(pos) && self.world.is_visible(pos)
                     || self.world.pavilion_guard_at(pos).is_some()
                         && self.world.is_visible(pos)
@@ -9299,6 +9387,9 @@ impl Game {
             InteractionTarget::Structure(s) => self.world.structure_name(s),
             InteractionTarget::Walker(p) if self.world.fighter_position() == Some(p) => {
                 dungeon_core::text::text().term("fighter")
+            }
+            InteractionTarget::Walker(p) if self.world.vergevil_position() == Some(p) => {
+                dungeon_core::text::text().term("lover")
             }
             InteractionTarget::Walker(p) if self.world.radnar_at_alehouse() == Some(p) => {
                 dungeon_core::text::text().term("guide")

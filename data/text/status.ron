@@ -190,6 +190,12 @@
             effects: ["{n} to every skill check."],
             ends: ["Hunger, thirst, bad food and too much drink wear it down."],
         ),
+        "the_step": (
+            name: "The step",
+            about: "[fighter] showed you how [lover] gets past her guard.",
+            effects: ["{n} Defence against blows, with a weapon in hand."],
+            ends: ["It is yours for good."],
+        ),
         "cheerful": (
             name: "Cheerful",
             about: "Your spirits could hardly be higher ({score}).",
@@ -250,6 +256,12 @@
                 "{?ignored}The dead of tier {ignored} or less leave you alone until you strike them.",
             ],
             ends: ["Never. Some rites and spells add another mark."],
+        ),
+        "awaited": (
+            name: "Awaited",
+            about: "You lay down in the coffin that [groom] keeps for his wife, and he believes you.",
+            effects: ["Each dawn adds {dread} dread and takes {mood} from your mood."],
+            ends: ["When his true wife lies there, or when that coffin is broken."],
         ),
         "sun_shy": (
             name: "Daylight hurts",

@@ -320,10 +320,12 @@ impl World {
     /// Hired hands who were along make their own way and do not hire on
     /// again; what they carried for the looter lies where they stood.
     fn hands_scatter(&mut self) {
+        let mut out = Vec::new();
         for h in 0..self.hire.hands.len() {
             let Some(actor) = self.hire.hands[h].actor else {
                 continue;
             };
+            out.push(h);
             let stood = self.actor(actor).pos;
             if let Some(pack) = self.hire.hands[h].pack {
                 for (item, _, _) in self.container(pack).items() {
@@ -335,6 +337,7 @@ impl World {
             self.hire.hands[h].actor = None;
             self.hire.hands[h].lot = crate::hire::Lot::Gone;
         }
+        self.couple_scatters(&out);
         self.hire.owed = 0;
         self.goods = Default::default();
         self.loot_shares.clear();
@@ -441,6 +444,7 @@ impl World {
         self.pending = None;
         self.kept.0.clear();
         self.haunt = None;
+        self.leads_pass_on();
         self.next_listener();
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.outfit(name, character, background);

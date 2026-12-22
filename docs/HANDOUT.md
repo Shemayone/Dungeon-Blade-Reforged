@@ -1303,3 +1303,16 @@ Petr approved a plan of three plotlines, built in six parts. This is the first. 
 The proclamation always promised ten thousand stags, and nothing paid them. Now the king rides to the camp when his daughter is brought home and pays before the ending screen comes up. The silver and the hall in Dunmere are paid even if the looter leaves at once, so a stray key costs nothing. The hall gives later looters of the camp three more creation points, on top of the usual cap, because by then coin has little left to buy. The hand in marriage belongs to Maelis. She answers for herself on one Empathy roll at Hard, helped by a dead Wyrm and hurt by the blood rite.
 
 What was said is stored as journal ids, so the save version stays at 66. A rescue that ended in an older save has the king come late, once. Still owed: whether the king learns which daughter opened the gate belongs to the last part of the plan.
+
+### Leads and For Vergevil, 22 December 2026 (save version 67)
+
+The second part of the plan, and the first quest anybody in camp gives. Petr set the outline: Varashi's lover Vergevil has to be rescued from a tomb, and then a remedy has to be found for what he was cursed with there.
+
+- **Leads.** U opens the promises first and the old journal second, because an open promise is what a player looks up most. At most three may be open. A lead is written in the looter's own words, gives the days left where time runs, and rings its places on the map in red. The quests belong to the camp, so the next looter goes on with them; what a looter was told or felt for goes with that looter.
+- **Talk as a tree.** `talk.rs` reads nodes from `data/text/leads.ron`. A node can wait for a stage, a fact, an earlier node, a visit, a class or the speaker's regard. A new quest adds nodes, never a second system. Node ids are hashed into saves, so renaming one forgets that it was heard.
+- **Two halves.** Vergevil hid in the coffin of a dead man's wife, and the husband now takes him for her. Bringing him home starts ten days before he walks back. The clean cure is to bring the right wife, whose name he says in his sleep and whose grave the old diggers know. Breaking her coffin also ends it, lying down in it moves the place to the looter, and the red tent offers a thread that works at once and costs Varashi's trust. The witch's salve and Sever the Thread buy three days each.
+- **The husband cannot be killed.** He goes down and puts himself together after fourteen turns, until there is nothing left to get up for. He never strikes at Vergevil, whom he takes for his wife.
+- **No dead ends.** If the days run out there are six more to fetch him, with her on guard. If he or she dies the quest closes with its own words.
+- **Rewards.** The step that got past Varashi's guard adds 1 to Defence with a weapon in hand, and the pair can be hired together for one and a half times her wage.
+
+Save 67 appends `World::quests`, two states and one actor kind. Older worlds start with no promises, and Varashi asks once she has trained or gone out with the looter in this version. Playtesting should check whether ten days is felt as pressure, and how often a field has no grave to offer.

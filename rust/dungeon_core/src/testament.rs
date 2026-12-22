@@ -810,6 +810,7 @@ impl World {
                     .map(|f| (f.title.clone(), f.text.clone()))
                     .or_else(|| World::story_entry(id))
                     .or_else(|| crate::threads::entry(id))
+                    .or_else(|| crate::talk::entry(id))
             }))
             .collect()
     }

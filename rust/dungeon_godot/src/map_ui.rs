@@ -16,6 +16,7 @@ use crate::game::Game;
 use crate::front::{dialog, FAINT, GOLD, INK, PANEL};
 const CHALK: Color = Color::from_rgba(0.95, 0.95, 0.92, 1.0);
 const RUMOUR: Color = Color::from_rgba(0.72, 0.52, 0.86, 1.0);
+const LEAD: Color = Color::from_rgba(0.93, 0.25, 0.2, 1.0);
 const WAY: Color = Color::from_rgba(0.95, 0.8, 0.4, 0.85);
 
 /// Screen pixels to a tile at each step of zoom: the whole field, then
@@ -31,6 +32,8 @@ pub(crate) enum PinKind {
     Chalk,
     Note,
     Rumour,
+    /// A place somebody in camp has sent the looter to.
+    Lead,
     /// A mound's mouth, by how it was found: open, shut, robbed, fallen.
     Mound(u8),
     Down,
@@ -407,6 +410,14 @@ impl IControl for MapUi {
                     ]);
                     c.draw_colored_polygon(&points, RUMOUR);
                 }
+                PinKind::Lead => {
+                    // A red ring round the mound's own mark.
+                    for (wide, col) in [(5.0, PANEL), (2.5, LEAD)] {
+                        c.draw_arc_ex(at, r * 1.9, 0.0, std::f32::consts::TAU, 32, col)
+                            .width(wide)
+                            .done();
+                    }
+                }
                 PinKind::Mound(look) => {
                     // A lintel with an open passage, a blocking slab, a
                     // broken post or a cross. Readable without colour.
@@ -467,9 +478,15 @@ impl IControl for MapUi {
                 && !matches!(pin.kind, PinKind::Mound(_) | PinKind::Burglar)
                 && (self.step >= 2 || near)
             {
+                // Clear of a lead's ring.
+                let out = if pin.kind == PinKind::Lead {
+                    r * 2.2 + 5.0
+                } else {
+                    r
+                };
                 text(
                     &mut c,
-                    at + Vector2::new(r + 3.0, 4.0),
+                    at + Vector2::new(out + 3.0, 4.0),
                     &pin.text,
                     13,
                     if pin.kind == PinKind::Chalk {
@@ -710,7 +727,12 @@ impl MapUi {
             .data
             .pins
             .iter()
-            .filter(|p| matches!(p.kind, PinKind::Chalk | PinKind::Note | PinKind::Rumour))
+            .filter(|p| {
+                matches!(
+                    p.kind,
+                    PinKind::Chalk | PinKind::Note | PinKind::Rumour | PinKind::Lead
+                )
+            })
             .map(|p| p.cell)
             .collect();
         cells.sort_by_key(|c| (c.1, c.0));

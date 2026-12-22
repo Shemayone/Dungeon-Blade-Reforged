@@ -98,3 +98,16 @@ test("ordinary dialogue keeps map keys, skill names, journal IDs and key binding
     hire.value = "A {share}% share and {wage} silver.";
     assert.equal(parse(write(trainer), "varashi.ron").fields.find(f => f.path[0] === "hire").value, hire.value);
 });
+
+test("the talk of the leads shows its words and speakers and hides its links", () => {
+    const b = load("leads");
+    const talk = b.groups.filter(g => g.key.startsWith("talk/"));
+    assert.ok(talk.length > 20);
+    assert.ok(talk.every(g => g.who));
+    const parts = new Set(talk.flatMap(g => g.fields.map(f => f.path[2])));
+    assert.deepEqual([...parts].sort(), ["answer", "ask"]);
+    const node = talk[0].fields.find(f => f.path[2] === "answer");
+    node.value = "Ask [lover].";
+    const saved = write(b, names);
+    assert.equal(saved, b.source.slice(0, node.start) + '"Ask [lover]."' + b.source.slice(node.end));
+});

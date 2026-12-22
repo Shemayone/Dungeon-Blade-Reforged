@@ -403,6 +403,35 @@ BEDROLL = """
 .....kkkkkkkkkkkkkkkkkkkk
 """
 
+# A grey-green cloak rolled round what is left of a woman, tied with cord.
+# Her comb is pushed through the knot.
+BRIDE_BONES = """
+................................
+................................
+......kkkkkkkkkkkkkkkkkkkkk
+.....keSSSSkLkSSSeeSSkLkSSSSk
+....kSeeSSSkLkSSSSSSSkLkSSeeSk
+...kSSSSSSSklkSSSSSSSklkSSSSS9k
+..kEkSSS99SklkS99SSSSklkSS99S9k
+..kEEkSSSSSklkkkkkSSSklkSSSSS9k
+..kEIkSS999kLkGJGJk99klk99SS99k
+..kIik99SSSklkOGOGkSSkLkSS9999k
+...kk999999klkGkGkG99klk99999k
+....k999999kLkkkkkk99klk9999k
+.....kkkkkkkkkkkkkkkkkkkkkkk
+................................
+"""
+
+BRIDE_BONES_GROUND = """
+..kkkkkkkkkkkkkkkk
+.keSSkLkSSeSkLkSSk
+kEkSSklkSSSSklkSS9k
+kEIkSklkGJGkklkS99k
+kIik9klkGkGkklk999k
+.kk99klk9999klk99k
+...kkkkkkkkkkkkkk
+"""
+
 BEDROLL_GROUND = """
 ..kkkkkkkkkkkkkkkk
 .kQQQkhQQQQQkhQQQQk
@@ -935,6 +964,7 @@ EXTRA = {
     "caged_finch": (CAGED_FINCH, ("same",), (1, 2)),
     "candle": (CANDLE, ("same",)),
     "bedroll": (BEDROLL, ("own", BEDROLL_GROUND), (2, 2)),
+    "rolled_cloak": (BRIDE_BONES, ("own", BRIDE_BONES_GROUND), (2, 1)),
     "flask_of_spirits": (FLASK_OF_SPIRITS, ("same",)),
     "smoke_pot": (SMOKE_POT, ("same",)),
     "ghost_salt": (GHOST_SALT, ("same",)),

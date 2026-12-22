@@ -154,9 +154,11 @@ impl ActorKind {
         match self {
             Self::RatPack => (Sound::RatScurry, loud::WALK),
             Self::BoneWalker => (Sound::BoneRattle, loud::WALK),
-            Self::Shambler | Self::BogDead | Self::Bogwalker | Self::BoneHeap => {
-                (Sound::ShamblerDrag, loud::DRAG)
-            }
+            Self::Shambler
+            | Self::BogDead
+            | Self::Bogwalker
+            | Self::WaitingHusband
+            | Self::BoneHeap => (Sound::ShamblerDrag, loud::DRAG),
             Self::GraveBeetle => (Sound::BeetleClick, loud::WALK),
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
@@ -175,9 +177,11 @@ impl ActorKind {
         match self {
             Self::RatPack => Sound::RatSqueak,
             Self::BoneWalker => Sound::BoneRattle,
-            Self::Shambler | Self::BogDead | Self::Bogwalker | Self::BoneHeap => {
-                Sound::ShamblerGroan
-            }
+            Self::Shambler
+            | Self::BogDead
+            | Self::Bogwalker
+            | Self::WaitingHusband
+            | Self::BoneHeap => Sound::ShamblerGroan,
             Self::Ghoul => Sound::GhoulSnarl,
             Self::GraveBeetle => Sound::BeetleClick,
             Self::CryptSpider => Sound::SpiderSkitter,
@@ -760,6 +764,9 @@ impl World {
             return spent;
         }
         if let Some(spent) = self.hired_turn(id, events) {
+            return spent;
+        }
+        if let Some(spent) = self.groom_turn(id) {
             return spent;
         }
         if let Some(spent) = self.gang_turn(id, events) {

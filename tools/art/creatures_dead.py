@@ -537,6 +537,61 @@ def noble(pose, rank):
 
 
 # Basalt, squared off joints and the blind face of a buried idol.
+RINGED = """
+.........iI
+..iIi..iFIi
+.iFIIiIFIi
+iIFIIIIIi..J
+wiIIIFIIIJGOI
+.wiIIIIIIIiiw
+..wwiiiiiw
+"""
+
+
+def groom(pose):
+    """The waiting husband: rusted plate, lank hair, and a hand held out
+    for somebody to take. The ring is still on it."""
+    f = Creature()
+    step = pose == 2
+    x = 4 if step else 0
+    y = (0, 1, 2, 1)[pose]
+    f.stamp(6+x, 15+y, tint(CLOAK, "bBaA", "KwWi"))
+    f.stamp(12, 37, tint(LEGS, "fdDHwWlL", "wiIFkwWl"))
+    f.stamp(14, 33, tint(COAT, "bBaA", "KwWi"))
+    # The arm he holds out, level, palm up. A blow is the same arm swung.
+    if step:
+        f.stroke("k1oO1k", (34+x, 22+y), (42, 23))
+        f.bone((42, 24), (48, 27))
+        f.stamp(46, 24, CLAW)
+    else:
+        f.stroke("k1oO1k", (34, 21+y), (40, 27+y))
+        f.bone((40, 27+y), (46, 28+y))
+        f.stamp(45, 23+y, RINGED)
+    f.stamp(17+x, 15+y, tint(CUIRASS, "GJ1234OopRr", "OLwoOLo11Kk"))
+    f.stamp(24+x, 7+y, tint(SKULL, "X", "a"))
+    # Hair the damp has kept.
+    f.stamp(20+x, 4+y, """
+        ......WWlWWW
+        ....WWlLlWWlW
+        ...WlLWWWwwWWw
+        ..WlWWwwwwwwww
+        ..WlWww.....w
+        ..WWWw
+        .WlWw
+        .WlWw
+        .WWww
+        WlWw
+        WWw
+        Ww.w
+        w
+    """)
+    # The arm at his side drags what is left of its glove.
+    f.bone((18+x, 21+y), (12+x, 32+y), (15+x, 41+y))
+    f.stamp(11+x, 17+y, "..oOLo\n.oOLLOo\noOLOOo1\nooOoo11\n.1oo1")
+    f.stamp(11+x, 40+y, CLAW)
+    return f.down() if pose == 3 else f
+
+
 IDOL = """
 .......2222222
 .....23333333322
@@ -769,5 +824,6 @@ def lich(pose):
 
 CREATURES.update({
     "bone_heap": strip_poses(heap),
+    "waiting_husband": strip_poses(groom),
     "hand_of_the_lich": strip_poses(lich),
 })

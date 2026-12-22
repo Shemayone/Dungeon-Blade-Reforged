@@ -35,6 +35,10 @@
         "guide": "Radnar",
         "guide_title": "the Redhair",
         "fighter": "Varashi",
+        "lover": "Vergevil",
+        // The couple whose tomb he was lost in (leads.ron).
+        "groom": "Wulmar",
+        "bride": "Sunniva",
         "trail": "the Spade Road",
         "deep": "the Undermoor",
 

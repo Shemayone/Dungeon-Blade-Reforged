@@ -2,6 +2,7 @@
 use crate::camp_walkers::Activity;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::story::Entry;
+use crate::talk::Who;
 use crate::{
     check, Action, ActorId, Approach, Background, Band, Deal, Event, GridPos, Skill, Standing,
     StructureKind, Trader, World,
@@ -199,6 +200,8 @@ impl World {
     pub(crate) fn speak_on_road(&self, p: GridPos, events: &mut Vec<Event>) -> u32 {
         if self.fighter_position() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Fighter));
+        } else if self.vergevil_position() == Some(p) && self.beside(p) {
+            events.push(Event::Dialogue(Topic::Lover));
         } else if self.radnar_at_alehouse() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Advice(
                 crate::tutorial::Advice::Welcome,
@@ -349,6 +352,14 @@ impl World {
                         crate::varashi::introduction(),
                         Next::Page(Topic::Fighter),
                     ));
+                }
+                let who = match t {
+                    Trader::Diggers => Some(Who::Diggers),
+                    Trader::Witch => Some(Who::Witch),
+                    _ => None,
+                };
+                if let Some(who) = who.filter(|_| more) {
+                    replies.extend(self.talk_roots(who));
                 }
                 if more && t == Trader::Keeper {
                     replies.push(plain(raid_question(), page(Subject::Raids(0))));
