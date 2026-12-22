@@ -61,7 +61,9 @@ extends Node
 ## `--scenario=story` plays the first act: the proclamation, the veiled
 ## buyer's three errands (a mask, three jars, the name over a marked
 ## door), the dead that follows, and the palisade that opens the second.
-## Exits with code 0 when every step ran.
+## Exits with code 0 and prints "script finished" when every step ran.
+
+const SHIELD := preload("res://tests/shield.gd")
 
 var out_dir := "user://smoke"
 var scenario := "expedition"
@@ -77,9 +79,11 @@ func _ready() -> void:
 			out_dir = arg
 	if scenario == "combat":
 		add_child(preload("res://tests/combat.tscn").instantiate())
+		add_child(SHIELD.new())
 		return
 	if scenario == "magic":
 		add_child(preload("res://tests/magic.tscn").instantiate())
+		add_child(SHIELD.new())
 		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	# Every script but "continue" starts from nothing saved.
@@ -95,6 +99,7 @@ func _ready() -> void:
 						DirAccess.remove_absolute(dir.path_join(file))
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	add_child(SHIELD.new())
 	if scenario == "opening":
 		if OS.has_feature("template") and DisplayServer.get_name() != "headless":
 			var settings := ConfigFile.new()
@@ -332,6 +337,8 @@ func _finish() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.3).timeout
+	# tools/smoke_all.sh looks for this: Quit on the title exits 0 too.
+	print("script finished")
 	get_tree().quit(0)
 
 func _key(code: Key, shift := false) -> void:
@@ -341,7 +348,7 @@ func _key(code: Key, shift := false) -> void:
 		ev.physical_keycode = code
 		ev.shift_pressed = shift
 		ev.pressed = pressed
-		Input.parse_input_event(ev)
+		SHIELD.send(ev)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# Both the menu and the creation screen defer the start until the
@@ -773,7 +780,7 @@ func _pack_drag(start: Vector2, finish: Vector2, cancel := false) -> void:
 			move.position = at
 			move.global_position = at
 			move.button_mask = MOUSE_BUTTON_MASK_LEFT
-			Input.parse_input_event(move)
+			SHIELD.send(move)
 			await get_tree().process_frame
 			if cancel:
 				await _shot("65a_placement")
@@ -783,7 +790,7 @@ func _pack_drag(start: Vector2, finish: Vector2, cancel := false) -> void:
 		event.global_position = at
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		SHIELD.send(event)
 		await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -795,7 +802,7 @@ func _click(x: float, y: float, button := MOUSE_BUTTON_LEFT) -> void:
 		event.global_position = at
 		event.button_index = button
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		SHIELD.send(event)
 		await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -807,12 +814,12 @@ func _double_click(x: float, y: float) -> void:
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.double_click = true
 	event.pressed = true
-	Input.parse_input_event(event)
+	SHIELD.send(event)
 	await get_tree().process_frame
 	event = event.duplicate()
 	event.double_click = false
 	event.pressed = false
-	Input.parse_input_event(event)
+	SHIELD.send(event)
 	await get_tree().process_frame
 	await get_tree().process_frame
 
@@ -2446,7 +2453,7 @@ func _type(text: String) -> void:
 		ev.unicode = text.unicode_at(i)
 		ev.keycode = KEY_SPACE if text[i] == " " else (text.to_upper().unicode_at(i) as Key)
 		ev.pressed = true
-		Input.parse_input_event(ev)
+		SHIELD.send(ev)
 		await get_tree().process_frame
 
 func _place() -> Vector2i:
@@ -4848,7 +4855,7 @@ func _run_dialogue() -> void:
 			return _fail("a checked reply is missing " + line)
 	var hover := InputEventMouseMotion.new()
 	hover.position = _viewport_point(Vector2(540, 522))
-	Input.parse_input_event(hover)
+	SHIELD.send(hover)
 	await _shot("dialogue_bottom")
 	if get_viewport().get_camera_2d().offset.y <= 0:
 		return _fail("both speakers should be above the choices")

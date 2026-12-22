@@ -373,7 +373,7 @@ Pipe long test output through `grep -E "test result|panicked|FAILED"`: a failed 
 
 ## 10. Scripted runs: the smoke test and the playtest driver
 
-**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
+**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `shield.gd` keeps the real mouse and keyboard out, so somebody can work at the same desk: send events with `SHIELD.send(event)`, because any other event is dropped. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
 
 ```sh
 GODOT=/path/to/godot OUT=/tmp/smoke tools/smoke_all.sh          # all

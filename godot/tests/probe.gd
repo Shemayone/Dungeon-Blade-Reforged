@@ -32,6 +32,8 @@ func _ready() -> void:
 		if is_instance_valid(game):
 			game.queue_free()
 		await get_tree().create_timer(0.3).timeout
+		if not failed:
+			print("script finished")
 		get_tree().quit(1 if failed else 0)
 	else:
 		_start(0)
@@ -112,6 +114,6 @@ func _key(code: Key) -> void:
 		event.keycode = code
 		event.physical_keycode = code
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		preload("res://tests/shield.gd").send(event)
 	await get_tree().process_frame
 	await get_tree().process_frame
