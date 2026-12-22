@@ -1963,6 +1963,28 @@ impl World {
         self.hand(Find::plain(kind), &mut Vec::new()).is_some()
     }
 
+    /// Count connected fires. A pot beside an obstacle leaves a group
+    /// of individual burning cells instead of a whole three-by-three patch.
+    fn fire_count(&self) -> usize {
+        let mut left: std::collections::HashSet<_> = self
+            .fires()
+            .iter()
+            .flat_map(|f| self.splash_cells(f.pos))
+            .chain(self.small_fires().iter().map(|f| f.pos))
+            .collect();
+        let mut count = 0;
+        while let Some(&start) = left.iter().next() {
+            count += 1;
+            let mut frontier = vec![start];
+            while let Some(cell) = frontier.pop() {
+                if left.remove(&cell) {
+                    frontier.extend(self.splash_cells(cell));
+                }
+            }
+        }
+        count
+    }
+
     /// The state of the looter's stores in a line, for the scripted run.
     pub fn making_line(&self) -> String {
         let kinds = [
@@ -1997,7 +2019,7 @@ impl World {
                 )),
             self.brew.tipsy_until != 0,
             self.task.is_some(),
-            self.brew.fires.len(),
+            self.fire_count(),
             self.brew.smokes.len(),
             self.brew.salt.len(),
             self.brew.lines.len(),
@@ -2575,6 +2597,19 @@ mod tests {
         }
         assert!(w.fires().is_empty());
         assert!(!w.barred(rats, at(6, 1)));
+    }
+
+    #[test]
+    fn a_pot_beside_a_sarcophagus_counts_as_one_fire() {
+        let mut w = world();
+        w.spawn_structure(StructureKind::Sarcophagus, at(5, 3));
+        w.land_firepot(at(5, 2), &mut vec![]);
+        assert!(w.burning(at(5, 2)) && !w.burning(at(5, 3)));
+        assert!(w.making_line().contains("fires 1 "));
+        w.ignite_at(at(1, 3), 5, &mut vec![]);
+        assert!(w.making_line().contains("fires 2 "));
+        w.extinguish_at(at(1, 3));
+        assert!(w.making_line().contains("fires 1 "));
     }
 
     #[test]

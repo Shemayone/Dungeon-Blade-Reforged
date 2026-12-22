@@ -16,7 +16,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **61** and loads saves from version 48 onward.
+The source build writes save version **62** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -86,7 +86,9 @@ Each new field rises to a [round central hill](docs/play/barrow-rings.png). Betw
 
 Stand beside any face of a buried mound and press **W**, then a direction, or right-click the mound and choose **Dig out the buried entrance**. The map records the entrance when you finish. On ordinary soil, press **W** then **5** to dig underfoot. A fresh patch might hold a small find. Pick it up with **,**. Press **E** to search the walls of cairns and crypts for hidden doors.
 
-Even a plundered cairn can have a loose wall stone or a burial niche behind plaster. Search beside the wall with a light. Press **X** or click the exposed stone to slide it out, or look through the bones in a niche. A secret door sometimes leads to a sealed burial chamber. Watch for a guard and check the lid for traps before opening it.
+Even a plundered cairn can hide a loose stone, a plastered niche or a secret door. Walk within two tiles of a visible wall for one chance to spot it. Look for a direction in the log and [gold corners on the tile](docs/play/passing-glance.png). Step beside it and press **X** or click to open it. If you suspect you missed something, bring a light and press **E** to search. Behind a secret door, watch for a guard and check the coffin lid for traps.
+
+Noise, looting and damage raise **Cairn disturbance**. Each cairn remembers its score. Every ten turns inside, a bone-walker may claw up from the floor or a ghost may appear. The higher the score, the greater the risk. In tier 1 and 2 crypts, each ghost has a 98% chance to be a poltergeist and a 2% chance to be a mourning shade. Poltergeists hurl loose goods, stones and bones. Each throw raises Dread. Break their line of sight or wait for them to fade. Pick up any thrown treasure at your feet.
 
 Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Visit the room before returning to camp to beat them to it. A hasty retreat can leave coins and tools behind.
 

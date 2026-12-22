@@ -52,6 +52,7 @@
         "tried": "Try this page again after another expedition.",
         "hunted": "There is no time to read with something coming for you.",
         "study": "Study {n}",
+        "study_sheet": "Study {n} from scroll",
         "learned": "The words of {n} stay with you.",
         "ash": "The scroll crumbles to ash.",
         "fail": "The words slip away.",

@@ -70,7 +70,10 @@ impl INode2D for Shadows {
             }
         }
         for (id, actor) in world.actors() {
-            if matches!(actor.kind, ActorKind::MourningShade | ActorKind::Wraith) {
+            if matches!(
+                actor.kind,
+                ActorKind::MourningShade | ActorKind::Wraith | ActorKind::Poltergeist
+            ) {
                 continue;
             }
             let Some(figure) = game.figure(id) else {

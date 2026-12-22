@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 61;
+pub const VERSION: u32 = 62;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -100,8 +100,15 @@ const MIGRATIONS: &[Migration] = &[
     before_meetings,
     before_raids,
     before_burial_profiles,
+    before_cairn_disturbance,
     before_schools,
 ];
+
+// Only worlds gain this record. restore_world_tail inserts it after the
+// burial profiles, before any actions in an older replay.
+fn before_cairn_disturbance(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Magic is appended by restore_world_tail, leaving other save file types alone.
 fn before_schools(body: &[u8]) -> Result<Vec<u8>, String> {
@@ -964,7 +971,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -995,7 +1002,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(59, Vec<crate::GridPos>);
     field!(59, Option<(crate::GridPos, u32)>);
     field!(60, Vec<crate::burials::Profile>);
-    field!(61, crate::spells::Magic);
+    field!(61, crate::disturbance::Cairns);
+    field!(62, crate::spells::Magic);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1156,6 +1164,9 @@ mod tests {
             tail.extend(postcard::to_allocvec(&w.burial_profiles).unwrap());
         }
         if version < 61 {
+            tail.extend(postcard::to_allocvec(&w.cairns).unwrap());
+        }
+        if version < 62 {
             tail.extend(postcard::to_allocvec(&w.magic).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
@@ -1171,7 +1182,7 @@ mod tests {
     }
 
     /// Historical fixtures can contain moves, but no witness trail was
-    /// recorded before v61. Preserve the rest of the world for full equality.
+    /// recorded before v62. Preserve the rest of the world for full equality.
     fn historical_visit(steps: usize) -> (World, Vec<Action>) {
         let (mut w, actions) = played(7, steps);
         w.magic.liquids = Default::default();
@@ -1179,14 +1190,33 @@ mod tests {
     }
 
     #[test]
-    fn version_60_keeps_rites_and_replay_actions_before_the_three_schools() {
+    fn version_61_keeps_rites_and_replay_actions_before_the_three_schools() {
         let (mut old, _) = played(7, 0);
         old.sorcery.known.push(crate::rite::RiteId::BlackFire);
         old.magic = Default::default();
         let actions = [Action::Wait, Action::Search];
-        let world = decode_world(&old_visit(&old, 60, None)).unwrap();
+        let world = decode_world(&old_visit(&old, 61, None)).unwrap();
         assert_eq!(world, old);
         assert!(world.knows_spell(crate::spells::Spell::BlackFire));
+        let replay = decode_replay(&old_visit(&old, 61, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
+    }
+
+    #[test]
+    fn version_60_keeps_profiles_and_actions_with_undisturbed_cairns() {
+        use crate::burials::{Hazards, Kind, Profile, Wealth};
+        let (mut old, _) = played(7, 0);
+        old.burial_profiles.push(Profile {
+            kind: Kind::Priest,
+            wealth: Wealth::Rich,
+            hazards: Hazards::Guarded,
+            decoy: None,
+        });
+        let actions = [Action::Move(Dir8::E), Action::Search, Action::Wait];
+        let world = decode_world(&old_visit(&old, 60, None)).unwrap();
+        assert_eq!(world.cairns, crate::disturbance::Cairns::default());
+        assert_eq!(world, old);
         let replay = decode_replay(&old_visit(&old, 60, Some(&actions))).unwrap();
         assert_eq!(replay.start, old);
         assert_eq!(replay.actions, actions);
@@ -1509,9 +1539,14 @@ mod tests {
         let first = world.mounds().len();
         let burials = world.burial_profiles.clone();
         assert_eq!(burials.len(), first);
+        let unrest = world.cairns.zones.entry(1).or_default();
+        unrest.level = 37;
+        unrest.turns = 9;
+        let cairns = world.cairns.clone();
         let mut shelf = FieldShelf::new(&dir);
         move_field(&mut world, 1, &mut shelf, &mut |_| {}).unwrap();
         assert_ne!(world.burial_profiles, burials);
+        assert_eq!(world.cairns, crate::disturbance::Cairns::default());
         save(&dir, &world).unwrap();
         assert_eq!(shelf.sizes().len(), 1, "the field that was left");
         assert_eq!(shelf.sizes()[0].0, 0);
@@ -1519,6 +1554,7 @@ mod tests {
         let kept = shelf.take(0).unwrap().expect("the first field");
         assert_eq!(kept.mounds().len(), first);
         assert_eq!(kept.burial_profiles, burials);
+        assert_eq!(kept.cairns, cairns);
         let loaded = load(&dir).unwrap();
         assert_eq!(loaded, world);
         assert_eq!(loaded.region().unwrap().here, 1);
@@ -1527,6 +1563,31 @@ mod tests {
         forget(&dir).unwrap();
         assert!(shelf.sizes().is_empty());
         assert_eq!(peek(&dir), Err(SaveError::Missing));
+    }
+
+    #[test]
+    fn wall_checks_and_the_partial_cairn_clock_survive_world_and_replay_saves() {
+        let mut w = World::from_rows(&["###", "#@+", "#.#", "###"], Background::Thief, 7);
+        let door = w.structures().next().unwrap().0;
+        let missed = w.spawn_structure(
+            crate::StructureKind::Flagstone,
+            w.player().pos.offset(0, -1),
+        );
+        w.structures[missed.0 as usize].hidden = true;
+        w.cairns.glanced.extend([door, missed]);
+        w.cairns.noticed.push(door);
+        let unrest = w.cairns.zones.entry(1).or_default();
+        unrest.level = 73;
+        unrest.turns = 8;
+        let header = Header::of(&w);
+        let world = decode_world(&encode(&header, &w).unwrap()).unwrap();
+        assert_eq!(world.cairns, w.cairns);
+        let mut replay = Replay::new(&world);
+        replay.actions.extend([Action::Move(Dir8::S), Action::Wait]);
+        let loaded = decode_replay(&encode(&header, &replay).unwrap()).unwrap();
+        assert_eq!(loaded.start.cairns, w.cairns);
+        assert_eq!(loaded.actions, replay.actions);
+        assert_eq!(loaded.run(), replay.run());
     }
 
     #[test]

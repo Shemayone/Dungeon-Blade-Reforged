@@ -62,11 +62,13 @@ pub enum ActorKind {
     BloodSorceress,
     /// One of the keepers, come into the deep to hold the hall's mouth.
     Sealkeeper,
+    /// A spirit that hurls loose objects in a disturbed cairn.
+    Poltergeist,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 24] = [
+    pub const CREATURES: [ActorKind; 25] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -91,6 +93,7 @@ impl ActorKind {
         Self::HandOfTheLich,
         Self::LichDragon,
         Self::RisenLooter,
+        Self::Poltergeist,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -120,6 +123,7 @@ impl ActorKind {
             "hand_of_the_lich" => Self::HandOfTheLich,
             "lich_dragon" => Self::LichDragon,
             "risen_looter" => Self::RisenLooter,
+            "poltergeist" => Self::Poltergeist,
             _ => return None,
         })
     }

@@ -311,8 +311,6 @@ impl World {
         {
             self.announce_works(&mut events);
         }
-        let lessons = self.learn_from(&events);
-        events.extend(lessons);
         if self.player().health.sore_head && self.turn() >= self.camp.sore_until {
             self.player_mut().health.sore_head = false;
             events.push(Event::Message("Your head has cleared.".into()));
@@ -320,6 +318,9 @@ impl World {
         self.second_wind(&mut events);
         self.perks_home();
         self.refresh_sight();
+        self.check_walls(before_pos, &mut events);
+        let lessons = self.learn_from(&events);
+        events.extend(lessons);
         if before_pos.level != self.player().pos.level
             && self.player().pos.level == crate::field::CRYPTS
         {
@@ -1183,6 +1184,8 @@ impl World {
         if result.success {
             st.stuck = Stuck::No;
             st.state = OpenState::Open;
+            let at = st.pos;
+            self.cairn_damage(at, events);
             events.push(Event::Message(format!(
                 "The {name} shudders, gives, and grinds open."
             )));
@@ -1594,6 +1597,7 @@ impl World {
         self.flood_turn(turns, events);
         self.breathe(turns, events);
         self.raise_alarm(turns, events);
+        self.cairn_turn(turns, events);
     }
 }
 

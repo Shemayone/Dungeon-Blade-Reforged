@@ -84,6 +84,7 @@ pub fn wanders(kind: ActorKind) -> bool {
             | ActorKind::Shambler
             | ActorKind::Ghoul
             | ActorKind::MourningShade
+            | ActorKind::Poltergeist
             | ActorKind::Wraith
     )
 }
@@ -422,6 +423,11 @@ impl World {
             return None;
         }
         let at = options[self.play_rng.below_incl(options.len() as u32 - 1) as usize];
+        let kind = if kind == ActorKind::MourningShade {
+            self.crypt_ghost(at)
+        } else {
+            kind
+        };
         let id = self.spawn_actor(kind, at)?;
         let actor = &mut self.actors[id.0 as usize];
         actor.revealed = true;

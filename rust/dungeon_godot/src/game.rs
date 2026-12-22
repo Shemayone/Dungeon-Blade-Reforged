@@ -871,6 +871,9 @@ impl INode2D for Game {
                 // Loose things are only shown while in view.
                 let shown = if visible { cell.items.len().min(3) } else { 0 };
                 for (n, i) in cell.items[cell.items.len() - shown..].iter().enumerate() {
+                    if self.feedback.airborne(*i) {
+                        continue;
+                    }
                     let at = at + Vector2::new((n + 3 - shown) as f32 * 5.0 - 10.0, 0.0);
                     let item = self.world.item(*i);
                     if !self.art.ground_item(&mut canvas, item, hovered, at) {
@@ -1240,6 +1243,13 @@ impl Game {
                 .filled(false)
                 .width(1.0)
                 .done();
+        }
+
+        // Only discoveries in sight get a mark above the stonework.
+        for p in self.world.noticed_walls() {
+            if p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1 {
+                crate::crypt::mark_find(&mut canvas, Vector2::new(p.x as f32, p.y as f32) * TILE);
+            }
         }
 
         // Animate a figure and its marks from the same pose, including
@@ -2618,11 +2628,13 @@ impl Game {
     /// Face a real hidden feature from inside the room it belongs to.
     /// The side chamber has a burial across the threshold, outside the
     /// parent room. A coffin inside a room by a short passage won't do.
+    /// "glance" starts one step outside passive range at an unvisited wall.
     #[func]
     fn stand_by_discovery(&mut self, what: GString) -> Vector2i {
         let w = &self.world;
-        let wanted = match what.to_string().as_str() {
-            "stone" => StructureKind::Flagstone,
+        let what = what.to_string();
+        let wanted = match what.as_str() {
+            "stone" | "glance" => StructureKind::Flagstone,
             "niche" => StructureKind::Niche,
             "chamber" => StructureKind::SecretDoor,
             _ => return Vector2i::new(-1, -1),
@@ -2643,6 +2655,21 @@ impl Game {
                 let at = p.offset(dx, dy);
                 if !room.holds(at) || !w.is_passable(at) || w.actor_at(at).is_some() {
                     continue;
+                }
+                if what == "glance" {
+                    if w.is_remembered(p)
+                        || !(1..=3).all(|n| {
+                            let q = p.offset(dx * n, dy * n);
+                            room.holds(q)
+                                && w.is_passable(q)
+                                && level.tile(q.x, q.y).level_change().is_none()
+                                && w.actor_at(q).is_none()
+                                && !w.traps().iter().any(|t| t.pos == q && t.is_armed())
+                        })
+                    {
+                        continue;
+                    }
+                    return Some((p.offset(dx * 3, dy * 3), p));
                 }
                 if wanted == StructureKind::SecretDoor {
                     let grave = p.offset(-2 * dx, -2 * dy);
@@ -2668,6 +2695,45 @@ impl Game {
         Vector2i::new(p.x, p.y)
     }
 
+    /// The disturbance shown in the strip, or -1 outside a crypt.
+    #[func]
+    fn qa_cairn_disturbance(&self) -> i32 {
+        self.world.cairn_disturbance().map_or(-1, |n| n as i32)
+    }
+
+    /// Stage a throw on open ground in the current chamber. The next
+    /// ordinary turn chooses ammunition, moves it and plays the attack.
+    #[func]
+    fn qa_poltergeist(&mut self) -> bool {
+        let w = &mut self.world;
+        let here = w.player().pos;
+        // Keep the throwing pose above the log even at double zoom.
+        let place = (-5..=5)
+            .flat_map(|x| (-3..=2).map(move |y| here.offset(x, y)))
+            .filter(|&p| {
+                w.is_visible(p)
+                    && w.zone_at(p) == w.zone_at(here)
+                    && w.is_passable(p)
+                    && w.actor_at(p).is_none()
+                    && w.levels[p.level]
+                        .cell(p.x, p.y)
+                        .is_some_and(|c| !c.has_entities())
+                    && dungeon_core::path::line_clear((p.x, p.y), (here.x, here.y), |x, y| {
+                        w.blocks_sight(GridPos::new(here.level, x, y))
+                    })
+            })
+            .max_by_key(|&p| (here.distance(p), p.x, -(p.y - here.y).abs()));
+        place.is_some_and(|p| {
+            w.spawn_actor(dungeon_core::ActorKind::Poltergeist, p)
+                .is_some()
+                && w.spawn_item(
+                    dungeon_core::ItemKind::Ring,
+                    dungeon_core::ItemLocation::Ground(p),
+                )
+                .is_some()
+        })
+    }
+
     /// Report what the looter can see and use at the chosen wall or
     /// burial. If X offered several choices, report the actual menu key.
     #[func]
@@ -2676,6 +2742,9 @@ impl Game {
         let p = GridPos::new(w.player().pos.level, tile.x, tile.y);
         if !w.is_visible(p) {
             return GString::from("unseen");
+        }
+        if w.noticed_walls().any(|wall| wall == p) {
+            return GString::from("noticed");
         }
         let Some((_, s)) = w.structures().find(|(_, s)| s.pos == p && !s.gone) else {
             return GString::from("missing");
@@ -6934,7 +7003,7 @@ impl Game {
                 }
                 Event::Paid => self.audio.play("trade_coins"),
                 Event::Advanced => self.audio.play("check_critical"),
-                Event::Blocked | Event::Cast(_) => {}
+                Event::Blocked | Event::Cast(_) | Event::Hurled { .. } => {}
                 Event::Check(roll) => {
                     self.audio.play("dice_roll");
                     self.audio

@@ -1508,9 +1508,20 @@ mod tests {
         let at = w.player().pos;
         let marker = w.spawn_structure(StructureKind::Rubble, at.offset(1, 0));
         to_camp(&mut w);
+        let door = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::SecretDoor)
+            .unwrap()
+            .0;
+        w.cairns.glanced.push(door);
+        let unrest = w.cairns.zones.entry(1).or_default();
+        unrest.level = 29;
+        unrest.turns = 7;
+        let local = w.cairns.clone();
         w.learn_field(1);
         let mut shelf = MemoryShelf::default();
         move_field(&mut w, 1, &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.cairns, crate::disturbance::Cairns::default());
         assert!(!w
             .structures()
             .any(|(_, s)| s.kind == StructureKind::Rubble && s.pos == at.offset(1, 0)));
@@ -1518,6 +1529,7 @@ mod tests {
         move_field(&mut w, 0, &mut shelf, &mut |_| {}).unwrap();
         assert_eq!(w.structure(marker).kind, StructureKind::Rubble);
         assert_eq!(w.structure(marker).pos, at.offset(1, 0));
+        assert_eq!(w.cairns, local);
         assert_eq!(w.player().pos, at, "the trail comes out where it did");
     }
 

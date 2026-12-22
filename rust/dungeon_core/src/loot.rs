@@ -912,6 +912,15 @@ impl World {
         self.start_hunting(id, false, events);
     }
 
+    /// Once spotted, a secret door works just like an ordinary shut door.
+    pub(crate) fn uncover_structure(&mut self, id: StructureId) {
+        let st = &mut self.structures[id.0 as usize];
+        st.hidden = false;
+        if st.kind == StructureKind::SecretDoor {
+            st.kind = StructureKind::Door;
+        }
+    }
+
     /// A successful search reveals nearby hidden structures and the
     /// false bottoms of open coffins. Returns how many were found.
     pub(crate) fn find_caches(&mut self, events: &mut Vec<Event>) -> u32 {
@@ -937,13 +946,11 @@ impl World {
             if st.hidden {
                 let kind = st.kind;
                 let at = st.pos;
-                self.structures[i].hidden = false;
+                self.uncover_structure(id);
                 events.push(Event::Message(
                     match kind {
                         crate::entity::StructureKind::Coffin => crate::burials::discovery(self, at),
-                        crate::entity::StructureKind::SecretDoor => {
-                            // Found, it is a door like any other.
-                            self.structures[i].kind = crate::entity::StructureKind::Door;
+                        StructureKind::SecretDoor => {
                             "A draught moves along the wall. There is a door here, faced with stone to pass for wall."
                         }
                         crate::entity::StructureKind::Phylactery => {

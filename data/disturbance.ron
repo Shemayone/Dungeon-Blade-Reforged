@@ -1,0 +1,24 @@
+// Each mound's crypt has a separate clock. A sound above quiet adds
+// one point per started group of noise_step. Silent cues never count.
+(
+    interval: 10,
+    quiet: 1,
+    noise_step: 3,
+    plunder: 4,
+    damage: 8,
+    warning: 50,
+    // At a score of 50 the chance is half of chance_at_full.
+    // Ghost is the percentage of successful awakenings that are spirits.
+    tiers: [
+        (chance_at_full: 4,  ghost: 75),
+        (chance_at_full: 6,  ghost: 75),
+        (chance_at_full: 8,  ghost: 25),
+        (chance_at_full: 12, ghost: 30),
+        (chance_at_full: 16, ghost: 35),
+    ],
+    relief: 25,
+    // Percentage of ghost appearances that still produce a mourning
+    // shade below its normal tier, whether stirred up or wandering.
+    starter_shade: 2,
+    poltergeist: (range: 8, max_weight: 20, interval: 3, lifetime: 9, dread: 1),
+)

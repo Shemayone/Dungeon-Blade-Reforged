@@ -28,6 +28,7 @@ const FLAME: Color = Color::from_rgba8(232, 164, 64, 255);
 const COLD: Color = Color::from_rgba8(150, 190, 200, 255);
 const LOAD: Color = Color::from_rgba8(170, 150, 110, 255);
 const HEAVY: Color = Color::from_rgba8(200, 80, 60, 255);
+const DISTURBANCE: Color = Color::from_rgba8(230, 114, 68, 255);
 const EMPTY: Color = Color::from_rgba8(30, 34, 34, 230);
 const BACKING: Color = Color::from_rgba8(10, 10, 10, 216);
 const WOUND_LIGHT: Color = Color::from_rgba8(220, 170, 70, 255);
@@ -372,6 +373,14 @@ fn strip(world: &World) -> Vec<Bar> {
             HEAVY
         },
     });
+    if let Some(level) = world.cairn_disturbance() {
+        bars.push(Bar {
+            label: world.cairn_label().into(),
+            value: format!("{level} of 100"),
+            fill: level as f32 / 100.,
+            color: DISTURBANCE,
+        });
+    }
     bars
 }
 

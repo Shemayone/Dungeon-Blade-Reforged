@@ -2,9 +2,10 @@
 //! These snapshots never own actions or advance the simulation.
 use dungeon_core::fight::{Combatant, Impact, Strike};
 use dungeon_core::wound::Severity;
-use dungeon_core::{ActorId, Blow, Event, GridPos, World};
+use dungeon_core::{ActorId, Blow, Event, GridPos, ItemId, World};
 use godot::classes::{CanvasItem, Font};
 use godot::prelude::*;
+use std::collections::VecDeque;
 
 use crate::art::{Art, Pose};
 use crate::magic::Magic;
@@ -14,6 +15,7 @@ use crate::paint::TILE;
 pub struct Feedback {
     pub magic: Option<Magic>,
     strikes: Vec<Strike>,
+    throws: VecDeque<Throw>,
     index: usize,
     elapsed: f32,
     /// Keep a direct attack facing its foe through the reply. A new
@@ -31,6 +33,75 @@ pub struct Figure {
 
 pub(crate) fn center(p: GridPos) -> Vector2 {
     (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
+}
+
+struct Throw {
+    // Keep the order among attacks without assigning a combat roll to dread.
+    after_strikes: usize,
+    actor: ActorId,
+    from: GridPos,
+    to: GridPos,
+    item: Option<ItemId>,
+    bone: bool,
+}
+
+impl Throw {
+    const FLIGHT: f32 = 0.28;
+    const IMPACT: f32 = 0.16;
+
+    fn position(&self, world: &World, t: f32) -> Option<Vector2> {
+        let start = center(self.from);
+        let at = start + (center(self.to) - start) * t + Vector2::UP * (36. * t * (1. - t));
+        let cell = (at / TILE).floor();
+        world
+            .is_visible(GridPos::new(self.to.level, cell.x as i32, cell.y as i32))
+            .then_some(at.round())
+    }
+
+    fn draw(&self, c: &mut Gd<CanvasItem>, world: &World, art: &Art, elapsed: f32) {
+        const GLOW: Color = Color::from_rgba8(143, 255, 226, 255);
+        if elapsed >= Self::FLIGHT {
+            burst(
+                c,
+                center(self.to),
+                GLOW,
+                (elapsed - Self::FLIGHT) / Self::IMPACT,
+                1.4,
+            );
+            return;
+        }
+        let t = elapsed / Self::FLIGHT;
+        let Some(at) = self.position(world, t) else {
+            return;
+        };
+        if let Some(tail) = self.position(world, (t - 0.1).max(0.)) {
+            stroke(c, tail, at, GLOW, 1.5);
+        }
+        c.draw_set_transform_ex(at)
+            .rotation(t * std::f32::consts::TAU)
+            .done();
+        let area = Rect2::new(Vector2::splat(-9.), Vector2::splat(18.));
+        if !self
+            .item
+            .is_some_and(|id| art.inventory_item(c, world.item(id), area))
+        {
+            if self.bone {
+                stroke(c, Vector2::new(-6., 0.), Vector2::new(6., 0.), IVORY, 2.);
+                for x in [-6., 6.] {
+                    stroke(c, Vector2::new(x, -1.5), Vector2::new(x, 1.5), IVORY, 2.5);
+                }
+            } else {
+                c.draw_circle(Vector2::ZERO, 5., Color::from_rgba8(56, 51, 69, 255));
+                c.draw_circle(
+                    Vector2::new(-1., -1.),
+                    3.5,
+                    Color::from_rgba8(168, 157, 160, 255),
+                );
+                c.draw_circle(Vector2::new(-2., -3.), 1.5, IVORY);
+            }
+        }
+        c.draw_set_transform(Vector2::ZERO);
+    }
 }
 
 fn direction(s: Strike) -> Vector2 {
@@ -63,12 +134,32 @@ impl Feedback {
     pub fn start(&mut self, world: &World, events: &[Event]) {
         self.magic = None;
         self.strikes.clear();
+        self.throws.clear();
         self.index = 0;
         self.elapsed = 0.;
         self.player_right = None;
         for event in events {
             if let Event::Cast(cast) = event {
                 self.magic = Magic::start(world, cast);
+            }
+            if let Event::Hurled {
+                actor,
+                from,
+                to,
+                item,
+                bone,
+            } = *event
+            {
+                if world.is_visible(from) && world.is_visible(to) {
+                    self.throws.push_back(Throw {
+                        after_strikes: self.strikes.len(),
+                        actor,
+                        from,
+                        to,
+                        item,
+                        bone,
+                    });
+                }
             }
             if let Event::Strike(strike) = event {
                 let mut s = *strike;
@@ -89,6 +180,14 @@ impl Feedback {
             }
             return;
         }
+        if self.throwing().is_some() {
+            self.elapsed += delta.min(0.05);
+            if self.elapsed >= Throw::FLIGHT + Throw::IMPACT {
+                self.throws.pop_front();
+                self.elapsed = 0.;
+            }
+            return;
+        }
         let Some(s) = self.current() else { return };
         if s.attacker.id == ActorId::PLAYER && direction(s).x != 0. {
             self.player_right = Some(s.defender.at.x > s.attacker.at.x);
@@ -103,6 +202,21 @@ impl Feedback {
 
     fn current(&self) -> Option<Strike> {
         self.strikes.get(self.index).copied()
+    }
+
+    fn throwing(&self) -> Option<&Throw> {
+        self.throws
+            .front()
+            .filter(|h| h.after_strikes == self.index)
+    }
+
+    // The simulation already put it at the looter's feet. Keep it off
+    // the floor while its throw is queued or still in flight.
+    pub fn airborne(&self, id: ItemId) -> bool {
+        self.throws.iter().enumerate().any(|(i, h)| {
+            h.item == Some(id)
+                && (i > 0 || h.after_strikes > self.index || self.elapsed < Throw::FLIGHT)
+        })
     }
 
     // Negative during approach, zero at contact, one on the last frame.
@@ -158,6 +272,15 @@ impl Feedback {
             hits: pending.map_or(actor.hits_taken, |who| who.hits_taken),
         };
         if self.magic.is_some() {
+            return Some(f);
+        }
+        if let Some(h) = self.throwing() {
+            if id == h.actor && self.elapsed < Throw::FLIGHT {
+                f.pose = Pose::Strike;
+                if f.tile.x != h.to.x {
+                    f.right = f.tile.x < h.to.x;
+                }
+            }
             return Some(f);
         }
         let Some(s) = self.current() else {
@@ -236,6 +359,13 @@ impl Feedback {
         if self.magic.is_some() {
             return String::new();
         }
+        if self.throwing().is_some() {
+            return if self.elapsed < Throw::FLIGHT {
+                "hurl flight".into()
+            } else {
+                "hurl contact".into()
+            };
+        }
         let Some(s) = self.current() else {
             return String::new();
         };
@@ -262,6 +392,10 @@ impl Feedback {
     pub fn draw(&self, c: &mut Gd<CanvasItem>, font: &Gd<Font>, world: &World, art: &Art) {
         if let Some(magic) = &self.magic {
             magic.draw(c, font, art);
+            return;
+        }
+        if let Some(h) = self.throwing() {
+            h.draw(c, world, art, self.elapsed);
             return;
         }
         let Some(s) = self.current() else { return };
@@ -449,6 +583,10 @@ fn sparks(c: &mut Gd<CanvasItem>, p: Vector2, color: Color, t: f32, result: Impa
         }
         _ => 1.,
     };
+    burst(c, p, color, t, scale);
+}
+
+fn burst(c: &mut Gd<CanvasItem>, p: Vector2, color: Color, t: f32, scale: f32) {
     for i in 0..8 {
         let angle = i as f32 * std::f32::consts::FRAC_PI_4 + 0.28;
         let v = Vector2::new(angle.cos(), angle.sin()) * scale;
@@ -468,7 +606,7 @@ fn sparks(c: &mut Gd<CanvasItem>, p: Vector2, color: Color, t: f32, result: Impa
 mod tests {
     use super::*;
     use crate::qa::combat_arena;
-    use dungeon_core::{Action, Interaction, InteractionTarget};
+    use dungeon_core::{Action, Interaction, InteractionTarget, ItemKind, ItemLocation};
 
     fn attack(w: &mut World, dx: i32, blow: Blow) -> (ActorId, Vec<Event>) {
         let foe = w.actor_at(w.player().pos.offset(dx, 0)).unwrap();
@@ -477,6 +615,63 @@ mod tests {
             Interaction::Attack(blow),
         ));
         (foe, events)
+    }
+
+    #[test]
+    fn a_hurled_find_arcs_from_its_tile_and_stays_out_of_the_fog() {
+        let mut world = combat_arena("bow", 7).unwrap();
+        let to = world.player().pos;
+        let actor = world
+            .spawn_actor(dungeon_core::ActorKind::Poltergeist, to.offset(-1, 0))
+            .unwrap();
+        let from = to.offset(4, 0);
+        let ring = world
+            .spawn_item(ItemKind::Ring, ItemLocation::Ground(to))
+            .unwrap();
+        let other = world
+            .spawn_item(ItemKind::Ring, ItemLocation::Ground(to))
+            .unwrap();
+        let hurl = |from, to| Event::Hurled {
+            actor,
+            from,
+            to,
+            item: Some(ring),
+            bone: false,
+        };
+        let mut f = Feedback::default();
+        let dark = GridPos::new(1, to.x, to.y);
+        f.start(&world, &[hurl(dark, to), hurl(from, dark)]);
+        assert!(f.throwing().is_none());
+        f.start(&world, &[hurl(from, to)]);
+        let h = f.throwing().unwrap();
+        assert_eq!(h.position(&world, 0.), Some(center(from)));
+        assert_eq!(
+            h.position(&world, 0.5),
+            Some(center(to.offset(2, 0)) + Vector2::UP * 9.)
+        );
+        assert_eq!(h.position(&world, 1.), Some(center(to)));
+        assert_eq!(f.sample(), "hurl flight");
+        assert!(f.airborne(ring));
+        assert!(!f.airborne(other));
+        let ghost = f.figure(actor, &world, Pose::Idle).unwrap();
+        assert_eq!((ghost.pose, ghost.right), (Pose::Strike, true));
+        for _ in 0..6 {
+            f.tick(0.05);
+        }
+        assert_eq!(f.sample(), "hurl contact");
+        assert!(!f.airborne(ring));
+        assert_eq!(
+            f.figure(actor, &world, Pose::Idle).unwrap().pose,
+            Pose::Idle
+        );
+        for _ in 0..3 {
+            f.tick(0.05);
+        }
+        assert!(f.throwing().is_none());
+        f.start(&world, &[hurl(from, to)]);
+        f.start(&world, &[]);
+        assert!(f.throwing().is_none());
+        assert!(!f.airborne(ring));
     }
 
     #[test]

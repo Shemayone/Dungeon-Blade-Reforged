@@ -750,7 +750,11 @@ impl World {
                     .clone()
                     .unwrap_or_else(|| format!("{} · {}", item.display_name(), s.about()));
                 rows.push(RiteRow {
-                    label: named("study", s.name()),
+                    label: if item.kind == ItemKind::SpellScroll {
+                        named("study_sheet", s.name())
+                    } else {
+                        named("study", s.name())
+                    },
                     price: named("read_time", RULES.study_turns),
                     note,
                     live: bar.is_none(),
