@@ -448,10 +448,17 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
         }
     }
     raised.sort_by_key(|(i, _)| *i);
+    let mut customs = stage_rng(seed, "burial customs");
+    let mut hazards = stage_rng(seed, "burial traps");
+    let mut chiefs = Vec::new();
     for (i, mound) in raised {
-        let (mound, info) = finish_mound(&mut world, &plans[i], mound);
+        let start = world.traps.len();
+        let (mound, info, chief) = finish_mound(&mut world, &plans[i], mound);
+        chiefs.push(chief);
         world.mounds.push(mound);
         world.mound_info.push(info);
+        let armed = c.mounds.states[plans[i].state].traps_armed;
+        crate::burials::prepare(&mut world, start, armed, &mut customs, &mut hazards);
     }
     dress_walls(&mut world, CRYPTS);
     if let Some(plan) = &maze_plan {
@@ -481,9 +488,11 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     world.chain_the_princess();
     world.rng = after;
 
+    crate::burials::count_defences(&mut world);
     world.build_camp(trailhead);
     world.player_mut().pos = trailhead;
     crate::antiquities::place(&mut world, seed);
+    crate::burials::conceal(&mut world, seed, &chiefs);
     crate::secrets::place(&mut world, seed);
     world
 }
@@ -555,7 +564,7 @@ fn finish_mound(
     world: &mut World,
     plan: &Plan,
     raised: Raised,
-) -> ((GridPos, MoundState), MoundInfo) {
+) -> ((GridPos, MoundState), MoundInfo, Option<crate::StructureId>) {
     let def = &content().mounds.states[plan.state];
     let state = state_of(&def.id);
     let Raised {
@@ -587,7 +596,7 @@ fn finish_mound(
     }
 
     let chambers = (crypt.len() + tombs) as u8;
-    populate(world, &crypt, &crypt_fill(plan, tier, rank));
+    let chief = populate(world, &crypt, &crypt_fill(plan, tier, rank));
     let info = MoundInfo {
         size: plan.size as u8,
         rect: plan.rect,
@@ -596,7 +605,7 @@ fn finish_mound(
         chambers,
         lair: crypt.iter().any(|ch| ch.role == Role::Lair),
     };
-    ((mouth, state), info)
+    ((mouth, state), info, chief)
 }
 
 /// Where a stamp is being cut: the level and the zone it belongs to.
@@ -1519,7 +1528,11 @@ fn crypt_fill<'a>(plan: &Plan, tier: u8, rank: Rank) -> Fill<'a> {
     }
 }
 
-pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
+pub(crate) fn populate(
+    world: &mut World,
+    crypt: &[Chamber],
+    fill: &Fill,
+) -> Option<crate::StructureId> {
     let (tier, rank, robbed, tomb_state) = (fill.tier, fill.chief, fill.robbed, fill.tomb_state);
 
     // Whoever the mound was raised for lies in the best place it has.
@@ -1537,6 +1550,7 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
         .min_by_key(|(w, _)| *w)
         .map(|(_, (_, pos))| *pos);
 
+    let mut principal = None;
     for chamber in crypt {
         let mut posts: Vec<GridPos> = chamber
             .marks
@@ -1555,6 +1569,7 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
                     };
                     let grave = world.spawn_structure(kind, pos);
                     let who = if Some(pos) == chief {
+                        principal = Some(grave);
                         rank
                     } else if glyph == 'S' {
                         pick(&mut world.rng, fill.ranks).min(rank)
@@ -1723,6 +1738,7 @@ pub(crate) fn populate(world: &mut World, crypt: &[Chamber], fill: &Fill) {
             }
         }
     }
+    principal
 }
 
 /// A free floor cell next to something.

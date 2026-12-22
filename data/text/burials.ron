@@ -1,0 +1,29 @@
+(
+    cairn: "{kind} cairn",
+    tomb: "{kind} tomb",
+    kinds: ["Warrior", "Priest", "Gemstone", "Family", "Merchant", "Royal"],
+    signs: [
+        "Two spears cross over a broken shield.",
+        "A priest raises a bowl of smoke.",
+        "Little sockets for cut stones stud the carving.",
+        "A dozen hands share one loaf.",
+        "The scales of a trader hang above a row of jars.",
+        "A crown rests on a cushion of carved leaves.",
+    ],
+    wealth: [
+        "The offering marks are few.",
+        "A neat row of gifts is cut into the stone.",
+        "The tally of gifts runs onto a second slab.",
+    ],
+    hazards: [
+        "No sign of the trap makers.",
+        "A trap maker left a chisel mark.",
+        "Trap makers marked the stone over and over.",
+    ],
+    decoy_floor: "No bones. The bearers' tracks lead {way}. Search the floor there.",
+    decoy_wall: "No bones. A line of fresh mortar runs {way}. Search the wall there.",
+    empty: "This was the false grave. You have found the true one.",
+    found_floor: "You lift a fitted slab. The true coffin lies beneath the floor.",
+    found_wall: "The thin facing gives way. The true coffin lies behind the wall.",
+    empty_cache: "The coffin has a false bottom. Only dust lies beneath it.",
+)

@@ -281,6 +281,13 @@ impl IControl for HudUi {
         // ---- the minimap -----------------------------------------------
         if self.mini {
             minimap(&mut c, world);
+            if let Some(name) = game.burial_caption() {
+                let area = front::rect(MINI.position.x, MINI.end().y + 3., MINI.size.x, 28.);
+                c.draw_rect(area, BACKING);
+                let mut page = front::Page::overlay(self.to_gd().upcast());
+                page.outline(area, front::LINE);
+                page.fit_center(area.grow(-5.), &name, 14, front::GOLD);
+            }
         }
     }
 }

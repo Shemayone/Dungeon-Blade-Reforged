@@ -285,6 +285,7 @@ pub struct World<
     Raids = crate::raids::Reports,
     Dug = Vec<GridPos>,
     Crown = Option<(GridPos, u32)>,
+    Burials = Vec<crate::burials::Profile>,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -524,6 +525,8 @@ pub struct World<
     pub(crate) dug: Dug,
     /// Center and radius of the hill. Older fields keep their original terrain.
     pub(crate) crown: Crown,
+    /// One profile per mound, absent on fields made before version 60.
+    pub(crate) burial_profiles: Burials,
 }
 
 impl World {
@@ -647,6 +650,7 @@ impl World {
             raids: Default::default(),
             dug: Vec::new(),
             crown: None,
+            burial_profiles: Vec::new(),
         }
     }
 

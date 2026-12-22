@@ -400,7 +400,8 @@ impl World {
             if let Some(burial) = st.burial {
                 // Nobody has had the lid off: what lay there is reckoned,
                 // not rolled.
-                silver += self.play_rng.range(50, 150) as u32 * burial.reckoned() / 100;
+                let worth = self.reckoned_at(burial, st.pos);
+                silver += self.play_rng.range(50, 150) as u32 * worth / 100;
                 let st = &mut self.structures[s.0 as usize];
                 st.burial = None;
                 st.cache = None;
@@ -580,7 +581,8 @@ impl World {
         let mut found = Vec::new();
         for cy in y..y + h {
             for cx in x..x + w {
-                if !matches!(self.levels[level].tile(cx, cy), Tile::Wall(_)) {
+                if !matches!(self.levels[level].tile(cx, cy), Tile::Wall(_)) || !wall(self, cx, cy)
+                {
                     continue;
                 }
                 for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -848,8 +850,9 @@ impl World {
             self.raid_trace(r, mouth, Raid::Fail);
             return Raid::Fail;
         };
+        let burial = self.structures[id.0 as usize].burial.take().unwrap();
+        let worth = self.reckoned_at(burial, self.structure(id).pos).max(2);
         let st = &mut self.structures[id.0 as usize];
-        let worth = st.burial.take().unwrap().reckoned().max(2);
         st.cache = None;
         st.state = OpenState::Open;
         st.locked = false;

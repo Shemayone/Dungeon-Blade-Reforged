@@ -663,7 +663,9 @@ impl World {
             spent = self.paced(NICHE_TURNS * 100);
         }
         let empty = storage.is_none_or(|c| self.container(c).is_empty());
-        if empty && lidless {
+        if let Some(clue) = self.decoy_clue(id) {
+            events.push(Event::Message(clue));
+        } else if empty && lidless {
             events.push(Event::Message(format!(
                 "There is nothing left in the {}.",
                 kind.name()
