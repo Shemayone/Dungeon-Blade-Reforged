@@ -5,7 +5,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | File | What it holds |
 | --- | --- |
 | `dig.ron` | Shovel commands, refusal lines and results. `{x}` and `{y}` locate the entrance. |
-| `secrets.ron` | Wall cache discoveries, descriptions and Use commands before and after the stone is removed. |
+| `secrets.ron` | Wall cache discoveries, descriptions, passing clues with `{dir}` and Use commands before and after the stone is removed. |
+| `disturbance.ron` | Cairn meter, warning, defender arrivals, poltergeist throws with `{item}`, stones, bones and fading. |
 | `burials.ron` | Names and signs in burial kind, wealth and trap order. `{kind}` names the burial and `{way}` gives the bearing from the open decoy to the true coffin. |
 | `raids.ron` | The journal heading, warnings, raid accounts and trail marks. Use `{gang}`, `{leader}` and `{place}` for the crew, speaker and destination. |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |
@@ -26,7 +27,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `cult.ron` | What tomb cultists say when met: the same lists as `parley.ron` in the cult's voice |
 | `bands.ron` | Cult cell names and titles, rites, trade and standing; the whole of the scavenger. Slots `{leader}`, `{name}`, `{item}`, `{price}`, `{mound}`, `{state}`, `{n}` |
 | `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
-| `creatures.ron` | The 24 creatures of the roster plus the barrow rat: examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
+| `creatures.ron` | The 25 creatures of the roster plus the barrow rat, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |
 | `places.ron` | Structures and obstacles with their before and after text, mound sizes and states, district themes, and terrain |
 | `camp.ron` | The nine camp folk with greetings, lines for marked customers, idle talk and farewells; hirelings; carousing nights; epitaphs |

@@ -177,7 +177,7 @@ impl ActorKind {
             Self::Ghoul => Sound::GhoulSnarl,
             Self::GraveBeetle => Sound::BeetleClick,
             Self::CryptSpider => Sound::SpiderSkitter,
-            Self::MourningShade => Sound::ShadeMoan,
+            Self::MourningShade | Self::Poltergeist => Sound::ShadeMoan,
             Self::Wraith => Sound::WraithShriek,
             Self::StoneWarden => Sound::WardenWake,
             Self::NicheLurker
@@ -388,6 +388,11 @@ impl World {
         let ghost = own
             && matches!(sound, Sound::Step | Sound::SneakStep)
             && self.perk(crate::perk::Perk::Ghost);
+        // Only a noise in the world counts. Cues, muffled footsteps and
+        // the dead's own cries cannot call up more defenders.
+        if !ghost && (own || self.hand_of(by).is_some()) {
+            self.cairn_noise(at, carried, events);
+        }
         let listeners: Vec<(ActorId, i32)> = self
             .actors()
             .filter(|(id, a)| *id != by && *id != ActorId::PLAYER && a.alive)
@@ -501,6 +506,7 @@ impl World {
 
     /// Touching the goods of the dead wakes those that lie near.
     pub(crate) fn disturb(&mut self, at: GridPos, events: &mut Vec<Event>) {
+        self.cairn_plunder(at, events);
         self.touch_goods(at, events);
         let sleepers: Vec<ActorId> = self
             .actors()

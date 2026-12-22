@@ -1,4 +1,4 @@
-"""The three apparitions. The whisperer's opacity is set by the game."""
+"""The apparitions. The whisperer's opacity is set by the game."""
 
 from whisperers import creatures
 from bestiary import CLAW, Creature, mirror, strip_poses, tint
@@ -160,8 +160,75 @@ def wraith(pose):
     return f
 
 
+# The face hangs free of the body. Wind tears the brows and open jaws
+# backwards into the same stream that carries the stones.
+HOWL = """
+.....X.............XX
+.....YX......XX..XXY
+......YYX....XYYYYX
+..X....XXYX.XXYYYYYXX
+..XX....XXYYYXYYYYYYYXX
+...XYXXXYYYYYYYYY4YYYYYX
+.....XXYYYXXXYXYYYYYXYYYX
+X...XXXYXXqqXXYYYYYXXXqXX
+.YXXXYXXqkkkqXXYYYXqkkkqX
+..XXYXXqkkOGGkqXYXkGGkqX
+...XXXqqkkkJJGkXXkGJkkqX
+.....XqXXqkkkkqXYXqkkqYX
+..XXXqXXYYYXXXYYqYXXXYX
+.XXqXXqqXXYYYYXkkqXYYXX
+X..qqXqkkqXXYXYqqXXXYX
+..XXqXqkkkqYYFIFIFIFIX
+.X..XqXkkkqYIkIkIkIkiX
+...XXqXqkkXqkkkkkkkkqX
+..X...XXXqXqkkkkkkkkqX
+......qXXqqXqkkIkIkIX
+...XXqqXXqXXIIIIFIXX
+..XX...qXXqXXXXYYX
+"""
+RUBBLE = "..333\n.34222\n3222121\n2211111\n.11111"
+
+
+def poltergeist(pose):
+    if pose == 3:
+        f = vanish("Y")
+        f.bone((17, 58), (29, 59))
+        f.stamp(32, 54, RUBBLE)
+        f.stamp(41, 58, "332\n2111")
+        return f
+    f = Creature()
+    x, y = ((17, 6), (18, 8), (23, 4))[pose]
+    # A spinning funnel of grit and grave goods beneath the face.
+    smoke(f, x+12, y+28, pose == 1, "bBXqqBaqX")
+    f.stroke("XqBBbkkbqXaX", (x+10, y+17), (x+7, y+26), (x+14, y+33))
+    f.stroke("XYXqB", (x+14, y+19), (x+20, y+27), (x+14, y+31))
+    f.stroke("qXYq", (47, 42), (35, 46), (22, 46), (12, 42-pose))
+    f.bone((40-pose*3, 52+pose), (51-pose*3, 48+pose))
+    f.stamp(12+4*pose, 44+pose, RUBBLE)
+    f.stamp(8+pose, 33-pose, ".33\n3222\n2111\n.11")
+    f.stamp(29, 57, "23....3\n11")
+    f.stamp(x, y, HOWL)
+    hand = tint(CLAW, "iIF", "qXY")
+    if pose == 2:
+        f.stroke("qXXBqX", (40, 30), (49, 26), (53, 18))
+        f.stamp(47, 14, hand)
+        f.stroke("XYXqBqX", (26, 24), (20, 33), (36, 36), (49, 30))
+        f.stamp(47, 27, hand)
+        f.stroke("XY", (50, 15), (59, 11))
+    else:
+        # A levitating stone hovers just above the extended claws.
+        f.stroke("qXBqX", (36, 32+y), (46, 37+pose), (50, 29+pose))
+        f.stamp(46, 23+pose, hand)
+        f.stamp(51, 14+pose*2, RUBBLE)
+        f.stamp(49, 12+pose*2, "X........X\n...........X\n\n\n\n\n.X.......X")
+        f.stroke("XYXqBqX", (23, 26+y), (13, 30+pose), (9, 21+pose))
+        f.stamp(2, 15+pose, mirror(hand))
+    return f
+
+
 CREATURES = {
     **creatures(),
     "mourning_shade": strip_poses(shade),
+    "poltergeist": strip_poses(poltergeist),
     "wraith": strip_poses(wraith),
 }

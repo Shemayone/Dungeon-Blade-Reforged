@@ -489,7 +489,7 @@ impl Bot {
     /// Sells everything carried that is not kit.
     fn sell(&mut self, w: &mut World) {
         self.acts = 0;
-        if !self.stand_by(w, Trader::Fence) {
+        if !w.at_camp() {
             return;
         }
         let worn: Vec<ItemId> = w.player().equipment.iter().flatten().copied().collect();
@@ -500,8 +500,24 @@ impl Bot {
                 !worn.contains(i) && !self.own.contains(i) && w.item(*i).kind != ItemKind::Coins
             })
             .collect();
-        for item in loot {
-            self.act(w, Action::Deal(Deal::Sell(Trader::Fence, item)));
+        // Take wall offerings and jewellery to the better bidder first.
+        // A fresh quote excludes sold goods and the buyer's reserved mask.
+        for trader in [Trader::Collector, Trader::Goldsmith, Trader::Fence] {
+            if !self.stand_by(w, trader) {
+                continue;
+            }
+            for &item in &loot {
+                let Some((price, _)) = w.bid(trader, item) else {
+                    continue;
+                };
+                if trader != Trader::Fence
+                    && w.bid(Trader::Fence, item)
+                        .is_some_and(|(bid, _)| bid >= price)
+                {
+                    continue;
+                }
+                self.act(w, Action::Deal(Deal::Sell(trader, item)));
+            }
         }
         // Coin goes with the fence, not into the barrows.
         self.take_offer(w, Trader::Fence, |_, d| d == Deal::Deposit);
@@ -1139,6 +1155,15 @@ impl Bot {
     }
 
     fn walk(&mut self, w: &mut World, goal: impl Fn(GridPos) -> bool + Copy) -> bool {
+        self.walk_until(w, goal, |_, _| false)
+    }
+
+    fn walk_until(
+        &mut self,
+        w: &mut World,
+        goal: impl Fn(GridPos) -> bool + Copy,
+        stop: impl Fn(&Self, &World) -> bool,
+    ) -> bool {
         for _ in 0..12 {
             self.out_of_pit(w);
             if goal(w.player().pos) {
@@ -1149,7 +1174,7 @@ impl Bot {
             };
             let mut blocked = false;
             for next in way {
-                if w.over.is_some() {
+                if w.over.is_some() || stop(self, w) {
                     return false;
                 }
                 while !self.spent() && self.fight(w) {
@@ -1219,6 +1244,22 @@ impl Bot {
             ) {
                 for _ in 0..6 {
                     self.catch_breath(w);
+                    // A hunter in view prevents lifting a gate. Repeating
+                    // that refusal costs no time, so the ghost never fades
+                    // and a pursuer never gets close enough to fight.
+                    if how == Interaction::Work(Job::LiftGate) {
+                        for _ in 0..12 {
+                            if w.over.is_some() || self.spent() {
+                                return;
+                            }
+                            if w.hunter_in_view().is_none() {
+                                break;
+                            }
+                            if !self.fight(w) {
+                                self.act(w, Action::Wait);
+                            }
+                        }
+                    }
                     self.act(w, Action::Interact(target, how));
                     self.finish_task(w);
                     if w.is_passable(at) {
@@ -1400,7 +1441,14 @@ impl Bot {
                 .map(|(id, _)| id)
                 .collect();
             seen.extend(ids.iter().copied().filter(|id| !w.structure(*id).hidden));
-            if !self.walk_beside(w, target) {
+            // A long walk to a coffin can reveal a lord or end in a
+            // serious wound. Stop going deeper as soon as that happens.
+            if !self.walk_until(
+                w,
+                |p| p != target && p.is_adjacent(target),
+                |bot, w| bot.turn_back(w).is_some(),
+            ) || self.turn_back(w).is_some()
+            {
                 continue;
             }
             if self.loot(w, &ids) {
@@ -1663,6 +1711,58 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_looter_waits_out_a_haunting_before_lifting_the_gate() {
+        let b = Background::Warrior;
+        let mut w = World::from_rows(&["#######", "#..@..#", "#######"], b, 7);
+        let torch = w
+            .spawn_item(ItemKind::Torch, ItemLocation::Ground(w.player().pos))
+            .unwrap();
+        w.items[torch.0 as usize].lit = true;
+        let gate = w.player().pos.offset(1, 0);
+        w.spawn_structure(StructureKind::Portcullis, gate);
+        let ghost = w
+            .spawn_actor(crate::ActorKind::Poltergeist, w.player().pos.offset(-2, 0))
+            .unwrap();
+        w.start_hunting(ghost, false, &mut Vec::new());
+        w.refresh_sight();
+        assert_eq!(w.hunter_in_view(), Some(ghost));
+        Bot::new(&w, b).open_way(&mut w, gate);
+        assert!(!w.actor(ghost).alive);
+        assert!(w.is_passable(gate));
+    }
+
+    #[test]
+    fn the_looter_takes_offerings_and_rings_to_their_buyers_and_keeps_the_mask() {
+        let b = Background::Thief;
+        let mut w = World::new_practice(7, "Greedy", b.character(), Some(b));
+        w.start_at_camp(b.silver());
+        w.region = Some(crate::region::Region::new(7));
+        let mut bot = Bot::new(&w, b);
+        let [mask, jar, figure, ring] = [
+            ItemKind::BurialMask,
+            ItemKind::OrganJar,
+            ItemKind::Figurine,
+            ItemKind::Ring,
+        ]
+        .map(|kind| {
+            w.hand(crate::loot::Find::plain(kind), &mut Vec::new())
+                .unwrap()
+        });
+        let expected = w.bid(Trader::Collector, figure).unwrap().0
+            + w.bid(Trader::Goldsmith, ring).unwrap().0
+            + w.bid(Trader::Fence, jar).unwrap().0;
+        let before = w.funds();
+        let fee = (w.purse() + expected) * crate::data::data().camp.fence.bank_fee / 100;
+        assert!(w.promised(mask));
+        bot.sell(&mut w);
+        assert_eq!(w.funds(), before + expected - fee);
+        assert!(w.carried_items().contains(&mask));
+        for sold in [figure, ring, jar] {
+            assert!(!w.carried_items().contains(&sold));
+        }
+    }
 
     #[test]
     fn the_looter_must_find_a_loose_stone_before_counting_its_coins() {

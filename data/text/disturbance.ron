@@ -1,0 +1,11 @@
+(
+    label: "Cairn disturbance",
+    warning: "Dust stirs in the joints of the stones. Something below is turning in its sleep.",
+    bones: "Clods of earth scatter. A bone-walker claws its way up to defend the grave.",
+    shade: "A voice takes up a funeral lament. A mourning shade has come to guard the dead.",
+    poltergeist: "Pebbles rise from the floor. A poltergeist gathers in the dust.",
+    hurled: "The poltergeist flings something at your head. At your feet lies {item}.",
+    pebble: "A stone whistles past your ear and bursts against the wall.",
+    bone: "A yellowed bone spins at your face and splinters at your feet.",
+    faded: "The poltergeist scatters like dust. The stones fall still.",
+)

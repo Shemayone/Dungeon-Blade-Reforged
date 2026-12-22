@@ -171,6 +171,12 @@ The gang leader has a horned helm and axe, while rival looters carry a
 lantern and pick. The gallery also includes the blood sorceress, grave
 mold and three whisperers. The game draws the mold's first frame.
 
+`tools/art/creatures_spirits.py` draws `creatures/poltergeist.png`.
+In the first two 64-pixel frames a loose stone rises over one claw
+while a bone spins in the air beneath the face. Both claws stretch
+out for the throw. Only dust, stone and bone remain in the last frame.
+Like the mourning shade and wraith, the poltergeist casts no shadow.
+
 `tools/art/whisperers.py` draws the Hesk witness (`whisperer`), first dead
 (`whisperer_bronze`) and adventurer (`whisperer_lost`). Each 64-pixel
 creature strip holds a still figure, a turned head, a kneeling figure and

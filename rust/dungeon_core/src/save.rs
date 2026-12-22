@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 60;
+pub const VERSION: u32 = 61;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -100,7 +100,14 @@ const MIGRATIONS: &[Migration] = &[
     before_meetings,
     before_raids,
     before_burial_profiles,
+    before_cairn_disturbance,
 ];
+
+// Only worlds gain this record. restore_world_tail inserts it after the
+// burial profiles, before any actions in an older replay.
+fn before_cairn_disturbance(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Only the world tail changes. Leave older graves exactly as they were
 // and insert the empty profile list before any replay actions below.
@@ -958,7 +965,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -989,6 +996,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(59, Vec<crate::GridPos>);
     field!(59, Option<(crate::GridPos, u32)>);
     field!(60, Vec<crate::burials::Profile>);
+    field!(61, crate::disturbance::Cairns);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1148,6 +1156,9 @@ mod tests {
         if version < 60 {
             tail.extend(postcard::to_allocvec(&w.burial_profiles).unwrap());
         }
+        if version < 61 {
+            tail.extend(postcard::to_allocvec(&w.cairns).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1158,6 +1169,25 @@ mod tests {
         } else {
             pack(&header, &body).unwrap()
         }
+    }
+
+    #[test]
+    fn version_60_keeps_profiles_and_actions_with_undisturbed_cairns() {
+        use crate::burials::{Hazards, Kind, Profile, Wealth};
+        let (mut old, _) = played(7, 0);
+        old.burial_profiles.push(Profile {
+            kind: Kind::Priest,
+            wealth: Wealth::Rich,
+            hazards: Hazards::Guarded,
+            decoy: None,
+        });
+        let actions = [Action::Move(Dir8::E), Action::Search, Action::Wait];
+        let world = decode_world(&old_visit(&old, 60, None)).unwrap();
+        assert_eq!(world.cairns, crate::disturbance::Cairns::default());
+        assert_eq!(world, old);
+        let replay = decode_replay(&old_visit(&old, 60, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
     }
 
     #[test]
@@ -1477,9 +1507,14 @@ mod tests {
         let first = world.mounds().len();
         let burials = world.burial_profiles.clone();
         assert_eq!(burials.len(), first);
+        let unrest = world.cairns.zones.entry(1).or_default();
+        unrest.level = 37;
+        unrest.turns = 9;
+        let cairns = world.cairns.clone();
         let mut shelf = FieldShelf::new(&dir);
         move_field(&mut world, 1, &mut shelf, &mut |_| {}).unwrap();
         assert_ne!(world.burial_profiles, burials);
+        assert_eq!(world.cairns, crate::disturbance::Cairns::default());
         save(&dir, &world).unwrap();
         assert_eq!(shelf.sizes().len(), 1, "the field that was left");
         assert_eq!(shelf.sizes()[0].0, 0);
@@ -1487,6 +1522,7 @@ mod tests {
         let kept = shelf.take(0).unwrap().expect("the first field");
         assert_eq!(kept.mounds().len(), first);
         assert_eq!(kept.burial_profiles, burials);
+        assert_eq!(kept.cairns, cairns);
         let loaded = load(&dir).unwrap();
         assert_eq!(loaded, world);
         assert_eq!(loaded.region().unwrap().here, 1);
@@ -1495,6 +1531,31 @@ mod tests {
         forget(&dir).unwrap();
         assert!(shelf.sizes().is_empty());
         assert_eq!(peek(&dir), Err(SaveError::Missing));
+    }
+
+    #[test]
+    fn wall_checks_and_the_partial_cairn_clock_survive_world_and_replay_saves() {
+        let mut w = World::from_rows(&["###", "#@+", "#.#", "###"], Background::Thief, 7);
+        let door = w.structures().next().unwrap().0;
+        let missed = w.spawn_structure(
+            crate::StructureKind::Flagstone,
+            w.player().pos.offset(0, -1),
+        );
+        w.structures[missed.0 as usize].hidden = true;
+        w.cairns.glanced.extend([door, missed]);
+        w.cairns.noticed.push(door);
+        let unrest = w.cairns.zones.entry(1).or_default();
+        unrest.level = 73;
+        unrest.turns = 8;
+        let header = Header::of(&w);
+        let world = decode_world(&encode(&header, &w).unwrap()).unwrap();
+        assert_eq!(world.cairns, w.cairns);
+        let mut replay = Replay::new(&world);
+        replay.actions.extend([Action::Move(Dir8::S), Action::Wait]);
+        let loaded = decode_replay(&encode(&header, &replay).unwrap()).unwrap();
+        assert_eq!(loaded.start.cairns, w.cairns);
+        assert_eq!(loaded.actions, replay.actions);
+        assert_eq!(loaded.run(), replay.run());
     }
 
     #[test]

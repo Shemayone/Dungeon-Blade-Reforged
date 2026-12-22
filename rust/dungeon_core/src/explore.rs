@@ -98,23 +98,93 @@ impl World {
                 continue;
             }
             self.actors[id.0 as usize].glanced = true;
-            let character = self.player().character.clone();
-            let mut modifiers = self.detection_modifiers();
-            // Eye for stone (Detection 4): no penalty for not looking.
-            if !character.has(crate::perk::Perk::EyeForStone) {
-                modifiers.push(Modifier::new("in passing", -2));
-            }
-            let result = check::check(
-                &mut self.play_rng,
-                &character,
-                Skill::Detection,
-                Difficulty::Standard,
-                modifiers,
-            );
-            if result.success {
-                events.push(Event::Check(result));
+            if self.passing_check(events) {
                 self.reveal(id, events);
             }
+        }
+    }
+
+    fn passing_check(&mut self, events: &mut Vec<Event>) -> bool {
+        let character = self.player().character.clone();
+        let mut modifiers = self.detection_modifiers();
+        if !character.has(crate::perk::Perk::EyeForStone) {
+            modifiers.push(Modifier::new("in passing", -2));
+        }
+        let result = check::check(
+            &mut self.play_rng,
+            &character,
+            Skill::Detection,
+            Difficulty::Standard,
+            modifiers,
+        );
+        if !result.success {
+            return false;
+        }
+        events.push(Event::Check(result));
+        true
+    }
+
+    /// Marks follow sight. Opening a door dismisses its mark for good,
+    /// even if the player later closes it.
+    pub fn noticed_walls(&self) -> impl Iterator<Item = GridPos> + '_ {
+        self.cairns
+            .noticed
+            .iter()
+            .map(|&id| self.structure(id).pos)
+            .filter(|&p| self.is_visible(p))
+    }
+
+    /// Run after sight has caught up with a step or stair. Only inspect
+    /// the cells in reach, in a fixed order, rather than every crypt.
+    pub(crate) fn check_walls(&mut self, before: GridPos, events: &mut Vec<Event>) {
+        self.cairns.noticed.retain(|id| {
+            let st = &self.structures[id.0 as usize];
+            !st.gone && !st.hidden && st.state == OpenState::Closed
+        });
+        let here = self.player().pos;
+        if here == before || self.at_camp() || self.over.is_some() || self.player().health.is_down()
+        {
+            return;
+        }
+        let mut nearby = Vec::new();
+        let r = GLANCE_RADIUS as i32;
+        for y in here.y - r..=here.y + r {
+            for x in here.x - r..=here.x + r {
+                let Some(cell) = self.levels[here.level].cell(x, y) else {
+                    continue;
+                };
+                for &id in &cell.structures {
+                    let st = self.structure(id);
+                    if !st.hidden || st.gone || !self.is_visible(st.pos) {
+                        continue;
+                    }
+                    if (st.kind == StructureKind::SecretDoor || self.is_wall_cache(id))
+                        && st.pos.distance(here) <= GLANCE_RADIUS
+                        && !self.cairns.glanced.contains(&id)
+                    {
+                        if let Some(dir) = Dir8::toward(here, st.pos) {
+                            nearby.push((id, dir));
+                        }
+                    }
+                }
+            }
+        }
+        for (id, dir) in nearby {
+            self.cairns.glanced.push(id);
+            if !self.passing_check(events) {
+                continue;
+            }
+            let st = self.structure(id);
+            let words = &crate::text::text().secrets;
+            let message = match st.kind {
+                StructureKind::SecretDoor => &words.glimpse_door,
+                StructureKind::Niche => &words.glimpse_niche,
+                _ => &words.glimpse_stone,
+            };
+            events.push(Event::Message(message.replace("{dir}", dir.name())));
+            self.uncover_structure(id);
+            self.cairns.noticed.push(id);
+            self.interrupt_travel(events);
         }
     }
 
@@ -343,6 +413,7 @@ impl World {
             st.state = OpenState::Open;
             st.broken = true;
             let storage = st.container;
+            self.cairn_damage(at, events);
             events.push(Event::Message(
                 "The lid splits and the chest bursts open. Half the barrow will have heard that."
                     .into(),
@@ -436,6 +507,116 @@ mod tests {
         }
         // Wits 2, Detection 1, -2 in passing: 9 or more on 2d6.
         assert!((35..=80).contains(&found), "found {found} of 200");
+    }
+
+    const PASSAGE: &[&str] = &["#######", "#@..#.#", "#######"];
+
+    fn hide(w: &mut World, kind: StructureKind, pos: GridPos) -> StructureId {
+        if kind == StructureKind::SecretDoor {
+            w.levels[pos.level].set_tile(pos.x, pos.y, crate::Tile::Doorway);
+        }
+        let id = w.spawn_structure(kind, pos);
+        w.structures[id.0 as usize].hidden = true;
+        id
+    }
+
+    fn doubles(w: &mut World, die: i32) {
+        w.play_rng = (0..1000)
+            .map(crate::rng::Rng::new)
+            .find(|r| {
+                let mut r = r.clone();
+                (r.range(1, 6), r.range(1, 6)) == (die, die)
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn spotting_a_wall_stops_the_walk_and_marks_it_until_opened() {
+        let words = &crate::text::text().secrets;
+        for (kind, clue) in [
+            (StructureKind::Flagstone, &words.glimpse_stone),
+            (StructureKind::Niche, &words.glimpse_niche),
+            (StructureKind::SecretDoor, &words.glimpse_door),
+        ] {
+            let mut w = lit(PASSAGE, Background::Barbarian, 7);
+            let wall = at(4, 1);
+            let id = hide(&mut w, kind, wall);
+            doubles(&mut w, 6);
+            let events = w.perform(Action::Travel(3, 1));
+            assert_eq!(w.player().pos, at(2, 1));
+            assert!(w.walk().is_none());
+            assert!(events.contains(&Event::Message(clue.replace("{dir}", "east"))));
+            assert!(events.iter().any(|e| matches!(e, Event::Check(c) if
+                c.skill == Skill::Detection && c.difficulty == Some(Difficulty::Standard)
+                && c.modifiers.contains(&Modifier::new("in passing", -2)))));
+            assert!(!w.structure(id).hidden);
+            assert_eq!(w.structure(id).state, OpenState::Closed);
+            assert!(w.noticed_walls().eq([wall]));
+
+            w.perform(Action::Move(Dir8::E));
+            let target = InteractionTarget::Structure(id);
+            let open = if kind == StructureKind::SecretDoor {
+                assert_eq!(w.structure(id).kind, StructureKind::Door);
+                Interaction::Open
+            } else {
+                Interaction::Rummage
+            };
+            assert!(w.interactions_at(wall).contains(&(target, open)));
+            w.interact(target, open);
+            assert_eq!(w.structure(id).state, OpenState::Open);
+            if kind == StructureKind::SecretDoor {
+                w.interact(target, Interaction::Close);
+                assert_eq!(w.structure(id).state, OpenState::Closed);
+            }
+            assert!(w.noticed_walls().next().is_none());
+        }
+    }
+
+    #[test]
+    fn a_missed_glance_stays_missed_after_loading_but_search_can_find_it() {
+        let mut w = lit(PASSAGE, Background::Thief, 7);
+        let wall = at(4, 1);
+        let stone = hide(&mut w, StructureKind::Flagstone, wall);
+        let floor = hide(&mut w, StructureKind::Flagstone, at(3, 1));
+        let coffin = hide(&mut w, StructureKind::Coffin, at(2, 0));
+        doubles(&mut w, 1);
+        let events = w.perform(Action::Move(Dir8::E));
+        assert_eq!(w.cairns.glanced, [stone]);
+        assert!(!events.iter().any(|e| matches!(e, Event::Check(_))));
+        assert!(w.structure(floor).hidden && w.structure(coffin).hidden);
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        w.refresh_sight();
+        w.perform(Action::Move(Dir8::W));
+        doubles(&mut w, 6);
+        w.perform(Action::Move(Dir8::E));
+        w.perform(Action::Move(Dir8::E));
+        assert!(w.structure(stone).hidden && w.interactions_at(wall).is_empty());
+        assert_eq!(w.cairns.glanced, [stone]);
+        doubles(&mut w, 6);
+        w.perform(Action::Search);
+        assert!(!w.structure(stone).hidden);
+        assert!(w.noticed_walls().next().is_none());
+    }
+
+    #[test]
+    fn eye_for_stone_still_needs_sight_and_a_mark_follows_the_light() {
+        let mut w = World::from_rows(PASSAGE, Background::Thief, 7);
+        assert!(w.player_mut().character.set_skill(Skill::Detection, 4, 100));
+        let wall = at(4, 1);
+        let niche = hide(&mut w, StructureKind::Niche, wall);
+        w.perform(Action::Move(Dir8::E));
+        assert!(!w.is_visible(wall) && w.cairns.glanced.is_empty());
+        doubles(&mut w, 6);
+        let events = w.perform(Action::Move(Dir8::E));
+        assert!(events.iter().any(|e| matches!(e, Event::Check(c) if
+            c.skill == Skill::Detection && c.modifiers.contains(&Modifier::new("poor light", -1))
+            && !c.modifiers.iter().any(|m| m.label == "in passing"))));
+        assert!(w.noticed_walls().eq([wall]));
+        w.perform(Action::Move(Dir8::W));
+        assert!(w.noticed_walls().next().is_none());
+        w.perform(Action::Move(Dir8::E));
+        assert!(w.noticed_walls().eq([wall]));
+        assert_eq!(w.cairns.glanced, [niche]);
     }
 
     #[test]

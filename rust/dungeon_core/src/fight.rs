@@ -1142,7 +1142,11 @@ impl World {
     /// A creature's attack on the looter. A free strike is one made out
     /// of turn, when the looter turns their back.
     pub(crate) fn creature_attack(&mut self, id: ActorId, free: bool, events: &mut Vec<Event>) {
-        if self.over.is_some() || !self.actor(id).alive {
+        // Even a free strike needs a hand. A poltergeist only throws.
+        if self.over.is_some()
+            || !self.actor(id).alive
+            || self.actor(id).kind == ActorKind::Poltergeist
+        {
             return;
         }
         // Looters do not hack at a body: they go through its pack.

@@ -256,6 +256,14 @@ pub enum Event {
     Cast(Box<crate::rite::Cast>),
     /// Open a conversation or show the speaker's answer to a roll.
     Dialogue(crate::dialogue::Topic),
+    /// A poltergeist threw a loose item, or a stone or bone if none lay near.
+    Hurled {
+        actor: ActorId,
+        from: GridPos,
+        to: GridPos,
+        item: Option<ItemId>,
+        bone: bool,
+    },
 }
 
 /// The travelling guide and the fighter's permanent place on the hiring roll.
@@ -286,6 +294,7 @@ pub struct World<
     Dug = Vec<GridPos>,
     Crown = Option<(GridPos, u32)>,
     Burials = Vec<crate::burials::Profile>,
+    Cairns = crate::disturbance::Cairns,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -527,6 +536,8 @@ pub struct World<
     pub(crate) crown: Crown,
     /// One profile per mound, absent on fields made before version 60.
     pub(crate) burial_profiles: Burials,
+    /// Passive wall checks and the disturbance clock of each crypt on this field.
+    pub(crate) cairns: Cairns,
 }
 
 impl World {
@@ -651,6 +662,7 @@ impl World {
             dug: Vec::new(),
             crown: None,
             burial_profiles: Vec::new(),
+            cairns: Default::default(),
         }
     }
 
