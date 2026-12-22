@@ -225,6 +225,17 @@ pub(crate) fn purchases(route: usize, turn: u64) -> u32 {
         .sum()
 }
 
+/// The class of whoever walks a route, in camp or on the moor.
+pub(crate) fn class_of(route: usize) -> Background {
+    if let Some(circuit) = circuits().get(route) {
+        return circuit.background;
+    }
+    match route & 0xfff {
+        0 => Background::Ranger,
+        lane => Background::ALL[(lane + 1) % Background::ALL.len()],
+    }
+}
+
 #[derive(serde::Deserialize)]
 struct FieldWalks {
     every: usize,
@@ -328,11 +339,7 @@ impl World {
             crowd.push(CampWalker {
                 route,
                 pos,
-                background: if i == 0 {
-                    Background::Ranger
-                } else {
-                    Background::ALL[(i + 1) % Background::ALL.len()]
-                },
+                background: class_of(route),
                 facing_right: phase > 0 && phase <= end,
                 activity: Activity::Walking,
             });

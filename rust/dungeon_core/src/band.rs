@@ -682,7 +682,7 @@ impl World {
 
     /// The scavenger gives up, and can be spoken with.
     pub(crate) fn scavenger_yields(&mut self, g: usize, events: &mut Vec<Event>) {
-        let t = &text().bands.scavenger;
+        let t = &self.basic_temper(&self.gangs[g].leader_name).scavenger;
         let lines = if self.gangs[g].stolen.is_some() {
             &t.yields_with
         } else {
@@ -990,7 +990,7 @@ mod tests {
         let (mut w, g) = cell(Mood::Greedy);
         let events = w.perform(Action::Wait);
         assert!(
-            said(&events, &text().cult.open.greedy),
+            said(&events, &w.voice(g).open.greedy),
             "{}",
             messages(&events)
         );
@@ -998,7 +998,7 @@ mod tests {
         assert!(w.gangs()[g].demand >= 10);
         let purse = w.purse();
         let events = w.perform(Action::Parley(Approach::Pay));
-        assert!(said(&events, &text().cult.paid), "{}", messages(&events));
+        assert!(said(&events, &w.voice(g).paid), "{}", messages(&events));
         assert_eq!(w.gangs()[g].standing, Standing::Truce);
         assert_eq!(w.cult_standing(), 1);
         assert_eq!(w.repute(), 0, "the gangs neither know nor care");
@@ -1016,11 +1016,7 @@ mod tests {
             .is_none_or(|a| a == ActorId::PLAYER);
         assert!(free);
         let events = strike(&mut w, victim);
-        assert!(
-            said(&events, &text().cult.betrayed),
-            "{}",
-            messages(&events)
-        );
+        assert!(said(&events, &w.voice(g).betrayed), "{}", messages(&events));
         assert!(w.cult_standing() <= -1, "{}", w.cult_standing());
         // At war, unless the blow broke them outright.
         assert!(matches!(
@@ -1299,7 +1295,10 @@ mod tests {
             match w.gangs()[g].standing {
                 Standing::Truce => {
                     yielded += 1;
-                    assert!(said(&events, &text().bands.scavenger.yields));
+                    assert!(said(
+                        &events,
+                        &w.basic_temper(&w.gangs[g].leader_name).scavenger.yields
+                    ));
                     assert!(w.parley().is_some());
                 }
                 Standing::Routed => fled += 1,
@@ -1346,7 +1345,12 @@ mod tests {
             let mut events = Vec::new();
             w.scavenger_breaks(g, &mut events);
             if w.gangs()[g].standing == Standing::Truce {
-                assert!(said(&events, &text().bands.scavenger.yields_with));
+                assert!(said(
+                    &events,
+                    &w.basic_temper(&w.gangs[g].leader_name)
+                        .scavenger
+                        .yields_with
+                ));
                 gave = true;
                 break;
             }
@@ -1367,7 +1371,10 @@ mod tests {
             .any(|o| o.approach == Approach::TakeBack));
         // Let go, it is gone.
         let events = w.perform(Action::Parley(Approach::Leave));
-        assert!(said(&events, &text().bands.scavenger.let_go));
+        assert!(said(
+            &events,
+            &w.basic_temper(&w.gangs[g].leader_name).scavenger.let_go
+        ));
         assert_eq!(w.gangs()[g].standing, Standing::Routed);
         assert!(w.parley().is_none());
     }
@@ -1379,7 +1386,10 @@ mod tests {
         w.actors[thief.0 as usize].pos = at(9, 2);
         let events = w.perform(Action::Move(crate::geom::Dir8::E));
         assert!(
-            said(&events, &text().bands.scavenger.yields),
+            said(
+                &events,
+                &w.basic_temper(&w.gangs[g].leader_name).scavenger.yields
+            ),
             "{}",
             messages(&events)
         );

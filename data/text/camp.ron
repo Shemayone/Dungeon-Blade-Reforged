@@ -341,30 +341,6 @@
         ],
     ),
 
-    hireling: (
-        hired: [
-            "Right behind you. Well. A bit behind you.",
-            "I'll do what I'm paid for. You keep the bad things down.",
-        ],
-        afraid: [
-            "I don't like this. I didn't like it before, and I like it less now.",
-            "Did you hear that? Tell me you heard that.",
-            "Can we go back? We can go back. Can we?",
-        ],
-        hurt: [
-            "It's fine. It's fine. It's not fine.",
-            "I can still walk. Can you carry the pack a while?",
-        ],
-        flees: [
-            "No. No, I'm done. Keep the share.",
-            "I'm sorry. I'm sorry. Good luck.",
-        ],
-        content: [
-            "That's a good haul. That's a really good haul.",
-            "Bread at the fire tonight. Real bread.",
-        ],
-    ),
-
     fare: {
         Broth: (
             label: "Thin broth and stale bread",

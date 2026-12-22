@@ -535,6 +535,16 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Dialogue by personality: people without a fixed name, 22 December 2026 (no save change)
+
+- **Built:** `temperament.rs` and `data/text/temperaments.ron`. Burglars in camp and on the moor have one of three temperaments for their class. Hired hands, crew leaders, cultists, scavengers and the hand on the bench have one of four.
+- **Nothing is stored.** The temperament is a hash of the name and the region's seed, so a person never changes and no save changes. The order of the entries in the file is therefore part of the rules, and so is the hash.
+- **A burglar who signs on keeps their manner underground.** Their class is found again from the route they were hired on. `company_voices` takes everyone's words before the street is cleared on the way home.
+- **Crew leaders:** the mood still decides what they want, the temperament how they say it. The lines are laid over `parley.ron` and `cult.ron`, which keep everything a leader does not say. A list left out of a temperament keeps the shared one.
+- **First meetings** of passers-by and crews use `{greet}` and `{named}` in `meetings.ron`.
+- **Varashi has her own words as a hired hand,** under `fighter`.
+- **Not built:** temperament has no effect on the rules (a gloomy hand running sooner, a proud knight refusing to haggle). It is a suggestion in the doc.
+
 ### Dialogue by personality: everyone in camp, 22 December 2026 (no save change)
 
 Petr asked for all dialogue to be reviewed and based on personalities, at the level of Planescape: Torment and Baldur's Gate, and without clichés. The cast, their voices and two sample conversations are in a Claude Doc: <https://claude.ai/artifact/UeGfPGQ4QgsMjwU9THZFxN>. Read it before writing or changing any spoken line.
@@ -548,7 +558,7 @@ Petr asked for all dialogue to be reviewed and based on personalities, at the le
 - **Radnar reasons aloud** from what he sees to what it means, and asks one more question so that you stay. He never says he is lonely, and he hides what he is.
 - **One guard is dead, one is alive.** Only the bodyguard inside the pavilion has no pulse. The sentry outside is a living lad.
 - **"Dear" belongs to the figurine collector.** Nobody else says it.
-- **Still owed:** people without a fixed name, by temperament (three for each class, four for the classless), Ysveth's letters in `lore.ron` and her lines in the last hall in `depths.ron` (both wait for the plotline work), and branching conversations with conditions and memory.
+- **Still owed:** Ysveth's letters in `lore.ron` and her lines in the last hall in `depths.ron` (both wait for the plotline work), and branching conversations with conditions and memory.
 
 ### Right-click menus for usable things, 22 December 2026 (no save change)
 

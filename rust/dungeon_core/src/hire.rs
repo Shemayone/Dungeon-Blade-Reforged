@@ -610,7 +610,8 @@ impl World {
             .replace("{trade}", trade.name())
             .replace("{price}", &silver(wage));
         events.push(Event::Message(fill(&line, &name)));
-        let line = pick(&mut self.play_rng, &text().camp.hireling.hired);
+        let own = self.field_words(h);
+        let line = pick(&mut self.play_rng, &own.hired);
         events.push(Event::Message(format!("\"{line}\"")));
         events.push(Event::Paid);
     }
@@ -698,7 +699,12 @@ impl World {
 
     /// The looter has walked the trail: the hands come home with them
     /// and are paid off, or set out beside them.
-    pub(crate) fn hired_travel(&mut self, to_camp: bool, events: &mut Vec<Event>) {
+    pub(crate) fn hired_travel(
+        &mut self,
+        to_camp: bool,
+        voices: &[&'static crate::temperament::FieldWords],
+        events: &mut Vec<Event>,
+    ) {
         let d = &data().camp.hired;
         let t = &text().hired;
         let say = |w: &mut World,
@@ -744,7 +750,7 @@ impl World {
         self.hire.shunned = self.hire.shunned.saturating_sub(1);
         self.hire.came_by.clear();
         let today = self.day();
-        for h in 0..self.hire.hands.len() {
+        for (h, own) in voices.iter().enumerate() {
             let hand = &self.hire.hands[h];
             let (name, lot, stray) = (hand.name.clone(), hand.lot, hand.stray);
             // One who was still running when the looter left has the
@@ -765,7 +771,7 @@ impl World {
                     let carried = self.unload(h);
                     say(self, events, &t.comes_home, &name, 0, 0);
                     if carried > 0 {
-                        let line = pick(&mut self.play_rng, &text().camp.hireling.content);
+                        let line = pick(&mut self.play_rng, &own.content);
                         events.push(Event::Message(format!("\"{line}\"")));
                     }
                     self.hand_leaves(h);
@@ -1122,7 +1128,7 @@ impl World {
         let name = hand.name.clone();
         let morale = self.hand_morale(self.actor(id).kind, Some(h));
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
-        let lines = &text().camp.hireling;
+        let lines = self.field_words(h);
         if roll <= morale {
             let line = pick(&mut self.play_rng, &lines.afraid);
             events.push(Event::Message(format!(
@@ -1568,7 +1574,8 @@ impl World {
         if actor.hits_taken >= them.hits {
             self.hand_dies(h, events);
         } else if seen {
-            let line = pick(&mut self.play_rng, &text().camp.hireling.hurt);
+            let own = self.field_words(h);
+            let line = pick(&mut self.play_rng, &own.hurt);
             events.push(Event::Message(format!("{name} is hurt. \"{line}\"")));
         }
     }
@@ -2637,7 +2644,7 @@ mod tests {
             w.reattach(torch, ItemLocation::Container(pack), None);
             w.hire.hands[h].lot = lot;
             let mut events = Vec::new();
-            w.hired_travel(true, &mut events);
+            w.hired_travel(true, &w.company_voices(), &mut events);
             if lot == Lot::Lost {
                 assert!(said(&events, &text().hired.never_seen));
                 assert_eq!(w.item(torch).location, ItemLocation::Gone);

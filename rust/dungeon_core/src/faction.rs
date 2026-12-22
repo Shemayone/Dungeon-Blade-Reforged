@@ -507,14 +507,6 @@ impl World {
         events.push(Event::Message(line));
     }
 
-    /// The lines a band speaks in.
-    pub(crate) fn voice(&self, g: usize) -> &'static crate::text::Parley {
-        match self.gangs[g].band {
-            Band::Cult => &text().cult,
-            _ => &text().parley,
-        }
-    }
-
     /// What a band's own kind make of the looter.
     pub(crate) fn regard(&self, g: usize) -> i32 {
         match self.gangs[g].band {
@@ -1517,7 +1509,8 @@ impl World {
                 return self.talked(self.player().pos, 2, events);
             }
             Approach::Leave if self.gangs[g].band == Band::Scavenger => {
-                let line = pick(&mut self.play_rng, &text().bands.scavenger.let_go);
+                let own = &self.basic_temper(&self.gangs[g].leader_name).scavenger;
+                let line = pick(&mut self.play_rng, &own.let_go);
                 events.push(Event::Message(self.slots(g, &line)));
                 self.send_off(g);
                 return cost::FREE;
@@ -1772,7 +1765,7 @@ mod tests {
         let (mut w, g) = met(Mood::Wary);
         let events = w.perform(Action::Wait);
         assert!(events.contains(&Event::Parley));
-        assert!(said(&events, &text().parley.open.wary, &w, g));
+        assert!(said(&events, &w.voice(g).open.wary, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Parley);
         assert_eq!(w.gangs[g].demand, BRIBE_EACH * 4);
         let view = w.parley().expect("someone to talk to");
@@ -1800,7 +1793,7 @@ mod tests {
         w.perform(Action::Wait);
         sure(&mut w, Skill::Empathy, true);
         let events = w.perform(Action::Parley(Approach::Talk));
-        assert!(said(&events, &text().parley.calmed, &w, g));
+        assert!(said(&events, &w.voice(g).calmed, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Truce);
         // Under a truce they tell where they are bound, once.
         assert!(w
@@ -1817,7 +1810,7 @@ mod tests {
         w.perform(Action::Wait);
         sure(&mut w, Skill::Empathy, false);
         let events = w.perform(Action::Parley(Approach::Talk));
-        assert!(said(&events, &text().parley.soured, &w, g));
+        assert!(said(&events, &w.voice(g).soured, &w, g));
         assert_eq!(w.gangs[g].mood, Some(Mood::Greedy));
         assert_eq!(w.gangs[g].standing, Standing::Parley);
         assert!(w.gangs[g].demand >= TOLL_MIN);
@@ -1853,7 +1846,7 @@ mod tests {
         let (mut w, g) = met(Mood::Greedy);
         w.perform(Action::Wait);
         let events = w.perform(Action::Parley(Approach::Refuse));
-        assert!(said(&events, &text().parley.refused, &w, g));
+        assert!(said(&events, &w.voice(g).refused, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Foes);
         assert!(w
             .gang_alive(g)
@@ -1890,7 +1883,7 @@ mod tests {
         w.perform(Action::Wait);
         sure(&mut w, Skill::Empathy, true);
         let events = w.perform(Action::Parley(Approach::Threaten));
-        assert!(said(&events, &text().parley.threatened_off, &w, g));
+        assert!(said(&events, &w.voice(g).threatened_off, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Routed);
         assert_eq!(w.repute(), -1);
         // They go, and do not come back.
@@ -1917,12 +1910,12 @@ mod tests {
     fn helping_the_desperate_makes_a_lasting_friend() {
         let (mut w, g) = met(Mood::Desperate);
         let events = w.perform(Action::Wait);
-        assert!(said(&events, &text().parley.open.desperate, &w, g));
+        assert!(said(&events, &w.voice(g).open.desperate, &w, g));
         sure(&mut w, Skill::Healing, true);
         let purse = w.purse();
         let turn = w.turn();
         let events = w.perform(Action::Parley(Approach::Help));
-        assert!(said(&events, &text().parley.helped, &w, g));
+        assert!(said(&events, &w.voice(g).helped, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Friends);
         assert_eq!(w.repute(), 2);
         assert!(w.purse() > purse);
@@ -1955,7 +1948,7 @@ mod tests {
         w.refresh_sight();
         let mut events = Vec::new();
         w.player_attack(victim, crate::fight::Blow::Strike, &mut events);
-        assert!(said(&events, &text().parley.betrayed, &w, g));
+        assert!(said(&events, &w.voice(g).betrayed, &w, g));
         // At war, or already broken by the blow.
         assert!(matches!(
             w.gangs[g].standing,
@@ -1999,7 +1992,7 @@ mod tests {
             }
         }
         assert_eq!(w.gangs[g].standing, Standing::Truce);
-        assert!(said(&all, &text().parley.stripped, &w, g));
+        assert!(said(&all, &w.voice(g).stripped, &w, g));
         assert!(!struck_at(&all), "nobody hacks at a body");
         assert!(w.player().health.wounds.is_empty());
         assert_eq!(w.purse(), 0);
@@ -2021,7 +2014,7 @@ mod tests {
         w.hand(Find::plain(ItemKind::Gem), &mut Vec::new());
         let tools = w.carried_items().len() - carried_loot(&w);
         let events = w.perform(Action::Parley(Approach::Yield));
-        assert!(said(&events, &text().parley.yielded, &w, g));
+        assert!(said(&events, &w.voice(g).yielded, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Truce);
         assert_eq!(w.purse(), 0);
         assert_eq!(carried_loot(&w), 0);
@@ -2040,7 +2033,7 @@ mod tests {
         w.actors[victim.0 as usize].alive = false;
         let purse = w.purse();
         let events = w.perform(Action::Parley(Approach::Yield));
-        assert!(said(&events, &text().parley.no_quarter, &w, g));
+        assert!(said(&events, &w.voice(g).no_quarter, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Foes);
         assert_eq!(w.purse(), purse);
 
@@ -2062,7 +2055,7 @@ mod tests {
             .expect("offered beside the toll");
         assert!(offer.live);
         let events = w.perform(Action::Parley(Approach::Yield));
-        assert!(said(&events, &text().parley.yielded, &w, g));
+        assert!(said(&events, &w.voice(g).yielded, &w, g));
         assert_eq!(w.gangs[g].standing, Standing::Truce);
         assert_eq!(w.purse(), 0);
         assert!(w.parley().is_none());
@@ -2172,7 +2165,7 @@ mod tests {
             .expect("a way to go on");
         assert!(leave.note.contains("stand aside"), "{}", leave.note);
         let events = w.perform(Action::Parley(Approach::Leave));
-        assert!(said(&events, &text().parley.stand_aside, &w, g));
+        assert!(said(&events, &w.voice(g).stand_aside, &w, g));
         assert_eq!(w.player().pos, theirs, "the looter is past");
         assert_eq!(w.actor(first).pos, theirs.offset(-1, 0));
         assert!(w.parley().is_none());

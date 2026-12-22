@@ -95,14 +95,16 @@
         follow: "We wore through two pairs of gloves. Ask me again once we’ve sold what we found.",
     ),
     "crew": (
-        line: "Hold there. I’m {name}. My crew and I have business here. We can spare a moment to hear yours.",
-        reply: "How will I know your people?",
-        follow: "Call my name around a corner. If you hear me swear, it’s us.",
+        // {greet} is the leader's opening and {named} an answer to your
+        // name, both by temperament, from parley.ron and temperaments.ron.
+        line: "{greet}",
+        reply: "My name’s {looter}.",
+        follow: "{named}",
     ),
     "walker": (
-        line: "Name’s {name}. I’m going to try my luck under the hills. How’s the road been treating you?",
-        reply: "Do you always travel alone?",
-        follow: "Only till I meet someone who looks like they’d hold a rope steady.",
+        line: "{greet}",
+        reply: "I’m {looter}. Who are you?",
+        follow: "{named}",
     ),
     "hesk": (
         line: "You can hear me. At last. I once stood before the wizard-kings of [builders], and now I must beg a living soul for a word.",

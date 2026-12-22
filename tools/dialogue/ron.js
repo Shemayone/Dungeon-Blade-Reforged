@@ -3,7 +3,7 @@
 "use strict";
 const DialogueBook = (() => {
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
-        "burglars", "hired", "parley", "keepers", "voices", "whispers", "raids", "restock"];
+        "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock"];
     const meetings = ["line", "reply", "follow"];
     const title = s => s.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 
@@ -110,10 +110,11 @@ const DialogueBook = (() => {
             if (path.at(-1) === "id") continue;
             if (type === "tutorial" && path.includes("controls") && path.at(-1) === 0) continue;
             let depth = path.length === 1 ? 0 : 1;
-            if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron"].includes(path[0])) {
+            if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron", "basic"].includes(path[0])) {
                 depth = 2;
             }
             if (type === "restock" && path.length > 2) depth = 2;
+            if (type === "temperaments" && path[0] === "classes") depth = 3;
             const key = path.slice(0, depth).join("/");
             const label = ids.get(key) ?? key.split("/").at(-1);
             const group = key ? title(label) : "General";
@@ -151,7 +152,8 @@ const DialogueBook = (() => {
         const kept = original.match(slot) ?? [];
         if (book.type === "meetings") {
             if (!value.trim()) return "Write a line before saving.";
-            if (tokens.some(t => !["{looter}", "{name}"].includes(t) && !(path[0] === "radnar" && t === "{fee}"))) {
+            const manner = ["walker", "crew"].includes(path[0]) ? ["{greet}", "{named}"] : [];
+            if (tokens.some(t => !["{looter}", "{name}", ...manner].includes(t) && !(path[0] === "radnar" && t === "{fee}"))) {
                 return "This speaker does not support that slot.";
             }
             if (kept.includes("{fee}") && !tokens.includes("{fee}")) return "Keep {fee} for the quoted price.";

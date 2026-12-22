@@ -14,11 +14,11 @@ Open [index.html](index.html) directly in a modern browser from this checkout. T
 
 Use `[camp]` for a name from `names.ron`. Open the folder or include `names.ron` to enable the name picker, spelling checks and substitutions. Include `camp.ron` for camp speakers’ names. Both files are read locally.
 
-First meetings use `{name}` for the speaker and `{looter}` for the player. Keep `{fee}` in the guide’s quotation. The preview uses a sample fee of 10 silver and role labels when a name depends on the save. Changing preview text never changes rules or prices.
+First meetings use `{name}` for the speaker and `{looter}` for the player. Keep `{fee}` in the guide’s quotation. The preview uses a sample fee of 10 silver and role labels when a name depends on the save. Changing preview text never changes rules or prices. Passing burglars and crews use `{greet}` and `{named}`, which come from `temperaments.ron`.
 
 ## Other dialogue
 
-The file selector also opens `conversations.ron`, `camp.ron`, `tutorial.ron`, `varashi.ron`, `story.ron`, `burglars.ron`, `hired.ron`, `keepers.ron`, `parley.ron`, `voices.ron` and `whispers.ron`. These show the selected line with its runtime slots. Keep each slot, including repeated uses. You can move it within the line.
+The file selector also opens `conversations.ron`, `camp.ron`, `tutorial.ron`, `varashi.ron`, `story.ron`, `burglars.ron`, `hired.ron`, `temperaments.ron`, `keepers.ron`, `parley.ron`, `voices.ron` and `whispers.ron`. These show the selected line with its runtime slots. Keep each slot, including repeated uses. You can move it within the line.
 
 For rival expeditions, open `raids.ron` to write warnings and stories about failed, partial or successful raids. Open `restock.ron` for camp gossip, changes in rooms and chalk marks. The game fills in `{gang}` with the crew’s name, `{leader}` with its leader, `{place}` with the destination and `{mound}` with a description of a barrow. Keep chalk marks under 40 characters including the name. The question that prompts these stories is in `conversations.ron` under **General**.
 

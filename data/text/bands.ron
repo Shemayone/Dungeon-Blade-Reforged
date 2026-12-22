@@ -84,13 +84,6 @@
             "You catch a thin wrist with its hand still in your pack.",
             "Something brushes your pack, and you turn in time to see who.",
         ],
-        yields: [
-            "\"Don't! Don't, I never took a thing!\" {name} drops flat and shows you both empty hands.",
-            "{name} throws the dagger down and sits on the floor. \"Not worth dying for. Nothing down here is.\"",
-        ],
-        yields_with: [
-            "\"Take it, take it back!\" {name} holds out your {item} at arm's length with their eyes shut.",
-        ],
         gives_back: [
             "You take your {item} out of {name}'s hand. They do not argue.",
         ],
@@ -103,10 +96,6 @@
         ],
         no_coin: [
             "{name} looks at your purse and then at you. \"Five. You haven't got five?\"",
-        ],
-        let_go: [
-            "{name} is up and gone before you finish saying it.",
-            "\"You're a prince.\" The patter of thin boots, and then nothing.",
         ],
         flees: [
             "The scavenger breaks and runs.",
