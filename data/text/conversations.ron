@@ -138,6 +138,7 @@
         Mage: ("Have you seen a scrap of blue paper?", "What's written on it?", "A very short prayer against fire. It seems I ought to have written two."),
         Sorcerer: ("Has anyone asked you for a drop of blood?", "What did they offer you?", "My own voice, ten years younger. I nearly paid just to hear it."),
         Gravedigger: ("You have the walk of someone who's carried wet earth.", "How can you tell?", "You take the long way round every puddle. Dry socks are worth a king's wages."),
+        Necromancer: ("Does the skull ever answer you?", "What would you ask it?", "Where the rest of it has got to. I left my knife between its ribs."),
     },
     retired: ("What made you hang up the pack?", "I put it down on day {day} and found I could stand straight again. Not a bad haul for one morning."),
     bench: ("A hired hand", "Does the post find you much work?", "Too much some days. I keep my name low on the board until I've finished my broth."),

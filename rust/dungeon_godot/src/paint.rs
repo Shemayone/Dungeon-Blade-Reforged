@@ -696,7 +696,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_circle(p(0.5, 0.25), unit * 0.2, rgb(236, 146, 44));
             c.draw_circle(p(0.5, 0.25), unit * 0.1, rgb(250, 226, 120));
         }
-        K::Scroll => {
+        K::Scroll | K::SpellScroll => {
             c.draw_rect(boxed(0.2, 0.3, 0.6, 0.4), linen);
             c.draw_rect(boxed(0.2, 0.3, 0.1, 0.4), rgb(170, 158, 130));
         }
@@ -807,7 +807,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
             c.draw_rect(boxed(0.3, 0.16, 0.4, 0.5), gold);
             c.draw_rect(boxed(0.44, 0.66, 0.12, 0.2), gold);
         }
-        K::Testament => {
+        K::Testament | K::ArcaneSpellbook | K::BloodSpellbook | K::NecromancySpellbook => {
             c.draw_rect(boxed(0.2, 0.24, 0.6, 0.52), rgb(170, 132, 96));
             c.draw_circle(p(0.5, 0.5), unit * 0.08, rgb(150, 40, 36));
         }

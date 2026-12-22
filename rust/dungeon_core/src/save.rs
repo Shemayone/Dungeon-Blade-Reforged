@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 61;
+pub const VERSION: u32 = 62;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -101,11 +101,17 @@ const MIGRATIONS: &[Migration] = &[
     before_raids,
     before_burial_profiles,
     before_cairn_disturbance,
+    before_schools,
 ];
 
 // Only worlds gain this record. restore_world_tail inserts it after the
 // burial profiles, before any actions in an older replay.
 fn before_cairn_disturbance(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+// Magic is appended by restore_world_tail, leaving other save file types alone.
+fn before_schools(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
 
@@ -965,7 +971,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -997,6 +1003,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(59, Option<(crate::GridPos, u32)>);
     field!(60, Vec<crate::burials::Profile>);
     field!(61, crate::disturbance::Cairns);
+    field!(62, crate::spells::Magic);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1159,6 +1166,9 @@ mod tests {
         if version < 61 {
             tail.extend(postcard::to_allocvec(&w.cairns).unwrap());
         }
+        if version < 62 {
+            tail.extend(postcard::to_allocvec(&w.magic).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1169,6 +1179,28 @@ mod tests {
         } else {
             pack(&header, &body).unwrap()
         }
+    }
+
+    /// Historical fixtures can contain moves, but no witness trail was
+    /// recorded before v62. Preserve the rest of the world for full equality.
+    fn historical_visit(steps: usize) -> (World, Vec<Action>) {
+        let (mut w, actions) = played(7, steps);
+        w.magic.liquids = Default::default();
+        (w, actions)
+    }
+
+    #[test]
+    fn version_61_keeps_rites_and_replay_actions_before_the_three_schools() {
+        let (mut old, _) = played(7, 0);
+        old.sorcery.known.push(crate::rite::RiteId::BlackFire);
+        old.magic = Default::default();
+        let actions = [Action::Wait, Action::Search];
+        let world = decode_world(&old_visit(&old, 61, None)).unwrap();
+        assert_eq!(world, old);
+        assert!(world.knows_spell(crate::spells::Spell::BlackFire));
+        let replay = decode_replay(&old_visit(&old, 61, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
     }
 
     #[test]
@@ -1314,7 +1346,7 @@ mod tests {
 
     #[test]
     fn version_56_keeps_existing_silver_and_adds_no_claims_on_old_items() {
-        let (mut old, actions) = played(7, 3);
+        let (mut old, actions) = historical_visit(3);
         old.loot_shares.insert(1, 15);
         old.silver.counted.insert(4, 17);
         assert_eq!(decode_world(&old_visit(&old, 56, None)).unwrap(), old);
@@ -1340,7 +1372,7 @@ mod tests {
 
     #[test]
     fn version_54_preserves_share_contracts_and_replay_actions() {
-        let (mut old, actions) = played(7, 3);
+        let (mut old, actions) = historical_visit(3);
         old.loot_shares.insert(1, 15);
         assert_eq!(decode_world(&old_visit(&old, 54, None)).unwrap(), old);
         let replay = decode_replay(&old_visit(&old, 54, Some(&actions))).unwrap();
@@ -1381,7 +1413,7 @@ mod tests {
 
     #[test]
     fn before_dealings_worlds_and_replays_keep_their_actions() {
-        let (old, _) = played(7, 20);
+        let (old, _) = historical_visit(20);
         assert_eq!(decode_world(&old_visit(&old, 51, None)).unwrap(), old);
         let actions = vec![Action::Wait, Action::Wait];
         let replay = decode_replay(&old_visit(&old, 51, Some(&actions))).unwrap();
@@ -1391,7 +1423,7 @@ mod tests {
 
     #[test]
     fn a_world_from_before_the_forgiving_mode_loads_unforgiving() {
-        let (old, _) = played(7, 20);
+        let (old, _) = historical_visit(20);
         assert!(!old.forgiving());
         let bytes = old_visit(&old, 46, None);
         let (read, _) = split(&bytes).unwrap();
@@ -1402,7 +1434,7 @@ mod tests {
 
     #[test]
     fn a_world_from_before_the_hints_loads_with_nothing_said() {
-        let (mut old, _) = played(7, 20);
+        let (mut old, _) = historical_visit(20);
         old.hints = crate::hints::Hints::default();
         let bytes = old_visit(&old, 47, None);
         assert_eq!(decode_world(&bytes).unwrap(), old);
@@ -1423,7 +1455,7 @@ mod tests {
 
     #[test]
     fn a_world_from_before_the_later_rites_loads_with_none_running() {
-        let (mut old, _) = played(7, 20);
+        let (mut old, _) = historical_visit(20);
         old.later = crate::later::Later::default();
         let bytes = old_visit(&old, 45, None);
         assert_eq!(decode_world(&bytes).unwrap(), old);
@@ -1431,7 +1463,7 @@ mod tests {
 
     #[test]
     fn a_world_from_before_the_perks_loads_with_nothing_counted() {
-        let (mut old, _) = played(7, 20);
+        let (mut old, _) = historical_visit(20);
         old.perks = crate::perk::PerkState::default();
         old.later = crate::later::Later::default();
         let bytes = old_visit(&old, 44, None);

@@ -15,6 +15,7 @@ pub enum Background {
     Mage,
     Sorcerer,
     Gravedigger,
+    Necromancer,
 }
 
 /// Where a kit item starts.
@@ -33,7 +34,7 @@ pub fn common_kit() -> &'static [(ItemKind, KitPlace)] {
 }
 
 impl Background {
-    pub const ALL: [Background; 8] = [
+    pub const ALL: [Background; 9] = [
         Self::Thief,
         Self::Ranger,
         Self::Warrior,
@@ -42,6 +43,7 @@ impl Background {
         Self::Mage,
         Self::Sorcerer,
         Self::Gravedigger,
+        Self::Necromancer,
     ];
 
     fn def(self) -> &'static crate::data::BackgroundDef {

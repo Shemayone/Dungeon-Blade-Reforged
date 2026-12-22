@@ -472,11 +472,22 @@ impl World {
 
     /// Ten turns with Crafting. Failing by three or more springs it.
     pub(crate) fn disarm(&mut self, id: usize, events: &mut Vec<Event>) -> u32 {
+        self.disarm_from(id, self.player().pos, events)
+    }
+
+    /// Telekinesis lets the looter reach the works, but the check and
+    /// the consequences of springing the trap still apply.
+    pub(crate) fn disarm_from(
+        &mut self,
+        id: usize,
+        reach: GridPos,
+        events: &mut Vec<Event>,
+    ) -> u32 {
         let Some(trap) = self.traps.get(id).cloned() else {
             return cost::FREE;
         };
         let here = self.player().pos;
-        if !trap.found || !trap.is_armed() || !here.is_adjacent(trap.pos) || self.in_pit() {
+        if !trap.found || !trap.is_armed() || !reach.is_adjacent(trap.pos) || self.in_pit() {
             events.push(Event::Message("You can't get at that.".into()));
             return cost::FREE;
         }

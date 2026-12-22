@@ -435,6 +435,9 @@ impl World {
 
     /// A creature takes in a sound that reached it.
     fn hears(&mut self, id: ActorId, source: GridPos, left: i32, events: &mut Vec<Event>) {
+        if self.necro_servant(id) || self.necro_shrouded(id) {
+            return;
+        }
         let state = self.actor(id).mind.state;
         // The marked are half the barrow's own: what sleeps there
         // sleeps a little deeper for them.
@@ -634,6 +637,9 @@ impl World {
     /// A creature turns on the looter. `delayed` holds it back by its
     /// Initiative, as at the start of a fight.
     pub(crate) fn start_hunting(&mut self, id: ActorId, delayed: bool, events: &mut Vec<Event>) {
+        if self.necro_servant(id) || self.necro_shrouded(id) {
+            return;
+        }
         let kind = self.actor(id).kind;
         let Some(stats) = kind.stats() else { return };
         let was = self.actor(id).mind.state;
@@ -881,6 +887,9 @@ impl World {
                 if let Some(spent) = self.goes_for_hand(id, events) {
                     return spent;
                 }
+                if self.strike_blocking_dead(id, events) {
+                    return cost::STEP;
+                }
                 if near {
                     // Fire in the hand unnerves vermin.
                     if let (crate::combat::Family::Vermin, Some(morale), true) =
@@ -972,7 +981,10 @@ impl World {
 
     // ---- moving --------------------------------------------------------
 
-    fn move_creature(&mut self, id: ActorId, to: GridPos, events: &mut Vec<Event>) {
+    pub(crate) fn move_creature(&mut self, id: ActorId, to: GridPos, events: &mut Vec<Event>) {
+        if self.grasped(id) {
+            return;
+        }
         // A warded threshold is a wall to what it was laid against.
         if self.warded(id, to) {
             self.ward_holds(id, to, events);
@@ -998,6 +1010,7 @@ impl World {
         let (sound, loudness) = kind.step_sound();
         self.make_noise(to, loudness, sound, id, false, events);
         self.trip_line(id, to, events);
+        self.servant_treads(id, to, events);
         self.creature_treads(id, to, events);
     }
 

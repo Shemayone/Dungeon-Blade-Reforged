@@ -637,6 +637,10 @@ pub enum ItemKind {
     CagedFinch,
     /// A rope gnawed through, in two lengths, until it is spliced.
     PartedRope,
+    ArcaneSpellbook,
+    BloodSpellbook,
+    NecromancySpellbook,
+    SpellScroll,
 }
 
 impl ItemKind {
@@ -731,6 +735,10 @@ impl ItemKind {
         ItemKind::HandMirror,
         ItemKind::CagedFinch,
         ItemKind::PartedRope,
+        ItemKind::ArcaneSpellbook,
+        ItemKind::BloodSpellbook,
+        ItemKind::NecromancySpellbook,
+        ItemKind::SpellScroll,
     ];
 
     /// The kind's row in the item file.
@@ -1002,7 +1010,8 @@ pub struct Item {
     pub quality: Option<Quality>,
     /// Burning right now (light sources only).
     pub lit: bool,
-    /// Turns of burning left (light sources only).
+    /// Remaining light or drinks. For sealed items this stores the
+    /// contents tag (amphora) or the fixed spell index (spell scroll).
     pub fuel: u32,
     /// How many there are, for things carried in bundles.
     pub count: u32,
@@ -1098,6 +1107,16 @@ impl Item {
             }
         };
         match kind {
+            ItemKind::Amphora => {
+                if let Some(liquid) = crate::liquids::Liquid::in_amphora(self) {
+                    return liquid.amphora_name();
+                }
+            }
+            ItemKind::SpellScroll => {
+                if let Some(spell) = self.scroll_spell() {
+                    return format!("{} ({})", kind.name(), spell.name());
+                }
+            }
             ItemKind::Waterskin => {
                 return match self.fuel {
                     0 => "waterskin, empty".to_string(),

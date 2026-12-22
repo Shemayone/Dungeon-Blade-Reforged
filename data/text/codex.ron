@@ -1637,6 +1637,14 @@
                     text: ["Every rite adds to the sorcerer's mark. The more marks a looter bears, the less the camp wants to deal with them: prices rise, and at the highest marks the sun itself becomes hard to bear."],
                 ),
                 (
+                    heading: "The three schools",
+                    text: [
+                        "Z opens the magic list. Arcane magic and necromancy draw on [[wisdom|Wisdom]]. Blood magic draws on [[willpower|Willpower]]. Each of the three has a rating of its own. In [camp] the looter can spend advancement points to train it. Rating 3 opens advanced spells.",
+                        "A mage, a sorcerer and a necromancer start with three spells in their own schools. A looter of any trade can study the [[arcane_spellbook]], the [[blood_spellbook]] or the [[necromancy_spellbook]]. A [[spell_scroll]] can also be spent on a single cast.",
+                        "Aim with the mouse or the movement keys. A click or Enter confirms the tile. Escape leaves the spell uncast and the price unpaid.",
+                    ],
+                ),
+                (
                     heading: "Learning rites",
                     text: ["A rite is learned from a [[scroll]], read through with [[lore|Lore]], or taught by the witch in [camp]. She teaches the eight rites of the book, one a visit, to a looter with some Witchcraft in them: 60 silver for a rite learned at Standard, 120 at Hard and 180 at Severe, and more for the marked. She does not teach the later rites."],
                 ),
@@ -2215,6 +2223,30 @@
             notes: ["As a weapon it does 1 blunt damage at -1 to hit."],
         ),
         (
+            id: "arcane_spellbook",
+            kind: Item,
+            lead: ["The witch sells this book of arcane magic. Carry it and open the magic list to study a spell with [[lore|Lore]]. The book survives every attempt. Advanced spells require a school rating of 3."],
+            see_also: ["witchcraft", "scroll"],
+        ),
+        (
+            id: "blood_spellbook",
+            kind: Item,
+            lead: ["The witch sells this book of blood magic. Carry it and open the magic list to study a spell with [[lore|Lore]]. The book survives every attempt. Advanced spells require a school rating of 3."],
+            see_also: ["witchcraft", "scroll"],
+        ),
+        (
+            id: "necromancy_spellbook",
+            kind: Item,
+            lead: ["The witch sells this book of necromancy. Carry it and open the magic list to study a spell with [[lore|Lore]]. The book survives every attempt. Advanced spells require a school rating of 3."],
+            see_also: ["witchcraft", "scroll"],
+        ),
+        (
+            id: "spell_scroll",
+            kind: Item,
+            lead: ["Each sheet carries a single spell. Cast directly from it once, or study it with [[lore|Lore]] to learn the spell. A failed cast, successful study or fumbled reading consumes the sheet."],
+            see_also: ["witchcraft", "scroll"],
+        ),
+        (
             id: "scroll",
             kind: Item,
             lead: [
@@ -2549,7 +2581,7 @@
             id: "amphora",
             kind: Item,
             lead: [
-                "The amphora is worth 15 silver whole, weighs 6 stones, and breaks if dropped or thrown.",
+                "An empty amphora weighs 6 stones and is worth 15 silver whole. The magic list lets the looter fill it with oil, water or fresh blood, pour it out or throw it. It breaks on impact and splashes nearby ground. Water puts out fire. Oil feeds it.",
             ],
         ),
         (

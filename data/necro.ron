@@ -1,0 +1,11 @@
+(
+    grasp_damage: [6, 8, 9], grasp_turns: [3, 4, 5], defence: 2,
+    shroud: 60, alarm: 10, raise: 500, raise_critical: 750,
+    warnings: [100, 30, 10], harvest: 5, prepare: 50, repair: 5,
+    eye_range: 30, eye_critical: 50, eyes: 30, sight: 8, blind: 3,
+    knell: 6, knell_bonus: 2, knell_max: 14, mark: 6,
+    blast: [12, 10, 5, 3], radius: 2, pierce: 2, noise: 8, cloud: 8,
+    service: 100, service_range: 10, recovery: 3, backlash: 10,
+    bier: 500, stones: 8, cargo_size: 12, pack_stones: 6, follow: 2, hunt: 5,
+    harvest_rating: 3, sturdy: 2, swift: 75, repair_hits: 2,
+)

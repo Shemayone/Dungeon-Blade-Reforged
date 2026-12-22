@@ -46,7 +46,7 @@ If you cannot open the Claude Docs, everything you need to keep building is in t
 
 A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot 4. It remakes a GameMaker prototype (github.com/Shemayone/Dungeon-Blade-old-GML-project) and grows it into a full game on a tabletop-style ruleset.
 
-- **The looter.** One character, built from six attributes and eighteen skills on 40 points (eight ready-made backgrounds or a blank slate). No hit points: a stamina pool soaks grazes, and real harm is wounds by body location and severity. Dread fills toward the character's Nerve; at half and three quarters it bites, and past it the looter panics. Every check is 2d6 plus attribute plus skill plus modifiers against Easy 8, Standard 10, Hard 12, Severe 14 or Heroic 17, printed in full in the log.
+- **The looter.** One character, built from six attributes and eighteen skills on 40 points (nine ready-made backgrounds or a blank slate). No hit points: a stamina pool soaks grazes, and real harm is wounds by body location and severity. Dread fills toward the character's Nerve; at half and three quarters it bites, and past it the looter panics. Every check is 2d6 plus attribute plus skill plus modifiers against Easy 8, Standard 10, Hard 12, Severe 14 or Heroic 17, printed in full in the log.
 - **The camp.** A walkable tent town with eleven people to trade or talk with. The figurine collector and goldsmith work opposite the alehouse. Other burglars move through the lanes. The Sealkeepers come later.
 - **The field.** A generated moor of about a hundred mounds (360 by 240 tiles) on the surface, each mound a barrow with its crypt below, some sealed, some robbed, some fallen in. Under the barrows of the middle and far fields lies the maze: districts of eight themes, each with its own rooms, dead, lords and hand-made tombs. Under the farthest field lies the deep, and the last tomb.
 - **The region.** Twelve fields in three rings round the camp, each a file on disk once visited; the old diggers sell the way to each. The world persists: a looter who dies stays where they fell, and the next looter of the same camp can find them, or meet them risen.
@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 61.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 856 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 27 front-end tests, 72 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 62.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 897 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 29 front-end tests, 73 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -147,7 +147,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | --- | --- |
 | `rules.rs` | Six attributes, eighteen skills, their costs, carrying base |
 | `check.rs` | 2d6 checks, criticals, fumbles, degrees, supporting skills, the push |
-| `background.rs` | The eight backgrounds and their kit |
+| `background.rs` | The nine backgrounds and their kit |
 | `perk.rs` (1,100) | What a skill at rating 4 and at rating 6 lets a looter do |
 | `wound.rs` | Wounds by location and severity, bleeding, treatment |
 | `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
@@ -222,6 +222,11 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `rite.rs` (2,850) | Rites: targets, prices, checks, miscasts, what each does. Unsaved `Event::Cast` records the cast or study for playback. The test covers refusal and critical prices. |
+| `spells.rs` | School ratings, starting spells, training, spellbooks, scrolls and targeting. Tests cover the repertoire, book and scroll consumption, camp training, prices, replay and expiry. The teaching stock test in `camp.rs` keeps the witch’s new writing out of the supply bargain draw. The version 61 fixture in `save.rs` covers pre-school saves and replays. |
+| `arcane.rs` | Cones and rays, barriers, mist travel, light, distractions, lightning and telekinesis. Tests cover obstruction, collisions, traps, doors, stairs, charge use, elemental interactions and expiry. |
+| `blood.rs` | Living targets, bleeding, wounds, mirror links, bloodstain spells, strength debt and sight. Tests cover prices, living and bloodless bodies, expiry, armour, healing and exhaustion of a pool. |
+| `necro.rs` | Parts, servants, orders, scouting, corpse spells and cargo. Tests cover raising, separate bodies and loot on one tile, construction, guarding, expiry, recovery, region transfer and the companion. |
+| `liquids.rs` | Spills, blood traces, amphoras and small fires. Tests cover filling, throwing, breakage, field state, ageing, mixing, ignition and the practice scroll. The fire count test in `brew.rs` covers flames broken up by obstacles. |
 | `later.rs` | The later rites from deep scrolls, and the witch who teaches |
 | `brew.rs` (2,800) | Gathering, brewing, distilling, making |
 | `puzzle.rs` (3,500) | Puzzle vaults: six kinds of answer behind a door |
@@ -312,10 +317,11 @@ Numbers, in `data/`:
 | `voices.ron` | Whisperer reactions, thresholds, timing and chances |
 | `creatures.ron` | Every creature's row: tier, family, stats, steps, the stairs trait |
 | `items.ron`, `materials.ron` | Items, sizes, weights, slots, stacks; metals and conditions |
-| `backgrounds.ron` | The eight backgrounds |
+| `backgrounds.ron` | The nine backgrounds |
 | `loot.ron` | Burial ranks, coin, tier multipliers |
 | `burials.ron` | Kind by rank, wealth, trap counts, decoys and hiding places in the surface mounds |
 | `camp.ron` | Stock, prices, rumour tiers, revels |
+| `spells.ron`, `arcane.ron`, `blood.ron`, `necro.ron`, `liquids.ron` | School and spill rules. Matching files in `data/text` supply names, menu choices and messages. Spell indices are saved on sheets, so append spells to the enum and ordered table together. |
 | `rites.ron`, `recipes.ron`, `snares.ron`, `puzzles.ron`, `testaments.ron` | Sorcery, making, set traps, puzzle templates, testaments |
 | `region.ron`, `road.ron`, `provisions.ron`, `legacy.ron`, `rumours.ron` | The country, the road, food and water, the next looter, rumours |
 | `story.ron`, `threads.ron`, `keepers.ron`, `depths.ron` | The story's beats and errands, lore threads, the Sealkeepers, the deep |
@@ -388,7 +394,7 @@ The `summons` run checks early homecoming, `guard_pixel`, the invitation, reload
 
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
-The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
+The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. It shows the Barbarian and Necromancer before checking the blank slate’s unspent points warning. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
@@ -425,6 +431,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 **Portraits and market.** `tools/art/ysveth_portrait.py` and `tools/art/maelis_portrait.py` generate the four story faces. Run `build.py --extra` with `ONLY` set to the module stem, then `test_bestiary.py`. The `story`, `depths` and `steal` runs check `portrait_line` against the reveal and rescue. The market rugs come from `grubstake.py` and both buyers from `creatures_folk.py`.
 
+**The three schools.** The Z list in `game.rs` opens `World::magic_rows`. The cursor holds a pending action until a click or Enter. The `schools` run in `godot/tests/schools.gd` uses `qa_magic_start`, `qa_highlight` and `qa_school_state` to check an aimed oil throw, cancellation and Fire Hands from a scroll. `magic.rs` and `hud_ui.rs` draw tile effects, servants, durations and casts. `tools/art/items_tools.py` draws the books and spell scroll. `players.py`, `portraits.py` and `grubstake.py` draw the necromancer, covered by `test_bestiary.py` and the front-end picture test.
+
 **Rite sprites.** `ONLY=magic python3 tools/art/build.py --extra` uses `tools/art/magic.py` to rebuild Gravefire, Black Sun and Bloodthorn under `godot/art/magic/`. The sheet test in `art.rs` checks the paths in `magic.rs`. The [art manifest](godot/art/ART.md#rite-animations-in-magic) lists the frame ranges and pivots.
 
 **Entrance tiles.** `ONLY=crypts python3 tools/art/build.py --extra` rebuilds the three `tiles/crypt_*.png` sheets. Run `python3 tools/art/crypts.py` for the comparison and enlarged sheets in `docs/play`. `crypt::tests::each_gate_matches_the_crypt_below_it` checks every gate and the zone below it on seed 2. On seed 10 the `chambers` scenario checks both sheet sizes and surface art, then uses `stand_at_crypt` and `stand_in_crypt_octagon` for three gates, landings and eight-sided graves alongside the five existing chamber pictures. The `deep` run uses seed 8 for a lit encounter with the blood-bound where the looter can cut the thread and ask a question.
@@ -451,7 +459,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 61. Each field remembers wall checks and gold markers, disturbance scores and partial intervals. Tests cover migration from version 60, reloading and leaving a field on the shelf. Older fields start quiet with no checks used.
+- `save::VERSION` is 62. Magic follows the version 61 cairn record. Spellbooks, sheets, blood trails, servant equipment and field liquids survive saving and loading. Each field remembers wall checks and gold markers, disturbance scores and partial intervals. Tests cover migration from version 60, reloading and leaving a field on the shelf. Older fields start quiet with no checks used.
 - Version 60 added burial profiles and paired structure IDs for decoys. Earlier worlds and replays get an empty list. Tests check the version 59 tail and a round trip through the field shelf.
 - Version 59 appends field-local raid reports and plans, searched ground and the circular hill, plus the Dig action and DigGround job. World and replay tests restore version 58 with its mood and meetings. Previously made fields keep their ground. Version 58 appends `Personal` (meetings, mood and daily comforts) after `Goods`, `Meet` at the end of `Action` and `SleepHome` at the end of `Interaction`. Regional saves without an answer get one invitation, deferred until camp. Tests cover v55 through v57, paid lessons, goods, a matching refusal replay, missing or stale replay data, v58 persistence and walking up in both kept release saves. Field changes carry personal history, successors start fresh. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Version 58 restores pending invitations for older saves. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - The `v0.8` tag ships save version 57. Its test save uses the full Cargo version, `tests/saves/v0.8.0/`, because `tests/saves/v0.8/` already holds the version 48 candidate. Keep both files unchanged.

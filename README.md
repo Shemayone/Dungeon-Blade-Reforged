@@ -16,17 +16,19 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
+The source build writes save version **62** and loads saves from version 48 onward.
+
 ## Starting a looter
 
 The [crowned lich](docs/play/lich.png) fades into darkness before [The King's Audience](docs/intro.webp) plays. Press **Esc**, Enter or Space, or click, to skip the animation or the current film. Choose **Prologue** on the menu to watch **The Hollowmoor**, the animated tale of the old pact, or replay **The King's Audience**. **Continue** appears if you have a living looter.
 
-Choose **New looter** and click a portrait or use ↑ and ↓ to pick a background. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
+Choose **New looter** and click a portrait or use ↑ and ↓ to pick one of nine backgrounds. **Blank slate** leaves all 40 points to spend. Use − and + to trade ratings, hover over a skill to see what it does, and check the effect on your chances of forcing a door. **Reset** restores the selected background's ratings.
 
 ![Barbarian, starting kit, ratings and animated preview in character creation](docs/creation.webp)
 
 Type a name or choose **Reroll**. Press Enter or click **Begin** to [set out for the barrows](docs/loading.webp). If points remain or a living looter would be replaced, choose **Confirm** to proceed. **Back** returns to the menu with your save intact.
 
-![The eight backgrounds and the blank slate, shown at twice their pixel size](docs/looters.png)
+![Looter portraits and the blank slate, shown at twice their pixel size](docs/looters.png)
 
 ![Familiar faces in camp, from Garrow Pell to the veiled buyer](docs/camp-folk.png)
 
@@ -126,6 +128,24 @@ The country has twelve fields in three rings; the old diggers sell the way to ea
 
 In a fight, the red square marks your chosen foe. A gold chevron at someone's feet shows who is striking. Watch for the arrow, the flash where a blow lands and the word beside the target. A wound names the part struck. Replies play in order. You can act again at once to skip the rest of the exchange. The log keeps the rolls.
 
+## Magic and spilled liquids
+
+Press **Z** to see your magic and its prices. The three schools cover 18 rites and 30 spells. Each school has six basic and four advanced spells. Specialists start at rating 4 in their school with three spells ready to cast.
+
+| School | Background | First spells |
+| --- | --- | --- |
+| Arcane magic | Mage | Wind Blow, Spell Shield, Wizard's Light Orb |
+| Blood magic | Sorcerer | Blood Lance, Blood-mend, Borrowed Strength |
+| Necromancy | Necromancer | Grasp of the Grave, Raise Dead, Borrowed Eyes |
+
+Aim with the mouse or movement keys. Click or press **Enter** to cast, or **Esc** to cancel. For a telekinetic throw, choose the object first and its destination second. Use **Z** to dismiss Mistform, the orb or a Wall of Force.
+
+Buy a spellbook from the witch and choose **Study** under **Z**. It takes 100 turns and a Lore check. Good light helps. You keep the book. A spell scroll lets you cast once or study its spell. Studying consumes the scroll on success or a fumble. Spend points under **Z** in camp to improve a school. Advanced spells require rating 3.
+
+Raise Dead gives a nearby corpse or pile of bones 500 turns in your service. For a lasting companion, harvest and prepare body parts under **Z**, then cast Assemble Undead. Green chevrons mark your servants.
+
+Wounds splash blood around the injured. Use **Z** to fill an empty amphora with fresh or wet blood, water or oil. Pour it at your feet to keep the vessel, or throw it to smash it where it lands. Fire Hands can set a trail of oil alight. Water puts out flames but conducts Chain Lightning, even back to you.
+
 ## Controls
 
 Every key can be changed under **Options**. These are the defaults.
@@ -150,7 +170,7 @@ Every key can be changed under **Options**. These are the defaults.
 | E / Q / R | Search / listen / rest |
 | W | Dig with a shovel. Choose a direction, click a tile or press 5 for the ground underfoot. |
 | O | Orders to hired hands |
-| Z | Rites and scrolls |
+| Z | Cast or study, train a school in camp, manage undead, fill, pour or throw amphoras |
 | B | Gather, brew and make, and read testaments |
 | U / C / I | Journal / character sheet / pack |
 | Click / right click | Use or walk / menu of everything you can do there |

@@ -253,7 +253,12 @@ impl World {
                 (pos.x, pos.y),
                 light.reach,
                 |x, y| self.blocks_sight(GridPos::new(here.level, x, y)),
-                |x, y| mark(GridPos::new(here.level, x, y), light),
+                |x, y| {
+                    let cell = GridPos::new(here.level, x, y);
+                    if !self.arcane_dark(cell) {
+                        mark(cell, light);
+                    }
+                },
             );
         };
 
@@ -273,7 +278,10 @@ impl World {
         if self.corpse_light() {
             cast(here, crate::rite::rites().light_radius, LightKind::Corpse);
         }
-        for fire in self.fires() {
+        if let Some(radius) = self.orb_radius() {
+            cast(here, radius, LightKind::Corpse);
+        }
+        for fire in self.fires().iter().chain(self.small_fires()) {
             if fire.pos.level == here.level {
                 cast(
                     fire.pos,
@@ -320,6 +328,18 @@ impl World {
 
         // Light: the sky everywhere, then each flame over what it can see.
         let mut light = vec![self.ambient_light(here.level); cells];
+        if let Some((at, _)) = self.arcane().dark {
+            let radius = crate::arcane::dark_radius();
+            for y in at.y - radius..=at.y + radius {
+                for x in at.x - radius..=at.x + radius {
+                    if let Some(i) = index(x, y) {
+                        if self.arcane_dark(GridPos::new(here.level, x, y)) {
+                            light[i] = 0;
+                        }
+                    }
+                }
+            }
+        }
         self.cast_lights(|cell, source| {
             if let Some(i) = index(cell.x, cell.y) {
                 light[i] = light[i].max(source.brightness(cell));
@@ -380,6 +400,8 @@ impl World {
                 }
             }
         }
+
+        self.necro_sight(&mut visible);
 
         // The camp is home: all of it is known, and nothing in it hides.
         if self.at_camp() {

@@ -754,7 +754,11 @@ impl World {
         let (storage, pos) = (st.container, st.pos);
         let scorched = self.scorched.contains(&pos);
         let mut laid = Vec::new();
-        for find in finds {
+        for mut find in finds {
+            // Share the writing budget without advancing the generation stream.
+            if find.kind == ItemKind::Scroll && self.items.len().is_multiple_of(3) {
+                find.kind = ItemKind::SpellScroll;
+            }
             if scorched && crate::roster::burns_away(find.kind) {
                 continue;
             }

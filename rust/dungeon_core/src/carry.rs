@@ -467,29 +467,45 @@ impl World {
     /// the shards, less whatever was as breakable as the urn.
     pub(crate) fn smash_urn(&mut self, id: StructureId, events: &mut Vec<Event>) -> u32 {
         let st = self.structure(id);
-        let (kind, at, storage) = (st.kind, st.pos, st.container);
-        if kind != StructureKind::Urn || st.gone || !self.player().pos.is_adjacent(at) {
+        if st.kind != StructureKind::Urn || st.gone || !self.player().pos.is_adjacent(st.pos) {
             events.push(Event::Message("You can't reach that.".into()));
             return cost::FREE;
         }
+        self.shatter_urn(
+            id,
+            "You put your boot through the urn. Ash goes up, and the shards ring on the stone.",
+            events,
+        );
+        cost::OPEN_CLOSE
+    }
+
+    /// Breaking a standing urn at range still trips its trap and reveals
+    /// any burial goods exactly as a kick would.
+    pub(crate) fn shatter_urn(&mut self, id: StructureId, message: &str, events: &mut Vec<Event>) {
+        let st = self.structure(id);
+        let (at, storage) = (st.pos, st.container);
         self.spring_attached(id, events);
         self.unseal(id, events, false);
         self.remove_structure(id);
         events.extend(storage.map(Event::ContainerClosed));
-        events.push(Event::Message(
-            "You put your boot through the urn. Ash goes up, and the shards ring on the stone."
-                .into(),
-        ));
+        events.push(Event::Message(message.into()));
         self.spill(storage, at, events);
         self.cairn_damage(at, events);
         self.make_noise(at, SMASH, Sound::PotBreak, ActorId::PLAYER, true, events);
         self.disturb(at, events);
-        cost::OPEN_CLOSE
     }
 
     /// An urn carried and let fall: it does not survive the floor.
     pub(crate) fn drop_urn(&mut self, item: ItemId, events: &mut Vec<Event>) {
-        let here = self.player().pos;
+        self.break_carried_urn(item, self.player().pos, events);
+    }
+
+    pub(crate) fn break_carried_urn(
+        &mut self,
+        item: ItemId,
+        here: GridPos,
+        events: &mut Vec<Event>,
+    ) {
         let storage = self.item(item).container;
         self.destroy_item(item);
         events.extend(storage.map(Event::ContainerClosed));
@@ -507,7 +523,10 @@ impl World {
         let mut broken = 0;
         let mut whole = Vec::new();
         for (item, _, _) in self.container(storage).items() {
-            if self.item(item).kind.is_fragile() {
+            if self.item(item).kind == ItemKind::Amphora {
+                self.shatter_amphora(item, at, events);
+                broken += 1;
+            } else if self.item(item).kind.is_fragile() {
                 self.destroy_item(item);
                 broken += 1;
             } else {
@@ -555,6 +574,10 @@ impl World {
         }
         let name = self.item(id).display_name();
         let here = self.player().pos;
+        if self.item(id).kind == ItemKind::Amphora {
+            self.shatter_amphora(id, here, events);
+            return true;
+        }
         let jar = self.item(id).kind == ItemKind::OrganJar;
         self.destroy_item(id);
         events.push(Event::Message(format!(
@@ -701,17 +724,21 @@ impl World {
     /// What a destroyed creature leaves on the floor: bones and rags
     /// that can be gone through, and now and then something it was
     /// buried wearing.
-    pub(crate) fn leave_remains(&mut self, at: GridPos, kind: ActorKind) {
+    pub(crate) fn leave_remains(&mut self, at: GridPos, kind: ActorKind) -> Option<StructureId> {
         let chance = match kind {
             ActorKind::BoneWalker => 25,
             ActorKind::Shambler => 40,
-            _ => return,
+            _ => return None,
         };
-        let bare = self.levels[at.level]
-            .cell(at.x, at.y)
-            .is_some_and(|c| c.structures.is_empty());
+        // Bodies without goods must not suppress a later burial roll on this tile.
+        let bare = self.levels[at.level].cell(at.x, at.y).is_some_and(|c| {
+            c.structures.iter().all(|&id| {
+                let s = self.structure(id);
+                s.kind == StructureKind::Remains && s.container.is_none()
+            })
+        });
         if !bare {
-            return;
+            return None;
         }
         let id = self.spawn_structure(StructureKind::Remains, at);
         if self.play_rng.percent(chance) {
@@ -726,6 +753,7 @@ impl World {
             let finds = loot::good(&mut self.play_rng, good, budget, burial);
             self.stock(id, finds);
         }
+        Some(id)
     }
 }
 

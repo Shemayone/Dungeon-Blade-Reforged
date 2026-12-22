@@ -336,6 +336,10 @@ fn strip(world: &World) -> Vec<Bar> {
                 FLAME,
             )
         }
+        None if world.orb_radius().is_some() => {
+            let (label, fill) = world.orb_meter().unwrap();
+            (label, fill, COLD)
+        }
         None if world.corpse_light() => {
             let full = dungeon_core::rite::rites().light_turns.max(1);
             (

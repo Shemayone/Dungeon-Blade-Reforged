@@ -1326,7 +1326,13 @@ impl World {
         }
         let whole = light::DAY_TURNS + light::NIGHT_TURNS;
         let dawns = ((before + turns) / whole - before / whole) as u32;
-        self.suffer(turns.min(u32::MAX as u64) as u32, dawns, events);
+        let elapsed = turns.min(u32::MAX as u64) as u32;
+        self.suffer(elapsed, dawns, events);
+        self.sorcery_turn(events);
+        self.arcane_turn(events);
+        self.necro_turn(events);
+        self.blood_turn(elapsed, events);
+        self.liquid_turn(events);
         self.provisions_turn(events);
         self.finish_work((before / whole) as u32);
     }
@@ -1466,6 +1472,7 @@ impl World {
             return 0;
         }
         if to_camp {
+            self.magic.arcane.shield = 0;
             self.camp.visit += 1;
             self.dealings.street.clear();
             self.camp.haggled.clear();
@@ -2528,7 +2535,9 @@ impl World {
             .stock
             .iter()
             .enumerate()
-            .filter(|(_, r)| r.stage <= stage)
+            // The witch's lesson texts are always listed at their usual rate.
+            // Adding a page must not reshuffle the supply market on old seeds.
+            .filter(|(_, r)| r.stage <= stage && !r.item.spell_text())
             .map(|(n, _)| n as u16)
             .collect();
         self.camp.dear = None;
@@ -4592,6 +4601,28 @@ mod tests {
             "{said}"
         );
         assert!(w.camp.dear.is_some() && w.camp.cheap.is_some() && w.camp.dear != w.camp.cheap);
+    }
+
+    #[test]
+    fn teaching_stock_is_available_but_never_displaces_the_supply_bargains() {
+        let mut w = camp(7, Background::Mage);
+        let stock = &data().camp.stock;
+        let texts = stock
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.item.spell_text())
+            .collect::<Vec<_>>();
+        assert_eq!(texts.len(), 4);
+        for (i, row) in texts {
+            assert_eq!(row.trader, Trader::Witch);
+            assert!(w.buy_price(i).is_some());
+        }
+        for _ in 0..64 {
+            w.camp_stirs(&mut vec![]);
+            for index in [w.camp.dear.unwrap(), w.camp.cheap.unwrap()] {
+                assert!(!stock[index as usize].item.spell_text());
+            }
+        }
     }
 
     #[test]

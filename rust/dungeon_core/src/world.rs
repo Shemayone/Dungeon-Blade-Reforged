@@ -295,6 +295,7 @@ pub struct World<
     Crown = Option<(GridPos, u32)>,
     Burials = Vec<crate::burials::Profile>,
     Cairns = crate::disturbance::Cairns,
+    Magic = crate::spells::Magic,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -538,6 +539,7 @@ pub struct World<
     pub(crate) burial_profiles: Burials,
     /// Passive wall checks and the disturbance clock of each crypt on this field.
     pub(crate) cairns: Cairns,
+    pub(crate) magic: Magic,
 }
 
 impl World {
@@ -663,6 +665,7 @@ impl World {
             crown: None,
             burial_profiles: Vec::new(),
             cairns: Default::default(),
+            magic: Default::default(),
         }
     }
 
@@ -797,6 +800,7 @@ impl World {
         // who made one before they came: a mark, and the rite it bought.
         w.sorcery = crate::rite::Sorcery::default();
         w.brew = crate::brew::Brewing::default();
+        w.start_school(background);
         if background == Some(Background::Sorcerer) {
             w.sorcery.marks = 1;
             w.teach(crate::rite::RiteId::BloodMend);
@@ -1244,10 +1248,19 @@ impl World {
     }
 
     pub fn spawn_structure(&mut self, kind: StructureKind, pos: GridPos) -> StructureId {
+        let container = self.new_container(kind.container_size());
+        self.place_structure(kind, pos, container)
+    }
+
+    pub(crate) fn place_structure(
+        &mut self,
+        kind: StructureKind,
+        pos: GridPos,
+        container: Option<ContainerId>,
+    ) -> StructureId {
         if crate::furniture::is_furniture(kind) {
             self.squeeze.forget();
         }
-        let container = self.new_container(kind.container_size());
         let id = StructureId(self.structures.len() as u32);
         self.structures.push(Structure {
             kind,
@@ -1322,12 +1335,22 @@ impl World {
             let tier = lies.map_or(1, |pos| self.tier_at(pos));
             crate::rite::RiteId::of_scroll_in(id.0, tier)
         });
+        let mut blank = Item::blank(kind);
+        if kind == ItemKind::SpellScroll {
+            let at = match location {
+                ItemLocation::Ground(pos) => Some(pos),
+                ItemLocation::Container(c) => self.storage_pos(c),
+                _ => None,
+            };
+            blank.fuel =
+                crate::spells::Spell::on_scroll(id, at.map_or(1, |p| self.tier_at(p))) as u32;
+        }
         self.items.push(Item {
             location,
             container,
             quality,
             rite,
-            ..Item::blank(kind)
+            ..blank
         });
         Some(id)
     }
@@ -1406,6 +1429,9 @@ impl World {
     // ---- movement ------------------------------------------------------
 
     pub fn is_passable(&self, pos: GridPos) -> bool {
+        if self.force_wall(pos) {
+            return false;
+        }
         let Some(cell) = self
             .levels
             .get(pos.level)
@@ -1497,7 +1523,7 @@ impl World {
             if near && self.is_home_bed(s) {
                 out.push((target, Interaction::SleepHome));
             }
-            if near && st.kind.is_surface() {
+            if near && st.kind.is_surface() && st.container.is_some() {
                 out.push((target, Interaction::Rummage));
             }
             if near && self.can_read_stone(s) {

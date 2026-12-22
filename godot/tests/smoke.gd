@@ -21,6 +21,8 @@ extends Node
 ## `--scenario=discoveries` searches a generated crypt wall for a loose
 ## stone, a plastered niche and the door to a sealed burial chamber.
 ## It also walks into passive range and checks the gold brackets and disturbance.
+## `--scenario=schools` fills and throws an amphora, then ignites the
+## oil by aiming a spell scroll with the keyboard.
 ## `--scenario=save` starts a thief, walks a little and quits; run
 ## `--scenario=continue` after it, with the same `--save=<folder>`, to take
 ## the same thief up again from the main menu.
@@ -109,6 +111,10 @@ func _ready() -> void:
 		game.skip_intro()
 		# Let the title draw once before sending the first key on startup.
 		await RenderingServer.frame_post_draw
+	if scenario == "schools":
+		await preload("res://tests/schools.gd").run(self)
+		await _finish()
+		return
 	if scenario == "tutorial":
 		await _run_tutorial()
 		return
@@ -891,7 +897,9 @@ func _run_opening() -> void:
 	await _click(260, 360) # New looter
 	await _click(180, 277) # Barbarian
 	await _snap("creation")
-	await _click(286, 400) # Blank slate
+	await _click(286, 339) # Necromancer
+	await _snap("necromancer")
+	await _click(81, 429) # Blank slate
 	await _click(613, 139) # Buy a point of Strength
 	await _click(1195, 135) # Reroll
 	await _click(1080, 663)

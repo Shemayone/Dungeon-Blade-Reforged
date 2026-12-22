@@ -371,6 +371,10 @@
         (trader: Outfitter, item: HandMirror, stage: Camp),
         (trader: Outfitter, item: CagedFinch, stage: Camp),
         (trader: Outfitter, item: BlockAndTackle, stage: Palisade),
+        (trader: Witch, item: ArcaneSpellbook, stage: Camp),
+        (trader: Witch, item: BloodSpellbook, stage: Camp),
+        (trader: Witch, item: NecromancySpellbook, stage: Camp),
+        (trader: Witch, item: SpellScroll, stage: Camp),
     ],
 
     // The bonesetter. nights is how long the looter lies up. Each rating

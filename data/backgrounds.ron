@@ -82,5 +82,14 @@
             kit: [(Pickaxe, Worn(MainHand)), (Shovel, Pack), (Torch, Pack), (Torch, Pack), (Torch, Pack)],
             silver: 30,
         ),
+        (
+            id: Necromancer,
+            name: "Necromancer",
+            description: "Binds the dead into service. A knife for cutting sinew, a skull for a spy and a bundle of bones for company.",
+            attributes: [(Wisdom, 4), (Willpower, 3)],
+            skills: [(Witchcraft, 4), (Healing, 3), (Lore, 3), (Guts, 2), (Crafting, 2), (Detection, 2), (Stealth, 2)],
+            kit: [(Knife, Worn(MainHand)), (Scroll, Pack)],
+            silver: 30,
+        ),
     ],
 )

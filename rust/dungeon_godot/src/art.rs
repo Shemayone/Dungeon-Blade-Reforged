@@ -1242,6 +1242,22 @@ mod every_kind_has_a_picture {
     }
 
     #[test]
+    fn school_books_and_scrolls_have_both_inventory_and_floor_art() {
+        for kind in [
+            ItemKind::ArcaneSpellbook,
+            ItemKind::BloodSpellbook,
+            ItemKind::NecromancySpellbook,
+            ItemKind::SpellScroll,
+        ] {
+            let name = super::item_slug(&super::Item::blank(kind));
+            for ending in ["", "_inv"] {
+                let path = format!("items/{name}{ending}");
+                assert!(has(&path), "no picture for {path}");
+            }
+        }
+    }
+
+    #[test]
     fn the_princess_can_lose_her_chains_without_waking() {
         let mut wyrm = dungeon_core::wyrm::WyrmState::default();
         for (free, awake, sheet) in [
@@ -1287,7 +1303,7 @@ mod every_kind_has_a_picture {
             .map(|b| super::background_slug(*b))
             .chain(["wanderer".to_string()]);
         for look in looks {
-            for end in ["a", "d", "act", "portrait"] {
+            for end in ["a", "d", "act", "bare_a", "bare_d", "bare_act", "portrait"] {
                 let sheet = format!("player/{look}_{end}");
                 assert!(has(&sheet), "no picture for {sheet}");
             }

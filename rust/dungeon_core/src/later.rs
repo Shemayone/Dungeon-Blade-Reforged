@@ -91,7 +91,7 @@ impl World {
     /// Whether the shroud hides the looter from this one of the dead:
     /// it does until the thing is struck.
     pub(crate) fn shrouded_from(&self, id: ActorId) -> bool {
-        if !self.shrouded() || id == ActorId::PLAYER {
+        if id == ActorId::PLAYER || !(self.shrouded() || self.necro_shrouded(id)) {
             return false;
         }
         let a = self.actor(id);

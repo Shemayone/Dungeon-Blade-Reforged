@@ -400,6 +400,7 @@ pub struct Traveller {
     background: Option<crate::background::Background>,
     lore: crate::testament::Lore,
     sorcery: crate::rite::Sorcery,
+    magic: crate::spells::Magic,
     later: crate::later::Later,
     forgiving: bool,
     hints: crate::hints::Hints,
@@ -709,6 +710,8 @@ impl World {
     /// Lifts the looter and all that goes with them out of this world,
     /// which is left as the field alone.
     fn depart(&mut self) -> Traveller {
+        let necro = self.necro_depart();
+        let mut magic = self.depart_magic(necro);
         self.dismiss_called();
         let camp = self.camp.level.expect("a camp");
         let mut lift = Lift {
@@ -717,6 +720,9 @@ impl World {
             items: HashMap::new(),
             containers: HashMap::new(),
         };
+        if let Some(c) = &mut magic.necro.travelling_pack {
+            *c = ContainerId(lift.container(*c));
+        }
         let mut equipment = [None; 8];
         for (slot, item) in self.player().equipment.iter().enumerate() {
             equipment[slot] = item.map(|i| lift.item(i));
@@ -839,6 +845,7 @@ impl World {
             background: self.background,
             lore,
             sorcery,
+            magic,
             // Bones called up stay in the field they were called in.
             later: crate::later::Later {
                 called: None,
@@ -964,6 +971,11 @@ impl World {
         self.lore.stones = stones;
         let wards = std::mem::take(&mut self.sorcery.wards);
         self.sorcery = t.sorcery;
+        let previous_necro = std::mem::take(&mut self.magic.necro);
+        self.arrive_magic(t.magic);
+        if let Some(c) = &mut self.magic.necro.travelling_pack {
+            c.0 += box_base;
+        }
         self.sorcery.wards = wards;
         self.later = t.later;
         self.forgiving = t.forgiving;
@@ -1028,6 +1040,7 @@ impl World {
             }
         }
         self.after_arrives();
+        self.necro_arrive(previous_necro);
         self.refresh_sight();
         told
     }

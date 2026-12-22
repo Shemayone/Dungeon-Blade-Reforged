@@ -1,5 +1,6 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
+use dungeon_core::spells;
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
     GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Pace, Sound, State,
@@ -56,6 +57,7 @@ pub struct Game {
     menu_actions: Vec<(InteractionTarget, Interaction)>,
     menu_dig: Option<GridPos>,
     choosing_dig: bool,
+    aim: Option<(Action, GridPos, Option<GridPos>)>,
     log_label: Option<Gd<godot::classes::RichTextLabel>>,
     status_label: Option<Gd<Label>>,
     sheet_label: Option<Gd<Label>>,
@@ -183,7 +185,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
-D: speak to the Whisperer.   O: orders to hired hands.   Z: rites and scrolls.   B: gather, brew and make, and read testaments.
+D: speak to the Whisperer.   O: orders to hired hands.   Z: magic, books and amphoras.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
 THE PACK (I)
@@ -217,6 +219,7 @@ impl INode2D for Game {
             menu_actions: Vec::new(),
             menu_dig: None,
             choosing_dig: false,
+            aim: None,
             log_label: None,
             status_label: None,
             hud: None,
@@ -703,6 +706,15 @@ impl INode2D for Game {
                 let hovered = self.hover == Some((x, y));
                 // The ground itself is already there, drawn by its chunk.
                 // What shuts a mound is in the picture of its mouth.
+                if visible {
+                    crate::magic::spell_tile(
+                        &mut canvas,
+                        &self.world,
+                        pos,
+                        at,
+                        self.anim_time as f32,
+                    );
+                }
                 let drawn =
                     self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
                 for s in &cell.structures {
@@ -1191,7 +1203,10 @@ impl INode2D for Game {
         let player = self.figure(ActorId::PLAYER).unwrap();
         let p = player.tile;
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
-        self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+        if !self.world.mistform() {
+            self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+        }
+        crate::magic::spell_caster(&mut canvas, &self.world, at, self.anim_time as f32);
         if self.world.shrouded() {
             crate::magic::veil(
                 &mut canvas,
@@ -1217,7 +1232,8 @@ impl Game {
             return;
         };
         let mut canvas = layer.upcast::<CanvasItem>();
-        if let Some((x, y)) = self.hover {
+        self.draw_aim(&mut canvas);
+        if let Some((x, y)) = self.hover.filter(|_| self.aim.is_none()) {
             let rect = Rect2::new(
                 Vector2::new(x as f32, y as f32) * TILE,
                 Vector2::splat(TILE),
@@ -1392,6 +1408,15 @@ impl Game {
             } else if key.is_pressed() {
                 if let Some(code) = self.play_key(key.get_keycode()) {
                     self.on_key(code, key.is_echo(), key.is_shift_pressed());
+                }
+            }
+        } else if self.aim.is_some() && event.is_class("InputEventMouseMotion") {
+            let at = self.base().get_global_mouse_position();
+            let x = (at.x / TILE).floor() as i32;
+            let y = (at.y / TILE).floor() as i32;
+            if let Some((_, cursor, _)) = &mut self.aim {
+                if self.world.current_level().cell(x, y).is_some() {
+                    *cursor = GridPos::new(cursor.level, x, y);
                 }
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
@@ -4478,12 +4503,32 @@ impl Game {
         let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
             return;
         };
+        if let Ok(action) = chosen {
+            let aimed = match action {
+                Action::Spell(s, ..) => s.def().range > 0,
+                Action::Liquid(c) => c.needs_aim(),
+                Action::Undead(c) => c.needs_aim(),
+                _ => false,
+            };
+            if aimed {
+                self.close_camp();
+                self.aim = Some((action, self.world.player().pos, None));
+                self.log(spells::line("target"));
+                return;
+            }
+        }
         // The pack is looked into with the list out of the way, and a
         // rite is watched with it out of the way.
         if matches!(
             chosen,
             Ok(Action::Order(_, dungeon_core::Order::Carry)
                 | Action::Rite(..)
+                | Action::Spell(..)
+                | Action::StudySpell(..)
+                | Action::TrainSchool(_)
+                | Action::DismissArcane(_)
+                | Action::Liquid(_)
+                | Action::Undead(_)
                 | Action::Study(_)
                 | Action::AskScout
                 | Action::Gather(_)
@@ -4498,7 +4543,10 @@ impl Game {
             self.close_camp();
         }
         // A testament or a carving read turns a page.
-        if matches!(chosen, Ok(Action::ReadTestament(_) | Action::Study(_))) {
+        if matches!(
+            chosen,
+            Ok(Action::ReadTestament(_) | Action::Study(_) | Action::StudySpell(..))
+        ) {
             self.audio.play("page_turn");
         }
         // Selling what is worn or in hand is asked for twice.
@@ -5111,7 +5159,7 @@ impl Game {
     }
 
     fn player_pixel_center(&self) -> Vector2 {
-        let p = self.world.player().pos;
+        let p = self.world.necro_focus().unwrap_or(self.world.player().pos);
         (Vector2::new(p.x as f32, p.y as f32) + Vector2::splat(0.5)) * TILE
     }
 
@@ -5342,6 +5390,7 @@ impl Game {
     /// Hides the menus and hands the keys to the looter.
     fn enter_play(&mut self) {
         self.choosing_dig = false;
+        self.aim = None;
         self.menu_dig = None;
         self.feedback = Feedback::default();
         // The ghosts of the place know who died here before.
@@ -6593,6 +6642,34 @@ impl Game {
                 return;
             }
         }
+        let dir = match key {
+            Key::KP_1 | Key::END => Some(Dir8::SW),
+            Key::KP_2 | Key::DOWN => Some(Dir8::S),
+            Key::KP_3 | Key::PAGEDOWN => Some(Dir8::SE),
+            Key::KP_4 | Key::LEFT => Some(Dir8::W),
+            Key::KP_6 | Key::RIGHT => Some(Dir8::E),
+            Key::KP_7 | Key::HOME => Some(Dir8::NW),
+            Key::KP_8 | Key::UP => Some(Dir8::N),
+            Key::KP_9 | Key::PAGEUP => Some(Dir8::NE),
+            _ => None,
+        };
+        if let Some((_, cursor, _)) = &mut self.aim {
+            if let Some(d) = dir {
+                let (dx, dy) = d.delta();
+                let next = cursor.offset(dx, dy);
+                if self.world.current_level().cell(next.x, next.y).is_some() {
+                    *cursor = next;
+                }
+            } else if !echo {
+                let at = *cursor;
+                match key {
+                    Key::ESCAPE => self.aim = None,
+                    Key::ENTER | Key::KP_ENTER | Key::KP_5 | Key::SPACE => self.confirm_aim(at),
+                    _ => {}
+                }
+            }
+            return;
+        }
         if self.choosing_dig && echo {
             return;
         }
@@ -6618,17 +6695,6 @@ impl Game {
             self.act(Action::TakeStair);
             return;
         }
-        let dir = match key {
-            Key::KP_1 | Key::END => Some(Dir8::SW),
-            Key::KP_2 | Key::DOWN => Some(Dir8::S),
-            Key::KP_3 | Key::PAGEDOWN => Some(Dir8::SE),
-            Key::KP_4 | Key::LEFT => Some(Dir8::W),
-            Key::KP_6 | Key::RIGHT => Some(Dir8::E),
-            Key::KP_7 | Key::HOME => Some(Dir8::NW),
-            Key::KP_8 | Key::UP => Some(Dir8::N),
-            Key::KP_9 | Key::PAGEUP => Some(Dir8::NE),
-            _ => None,
-        };
         if std::mem::take(&mut self.choosing_dig) {
             let here = self.world.player().pos;
             if let Some(dir) = dir {
@@ -7277,8 +7343,8 @@ impl Game {
 
     /// Z: the rites the looter knows and the scrolls they could study.
     fn open_rites(&mut self) {
-        if self.world.rite_rows().is_empty() {
-            self.log("You know no rites, and carry no scroll to learn one from.");
+        if self.world.magic_rows().is_empty() {
+            self.log(spells::line("empty"));
             return;
         }
         if let Some(camp) = &mut self.camp {
@@ -7298,7 +7364,7 @@ impl Game {
     fn refresh_rites(&mut self) {
         let rows: Vec<camp_ui::Row> = self
             .world
-            .rite_rows()
+            .magic_rows()
             .into_iter()
             .map(|r| camp_ui::Row {
                 label: r.label,
@@ -7313,21 +7379,101 @@ impl Game {
             self.close_camp();
             return;
         }
-        let marks = self.world.sorcerer_marks();
-        let means = format!(
-            "{} rites known, room for {}. {}. Each takes its price whether it works or not.",
-            self.world.sorcery().known.len(),
-            self.world.rite_limit(),
-            match marks {
-                0 => "No marks".to_string(),
-                1 => "1 mark".to_string(),
-                n => format!("{n} marks"),
-            }
-        );
+        let means = dungeon_core::spells::School::ALL
+            .into_iter()
+            .map(|s| format!("{} {}", s.name(), self.world.school_rating(s)))
+            .collect::<Vec<_>>()
+            .join("   ·   ");
+        let details = spells::line("summary")
+            .replace("{marks}", &self.world.sorcerer_marks().to_string())
+            .replace("{points}", &self.world.camp().points.to_string());
         if let Some(ui) = &mut self.camp {
-            ui.bind_mut()
-                .show(None, "Rites".to_string(), means, String::new(), rows);
+            ui.bind_mut().show(
+                None,
+                spells::line("title").to_string(),
+                means,
+                details,
+                rows,
+            );
         }
+    }
+
+    /// The cursor and an optional first tile are only a preview. No action
+    /// reaches the simulation until the last selection is confirmed.
+    fn confirm_aim(&mut self, tile: GridPos) {
+        let Some((act, _, first)) = self.aim.take() else {
+            return;
+        };
+        let action = match act {
+            Action::Spell(s, mut a, scroll) => {
+                if s == spells::Spell::Telekinesis && a.option == 1 && first.is_none() {
+                    self.aim = Some((act, tile, Some(tile)));
+                    self.log(spells::line("second"));
+                    return;
+                }
+                a.at = first.unwrap_or(tile);
+                a.to = first.map(|_| tile);
+                Action::Spell(s, a, scroll)
+            }
+            Action::Liquid(cmd) => Action::Liquid(cmd.aimed(tile)),
+            Action::Undead(cmd) => Action::Undead(cmd.aimed(tile)),
+            _ => return,
+        };
+        self.act(action);
+    }
+
+    fn draw_aim(&self, c: &mut Gd<CanvasItem>) {
+        let Some((act, cursor, first)) = self.aim else {
+            return;
+        };
+        let mut area = vec![cursor];
+        let mut valid = true;
+        if let Action::Liquid(dungeon_core::liquids::LiquidAction::Throw(id, _)) = act {
+            valid = self.world.can_throw_amphora(cursor);
+            if valid && self.world.amphora_contents(id).is_some() {
+                area = self.world.splash_cells(cursor);
+            }
+        } else if let Action::Spell(s, mut a, _) = act {
+            a.at = first.unwrap_or(cursor);
+            a.to = first.map(|_| cursor);
+            let selecting = s == spells::Spell::Telekinesis && a.option == 1 && first.is_none();
+            valid = if selecting {
+                self.world.is_visible(cursor)
+                    && self.world.player().pos.distance(cursor) <= s.def().range
+            } else {
+                self.world.spell_target(s, a).is_ok()
+            };
+            if valid {
+                area = self.world.spell_area(s, a);
+            }
+        }
+        let rect = |p: GridPos| {
+            Rect2::new(
+                Vector2::new(p.x as f32, p.y as f32) * TILE,
+                Vector2::splat(TILE),
+            )
+        };
+        let color = if valid {
+            Color::from_rgba8(101, 221, 242, 80)
+        } else {
+            Color::from_rgba8(232, 80, 54, 102)
+        };
+        for p in area {
+            if self.world.is_visible(p) {
+                c.draw_rect(rect(p), color);
+            }
+        }
+        c.draw_rect_ex(
+            rect(cursor),
+            if valid {
+                Color::from_rgb(0.94, 0.87, 0.56)
+            } else {
+                Color::from_rgb(1., 0.4, 0.28)
+            },
+        )
+        .filled(false)
+        .width(2.)
+        .done();
     }
 
     /// U: the pieces of the story the looter has read.
@@ -8465,6 +8611,14 @@ impl Game {
             (local.x / TILE).floor() as i32,
             (local.y / TILE).floor() as i32,
         );
+        if self.aim.is_some() {
+            if button == MouseButton::LEFT {
+                self.confirm_aim(tile);
+            } else if button == MouseButton::RIGHT {
+                self.aim = None;
+            }
+            return;
+        }
         if std::mem::take(&mut self.choosing_dig) {
             if button == MouseButton::LEFT {
                 self.act(Action::Dig(tile));

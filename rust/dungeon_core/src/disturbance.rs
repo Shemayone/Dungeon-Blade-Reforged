@@ -250,6 +250,7 @@ impl World {
     fn clear_throw(&self, from: GridPos, to: GridPos) -> bool {
         from.level == to.level
             && from.distance(to) <= rules().poltergeist.range
+            && !self.barrier_between(from, to)
             && crate::path::line_clear((from.x, from.y), (to.x, to.y), |x, y| {
                 self.blocks_sight(GridPos::new(from.level, x, y))
             })

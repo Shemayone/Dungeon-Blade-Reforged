@@ -67,6 +67,8 @@ pub const DEGREE_STEP: i32 = 3;
 /// A rolled check with everything that went into it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CheckResult {
+    #[serde(skip)]
+    pub school: Option<crate::spells::School>,
     pub skill: Skill,
     pub attribute: Attribute,
     pub attribute_rating: u8,
@@ -193,6 +195,7 @@ pub fn resolve_against(
         + modifiers.iter().map(|m| m.value).sum::<i32>();
     let (success, critical, fumble, degrees) = outcome(dice, bonus, target);
     CheckResult {
+        school: None,
         skill,
         attribute,
         attribute_rating,
@@ -238,14 +241,15 @@ impl CheckResult {
     /// The line for the log, for example: `Might: 2d6 (4+3) + Strength 3 +
     /// Might 4 + bare hands -4 = 10 against Standard 10. Success.`
     pub fn describe(&self) -> String {
+        let name = self.school.map_or_else(|| self.skill.name(), |s| s.name());
         let mut line = format!(
             "{}: 2d6 ({}+{}) + {} {} + {} {}",
-            self.skill.name(),
+            name,
             self.dice.0,
             self.dice.1,
             self.attribute.name(),
             self.attribute_rating,
-            self.skill.name(),
+            name,
             self.skill_rating,
         );
         for m in &self.modifiers {
