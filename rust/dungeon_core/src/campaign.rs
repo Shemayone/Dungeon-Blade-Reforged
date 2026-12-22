@@ -759,10 +759,16 @@ impl Bot {
         None
     }
 
-    /// The nearest mound mouth nobody has gone into, by the crow.
+    /// The nearest unopened mound first. If the last trip found none
+    /// and the looter could not move on, look for what a crew overlooked.
     fn next_mound(&self, w: &World) -> Option<(usize, GridPos)> {
         let here = w.player().pos;
         let has = |k| self.count(w, k) > 0;
+        let scavenge = self.out.trips.last().is_some_and(|t| {
+            t.mounds == 0
+                && t.why == "the field is bare"
+                && w.region().is_some_and(|r| r.here == t.slot)
+        });
         w.mounds()
             .iter()
             .enumerate()
@@ -772,9 +778,9 @@ impl Bot {
                 MoundState::Buried => has(ItemKind::Shovel),
                 MoundState::Collapsed => has(ItemKind::Rope),
                 MoundState::Open => true,
-                MoundState::Plundered => false,
+                MoundState::Plundered => scavenge,
             })
-            .min_by_key(|(_, (at, _))| at.distance(here))
+            .min_by_key(|(_, (at, state))| (*state == MoundState::Plundered, at.distance(here)))
             .map(|(m, (at, _))| (m, *at))
     }
 
@@ -1350,6 +1356,7 @@ impl Bot {
                             | StructureKind::Urn
                             | StructureKind::Chest
                             | StructureKind::Niche
+                            | StructureKind::Flagstone
                             | StructureKind::Altar
                             | StructureKind::OfferingTable
                             | StructureKind::Plinth
@@ -1392,7 +1399,7 @@ impl Bot {
                 .filter(|(_, s)| s.pos == target)
                 .map(|(id, _)| id)
                 .collect();
-            seen.extend(ids.iter().copied());
+            seen.extend(ids.iter().copied().filter(|id| !w.structure(*id).hidden));
             if !self.walk_beside(w, target) {
                 continue;
             }
@@ -1505,12 +1512,59 @@ impl Bot {
         }
     }
 
+    /// Search once by an opened stone coffin for a second layer and any
+    /// nearby wall finds. An empty decoy gives the direction to search.
+    fn search_grave(&mut self, w: &mut World, id: StructureId) {
+        let st = w.structure(id);
+        if st.kind != StructureKind::Sarcophagus
+            || st.state != OpenState::Open
+            || !st.pos.is_adjacent(w.player().pos)
+            || self.spent()
+            || w.over.is_some()
+            || foe_beside(w)
+        {
+            return;
+        }
+        let at = st.pos;
+        if let Some(dir) = w.decoy_direction(id) {
+            let (dx, dy) = dir.delta();
+            let next = at.offset(dx, dy);
+            if w.is_passable(next) && !self.walk(w, |p| p == next) {
+                return;
+            }
+        }
+        if !self.spent() && w.over.is_none() && !foe_beside(w) {
+            self.act(w, Action::Search);
+        }
+    }
+
     /// Opens a burial and takes the dearest of what is in it. Whether
     /// anything was in it.
     fn loot(&mut self, w: &mut World, ids: &[StructureId]) -> bool {
         let mut found = false;
         for id in ids {
             let at = w.structure(*id).pos;
+            // Read the same chisel marks as a player. Check the lid before
+            // touching it in a crypt with a warning, and try to cut the cord
+            // only when the trap actually shows up in the Use list.
+            if w.structure(*id).kind == StructureKind::Sarcophagus
+                && w.structure(*id).state == OpenState::Closed
+                && w.burial_profile_at(at)
+                    .is_some_and(|p| p.hazards != crate::burials::Hazards::Clear)
+                && !foe_beside(w)
+            {
+                self.act(w, Action::Search);
+                if let Some((target, how)) = w
+                    .interactions_at(at)
+                    .into_iter()
+                    .find(|(_, how)| *how == Interaction::Disarm)
+                {
+                    self.act(w, Action::Interact(target, how));
+                }
+                if w.over.is_some() || self.spent() || foe_beside(w) {
+                    return found;
+                }
+            }
             for _ in 0..4 {
                 if w.structure(*id).state == OpenState::Open {
                     break;
@@ -1545,6 +1599,10 @@ impl Bot {
                         return found;
                     }
                 }
+            }
+            self.search_grave(w, *id);
+            if w.over.is_some() {
+                return found;
             }
             if let Some(storage) = w.structure(*id).container {
                 if !w.storage_in_reach(storage) {
@@ -1605,6 +1663,38 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_looter_must_find_a_loose_stone_before_counting_its_coins() {
+        let mut w = World::from_rows(&["#####", "#@S.#", "#####"], Background::Thief, 7);
+        let mut bot = Bot::new(&w, Background::Thief);
+        let grave = w
+            .structures()
+            .find(|(_, s)| s.kind == StructureKind::Sarcophagus)
+            .unwrap()
+            .0;
+        w.structures[grave.0 as usize].state = OpenState::Open;
+        let wall = w.player().pos.offset(0, -1);
+        let id = w.spawn_structure(StructureKind::Flagstone, wall);
+        w.structures[id.0 as usize].hidden = true;
+        w.stock(id, crate::loot::coins(5));
+        let coins = w.container(w.structure(id).container.unwrap()).items()[0].0;
+        let seen = HashSet::from([grave]);
+        assert!(!bot.worth_a_look(&w, &seen).contains(&wall));
+        w.play_rng = (0..1000)
+            .map(crate::rng::Rng::new)
+            .find(|rng| {
+                let mut rng = rng.clone();
+                (rng.range(1, 6), rng.range(1, 6)) == (6, 6)
+            })
+            .unwrap();
+        let before = w.turn();
+        bot.search_grave(&mut w, grave);
+        assert!(w.turn() > before);
+        assert!(bot.worth_a_look(&w, &seen).contains(&wall));
+        assert!(bot.loot(&mut w, &[id]));
+        assert!(w.carried_items().contains(&coins));
+    }
 
     #[test]
     fn the_looter_snuffs_the_torch_to_leave_a_dark_vault() {

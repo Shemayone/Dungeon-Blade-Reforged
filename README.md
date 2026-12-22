@@ -84,6 +84,8 @@ Each new field rises to a [round central hill](docs/play/barrow-rings.png). Betw
 
 Stand beside any face of a buried mound and press **W**, then a direction, or right-click the mound and choose **Dig out the buried entrance**. The map records the entrance when you finish. On ordinary soil, press **W** then **5** to dig underfoot. A fresh patch might hold a small find. Pick it up with **,**. Press **E** to search the walls of cairns and crypts for hidden doors.
 
+Even a plundered cairn can have a loose wall stone or a burial niche behind plaster. Search beside the wall with a light. Press **X** or click the exposed stone to slide it out, or look through the bones in a niche. A secret door sometimes leads to a sealed burial chamber. Watch for a guard and check the lid for traps before opening it.
+
 Ask the alehouse keeper, passing burglars or a peaceful crew about other expeditions. Use **U** to check their latest stories. A crew preparing for the maze names its destination. Visit the room before returning to camp to beat them to it. A hasty retreat can leave coins and tools behind.
 
 ![A plundered barrow on the field, its way in dug open](docs/play/field.webp)

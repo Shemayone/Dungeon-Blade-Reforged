@@ -158,6 +158,17 @@ pub(crate) fn roll_field_for_test(seed: u64) -> World {
 }
 
 fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static str)) -> World {
+    let mut world = before_secrets(seed, params, watch);
+    crate::secrets::place(&mut world, seed);
+    crate::burials::count_defences(&mut world);
+    world
+}
+
+pub(super) fn before_secrets(
+    seed: u64,
+    params: &FieldParams,
+    watch: &mut dyn FnMut(&'static str),
+) -> World {
     let c = content();
     let profile = c.profile(&params.profile).unwrap_or(&c.fields.profiles[0]);
     let ring_bonus = c.ring(&params.ring).map_or(0, |r| r.crypt_tier_bonus);
@@ -488,12 +499,10 @@ fn roll_watched(seed: u64, params: &FieldParams, watch: &mut dyn FnMut(&'static 
     world.chain_the_princess();
     world.rng = after;
 
-    crate::burials::count_defences(&mut world);
     world.build_camp(trailhead);
     world.player_mut().pos = trailhead;
     crate::antiquities::place(&mut world, seed);
     crate::burials::conceal(&mut world, seed, &chiefs);
-    crate::secrets::place(&mut world, seed);
     world
 }
 
@@ -1382,35 +1391,50 @@ pub(crate) fn hang(
     Some(chamber)
 }
 
+/// Face a stone toward its neighbours. The renderer can use the same
+/// rule for the false face of a still-undiscovered door.
+pub fn wall_piece(x: i32, y: i32, open: impl Fn(i32, i32) -> bool) -> WallPiece {
+    if open(x, y + 1) || open(x, y - 1) {
+        WallPiece::Horizontal(((x * 7 + y * 3) % 3) as u8)
+    } else if open(x + 1, y) {
+        WallPiece::Left
+    } else if open(x - 1, y) {
+        WallPiece::Right
+    } else if open(x + 1, y + 1) {
+        WallPiece::Left
+    } else if open(x - 1, y + 1) {
+        WallPiece::Right
+    } else if open(x + 1, y - 1) {
+        WallPiece::BottomLeft
+    } else if open(x - 1, y - 1) {
+        WallPiece::BottomRight
+    } else {
+        WallPiece::Horizontal(0)
+    }
+}
+
 /// Gives every wall of the crypt level the piece that faces its floor.
 pub(crate) fn dress_walls(world: &mut World, on: usize) {
     let (w, h) = (world.levels[on].width, world.levels[on].height);
     let mut pieces = Vec::new();
     {
         let level = &world.levels[on];
-        let open = |x: i32, y: i32| level.tile(x, y).is_walkable();
+        let open = |x: i32, y: i32| {
+            level.cell(x, y).is_some_and(|cell| {
+                cell.tile.is_walkable()
+                    && !(cell.tile == Tile::Doorway
+                        && cell.structures.iter().any(|id| {
+                            let st = world.structure(*id);
+                            st.hidden && st.kind == StructureKind::SecretDoor
+                        }))
+            })
+        };
         for y in 0..h {
             for x in 0..w {
                 if !matches!(level.tile(x, y), Tile::Wall(_)) {
                     continue;
                 }
-                let piece = if open(x, y + 1) || open(x, y - 1) {
-                    WallPiece::Horizontal(((x * 7 + y * 3) % 3) as u8)
-                } else if open(x + 1, y) {
-                    WallPiece::Left
-                } else if open(x - 1, y) {
-                    WallPiece::Right
-                } else if open(x + 1, y + 1) {
-                    WallPiece::Left
-                } else if open(x - 1, y + 1) {
-                    WallPiece::Right
-                } else if open(x + 1, y - 1) {
-                    WallPiece::BottomLeft
-                } else if open(x - 1, y - 1) {
-                    WallPiece::BottomRight
-                } else {
-                    WallPiece::Horizontal(0)
-                };
+                let piece = wall_piece(x, y, open);
                 pieces.push((x, y, piece));
             }
         }

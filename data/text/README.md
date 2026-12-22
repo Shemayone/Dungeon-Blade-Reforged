@@ -5,6 +5,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | File | What it holds |
 | --- | --- |
 | `dig.ron` | Shovel commands, refusal lines and results. `{x}` and `{y}` locate the entrance. |
+| `secrets.ron` | Wall cache discoveries, descriptions and Use commands before and after the stone is removed. |
 | `burials.ron` | Names and signs in burial kind, wealth and trap order. `{kind}` names the burial and `{way}` gives the bearing from the open decoy to the true coffin. |
 | `raids.ron` | The journal heading, warnings, raid accounts and trail marks. Use `{gang}`, `{leader}` and `{place}` for the crew, speaker and destination. |
 | `names.ron` | The setting's proper names (`terms`) and the tables generated names come from: the dead, the living, gangs, fields, notable pieces, and the four pieces of the Wyrm's true name |

@@ -54,8 +54,8 @@
         (fact: LooterBody, text: "{dead} is still down in {place}, pack and all. If {dead}'s still lying down, that is."),
 
         // A hidden cache.
-        (fact: Cache, text: "There's a loose flag in {place}. I put my hand under it once and pulled it out again quick. Something was in there. Something was also in there."),
-        (fact: Cache, text: "The keepers hid their best under the floor of {place}. Tap with the shaft of your pick. Listen for hollow."),
+        (fact: Cache, text: "There's a hollow in the stonework of {place}. I put my hand in once. Something took hold of my finger."),
+        (fact: Cache, text: "The keepers hid something in {place}. Tap the walls and the floor with the shaft of your pick. Listen for the hollow note."),
 
         // A trap.
         (fact: Trap, text: "Mind the floor in {place}. {trap}. Ask Three-Finger how he got his name."),

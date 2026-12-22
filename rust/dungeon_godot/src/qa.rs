@@ -198,12 +198,7 @@ impl Game {
         let name = self
             .open_storage
             .filter(|_| self.inventory_visible())
-            .and_then(|(c, _)| {
-                self.world
-                    .structures()
-                    .find(|(_, s)| s.container == Some(c))
-                    .map(|(_, s)| s.kind.name())
-            })
+            .map(|(c, _)| self.world.storage_name(c))
             .unwrap_or_default();
         GString::from(name)
     }

@@ -478,10 +478,28 @@ pub struct LoreText {
     pub endings: Vec<Ending>,
 }
 
+/// Wall caches, from `data/text/secrets.ron`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SecretText {
+    pub wall: String,
+    pub stone: String,
+    pub hollow: String,
+    pub found_stone: String,
+    pub found_niche: String,
+    pub examine_stone: String,
+    pub examine_hollow: String,
+    pub remove: String,
+    pub look: String,
+    pub removed: String,
+    pub empty: String,
+}
+
 /// All the text the rules use.
 #[derive(Debug, Clone)]
 pub struct Text {
     terms: BTreeMap<String, String>,
+    pub(crate) secrets: SecretText,
     pub camp: CampText,
     /// What the diggers say about the state of a mound, with `{mound}`
     /// and `{state}` to fill.
@@ -609,6 +627,11 @@ fn load() -> Result<Text, String> {
         .map_err(|e| spot("whispers.ron", e))?;
 
     let terms = names.terms;
+    let secrets = ron::from_str(&fill_with(
+        &terms,
+        include_str!("../../../data/text/secrets.ron"),
+    ))
+    .map_err(|e| spot("secrets.ron", e))?;
     let fix = |s: &mut String| *s = fill_with(&terms, s);
     for lines in [
         &mut whispers.attach,
@@ -835,6 +858,7 @@ fn load() -> Result<Text, String> {
     }
     Ok(Text {
         terms,
+        secrets,
         camp,
         mound_rumours,
         lord_names,
