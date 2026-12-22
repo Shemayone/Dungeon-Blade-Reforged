@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 67;
+pub const VERSION: u32 = 68;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -107,7 +107,14 @@ const MIGRATIONS: &[Migration] = &[
     before_recovery,
     before_treatment,
     before_leads,
+    before_the_cups,
 ];
+
+// Items, spells and actions are appended. restore_world_tail adds a camp
+// that has never seen a cup.
+fn before_the_cups(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // New kinds of actor, item, structure, topic and action are appended.
 // restore_world_tail adds the camp with nothing asked of it.
@@ -1015,7 +1022,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1052,6 +1059,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(65, Vec<Option<u64>>);
     field!(66, crate::expedition::Expeditions);
     field!(67, crate::leads::Quests);
+    field!(68, crate::elven::ElvenCups);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1233,6 +1241,9 @@ mod tests {
         if version < 67 {
             tail.extend(postcard::to_allocvec(&w.quests).unwrap());
         }
+        if version < 68 {
+            tail.extend(postcard::to_allocvec(&w.elven).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1312,6 +1323,18 @@ mod tests {
         let replay = decode_replay(&old_visit(&old, 66, Some(&actions))).unwrap();
         assert_eq!(replay.start, old);
         assert_eq!(replay.actions, actions);
+    }
+
+    #[test]
+    fn version_67_starts_with_no_cup_seen_in_worlds_and_replays() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 67, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.elven, crate::elven::ElvenCups::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 67, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 
     #[test]

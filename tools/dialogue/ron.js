@@ -3,7 +3,8 @@
 "use strict";
 const DialogueBook = (() => {
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
-        "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads"];
+        "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads",
+        "elven"];
     const meetings = ["line", "reply", "follow"];
     const title = s => s.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 
@@ -24,7 +25,7 @@ const DialogueBook = (() => {
         }
 
         // Skip whitespace and comments, including quoted examples in comments.
-        const token = /\s+|\/\/[^\n]*|"(?:\\.|[^"\\])*"|[a-zA-Z0-9_]+|[(){}[\],:]/y;
+        const token = /\s+|\/\/[^\n]*|"(?:\\.|[^"\\])*"|-?[a-zA-Z0-9_]+|[(){}[\],:]/y;
         function next() {
             while (offset < source.length) {
                 token.lastIndex = offset;
@@ -66,7 +67,7 @@ const DialogueBook = (() => {
                 return;
             }
             if (!Object.hasOwn(close, v.text)) {
-                if (!/^\w+$/.test(v.text)) error("Expected a text value or group.");
+                if (!/^-?\w+$/.test(v.text)) error("Expected a text value or group.");
                 if (path.at(-1) === "who") speakers.set(path.slice(0, -1).join("/"), v.text);
                 if (current.text !== "(") return; // Skill enum, number, etc.
                 v = take(); // An enum with contents: Some(..), Stage([..]).

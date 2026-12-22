@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::camp::Trader;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
+use crate::elven::{Blood, Elven};
 use crate::leads::{text, Known, Stage};
 use crate::{check, Action, Background, Difficulty, Event, Skill, World};
 
@@ -29,20 +30,22 @@ pub enum Who {
     Witch,
     /// The veiled buyer, under whichever name she goes by.
     Sorceress,
+    Guide,
 }
 
 impl Who {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
         Self::Witch,
         Self::Sorceress,
+        Self::Guide,
     ];
 
     fn trader(self) -> Option<Trader> {
         match self {
-            Self::Fighter | Self::Lover => None,
+            Self::Fighter | Self::Lover | Self::Guide => None,
             Self::Diggers => Some(Trader::Diggers),
             Self::Witch => Some(Trader::Witch),
             Self::Sorceress => Some(Trader::Patron),
@@ -78,6 +81,18 @@ pub enum If {
     AtLeast(i8),
     Below(i8),
     Class(Vec<Background>),
+    /// Radnar's quest has come to one of these.
+    Elven(Vec<Elven>),
+    /// How many skins he has had.
+    Skins(u8),
+    /// A skin of this blood in the pack, or of any that is not elven.
+    Carries(Blood),
+    CarriesOther,
+    /// Whether every skin he had was what it was said to be.
+    Honest,
+    Cheated,
+    /// His two spells are still to be learned.
+    Untaught,
 }
 
 /// The one thing in the rules that a node changes.
@@ -91,6 +106,14 @@ pub enum Does {
     Thread,
     Lesson,
     Pair,
+    TeachPour,
+    GiveElf,
+    GiveFalse,
+    FalseCaught,
+    SellHer,
+    Search,
+    SearchFails,
+    LearnSpells,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -226,6 +249,13 @@ impl World {
             If::AtLeast(n) => self.fondness(who) >= *n,
             If::Below(n) => self.fondness(who) < *n,
             If::Class(any) => self.background.is_some_and(|b| any.contains(&b)),
+            If::Elven(any) => any.contains(&self.elven_stage()),
+            If::Skins(n) => self.elven_given() == *n,
+            If::Carries(b) => self.blood_skin(Some(*b)).is_some(),
+            If::CarriesOther => self.blood_skin(None).is_some(),
+            If::Honest => !self.elven_cheated(),
+            If::Cheated => self.elven_cheated(),
+            If::Untaught => !self.knows_elven_spells(),
         }
     }
 
@@ -240,7 +270,10 @@ impl World {
 
     fn talk_reply(&self, n: &'static Node) -> Reply {
         let mut words = n.ask.clone();
-        if let Some(price) = n.does.and_then(|d| self.deed_price(d)) {
+        if let Some(price) = n
+            .does
+            .and_then(|d| self.deed_price(d).or_else(|| self.deed_pays(d)))
+        {
             words = words.replace("{price}", &crate::camp::silver(price));
         }
         if let Some((skill, _)) = n.needs {
@@ -311,6 +344,7 @@ impl World {
             && match who {
                 Who::Fighter => self.fighter_near(),
                 Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
+                Who::Guide => self.guide_near(),
                 Who::Diggers | Who::Witch | Who::Sorceress => {
                     self.person_in_reach(who.trader().expect("a trader"))
                 }
@@ -326,6 +360,10 @@ impl World {
                 Portrait::Fighter,
             ),
             Who::Lover => (term("lover"), text().lover_title.clone(), Portrait::Lover),
+            Who::Guide => {
+                let (name, place) = crate::tutorial::title();
+                (name.into(), place.into(), Portrait::Guide(None))
+            }
             Who::Sorceress => (
                 self.patron_name(),
                 Trader::Patron.person().place.clone(),
@@ -353,6 +391,7 @@ impl World {
         match who {
             Who::Fighter => Topic::Fighter,
             Who::Lover => Topic::Lover,
+            Who::Guide => Topic::Advice(crate::tutorial::Advice::Welcome),
             Who::Sorceress => Topic::Questions,
             Who::Diggers | Who::Witch => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
@@ -444,10 +483,24 @@ impl World {
             let success = roll.success;
             events.push(Event::Check(roll));
             if !success {
-                events.push(Event::Dialogue(Topic::Talk(Key::of(&t.fail))));
+                let fail = Key::of(&t.fail);
+                let n = node(fail).expect("checked when the file was read");
+                let first = self
+                    .quests
+                    .camp
+                    .heard
+                    .insert(fail, self.camp.visit)
+                    .is_none();
+                self.node_said(n, first, events);
                 return;
             }
         }
+        self.node_said(n, first, events);
+    }
+
+    /// What follows from a node: how the speaker feels about it, the page
+    /// in the journal, the deed, and the answer.
+    fn node_said(&mut self, n: &'static Node, first: bool, events: &mut Vec<Event>) {
         if first {
             let regard = (self.fondness(n.who) + n.feels).clamp(0, 10);
             if n.feels != 0 {
@@ -467,7 +520,7 @@ impl World {
         if away {
             events.push(Event::Message(format!("{name}: \"{}\"", n.answer)));
         } else {
-            events.push(Event::Dialogue(Topic::Talk(key)));
+            events.push(Event::Dialogue(Topic::Talk(Key::of(&n.id))));
         }
         self.refresh_sight();
     }

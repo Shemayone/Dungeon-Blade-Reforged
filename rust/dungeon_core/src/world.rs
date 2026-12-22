@@ -303,6 +303,7 @@ pub struct World<
     Recovery = Vec<Option<u64>>,
     Expeditions = crate::expedition::Expeditions,
     Leads = crate::leads::Quests,
+    Elven = crate::elven::ElvenCups,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -554,6 +555,8 @@ pub struct World<
     pub(crate) expeditions: Expeditions,
     /// The quests of the camp, and what they have laid in this field.
     pub(crate) quests: Leads,
+    /// Radnar's quest and the cups of this field (`elven.rs`).
+    pub(crate) elven: Elven,
 }
 
 impl World {
@@ -684,6 +687,7 @@ impl World {
             recovery: Vec::new(),
             expeditions: Default::default(),
             quests: Default::default(),
+            elven: Default::default(),
         }
     }
 
@@ -1838,6 +1842,9 @@ impl World {
             || self.covered(pos)
         {
             return fail("You can't reach that.".into());
+        }
+        if self.item(id).kind == ItemKind::BurialCup {
+            return fail(crate::elven::line("full").into());
         }
         let storages = self.carried_storages();
         if storages.is_empty() {

@@ -66,6 +66,10 @@ Once she has trained you or gone out with you, ask her what she’s counting. He
 
 ![The Leads page, with a promise to Varashi open](docs/play/leads.png)
 
+**Pouring.** Right-click a waterskin, a mug or an amphora to pour what's in it into another vessel. Somewhere under the middling mounds stands a silver cup of blood that never dried. It won't pour for you. Radnar, by the alehouse, will know that you've seen one before you tell him.
+
+![A cup of fresh blood in a burial chamber](docs/play/cup.png)
+
 Check her combat stats in the conversation before hiring. Varashi has Defence 15 and can take three hits. In the field, press **O** and select one of her orders to see her remaining hits and contract. A graze or light wound costs a hired hand one hit, a serious wound costs two and a mortal wound kills. Hired hands die when they run out of hits. They do not bleed.
 
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.

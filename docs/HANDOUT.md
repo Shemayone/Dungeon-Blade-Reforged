@@ -1316,3 +1316,17 @@ The second part of the plan, and the first quest anybody in camp gives. Petr set
 - **Rewards.** The step that got past Varashi's guard adds 1 to Defence with a weapon in hand, and the pair can be hired together for one and a half times her wage.
 
 Save 67 appends `World::quests`, two states and one actor kind. Older worlds start with no promises, and Varashi asks once she has trained or gone out with the looter in this version. Playtesting should check whether ten days is felt as pressure, and how often a field has no grave to offer.
+
+### The elven cup, 22 December 2026 (save version 68)
+
+The third part of the plan. Petr set the outline: Radnar is half elf and lonely, he collects elven blood from cups found fresh in middling crypts, the looter learns to pour liquids from one vessel into another, and the ritual that should lead him to his mother's people shows that he is the last of them.
+
+- **The cups.** Two in five crypts of tiers 2 to 4 have one, set down the first time a looter walks in, in a chamber nobody has entered. The choice is a hash of the field's seed and the mound's number, so no die of the simulation moves and old saves gain cups in the crypts they have not visited. 40 in 100 hold human blood, 25 animal, 35 elven.
+- **Pouring is a rule, not a quest item.** Water, beer, oil and blood go from any vessel into any that is empty or has the same in it, one line for each on the right-click menu. Only blood from a cup has to be taught, because it does not behave like a liquid until it is spoken to. Blood keeps for a day in leather, spoils the skin until it is washed at the well, and in clay it is just blood.
+- **He does not say what he is.** Before the third skin he says "my mother's people" and changes the subject. He is told by the smell that a cup was seen, so the quest starts with the looter coming home and not with a marker.
+- **Lying to him.** Any other blood can be passed off as elven, once, with Bargain at Hard. If he believes it, the search leads to a carter and he stops talking about anything but oil and rope. If he does not, he pays nothing and thinks less of the looter.
+- **Ysveth pays more.** 140 silver for any skin of it, at any time. The number she has bought is kept for the last part of the plan.
+- **The search ends one way.** It points to eleven graves he has already visited, and then at him. His reward is what his mother taught him: Leave No Mark (silent steps, +2 Stealth) and The Way We Came (to the nearest stair up). They are in no book, so the spell scrolls found in the field are the same as before.
+- **It belongs to the camp.** The next looter finds him as the last one left him, and can still be taught the spells.
+
+Save 68 appends `World::elven`, three items, two spells and two liquid actions. Playtesting should check how many trips three skins take, and whether anybody finds the mug of water.

@@ -493,6 +493,86 @@ BEER_SKIN = """
 ....kkkkkk
 """
 
+# The same skin with a strip of red cloth tied to the neck, dark where
+# the blood has come through the seam.
+BLOOD_SKIN = """
+................
+................
+......kk
+......wL
+.....kRRrk
+....kmnnRRk
+...kmnnnrRrk
+..kmnnnnnkRk
+..kmnnnnnnmk
+..kmnnrnnnmk
+..kmnrrrnmmk
+..kmmrrrmmmk
+...kmrrmmmk
+....kkkkkk
+"""
+
+# Slack and crusted, the stopper hanging on its string.
+FOUL_SKIN = """
+................
+................
+.......kk
+......krrk
+.....krIIrk
+....kmnIImk
+...kmnnnnmwk
+..kmmnnnnnmk
+..kmknnnkmmk
+..kmmkknkmmk
+...kmmmmmmk
+....kkkkkk
+"""
+
+# The silver goblet it is once it has been emptied, with the blood
+# standing a hair above the rim and one run of it down the side.
+BURIAL_CUP = """
+................
+................
+.....kkkkkk
+...kkRRRRRRkk
+..kRRppRRRRRRk
+..krRRRRRRRRrk
+...k4rrrrrr4k
+...k2333R332k
+...k2334R332k
+...k2333r332k
+....k233R32k
+....k233332k
+.....k2332k
+......k32k
+......k32k
+......k32k
+......k32k
+......k32k
+.....k2332k
+....k233332k
+....kkkkkkkk
+"""
+
+BURIAL_CUP_GROUND = """
+...kkkkkk...
+.kkRRRRRRkk.
+kRRppRRRRRRk
+krRRRRRRRRrk
+.k4rrrrrr4k.
+.k2333R332k.
+.k2334R332k.
+..k233r32k..
+..k233332k..
+...k2332k...
+....k32k....
+....k32k....
+....k32k....
+...k2332k...
+..k233332k..
+..kkkkkkkk..
+"""
+
 MUG_BODY = """
 .k13433221kkkkk.
 .kLLWLWLWwkLLWwk
@@ -694,6 +774,9 @@ TOOLS = {
     "rations": (RATIONS, ("same",)),
     "waterskin": (WATERSKIN, ("same",)),
     "beer_skin": (BEER_SKIN, ("same",)),
+    "burial_cup": (BURIAL_CUP, ("own", BURIAL_CUP_GROUND), (1, 2)),
+    "skin_of_blood": (BLOOD_SKIN, ("same",)),
+    "foul_skin": (FOUL_SKIN, ("same",)),
     "wooden_mug": (WOODEN_MUG, ("same",)),
     "empty_mug": (EMPTY_MUG, ("same",)),
     "healing_draught": (HEALING_DRAUGHT, ("same",)),

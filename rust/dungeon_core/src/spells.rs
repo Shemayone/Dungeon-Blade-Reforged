@@ -50,6 +50,9 @@ pub enum Spell {
     CorpseExplosion,
     LastService,
     Pallbearers,
+    /// Radnar's two, learned by mouth (`elven.rs`).
+    LeaveNoMark,
+    TheWayWeCame,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Aim {
@@ -177,7 +180,7 @@ impl RiteId {
     }
 }
 impl Spell {
-    pub const ALL: [Spell; 30] = [
+    pub const ALL: [Spell; 32] = [
         Self::WindBlow,
         Self::FireHands,
         Self::SpellShield,
@@ -208,9 +211,15 @@ impl Spell {
         Self::CorpseExplosion,
         Self::LastService,
         Self::Pallbearers,
+        Self::LeaveNoMark,
+        Self::TheWayWeCame,
     ];
     pub fn def(self) -> &'static SpellDef {
         &RULES.list[self as usize]
+    }
+    /// Never written down: no book, sheet or trader has it.
+    pub fn unwritten(self) -> bool {
+        matches!(self, Self::LeaveNoMark | Self::TheWayWeCame)
     }
     pub fn name(self) -> &'static str {
         &WORDS.spells[&self].0
@@ -229,7 +238,8 @@ impl Spell {
     pub fn on_scroll(id: ItemId, tier: u8) -> Self {
         let choices: Vec<_> = Self::ALL
             .into_iter()
-            .filter(|s| *s != Self::RedSight && (!s.def().advanced || tier >= 3))
+            .filter(|s| *s != Self::RedSight && !s.unwritten())
+            .filter(|s| !s.def().advanced || tier >= 3)
             .collect();
         let hash = id.0.wrapping_mul(2654435761);
         choices[((u64::from(hash) * choices.len() as u64) >> 32) as usize]
@@ -242,7 +252,9 @@ impl Spell {
             Self::RaiseDead | Self::AssembleUndead | Self::Pallbearers => RiteId::CallTheBones,
             Self::SpeakWithTheDead => RiteId::SpeakWithTheDead,
             Self::WizardLightOrb => RiteId::CorpseLight,
-            Self::ShroudOfTheDead | Self::Mistform => RiteId::Shroud,
+            Self::ShroudOfTheDead | Self::Mistform | Self::LeaveNoMark | Self::TheWayWeCame => {
+                RiteId::Shroud
+            }
             Self::Ironblood
             | Self::BloodMirror
             | Self::SpellShield
@@ -272,6 +284,7 @@ impl Item {
     }
     fn teaches(&self, s: Spell) -> bool {
         s != Spell::RedSight
+            && !s.unwritten()
             && (self.kind == s.def().school.book() || self.scroll_spell() == Some(s))
     }
 }
@@ -324,6 +337,12 @@ impl World {
                 Spell::BorrowedStrength => self.legacy_spell_lesson(RiteId::BorrowedStrength),
                 _ => false,
             }
+    }
+    /// Learned by mouth, with nothing to read or roll.
+    pub(crate) fn learn_spell(&mut self, s: Spell) {
+        if !self.magic.learned.contains(&s) {
+            self.magic.learned.push(s);
+        }
     }
     fn training_cost(&self, s: School) -> u32 {
         let r = self.school_rating(s);
@@ -828,7 +847,7 @@ mod tests {
             let w = world(school.background());
             let spells = Spell::ALL
                 .into_iter()
-                .filter(|s| s.def().school == school)
+                .filter(|s| s.def().school == school && !s.unwritten())
                 .collect::<Vec<_>>();
             assert_eq!(spells.len(), 10);
             assert_eq!(spells.iter().filter(|s| s.def().advanced).count(), 4);

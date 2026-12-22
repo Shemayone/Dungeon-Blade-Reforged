@@ -1,6 +1,7 @@
 //! A paid guide for one trip. Like a passing burglar he yields the road,
 //! so he cannot block the flap, trip a snare or take a turn in combat.
 use crate::dialogue::{Dialogue, Next, Portrait, Reply, Topic};
+use crate::talk::Who;
 use crate::{Action, Dir8, Event, GridPos, World};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -132,6 +133,11 @@ fn reply(words: &str, next: Next) -> Reply {
     }
 }
 
+/// His name, and what he is.
+pub(crate) fn title() -> (&'static str, &'static str) {
+    (&book().name, &book().title)
+}
+
 fn fee() -> u32 {
     crate::data::data().camp.tutorial_silver * 10
 }
@@ -186,17 +192,21 @@ impl World {
         }
     }
 
-    /// There is no charge for a chat. While guiding he stays at the
-    /// looter's side, otherwise the alehouse is his usual haunt.
-    pub(crate) fn advice_page(&self, page: Advice) -> Option<Dialogue> {
-        use Advice::*;
-        if !self.at_camp()
-            || self.guide_waiting()
-            || !self
+    /// Radnar is within speaking distance, and free to talk. There is no
+    /// charge for a chat. While guiding he stays at the looter's side,
+    /// otherwise the alehouse is his usual haunt.
+    pub(crate) fn guide_near(&self) -> bool {
+        self.at_camp()
+            && !self.guide_waiting()
+            && self
                 .guide_position()
                 .or_else(|| self.radnar_at_alehouse())
                 .is_some_and(|p| self.beside(p))
-        {
+    }
+
+    pub(crate) fn advice_page(&self, page: Advice) -> Option<Dialogue> {
+        use Advice::*;
+        if !self.guide_near() {
             return None;
         }
         let t = book();
@@ -205,12 +215,13 @@ impl World {
         let mut replies = Vec::new();
         let line = match page {
             Welcome => {
+                replies.extend(self.talk_roots(Who::Guide));
                 replies.push(ask(&a.ask_magic, Magic));
                 replies.push(ask(&a.ask_people, People));
                 if let Some(lesson) = self.latest_lesson() {
                     replies.push(reply(&a.review, Next::Page(lesson)));
                 }
-                &a.welcome
+                self.elven_greeting().unwrap_or(&a.welcome)
             }
             Magic => {
                 replies.push(ask(&a.ask_spells, Spells));
@@ -245,9 +256,13 @@ impl World {
             name: t.name.clone(),
             place: t.title.clone(),
             portrait: Portrait::Guide(None),
-            line: line.clone(),
+            line: line.to_string(),
             replies,
-            detail: String::new(),
+            detail: if page == Welcome {
+                self.talk_refusals(Who::Guide, None)
+            } else {
+                String::new()
+            },
         })
     }
 

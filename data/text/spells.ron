@@ -4,6 +4,8 @@
     WindBlow: ("Wind Blow", "Hurl everything in a three-tile cone. Collisions hurt and break pottery."),
     FireHands: ("Fire Hands", "A line of flame, one tile wide and three long. Oil catches fire."),
     SpellShield: ("Spell Shield", "Stop the next three hits that get through your defence."),
+    LeaveNoMark: ("Leave No Mark", "Your steps make no sound at all for a while, and you are harder to notice."),
+    TheWayWeCame: ("The Way We Came", "Takes you to the nearest stair up on this level, or to the trailhead under the sky."),
     Mistform: ("Mistform", "Pass through bodies, doors and blocked entrances for 30 turns. Find open ground before you return."),
     WizardLightOrb: ("Wizard's Light Orb", "A light floats with you for 320 turns, leaving both hands free."),
     PhantomFootsteps: ("Phantom Footsteps", "Draw listeners towards a false trail for 10 turns."),

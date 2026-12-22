@@ -242,7 +242,7 @@ impl World {
     // ---- the tomb and the grave -----------------------------------------
 
     /// Chambers under a mound, the furthest from its stair first.
-    fn chambers_of(&self, m: usize) -> Vec<usize> {
+    pub(crate) fn chambers_of(&self, m: usize) -> Vec<usize> {
         let mouth = self.mounds[m].0;
         let zone = self.zone_at(mouth);
         if zone == 0 {
@@ -273,7 +273,7 @@ impl World {
 
     /// Cells for `n` coffins in a row in a chamber, with room to walk
     /// round them. The second pass takes any that can be stood beside.
-    fn coffin_spot(&self, room: usize, n: i32) -> Option<GridPos> {
+    pub(crate) fn coffin_spot(&self, room: usize, n: i32) -> Option<GridPos> {
         let (x, y, w, h) = self.rooms[room].rect;
         let ring = |at: GridPos| {
             (-1..=1)
@@ -404,7 +404,7 @@ impl World {
             return Some(t.cannot_pay.clone());
         }
         match does {
-            Does::Take => self.leads_full().then(|| t.full.clone()),
+            Does::Take | Does::TeachPour => self.leads_full().then(|| t.full.clone()),
             Does::SetOut | Does::Pair => self.contract_refusal(Trade::ManAtArms, false),
             Does::HearGrave => self.grave_mound().is_none().then(|| t.no_grave.clone()),
             _ => None,
@@ -470,6 +470,7 @@ impl World {
                 self.quests.camp.vergevil.known.insert(Known::Step);
                 events.push(Event::Advanced);
             }
+            _ => self.elven_deed(does, events),
         }
         false
     }

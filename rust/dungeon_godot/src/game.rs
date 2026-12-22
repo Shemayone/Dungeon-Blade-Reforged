@@ -2433,6 +2433,31 @@ impl Game {
         GString::from(line.as_str())
     }
 
+    /// Radnar's quest: `what` moves it on, as `World::qa_elven` tells.
+    /// For the test scripts.
+    #[func]
+    fn cup_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_elven(&what) else {
+                return GString::from("refused");
+            };
+            for event in events {
+                if let Event::Message(text) = event {
+                    self.log(&text);
+                }
+            }
+            self.clear_the_ground();
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+        }
+        self.refresh_ui();
+        GString::from(self.world.elven_line().as_str())
+    }
+
     /// Turns from the leads to what has been read, and back.
     #[func]
     fn turn_journal(&mut self) {

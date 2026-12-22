@@ -116,6 +116,9 @@ The single-cell `spell_scroll` has a violet seal.
 `tools/art/items_tools.py` draws the single-cell `wooden_mug` with foam
 and `empty_mug` without it. The `beer_skin` uses the waterskin with a
 yellow cord at the neck. Draining it restores the ordinary waterskin.
+The `burial_cup` is the silver goblet with blood above the rim, and
+becomes that goblet when it is emptied. The `skin_of_blood` has a red
+cloth at the neck, the `foul_skin` is slack and crusted.
 
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in

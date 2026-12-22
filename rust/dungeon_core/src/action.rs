@@ -344,6 +344,7 @@ impl World {
         }
         self.hire_settle(&mut events);
         self.vergevil_settle(&mut events);
+        self.elven_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -706,7 +707,9 @@ impl World {
         if burden != crate::carry::Burden::Unburdened {
             loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
         }
-        self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
+        if !self.leaves_no_mark() {
+            self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
+        }
 
         self.take_way(target, events);
         if self.player().pos == target {
@@ -1410,6 +1413,10 @@ impl World {
         }
         if !self.item_in_reach(item) {
             events.push(Event::Message("You can't reach that.".into()));
+            return cost::FREE;
+        }
+        if self.item(item).kind == crate::entity::ItemKind::BurialCup {
+            events.push(Event::Message(crate::elven::line("full").into()));
             return cost::FREE;
         }
         let from = self.item(item).location;

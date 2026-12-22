@@ -144,6 +144,7 @@ statuses! {
     GraveSight "grave_sight" Good,
     RedSight "red_sight" Good,
     Scrying "scrying" Good,
+    NoMark "no_mark" Good,
     Footsteps "footsteps" Good,
     CalledBones "called_bones" Good,
     BoundRisen "bound_risen" Good,
@@ -792,6 +793,13 @@ impl World {
             arcane.mist_until,
             new().named(Spell::Mistform.name()),
         );
+        until(
+            Status::NoMark,
+            self.no_mark_until(),
+            new()
+                .named(Spell::LeaveNoMark.name())
+                .signed("n", crate::leads::rules().elven.no_mark_stealth),
+        );
         until(Status::Dizzy, arcane.dizzy_until(), new());
         until(
             Status::ForceWall,
@@ -1010,6 +1018,7 @@ impl World {
                 self.brew.salted_until = now + 30;
                 self.story.breath_stilled_until = now + 5;
                 self.magic.arcane.qa_all(at, now);
+                self.qa_no_mark(now + 60);
                 self.magic.blood.qa_all(one, now);
                 let Some(cargo) = self.new_container(Some((2, 2))) else {
                     return false;

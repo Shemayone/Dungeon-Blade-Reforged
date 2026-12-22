@@ -4,7 +4,8 @@ const {parse, write, inspect, kind, books, termsOf} = DialogueBook;
 const meetingLabels = {line:"Opening line", reply:"Player’s question", follow:"Speaker’s answer"};
 const portraits = ["fence", "smith", "outfitter", "keeper", "diggers", "bonesetter", "witch",
     "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil"];
-const talkers = {Fighter:"varashi", Lover:"vergevil", Diggers:"diggers", Witch:"witch", Sorceress:"patron"};
+const talkers = {Fighter:"varashi", Lover:"vergevil", Diggers:"diggers", Witch:"witch", Sorceress:"patron",
+    Guide:"radnar"};
 const art = "../../godot/art/";
 const library = new Map();
 let book, group, activeField, names;
