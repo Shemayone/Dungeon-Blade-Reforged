@@ -1,8 +1,8 @@
 {
     "radnar": (
-        line: "A word, {looter}. I’m [guide], a sorcerer. For {fee} silver I’ll walk to the barrows with you and teach you the trade. You keep the finds. Shall we go?",
+        line: "{looter}? A clean pack and no chalk on your sleeves, so this is your first time. I’m [guide]. For {fee} silver I’ll walk out there with you and teach you the trade. You keep the finds.",
         reply: "Why take a stranger down there?",
-        follow: "My first time down, a gravedigger showed me how to listen through stone. I still owe him a kindness. We part when we get back here.",
+        follow: "The fee is too small for the danger, so you’re right to ask. I like the walk, and it’s a poor walk with nobody to point things out to. We part when we get back here.",
     ),
     "varashi": (
         line: "[fighter]. Half orc, before you do the sum. Pick a practice sword. See that chalk line by your heel? I’ll have you over it before you touch me.",

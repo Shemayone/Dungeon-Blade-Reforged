@@ -2,7 +2,7 @@
     name: "[guide] [guide_title]",
     title: "sorcerer",
     label: "Field guide  ·  {F4} to review",
-    offer: "Still thinking it over? I’ll guide you to the barrows and back for {fee} silver. You keep the finds.",
+    offer: "You came back, so you haven’t decided against it. {fee} silver, to the barrows and home again, and you keep the finds. Which part worries you?",
     in_tent: "Try two steps south through the tent flap.",
     elsewhere: "Let’s make for the signpost at the south end of camp.",
     accept: "Yes. Teach me the basics. Pay {fee} silver.",
@@ -14,7 +14,7 @@
     lessons: {
         Basics: (
             title: "Your first steps",
-            speech: "We rob the burial mounds of [region]. Bring treasure back to [camp], sell it and buy better gear for the next trip. Take your time. The world waits for your move. {way}",
+            speech: "The dead of [region] were buried with silver, and [camp] buys silver. That is the whole trade. The rest is coming back. Take your time. The world waits for your move. {way}",
             controls: (
                 ("{Up} {Left} {Down} {Right}", "Step one square. The numpad also moves diagonally."),
                 ("{X}", "Use a nearby object or talk to someone within reach."),
@@ -24,7 +24,7 @@
         ),
         Camp: (
             title: "The camp road",
-            speech: "The blue stripe marks your tent. Check your pack for a torch and a bandage. The signpost is at the south end of the main road. [fighter] teaches sword work at the hiring post.",
+            speech: "Blue stripe, so that’s your tent. Check your pack for a torch and a bandage. The signpost is at the south end of the road. [fighter] teaches the sword at the hiring post. Do what she says.",
             controls: (
                 ("{I}", "Open your pack. Point at an item to inspect it."),
                 ("{C}", "Check skills, stamina and wounds on your sheet."),
@@ -34,7 +34,7 @@
         ),
         Moor: (
             title: "A way home",
-            speech: "This post marks the way home. The old diggers left chalk boards on the way to a mound. Look for an open doorway in a hillside. Even a robbed grave can hide a trinket. Be back before dark.",
+            speech: "This post is the way home. Turn round and look at it now, because that’s how you’ll see it later. Follow the chalk boards to a mound and look for an open doorway. Be back before dark.",
             controls: (
                 ("M", "See explored ground. Click a known tile to walk there."),
                 ("{K}", "Leave a chalk mark to help you retrace your steps."),
@@ -44,7 +44,7 @@
         ),
         Entrance: (
             title: "At the mouth",
-            speech: "[builders_cap] buried whole households under some of these hills. A slab takes tools and noisy work. I’d try an open mouth first. Light a torch before stepping through.",
+            speech: "A slab or an open mouth? The slab takes tools, tools make noise, and we don’t know yet who’s listening. So, the open mouth. Light your torch before you step through.",
             controls: (
                 ("{L}", "Light a torch or put it out. A flame draws attention."),
                 ("{X}", "Inspect the entrance or use a tool in reach."),
@@ -54,7 +54,7 @@
         ),
         Crypt: (
             title: "In the crypt",
-            speech: "Hold still. I once heard a loose tile click under my heel. The arrow took the flame clean off my torch. Listen at doors and search around you before you touch the goods.",
+            speech: "Hold still. If one tile is cleaner than the rest, nobody has been sweeping. It moves. Listen at the doors and search around you before you touch the goods. What do you hear?",
             controls: (
                 ("{L}", "Keep a light burning. Darkness builds dread."),
                 ("{Q}", "Listen for movement beyond your sight."),
@@ -64,7 +64,7 @@
         ),
         Loot: (
             title: "Grave goods",
-            speech: "A ring in a handful of ash paid for my first book of spells. Look in urns and niches. Leave the heavy pieces if they slow you down. The dead have all the time in the world.",
+            speech: "They hid the good pieces from their own cousins, so look where a cousin wouldn’t. Urns, niches, a handful of ash. Leave the heavy things if they slow you down.",
             controls: (
                 ("{X}", "Open a nearby container. Watch the log for checks."),
                 ("Right click", "In the pack, see its uses. Double-click moves it."),
@@ -74,7 +74,7 @@
         ),
         Fight: (
             title: "Surviving a fight",
-            speech: "Mind your breath. Stamina takes the little blows. A hard one can leave a wound that bleeds. If you have to run, give ground with your guard up. I’ll stay with you.",
+            speech: "Little blows only cost you stamina, and that comes back. A hard one can leave a wound that bleeds. So if you’re tired, step away with your guard up. I’ll be on your left.",
             controls: (
                 ("{Tab} / {F}", "Pick a foe, then strike or shoot. Bumping attacks too."),
                 ("{G}", "Guard for one turn to raise your defence."),
@@ -84,7 +84,7 @@
         ),
         Return: (
             title: "Back to daylight",
-            speech: "Smell that peat smoke? That’s the cookfires of [camp]. Let’s head for the signpost while you can still carry your haul. If something follows, lose it before you take the trail.",
+            speech: "Peat smoke, so somebody at [camp] has supper on. Make for the signpost while you can still carry your haul. If something follows, lose it first. It can use a trail as well as we can.",
             controls: (
                 ("{L}", "Put out your torch to save fuel."),
                 ("M", "Find the start of the trail on your map."),
@@ -94,7 +94,7 @@
         ),
         Home: (
             title: "Back at camp",
-            speech: "Here we part. Take rings to [goldsmith] and figurines to [collector]. The fence buys most everything else. When you’re ready for more, the woman in the red tent has work.",
+            speech: "Rings go to [goldsmith], figurines to [collector], and the fence buys most of the rest. When you want more, the woman in the red tent has work. That’s everything. Or did I go too fast?",
             controls: (
                 ("{X}", "Talk to a trader and choose the first reply to trade."),
                 ("{U}", "Read your journal for leads and errands."),
@@ -104,15 +104,15 @@
         ),
     },
     advice: (
-        welcome: "Come warm your hands. A word of advice costs you nothing. Shall we talk of sorcery, or the folk of [camp]?",
-        magic: "I cast a spell when I need light in a hurry. Give me oil, silver dust, sulphur and a candle, and I can work a rite to keep a lamp burning forever.",
-        people: "The old diggers sell the way to new ground. The woman in the red tent has work for a looter. Mind you, she asks for the oddest things.",
-        spells: "Read a scroll by good light. You’ll need Lore to make sense of it. If you know a little Witchcraft, the hedge witch will teach one rite a visit for silver.",
-        supplies: "The outfitter sells torches, rope and bandages. I buy chalk there, too. A white arrow on the way in has saved me many a wrong turn on the way out.",
-        healing: "The bonesetter treats wounds and disease. Keep silver aside for him. For a draught or an antidote to carry down with you, see the witch.",
-        buyers: "Take figurines to [collector] and rings to [goldsmith]. They’re across from the alehouse. The fence at the wagon buys most of the rest.",
-        companions: "[fighter] teaches sword work at the hiring post. She’ll fight beside you for pay and a share. The clerk can find you a porter or a torchbearer.",
-        more_magic: "Some rites draw blood. Others leave a mark that puts up prices in camp. Even a failed rite can exact its price. Fumble it and you may wake the dead.",
+        welcome: "The bench is dry on this side. Shall we talk of sorcery, or the people of [camp]? It costs nothing. It needn’t be about anything, either.",
+        magic: "A spell gives me light in a hurry, and then it’s gone. A rite wants oil, silver dust, sulphur, a candle and an evening, and that lamp burns forever. I usually have the evening.",
+        people: "The old diggers sell the way to new ground. The woman in the red tent has work. She buys masks, jars and names, and those are three parts of one thing. I haven’t worked out what.",
+        spells: "Read a scroll by good light. You’ll need Lore to follow it. With a little Witchcraft, the hedge witch will teach you one rite a visit for silver. If a word beats you, bring it to me.",
+        supplies: "The outfitter sells torches, rope, bandages and chalk. Draw your arrows on the way in, pointing out. I once did it the other way round, and had a long night to see why.",
+        healing: "The bonesetter treats wounds and disease. Put his silver aside before you go, not after. For a draught or an antidote to carry down, see the witch. Is it you that’s hurt?",
+        buyers: "Figurines to [collector], rings to [goldsmith], across from the alehouse. The fence at the wagon buys most of the rest. See him last, and you’ll know what the others didn’t want.",
+        companions: "[fighter], for pay and a share. She kept watch over my camp for a time, and I have not slept so well since. She teaches the sword, too. The clerk can find you a porter or a torchbearer.",
+        more_magic: "Some draw blood. Some leave a mark, and then the camp charges you more. A failed rite can still take its price, and a fumbled one may wake the dead. So say it to a wall first.",
         ask_magic: "How do you work magic?",
         ask_people: "Who should I meet in camp?",
         ask_spells: "How can I learn a rite?",
