@@ -67,6 +67,12 @@ pub struct Rituals {
     pub(crate) arcane: crate::arcane_rites::ArcaneRites,
     binding: Option<(GridPos, u64, bool)>,
 }
+impl Traveller {
+    /// For the test scripts: scrying until a turn.
+    pub(crate) fn qa_scry(&mut self, until: u64) {
+        self.scry_until = until;
+    }
+}
 impl Rituals {
     pub(crate) fn reset_looter(&mut self) {
         self.bag = Traveller::default();

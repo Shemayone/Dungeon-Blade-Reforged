@@ -41,6 +41,7 @@ FIRST=(
   "rope rope rope 7"
   "loot loot loot 7"
   "pack pack pack 7"
+  "status status status 7"
   "traps traps traps 7"
   "rites rites rites 7"
   "brew brew brew 7"

@@ -108,6 +108,11 @@ static RULES: LazyLock<RecoveryRules> = LazyLock::new(|| {
     rules
 });
 
+/// Days a dressed serious wound takes to knit to a light one.
+pub(crate) fn serious_days() -> u64 {
+    RULES.serious_days
+}
+
 const HEALING_TICKS: u64 = (DAY_TURNS + NIGHT_TURNS) * TURN;
 
 fn bandaged_deadline(at: u64, old: u64) -> u64 {

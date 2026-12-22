@@ -101,6 +101,7 @@ pub mod spells;
 pub mod spirit;
 pub mod spread;
 pub mod stamp;
+pub mod status;
 pub mod steal;
 pub mod story;
 mod summons;
