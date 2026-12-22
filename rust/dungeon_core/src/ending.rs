@@ -67,6 +67,8 @@ pub struct EndingSheet {
     pub fallen: String,
     /// What the barrow country is like from now on.
     pub after: String,
+    /// What came of the king's reward, if he paid it.
+    pub reward: Option<String>,
     pub go_on: String,
 }
 
@@ -183,6 +185,7 @@ impl World {
             numbers,
             fallen,
             after,
+            reward: self.reward_line(),
             go_on: w.go_on.clone(),
         })
     }

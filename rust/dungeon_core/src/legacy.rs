@@ -27,6 +27,7 @@ pub struct LegacyRules {
     pub ring_bonus: i32,
     pub act_bonus: i32,
     pub most_bonus: i32,
+    pub hall_bonus: i32,
     pub lay_turns: u32,
     pub lay_dread: i32,
 }
@@ -135,7 +136,8 @@ impl World {
     }
 
     /// The points a looter who comes after has to spend: the usual, and
-    /// some for each ring beyond the nearest that this camp has walked.
+    /// some for each ring beyond the nearest that this camp has walked,
+    /// and for the king's hall.
     pub fn heir_points(&self) -> i32 {
         let rings = self.region().map_or(0, |r| {
             r.slots
@@ -149,7 +151,12 @@ impl World {
         let bonus = (rules().ring_bonus * rings)
             .max(rules().act_bonus * acts)
             .min(rules().most_bonus);
-        crate::rules::CREATION_POINTS + bonus
+        let hall = if self.holds_the_hall() {
+            rules().hall_bonus
+        } else {
+            0
+        };
+        crate::rules::CREATION_POINTS + bonus + hall
     }
 
     /// The fallen looter a body or a heap of stones is, if it is one.

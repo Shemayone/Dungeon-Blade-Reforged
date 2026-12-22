@@ -883,7 +883,7 @@ Built: `gathering.rs` (`EndRules`, `EndText`, `Gathering` kept in `Depths.end`, 
 
 Built: `steal.rs` (`StealRules`, `StealText`, `PrincessFate` {out_day, home_day, lost} kept in `Story.princess`; `chains_struck`, `carry_princess`, `set_princess_down`, `princess_turn`, `breath_on_princess`, `steal_settle` and `wyrm_abroad` run from `depths_settle`), `StructureKind::Chains` (laid on her tile by `chain_the_princess`; sprite `structures/chains.png`), `Job::StrikeChains` (desperate), `Interaction::Carry` and `Interaction::SetDown`, `ActorKind::Princess` moves at speed 50. Hooks `game.steal_line(""|"chains"|"carry"|"down"|"out"|"away")`; smoke `steal` (set b, 42 runs).
 
-- Rescued means brought alive to the camp (carried, or walking on the field when the looter reaches camp). She leaves with the Regent's riders and is gone from the world.
+- Rescued means brought alive to the camp (carried, or walking on the field when the looter reaches camp). She leaves with the king's riders and is gone from the world.
 - She wakes when the chains are off unless `princess_past_waking()` (the doom clock of piece 4; false until then); asleep she must be carried.
 - She follows as hired hands do: on the level by steps, across stairs by `came_by`.
 - The Wyrm that lives, once she is out of the deep, sets `wyrm_end` to Alive and is abroad: `rises_after` (6) turns after each level change of the looter it stands beside where the looter came up, hunting. At the next dawn it goes back to its hall asleep and does not come up again.
@@ -1244,3 +1244,11 @@ The rules supply every number in the text. A state that has no effect at the mom
 The icons are sorted worst first. They start beside the bars and go on in rows below. A green frame and an upward mark mean good, a red frame and a downward mark mean bad, and gold is neither, so the meaning does not rest on colour alone. The number in the corner is the turns left, in hours (h) or days (d) when that is long, or how many there are. Pointing at an icon shows its card. A, or a click on an icon, opens the whole list, which takes no game time.
 
 The status line no longer repeats what the icons say. It keeps the two that need an answer at once, dying and being held. The text list of running rites under the bars is gone.
+
+### The king and his reward, 22 December 2026 (save version 66)
+
+Petr approved a plan of three plotlines, built in six parts. This is the first. The prologue films are canon, so the game text now agrees with them: King Taranor is alive, there is no regent, and both daughters vanished from the castle of Dunmere on one night when a gate stood open. The proclamation, the soldier's letter, four rumours, the red tent's journal entry, the homecoming line and two endings were rewritten.
+
+The proclamation always promised ten thousand stags, and nothing paid them. Now the king rides to the camp when his daughter is brought home and pays before the ending screen comes up. The silver and the hall in Dunmere are paid even if the looter leaves at once, so a stray key costs nothing. The hall gives later looters of the camp three more creation points, on top of the usual cap, because by then coin has little left to buy. The hand in marriage belongs to Maelis. She answers for herself on one Empathy roll at Hard, helped by a dead Wyrm and hurt by the blood rite.
+
+What was said is stored as journal ids, so the save version stays at 66. A rescue that ended in an older save has the king come late, once. Still owed: whether the king learns which daughter opened the gate belongs to the last part of the plan.

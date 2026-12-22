@@ -109,6 +109,15 @@
     spread_risen: 2,
     // From the day the third act opens, the rite that holds the princess
     // closes after this many days: she does not wake after it.
+    // What the king pays for his daughter, in silver, and how hard it is
+    // to be heard when the looter asks for her hand: the Wyrm done with
+    // helps, and her sister's blood in it does not.
+    audience: (
+        silver: 10000,
+        hand: Hard,
+        wyrm_ended: 1,
+        blood: -2,
+    ),
     doom_days: 10,
 
     // The world after the ending. The quiet moor: the wandering chance

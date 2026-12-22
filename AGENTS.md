@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 66.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 967 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 981 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -283,6 +283,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `steal.rs` | Carrying the princess out |
 | `gathering.rs` | Who comes to the end; the bargain |
 | `ending.rs` | The doom clock, the four endings, the ending sheet |
+| `audience.rs` | The king’s reward after a rescue, held as a dialogue before the ending screen. What was said is kept as journal ids. `World::audience_waiting` decides whether he is at the camp. Numbers are `audience` in `data/story.ron`, words `audience` in `data/text/story.ron`, the hall’s creation points `hall_bonus` in `data/legacy.ron`. Tests cover paying once, leaving early, both of her answers, the modifiers, a lost princess and a save half way. |
 | `after.rs` | The world after each ending, the lands beyond |
 
 ## 7. The front end, file by file
@@ -446,6 +447,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 **The Red Princess.** `tools/art/creatures_sorceress.py` draws the two seated buyers and the blood sorceress. Rebuild with `python3 tools/art/build.py --creatures`. The `story` run captures the tent before and after `buyer_unveils`. `python3 tools/art/test_bestiary.py` checks every creature strip and the player sheets tinted for risen looters.
 
 **Maelis.** `tools/art/creatures_living.py` draws her chained, asleep without chains and awake. The front-end test `the_princess_can_lose_her_chains_without_waking` checks the three choices in `art::princess_look`. The `depths` and `steal` runs capture captivity and release.
+
+**The king.** `ONLY=king_portrait python3 tools/art/build.py --extra` draws `portraits/taranor.png` after the prologue film. The `endings` run pays the reward, asks for her hand and leaves with Esc before it checks the ending screen.
 
 **Portraits and market.** `tools/art/ysveth_portrait.py` and `tools/art/maelis_portrait.py` generate the four story faces. Run `build.py --extra` with `ONLY` set to the module stem, then `test_bestiary.py`. The `story`, `depths` and `steal` runs check `portrait_line` against the reveal and rescue. The market rugs come from `grubstake.py` and both buyers from `creatures_folk.py`.
 

@@ -148,6 +148,8 @@ pub struct StoryRules {
     pub spread_risen: u32,
     /// Days from the third act until the rite on the princess closes.
     pub doom_days: u32,
+    /// The king's reward, once she is home.
+    pub audience: crate::audience::AudienceRules,
     /// The world after the ending (13f).
     pub after: crate::after::AfterRules,
 }
@@ -214,6 +216,7 @@ pub struct StoryText {
     pub copy: CopyText,
     pub spread: SpreadText,
     pub ending: crate::ending::EndingText,
+    pub audience: crate::audience::AudienceText,
     pub after: crate::after::AfterText,
 }
 
@@ -263,6 +266,7 @@ impl StoryText {
         fix(&mut self.spread.away);
         fix(&mut self.spread.stopped);
         self.ending.fill();
+        self.audience.fill();
         self.after.fill();
     }
 }
@@ -289,6 +293,7 @@ pub fn parse(rules: &str, words: &str) -> Result<(StoryRules, StoryText), String
     if !t.entries.iter().any(|e| e.id == "guard_message") {
         return Err("data/text/story.ron: the guard needs a guard_message entry".into());
     }
+    t.audience.validate(&t.entries)?;
     let bad = |why: String| Err(format!("data/story.ron: {why}"));
     let mut seen: Vec<&str> = Vec::new();
     for b in &r.beats {
@@ -1243,6 +1248,7 @@ impl World {
             .iter()
             .chain(words().patron.dialogue.entries())
             .chain(crate::conversations::entries())
+            .chain(words().audience.entries.values())
             .find(|e| e.id == id)
             .map(|e| (e.title.clone(), e.text.clone()))
     }

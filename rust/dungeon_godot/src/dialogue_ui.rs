@@ -56,6 +56,8 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
     let face = match d.portrait {
         Portrait::Guide(_) => "portraits/radnar".into(),
         Portrait::Fighter => "portraits/varashi".into(),
+        Portrait::King => "portraits/taranor".into(),
+        Portrait::Maelis => "portraits/maelis".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),
         Portrait::VeiledBuyer => "portraits/ysveth_veiled".to_string(),
         Portrait::Sorceress => "portraits/ysveth".to_string(),
@@ -437,7 +439,20 @@ impl DialogueUi {
                     .map(|n| n as i32);
             }
         }
-        self.offer_where(|o| o.approach == dungeon_core::Approach::Leave)
+        // Esc lets the king ride home, and he pays what he owes first.
+        let farewell = self.page.as_ref().and_then(|page| {
+            page.replies.iter().position(|r| {
+                matches!(
+                    r.next,
+                    Next::Act(dungeon_core::Action::Audience(
+                        dungeon_core::audience::Ask::Leave
+                    ))
+                )
+            })
+        });
+        farewell
+            .map(|n| n as i32)
+            .or_else(|| self.offer_where(|o| o.approach == dungeon_core::Approach::Leave))
     }
 }
 

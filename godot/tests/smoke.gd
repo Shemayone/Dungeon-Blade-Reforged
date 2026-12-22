@@ -1628,8 +1628,9 @@ func _run_end() -> void:
 
 
 # The end of the story: in the third act, with the doom clock running,
-# the princess is stolen out of the deep and brought home, and the
-# ending's screen comes up in camp; Enter goes on playing.
+# the princess is stolen out of the deep and brought home. The king pays
+# for her in camp, and then the ending's screen comes up; Enter goes on
+# playing.
 func _run_endings() -> void:
 	await _key(KEY_ENTER)
 	await _keys(KEY_DOWN, 4)
@@ -1655,9 +1656,32 @@ func _run_endings() -> void:
 	game.story_line("camp")
 	await _key(KEY_KP_5)
 	line = game.ending_line("")
+	print("the king is at the camp: ", line)
+	if not line.contains("ending rescued_opposed screen false"):
+		return _fail("she is home before the clock ran out, and the king is heard before the end: " + line)
+	# Her father pays what he promised, and she answers for herself.
+	var talk: String = game.dialogue_line()
+	print("the king: ", talk)
+	if not talk.contains("King Taranor") or not talk.contains("Audience(Hand)"):
+		return _fail("the king waits at his fire: " + talk)
+	await _shot("440_the_king_at_his_fire")
+	await _key(KEY_1)
+	talk = game.dialogue_line()
+	if talk.contains("Audience(Silver)") or not talk.contains("Audience(Hall)"):
+		return _fail("ten thousand is paid once: " + talk)
+	await _key(KEY_1)
+	await _shot("441_a_hall_in_dunmere")
+	await _key(KEY_1)
+	talk = game.dialogue_line()
+	print("her answer: ", talk)
+	if not talk.contains("Princess Maelis") or talk.contains("Audience(Hand)"):
+		return _fail("she answers for herself, once: " + talk)
+	await _shot("442_she_answers_for_herself")
+	await _key(KEY_ESCAPE)
+	line = game.ending_line("")
 	print("the end: ", line)
-	if not line.contains("ending rescued_opposed screen true"):
-		return _fail("she is home before the clock ran out, and nobody's blood was in it: " + line)
+	if not line.contains("ending rescued_opposed screen true") or game.dialogue_line() != "":
+		return _fail("the king rides home and the ending follows: " + line)
 	await _shot("421_the_quiet_moor")
 	if not game.after_line("").contains(" music QuietMoor"):
 		return _fail("the quiet moor's own music plays at its ending: " + game.after_line(""))
