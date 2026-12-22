@@ -1,0 +1,17 @@
+// Ordinary and critical radii in tiles. Durations use whole turns.
+(
+    flame: (6, 8),
+    // Triples an ordinary vessel's appraisal. The fence's base bid
+    // stays below the cost of buying a lamp, oil and the ingredients.
+    enchantment: 30,
+    ward: (8640, 25920),
+    ward_bonus: 1,
+    break_chance: 35,
+    reversed_turns: 100,
+    lure: 20,
+    sever_radius: 1,
+    sever_turns: 8640,
+    unseal_radius: 2,
+    wake: 20,
+    falling_stone: 8,
+)

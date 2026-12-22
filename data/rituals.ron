@@ -1,0 +1,22 @@
+// New player rituals. The historical rite ids still identify old lessons and scrolls.
+// Circles use a Chebyshev radius. The ward instead follows its threshold.
+(
+    list: [
+        (rite: EternalFlame, school: Arcane, grade: Minor, turns: 30, difficulty: Standard, radius: 0, prices: [Nerve(2)]),
+        (rite: WardTheThreshold, school: Arcane, grade: Greater, turns: 80, difficulty: Hard, radius: 0, prices: [Offering(50)]),
+        (rite: SeverTheThread, school: Arcane, grade: Greater, turns: 120, difficulty: Hard, radius: 1, prices: [Blood, Nerve(3)]),
+        (rite: Unseal, school: Arcane, grade: Grand, turns: 300, difficulty: Severe, radius: 2, prices: [Years, Nerve(5)]),
+        (rite: BloodPreservation, school: Blood, grade: Minor, turns: 30, difficulty: Standard, radius: 0, prices: [Nerve(1)]),
+        (rite: BloodScrying, school: Blood, grade: Greater, turns: 90, difficulty: Hard, radius: 1, prices: [Blood, Nerve(2)]),
+        (rite: BloodPact, school: Blood, grade: Greater, turns: 120, difficulty: Hard, radius: 1, prices: [Mark(1), Nerve(3)]),
+        (rite: TheBloodRite, school: Blood, grade: Grand, turns: 300, difficulty: Severe, radius: 2, prices: [Blood, Mark(2)]),
+        (rite: NameTheDead, school: Necromancy, grade: Minor, turns: 20, difficulty: Standard, radius: 0, prices: [Offering(30)]),
+        (rite: BindAWhisperer, school: Necromancy, grade: Greater, turns: 80, difficulty: Hard, radius: 1, prices: [Nerve(3), Mark(1)]),
+        (rite: BindTheRisen, school: Necromancy, grade: Greater, turns: 120, difficulty: Hard, radius: 1, prices: [Mark(1)]),
+        (rite: TheLongSleep, school: Necromancy, grade: Grand, turns: 300, difficulty: Severe, radius: 2, prices: [Years, Mark(1)]),
+    ],
+    // School ratings 0 through 6. The caster also rolls Witchcraft.
+    bonus: (0,0,1,1,2,2,3),
+    blood_yield: (2,3), scry_radius: 16, scry_turns: (300,600),
+    circle_turns: 8640, backlash_dread: 4, wake_radius: 12,
+)

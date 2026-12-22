@@ -1,5 +1,7 @@
 # Magic probe
 
+These practice encounters replay the original short rites and prices from version 0.8. In a regular game, see [the twelve prepared rites](rites.md).
+
 **Try Black fire twice.** Run `build.bat --magic` on Windows or `godot --path godot res://tests/magic.tscn` after building and importing. Press **Z**, then **Enter** on the first row. Press **F6** and repeat. On both attempts the mage takes a wound and the wight advances. On success a small black disc crosses the gap. On failure it withers at the mage's hand.
 
 | [Black Sun in flight](fire_flight.png) | [Success · 16 against 13](fire_beat.txt) | [Failure · 11 against 13](miss_beat.txt) |

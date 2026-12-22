@@ -1435,6 +1435,9 @@ impl World {
         if self.player().health.is_down() {
             return;
         }
+        if self.fulfil_pact(events) {
+            return;
+        }
         // Five turns for each point of Brawn, and five for those with none.
         let brawn = self.player().character.skill(Skill::Brawn) as u32;
         let turns = wound::DYING_TURNS_PER_BRAWN * brawn.max(1);

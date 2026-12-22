@@ -135,7 +135,9 @@ fn item_detail(world: &World, item: ItemId) -> String {
         let carried = matches!(it.location, dungeon_core::ItemLocation::Container(c) if world.carried_storages().contains(&c));
         parts.push(format!("{} per stack", world.cell_holds(it.kind, carried)));
     }
-    if it.kind.burn_turns() > 0 {
+    if it.eternal() {
+        parts.push(dungeon_core::spells::line("ritual_ui_eternal").to_owned());
+    } else if it.kind.burn_turns() > 0 {
         parts.push(format!("Fuel {}", it.fuel));
     }
     parts.join("     ")

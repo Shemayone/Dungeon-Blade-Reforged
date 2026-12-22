@@ -1,0 +1,42 @@
+// Quantities are per preparation. Tools are bought once. Blood, water
+// and oil come from the expedition's real vessels or the environment.
+(
+    recipes: {
+        EternalFlame: (take: [(Oil, 1), (Sulphur, 1), (SilverDust, 1), (Candle, 1)],
+            keep: [Tinderbox]),
+        WardTheThreshold: (take: [(Salt, 2), (SilverDust, 1), (Chalk, 1), (Candle, 2), (Water, 1)],
+            keep: [Dagger, Bowl]),
+        SeverTheThread: (take: [(Chalk, 2), (SilverDust, 2), (Salt, 1), (Candle, 4), (Blood, 1), (Thread, 1)],
+            keep: [SilverDagger, Bowl]),
+        Unseal: (take: [(SilverDust, 4), (GoldDust, 2), (Chalk, 4), (Candle, 8), (Oil, 2), (Crystal, 1), (AncientKey, 1), (Water, 1)],
+            keep: [Dagger, Bell, Censer, Bowl]),
+        BloodPreservation: (take: [(FreshBlood, 1), (Salt, 1), (Candle, 1)],
+            keep: [Bowl]),
+        BloodScrying: (take: [(Blood, 1), (Water, 1), (Candle, 2), (Chalk, 1)],
+            keep: [Dagger, Bowl]),
+        BloodPact: (take: [(Blood, 2), (SilverDust, 1), (Thread, 1), (Candle, 4)],
+            keep: [Dagger, Bowl]),
+        TheBloodRite: (take: [(Blood, 2), (SilverDust, 2), (GoldDust, 1), (Chalk, 4), (Candle, 8)],
+            keep: [Dagger, Bowl]),
+        NameTheDead: (take: [(Candle, 1), (Chalk, 1)], keep: []),
+        BindAWhisperer: (take: [(Salt, 2), (Thread, 1), (Candle, 2), (Chalk, 1)],
+            keep: [Bell]),
+        BindTheRisen: (take: [(Blood, 1), (Chalk, 2), (SilverDust, 1), (Candle, 4)],
+            keep: [Bell]),
+        TheLongSleep: (take: [(Salt, 4), (Chalk, 4), (SilverDust, 2), (Water, 1), (Candle, 8)],
+            keep: [Bell]),
+    },
+    // Order at the witch's counter, then the price in silver.
+    stock: [
+        (Candle, 1), (Chalk, 1), (Salt, 2), (Thread, 2), (Sulphur, 4),
+        (SilverDust, 8), (GoldDust, 25), (Crystal, 30), (AncientKey, 20),
+        (Tinderbox, 3), (Bowl, 5), (Dagger, 10), (Bell, 12), (SilverDagger, 30), (Censer, 20),
+    ],
+    amphora_price: 18,
+    well_percent: 200,
+    work_turns: 5,
+    coins_per_dust: (8, 3),
+    candle_yield: 2,
+    thread_yield: 1,
+    dust_limit: 8,
+)

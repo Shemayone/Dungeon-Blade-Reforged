@@ -1,6 +1,6 @@
 //! The main scene node: owns the world, draws the map and handles input.
 
-use dungeon_core::spells;
+use dungeon_core::{ritual::RitualAction, spells};
 use dungeon_core::{
     Action, ActorId, ActorKind, Attribute, Background, Blow, Character, ContainerId, Dir8, Event,
     GridPos, Interaction, InteractionTarget, Job, MoundState, OpenState, Pace, Sound, State,
@@ -86,6 +86,10 @@ pub struct Game {
     ordering: bool,
     /// The list on screen is the rites the looter knows.
     riting: bool,
+    /// The second page of Z holds ritual supplies.
+    ritual_kit: bool,
+    /// Only the archived rite practice cases select the old action list.
+    qa_old_rites: bool,
     /// The journal is up on the list screen.
     journaling: bool,
     /// The list is what can be gathered, used and made.
@@ -185,7 +189,7 @@ P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 THINGS
 X: use what is in reach. Escape leaves the list.   , : pick up what lies at your feet.
 L: light or put out.   K: chalk a mark.   E: search.   W: dig with a shovel.   Q: listen.   R: rest.
-D: speak to the Whisperer.   O: orders to hired hands.   Z: magic, books and amphoras.   B: gather, brew and make, and read testaments.
+D: speak to the Whisperer.   O: orders to hired hands.   Z: {magic}.   B: gather, brew and make, and read testaments.
 U: the journal.   C: character sheet.   Dialogue: number or click to reply, Esc to leave.
 
 THE PACK (I)
@@ -248,6 +252,8 @@ impl INode2D for Game {
             chalking: None,
             ordering: false,
             riting: false,
+            ritual_kit: false,
+            qa_old_rites: false,
             journaling: false,
             crafting: false,
             chunks: std::collections::HashMap::new(),
@@ -472,7 +478,7 @@ impl INode2D for Game {
         help_panel.set_v_grow_direction(godot::classes::control::GrowDirection::BOTH);
         help_panel.set_visible(false);
         let mut help = Label::new_alloc();
-        help.set_text(KEY_HELP);
+        help.set_text(&KEY_HELP.replace("{magic}", spells::line("ritual_ui_help")));
         help_panel.add_child(&help);
         hud.add_child(&help_panel);
         self.help_panel = Some(help_panel);
@@ -1072,6 +1078,7 @@ impl INode2D for Game {
             }
         }
 
+        crate::magic::circles(&mut canvas, &self.world, self.anim_time as f32);
         // A warded threshold: a line of ash across it, faintly alight.
         for ward in self.world.wards() {
             let (x, y) = (ward.pos.x, ward.pos.y);
@@ -1474,7 +1481,43 @@ impl Game {
             return false;
         };
         self.start_probe(world, "user://magic-probe/save");
+        self.qa_old_rites = !matches!(case.to_string().as_str(), "schools" | "rituals");
         true
+    }
+
+    /// For the scripted casts recorded before the school rites.
+    #[func]
+    fn qa_legacy_rites(&mut self, on: bool) {
+        self.qa_old_rites = on;
+    }
+
+    #[func]
+    fn qa_ritual_state(&self) -> GString {
+        let asking = self
+            .camp
+            .as_ref()
+            .is_some_and(|c| c.bind().confirming_rite());
+        let preparing = self
+            .world
+            .task()
+            .is_some_and(|t| matches!(t.job, Job::Ritual { .. }));
+        GString::from(
+            format!(
+                "kit {} confirm {asking} preparing {preparing} eternal {} turn {}",
+                self.ritual_kit,
+                self.world.has_eternal_flame(),
+                self.world.turn()
+            )
+            .as_str(),
+        )
+    }
+
+    #[func]
+    fn switch_ritual_kit(&mut self) {
+        if self.riting && !self.qa_old_rites {
+            self.ritual_kit = !self.ritual_kit;
+            self.refresh_rites();
+        }
     }
 
     fn start_probe(&mut self, world: World, save_dir: &str) {
@@ -4500,7 +4543,7 @@ impl Game {
     /// Makes the deal selected in the camp list. Deferred from a click.
     #[func]
     pub(crate) fn camp_deal_now(&mut self) {
-        let Some(chosen) = self.camp.as_ref().and_then(|c| c.bind().chosen()) else {
+        let Some(chosen) = self.camp.as_mut().and_then(|c| c.bind_mut().chosen()) else {
             return;
         };
         if let Ok(action) = chosen {
@@ -4523,6 +4566,11 @@ impl Game {
             chosen,
             Ok(Action::Order(_, dungeon_core::Order::Carry)
                 | Action::Rite(..)
+                | Action::Ritual(
+                    RitualAction::Prepare(..)
+                        | RitualAction::Kindle
+                        | RitualAction::Kit(dungeon_core::ritual_kit::KitAction::Salvage(_))
+                )
                 | Action::Spell(..)
                 | Action::StudySpell(..)
                 | Action::TrainSchool(_)
@@ -5389,6 +5437,7 @@ impl Game {
 
     /// Hides the menus and hands the keys to the looter.
     fn enter_play(&mut self) {
+        self.qa_old_rites = false;
         self.choosing_dig = false;
         self.aim = None;
         self.menu_dig = None;
@@ -5989,11 +6038,13 @@ impl Game {
             pace => fight += &format!("   Pace: {}", pace.name()),
         }
         if let Some(task) = self.world.task() {
+            fight += "   ";
             fight += match (task.target, task.job) {
-                (Some(_), _) => "   WORKING",
-                (None, dungeon_core::Job::Make) => "   MAKING",
-                (None, dungeon_core::Job::DigGround { .. }) => "   DIGGING",
-                _ => "   RESTING",
+                (Some(_), _) => "WORKING",
+                (None, dungeon_core::Job::Make) => "MAKING",
+                (None, dungeon_core::Job::DigGround { .. }) => "DIGGING",
+                (None, Job::Ritual { .. }) => spells::line("ritual_ui_work"),
+                _ => "RESTING",
             };
         }
         if self.world.panicking() > 0 {
@@ -7343,10 +7394,7 @@ impl Game {
 
     /// Z: the rites the looter knows and the scrolls they could study.
     fn open_rites(&mut self) {
-        if self.world.magic_rows().is_empty() {
-            self.log(spells::line("empty"));
-            return;
-        }
+        self.ritual_kit = false;
         if let Some(camp) = &mut self.camp {
             camp.bind_mut().show(
                 None,
@@ -7362,9 +7410,22 @@ impl Game {
     }
 
     fn refresh_rites(&mut self) {
-        let rows: Vec<camp_ui::Row> = self
-            .world
-            .magic_rows()
+        let mut menu = if self.qa_old_rites {
+            self.world.legacy_magic_rows()
+        } else if self.ritual_kit {
+            self.world.ritual_kit_rows()
+        } else {
+            self.world.magic_rows()
+        };
+        if menu.is_empty() && !self.qa_old_rites {
+            self.ritual_kit = !self.ritual_kit;
+            menu = if self.ritual_kit {
+                self.world.ritual_kit_rows()
+            } else {
+                self.world.magic_rows()
+            };
+        }
+        let rows: Vec<camp_ui::Row> = menu
             .into_iter()
             .map(|r| camp_ui::Row {
                 label: r.label,
@@ -7376,6 +7437,9 @@ impl Game {
             })
             .collect();
         if rows.is_empty() || !self.playing || self.world.death().is_some() {
+            if rows.is_empty() {
+                self.log(spells::line("empty"));
+            }
             self.close_camp();
             return;
         }
@@ -7384,17 +7448,37 @@ impl Game {
             .map(|s| format!("{} {}", s.name(), self.world.school_rating(s)))
             .collect::<Vec<_>>()
             .join("   ·   ");
-        let details = spells::line("summary")
-            .replace("{marks}", &self.world.sorcerer_marks().to_string())
-            .replace("{points}", &self.world.camp().points.to_string());
+        let details = if self.ritual_kit {
+            let funds = if self.world.at_camp() {
+                self.world.funds()
+            } else {
+                self.world.purse()
+            };
+            spells::line("ritual_ui_silver").replace("{n}", &dungeon_core::camp::silver(funds))
+        } else {
+            spells::line("summary")
+                .replace("{marks}", &self.world.sorcerer_marks().to_string())
+                .replace("{points}", &self.world.camp().points.to_string())
+        };
+        let recipes = rows
+            .iter()
+            .map(|row| match row.act {
+                Action::Ritual(RitualAction::Prepare(rite, attr, _)) => {
+                    self.world.ritual_details(rite, attr)
+                }
+                _ => Vec::new(),
+            })
+            .collect();
         if let Some(ui) = &mut self.camp {
-            ui.bind_mut().show(
+            let mut list = ui.bind_mut();
+            list.show(
                 None,
                 spells::line("title").to_string(),
                 means,
                 details,
                 rows,
             );
+            list.show_book(self.ritual_kit, recipes);
         }
     }
 
@@ -7671,6 +7755,7 @@ impl Game {
     fn close_camp(&mut self) {
         self.ordering = false;
         self.riting = false;
+        self.ritual_kit = false;
         self.journaling = false;
         self.crafting = false;
         if let Some(camp) = &mut self.camp {
@@ -7892,10 +7977,19 @@ impl Game {
             Key::PAGEUP | Key::KP_9 => camp.bind_mut().cycle(-10),
             Key::PAGEDOWN | Key::KP_3 => camp.bind_mut().cycle(10),
             Key::ENTER | Key::KP_ENTER | Key::SPACE if !echo => self.camp_deal_now(),
+            Key::ESCAPE | Key::X if !echo && self.riting && camp.bind().confirming_rite() => {
+                camp.bind_mut().decline_rite();
+            }
+            Key::ESCAPE | Key::X
+                if !echo && self.ritual_kit && !self.world.magic_rows().is_empty() =>
+            {
+                self.switch_ritual_kit()
+            }
             Key::ESCAPE | Key::X if !echo => {
                 self.audio.play("ui_close");
                 self.close_camp();
             }
+            Key::TAB if !echo && self.riting => self.switch_ritual_kit(),
             Key::TAB if !echo => {
                 if let Some(trader) = self.dealing().filter(|t| self.world.trades_goods(*t)) {
                     self.close_camp();

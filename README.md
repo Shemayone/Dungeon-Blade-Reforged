@@ -16,7 +16,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **62** and loads saves from version 48 onward.
+The source build writes save version **63** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -130,7 +130,7 @@ In a fight, the red square marks your chosen foe. A gold chevron at someone's fe
 
 ## Magic and spilled liquids
 
-Press **Z** to see your magic and its prices. The three schools cover 18 rites and 30 spells. Each school has six basic and four advanced spells. Specialists start at rating 4 in their school with three spells ready to cast.
+Press **Z** to see your magic and its prices. The three schools cover 12 prepared rites and 30 spells. Each school has six basic and four advanced spells. Specialists start at rating 4 in their school with three spells ready to cast.
 
 | School | Background | First spells |
 | --- | --- | --- |
@@ -145,6 +145,16 @@ Buy a spellbook from the witch and choose **Study** under **Z**. It takes 100 tu
 Raise Dead gives a nearby corpse or pile of bones 500 turns in your service. For a lasting companion, harvest and prepare body parts under **Z**, then cast Assemble Undead. Green chevrons mark your servants.
 
 Wounds splash blood around the injured. Use **Z** to fill an empty amphora with fresh or wet blood, water or oil. Pour it at your feet to keep the vessel, or throw it to smash it where it lands. Fire Hands can set a trail of oil alight. Water puts out flames but conducts Chain Lightning, even back to you.
+
+### Preparing a rite
+
+Press **Z** and select a rite to see its effect, recipe, price and the reason it is unavailable. Use **Tab** to open the ritual kit. Stand beside the witch in camp to buy tools, top up a recipe or buy an empty amphora. Bring your own oil, water, blood and grave goods. If the witch refuses to trade with you, the camp well takes double silver for supplies.
+
+Try **Eternal Flame** with a lamp, oil, sulphur, silver dust, a candle and a tinderbox. Start the work and stay safe for 30 turns. You keep the tinderbox. The flame lights the way when you hold the lamp or leave it on the ground.
+
+Starting commits the ingredients. **Esc** stops preparation. On the final turn the game rolls Witchcraft with the school's attribute and a bonus for every two school ratings. Failed rolls normally take the price. Confirm **Unseal** and **The Long Sleep** carefully. Each takes a point from the chosen attribute for good.
+
+See the [twelve rites and recipes](docs/magic/rites.md) for all three schools.
 
 ## Controls
 
@@ -215,7 +225,7 @@ cargo test -p dungeon_core --release --test gen_seeds --test economy --test budg
 
 To try five repeatable fights, run `build.bat --combat` on Windows or `godot --path godot res://tests/combat.tscn` after building and importing. F5 restarts a fight, F6 changes opponents and F9 captures the screen and rolls. The [combat probe](docs/combat/README.md) shows what to look for.
 
-To try magic, run `build.bat --magic` or `godot --path godot res://tests/magic.tscn`. Press Z and Enter to cast, then F6 to try the next case. The [magic guide](docs/magic/README.md) explains what each of the 18 rites costs, how the dice work and what to watch for when a rite goes wrong. The price appears beside the caster and the result at the target. A new action interrupts the animation. Green chevrons mark magical allies and the strip below the bars counts remaining turns.
+To try magic, run `build.bat --magic` or `godot --path godot res://tests/magic.tscn`. Press Z and Enter to cast, then F6 to try the next case. The [magic probe](docs/magic/README.md) replays the original casting examples from version 0.8. For the current rules see the [ritual guide](docs/magic/rites.md). The price appears beside the caster and the result at the target. A new action interrupts the animation. Green chevrons mark magical allies and the strip below the bars counts remaining turns.
 
 `tools/smoke_all.sh` plays every scripted scenario of `godot/tests/smoke.gd` in the real game and stops at the first that fails (set `GODOT` to the Godot binary; pass `a` or `b` for one half, or scenario names). Release builds come from `.github/workflows/release.yml` when a `v*` tag is pushed.
 

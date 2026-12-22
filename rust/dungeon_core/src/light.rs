@@ -212,7 +212,7 @@ impl World {
         self.items
             .iter()
             .enumerate()
-            .filter(|(_, item)| item.lit)
+            .filter(|(_, item)| item.lit || item.eternal())
             .filter_map(|(i, item)| {
                 let pos = match item.location {
                     ItemLocation::Ground(pos) => pos,
@@ -231,7 +231,7 @@ impl World {
             .iter()
             .flatten()
             .copied()
-            .filter(|i| self.item(*i).lit)
+            .filter(|i| self.item(*i).lit || self.item(*i).eternal())
             .max_by_key(|i| self.item(*i).fuel)
     }
 
@@ -297,13 +297,14 @@ impl World {
                 && (pos.x - here.x).abs() <= limit
                 && (pos.y - here.y).abs() <= limit
         };
-        for st in &self.structures {
-            if st.kind == StructureKind::Brazier
-                && st.state == OpenState::Open
-                && !st.gone
-                && nearby(st.pos, BRAZIER_LIGHT)
-            {
-                cast(st.pos, BRAZIER_LIGHT, LightKind::Flame);
+        for (index, st) in self.structures.iter().enumerate() {
+            if st.kind == StructureKind::Brazier && !st.gone {
+                let enchantment = self.eternal_brazier(crate::StructureId(index as u32));
+                let radius = enchantment.unwrap_or(BRAZIER_LIGHT);
+                if (enchantment.is_some() || st.state == OpenState::Open) && nearby(st.pos, radius)
+                {
+                    cast(st.pos, radius, LightKind::Flame);
+                }
             }
         }
         if let Some(radius) = ItemKind::Torch.light_radius() {
@@ -461,7 +462,7 @@ impl World {
         let windy = self.weather_at(self.player().pos, crate::road::Weather::Wind);
         let gust = crate::road::rules().wind_torch_percent;
         for (i, item) in self.items.iter_mut().enumerate() {
-            if !item.lit {
+            if !item.lit || item.eternal() {
                 continue;
             }
             let burnt = if windy && item.kind == ItemKind::Torch {

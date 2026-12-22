@@ -73,6 +73,10 @@ pub(crate) fn magic_arena(case: &str, seed: u64) -> Option<World> {
     world.refresh_sight();
 
     let rite = match case {
+        "rituals" => {
+            world.qa_ritual_start();
+            return Some(world);
+        }
         "schools" => {
             world.qa_school_supplies()?;
             return Some(world);

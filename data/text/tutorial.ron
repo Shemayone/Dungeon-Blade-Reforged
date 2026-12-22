@@ -105,7 +105,7 @@
     },
     advice: (
         welcome: "Come warm your hands. A word of advice costs you nothing. Shall we talk of sorcery, or the folk of [camp]?",
-        magic: "We call our spells rites. I use Witchcraft to kindle a cold light that leaves both hands free. It costs me a little of my nerve each time.",
+        magic: "I cast a spell when I need light in a hurry. Give me oil, silver dust, sulphur and a candle, and I can work a rite to keep a lamp burning forever.",
         people: "The old diggers sell the way to new ground. The woman in the red tent has work for a looter. Mind you, she asks for the oddest things.",
         spells: "Read a scroll by good light. You’ll need Lore to make sense of it. If you know a little Witchcraft, the hedge witch will teach one rite a visit for silver.",
         supplies: "The outfitter sells torches, rope and bandages. I buy chalk there, too. A white arrow on the way in has saved me many a wrong turn on the way out.",

@@ -669,6 +669,14 @@ impl World {
             return cost::FREE;
         }
         let first = st.state == OpenState::Closed;
+        // A grave opened by Unseal can still hold a cocked bow. The rite
+        // lifted the lid from afar. This is the first hand to reach inside.
+        if lidless && matches!(kind, StructureKind::Coffin | StructureKind::Sarcophagus) {
+            self.spring_attached(id, events);
+            if self.over.is_some() || self.player().health.is_down() {
+                return cost::OPEN_CLOSE;
+            }
+        }
         self.structures[id.0 as usize].state = OpenState::Open;
         let mut spent = cost::FREE;
         let wall_stone = self.is_wall_stone(id);

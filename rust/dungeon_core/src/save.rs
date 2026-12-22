@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 62;
+pub const VERSION: u32 = 63;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -102,7 +102,13 @@ const MIGRATIONS: &[Migration] = &[
     before_burial_profiles,
     before_cairn_disturbance,
     before_schools,
+    before_rituals,
 ];
+
+// restore_world_tail appends the empty kit and bindings to worlds and replay starts.
+fn before_rituals(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Only worlds gain this record. restore_world_tail inserts it after the
 // burial profiles, before any actions in an older replay.
@@ -971,7 +977,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1004,6 +1010,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(60, Vec<crate::burials::Profile>);
     field!(61, crate::disturbance::Cairns);
     field!(62, crate::spells::Magic);
+    field!(63, crate::ritual::Rituals);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1169,6 +1176,9 @@ mod tests {
         if version < 62 {
             tail.extend(postcard::to_allocvec(&w.magic).unwrap());
         }
+        if version < 63 {
+            tail.extend(postcard::to_allocvec(&w.rituals).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1187,6 +1197,28 @@ mod tests {
         let (mut w, actions) = played(7, steps);
         w.magic.liquids = Default::default();
         (w, actions)
+    }
+
+    #[test]
+    fn version_62_keeps_magic_scrolls_and_actions_before_preparation() {
+        let (mut old, _) = played(7, 0);
+        old.teach(crate::rite::RiteId::CorpseLight);
+        old.teach(crate::rite::RiteId::RedSight);
+        let actions = [
+            Action::Rite(
+                crate::rite::RiteId::CorpseLight,
+                crate::rite::RiteChoice::None,
+            ),
+            Action::Wait,
+        ];
+        let w = decode_world(&old_visit(&old, 62, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(w.knows_ritual(crate::ritual::Ritual::EternalFlame));
+        assert!(w.knows_ritual(crate::ritual::Ritual::BloodScrying));
+        assert!(w.knows_spell(crate::spells::Spell::RedSight));
+        let replay = decode_replay(&old_visit(&old, 62, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
     }
 
     #[test]

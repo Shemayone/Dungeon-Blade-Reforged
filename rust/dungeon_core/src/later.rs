@@ -302,6 +302,7 @@ impl World {
                     && a.kind
                         .stats()
                         .is_some_and(|s| s.family == Family::Risen && s.tier < 5)
+                    && !self.necro_servant(*id)
                     && a.mind.state != State::Dormant
                     && self.hand_of_actor(*id).is_none()
                     && self.lord_of(*id).is_none()
@@ -543,13 +544,13 @@ impl World {
 
     /// Why the witch will not teach this rite now, if she will not.
     fn lesson_bar(&self, rite: RiteId) -> Option<String> {
-        if self.knows(rite) {
+        if self.knows_ritual(crate::ritual::Ritual::from_legacy(rite)) {
             return Some("You know it already.".into());
         }
         if self.player().character.skill(Skill::Witchcraft) == 0 {
             return Some("She will not waste the words on one with no Witchcraft in them.".into());
         }
-        if self.sorcery.known.len() >= self.rite_limit() {
+        if self.known_ritual_count() >= self.rite_limit() {
             return Some(format!(
                 "You can hold no more rites than {}: Wisdom plus Witchcraft.",
                 self.rite_limit()
@@ -567,22 +568,21 @@ impl World {
     pub(crate) fn lesson_offers(&self, funds: u32) -> Vec<crate::camp::Offer> {
         RiteId::ALL
             .into_iter()
-            .filter(|r| !self.knows(*r))
+            .filter(|r| !self.knows_ritual(crate::ritual::Ritual::from_legacy(*r)))
             .map(|rite| {
                 let price = self.lesson_price(rite);
                 let bar = self.lesson_bar(rite).or_else(|| {
                     (price > funds).then(|| format!("You cannot afford {} silver.", price / 10))
                 });
                 crate::camp::Offer {
-                    label: format!("Learn {}", rite.name()),
+                    label: crate::ritual::line("learn")
+                        .replace("{rite}", crate::ritual::Ritual::from_legacy(rite).name()),
                     price: Some(price),
                     deal: crate::camp::Deal::Lesson(rite),
                     live: bar.is_none(),
                     note: bar.unwrap_or_else(|| {
-                        format!(
-                            "An evening at her fire, and you have it without a scroll. {}",
-                            rite.def().about
-                        )
+                        crate::ritual::line("lesson")
+                            .replace("{effect}", crate::ritual::Ritual::from_legacy(rite).about())
                     }),
                 }
             })
@@ -599,14 +599,12 @@ impl World {
         if !self.pay(price, events) {
             return false;
         }
-        self.teach(rite);
+        self.learn_ritual(rite);
         self.later.lesson_visit = Some(self.camp.visit);
         say(
             events,
-            format!(
-                "She makes you say it back until you say it in your sleep. You know {} now.",
-                rite.name()
-            ),
+            crate::ritual::line("learned")
+                .replace("{rite}", crate::ritual::Ritual::from_legacy(rite).name()),
         );
         events.push(Event::Paid);
         true
@@ -1047,7 +1045,7 @@ mod tests {
         assert_eq!(seal, light * 3);
         let purse = w.funds();
         let said = messages(&w.perform(Action::Deal(Deal::Lesson(RiteId::CorpseLight))));
-        assert!(said.contains("You know Corpse-light now"), "{said}");
+        assert!(said.contains("You know Eternal Flame now"), "{said}");
         assert!(w.knows(RiteId::CorpseLight));
         assert_eq!(w.funds(), purse - light);
         // One a visit.

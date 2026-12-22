@@ -431,6 +431,7 @@ pub enum Miscast {
 /// Presentation only. Never kept in the world or used to select a target.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub struct Cast {
+    pub ritual: Option<crate::ritual::Ritual>,
     pub spell: Option<crate::spells::Spell>,
     pub area: Vec<GridPos>,
     pub rite: RiteId,
@@ -685,7 +686,7 @@ impl World {
     pub fn red_sighted(&self, id: ActorId) -> bool {
         let here = self.player().pos;
         let a = self.actor(id);
-        self.sorcery.red_until > self.turn()
+        (self.sorcery.red_until > self.turn() || self.scrying_reach() > 0)
             && id != ActorId::PLAYER
             && a.alive
             && a.pos.level == here.level
@@ -809,11 +810,11 @@ impl World {
     }
 
     /// Why a scroll cannot be studied now, if it cannot.
-    fn study_bar(&self, item: ItemId, rite: RiteId) -> Option<String> {
-        if self.knows(rite) {
-            return Some("You know this rite already.".into());
+    pub(crate) fn study_bar(&self, item: ItemId, rite: RiteId) -> Option<String> {
+        if self.knows_ritual(crate::ritual::Ritual::from_legacy(rite)) {
+            return Some(crate::ritual::line("known").into());
         }
-        if self.sorcery.known.len() >= self.rite_limit() {
+        if self.known_ritual_count() >= self.rite_limit() {
             return Some(format!(
                 "You can hold no more rites than {}: Wisdom plus Witchcraft.",
                 self.rite_limit()
@@ -878,13 +879,13 @@ impl World {
         let (success, fumble) = (result.success, result.fumble);
         events.push(Event::Check(result));
         if success {
-            self.sorcery.known.push(rite);
+            self.learn_ritual(rite);
             self.destroy_item(item);
             say(
                 events,
                 format!(
                     "The words of {} come clear and stay. The scroll goes to ash in your hands as the last of them is read.",
-                    def.name
+                    crate::ritual::Ritual::from_legacy(rite).name()
                 ),
             );
         } else if fumble {
@@ -901,6 +902,7 @@ impl World {
             );
         }
         let mut cast = self.cast_snapshot(rite, Target::Nothing);
+        cast.ritual = Some(crate::ritual::Ritual::from_legacy(rite));
         cast.outcome = match (success, fumble) {
             (true, _) => CastOutcome::Learned,
             (_, true) => CastOutcome::LostScroll,
@@ -927,7 +929,7 @@ impl World {
 
     /// Whether a cell is a doorway: a door, or floor with wall on two
     /// facing sides.
-    fn is_doorway(&self, pos: GridPos) -> bool {
+    pub(crate) fn is_doorway(&self, pos: GridPos) -> bool {
         let level = &self.levels[pos.level];
         let Some(cell) = level.cell(pos.x, pos.y) else {
             return false;
@@ -947,7 +949,7 @@ impl World {
             || (solid(0, -1) && solid(0, 1) && open(-1, 0) && open(1, 0))
     }
 
-    fn rite_target(&self, rite: RiteId) -> Result<Target, String> {
+    pub(crate) fn rite_target(&self, rite: RiteId) -> Result<Target, String> {
         let here = self.player().pos;
         let d = rites();
         let near = |p: GridPos| p.level == here.level && p.distance(here) <= 1;
@@ -1130,7 +1132,11 @@ impl World {
             .filter(|i| {
                 let item = self.item(*i);
                 item.kind.category() == ItemCategory::Loot
-                    && item.kind != ItemKind::Coins
+                    && self.is_valuable(*i)
+                    && item.piece.is_none()
+                    && item.opens.is_none()
+                    && item.kind != ItemKind::BlackJar
+                    && (item.kind != ItemKind::Amphora || item.fuel == 0)
                     && !self.player().equipment.contains(&Some(*i))
             })
             .map(|i| (self.true_value(i), i))
@@ -1426,6 +1432,7 @@ impl World {
             _ => subject.map_or(from, |s| s.at),
         };
         Cast {
+            ritual: None,
             spell: None,
             area: Vec::new(),
             rite,
@@ -1731,7 +1738,7 @@ impl World {
 
     /// The rite does what it is for. `strength` is 2 for the one kind
     /// of miscast that works too well.
-    fn rite_works(
+    pub(crate) fn rite_works(
         &mut self,
         rite: RiteId,
         target: Target,

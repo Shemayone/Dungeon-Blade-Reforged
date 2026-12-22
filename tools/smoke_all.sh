@@ -34,6 +34,7 @@ FIRST=(
   "combat combat combat 7"
   "magic magic magic 7"
   "schools schools schools 7"
+  "rituals rituals rituals 7"
   "quiet quiet quiet 7"
   "death death death 7"
   "tools tools tools 7"

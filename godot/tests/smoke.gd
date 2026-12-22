@@ -23,6 +23,8 @@ extends Node
 ## It also walks into passive range and checks the gold brackets and disturbance.
 ## `--scenario=schools` fills and throws an amphora, then ignites the
 ## oil by aiming a spell scroll with the keyboard.
+## `--scenario=rituals` checks the kit, permanent sacrifices, stopping a
+## preparation and finishing Eternal Flame through Z.
 ## `--scenario=save` starts a thief, walks a little and quits; run
 ## `--scenario=continue` after it, with the same `--save=<folder>`, to take
 ## the same thief up again from the main menu.
@@ -113,6 +115,10 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 	if scenario == "schools":
 		await preload("res://tests/schools.gd").run(self)
+		await _finish()
+		return
+	if scenario == "rituals":
+		await preload("res://tests/rituals.gd").run(self)
 		await _finish()
 		return
 	if scenario == "tutorial":
@@ -995,6 +1001,8 @@ func _run_rites() -> void:
 	await _key(KEY_ESCAPE)
 	if not game.state_line().contains("playing true"):
 		return _fail("Escape leaves the rites screen and not the game")
+	# Replay the original 0.8 casts and prices from the legacy list.
+	game.qa_legacy_rites(true)
 	# A hundred turns over the scroll, in the dark.
 	_alone()
 	if not game.do_rite("Study the scroll"):
@@ -1039,6 +1047,7 @@ func _run_rites() -> void:
 	if not line.begins_with("marks 3 "):
 		return _fail("marks are counted")
 	await _shot("224_three_marks")
+	game.qa_legacy_rites(false)
 
 
 # Sealed testaments: the seal looked over, the clay broken, and what
@@ -4202,14 +4211,14 @@ func _run_later() -> void:
 	game.dread_line(0)
 	var line: String = game.later_line("witchcraft")
 	line = game.later_line("camp")
-	if not game.deal_with("witch", "Learn Corpse-light"):
-		return _fail("the witch lists a lesson in Corpse-light")
+	if not game.deal_with("witch", "Learn Eternal Flame"):
+		return _fail("the witch lists a lesson in Eternal Flame")
 	line = game.later_line("")
 	print("a lesson: ", line)
 	if not line.contains("lesson true"):
 		return _fail("the witch teaches the rite: " + line)
 	await _shot("469_the_witch_teaches_a_rite")
-	if game.deal_with("witch", "Learn Ward the threshold"):
+	if game.deal_with("witch", "Learn Ward the Threshold"):
 		if game.later_line("").contains("known 3"):
 			return _fail("only one lesson a visit")
 	await _key(KEY_ESCAPE)
@@ -4821,7 +4830,9 @@ func _run_story() -> void:
 	if not game.do_in_reach("Lift"):
 		return _fail("the black jar is lifted whole while she asks for it")
 	await _shot("376_the_black_jar_lifted")
+	game.qa_legacy_rites(true)
 	game.do_rite("Red sight")
+	game.qa_legacy_rites(false)
 	await _shot("377_red_sight")
 	game.story_line("camp")
 	if not game.deal_with("patron", "Give her a black jar"):

@@ -1,0 +1,23 @@
+{
+    "enchanted": "{vessel} of eternal flame",
+    "vessel": "Bring a lamp or empty amphora, set one down at your feet, or stand by a brazier.",
+    "flame": "A still blue flame rises from the {vessel}. It will burn without oil.",
+    "burst": "The vessel bursts. Burning oil spatters the floor.",
+    "kindle": "You touch the blue flame to what lies nearby.",
+    "threshold": "Stand on or beside an unwarded door, narrow passage, stair or barrow entrance.",
+    "ward": "A silver line bars the way to the dead of tier {tier} and below for {turns} turns.",
+    "turned": "The silver turns black. It calls the dead and bars your own passage for {turns} turns.",
+    "break": "The ward fractures under the weight of the dead.",
+    "spent": "A circle already lies here. Lead a blood-bound thrall across it.",
+    "sever": "The thread parts. The thrall stumbles, free at last.",
+    "release": "The risen thing is its own again.",
+    "release_piece": "The last thread falls from the {item}. Its owner no longer walks beside you.",
+    "purge": "The words that bound you fade. Your {skill} is {rating} again.",
+    "curse": "The thread lashes back. You lose a point of {skill} until the curse is lifted.",
+    "haunt": "A spirit clings to the loose end of the broken thread.",
+    "circle": "Your loop lies ready. The first blood-bound thrall to enter it within {turns} turns will go free.",
+    "washed": "The water carries the circle away.",
+    "sealed": "Find a sealed barrow entrance or a chamber with locks, secret doors, seals or closed burials.",
+    "open": "The stone yields without a sound. {count} seals give way.",
+    "collapse": "Iron jams and loose stone falls. Something long asleep stirs in the dark."
+}

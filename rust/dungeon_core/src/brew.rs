@@ -1070,6 +1070,7 @@ impl World {
             .carried_items()
             .into_iter()
             .filter(|i| self.item(*i).kind == ItemKind::OilLamp)
+            .filter(|i| !self.item(*i).eternal())
             .filter(|i| !(self.item(*i).bright && self.item(*i).fuel > 0))
             .collect();
         lamps.sort_by_key(|i| !matches!(self.item(*i).location, ItemLocation::Equipped(_)));
@@ -1079,6 +1080,9 @@ impl World {
     /// How far a flame lights: its kind's reach, and more on bright oil.
     pub fn flame_radius(&self, id: ItemId) -> Option<i32> {
         let item = self.item(id);
+        if let Some(radius) = item.eternal_radius() {
+            return Some(radius);
+        }
         let radius = item.kind.light_radius()?;
         Some(if item.bright {
             radius + recipes().bright_radius

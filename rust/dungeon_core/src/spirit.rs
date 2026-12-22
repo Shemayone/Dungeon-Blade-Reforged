@@ -57,6 +57,7 @@ impl World {
             || self.actor_at(to).is_some()
             || self.force_wall(to)
             || self.salted(to)
+            || self.stopped_by_ward(id, to, events)
         {
             return cost::WAIT;
         }
@@ -94,6 +95,9 @@ impl World {
     /// the toss of a coin each turn.
     pub(crate) fn snuff_near(&mut self, at: GridPos, events: &mut Vec<Event>) {
         for item in self.lights_near(at, SNUFF_RADIUS) {
+            if self.item(item).eternal() {
+                continue;
+            }
             let kind = self.item(item).kind;
             let out = match kind {
                 ItemKind::Torch => true,

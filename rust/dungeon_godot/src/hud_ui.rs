@@ -115,8 +115,13 @@ impl IControl for HudUi {
         if let Some(font) = &font {
             let mut x = STRIP.x;
             let mut y = STRIP.y + 43.;
-            for (name, left) in crate::magic::durations(world) {
-                let words = format!("{name}  {left}");
+            let pact = world
+                .blood_pact()
+                .then(|| dungeon_core::ritual::Ritual::BloodPact.name().to_owned());
+            for words in crate::magic::durations(world)
+                .map(|(name, left)| format!("{name}  {left}"))
+                .chain(pact)
+            {
                 let w = font
                     .get_string_size_ex(words.as_str())
                     .font_size(17)
@@ -327,6 +332,11 @@ fn strip(world: &World) -> Vec<Bar> {
         color: DREAD,
     });
     let (value, fill, color) = match world.carried_light() {
+        Some(item) if world.item(item).eternal() => (
+            dungeon_core::spells::line("ritual_ui_eternal").to_owned(),
+            1.,
+            COLD,
+        ),
         Some(item) => {
             let item = world.item(item);
             let full = item.kind.burn_turns().max(1);
