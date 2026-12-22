@@ -51,9 +51,9 @@
     keepers_label: "Ask about the woman in the red tent",
     keepers_offer: "What do they know of her?",
     keepers_lines: [
-        "'She was a princess once,' says the eldest. 'The elder one. They gave the crown to the younger and she went into the hills to make them sorry. She found the Wyrm instead.'",
+        "'She was a princess once,' says the eldest. 'The elder one. They gave the crown to the younger, and she went into the hills to make them sorry. She found what is below.'",
         "'She means to take its place,' says the youngest. 'Not to kill it. To be it. Then she will have her sister back, and keep her, and keep everything.'",
-        "'She is not cruel,' says the eldest, slowly. 'She is sure. It is worse.'",
+        "'She asked us how long we had kept the seals,' says the eldest. 'We told her. She said that she was sorry for us. We have spoken of it often since.'",
     ],
     // Speaking the Wyrm's whole name to its face.
     name_said: "You say the whole of its name, every part of it, in the old tongue, and the hall goes quiet. It hears you. For a moment it is no bigger than you are: it is easier to strike, and its breath is stopped in it.",

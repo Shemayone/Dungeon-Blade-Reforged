@@ -535,17 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### Dialogue by personality: Varashi, Ysveth and Radnar, 22 December 2026 (no save change)
+### Dialogue by personality: everyone in camp, 22 December 2026 (no save change)
 
 Petr asked for all dialogue to be reviewed and based on personalities, at the level of Planescape: Torment and Baldur's Gate, and without clichés. The cast, their voices and two sample conversations are in a Claude Doc: <https://claude.ai/artifact/UeGfPGQ4QgsMjwU9THZFxN>. Read it before writing or changing any spoken line.
 
-- **Built:** new words for every line Varashi and Radnar speak and most of Ysveth's, in `varashi.ron`, `tutorial.ron`, `story.ron`, `threads.ron` and `meetings.ron`. No rule, label, id or slot changed.
+- **Built:** about 200 new lines for the named people of the camp, in `varashi.ron`, `tutorial.ron`, `story.ron`, `threads.ron`, `keepers.ron`, `meetings.ron`, `conversations.ron` and `camp.ron`. No rule, id or slot changed. Lines that already fitted were kept.
+- **The hiring post has a clerk now, Tobin Crake.** The bench of people looking for work no longer shares his portrait: it shows the plain wanderer.
+- **The old diggers are three voices in every line:** Three-Finger, who keeps the money, Long Wat, who never reaches the goat, and the Mole, who speaks last in four words or fewer.
+- **The first idle line** of each trader is also what they say when the looter asks something else, so it has to work as an answer.
 - **The test for a cliché:** a line or gesture that could stand in another game goes. Each line needs a detail only that person would have.
 - **Ysveth's tell:** she says "my sister" when she is lying and "[princess_short]" when she means it. Keep to it in new lines.
 - **Radnar reasons aloud** from what he sees to what it means, and asks one more question so that you stay. He never says he is lonely, and he hides what he is.
 - **One guard is dead, one is alive.** Only the bodyguard inside the pavilion has no pulse. The sentry outside is a living lad.
 - **"Dear" belongs to the figurine collector.** Nobody else says it.
-- **Still owed:** everyone else in camp, her letters in `lore.ron` and her lines in the last hall in `depths.ron` (both wait for the plotline work), and branching conversations with conditions and memory.
+- **Still owed:** people without a fixed name, by temperament (three for each class, four for the classless), Ysveth's letters in `lore.ron` and her lines in the last hall in `depths.ron` (both wait for the plotline work), and branching conversations with conditions and memory.
 
 ### Right-click menus for usable things, 22 December 2026 (no save change)
 

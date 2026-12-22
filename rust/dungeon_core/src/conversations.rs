@@ -424,7 +424,7 @@ impl World {
                         (
                             b.bench.0.clone(),
                             inn.place.clone(),
-                            Portrait::Trader(Trader::Hiring),
+                            Portrait::Looter(None),
                             b.bench.2.clone(),
                         )
                     }
