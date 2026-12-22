@@ -312,11 +312,11 @@ impl World {
         (d.starter && self.background == Some(d.school.background()))
             || self.magic.learned.contains(&s)
             || match s {
-                Spell::RedSight => self.knows(RiteId::RedSight),
-                Spell::BlackFire => self.knows(RiteId::BlackFire),
-                Spell::SpeakWithTheDead => self.knows(RiteId::SpeakWithTheDead),
-                Spell::BloodMend => self.knows(RiteId::BloodMend),
-                Spell::BorrowedStrength => self.knows(RiteId::BorrowedStrength),
+                Spell::RedSight => self.legacy_spell_lesson(RiteId::RedSight),
+                Spell::BlackFire => self.legacy_spell_lesson(RiteId::BlackFire),
+                Spell::SpeakWithTheDead => self.legacy_spell_lesson(RiteId::SpeakWithTheDead),
+                Spell::BloodMend => self.legacy_spell_lesson(RiteId::BloodMend),
+                Spell::BorrowedStrength => self.legacy_spell_lesson(RiteId::BorrowedStrength),
                 _ => false,
             }
     }
@@ -705,7 +705,13 @@ impl World {
         }
     }
     pub fn magic_rows(&self) -> Vec<RiteRow> {
-        let mut rows = self.rite_rows();
+        self.magic_with(self.prepared_rows())
+    }
+    /// Playback of the original short rites for the historic practice encounters.
+    pub fn legacy_magic_rows(&self) -> Vec<RiteRow> {
+        self.magic_with(self.rite_rows())
+    }
+    fn magic_with(&self, mut rows: Vec<RiteRow>) -> Vec<RiteRow> {
         for row in &mut rows {
             if let Action::Rite(rite, _) = row.act {
                 row.note = format!(

@@ -127,6 +127,7 @@ pub enum Action {
     Liquid(crate::liquids::LiquidAction),
     Undead(crate::necro::Command),
     DismissArcane(crate::spells::Spell),
+    Ritual(crate::ritual::RitualAction),
 }
 
 /// Costs in hundredths of a turn.
@@ -407,6 +408,7 @@ impl World {
             Action::Travel(x, y) => self.start_travel(x, y, events),
             Action::Chalk => self.chalk_mark(events),
             Action::TakeStair => self.player_takes_stair(events),
+            Action::Ritual(command) => self.perform_ritual(command, events),
             Action::Rite(rite, choice) => self.perform_rite(rite, choice, events),
             Action::Study(item) => self.study_scroll(item, events),
             Action::AskScout => self.ask_scout(events),
@@ -491,7 +493,7 @@ impl World {
         let (dx, dy) = dir.delta();
         let from = self.player().pos;
         let target = from.offset(dx, dy);
-        if !self.camp_edge(from, target) {
+        if self.forbidden_threshold(target) || !self.camp_edge(from, target) {
             events.push(Event::Blocked);
             return cost::FREE;
         }
@@ -717,7 +719,11 @@ impl World {
         let arrival = GridPos::new(new_level as usize, at.x, at.y);
         // Whatever sits at the foot of the stairs keeps the player
         // on them until it moves off.
-        if self.actor_at(arrival).is_some() || self.force_wall(arrival) {
+        if self.forbidden_threshold(at)
+            || self.forbidden_threshold(arrival)
+            || self.actor_at(arrival).is_some()
+            || self.force_wall(arrival)
+        {
             return false;
         }
         self.player_mut().pos = arrival;
@@ -1585,6 +1591,7 @@ impl World {
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
         self.sorcery_turn(events);
+        self.rituals_turn(events);
         self.arcane_turn(events);
         self.necro_turn(events);
         self.blood_turn(turns, events);

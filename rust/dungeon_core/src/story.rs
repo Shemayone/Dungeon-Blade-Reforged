@@ -992,11 +992,11 @@ impl World {
         }
         if let Some(rite) = row.teaches {
             if !self.knows(rite) {
-                self.teach(rite);
-                events.push(Event::Message(format!(
-                    "You know the rite of {} now.",
-                    rite.name()
-                )));
+                self.learn_ritual(rite);
+                events.push(Event::Message(
+                    crate::ritual::line("learned")
+                        .replace("{rite}", crate::ritual::Ritual::from_legacy(rite).name()),
+                ));
             }
         }
         self.story.errands = self.story.errands.max(n);

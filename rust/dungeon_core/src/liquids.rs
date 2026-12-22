@@ -753,7 +753,7 @@ impl World {
                     live: true,
                     act: Action::Liquid(LiquidAction::Pour(id)),
                 });
-            } else {
+            } else if !item.eternal() {
                 for liquid in Liquid::ALL {
                     rows.push(RiteRow {
                         label: t.fill.replace("{vessel}", &liquid.amphora_name()),
@@ -788,7 +788,7 @@ impl World {
         let here = self.player().pos;
         match action {
             LiquidAction::Fill(_, liquid) => {
-                if self.amphora_contents(id).is_some() {
+                if self.amphora_contents(id).is_some() || self.item(id).eternal() {
                     events.push(Event::Message(t.already_full.clone()));
                     return cost::FREE;
                 }

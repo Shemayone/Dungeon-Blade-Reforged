@@ -1085,7 +1085,10 @@ impl Item {
         {
             name
         } else if let Some(rite) = self.rite {
-            format!("scroll of {}", rite.name())
+            format!(
+                "scroll of {}",
+                crate::ritual::Ritual::from_legacy(rite).name()
+            )
         } else if self.read {
             "testament, read".to_string()
         } else if self.notable {
@@ -1098,6 +1101,9 @@ impl Item {
     /// Name as shown to the player, e.g. "rusted bronze sword", "gold
     /// chalice", "silver pieces (40)".
     pub(crate) fn plain_name(&self) -> String {
+        if self.eternal() {
+            return self.eternal_name();
+        }
         let kind = self.kind;
         let counted = |name: String| {
             if self.count > 1 || kind.bundle() > 1 {
@@ -1224,7 +1230,7 @@ impl Item {
             _ => each * self.count.max(1),
         };
         // A testament that has been read has told what it had to tell.
-        let all = if self.read { all / 2 } else { all };
+        let all = if self.read { all / 2 } else { all } + self.eternal_value();
         if self.notable {
             all * 3
         } else {

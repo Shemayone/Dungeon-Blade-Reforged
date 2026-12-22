@@ -28,7 +28,11 @@ enum Family {
 
 impl Family {
     fn for_cast(cast: &Cast) -> Self {
-        match cast.spell.map(|s| s.def().school) {
+        match cast
+            .spell
+            .map(|s| s.def().school)
+            .or_else(|| cast.ritual.map(|r| r.school()))
+        {
             Some(School::Arcane) => Self::BlackSun,
             Some(School::Blood) => Self::Bloodthorn,
             Some(School::Necromancy) => Self::Gravefire,
@@ -637,6 +641,62 @@ pub fn spell_tile(c: &mut Gd<CanvasItem>, w: &World, p: GridPos, at: Vector2, ti
     }
 }
 
+/// The two waiting circles persist on the map. A line of light traces
+/// the circle being drawn, in step with the remaining preparation.
+pub fn circles(c: &mut Gd<CanvasItem>, w: &World, time: f32) {
+    let here = w.player().pos;
+    for (p, ink) in w
+        .severing_circles()
+        .map(|pos| (pos, ICE))
+        .chain(w.binding_circle().map(|pos| (pos, JADE)))
+    {
+        if p.level == here.level && w.is_remembered(p) {
+            seal(c, center(p), TILE * 1.36, ink, 1., time);
+        }
+    }
+    if let Some(dungeon_core::Job::Ritual { rite, done, .. }) = w.task().map(|t| t.job) {
+        let ink = match rite.school() {
+            School::Arcane => ICE,
+            School::Blood => SCARLET,
+            School::Necromancy => JADE,
+        };
+        let progress = done as f32 / rite.turns().max(1) as f32;
+        let radius = TILE * (rite.radius() as f32 + 0.36).max(0.65);
+        seal(c, center(here), radius, ink, progress, time);
+    }
+}
+
+fn seal(c: &mut Gd<CanvasItem>, at: Vector2, radius: f32, ink: Color, progress: f32, time: f32) {
+    let mut faded = ink;
+    faded.a = 0.45;
+    let mut glow = ink;
+    glow.a = 0.11;
+    let start = -PI * 0.5;
+    let end = start + PI * 2. * progress;
+    c.draw_arc(at, radius, start, start + PI * 2., 64, faded);
+    c.draw_arc_ex(at, radius - 3., start, end, 64, glow)
+        .width(6.)
+        .done();
+    c.draw_arc(at, radius - 3., start, end, 64, ink);
+    for n in 0..8 {
+        let t = PI * n as f32 / 4. + start;
+        let ray = Vector2::new(t.cos(), t.sin());
+        let mid = at + ray * radius;
+        let side = ray.orthogonal() * 3.;
+        let a = mid + ray * 4.;
+        let b = mid - ray * 6.;
+        if t < end {
+            c.draw_circle(mid, 5. + (t + time * 3.).sin(), glow);
+            stroke(c, a, mid + side, ink, 1.);
+            stroke(c, a, mid - side, ink, 1.);
+            stroke(c, b, mid + side, ink, 1.);
+            stroke(c, b, mid - side, ink, 1.);
+        } else {
+            stroke(c, mid, b, faded, 1.);
+        }
+    }
+}
+
 pub fn spell_caster(c: &mut Gd<CanvasItem>, w: &World, at: Vector2, time: f32) {
     let mid = at + Vector2::splat(TILE * 0.5);
     if w.mistform() {
@@ -704,13 +764,18 @@ fn result(c: &Cast) -> String {
         Outcome::Learned => format!(
             "{} · {}",
             w.learned,
-            c.spell.map_or_else(|| c.rite.name(), Spell::name)
+            c.spell.map_or_else(
+                || c.ritual.map_or_else(|| c.rite.name(), |r| r.name()),
+                Spell::name
+            )
         ),
         Outcome::KeptScroll => w.kept.clone(),
         Outcome::LostScroll => w.lost.clone(),
         Outcome::Success | Outcome::Critical => {
             let what = if let Some(spell) = c.spell {
                 spell.name()
+            } else if let Some(ritual) = c.ritual {
+                ritual.name()
             } else {
                 match c.rite {
                     Rite::BlackFire if c.fell => &combat.fell,
@@ -779,6 +844,10 @@ pub fn durations(w: &World) -> impl Iterator<Item = (&'static str, u64)> {
         (Rite::BindTheRisen.name(), expiry(s.bound_dead)),
         (Rite::GraveSight.name(), l.grave_until),
         (Rite::RedSight.name(), s.red_until),
+        (
+            dungeon_core::ritual::Ritual::BloodScrying.name(),
+            w.scry_until(),
+        ),
         (Rite::BorrowedStrength.name(), l.strong_until),
         (Spell::Mistform.name(), a.mist_until),
         (Spell::WizardLightOrb.name(), a.orb_until),

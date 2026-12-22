@@ -401,6 +401,7 @@ pub struct Traveller {
     lore: crate::testament::Lore,
     sorcery: crate::rite::Sorcery,
     magic: crate::spells::Magic,
+    ritual_bag: crate::ritual::Traveller,
     later: crate::later::Later,
     forgiving: bool,
     hints: crate::hints::Hints,
@@ -845,6 +846,7 @@ impl World {
             background: self.background,
             lore,
             sorcery,
+            ritual_bag: self.rituals.bag.clone(),
             magic,
             // Bones called up stay in the field they were called in.
             later: crate::later::Later {
@@ -970,7 +972,15 @@ impl World {
         self.lore = t.lore;
         self.lore.stones = stones;
         let wards = std::mem::take(&mut self.sorcery.wards);
+        // A pledge identifies an actor in this field. Time away counts
+        // towards the pledge, just as it does for a waiting circle.
+        let pledge = self
+            .sorcery
+            .bound_dead
+            .filter(|(id, until)| *until > self.turn() && self.actor(*id).alive);
         self.sorcery = t.sorcery;
+        self.sorcery.bound_dead = pledge;
+        self.rituals.bag = t.ritual_bag;
         let previous_necro = std::mem::take(&mut self.magic.necro);
         self.arrive_magic(t.magic);
         if let Some(c) = &mut self.magic.necro.travelling_pack {

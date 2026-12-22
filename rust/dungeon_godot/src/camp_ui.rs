@@ -1,7 +1,7 @@
 //! Dealing with one of the camp's people: what they offer, what they
 //! will pay for what you carry, and what your silver comes to.
 
-use dungeon_core::{Action, Trader};
+use dungeon_core::{ritual::RitualAction, Action, Trader};
 use godot::classes::{
     CanvasItem, Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
 };
@@ -9,6 +9,7 @@ use godot::global::MouseButton;
 use godot::prelude::*;
 
 use crate::game::Game;
+use crate::grimoire::{self, Grimoire};
 
 use crate::front::{dialog, FAINT, GOLD, INK, SELECTED};
 const GOOD: Color = Color::from_rgba(0.56, 0.74, 0.5, 1.0);
@@ -50,6 +51,7 @@ pub struct CampUi {
     means: String,
     rows: Vec<Row>,
     selected: usize,
+    book: Option<Grimoire>,
     /// The trader also has a counter of goods, a Tab away.
     pub(crate) counter: bool,
     /// What the trader says when there is nothing on the list.
@@ -77,7 +79,7 @@ impl CampUi {
     pub(crate) fn qa_select(&mut self, label: &str) -> bool {
         match self.rows.iter().position(|r| r.label.contains(label)) {
             Some(i) => {
-                self.selected = i;
+                self.select(i);
                 true
             }
             None => false,
@@ -98,12 +100,26 @@ impl IControl for CampUi {
             means: String::new(),
             rows: Vec::new(),
             selected: 0,
+            book: None,
             counter: false,
             quiet: String::new(),
         }
     }
 
     fn draw(&mut self) {
+        if self.book.is_some() {
+            let mut page = crate::front::Page::overlay(self.to_gd().upcast());
+            if let Some(book) = &self.book {
+                book.draw(
+                    &mut page,
+                    &self.rows,
+                    self.selected,
+                    &self.means,
+                    &self.place,
+                );
+            }
+            return;
+        }
         let mut c = self.to_gd().upcast::<CanvasItem>();
         let font = self.base().get_theme_default_font();
         let text = |c: &mut Gd<CanvasItem>, at: Vector2, s: &str, size: i32, col: Color| {
@@ -248,9 +264,8 @@ impl IControl for CampUi {
     fn gui_input(&mut self, event: Gd<InputEvent>) {
         if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
             if let Some(n) = self.row_at(motion.get_position()) {
-                if n != self.selected {
-                    self.selected = n;
-                    self.base_mut().queue_redraw();
+                if n != self.selected && !self.confirming_rite() {
+                    self.select(n);
                 }
             }
         } else if let Ok(button) = event.try_cast::<InputEventMouseButton>() {
@@ -259,9 +274,22 @@ impl IControl for CampUi {
             }
             match button.get_button_index() {
                 MouseButton::LEFT => {
-                    if let Some(n) = self.row_at(button.get_position()) {
-                        self.selected = n;
-                        self.base_mut().queue_redraw();
+                    let at = button.get_position();
+                    if self.book.is_some() && grimoire::SWITCH.contains_point(at) {
+                        if let Some(mut game) = self.game.clone() {
+                            game.call_deferred("switch_ritual_kit", &[]);
+                        }
+                        return;
+                    }
+                    let accept = self.book.is_some()
+                        && grimoire::ACCEPT.contains_point(at)
+                        && self.rows.get(self.selected).is_some_and(|r| {
+                            r.live && matches!(r.act, Action::Ritual(RitualAction::Prepare(..)))
+                        });
+                    if let Some(n) = self.row_at(at).or_else(|| accept.then_some(self.selected)) {
+                        if self.selected != n {
+                            self.select(n);
+                        }
                         // Deferred: the game comes back here to redraw
                         // the list.
                         if let Some(mut game) = self.game.clone() {
@@ -285,6 +313,39 @@ fn row_rect(shown: usize) -> Rect2 {
 }
 
 impl CampUi {
+    fn select(&mut self, n: usize) {
+        self.selected = n;
+        if let Some(book) = &mut self.book {
+            book.select(n);
+        }
+        self.base_mut().queue_redraw();
+    }
+
+    pub(crate) fn show_book(&mut self, kit: bool, details: Vec<Vec<String>>) {
+        if self.book.as_ref().is_none_or(|b| b.kit != kit) {
+            self.selected = 0;
+        }
+        let mut book = Grimoire::new(kit, details);
+        book.select(self.selected);
+        self.book = Some(book);
+        self.base_mut()
+            .set_position((crate::front::SIZE - grimoire::SIZE) * 0.5);
+        self.base_mut().set_size(grimoire::SIZE);
+        self.base_mut().queue_redraw();
+    }
+
+    pub(crate) fn confirming_rite(&self) -> bool {
+        self.book.as_ref().is_some_and(|b| b.confirming)
+    }
+
+    /// Escape dismisses the price prompt without leaving the selected recipe.
+    pub(crate) fn decline_rite(&mut self) {
+        if let Some(book) = &mut self.book {
+            book.confirming = false;
+        }
+        self.base_mut().queue_redraw();
+    }
+
     /// Shows a trader's list. The selection stays where it was when the
     /// same trader's list is shown again after a deal.
     pub(crate) fn show(
@@ -295,7 +356,10 @@ impl CampUi {
         means: String,
         rows: Vec<Row>,
     ) {
-        if self.trader != trader || self.talk != trader.is_none() {
+        let changed_stock = self.book.as_ref().is_some_and(|b| b.kit)
+            && self.rows.get(self.selected).map(|r| &r.act)
+                != rows.get(self.selected).map(|r| &r.act);
+        if self.trader != trader || self.talk != trader.is_none() || changed_stock {
             self.selected = 0;
         }
         self.trader = trader;
@@ -309,6 +373,10 @@ impl CampUi {
     }
 
     pub(crate) fn close(&mut self) {
+        if self.book.take().is_some() {
+            self.base_mut().set_position(Vector2::new(12., 64.));
+            self.base_mut().set_size(SIZE);
+        }
         self.trader = None;
         self.talk = false;
         self.rows.clear();
@@ -328,7 +396,7 @@ impl CampUi {
             .position(|r| r.live && r.label.contains(part))
         {
             Some(n) => {
-                self.selected = n;
+                self.select(n);
                 true
             }
             None => false,
@@ -343,7 +411,7 @@ impl CampUi {
     pub(crate) fn choose(&mut self, label: &str) -> bool {
         match self.rows.iter().position(|r| r.label.starts_with(label)) {
             Some(n) => {
-                self.selected = n;
+                self.select(n);
                 true
             }
             None => false,
@@ -351,8 +419,24 @@ impl CampUi {
     }
 
     /// What the row under the selection does, if it can be done now.
-    pub(crate) fn chosen(&self) -> Option<Result<Action, String>> {
+    pub(crate) fn chosen(&mut self) -> Option<Result<Action, String>> {
         let row = self.rows.get(self.selected)?;
+        if row.live {
+            if let Action::Ritual(RitualAction::Prepare(rite, Some(attribute), false)) = row.act {
+                let book = self.book.as_mut()?;
+                if !book.confirming {
+                    book.confirming = true;
+                    self.base_mut().queue_redraw();
+                    return None;
+                }
+                book.confirming = false;
+                return Some(Ok(Action::Ritual(RitualAction::Prepare(
+                    rite,
+                    Some(attribute),
+                    true,
+                ))));
+            }
+        }
         Some(if row.live {
             Ok(row.act)
         } else {
@@ -367,12 +451,12 @@ impl CampUi {
         let last = self.rows.len() as i32 - 1;
         let at = self.selected as i32 + step;
         // One step past either end comes round; a page stops at it.
-        self.selected = if step.abs() > 1 {
+        let selected = if step.abs() > 1 {
             at.clamp(0, last)
         } else {
             at.rem_euclid(last + 1)
         } as usize;
-        self.base_mut().queue_redraw();
+        self.select(selected);
     }
 
     fn first_shown(&self) -> usize {
@@ -385,6 +469,9 @@ impl CampUi {
     }
 
     fn row_at(&self, at: Vector2) -> Option<usize> {
+        if let Some(book) = &self.book {
+            return book.row_at(at, self.rows.len());
+        }
         let first = self.first_shown();
         (0..SHOWN.min(self.rows.len() - first.min(self.rows.len())))
             .find(|n| row_rect(*n).contains_point(at))

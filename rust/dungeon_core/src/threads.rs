@@ -327,9 +327,16 @@ impl World {
             (Thread::Goddess, true) => {
                 // The first rite of the book not yet known; a looter who
                 // knows them all has nothing to learn.
-                if let Some(rite) = RiteId::ALL.into_iter().find(|r| !self.knows(*r)) {
-                    self.teach(rite);
-                    say(events, w.rite_learned.replace("{rite}", rite.name()));
+                if let Some(rite) = RiteId::ALL
+                    .into_iter()
+                    .find(|r| !self.knows_ritual(crate::ritual::Ritual::from_legacy(*r)))
+                {
+                    self.learn_ritual(rite);
+                    say(
+                        events,
+                        w.rite_learned
+                            .replace("{rite}", crate::ritual::Ritual::from_legacy(rite).name()),
+                    );
                 }
             }
             // The rest work where they are asked about: the old tongue in

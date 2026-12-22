@@ -986,8 +986,7 @@ impl World {
             return;
         }
         // A warded threshold is a wall to what it was laid against.
-        if self.warded(id, to) {
-            self.ward_holds(id, to, events);
+        if self.stopped_by_ward(id, to, events) {
             return;
         }
         // Salt stops a spirit, and what has the wit to fear fire will

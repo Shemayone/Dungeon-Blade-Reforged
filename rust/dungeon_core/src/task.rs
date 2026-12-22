@@ -58,6 +58,11 @@ pub enum Job {
         done: u32,
         total: u32,
     },
+    Ritual {
+        rite: crate::ritual::Ritual,
+        attribute: Option<crate::rules::Attribute>,
+        done: u32,
+    },
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -84,6 +89,7 @@ impl Job {
             Self::BreakProp => "Knock out",
             Self::LiftSlab => "Heave up",
             Self::Make => "Make",
+            Self::Ritual { rite, .. } => rite.name(),
             Self::SetSeal => "Seat the stone",
             Self::BreakPillar => "Break the pillar",
             Self::BreakAnchor => "Break the rite",
@@ -121,6 +127,7 @@ impl Job {
             Self::BreakProp => "knocking out the prop",
             Self::LiftSlab => "heaving at the slab",
             Self::Make => "making",
+            Self::Ritual { rite, .. } => rite.name(),
             Self::SetSeal => "seating the keepers' stone",
             Self::BreakPillar => "breaking the pillar",
             Self::BreakAnchor => "unpicking the rite",
@@ -147,6 +154,7 @@ impl Job {
             Self::ClearRubble => row(240, Skill::Toil, Difficulty::Hard, 16),
             Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
             Self::DigGround { .. } => crate::dig::rules().job,
+            Self::Ritual { rite, .. } => row(rite.turns(), Skill::Witchcraft, rite.difficulty(), 0),
             Self::Rest | Self::Make => row(0, Skill::Stamina, Difficulty::Easy, 0),
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
             Self::LiftSlab => row(40, Skill::Might, Difficulty::Hard, 6),
@@ -434,7 +442,7 @@ impl World {
                 .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
             Job::DigGround { .. } => shovel().ok_or_else(|| crate::dig::words().shovel.clone()),
-            Job::Rest | Job::Make => Ok(bare(0)),
+            Job::Rest | Job::Make | Job::Ritual { .. } => Ok(bare(0)),
             Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
             Job::BreakAnchor => Ok(bare(0)),
             Job::StrikeChains => Ok(with(ItemKind::Crowbar, 2, din::CROWBAR, Sound::CrowbarPry)
@@ -598,6 +606,7 @@ impl World {
                 let st = self.structure(id);
                 (job.doing().to_string(), st.work_done, st.work_total)
             }
+            (None, Job::Ritual { rite, done, .. }) => (rite.name().into(), done, rite.turns()),
             (None, Job::Make) => {
                 let (name, done, total) = self.batch_progress()?;
                 (format!("making {name}"), done, total)
@@ -862,6 +871,14 @@ impl World {
             }
             return cost::WAIT;
         }
+        if let Job::Ritual {
+            rite,
+            attribute,
+            done,
+        } = task.job
+        {
+            return self.prepare_turn(rite, attribute, done, events);
+        }
         if task.job == Job::Make {
             return self.make_turn(events);
         }
@@ -943,6 +960,9 @@ impl World {
                         st.work_total
                     )
                 }
+                None if matches!(task.job, Job::Ritual { .. }) => {
+                    crate::ritual::line("stop").into()
+                }
                 None if matches!(task.job, Job::DigGround { .. }) => {
                     crate::dig::words().stop.clone()
                 }
@@ -992,6 +1012,7 @@ impl World {
         if let Some(why) = why {
             let job = self.task.take().map(|t| t.job);
             events.push(Event::Message(match job {
+                Some(Job::Ritual { .. }) => format!("{why} {}", crate::ritual::line("stop")),
                 Some(Job::Rest) => format!("{why} You are on your feet."),
                 _ => format!("{why} You leave the work where it is."),
             }));
@@ -1071,6 +1092,7 @@ impl World {
             | Job::DigGround { .. }
             | Job::BreakProp
             | Job::Make
+            | Job::Ritual { .. }
             | Job::SetSeal
             | Job::BreakPillar
             | Job::BreakAnchor

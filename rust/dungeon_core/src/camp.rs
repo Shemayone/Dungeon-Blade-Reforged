@@ -1472,6 +1472,7 @@ impl World {
             return 0;
         }
         if to_camp {
+            self.end_pact_in_camp(events);
             self.magic.arcane.shield = 0;
             self.camp.visit += 1;
             self.dealings.street.clear();

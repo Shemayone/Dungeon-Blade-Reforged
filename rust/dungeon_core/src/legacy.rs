@@ -381,6 +381,7 @@ impl World {
             ..Default::default()
         };
         p.stamina = p.stamina_max();
+        self.end_pact_in_camp(&mut events);
         self.over = None;
         self.fight_on = false;
         self.end_guided_trip();
@@ -1022,7 +1023,9 @@ mod tests {
         w.meetings.met.insert("smith".into());
         w.meetings.mood = 2;
         w.guests.tutorial = crate::tutorial::Tutorial::Offer;
+        w.rituals.bag.pact = true;
         let said = messages(&w.wake_spared());
+        assert!(!w.blood_pact());
         assert!(said.contains("Ansa wakes in the tent"), "{said}");
         assert!(w.death().is_none());
         assert!(w.at_camp());

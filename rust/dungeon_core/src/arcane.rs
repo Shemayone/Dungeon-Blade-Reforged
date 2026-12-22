@@ -708,6 +708,9 @@ impl World {
                 self.items[id.0 as usize].lit = false;
             }
             for &id in &cell.structures {
+                if self.eternal_brazier(id).is_some() {
+                    continue;
+                }
                 let st = &mut self.structures[id.0 as usize];
                 if st.kind == StructureKind::Brazier {
                     st.state = OpenState::Closed;
@@ -856,7 +859,7 @@ impl World {
                 || power == Power::Critical
                 || self.play_rng.percent(r.ignite)
             {
-                self.kindle(p, events);
+                self.kindle_at(p, events);
             }
         }
         self.make_noise(
@@ -869,7 +872,7 @@ impl World {
         );
     }
 
-    fn kindle(&mut self, p: GridPos, events: &mut Vec<Event>) {
+    pub(crate) fn kindle_at(&mut self, p: GridPos, events: &mut Vec<Event>) {
         use ItemKind::*;
         let Some(cell) = self.levels[p.level].cell(p.x, p.y) else {
             return;
@@ -892,7 +895,9 @@ impl World {
                     self.destroy_item(id);
                     self.splash(p, Liquid::Oil, events);
                 }
-                Torch | OilLamp if item.fuel > 0 => self.items[id.0 as usize].lit = true,
+                Torch | OilLamp if item.fuel > 0 && !item.eternal() => {
+                    self.items[id.0 as usize].lit = true
+                }
                 Scroll | ArcaneSpellbook | BloodSpellbook | NecromancySpellbook | SpellScroll
                 | Plank | BurialCloth | Rope | PartedRope | Bandage | LinenTunic | LinenBoots
                 | BogHerbs | Bow | Arrows | Wax => {

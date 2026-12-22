@@ -1622,7 +1622,7 @@
             kind: Skill,
             brief: "Working rites, brewing draughts and salt.",
             lead: [
-                "Witchcraft is the working of rites and the brewing of anything with more than herbs in it. Rites have a price, paid in blood or nerve, and each one worked leaves a mark that the living can see. Witchcraft checks cannot be pushed.",
+                "Witchcraft is the working of rites and the brewing of anything with more than herbs in it. A rite takes preparation and its own price. Some leave permanent marks. Witchcraft checks cannot be pushed.",
             ],
             sections: [
                 (
@@ -1634,7 +1634,7 @@
                 ),
                 (
                     heading: "Marks",
-                    text: ["Every rite adds to the sorcerer's mark. The more marks a looter bears, the less the camp wants to deal with them: prices rise, and at the highest marks the sun itself becomes hard to bear."],
+                    text: ["Only the rites that ask for marks add them. Prices rise as the marks grow. In time even daylight becomes hard to bear."],
                 ),
                 (
                     heading: "The three schools",
@@ -1645,25 +1645,40 @@
                     ],
                 ),
                 (
-                    heading: "Learning rites",
-                    text: ["A rite is learned from a [[scroll]], read through with [[lore|Lore]], or taught by the witch in [camp]. She teaches the eight rites of the book, one a visit, to a looter with some Witchcraft in them: 60 silver for a rite learned at Standard, 120 at Hard and 180 at Severe, and more for the marked. She does not teach the later rites."],
-                ),
-                (
-                    heading: "The later rites",
-                    list: [
-                        "Seven more rites are written only on scrolls that lie in tier 3 and deeper, where about two scrolls in five carry one.",
-                        "Grave-sight (Standard, 2 dread): for twenty turns, whatever lies behind one course of stone within six tiles is seen, lit or not.",
-                        "Borrowed strength (Hard): two more Strength for two hundred turns, and two less from then until the next sleep. A failed working asks the loan back at once.",
-                        "Name the dead (Standard, an offering): a shut burial beside the looter tells who lies in it, how the tomb has kept and how they lie. A bow set in the lid is shown.",
-                        "Call the bones (Hard, a mark and a call the dead hear): remains beside the looter stand up as a bone-walker that fights for them for a hundred turns, then fall apart.",
-                        "Shroud (Hard, 2 dread and blood): for sixty turns the dead do not see the looter, even those already hunting, until the looter strikes one.",
-                        "Sever the thread (by tier, blood): one of the blood-bound within three tiles is cut loose with no blade.",
-                        "The long sleep (Severe, years and a mark): every risen dead in the room lies down at once. The hands of the lich, the lords of the dead and the oldest of them do not sleep.",
+                    heading: "Preparing a rite",
+                    text: [
+                        "Read a [[scroll]] with [[lore|Lore]] or buy one lesson each visit to the witch in [camp]. Scrolls from the deeper graves can teach Blood Pact. [sorceress] teaches Blood Scrying, Bind the Risen and the Blood Rite.",
+                        "Open Z and press Tab for supplies. Stand beside the witch to buy a tool or top up the pouch for a particular rite. Liquids, vessels and offerings come separately. If she refuses you, the well takes twice the silver.",
+                        "Choose a rite to see the materials it takes and the tools you keep. Interrupted work costs the materials. The roll at the end uses Witchcraft and the school’s attribute. Each two ratings in the school add one to the roll.",
+                        "Lay circles on dry ground. Water can wash them away. Unseal and the Long Sleep each take a point from an attribute of your choice, even on a failed roll. Confirm the price before you begin.",
                     ],
                 ),
                 (
-                    heading: "Her rites",
-                    text: ["Three rites are never found on a scroll. [sorceress] teaches them to those who run her errands: Red Sight, which shows the living and the risen through stone for a while; Bind the Risen, which makes one of the risen of a tier Witchcraft can hold follow and fight for the looter until the next day; and the blood rite, said only under the deepest field, which opens the way down and ties the one who says it to her."],
+                    heading: "Arcane magic",
+                    list: [
+                        "Eternal Flame enchants a lamp, an empty amphora or a brazier. Set it down, or hold the lamp to light your way.",
+                        "Ward the Threshold holds the dead at a doorway or stair for one day.",
+                        "Sever the Thread lifts a curse, releases a bound creature or leaves a circle to free a thrall.",
+                        "Unseal opens a barrow or breaks the seals of a chamber. Watch for traps.",
+                    ],
+                ),
+                (
+                    heading: "Blood magic",
+                    list: [
+                        "Blood Preservation makes two measures from a full amphora. The empty vessel is yours to keep.",
+                        "Blood Scrying shows the living and the risen through stone for 300 turns.",
+                        "Blood Pact stops you dying once. It ends on return to [camp].",
+                        "The Blood Rite opens the descent beneath the deepest field. In the last hall it can call [sorceress] to you.",
+                    ],
+                ),
+                (
+                    heading: "Necromancy",
+                    list: [
+                        "Name the Dead reads a closed burial and uncovers a trap in the lid.",
+                        "Bind a Whisperer makes a scout of a haunting ghost. Each report costs one dread.",
+                        "Bind the Risen lays a circle. The first risen creature your Witchcraft can hold serves you for one day.",
+                        "The Long Sleep lays the risen in a chamber to rest until disturbed. Lords, the hands of the lich and the oldest dead resist.",
+                    ],
                 ),
                 (
                     heading: "Perks",

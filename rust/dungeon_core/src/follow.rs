@@ -65,6 +65,9 @@ impl World {
             self.actors[id.0 as usize].mind.seen_at = now;
             return Some(self.step_toward(id, from, events).unwrap_or(cost::WAIT));
         }
+        if self.stopped_by_ward(id, from, events) || self.stopped_by_ward(id, to, events) {
+            return Some(cost::WAIT);
+        }
         Some(self.climb_stair(id, to, true, events))
     }
 
@@ -155,6 +158,9 @@ impl World {
                         return Some(spent);
                     }
                 }
+                if self.stopped_by_ward(id, to, events) || self.stopped_by_ward(id, from, events) {
+                    return Some(cost::WAIT);
+                }
                 Some(self.climb_stair(id, from, false, events))
             }
             None => {
@@ -237,6 +243,25 @@ mod tests {
                 }
             }
             assert_eq!(came, night, "night {night}");
+        }
+    }
+
+    #[test]
+    fn a_ward_on_either_landing_stops_a_hunting_ghoul_but_lets_the_looter_pass() {
+        for level in [crate::field::SURFACE, crate::field::CRYPTS] {
+            let (mut w, id, _, below) = below_with(ActorKind::Ghoul, true);
+            w.sorcery.wards.push(crate::rite::Ward {
+                pos: GridPos::new(level, below.x, below.y),
+                until: w.turn() + 100,
+                tier: 6,
+                told: false,
+            });
+            w.perform(Action::TakeStair);
+            assert_eq!(w.player().pos.level, crate::field::SURFACE);
+            for _ in 0..12 {
+                w.perform(Action::Wait);
+                assert_eq!(w.actor(id).pos.level, crate::field::CRYPTS);
+            }
         }
     }
 

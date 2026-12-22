@@ -296,6 +296,7 @@ pub struct World<
     Burials = Vec<crate::burials::Profile>,
     Cairns = crate::disturbance::Cairns,
     Magic = crate::spells::Magic,
+    Rituals = crate::ritual::Rituals,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -540,6 +541,7 @@ pub struct World<
     /// Passive wall checks and the disturbance clock of each crypt on this field.
     pub(crate) cairns: Cairns,
     pub(crate) magic: Magic,
+    pub(crate) rituals: Rituals,
 }
 
 impl World {
@@ -666,6 +668,7 @@ impl World {
             burial_profiles: Vec::new(),
             cairns: Default::default(),
             magic: Default::default(),
+            rituals: Default::default(),
         }
     }
 
@@ -801,6 +804,7 @@ impl World {
         w.sorcery = crate::rite::Sorcery::default();
         w.brew = crate::brew::Brewing::default();
         w.start_school(background);
+        w.rituals.reset_looter();
         if background == Some(Background::Sorcerer) {
             w.sorcery.marks = 1;
             w.teach(crate::rite::RiteId::BloodMend);
@@ -1022,7 +1026,6 @@ impl World {
     /// sarcophagus, `U` an urn, `K` a coffin, `N` a niche, `T` a statue,
     /// `@` the looter, `b` a bone-walker, `s` a shambler
     /// and `r` a rat pack. Nothing wanders in.
-    #[cfg(test)]
     pub(crate) fn from_rows(rows: &[&str], background: Background, seed: u64) -> Self {
         use crate::tile::{Tile, WallPiece};
         let mut w = Self::empty(seed);
@@ -2114,6 +2117,9 @@ impl World {
     /// it, put it out, or refill it if it is empty and oil is at hand.
     pub fn light_interaction(&self, id: ItemId) -> Option<Interaction> {
         let item = self.item(id);
+        if item.eternal() {
+            return None;
+        }
         item.kind.light_radius()?;
         if item.lit {
             Some(Interaction::Snuff)

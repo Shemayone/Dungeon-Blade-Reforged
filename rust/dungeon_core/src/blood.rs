@@ -84,6 +84,9 @@ impl World {
         &self.magic.blood
     }
     pub fn red_reach(&self) -> u32 {
+        if self.scrying_reach() > 0 {
+            return self.scrying_reach();
+        }
         if self.blood().red_until > self.turn() {
             R.red_critical
         } else {
