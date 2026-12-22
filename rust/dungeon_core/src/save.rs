@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 69;
+pub const VERSION: u32 = 70;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -109,7 +109,14 @@ const MIGRATIONS: &[Migration] = &[
     before_leads,
     before_the_cups,
     before_the_blade,
+    before_the_people_below,
 ];
+
+// Kinds of actor, item, structure, topic and interaction are appended.
+// restore_world_tail adds a country whose maze nobody has been met in.
+fn before_the_people_below(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Items, topics, interactions and actions are appended.
 // restore_world_tail adds a country where no piece has been found.
@@ -1030,7 +1037,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
         type Prefix =
-            World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
+            World<(), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -1069,6 +1076,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(67, crate::leads::Quests);
     field!(68, crate::elven::ElvenCups);
     field!(69, crate::blade::Blade);
+    field!(70, crate::below::Below);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1256,6 +1264,9 @@ mod tests {
         if version < 69 {
             tail.extend(postcard::to_allocvec(&w.blade).unwrap());
         }
+        if version < 70 {
+            tail.extend(postcard::to_allocvec(&w.below).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1358,6 +1369,18 @@ mod tests {
         assert_eq!(w.blade, crate::blade::Blade::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 68, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_69_starts_with_nobody_met_below() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 69, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.below, crate::below::Below::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 69, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

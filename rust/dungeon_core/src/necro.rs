@@ -318,6 +318,21 @@ impl Necro {
         });
     }
 }
+impl Necro {
+    /// Whether a body has been made use of already.
+    pub(crate) fn is_spent(&self, body: StructureId) -> bool {
+        self.spent.contains(&body)
+    }
+
+    /// What the remains were, if somebody saw them fall.
+    pub(crate) fn fell(&self, body: StructureId) -> Option<ActorKind> {
+        self.origins
+            .iter()
+            .find(|(b, _)| *b == body)
+            .map(|(_, kind)| *kind)
+    }
+}
+
 impl World {
     pub(crate) fn necro_starter(&mut self) {
         self.magic.necro.parts.skull += 1;
@@ -422,7 +437,7 @@ impl World {
         let b = remains.unwrap_or_else(|| self.place_structure(StructureKind::Remains, p, None));
         self.magic.necro.origins.push((b, kind));
     }
-    fn use_body(&mut self, b: StructureId) {
+    pub(crate) fn use_body(&mut self, b: StructureId) {
         self.magic.necro.spent.push(b);
         let st = self.structure(b);
         if matches!(

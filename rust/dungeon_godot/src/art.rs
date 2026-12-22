@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use dungeon_core::below::Dweller;
 use dungeon_core::{
     vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
     Tile, Trader, Trap, TrapKind,
@@ -211,6 +212,21 @@ impl Barrow {
     }
 }
 
+fn dweller_sheet(who: Dweller) -> &'static str {
+    match who {
+        Dweller::Elder => "creatures/hollow_elder",
+        Dweller::Lighter => "creatures/hollow_boy",
+        Dweller::Child => "creatures/hollow_child",
+        Dweller::King => "creatures/ghoul_king",
+        Dweller::Courtier => "creatures/ghoul_guest",
+        Dweller::Pallet => "structures/pallet",
+        Dweller::Lamp => "structures/kept_lamp",
+        Dweller::Table => "structures/hollow_table",
+        Dweller::Board => "structures/king_table",
+        Dweller::Skulls => "structures/three_skulls",
+    }
+}
+
 impl Art {
     /// Turf is continuous across the field. The entrance never stretches
     /// with the mound, so the open passage is exactly one tile wide.
@@ -411,6 +427,26 @@ impl Art {
             false,
             pallid,
         )
+    }
+
+    /// The people below and what stands in their two rooms. `beat` moves
+    /// those who breathe, and those who do not are lit under the pointer.
+    pub fn dweller(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        who: Dweller,
+        beat: u32,
+        highlight: bool,
+        at: Vector2,
+    ) -> bool {
+        let sheet = dweller_sheet(who);
+        if who.talks() {
+            // Now and then one lifts what is in their hand.
+            let pose = if beat.is_multiple_of(13) { 2 } else { beat % 2 };
+            self.blit_sheet(c, sheet, pose, at, false)
+        } else {
+            self.sheet_pair(c, sheet, 0, highlight, at)
+        }
     }
 
     /// A looter who gave the barrows up: their own sheet, standing, the
@@ -826,10 +862,12 @@ impl Art {
                     // The foot of a shaft is bare floor; a rope hanging
                     // into it is drawn by the caller, who knows of it.
                     StructureKind::ShaftFoot => return true,
-                    // The camp's own, drawn by `camp_thing` and
-                    // `old_hand`, and the four drawn above.
+                    // The camp's own and the people below, drawn by
+                    // `camp_thing`, `old_hand` and `dweller`, and the
+                    // four drawn above.
                     StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
+                    | StructureKind::Dweller(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)
@@ -1310,6 +1348,28 @@ mod every_kind_has_a_picture {
                 let path = format!("items/{name}{ending}");
                 assert!(has(&path), "no picture for {path}");
             }
+        }
+    }
+
+    #[test]
+    fn everything_in_the_two_rooms_below_has_a_picture() {
+        use dungeon_core::below::Dweller;
+        for who in [
+            Dweller::Elder,
+            Dweller::Lighter,
+            Dweller::Child,
+            Dweller::Pallet,
+            Dweller::Lamp,
+            Dweller::Table,
+            Dweller::Board,
+            Dweller::Skulls,
+            Dweller::King,
+            Dweller::Courtier,
+        ] {
+            assert!(has(super::dweller_sheet(who)), "no picture for {who:?}");
+        }
+        for face in ["hollow_elder", "hollow_boy", "ghoul_king"] {
+            assert!(has(&format!("portraits/{face}")));
         }
     }
 

@@ -96,6 +96,9 @@ static func run(test: Node) -> void:
 		return test._fail("He is the last. " + line)
 	await test._key(KEY_U)
 	await _settle(test)
+	# With no promise open the journal opens at what was read.
+	await test._key(KEY_TAB)
+	await _settle(test)
 	await test._shot("13_nobody_else")
 	await test._key(KEY_U)
 	await test._finish()

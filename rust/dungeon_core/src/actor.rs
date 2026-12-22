@@ -68,11 +68,13 @@ pub enum ActorKind {
     Bogwalker,
     /// The husband of the couple's tomb, waiting for his wife.
     WaitingHusband,
+    /// The king of the Carrion Court, got up from his table (`below.rs`).
+    GhoulKing,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 27] = [
+    pub const CREATURES: [ActorKind; 28] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -100,6 +102,7 @@ impl ActorKind {
         Self::Poltergeist,
         Self::Bogwalker,
         Self::WaitingHusband,
+        Self::GhoulKing,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -132,6 +135,7 @@ impl ActorKind {
             "poltergeist" => Self::Poltergeist,
             "bogwalker" => Self::Bogwalker,
             "waiting_husband" => Self::WaitingHusband,
+            "ghoul_king" => Self::GhoulKing,
             _ => return None,
         })
     }

@@ -419,6 +419,7 @@ pub struct Traveller {
     leads: crate::leads::CampLeads,
     elven: crate::elven::ElvenCamp,
     blade: crate::blade::BladeCamp,
+    below: crate::below::BelowCamp,
     drank_day: Option<u64>,
 }
 
@@ -873,6 +874,7 @@ impl World {
             leads: std::mem::take(&mut self.quests.camp),
             elven: std::mem::take(&mut self.elven.camp),
             blade: std::mem::take(&mut self.blade.camp),
+            below: std::mem::take(&mut self.below.camp),
             drank_day: self.brew.drank_day,
         }
     }
@@ -1032,6 +1034,7 @@ impl World {
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;
+        self.below.camp = t.below;
         self.kept.0.clear();
         self.task = None;
         self.pending = None;

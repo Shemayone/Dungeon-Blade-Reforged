@@ -1,0 +1,117 @@
+// The people below: [faction_hollow] in their lit room, and
+// [faction_court] at its table. What they say in conversation is in
+// leads.ron; numbers are under `below` in data/leads.ron.
+//
+// [hollow_elder] is belt-high, exactly polite, counts in oil and says "we"
+// where others say "I". [hollow_boy] takes every word as it is said.
+// [court_king] carved for a king for forty years and then ate him,
+// respectfully, and has kept up the manners because they are all he has.
+(
+    title: "The people below",
+    giver: "a lamp that somebody had trimmed",
+    stages: {
+        Unmet: "Under {field} there is a lamp burning in the maze, and somebody has trimmed it.",
+        Met: "People live in the maze under {field}. They were left to keep the lamps lit, and they have. Their table is laid for thirty who went up to see about the weather.",
+        Hunted: "The ghouls under {field} have started on [hollow_elder]'s people. There was an arrangement once, about who ate whom. Somebody could go and ask their king what became of it, politely or not.",
+        Bargain: "[court_king] will try the walking dead, if they come to table properly. They go to the three skulls, wrapped.",
+        Peace: "The ghouls under {field} dine on the restless dead now. [hollow_elder] has a letter that says so, on a napkin.",
+        Slain: "The king of the ghouls under {field} is dead. What is left of his court sits at the table and nobody carves.",
+        Sold: "I told the hiring post where the lit room was. The maze is dark now.",
+    },
+    skulls: "Three skulls sit in a row on the floor by the ghouls' door. A body left there buys a walk through: there is a cloak on most of the dead, and it will do for a wrapping. Anybody's body, the ghouls are not particular. I might be.",
+    fed: "He has to be served {left} more. It has to be something that walked: a shambler, a bogwalker, one of the masked. There is nothing to eat on a bone.",
+    full: "He has been served his three. Somebody ought to ask him how it was.",
+    share: "The clerk at the hiring post has my share.",
+    elder_title: "keeper of the lamps",
+    king_title: "at the head of the table",
+    lighter_title: "who has come up to look",
+    no_body: "There is nobody wrapped up in the pack.",
+    king_falls: "The king sits down on the floor, carefully, with one hand behind him to find the chair. The circlet goes round and round on the stones before it lies flat. One of the others pulls the chair out for him, and pushes it in again.",
+
+    circlet: (
+        name: "the king's circlet",
+        history: "A plain gold circlet, made for a large man with a sore head: the inside is lined with felt. There is a thumbprint in the felt where somebody used to hold it on. It was taken off its first owner to keep it out of the gravy.",
+    ),
+
+    greetings: {
+        Elder: {
+            "first": "She comes up to your belt. She has your lamp off you before you have seen her hand move, and pinches something from the wick, and gives it back burning better. \"You were smoking,\" she says. \"Do sit. Not there, forgive me, that is somebody's.\" There are thirty bowls on the table behind her and a spoon beside each.",
+            "first_torch": "She comes up to your belt. She looks past your torch, politely, to see whether there is a lamp behind it. \"It spits,\" she says. \"We had one in here once. It got on the soup.\" She moves you a step back from the table by the sleeve. There are thirty bowls on it, and a spoon beside each. \"Do sit. Not there, forgive me, that is somebody's.\"",
+            "first_dark": "She comes up to your belt. She looks for your lamp in one of your hands, and then in the other, and then she walks round behind you to see whether you have put it down. \"You came all that way with nothing lit,\" she says. It takes her a moment. \"Do sit. Not there, forgive me, that is somebody's.\" There are thirty bowls on the table behind her and a spoon beside each.",
+            "again": "\"There you are. You've used a quarter of a flask since we saw you, and you took the stairs too fast.\" She is looking at your lamp, and not at you. \"Sit, do. You know which.\"",
+            "again_dark": "\"There you are. You took the stairs too fast, we heard you.\" She holds a lamp up beside your face, and turns it a little, as if you were the one that wanted trimming. \"Sit, do. You know which.\"",
+            "hunted": "She counts you as you come in. There is only one of you, and she counts twice. \"Good,\" she says. \"Good evening. Is it evening?\"",
+            "bargain": "\"We hear him ringing for the next course,\" she says. \"It carries. It is a very good glass, we gave it to him.\" She moves a lamp a hand's breadth along its shelf. \"Nobody has gone missing since yesterday. We are not saying it aloud. We are only telling you.\"",
+            "peace": "The letter is pinned over the table with a fish bone. She has put a lamp under it. \"He writes a lovely K,\" she says. \"Sit down. No, wherever you like.\"",
+            "slain": "\"One of them came to the door,\" says [hollow_elder]. \"It didn't know what to do with its hands. We gave it a lamp to hold.\" She looks at the door. \"It brought it back clean.\"",
+        },
+        King: {
+            "first": "A gold circlet has slid down to his eyebrows, and he looks at you from under it over a clean white apron. \"Announce them,\" says the king. Nobody does. The two beside him look at their plates. \"I do apologise. You've brought nothing, have you? It's the young, nobody tells them. There is a place for it, by the door. One leaves something, and one is let through, and nobody has to be unpleasant.\"",
+            "guest": "\"Our guest at the door,\" says the king, and half rises. He holds the circlet on with one finger while he does it. \"It was very nicely wrapped. Sit, if you can bear to. I never mind who watches me eat, but I'm told it's an acquired thing.\"",
+            "bargain": "\"I've sharpened everything,\" says the king. There are nine knives in front of him in order of size, and a tenth that he is holding. \"I haven't slept. What if it's stringy?\"",
+            "peace": "\"Ah! No, don't get up,\" says the king, though you were not sitting. There is colour in his face, and it is grey. \"They're carving themselves a second helping. I had to look away.\"",
+            "sold": "He does not get up. \"I heard it go dark,\" says the king. \"I sent somebody over with a wreath. There was a man in the doorway with a list, and he asked how it was spelled.\" He puts a knife straight. \"I've eaten people, guest. I never sent in a bill.\"",
+        },
+        Lighter: {
+            "first": "He is no taller than the ladder he is carrying, and he has tied himself to it. The ladder is tied to a tent peg. His hat is pulled down and he is looking at his own feet, very hard. \"How far up does it go?\" he says.",
+            "again": "\"It's gone grey today,\" says [hollow_boy]. \"Is somebody seeing to it?\" He has more rope on than last time, and he has let it out by about a yard.",
+        },
+    },
+
+    things: {
+        "elder": ("[hollow_elder]", "A very small, very pale woman in a coat with a great many pockets, and a wick trimmer in each. Her eyes are enormous. She watches any flame the way other people watch a pan of milk."),
+        "lighter": ("lamplighter", "He might be twelve or he might be fifty. He carries a ladder with three rungs and a can with a long spout."),
+        "child": ("small person", "She has a wooden spoon and is stirring an empty bowl with it, for practice."),
+        "pallet": ("pallet", "A straw pallet with a folded blanket, made up with the corners tucked in. It belongs to whoever is out with the ladder."),
+        "lamp": ("kept lamp", "A clay lamp on a bronze hook. The bronze is worn thin where the ladder leans, and so is the wall behind it, and so is the floor."),
+        "table": ("long table", "Ten bowls, ten spoons, ten folded cloths. There is no dust on any of it. The soup is this morning's."),
+        "board": ("king's table", "A white cloth, darned in forty places in white thread. Silver forks, laid from the outside in. Two branches of candles. Nobody has started."),
+        "skulls": ("three skulls", "Three skulls in a row on the threshold, each turned a little so that it seems to be listening to the next. The floor in front of them has been scrubbed."),
+        "king": ("[court_king]", "An old ghoul with good shoulders in a clean carver's apron. The gold circlet on his head was made for a larger man."),
+        "courtier": ("dinner guest", "A ghoul with a napkin tucked in under its chin and its elbows off the table. It is trying not to look at you. It is trying very hard."),
+    },
+
+    lighter: [
+        "\"Mind the ladder,\" says the lamplighter. He is holding it. It is his ladder.",
+        "\"That one's forty steps and a turn. That one's forty-one,\" says the lamplighter. \"I've told them. I've told them it's forty-one.\"",
+        "\"Did you see a lamp out, on your way?\" says the lamplighter. \"You don't have to say which. Only if it was the third.\"",
+        "\"Pell had the long ladder,\" the lamplighter says. \"This is the short one.\"",
+    ],
+    child: [
+        "\"It's not for you,\" she says about the soup. She thinks about it. \"It's not for me either.\"",
+        "She looks up at you, and up. \"Are you all one person?\" she says.",
+        "\"That's Hanno's,\" she says, as you go near a chair. \"That's Hanno's wife's. That one's a man who ate too fast.\"",
+        "She has put a bowl on her head. She sees you see it, and takes it off, and wipes it, and puts it back exactly where it was.",
+    ],
+    courtier: [
+        "\"Charmed,\" says the ghoul. It has clearly been told to say this.",
+        "The ghoul passes you the salt. When you do not take it, it passes it to the next ghoul, who passes it back.",
+        "\"One waits,\" the ghoul says, with its mouth shut tight, \"until everybody has been served.\"",
+        "The ghoul asks whether you have come far. It does not listen to the answer. It is looking at your forearm.",
+    ],
+
+    bodies: {
+        "ours": ("wrapped body", "Somebody who was alive this week, in a cloak. A hand keeps coming out of it."),
+        "walked": ("wrapped shambler", "It walked until somebody stopped it. It is rolled in its own cloak with the feet tucked in. It is heavier than it looks, and wetter."),
+    },
+
+    lines: {
+        "arrive": "There is a lamp burning on a hook, a long way down the passage. The wick has been trimmed.",
+        "room": "It is warm in here, and it smells of soup and lamp oil. Thirty bowls are laid on a long table. Nobody is sitting at it.",
+        "table": "The ghouls look up all together. There is a cloth on the table, and candles, and each of them has the right fork.",
+        "skulls": "Three skulls in a row beside a doorway. The floor in front of them has been scrubbed, and recently.",
+        "aside": "The ghoul steps back against the wall to let you by. It makes a small bow, from the neck, and its stomach growls.",
+        "offended": "\"Oh, now really,\" says something in the dark, a good deal more hurt than angry. You are nobody's guest any longer.",
+        "wrapped": "You roll the body up in its cloak and tie it at both ends. It goes over the shoulder like a carpet.",
+        "left": "You put it down in front of the skulls. You have gone four steps when you hear it being lifted, and somebody says \"Mind the door frame.\"",
+        "left_2": "You put it down in front of the skulls. This time they are waiting just inside the door. \"Both hands,\" somebody whispers. \"Both hands, Osk.\"",
+        "left_3": "You put it down in front of the skulls. Somebody inside is laying out forks. They come round to the near side of the table, and stop, and lay one more.",
+        "left_ours": "You put it down in front of the skulls. It was somebody, and it had walked the same road out from [camp] as you. You have gone four steps when you hear it being lifted.",
+        "edge": "It stops where the lamplight stops, with its toes on the line. It leans. Then it stands there, as a dog stands at the door of a church.",
+        "slept": "You sleep, and nothing touches you. Once you half wake, and somebody very small is standing on a box to turn your lamp down.",
+        "bleeding": "\"Not on the blanket, please,\" somebody says, and gives you a rag. The bleeding has to be stopped first.",
+        "dark": "Not one lamp is burning. There were so many of them, all through here, and so far apart, that you had stopped seeing them. You see them now.",
+        "carve": "Somebody rings a small glass with a knife. They come in by twos out of the side passages, with napkins on, and the king comes last and bows to you. Then he turns to the tall dead thing in front of you and looks it over, joint by joint, and picks his knife. It takes them a very short time. They take the plates out with them when they go.",
+        "ways": "She dips a finger in her oil and draws on the table: here, and here, and not there. When you have it by heart she wipes it up with a piece of bread, and gives the bread to the child.",
+    },
+)

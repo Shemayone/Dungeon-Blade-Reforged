@@ -264,7 +264,7 @@ impl World {
     }
 
     /// Bare floor that something heavy can stand on.
-    fn bare_floor(&self, p: GridPos) -> bool {
+    pub(crate) fn bare_floor(&self, p: GridPos) -> bool {
         self.levels[p.level].cell(p.x, p.y).is_some_and(|c| {
             matches!(c.tile, Tile::StoneFloor { .. } | Tile::EarthFloor) && !c.has_entities()
         }) && self.actor_at(p).is_none()
@@ -390,7 +390,7 @@ impl World {
         match does {
             Does::Salve => Some(r.salve * 10),
             Does::Pair => Some(self.fighter_wage() * r.pair / 100),
-            _ => None,
+            _ => self.below_price(does),
         }
     }
 
@@ -478,7 +478,13 @@ impl World {
             | Does::Search
             | Does::SearchFails
             | Does::LearnSpells => self.elven_deed(does, events),
-            _ => return self.blade_deed(does, events),
+            Does::ReadPiece
+            | Does::TakeHild
+            | Does::ImbueBlood
+            | Does::ImbueElf
+            | Does::ListenThrough
+            | Does::FreeHim => return self.blade_deed(does, events),
+            _ => return self.below_deed(does, events),
         }
         false
     }

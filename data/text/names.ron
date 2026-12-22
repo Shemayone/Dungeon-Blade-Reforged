@@ -70,7 +70,14 @@
         "faction_wardens": "the Sealkeepers",
         "faction_wardens_cap": "The Sealkeepers",
         "faction_hollow": "the hollow folk",
+        "faction_hollow_cap": "The hollow folk",
         "faction_court": "the Carrion Court",
+        "faction_court_cap": "The Carrion Court",
+        // Who speaks for them (below.ron, leads.ron)
+        "hollow_elder": "Aunt Taper",
+        "hollow_boy": "Snuff",
+        "court_king": "King Ermund",
+        "court_king_short": "Ermund",
     },
 
     // The four pieces of the Wyrm's true name, in order. Lore fragments

@@ -1131,7 +1131,7 @@ impl World {
         if let Some(radius) = item.eternal_radius() {
             return Some(radius);
         }
-        let radius = item.kind.light_radius()?;
+        let radius = (item.kind.light_radius()? - self.maze_gloom()).max(1);
         Some(if item.bright {
             radius + recipes().bright_radius
         } else {
@@ -1695,6 +1695,9 @@ impl World {
         let Some(stats) = self.actor(id).kind.stats() else {
             return false;
         };
+        if self.below_barred(id, to) {
+            return true;
+        }
         let spirit = stats.family == Family::Spirit || stats.traits.spirit;
         if spirit {
             return self.salted(to);

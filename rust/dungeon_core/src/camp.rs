@@ -1377,7 +1377,7 @@ impl World {
     }
 
     /// Sleeps through to a dawn, `nights` dawns from now.
-    fn sleep(&mut self, nights: u32, events: &mut Vec<Event>) {
+    pub(crate) fn sleep(&mut self, nights: u32, events: &mut Vec<Event>) {
         for light in self.lit_carried() {
             self.items[light.0 as usize].lit = false;
         }
@@ -2682,14 +2682,14 @@ impl World {
             };
             let gangs = self.rivals.iter().filter(|r| !r.lost).count();
             events.push(Event::Message(format!(
-                "Word at the gate: {} is dear this visit, {}. {} is going cheap.",
+                "Word at the gate: the price of {} is up, {}. There's {} going cheap.",
                 name(dear),
                 if gangs > 0 {
                     "since the other gangs bought the stall out"
                 } else {
                     "since the carter is late"
                 },
-                capital(name(cheap)),
+                name(cheap),
             )));
         }
         // The keeper remembers who owes her.

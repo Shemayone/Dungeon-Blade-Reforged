@@ -74,6 +74,10 @@ Once she has trained you or gone out with you, ask her what she’s counting. He
 
 ![Hild at the Smith-King's forge, choosing her brazier](docs/play/blade.png)
 
+**The people below.** In the first maze you walk into, somebody has trimmed the lamps. Look for a room with a table laid for thirty, and mind which chair you take. You can sleep there, and nothing dead will cross the lamplight. The ghouls next door keep a table too. Leave a body at their three skulls and they let you walk through. They have an arrangement with the people of the lamps, and it is coming apart. You can mend it, end it with a sword, or tell the hiring post where the room is and be paid.
+
+![The lit room in the maze, with its long table](docs/play/below.png)
+
 Check her combat stats in the conversation before hiring. Varashi has Defence 15 and can take three hits. In the field, press **O** and select one of her orders to see her remaining hits and contract. A graze or light wound costs a hired hand one hit, a serious wound costs two and a mortal wound kills. Hired hands die when they run out of hits. They do not bleed.
 
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.

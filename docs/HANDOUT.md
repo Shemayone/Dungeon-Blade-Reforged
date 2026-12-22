@@ -1355,3 +1355,17 @@ The fourth part of the plan. Petr set the outline: one sword in three pieces, th
 - **When a looter dies** the bond ends. A crew takes the sword, and the last of them to fall drops it.
 
 Save 69 appends `World::blade`, four items, a state, two speakers and one action. Playtesting should check whether anybody keeps the plain sword, and how often Hild comes home.
+
+### The people below, 22 December 2026 (save version 70)
+
+The fifth part of the plan, and the first household in the maze. Petr agreed the outline: the last of a household of servants keeps the lamps and the table for thirty masters who went up and never came back, and the ghouls next door have started to eat them.
+
+- **Two rooms in the first maze a looter walks into.** The nearest two rooms that nobody has entered are furnished then, so old saves gain them and no die of the simulation moves. How things stand between them travels with the camp, and the rooms and the truce stay with the field.
+- **The dead stop at the lamplight.** The lit room is the only place in the maze where a looter can sleep in peace. It is free, because a price would turn hosts into an inn. Oil and the ways of the maze are for sale from Snuff, who comes up to camp by daylight to see the sky.
+- **The skulls are a rule the looter can use before knowing anybody.** A body left there buys 600 turns. It can be anybody's body. One of our own costs spirits and does not count for the king.
+- **Three ends.** The king can be talked into eating the walking dead, and after three servings he writes it down. He can be fought. Or the hiring clerk pays 600 silver for the place, a crew goes down, and the maze is dark from then on: every flame reaches a cell less far, and the one safe bed is gone.
+- **What peace pays.** A lamp that never burns out from her, and from him one visit: when one of the hands of the lich comes near, the court carves half of it away.
+- **The king of the ghouls is furniture until he gets up.** He and the others are `Dweller` structures, so nothing in the fighting rules can hit them by accident. A blow at any ghoul loses the walk for 900 turns.
+- **What they are told.** Whether the thirty are coming back is left to the looter, and she has done the sums already.
+
+Save 70 appends `World::below`, one structure kind, one item, one actor and one action. Playtesting should check whether anybody sells the lamps, and whether three servings are too many to carry.

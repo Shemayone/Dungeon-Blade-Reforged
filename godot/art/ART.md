@@ -128,6 +128,15 @@ met), `hungry_blade` (black, a red channel, a guard of thorns) and
 Radnar's own portrait as a polished blade gives it back. Rebuild with
 `ONLY=blade`. Hild on the road is the camp's `creatures/smith.png`.
 
+`tools/art/below.py` draws the people below. `creatures/hollow_elder.png`,
+`hollow_child.png` and `hollow_boy.png` (the lamplighter with the short
+ladder), `ghoul_king.png` and `ghoul_guest.png` are strips of four 64×64
+frames, and the first three have small people low in the cell. The furniture is
+64×32: `structures/hollow_table.png`, `king_table.png`, `kept_lamp.png`,
+`pallet.png` and `three_skulls.png`. The portraits are `hollow_elder`,
+`hollow_boy` and `ghoul_king`, and the item is `wrapped_body`. Rebuild with
+`ONLY=below`.
+
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):

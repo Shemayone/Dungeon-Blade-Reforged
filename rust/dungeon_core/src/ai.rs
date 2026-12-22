@@ -163,6 +163,7 @@ impl ActorKind {
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
             Self::Ghoul
+            | Self::GhoulKing
             | Self::NicheLurker
             | Self::Wight
             | Self::MaskedDead
@@ -182,7 +183,7 @@ impl ActorKind {
             | Self::Bogwalker
             | Self::WaitingHusband
             | Self::BoneHeap => Sound::ShamblerGroan,
-            Self::Ghoul => Sound::GhoulSnarl,
+            Self::Ghoul | Self::GhoulKing => Sound::GhoulSnarl,
             Self::GraveBeetle => Sound::BeetleClick,
             Self::CryptSpider => Sound::SpiderSkitter,
             Self::MourningShade | Self::Poltergeist => Sound::ShadeMoan,
@@ -774,6 +775,9 @@ impl World {
             return spent;
         }
         if let Some(spent) = self.groom_turn(id) {
+            return spent;
+        }
+        if let Some(spent) = self.court_turn(id, events) {
             return spent;
         }
         if let Some(spent) = self.gang_turn(id, events) {

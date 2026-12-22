@@ -3,7 +3,8 @@
 //! A lead belongs to the camp: the looter who takes the tent after a
 //! death goes on with it. What the page shows is read from the state of
 //! each quest, so nothing is kept twice. Each quest has a module of its
-//! own ([`crate::vergevil`], [`crate::elven`], [`crate::blade`]); what is said is in [`crate::talk`].
+//! own ([`crate::vergevil`], [`crate::elven`], [`crate::blade`],
+//! [`crate::below`]); what is said is in [`crate::talk`].
 //!
 //! Numbers are in `data/leads.ron`, words in `data/text/leads.ron`.
 
@@ -128,6 +129,7 @@ pub struct Rules {
     pub vergevil: VergevilRules,
     pub elven: crate::elven::ElvenRules,
     pub blade: crate::blade::BladeRules,
+    pub below: crate::below::BelowRules,
 }
 
 /// What moves the veiled buyer's regard besides talk.
@@ -294,6 +296,7 @@ impl World {
             .into_iter()
             .chain(self.elven_lead())
             .chain(self.blade_lead())
+            .chain(self.below_lead())
             .collect();
         all.sort_by_key(|l| !l.open);
         all

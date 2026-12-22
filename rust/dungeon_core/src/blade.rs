@@ -182,7 +182,7 @@ pub(crate) fn line(key: &str) -> &'static str {
         .unwrap_or_else(|| panic!("data/text/blade.ron: no line {key}"))
 }
 
-fn count(n: usize) -> &'static str {
+pub(crate) fn count(n: usize) -> &'static str {
     ["none", "one", "two", "three", "four", "five", "six"]
         .get(n)
         .copied()

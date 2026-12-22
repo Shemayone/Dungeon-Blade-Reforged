@@ -62,6 +62,12 @@ fn near(p: GridPos, q: GridPos, reach: u32) -> bool {
 const FLAME: u32 = u32::MAX - 1;
 const BRILLIANT: u32 = u32::MAX;
 impl Item {
+    /// Lights it for good.
+    pub(crate) fn make_eternal(&mut self) {
+        self.fuel = FLAME;
+        self.lit = true;
+    }
+
     pub fn eternal(&self) -> bool {
         matches!(self.kind, ItemKind::OilLamp | ItemKind::Amphora) && self.fuel >= FLAME
     }

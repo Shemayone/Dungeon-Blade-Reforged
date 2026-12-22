@@ -298,6 +298,11 @@ impl World {
                 && (pos.y - here.y).abs() <= limit
         };
         for (index, st) in self.structures.iter().enumerate() {
+            if let Some(radius) = self.dweller_light(st.kind).filter(|_| !st.gone) {
+                if nearby(st.pos, radius) {
+                    cast(st.pos, radius, LightKind::Lamp);
+                }
+            }
             if st.kind == StructureKind::Brazier && !st.gone {
                 let enchantment = self.eternal_brazier(crate::StructureId(index as u32));
                 let radius = enchantment.unwrap_or(BRAZIER_LIGHT);

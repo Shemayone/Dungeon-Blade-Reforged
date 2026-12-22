@@ -26,6 +26,9 @@ extends Node
 ## `--scenario=cup` finds a cup of fresh blood, learns from Radnar how it
 ## is poured, brings him elven blood in a skin and stands by while he
 ## looks for the rest of his mother's people.
+## `--scenario=below` sits down in the lit room, leaves a body at the three
+## skulls, talks the king of the ghouls into a letter and sees the lamplighter
+## in camp; then has the king get up from his table, and puts the lamps out.
 ## `--scenario=blade` has Hild look at a piece of the Dungeon Blade, takes
 ## her to the forge, and makes both things of the sword that it can be.
 ## `--scenario=status` reads the icons of what helps and ails the looter:
@@ -150,6 +153,9 @@ func _ready() -> void:
 		return
 	if scenario == "cup":
 		await preload("res://tests/cup.gd").run(self)
+		return
+	if scenario == "below":
+		await preload("res://tests/below.gd").run(self)
 		return
 	if scenario == "blade":
 		await preload("res://tests/blade.gd").run(self)
