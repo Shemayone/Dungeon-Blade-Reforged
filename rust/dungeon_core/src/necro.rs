@@ -367,25 +367,24 @@ impl World {
                 _ => ActorKind::BoneWalker,
             })
     }
-    pub(crate) fn necro_record_fall(&mut self, id: ActorId) {
+    pub(crate) fn necro_record_fall(&mut self, id: ActorId, remains: Option<StructureId>) {
         let actor = self.actor(id);
         let (kind, p) = (actor.kind, actor.pos);
         if self.necro_servant(id)
             || kind.stats().is_none_or(|s| s.traits.spirit)
             || matches!(
                 kind,
-                ActorKind::UrnSwarm | ActorKind::LichDragon | ActorKind::HandOfTheLich
+                ActorKind::RatPack
+                    | ActorKind::UrnSwarm
+                    | ActorKind::LichDragon
+                    | ActorKind::HandOfTheLich
             )
         {
             return;
         }
-        let existing = self.necro_body(p, false).filter(|&b| {
-            matches!(
-                self.structure(b).kind,
-                StructureKind::Remains | StructureKind::DeadLooter
-            ) && !self.magic.necro.origins.iter().any(|(i, _)| *i == b)
-        });
-        let b = existing.unwrap_or_else(|| self.spawn_structure(StructureKind::Remains, p));
+        // Keep a body for raising and harvesting without offering a false search.
+        // A previous death on this tile keeps its own identity and goods.
+        let b = remains.unwrap_or_else(|| self.place_structure(StructureKind::Remains, p, None));
         self.magic.necro.origins.push((b, kind));
     }
     fn use_body(&mut self, b: StructureId) {
@@ -1964,6 +1963,32 @@ mod tests {
         w.necro_turn(&mut e);
         e
     }
+    #[test]
+    fn a_body_without_goods_can_be_raised_and_does_not_replace_later_loot() {
+        let mut w = room();
+        let p = w.player().pos.offset(1, 0);
+        let ghoul = w.spawn_actor(ActorKind::Ghoul, p).unwrap();
+        w.hurt_creature(ghoul, 100, &mut vec![]);
+        let body = w.necro_body(p, false).unwrap();
+        assert_eq!(w.origin(body), ActorKind::Ghoul);
+        assert!(w.structure(body).container.is_none());
+        assert!(!w
+            .interactions_at(p)
+            .iter()
+            .any(|(_, action)| { *action == crate::world::Interaction::Rummage }));
+
+        let walker = w.spawn_actor(ActorKind::BoneWalker, p).unwrap();
+        w.hurt_creature(walker, 100, &mut vec![]);
+        let loot = w.necro_body(p, false).unwrap();
+        assert_ne!(loot, body);
+        assert_eq!(w.origin(loot), ActorKind::BoneWalker);
+        assert!(w.structure(loot).container.is_some());
+        w.use_body(loot);
+        assert_eq!(w.necro_body(p, false), Some(body));
+        cast(&mut w, Spell::RaiseDead, p, Power::Normal);
+        assert!(w.necro_servant(w.actor_at(p).unwrap()));
+    }
+
     #[test]
     fn starter_bones_serve_once_for_five_hundred_turns() {
         let mut w = room();

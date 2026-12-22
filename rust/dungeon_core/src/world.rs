@@ -1248,10 +1248,19 @@ impl World {
     }
 
     pub fn spawn_structure(&mut self, kind: StructureKind, pos: GridPos) -> StructureId {
+        let container = self.new_container(kind.container_size());
+        self.place_structure(kind, pos, container)
+    }
+
+    pub(crate) fn place_structure(
+        &mut self,
+        kind: StructureKind,
+        pos: GridPos,
+        container: Option<ContainerId>,
+    ) -> StructureId {
         if crate::furniture::is_furniture(kind) {
             self.squeeze.forget();
         }
-        let container = self.new_container(kind.container_size());
         let id = StructureId(self.structures.len() as u32);
         self.structures.push(Structure {
             kind,
@@ -1514,7 +1523,7 @@ impl World {
             if near && self.is_home_bed(s) {
                 out.push((target, Interaction::SleepHome));
             }
-            if near && st.kind.is_surface() {
+            if near && st.kind.is_surface() && st.container.is_some() {
                 out.push((target, Interaction::Rummage));
             }
             if near && self.can_read_stone(s) {

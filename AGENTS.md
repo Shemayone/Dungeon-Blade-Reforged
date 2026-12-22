@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 62.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 896 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 29 front-end tests, 73 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 897 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 29 front-end tests, 73 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -225,7 +225,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `spells.rs` | School ratings, starting spells, training, spellbooks, scrolls and targeting. Tests cover the repertoire, book and scroll consumption, camp training, prices, replay and expiry. The teaching stock test in `camp.rs` keeps the witch’s new writing out of the supply bargain draw. The version 61 fixture in `save.rs` covers pre-school saves and replays. |
 | `arcane.rs` | Cones and rays, barriers, mist travel, light, distractions, lightning and telekinesis. Tests cover obstruction, collisions, traps, doors, stairs, charge use, elemental interactions and expiry. |
 | `blood.rs` | Living targets, bleeding, wounds, mirror links, bloodstain spells, strength debt and sight. Tests cover prices, living and bloodless bodies, expiry, armour, healing and exhaustion of a pool. |
-| `necro.rs` | Parts, servants, orders, scouting, corpse spells and cargo. Tests cover raising, construction, guarding, expiry, recovery, region transfer and the companion. |
+| `necro.rs` | Parts, servants, orders, scouting, corpse spells and cargo. Tests cover raising, separate bodies and loot on one tile, construction, guarding, expiry, recovery, region transfer and the companion. |
 | `liquids.rs` | Spills, blood traces, amphoras and small fires. Tests cover filling, throwing, breakage, field state, ageing, mixing, ignition and the practice scroll. The fire count test in `brew.rs` covers flames broken up by obstacles. |
 | `later.rs` | The later rites from deep scrolls, and the witch who teaches |
 | `brew.rs` (2,800) | Gathering, brewing, distilling, making |
@@ -394,7 +394,7 @@ The `summons` run checks early homecoming, `guard_pixel`, the invitation, reload
 
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
-The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
+The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. It shows the Barbarian and Necromancer before checking the blank slate’s unspent points warning. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 

@@ -838,8 +838,8 @@ impl World {
             if self.risen_falls(target, at, events) {
                 // The looter it was lies there again.
             } else if !self.necro_servant(target) && !self.gang_drops(target, at) {
-                self.leave_remains(at, kind);
-                self.necro_record_fall(target);
+                let remains = self.leave_remains(at, kind);
+                self.necro_record_fall(target, remains);
             }
             self.gang_morale(target, true, events);
             return;

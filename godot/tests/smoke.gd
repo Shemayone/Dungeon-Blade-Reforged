@@ -897,7 +897,9 @@ func _run_opening() -> void:
 	await _click(260, 360) # New looter
 	await _click(180, 277) # Barbarian
 	await _snap("creation")
-	await _click(286, 400) # Blank slate
+	await _click(286, 339) # Necromancer
+	await _snap("necromancer")
+	await _click(81, 429) # Blank slate
 	await _click(613, 139) # Buy a point of Strength
 	await _click(1195, 135) # Reroll
 	await _click(1080, 663)

@@ -724,17 +724,21 @@ impl World {
     /// What a destroyed creature leaves on the floor: bones and rags
     /// that can be gone through, and now and then something it was
     /// buried wearing.
-    pub(crate) fn leave_remains(&mut self, at: GridPos, kind: ActorKind) {
+    pub(crate) fn leave_remains(&mut self, at: GridPos, kind: ActorKind) -> Option<StructureId> {
         let chance = match kind {
             ActorKind::BoneWalker => 25,
             ActorKind::Shambler => 40,
-            _ => return,
+            _ => return None,
         };
-        let bare = self.levels[at.level]
-            .cell(at.x, at.y)
-            .is_some_and(|c| c.structures.is_empty());
+        // Bodies without goods must not suppress a later burial roll on this tile.
+        let bare = self.levels[at.level].cell(at.x, at.y).is_some_and(|c| {
+            c.structures.iter().all(|&id| {
+                let s = self.structure(id);
+                s.kind == StructureKind::Remains && s.container.is_none()
+            })
+        });
         if !bare {
-            return;
+            return None;
         }
         let id = self.spawn_structure(StructureKind::Remains, at);
         if self.play_rng.percent(chance) {
@@ -749,6 +753,7 @@ impl World {
             let finds = loot::good(&mut self.play_rng, good, budget, burial);
             self.stock(id, finds);
         }
+        Some(id)
     }
 }
 

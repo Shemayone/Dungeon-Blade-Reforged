@@ -295,8 +295,8 @@ impl CreationUi {
         let (name, description) = self.background.map_or(
             ("Blank slate", "No trade, no past worth telling. Every point is yours to place. You set out with only the common kit."),
             |b| (b.name(), b.description()));
-        p.heading(32., 486., name, 23);
-        p.paragraph(rect(32., 514., 310., 64.), description, 15, INK);
+        p.heading(32., 496., name, 23);
+        p.paragraph(rect(32., 518., 310., 64.), description, 15, INK);
         if let Some(b) = self.background {
             let strengths = b.strong_skills().map(|s| s.name()).join("  ·  ");
             p.text(32., 591., &strengths, 14, GOLD);
