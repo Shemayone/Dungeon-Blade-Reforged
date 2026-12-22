@@ -1112,7 +1112,7 @@ impl World {
                     format!("They are {}.", mood.name())
                 }
             }
-            _ => "You cannot tell what they are thinking.".to_string(),
+            _ => "You cannot read them.".to_string(),
         };
         let standing = match gang.standing {
             Standing::Truce => "  They let you be.",
