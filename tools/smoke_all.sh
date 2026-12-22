@@ -97,6 +97,7 @@ SECOND=(
   "trainer trainer trainer 7"
   "leads leads leads 7"
   "cup cup cup 7"
+  "blade blade blade 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"
   "speakers speakers speakers 7"

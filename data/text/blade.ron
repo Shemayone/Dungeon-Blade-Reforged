@@ -1,0 +1,121 @@
+// The Dungeon Blade: the pieces, the forge, Hild underground, and what
+// the three swords do. The talk is in leads.ron.
+//
+// {n} is a number, {way} a compass direction, {who} the hands that still
+// have a piece, {field} the field of the forge, {left} how many heats are
+// still to come, {vessel} a cup or skin of blood.
+(
+    title: "The Dungeon Blade",
+    giver: "the old letters on the steel",
+    stages: {
+        Pieces: "A hand of the lich had a piece of a sword on it, dull as slate and heavier than it looks. Somebody who knows iron should see it.",
+        Read: "[builders_cap] made one sword that could kill [wyrm], and then broke it themselves. A third went into the ground with each of the great dead who are its hands now. Hild says that it can be put together, and that her own fire cannot do it.",
+        Nordic: "The Dungeon Blade is whole. What it cuts does not close. The people who could make something more of it can only do that once.",
+        Blood: "The Dungeon Blade is bound to me. I cannot put it down, and it has to taste blood every day.",
+        Elven: "[guide] is in the Dungeon Blade. He tells me what is behind the doors. Breaking the sword is the only way to let him out of it.",
+        Broken: "I broke the Dungeon Blade, and [guide] went out of it. Hild has made hinges of the rest.",
+    },
+    pieces: (
+        ("point of a broken blade", "The letters along it are [old_tongue]. The looters' rhyme for them goes: THIS WOULD HAVE KILLED IT."),
+        ("middle of a broken blade", "The letters along it are [old_tongue]. The looters' rhyme for them goes: WE LAY AWAKE A YEAR AND THEN WE BROKE IT."),
+        ("grip of a broken blade", "The letters along it are [old_tongue]. The looters' rhyme for them goes: ONE PART TO EACH OF THREE WHO WILL NOT GIVE IT BACK."),
+    ),
+    missing: "Still to be had, each with its piece: {who}. There is one to a maze field that goes deep enough.",
+    forge_at: "The Smith-King's Forge lies in the maze under {field}. All six of its fires have to burn, each in its turn.",
+    forge_unmet: "The Smith-King had a forge under the ground. It must be in the maze of a field I have not seen yet.",
+    forge_nowhere: "There is no king's forge under any field I know. Hild says a fire that burns in the maze will have to do, if it is deep enough.",
+    crew: "Another crew has been through a dead looter's pack, and one of them carries the Blade now. It will be the last of them to fall.",
+    sold: "I sold the Dungeon Blade. Hild asked me what I got for it, and then she asked me again.",
+    inside: "in the Dungeon Blade",
+
+    // What [guide] says first from inside the sword: to a looter he does
+    // not know, when he is angry, in camp and below ground.
+    greetings: {
+        "stranger": "You aren't the one I had before. You're shorter, or you hold me lower. I'm [guide]. I used to have a bench. Try not to run with me, it makes me ring.",
+        "angry": "What.",
+        "camp": "I can hear my bench. Somebody's sitting on the wrong end of it. It'll tip.",
+        "below": "Go on, I'm listening. I'm listening to everything, there's nothing else to do in here. You've a beetle in your left boot.",
+    },
+
+    // Hild below ground. She cannot stop talking there.
+    chatter: [
+        "\"That's dripping,\" says Hild. \"Is it supposed to drip? At home, if it drips you find out why.\"",
+        "\"I had a cat called Rivet,\" says Hild. \"Eleven years. I don't know why I'm telling you. Good cat.\"",
+        "\"Don't go quiet,\" says Hild. \"What did you give for those boots? You were robbed. Say something else.\"",
+        "\"Who props a roof with that,\" says Hild. \"Who props a roof with... no. Don't tell me. Keep walking.\"",
+        "\"There's air on my left,\" says Hild. \"It's a wall. Why's there air on my left?\"",
+        "\"Forty-one steps,\" says Hild. \"I'm counting them so there's a number.\"",
+        "\"They do ponies in the dark,\" says Hild. \"My father could shoe one with a sack on his head. It's the same as a sack. It's a big sack.\"",
+        "\"Say something about iron,\" says Hild. \"Anything. No, you've got that wrong. Go on, though.\"",
+        "\"You've not oiled that,\" says Hild. \"I can hear you've not oiled it. Which one? The one that squeaks. Everything squeaks down here.\"",
+        "\"If I stop talking,\" says Hild, \"give me something to hold. Not your hand. A tool.\"",
+    ],
+
+    // [guide], when he has lost his temper with the looter.
+    shouts: [
+        "\"HERE,\" shouts the sword. \"WE'RE HERE. BRING A CHAIR.\"",
+        "\"THIS ONE NEVER WIPES ITS BOOTS,\" shouts the sword. Something a long way off stops walking, and listens.",
+        "\"I TAUGHT FOR THIRTY YEARS,\" shouts the sword, \"AND NOT ONE OF YOU EVER CLOSED A DOOR.\" The whole passage rings with it.",
+    ],
+
+    lines: {
+        "piece": "Something falls out of the bones that was not part of them: a length of dull metal, broken clean across at both ends, or nearly. It does not ring when it lands. It hums, and goes on humming.",
+        "hand_stays": "The bones begin to turn towards each other, as they always do. The cut runs through every one of them, and they lie down again. This one will not be back.",
+        "will_not_close": "The edges of the cut stand open. They do not draw together, and what is underneath does not seem to know what to do about it.",
+
+        "no_fire": "There is no fire here to put the pieces in.",
+        "short": "You need all three pieces of the blade.",
+        "cold": "The brazier is cold.",
+        "wrong_fire": "You hold a piece in the flame until your sleeve smokes. It comes out as cold as it went in. This is not the fire for it.",
+        "awed": "Hild stops talking. She goes round the hall once with her hand out, the way you would go round a strange horse. \"Give me the pieces,\" she says. \"That brazier. That's the one that breathes.\"",
+        "heat_1": "The pieces lie in the coals and begin to show their colour, a white with a little green in it. Hild counts under her breath in some language that is all numbers. Then she strikes. {left} more, she says.",
+        "heat_2": "\"You move,\" says Hild. She is speaking to the steel. \"There. No. There. Who taught you that.\" She strikes, and turns it, and strikes. {left} more.",
+        "heat_3": "The second seam closes with a sound like a word. Hild wipes her face with the tongs still in her hand. She has not looked over her shoulder for some time. {left} more.",
+        "heat_alone": "You heat the pieces, and lay them end to end, and strike. They move a little towards each other, as if against their better judgement. {left} more.",
+        "seam_opens": "The seam opens again with a small dry click, and half the work with it.",
+        "forged": "The last blow goes out through the walls and is a long time dying. Hild lets the sword hang by the tang, loose, between a finger and a thumb, and taps it with one nail. It sings until she stops it. \"It'll do,\" she says. A little later she says it again. Then she looks about her, and asks how far down you said this was.",
+        "forged_alone": "The last seam closes, crooked, and holds. You let the sword hang by the tang and tap it with a nail, as you have seen it done. It sings. It is an ugly piece of work, and you have never held anything like it.",
+        "joined": "Hild banks her fire, wraps three hammers in a wet sack, and walks out of the smithy without looking at the sky.",
+
+        "mug": "A mug rolls under the bench by the alehouse, and rocks there, and lies still.",
+        "bound": "The grip closes on your hand. It is the wrong way round, and that is how it feels.",
+        "returns": "It is in your hand again. You do not remember picking it up.",
+        "hungry": "The sword is heavier than it was this morning. It has had nothing for a day, and it would like you to know.",
+        "clumsy": "You drop your cup, and then the lid of the pot. The sword has gone two days without blood, and something of yours is going into it.",
+        "bites": "You look down, and the edge is lying along your ribs, quite gently. It has helped itself.",
+        "starves": "It has stopped being gentle. You are bleeding properly, and the sword is as warm as a loaf.",
+        "fed": "The blood runs along the edge, against the slope of it, and is gone. The sword is light again.",
+        "drinks": "You pour the blood along the blade. Not a drop of it reaches the ground.",
+        "cut": "You draw the edge across your own arm. It does not hurt until the sword has finished.",
+
+        "hears_room": "\"There's a room behind the stone,\" says the sword. \"{way}, {n} paces or so. It has a different sort of quiet in it.\"",
+        "hears_cache": "\"Somebody has put something away,\" says the sword. \"{way}, {n} paces. I can hear the gap round it.\"",
+        "door_dead": "\"Not yet,\" says the sword. \"There's one behind that. It isn't breathing. It's standing up.\"",
+        "door_live": "\"There's one behind that,\" says the sword. \"Alive. Bad chest.\"",
+        "doors_dead": "\"Wait,\" says the sword. \"There are {n} behind that, and not a breath between them.\"",
+        "doors_live": "\"Wait,\" says the sword. \"There are {n} behind that. Breathing: {m}.\"",
+        "door_none": "\"There's nobody behind it,\" says the sword. \"There's a mouse. It's having a better day than I am.\"",
+        "hears_nothing": "\"Stone,\" says the sword. \"More stone. You, breathing through your mouth.\"",
+        "will_not": "The sword says nothing at all. You had not known that it could do that so loudly.",
+
+        "minds_hand": "\"He had very bad posture,\" says the sword. \"I'm glad we did that.\"",
+        "minds_raised": "\"That was somebody's aunt,\" says the sword. \"Put her back.\"",
+        "minds_betrayed": "\"You'd given them your word,\" says the sword. \"I was there. I was in your hand.\"",
+        "minds_freed": "\"That was well done,\" says the sword, after a time. \"I'd have liked somebody to do it for the eleven.\"",
+
+        // Said by whoever is asked to buy one of them.
+        "sell_piece": "Put it away. It's humming.",
+        "sell_hungry": "I might. You'd have to let go of it. No, look at your hand.",
+        "sell_speaking": "It asked me what I paid for the last one. I'm not having that in here.",
+
+        "smithy_cold": "There is no smoke from the smithy. Somebody has turned the anvil round again, so that it faces the door.",
+    },
+
+    // Rows of the right-click menu: label, and what it does.
+    menu: {
+        "speak": ("Speak with [guide]", "He is in there, and he has time."),
+        "listen": ("Let him listen", "He hears hollow places and what is behind a door, further than on the march. Two turns."),
+        "feed": ("Give it the {vessel}", "One feeding ends its hunger."),
+        "cut": ("Feed it from your own arm", "A light wound, and its hunger is gone."),
+    },
+)

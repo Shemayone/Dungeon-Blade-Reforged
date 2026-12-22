@@ -15,9 +15,11 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
+use crate::blade::Steel;
 use crate::camp::Trader;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::elven::{Blood, Elven};
+use crate::entity::ItemKind;
 use crate::leads::{text, Known, Stage};
 use crate::{check, Action, Background, Difficulty, Event, Skill, World};
 
@@ -31,21 +33,27 @@ pub enum Who {
     /// The veiled buyer, under whichever name she goes by.
     Sorceress,
     Guide,
+    Smith,
+    /// Radnar, once he is in the Dungeon Blade.
+    Blade,
 }
 
 impl Who {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
         Self::Witch,
         Self::Sorceress,
         Self::Guide,
+        Self::Smith,
+        Self::Blade,
     ];
 
     fn trader(self) -> Option<Trader> {
         match self {
-            Self::Fighter | Self::Lover | Self::Guide => None,
+            Self::Fighter | Self::Lover | Self::Guide | Self::Blade => None,
+            Self::Smith => Some(Trader::Smith),
             Self::Diggers => Some(Trader::Diggers),
             Self::Witch => Some(Trader::Witch),
             Self::Sorceress => Some(Trader::Patron),
@@ -88,11 +96,20 @@ pub enum If {
     /// A skin of this blood in the pack, or of any that is not elven.
     Carries(Blood),
     CarriesOther,
+    Without(Blood),
     /// Whether every skin he had was what it was said to be.
     Honest,
     Cheated,
     /// His two spells are still to be learned.
     Untaught,
+    /// The Dungeon Blade has come to one of these.
+    Blade(Vec<Steel>),
+    /// So many of its pieces in the pack, or fewer than that.
+    Pieces(u8),
+    PiecesUnder(u8),
+    /// The Smith-King's own hammer.
+    Hammer,
+    Holds(ItemKind),
 }
 
 /// The one thing in the rules that a node changes.
@@ -114,6 +131,12 @@ pub enum Does {
     Search,
     SearchFails,
     LearnSpells,
+    ReadPiece,
+    TakeHild,
+    ImbueBlood,
+    ImbueElf,
+    ListenThrough,
+    FreeHim,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -252,10 +275,16 @@ impl World {
             If::Elven(any) => any.contains(&self.elven_stage()),
             If::Skins(n) => self.elven_given() == *n,
             If::Carries(b) => self.blood_skin(Some(*b)).is_some(),
+            If::Without(b) => self.blood_skin(Some(*b)).is_none(),
             If::CarriesOther => self.blood_skin(None).is_some(),
             If::Honest => !self.elven_cheated(),
             If::Cheated => self.elven_cheated(),
             If::Untaught => !self.knows_elven_spells(),
+            If::Blade(any) => any.contains(&self.steel()),
+            If::Pieces(n) => self.pieces_carried() >= *n,
+            If::PiecesUnder(n) => self.pieces_carried() < *n,
+            If::Hammer => self.has_kings_hammer(),
+            If::Holds(kind) => self.carried_kind(*kind).is_some(),
         }
     }
 
@@ -339,13 +368,21 @@ impl World {
     }
 
     pub(crate) fn within_talk(&self, who: Who) -> bool {
-        self.death().is_none()
-            && self.at_camp()
+        if self.death().is_some() {
+            return false;
+        }
+        let speaks = self.carried_kind(ItemKind::SpeakingBlade).is_some();
+        // He is still speaking when he goes into the steel.
+        if speaks && matches!(who, Who::Blade | Who::Guide) {
+            return true;
+        }
+        self.at_camp()
             && match who {
                 Who::Fighter => self.fighter_near(),
                 Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
                 Who::Guide => self.guide_near(),
-                Who::Diggers | Who::Witch | Who::Sorceress => {
+                Who::Blade => false,
+                Who::Diggers | Who::Witch | Who::Sorceress | Who::Smith => {
                     self.person_in_reach(who.trader().expect("a trader"))
                 }
             }
@@ -373,7 +410,12 @@ impl World {
                     Portrait::VeiledBuyer
                 },
             ),
-            Who::Diggers | Who::Witch => {
+            Who::Blade => (
+                crate::tutorial::title().0.into(),
+                crate::blade::text().inside.clone(),
+                Portrait::Blade,
+            ),
+            Who::Diggers | Who::Witch | Who::Smith => {
                 let t = who.trader().expect("a trader");
                 let person = t.person();
                 (
@@ -386,14 +428,16 @@ impl World {
     }
 
     /// The speaker's first page, to come back to.
-    fn first_page(who: Who) -> Topic {
+    fn first_page(&self, who: Who) -> Topic {
         use crate::conversations::{Speaker, Subject};
         match who {
             Who::Fighter => Topic::Fighter,
             Who::Lover => Topic::Lover,
+            Who::Blade => Topic::Blade,
+            Who::Guide if self.guide_gone() => Topic::Blade,
             Who::Guide => Topic::Advice(crate::tutorial::Advice::Welcome),
             Who::Sorceress => Topic::Questions,
-            Who::Diggers | Who::Witch => Topic::Visit(
+            Who::Diggers | Who::Witch | Who::Smith => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
                 Subject::More,
             ),
@@ -441,7 +485,7 @@ impl World {
             check: None,
             next,
         };
-        replies.push(plain(&text().back, Next::Page(Self::first_page(n.who))));
+        replies.push(plain(&text().back, Next::Page(self.first_page(n.who))));
         replies.push(plain(&text().leave, Next::Leave));
         Some(Dialogue {
             name,
@@ -518,7 +562,13 @@ impl World {
             None => false,
         };
         if away {
-            events.push(Event::Message(format!("{name}: \"{}\"", n.answer)));
+            // An answer with a gesture in it brings its own quotation marks.
+            let line = if n.answer.contains('"') {
+                format!("{name}: {}", n.answer)
+            } else {
+                format!("{name}: \"{}\"", n.answer)
+            };
+            events.push(Event::Message(line));
         } else {
             events.push(Event::Dialogue(Topic::Talk(Key::of(&n.id))));
         }

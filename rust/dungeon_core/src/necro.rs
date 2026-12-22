@@ -590,6 +590,7 @@ impl World {
                         d.raise * mult
                     };
                     self.raise_body(b, turns, reverse, events);
+                    self.blade_minds(-1, "minds_raised", events);
                 }
             }
             AssembleUndead => {

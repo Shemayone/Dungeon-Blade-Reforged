@@ -5,7 +5,7 @@
     most_open: 3,
     // How each speaker feels about a new looter, 0 to 10. A node of talk
     // moves it with `feels` and asks for it with `AtLeast` and `Below`.
-    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5 },
+    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5 },
     // Varashi's lover and the couple's tomb.
     vergevil: (
         // Days from his homecoming until he walks back to the tomb.
@@ -55,5 +55,38 @@
         no_mark: (60, 100),
         no_mark_stealth: 2,
         no_mark_backlash: 7,
+    ),
+    // The Dungeon Blade.
+    blade: (
+        // Heats it takes to put the pieces together, with the king's own
+        // hammer and with any other, how long each is, and how far the
+        // hammer carries.
+        heats: (4, 9),
+        heat_turns: 5,
+        heat_noise: 11,
+        // Crafting, for one who tries it without the smith.
+        alone: Severe,
+        // Hits a wound from it is worth, at the least, on the Wyrm and
+        // on its hands: Nordic, blood, elven.
+        least_hits: (4, 7, 5),
+        // Days the bound one goes without blood: low spirits, a point off
+        // every check, a light wound each night, a serious one.
+        hunger: (1, 2, 3, 5),
+        // How far the one that speaks hears hollow places on the march
+        // (twice that when he is let listen), and how far behind a door.
+        hears: 6,
+        hears_doors: 6,
+        listen_turns: 2,
+        // Below this regard he warns of nothing and shouts, this often
+        // and this loudly.
+        sulks_below: 3,
+        shouts_every: 40,
+        shout_noise: 12,
+        // Hild below ground: turns between two things she says, and how
+        // far that carries.
+        chatter_every: 25,
+        chatter_noise: 4,
+        // Dread that goes when he is let out.
+        freed_relief: 4,
     ),
 )

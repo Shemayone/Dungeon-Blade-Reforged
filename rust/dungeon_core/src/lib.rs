@@ -19,6 +19,7 @@ pub mod arcane_rites;
 pub mod audience;
 pub mod background;
 pub mod band;
+pub mod blade;
 pub mod blood;
 mod bogwalker;
 pub mod brew;

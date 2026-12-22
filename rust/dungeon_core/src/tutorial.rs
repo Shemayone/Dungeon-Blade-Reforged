@@ -171,6 +171,11 @@ impl World {
         })
     }
 
+    /// He has gone into the Dungeon Blade, and gives no more lessons.
+    pub(crate) fn guide_leaves(&mut self) {
+        self.guests.tutorial = Tutorial::Off;
+    }
+
     pub(crate) fn answer_guide(&mut self, choice: Choice, events: &mut Vec<Event>) {
         if !self.guide_waiting() {
             return;
@@ -197,6 +202,7 @@ impl World {
     /// otherwise the alehouse is his usual haunt.
     pub(crate) fn guide_near(&self) -> bool {
         self.at_camp()
+            && !self.guide_gone()
             && !self.guide_waiting()
             && self
                 .guide_position()
@@ -344,7 +350,7 @@ impl World {
     /// Once the invitation is settled and the guide is off duty, find him
     /// on the market road just east of the alehouse doors.
     pub fn radnar_at_alehouse(&self) -> Option<GridPos> {
-        if !self.at_camp() || self.over.is_some() {
+        if !self.at_camp() || self.over.is_some() || self.guide_gone() {
             return None;
         }
         match &self.guests.tutorial {

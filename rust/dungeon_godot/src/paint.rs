@@ -602,7 +602,13 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
 
     match kind {
         // Blades: a long line with a crossguard and grip.
-        K::Sword | K::TwoHandedSword | K::Dagger | K::Knife => {
+        K::Sword
+        | K::DungeonBlade
+        | K::HungryBlade
+        | K::SpeakingBlade
+        | K::TwoHandedSword
+        | K::Dagger
+        | K::Knife => {
             c.draw_line_ex(p(0.5, 0.08), p(0.5, 0.72), steel)
                 .width(thick)
                 .done();
@@ -836,6 +842,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Plank
         | K::BurialCloth
         | K::BrideBones
+        | K::BladePiece
         | K::Salt
         | K::Wax
         | K::SmallPot

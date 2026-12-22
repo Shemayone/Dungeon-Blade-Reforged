@@ -4,7 +4,7 @@
 const DialogueBook = (() => {
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
         "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads",
-        "elven"];
+        "elven", "blade"];
     const meetings = ["line", "reply", "follow"];
     const title = s => s.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 

@@ -658,6 +658,7 @@ impl World {
             Standing::Foes => {}
             Standing::Truce | Standing::Friends => {
                 self.say(g, &self.voice(g).betrayed, events);
+                self.blade_minds(-2, "minds_betrayed", events);
                 self.shift_regard(g, -2);
                 self.make_foes(g, events);
             }
@@ -749,6 +750,9 @@ impl World {
             finds.push(Find::plain(ItemKind::Torch));
         }
         // The last of a gang carried one of her letters.
+        if left == 1 {
+            self.crew_gives_blade(at);
+        }
         if left == 1 && self.gang_carries_letter() {
             finds.push(Find::plain(ItemKind::Letter));
         }

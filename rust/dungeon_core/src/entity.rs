@@ -659,6 +659,14 @@ pub enum ItemKind {
     BloodSkin,
     /// One that held blood, until it is washed.
     FoulSkin,
+    /// A third of the Dungeon Blade; the fuel is the hand that kept it.
+    BladePiece,
+    /// The Dungeon Blade as it was forged (`blade.rs`).
+    DungeonBlade,
+    /// Bound to the looter, and wants blood.
+    HungryBlade,
+    /// With Radnar in it.
+    SpeakingBlade,
 }
 
 impl ItemKind {
@@ -763,6 +771,10 @@ impl ItemKind {
         ItemKind::BurialCup,
         ItemKind::BloodSkin,
         ItemKind::FoulSkin,
+        ItemKind::BladePiece,
+        ItemKind::DungeonBlade,
+        ItemKind::HungryBlade,
+        ItemKind::SpeakingBlade,
     ];
 
     /// The kind's row in the item file.
@@ -1128,7 +1140,7 @@ impl Item {
         if self.eternal() {
             return self.eternal_name();
         }
-        if let Some(name) = self.poured_name() {
+        if let Some(name) = self.poured_name().or_else(|| self.piece_name()) {
             return name;
         }
         let kind = self.kind;

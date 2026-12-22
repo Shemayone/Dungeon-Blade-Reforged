@@ -356,6 +356,7 @@ impl World {
                 let who = match t {
                     Trader::Diggers => Some(Who::Diggers),
                     Trader::Witch => Some(Who::Witch),
+                    Trader::Smith => Some(Who::Smith),
                     _ => None,
                 };
                 if let Some(who) = who.filter(|_| more) {
@@ -662,6 +663,11 @@ mod tests {
                     Next::Page(Topic::Visit(Speaker::Trader(t), Subject::More))
                 );
                 assert_eq!(answer.replies[2].next, Next::Leave);
+            } else if t == Trader::Diggers {
+                // They have a story about a sword.
+                assert_eq!(replies.len(), 4);
+                let sword = crate::talk::Key::of("dig_sword");
+                assert_eq!(replies[2].next, Next::Page(Topic::Talk(sword)));
             } else {
                 assert_eq!(replies.len(), 3);
             }

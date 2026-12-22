@@ -3,7 +3,7 @@
 //! A lead belongs to the camp: the looter who takes the tent after a
 //! death goes on with it. What the page shows is read from the state of
 //! each quest, so nothing is kept twice. Each quest has a module of its
-//! own ([`crate::vergevil`], [`crate::elven`]); what is said is in [`crate::talk`].
+//! own ([`crate::vergevil`], [`crate::elven`], [`crate::blade`]); what is said is in [`crate::talk`].
 //!
 //! Numbers are in `data/leads.ron`, words in `data/text/leads.ron`.
 
@@ -126,6 +126,7 @@ pub struct Rules {
     pub regard: BTreeMap<Who, i8>,
     pub vergevil: VergevilRules,
     pub elven: crate::elven::ElvenRules,
+    pub blade: crate::blade::BladeRules,
 }
 
 pub fn rules() -> &'static Rules {
@@ -257,7 +258,7 @@ pub struct LeadPin {
 
 impl World {
     /// The field a place lies in, by name.
-    fn field_named(&self, slot: u16) -> String {
+    pub(crate) fn field_named(&self, slot: u16) -> String {
         self.region
             .as_ref()
             .and_then(|r| r.slots.get(slot as usize))
@@ -270,6 +271,7 @@ impl World {
             .vergevil_lead()
             .into_iter()
             .chain(self.elven_lead())
+            .chain(self.blade_lead())
             .collect();
         all.sort_by_key(|l| !l.open);
         all
@@ -331,5 +333,6 @@ impl World {
         self.quests.camp.regard.clear();
         self.vergevil_passes_on();
         self.elven_passes_on();
+        self.hild_at_her_place();
     }
 }

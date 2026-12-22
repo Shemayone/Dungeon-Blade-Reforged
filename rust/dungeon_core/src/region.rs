@@ -418,6 +418,7 @@ pub struct Traveller {
     tipsy_until: u64,
     leads: crate::leads::CampLeads,
     elven: crate::elven::ElvenCamp,
+    blade: crate::blade::BladeCamp,
     drank_day: Option<u64>,
 }
 
@@ -871,6 +872,7 @@ impl World {
             tipsy_until: self.brew.tipsy_until,
             leads: std::mem::take(&mut self.quests.camp),
             elven: std::mem::take(&mut self.elven.camp),
+            blade: std::mem::take(&mut self.blade.camp),
             drank_day: self.brew.drank_day,
         }
     }
@@ -940,7 +942,12 @@ impl World {
             }
         }
 
+        // Those who stayed behind in the other field are not here, and the
+        // number each had there is somebody else's here.
         let mut hire = t.hire;
+        for hand in hire.hands.iter_mut() {
+            hand.actor = None;
+        }
         for (h, mut actor, pack) in t.hands {
             actor.pos = GridPos::new(camp, actor.pos.x, actor.pos.y);
             actor.next_time = now;
@@ -948,15 +955,6 @@ impl World {
             self.actors.push(actor);
             hire.hands[h].actor = Some(id);
             hire.hands[h].pack = pack.map(|n| ContainerId(n + box_base));
-        }
-        // Those who stayed behind in the other field are not here.
-        for hand in hire.hands.iter_mut() {
-            if hand
-                .actor
-                .is_some_and(|a| a.0 as usize >= self.actors.len())
-            {
-                hand.actor = None;
-            }
         }
         self.hire = hire;
         self.dealings.street = t.street;
@@ -1033,6 +1031,7 @@ impl World {
         self.brew.drank_day = t.drank_day;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
+        self.blade.camp = t.blade;
         self.kept.0.clear();
         self.task = None;
         self.pending = None;

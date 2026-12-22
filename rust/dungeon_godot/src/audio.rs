@@ -554,6 +554,7 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::Coins => "coins",
         Sound::MetalDrop => "item_drop_metal",
         Sound::NotableFind => "notable_find",
+        Sound::SwordShout => "curse_toll",
     }
 }
 

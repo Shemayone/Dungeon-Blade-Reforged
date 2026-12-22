@@ -1805,6 +1805,9 @@ impl World {
         if self.promised(id) && self.carried_items().contains(&id) {
             return Some(&crate::story::words().patron.not_sold);
         }
+        if let Some(why) = self.blade_not_sold(id) {
+            return Some(why);
+        }
         (trader.specialist()
             && trader.row().avoids.contains(&self.item(id).kind)
             && self.carried_items().contains(&id))
@@ -1835,8 +1838,12 @@ impl World {
         {
             return None;
         }
-        // The buyer's reserve and the keepers' stone are never for sale.
-        if self.promised(id) || self.item(id).kind == ItemKind::SealStone {
+        // The buyer's reserve, the keepers' stone and the Dungeon Blade are
+        // never for sale.
+        if self.promised(id)
+            || self.blade_not_sold(id).is_some()
+            || self.item(id).kind == ItemKind::SealStone
+        {
             return None;
         }
         if trader.specialist() {

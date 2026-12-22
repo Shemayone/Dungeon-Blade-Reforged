@@ -702,9 +702,11 @@ impl World {
         // Against a spirit only the alloy of the old smiths bites whole,
         // and fire by half.
         let alloy = item.is_some_and(|i| {
-            self.item(i)
-                .quality
-                .is_some_and(|q| q.material == crate::entity::Material::MagicalAlloy)
+            let it = self.item(i);
+            it.kind.is_dungeon_blade()
+                || it
+                    .quality
+                    .is_some_and(|q| q.material == crate::entity::Material::MagicalAlloy)
         });
         let burning = item.is_some_and(|i| self.item(i).lit);
         // What is dry as tinder takes fire twice over.
@@ -791,6 +793,7 @@ impl World {
         } else {
             hits
         };
+        let hits = self.blade_wounds(target, item, hits, events);
         self.hurt_creature(target, hits, events);
         slot.creature(self, events);
     }

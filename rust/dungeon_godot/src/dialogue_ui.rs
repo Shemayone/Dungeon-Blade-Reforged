@@ -57,6 +57,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::Guide(_) => "portraits/radnar".into(),
         Portrait::Fighter => "portraits/varashi".into(),
         Portrait::Lover => "portraits/vergevil".into(),
+        Portrait::Blade => "portraits/speaking_blade".into(),
         Portrait::King => "portraits/taranor".into(),
         Portrait::Maelis => "portraits/maelis".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),
