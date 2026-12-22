@@ -396,6 +396,18 @@ impl World {
             .is_some_and(|d| d.false_grave == id)
     }
 
+    /// The same bearing is available to the campaign looter and the
+    /// player. Neither gets the distance to the true coffin.
+    pub(crate) fn decoy_direction(&self, id: StructureId) -> Option<crate::Dir8> {
+        let st = self.structure(id);
+        let decoy = self.burial_profile_at(st.pos)?.decoy?;
+        let real = self.structure(decoy.coffin);
+        if decoy.false_grave != id || st.state != OpenState::Open || !real.hidden {
+            return None;
+        }
+        crate::Dir8::toward(st.pos, real.pos)
+    }
+
     pub(crate) fn decoy_clue(&self, id: StructureId) -> Option<String> {
         let st = self.structure(id);
         let decoy = self.burial_profile_at(st.pos)?.decoy?;
@@ -407,7 +419,7 @@ impl World {
         if !real.hidden {
             return Some(t.empty.clone());
         }
-        let direction = crate::Dir8::toward(st.pos, real.pos)?;
+        let direction = self.decoy_direction(id)?;
         let clue = if floor(self, real.pos) {
             &t.decoy_floor
         } else {

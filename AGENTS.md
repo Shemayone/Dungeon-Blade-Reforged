@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 60.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 839 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 26 front-end tests, 72 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 840 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 26 front-end tests, 72 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -248,7 +248,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `hints.rs` | The diggers' boards and first-time hints |
 | `save.rs` | Saving, loading, the migration chain, field files, bones |
 | `data.rs`, `text.rs`, `names.rs` | Reading `data/` and `data/text`; looter names |
-| `campaign.rs` | Balance campaigns, including a test for escaping a darkness vault by snuffing the torch and waiting for the door |
+| `campaign.rs` | Balance campaigns. Tests cover escaping a darkness vault and spending time to discover and loot a wall cache. The looter follows decoy clues and returns to plundered graves when stuck in a bare field. |
 | `tools.rs`, `task.rs` | Climbing and looking gear; long jobs |
 
 ### The story
