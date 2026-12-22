@@ -19,7 +19,8 @@ const GROUND_Y: f32 = 405.;
 const WELL: Color = Color::from_rgba8(17, 26, 26, 255);
 const FITS: Color = Color::from_rgba8(133, 209, 137, 255);
 const BLOCKED: Color = Color::from_rgba8(244, 117, 87, 255);
-pub(crate) const COMMANDS: [(Key, &str); 7] = [
+pub(crate) const COMMANDS: [(Key, &str); 8] = [
+    (Key::SPACE, "Space  Use"),
     (Key::W, "W  Equip"),
     (Key::B, "B  Bag"),
     (Key::D, "D  Drop"),
@@ -69,7 +70,7 @@ fn slot_rect(slot: EquipSlot) -> Rect2 {
     )
 }
 
-fn capitalised(mut name: String) -> String {
+pub(crate) fn capitalised(mut name: String) -> String {
     if let Some(first) = name.get_mut(0..1) {
         first.make_ascii_uppercase();
     }
@@ -448,7 +449,7 @@ impl IControl for InventoryUi {
 
         for (i, &(_, label)) in COMMANDS.iter().enumerate() {
             let area = command_rect(i, size.x);
-            p.button(area, label, 12, area.contains_point(self.mouse));
+            p.button(area, label, 11, area.contains_point(self.mouse));
         }
         let hint = if let Some(held) = &self.held {
             match (spot, preview) {
@@ -503,6 +504,15 @@ impl IControl for InventoryUi {
         let Some(mut game) = self.game.clone() else {
             return;
         };
+        // The list of conditions lies over the pack and takes its clicks.
+        if game.bind().states_open() {
+            let point = self.base().get_position() + self.mouse;
+            game.call_deferred(
+                "states_click",
+                &[which.ord().to_variant(), point.to_variant()],
+            );
+            return;
+        }
         let width = self.base().get_size().x;
         if self.held.is_some() {
             if which == MouseButton::RIGHT {
@@ -546,11 +556,17 @@ impl IControl for InventoryUi {
         self.keyboard = false;
         match which {
             MouseButton::RIGHT if under.is_some() => {
+                let at = self.base().get_position() + self.mouse;
+                if let Some(mut game) = self.game.clone() {
+                    game.call_deferred("pack_menu", &[at.to_variant()]);
+                }
+            }
+            MouseButton::LEFT if button.is_shift_pressed() => self.split_under(),
+            MouseButton::LEFT if button.is_double_click() && under.is_some() => {
                 if let Some(mut game) = self.game.clone() {
                     game.call_deferred("pack_button", &[Key::ENTER.ord().to_variant()]);
                 }
             }
-            MouseButton::LEFT if button.is_shift_pressed() => self.split_under(),
             MouseButton::LEFT => self.pick_up(),
             _ => {}
         }
@@ -684,6 +700,15 @@ impl InventoryUi {
             .take(count)
             .position(|i| *i == item)
             .map(ground_rect)
+    }
+
+    /// Where the menu of the chosen item opens for the keyboard: at the
+    /// item's own corner.
+    pub(crate) fn menu_corner(&self, world: &World, storage: Option<ContainerId>) -> Vector2 {
+        let area = self
+            .pointed(world, storage)
+            .and_then(|id| self.rect_of(world, storage, id));
+        self.base().get_position() + area.map_or(self.mouse, |r| r.position + r.size * 0.75)
     }
 
     /// Turns the held item on its side, so it can be laid across.

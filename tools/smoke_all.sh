@@ -13,7 +13,9 @@
 # screenshots, saves and logs go (default /tmp/smoke). On a machine
 # without a display the script starts Godot under `xvfb-run`.
 #
-# A scenario passes when Godot exits with code 0. Its screenshots are in
+# A scenario passes when Godot exits with code 0 and the script says that
+# it finished. The windows may open under a pointer in use: the runs take
+# no notice of the real mouse and keys. Its screenshots are in
 # $OUT/<scenario>/ and its log in $OUT/<scenario>.log. `continue` is run
 # twice, after `save` and after `camp`, each time in the folder of the
 # scenario it continues.
@@ -41,6 +43,7 @@ FIRST=(
   "rope rope rope 7"
   "loot loot loot 7"
   "pack pack pack 7"
+  "context context context 7"
   "status status status 7"
   "traps traps traps 7"
   "rites rites rites 7"
@@ -160,6 +163,10 @@ for run in "${RUNS[@]}"; do
     res://tests/smoke.tscn -- "$dir" --seed="$seed" --scenario="$scenario" \
     --save="$dir/save" >"$OUT/$name.log" 2>&1
   code=$?
+  # Exit 0 alone is no proof: the game quits with it from its own menu.
+  if [ "$code" = 0 ] && ! grep -q "^script finished" "$OUT/$name.log"; then
+    code=unfinished
+  fi
   printf '%-16s exit %-3s %4ss\n' "$name" "$code" $(($(date +%s) - t0))
   if [ "$code" != 0 ]; then
     echo "--- the end of $OUT/$name.log:"

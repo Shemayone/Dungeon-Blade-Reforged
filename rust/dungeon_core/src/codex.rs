@@ -298,6 +298,15 @@ pub struct Codex {
 
 static CODEX: OnceLock<Codex> = OnceLock::new();
 
+/// What the looter sees on looking closely at a kind of thing.
+pub(crate) fn examine_item(kind: ItemKind) -> Option<&'static str> {
+    static LINES: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    LINES
+        .get_or_init(|| examines(include_str!("../../../data/text/items.ron")))
+        .get(&item_id(kind))
+        .map(String::as_str)
+}
+
 /// The encyclopedia, built on first use.
 pub fn codex() -> &'static Codex {
     CODEX.get_or_init(

@@ -67,7 +67,7 @@
             speech: "A ring in a handful of ash paid for my first book of spells. Look in urns and niches. Leave the heavy pieces if they slow you down. The dead have all the time in the world.",
             controls: (
                 ("{X}", "Open a nearby container. Watch the log for checks."),
-                ("Right click", "In the pack, transfer an item from open storage."),
+                ("Right click", "In the pack, see its uses. Double-click moves it."),
                 ("A", "In the pack, take everything that fits."),
                 ("{I}", "Check your load. Too much weight slows you down."),
             ),

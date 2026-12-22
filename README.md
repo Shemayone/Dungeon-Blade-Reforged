@@ -196,7 +196,7 @@ Every key can be changed under **Options**. These are the defaults.
 | B | Gather, brew and make, and read testaments |
 | U / C / I | Journal / character sheet / pack |
 | A | Your condition: every icon beside the bars and what it does. Point at an icon to read just that one. |
-| Click / right click | Use or walk / menu of everything you can do there |
+| Click / right click | Use or walk / menu of everything you can do there. Right-click yourself for what you carry, a pool or the well to fill a skin, or the belt and hands in the corner. |
 | + / - | Zoom |
 | F1 or ? | The list of keys |
 | F2 | The encyclopedia |
@@ -211,7 +211,8 @@ Press **I** to see your gear, carrying limit and free space. Point at an item fo
 
 | Control | In the pack |
 | --- | --- |
-| Right-click or Enter | Move between the bag and open storage. With storage closed, equip gear from the bag or stow it. |
+| Right-click or Space | Open the item's menu: eat, drink, light, bandage, read, throw, and every place it can go. A line that is barred says why. |
+| Double-click or Enter | Move between the bag and open storage. With storage closed, equip gear from the bag or stow it. |
 | Drag | Place an item in a slot or grid. Green shows where it fits. Drop on the ground strip or outside the panel to leave it at your feet. |
 | Right-click during a drag / Esc | Rotate the item / cancel placement |
 | Shift-click | Split a stack |

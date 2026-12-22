@@ -1,0 +1,54 @@
+// The menu a right click opens: over a thing in the pack, a thing lying
+// about, water, or the looter. `item_menu` in rust/dungeon_core/src/menu.rs
+// puts the lines together. A line about eating, drinking or throwing has
+// its words with the thing itself (beer.ron, provisions.rs, brew.rs).
+(
+    // Where a thing goes.
+    main_hand: "Hold it in the main hand",
+    off_hand: "Hold it in the off hand",
+    wear: "Put it on",
+    sling: "Sling it on your back",
+    bag: "Put it in the bag",
+    no_room: "It does not fit there as things lie now.",
+    belt: "Hang it at the belt",
+    belt_note: "Keys 1 and 2 use what hangs there.",
+    storage: "Put it in the {place}",
+    split: "Set {n} of them apart",
+    turn: "Turn it on its side",
+    drop: "Drop it at your feet",
+    examine: "Look at it closely",
+
+    // Fire and oil.
+    light: "Light it",
+    light_note: "It will burn for {turns} turns.",
+    snuff: "Put it out",
+    snuff_note: "{turns} turns of burning left in it.",
+    refill: "Fill it from an oil flask",
+    refill_note: "Uses up one flask from the bag.",
+    pour_oil: "Fill the lamp with it",
+    pour_oil_note: "Uses up the flask.",
+    no_lamp: "You carry no lamp that has burned dry.",
+
+    // Bandages.
+    bandage: "Bandage a wound",
+    treat_note: "Healing at {difficulty}, {chance}%, {turns} turns. Takes {need}.",
+    unhurt: "You have no wound that needs treating.",
+    poisoned: "There is poison in you. Take the antidote first.",
+    pressed: "Not with something at your throat.",
+    too_few: "It takes {need} and you have {have}.",
+
+    // Testaments and scrolls.
+    judge: "Look over the seal",
+    judge_note: "Lore at Hard, {turns} turns. Says whether it was left as a gift or a warning, and breaks nothing.",
+    judged: "You have looked that seal over already.",
+    open: "Break it open and read it",
+    open_note: "Lore at Standard, {turns} turns. Read, it sells for half.",
+    study: "Learn the rite on it",
+    study_note: "Lore at {difficulty}. Learned, the scroll goes to ash. A fumble ruins it.",
+
+    // The looter's own square.
+    yourself: "What you have on you",
+    water: "Standing water",
+    ground: "The ground here",
+    nothing: "You have nothing on you to eat, drink or use just now.",
+)

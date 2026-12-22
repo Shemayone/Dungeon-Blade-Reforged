@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 66.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 967 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 74 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 976 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 31 front-end tests, 75 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -112,7 +112,7 @@ The Cargo workspace root is the repository root (`Cargo.toml`, `Cargo.lock`, `ta
 4. Then the settle chain, in this order: `hire_settle`, `finch_settle`, `deep_settle`, `lord_settle`, `hand_settle`, `haunt_settle`, `settle_dread`, `story_settle`, `depths_settle`, `ending_settle`, `hints_settle`. A new system that must react after every action adds its settle step here, in the place its dependencies need.
 5. Returns the events: messages for the log, checks and attack rolls in full, sounds with their place, things spotted or lost, a trader opened, a beat of the story, the end.
 
-**Interactions.** Most of what the looter does to a thing goes through `World::interactions_at(pos)`, which lists `(InteractionTarget, Interaction)` pairs: Open, Take, Lift, Break, Unlock, Spike, BurnMold, Parley, CopyName and so on. The Use key (X), clicks and the right-click menu all read this list. At a trader, the offers are `Deal`s (`camp.rs`), and a parley's are `Approach`es (`faction.rs`).
+**Interactions.** Most of what the looter does to a thing goes through `World::interactions_at(pos)`, which lists `(InteractionTarget, Interaction)` pairs: Open, Take, Lift, Break, Unlock, Spike, BurnMold, Parley, CopyName and so on. The Use key (X), clicks and the right-click menu all read this list. The right-click menu puts `World::uses_at(pos)` before it, and over a thing in the pack or at the belt it is `World::item_menu` (`menu.rs`). At a trader, the offers are `Deal`s (`camp.rs`), and a parley's are `Approach`es (`faction.rs`).
 
 **Long work.** Digging, prying, breaking and climbing are `Job`s run as a task (`task.rs`) that continues over many turns until done, interrupted or stopped.
 
@@ -153,6 +153,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `dread.rs` | Dread against Nerve, fear bands (`Fear::Steady`, `Shaken`, `Haunted`), panic |
 | `status.rs` | Everything that helps, harms or changes the looter, for the icons. `World::statuses(Stride)` reads the live rules and gives each `Status` its words from `data/text/status.ron` with the numbers filled in, worst first. It stores nothing and changes nothing. A new lasting effect needs a line in the `statuses!` list, a row of text, an icon in `tools/art/status.py` in the same place, and a way into `qa_statuses`; the tests fail until all four exist. |
 | `carry.rs` (1,350) | Weight, burden bands, what a load does, packing |
+| `menu.rs` | The lines of the right-click menu: `item_uses` (eat, drink, light, bandage, read, and every row of the B and Z lists that is about the thing, by `about`), `item_menu` (those, then where it can go) and `uses_at` (a tile: food and drink lying there or on a table already looked over, water for a skin, the looter's own things). A barred line stays with its reason. Words in `data/text/menu.ron`. A new use of a thing needs a row in `use_label` or an arm in `about`, no work in the front end. A test walks every item kind. |
 | `provisions.rs` | Food, water and mood. `data/provisions.ron` grades food, drink and rest. `data/text/mood.ron` holds the five labels, meal preview and check modifier. Tests cover daily limits, the well, deprivation, recovery, actual rolls and odds. `check.rs` reads the modifier restored on load, replay, succession and travel. |
 
 ### Fighting and danger
@@ -296,6 +297,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
 | `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap, dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
+| `context_ui.rs` | The right-click window: title, numbered lines, and a note for the chosen one. `game.rs` fills it in `item_menu` and `tile_menu`; `context_pick` carries a line out, and an action that needs a tile goes to aiming by `start_aim`. |
 | `status_ui.rs` | The state icons beside the bars, the card under the pointer and the whole list on A. The first row stays over the pack. Tests cover the layout and compare the sheet with `Status::ALL`. |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
@@ -371,7 +373,7 @@ Pipe long test output through `grep -E "test result|panicked|FAILED"`: a failed 
 
 ## 10. Scripted runs: the smoke test and the playtest driver
 
-**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
+**The smoke test** is `godot/tests/smoke.gd` with `smoke.tscn`. Each scenario (`_run_<name>`) plays the real game by keys, clicks and test hooks, takes screenshots, and calls `_fail` (exit 1) when a step does not do what its picture is named for. `shield.gd` keeps the real mouse and keyboard out, so somebody can work at the same desk: send events with `SHIELD.send(event)`, because any other event is dropped. `tools/smoke_all.sh` runs them all in two sets (`a` and `b`, or scenario names), each with its own seed, output folder and save folder:
 
 ```sh
 GODOT=/path/to/godot OUT=/tmp/smoke tools/smoke_all.sh          # all
@@ -411,6 +413,8 @@ The `summons` run checks early homecoming, `guard_pixel`, the invitation, reload
 The `speakers` run visits the other starting traders and tests both ways a street conversation can start. `story` visits the Sealkeepers, `rumours` speaks to a retired looter and `gang` checks the same window underground. `tools/art/camp_portraits.py` builds the eleven new miniatures with `ONLY=camp_portraits python3 tools/art/build.py --extra`.
 
 The `opening` scenario checks the exported display mode, Godot face, crowned lich, automatic handoff, both Prologue choices, the film paths and aspect ratios, Esc and the title music. It shows the Barbarian and Necromancer before checking the blank slate’s unspent points warning. `music` skips the lich with Space and checks the music through character creation. `continue` clicks past the lich with a living looter.
+
+The `context` scenario opens the right-click window by mouse and by Space: a ration and a mug from the pack, a barred line, a mug on the ground, a pool and the belt. `context_line` reads the window and `context_point` says where to click for a line.
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 

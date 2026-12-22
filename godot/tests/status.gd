@@ -107,5 +107,5 @@ static func _click(test: Node, button: MouseButton, at: Vector2) -> void:
 		ev.position = at
 		ev.global_position = at
 		ev.pressed = pressed
-		Input.parse_input_event(ev)
+		preload("res://tests/shield.gd").send(ev)
 	await test.get_tree().process_frame

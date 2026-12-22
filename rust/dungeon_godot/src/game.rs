@@ -8,7 +8,7 @@ use dungeon_core::{
 };
 use godot::classes::{
     Camera2D, CanvasItem, CanvasLayer, INode2D, InputEvent, InputEventKey, InputEventMouseButton,
-    Label, Node2D, PopupMenu, Time,
+    Label, Node2D, Time,
 };
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
@@ -18,6 +18,7 @@ use crate::audio::{sound_id, Audio, Place};
 use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
 use crate::codex_ui::CodexUi;
+use crate::context_ui::{ContextUi, Line, Pick};
 use crate::creation_ui::CreationUi;
 use crate::dialogue_ui::DialogueUi;
 use crate::feedback::Feedback;
@@ -54,9 +55,8 @@ pub struct Game {
     /// goes away with it. False once the looter opens the pack.
     pack_for_storage: bool,
     camera: Option<Gd<Camera2D>>,
-    menu: Option<Gd<PopupMenu>>,
-    menu_actions: Vec<(InteractionTarget, Interaction)>,
-    menu_dig: Option<GridPos>,
+    /// The window a right click opens.
+    context: Option<Gd<ContextUi>>,
     choosing_dig: bool,
     aim: Option<(Action, GridPos, Option<GridPos>)>,
     log_label: Option<Gd<godot::classes::RichTextLabel>>,
@@ -201,10 +201,11 @@ Drag things between the slots, the bag, what stands open, and the strip of what 
 Tab: the next thing. Then W: wear or wield it.   B: into the bag.   D: drop it.
 A: take everything out of what stands open, or up off the ground.
 N: look into the next thing in reach, a chest or a hired hand's pack, even with a thing held.
-Right-click or Enter to transfer. Right-click while dragging to rotate. Shift-click to split.
+Right-click or Space for everything a thing is good for: eat, drink, light, read, throw.
+Double-click or Enter to transfer. Right-click while dragging to rotate. Shift-click to split.
 F3 tidies the bag. Scroll through a pile at your feet. Esc cancels a drag.
 
-Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
+Click: use or walk.   Right click: menu, also on yourself, on water and on the belt.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
 F2: the encyclopedia, with combat, magic, cairns, creatures, skills and items.   F4: review your guide's lessons.";
 
 #[godot_api]
@@ -223,9 +224,7 @@ impl INode2D for Game {
             open_storage: None,
             pack_for_storage: false,
             camera: None,
-            menu: None,
-            menu_actions: Vec::new(),
-            menu_dig: None,
+            context: None,
             choosing_dig: false,
             aim: None,
             log_label: None,
@@ -475,15 +474,14 @@ impl INode2D for Game {
         hud.add_child(&region);
         self.region_map = Some(region);
 
-        let mut menu = PopupMenu::new_alloc();
-        menu.set_theme(&theme);
-        menu.connect(
-            "index_pressed",
-            &Callable::from_object_method(&self.to_gd(), "on_menu_index"),
-        );
+        let mut context = ContextUi::new_alloc();
+        context.set_theme(&theme);
+        context.bind_mut().game = Some(self.to_gd());
+        context.set_size(crate::front::SIZE);
+        context.set_visible(false);
         // On the HUD layer so the camera zoom does not scale it.
-        hud.add_child(&menu);
-        self.menu = Some(menu);
+        hud.add_child(&context);
+        self.context = Some(context);
 
         // The keys, on F1.
         let mut help_panel = godot::classes::PanelContainer::new_alloc();
@@ -640,6 +638,7 @@ impl INode2D for Game {
         let beat = |t: f64| (t * 8.0) as u64;
         if self.playing
             && !self.dialogue_open()
+            && !self.context_open()
             && self.world.panicking() > 0
             && self.world.death().is_none()
             && beat(self.anim_time) != beat(self.anim_time - delta)
@@ -652,6 +651,7 @@ impl INode2D for Game {
             for n in 0..6 {
                 let walking = self.world.task().is_none() && self.world.walk().is_some();
                 if self.dialogue_open()
+                    || self.context_open()
                     || (self.world.task().is_none() && !walking)
                     || self.world.death().is_some()
                 {
@@ -1408,6 +1408,14 @@ impl Game {
             }
             return;
         }
+        if self.context_open() {
+            if let Ok(key) = event.try_cast::<InputEventKey>() {
+                if let Some(menu) = self.context.as_mut().filter(|_| key.is_pressed()) {
+                    menu.bind_mut().key(key.get_keycode());
+                }
+            }
+            return;
+        }
         if self.dialogue_open() {
             if let Ok(key) = event.try_cast::<InputEventKey>() {
                 if key.is_pressed() {
@@ -1471,8 +1479,14 @@ impl Game {
         }
     }
 
-    fn states_open(&self) -> bool {
+    pub(crate) fn states_open(&self) -> bool {
         self.states.as_ref().is_some_and(|s| s.bind().is_open())
+    }
+
+    /// A click that landed on the pack while the list lay over it.
+    #[func]
+    fn states_click(&mut self, button: i32, point: Vector2) {
+        self.click_states(MouseButton::from_ord(button), point);
     }
 
     /// Gives a click to the icons first. The map, a trader's list and an
@@ -4764,19 +4778,8 @@ impl Game {
         let Some(chosen) = self.camp.as_mut().and_then(|c| c.bind_mut().chosen()) else {
             return;
         };
-        if let Ok(action) = chosen {
-            let aimed = match action {
-                Action::Spell(s, ..) => s.def().range > 0,
-                Action::Liquid(c) => c.needs_aim(),
-                Action::Undead(c) => c.needs_aim(),
-                _ => false,
-            };
-            if aimed {
-                self.close_camp();
-                self.aim = Some((action, self.world.player().pos, None));
-                self.log(spells::line("target"));
-                return;
-            }
+        if chosen.as_ref().is_ok_and(|a| self.start_aim(*a)) {
+            return;
         }
         // The pack is looked into with the list out of the way, and a
         // rite is watched with it out of the way.
@@ -4838,7 +4841,6 @@ impl Game {
         }
     }
 
-    /// An entry of the right-click menu was chosen.
     /// Who the looter is, when and where: for the test scripts.
     #[func]
     fn state_line(&self) -> GString {
@@ -4857,15 +4859,92 @@ impl Game {
         )
     }
 
+    /// A line of the right-click window was chosen. Deferred from a click.
     #[func]
-    fn on_menu_index(&mut self, index: i64) {
-        if let Some((target, action)) = self.menu_actions.get(index as usize).copied() {
-            self.perform(target, action);
-        } else if index as usize == self.menu_actions.len() {
-            if let Some(at) = self.menu_dig.take() {
-                self.act(Action::Dig(at));
+    fn context_pick(&mut self, index: i64) {
+        let Some(mut menu) = self.context.clone().filter(|_| self.context_open()) else {
+            return;
+        };
+        let item = menu.bind().item;
+        let Some(pick) = menu.bind_mut().take(index as usize) else {
+            return;
+        };
+        if self.world.death().is_some() {
+            return;
+        }
+        match pick {
+            Pick::Interact(target, action) => self.perform(target, action),
+            Pick::Dig(at) => self.act(Action::Dig(at)),
+            Pick::Act(action) if self.start_aim(action) => {}
+            Pick::Act(action) => {
+                if matches!(
+                    action,
+                    Action::ReadTestament(_) | Action::Study(_) | Action::StudySpell(..)
+                ) {
+                    self.audio.play("page_turn");
+                }
+                self.act(action);
             }
         }
+        // The pack keeps the thing chosen for the keys and buttons.
+        if self.inventory_visible() && item.is_some() {
+            if let Some(mut pack) = self.inventory.clone() {
+                pack.bind_mut().select(&self.world, item);
+            }
+        }
+        self.refresh_ui();
+    }
+
+    /// The menu of a thing on the pack screen, its corner at `at`.
+    #[func]
+    pub(crate) fn pack_menu(&mut self, at: Vector2) {
+        if !self.inventory_visible() || self.world.death().is_some() {
+            return;
+        }
+        let storage = self.shown_storage();
+        let item = self
+            .inventory
+            .as_ref()
+            .and_then(|pack| pack.bind().pointed(&self.world, storage));
+        match item {
+            Some(item) => self.item_menu(item, storage, at),
+            None => self.log("Point at a thing, or choose one with Tab, first."),
+        }
+    }
+
+    /// The right-click window as text, or nothing when it is away: for
+    /// the test scripts.
+    #[func]
+    fn context_line(&self) -> GString {
+        self.context
+            .as_ref()
+            .filter(|_| self.context_open())
+            .map_or_else(GString::new, |c| GString::from(c.bind().summary().as_str()))
+    }
+
+    /// Where to click for the first line that starts with a label.
+    #[func]
+    fn context_point(&self, label: GString) -> Vector2 {
+        self.context
+            .as_ref()
+            .filter(|_| self.context_open())
+            .and_then(|c| c.bind().point_of(&label.to_string()))
+            .unwrap_or(Vector2::new(-1.0, -1.0))
+    }
+}
+
+/// Parts what a menu line does from its odds and costs in brackets,
+/// which go in the note. A bare chance stays on the line.
+fn split_note(label: String) -> (String, String) {
+    match label.strip_suffix(')').and_then(|l| l.split_once(" (")) {
+        Some((what, note)) if note.len() > 5 => {
+            let mut note = note.to_string();
+            if let Some(first) = note.get_mut(0..1) {
+                first.make_ascii_uppercase();
+            }
+            (what.to_string(), format!("{note}."))
+        }
+        _ => (label, String::new()),
     }
 }
 
@@ -4926,6 +5005,104 @@ struct GroundLook {
 }
 
 impl Game {
+    /// Puts away what is open and lets the player choose a tile, for an
+    /// action that needs one. False when this one does not.
+    fn start_aim(&mut self, action: Action) -> bool {
+        let aimed = match action {
+            Action::Spell(s, ..) => s.def().range > 0,
+            Action::Liquid(c) => c.needs_aim(),
+            Action::Undead(c) => c.needs_aim(),
+            _ => false,
+        };
+        if aimed {
+            self.close_camp();
+            if self.inventory_visible() {
+                self.set_inventory_visible(false);
+            }
+            self.aim = Some((action, self.world.player().pos, None));
+            self.log(spells::line("target"));
+        }
+        aimed
+    }
+
+    pub(crate) fn context_open(&self) -> bool {
+        self.context.as_ref().is_some_and(|c| c.is_visible())
+    }
+
+    fn close_context(&mut self) {
+        if let Some(menu) = &mut self.context {
+            menu.bind_mut().put_away();
+        }
+    }
+
+    fn item_menu(&mut self, item: dungeon_core::ItemId, beside: Option<ContainerId>, at: Vector2) {
+        let lines = self
+            .world
+            .item_menu(item, beside)
+            .into_iter()
+            .map(Line::from)
+            .collect();
+        let it = self.world.item(item).clone();
+        if let Some(menu) = &mut self.context {
+            menu.bind_mut().show(
+                crate::inventory_ui::capitalised(it.display_name()),
+                Some((item, it)),
+                lines,
+                at,
+            );
+        }
+    }
+
+    /// Everything that can be done on a tile: what is there to eat,
+    /// drink or fill first, then what hands can do, then digging.
+    fn tile_menu(&mut self, pos: GridPos, dig: Option<&str>, at: Vector2) {
+        let words = dungeon_core::menu::words();
+        let mut lines: Vec<Line> = self
+            .world
+            .uses_at(pos)
+            .into_iter()
+            .map(Line::from)
+            .collect();
+        let hands = self.world.interactions_at(pos);
+        let title = match hands
+            .iter()
+            .find(|(t, _)| !matches!(t, InteractionTarget::ItemsAt(_)))
+        {
+            Some((InteractionTarget::Item(i), _)) => self.world.item(*i).display_name(),
+            Some((InteractionTarget::Actor(a), _)) => self.world.actor_name(*a).to_string(),
+            Some((target, _)) => self.target_name(*target).to_string(),
+            None if pos == self.world.player().pos => words.yourself.clone(),
+            None if dig.is_some() => words.ground.clone(),
+            None => words.water.clone(),
+        };
+        lines.extend(hands.into_iter().map(|(target, action)| {
+            let (label, note) = split_note(self.menu_label(target, action));
+            Line {
+                label,
+                note,
+                live: true,
+                pick: Pick::Interact(target, action),
+            }
+        }));
+        lines.extend(dig.map(|label| {
+            let (label, note) = split_note(label.to_owned());
+            Line {
+                label,
+                note,
+                live: true,
+                pick: Pick::Dig(pos),
+            }
+        }));
+        if lines.is_empty() {
+            self.log(&words.nothing);
+            return;
+        }
+        if let Some(menu) = &mut self.context {
+            menu.bind_mut()
+                .show(crate::inventory_ui::capitalised(title), None, lines, at);
+        }
+    }
+
     /// What the ground of a cell looks like to the looter.
     fn ground_look(&self, pos: GridPos, cell: &dungeon_core::Cell) -> GroundLook {
         let door_closed = cell.structures.iter().any(|s| {
@@ -5658,7 +5835,7 @@ impl Game {
         self.qa_old_rites = false;
         self.choosing_dig = false;
         self.aim = None;
-        self.menu_dig = None;
+        self.close_context();
         self.feedback = Feedback::default();
         // The ghosts of the place know who died here before.
         let dead = dungeon_core::save::bones(self.save_dir())
@@ -6341,11 +6518,23 @@ impl Game {
         if inv.bind().dragging() && key != Key::N {
             return matches!(
                 key,
-                Key::TAB | Key::F3 | Key::ENTER | Key::KP_ENTER | Key::W | Key::B | Key::D | Key::A
+                Key::TAB
+                    | Key::SPACE
+                    | Key::F3
+                    | Key::ENTER
+                    | Key::KP_ENTER
+                    | Key::W
+                    | Key::B
+                    | Key::D
+                    | Key::A
             );
         }
         let pointed = inv.bind().pointed(&self.world, storage);
         match key {
+            Key::SPACE | Key::MENU => {
+                let corner = inv.bind().menu_corner(&self.world, storage);
+                self.pack_menu(corner);
+            }
             Key::TAB => {
                 let all = InventoryUi::items_in_order(&self.world, storage);
                 let at = pointed.and_then(|p| all.iter().position(|i| *i == p));
@@ -6631,6 +6820,7 @@ impl Game {
 
     /// Shows how the expedition ended.
     fn show_death(&mut self, cause: &str) {
+        self.close_context();
         let player = self.world.player();
         let mut carried: Vec<String> = self
             .world
@@ -7399,7 +7589,7 @@ impl Game {
             || self.world.walk().is_some()
             || self.world.panicking() > 0
             || self.world.silver_question().is_some()
-            || self.menu.as_ref().is_some_and(|menu| menu.is_visible())
+            || self.context_open()
             || !self.choices.is_empty()
             || !self.choice_groups.is_empty()
         {
@@ -8889,7 +9079,22 @@ impl Game {
         let dig = (button == MouseButton::RIGHT)
             .then(|| self.world.dig_label(tile))
             .flatten();
-        let Some(pos) = self.pointed_at(local).or(dig.map(|_| tile)) else {
+        if button == MouseButton::RIGHT {
+            // The hand bar lies over the map.
+            if let Some(n) = crate::hud_ui::hand_at(point).filter(|_| !self.inventory_visible()) {
+                if let Some(item) = crate::hud_ui::in_hand(&self.world, n) {
+                    self.item_menu(item, None, point);
+                }
+                return;
+            }
+        }
+        // Water and the looter's own tile answer a right click though
+        // nothing stands there to be pointed at.
+        let bare = button == MouseButton::RIGHT
+            && (tile == self.world.player().pos
+                || dig.is_some()
+                || !self.world.uses_at(tile).is_empty());
+        let Some(pos) = self.pointed_at(local).or(bare.then_some(tile)) else {
             return;
         };
         if button == MouseButton::LEFT {
@@ -8951,14 +9156,8 @@ impl Game {
                 self.act(Action::Travel(pos.x, pos.y));
             }
         } else if button == MouseButton::RIGHT {
-            self.menu_actions = self.world.interactions_at(pos);
-            self.menu_dig = dig.map(|_| pos);
-            if let Some(walker) = self
-                .world
-                .walkers()
-                .iter()
-                .find(|w| w.pos == pos && self.menu_actions.is_empty())
-            {
+            let idle = self.world.interactions_at(pos).is_empty();
+            if let Some(walker) = self.world.walkers().iter().find(|w| w.pos == pos && idle) {
                 let line = self.world.walker_description(*walker);
                 self.log(&line);
                 return;
@@ -8969,26 +9168,7 @@ impl Game {
                 }
                 return;
             }
-            let labels: Vec<String> = self
-                .menu_actions
-                .iter()
-                .map(|(t, a)| self.menu_label(*t, *a))
-                .chain(dig.map(str::to_owned))
-                .collect();
-            let at = self
-                .base()
-                .get_viewport()
-                .map(|v| v.get_mouse_position())
-                .unwrap_or_default();
-            if let Some(menu) = &mut self.menu {
-                menu.clear();
-                for label in &labels {
-                    menu.add_item(label);
-                }
-                menu.set_position(Vector2i::new(at.x as i32, at.y as i32));
-                menu.reset_size();
-                menu.popup();
-            }
+            self.tile_menu(pos, dig, point);
         }
     }
 
