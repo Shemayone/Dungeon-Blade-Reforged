@@ -913,7 +913,7 @@ impl World {
         self.use_label(id).is_some()
     }
 
-    fn use_label(&self, id: ItemId) -> Option<(String, String, bool)> {
+    pub(crate) fn use_label(&self, id: ItemId) -> Option<(String, String, bool)> {
         let d = recipes();
         let health = &self.player().health;
         Some(match self.item(id).kind {
@@ -924,7 +924,7 @@ impl World {
                 "It goes in your journal.".to_string(),
                 true,
             ),
-            ItemKind::Waterskin => self.skin_label(),
+            ItemKind::Waterskin => self.skin_label(id),
             kind @ (ItemKind::WoodenMug | ItemKind::BeerSkin) => {
                 let label = if kind == ItemKind::WoodenMug {
                     &BEER.drink_mug
@@ -1133,12 +1133,25 @@ impl World {
         })
     }
 
-    /// Drinks, swallows or pours out a carried thing.
+    /// Drinks, swallows or pours out a carried thing, or eats and drinks
+    /// what lies within reach.
     pub(crate) fn use_item(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
-        if !self.carried_items().contains(&id) {
+        if !self.usable_here(id) {
             say(events, "You do not have that to hand.");
             return cost::FREE;
         }
+        // Eating off a dead man's table is touching his goods.
+        let lying = (!self.carried_items().contains(&id))
+            .then(|| self.item_pos(id))
+            .flatten();
+        let spent = self.use_in_hand(id, events);
+        if spent > 0 && lying.is_some() {
+            self.handled(lying, Sound::ItemTake, events);
+        }
+        spent
+    }
+
+    fn use_in_hand(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
         let Some((_, note, live)) = self.use_label(id) else {
             say(
                 events,
@@ -1164,7 +1177,7 @@ impl World {
                 self.read_letter(events);
                 return cost::WAIT;
             }
-            ItemKind::Waterskin => return self.use_skin(events),
+            ItemKind::Waterskin => return self.use_skin(id, events),
             ItemKind::WoodenMug | ItemKind::BeerSkin => {
                 let vessel = &mut self.items[id.0 as usize];
                 vessel.fuel -= 1;

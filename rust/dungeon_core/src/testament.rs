@@ -326,6 +326,11 @@ impl World {
         rows
     }
 
+    /// Whether the looter has looked over the seal of a testament.
+    pub(crate) fn seal_judged(&self, id: ItemId) -> bool {
+        self.lore.judged.iter().any(|(j, _)| *j == id)
+    }
+
     /// Reads the seal of a testament without breaking it.
     pub(crate) fn judge_testament(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
         let d = rules();

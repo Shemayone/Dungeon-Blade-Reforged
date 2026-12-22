@@ -885,6 +885,9 @@ impl World {
                     "You see: {}.",
                     self.item(i).display_name()
                 )));
+                if let Some(text) = crate::codex::examine_item(self.item(i).kind) {
+                    events.push(Event::Message(text.to_string()));
+                }
                 let history = self
                     .item(i)
                     .piece

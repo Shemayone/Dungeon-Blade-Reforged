@@ -2362,7 +2362,7 @@
             kind: Item,
             lead: [
                 "A leather skin holding four days' water. The outfitter sells them for 2 silver, and every looter sets out with one.",
-                "At a dawn away from camp, a looter who has not drunk that day drinks a day's water from it. Drink by choice or top up at standing water or a bog with B. In camp, use B beside the well or ask the keeper for free water. She can fill an empty skin with beer instead. Beer lifts spirits but does not quench thirst.",
+                "At a dawn away from camp, a looter who has not drunk that day drinks a day's water from it. Drink by choice with a right click on it, or right-click standing water or a bog to top up. In camp, right-click the well or ask the keeper for free water. She can fill an empty skin with beer instead. Beer lifts spirits but does not quench thirst.",
                 "A looter with no water wakes thirsty: 1 off every check for each dry dawn, to 3, until they drink. After the second dry dawn, each one more is a light wound.",
             ],
         ),
@@ -2371,7 +2371,7 @@
             id: "wooden_mug",
             kind: Item,
             lead: [
-                "The alehouse keeper sells beer by the mug. Drink it from the making list (B) and keep the mug for a refill.",
+                "The alehouse keeper sells beer by the mug. Right-click it to drink, in the pack or where it stands, and keep the mug for a refill.",
                 "A beer lifts a looter's mood. Only the best drink of the day counts. For the road, ask the keeper for a [[beer_skin]].",
             ],
         ),
@@ -2379,7 +2379,7 @@
             id: "beer_skin",
             kind: Item,
             lead: [
-                "Give the alehouse keeper an empty [[waterskin]] to fill with beer. Drink one serving at a time from the making list (B). The last leaves the skin empty again.",
+                "Give the alehouse keeper an empty [[waterskin]] to fill with beer. Right-click it to drink one serving at a time. The last leaves the skin empty again.",
                 "Carry water separately. Beer lifts the spirits, but a looter still needs water at dawn and for rites.",
             ],
         ),

@@ -535,6 +535,19 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Right-click menus for usable things, 22 December 2026 (no save change)
+
+Petr asked that things such as beer mugs and rations answer a right click with a context window. Rations, water and beer already had their effects, but only the B list and the belt keys reached them.
+
+- **Built:** `menu.rs` puts together the lines for a thing (`item_menu`) and for a tile (`uses_at`). `context_ui.rs` is the window, in place of Godot's popup: numbered lines, mouse or keys, and a note on what the chosen line does. It opens over anything in the pack, on the belt and hands in the corner, on things lying about, on pools and the well, and on the looter's own tile.
+- **A barred use stays on the menu with its reason**, so a looter who has eaten today reads why the ration waits, instead of wondering whether it can be eaten at all.
+- **Food and drink are taken where they lie.** `UseItem` accepts a ration, skin, mug, draught, antidote or flask within reach on the ground or in an open container. Everything else must still be carried. Taking a drink off a tomb's own table disturbs its owner as picking it up does. The map's menu offers what is on a table only once the looter has looked it over, so it gives nothing away and skips no trap.
+- **The skin under the pointer is the one used**, then the fullest of the others.
+- **Double-click moves things now.** Right-click used to transfer between the pack and open storage. That gesture went to the menu, so double-click has it, beside Enter. Space opens the menu from the keyboard, because X already lists what is in reach.
+- **Work and walking wait while the window is open**, so its lines cannot go out of date.
+- **Looking closely** at a thing now prints its description, which only the encyclopedia showed before.
+- **Owed:** pouring from one vessel into another, which waits on the design of the elven blood errand. `about` in `menu.rs` says where it goes.
+
 ### The crowned lich at launch, 21 December 2026 (save version 56)
 
 Petr chose the crowned skull from six desktop icons. Its crown and bright eyes follow the dead king on the title screen. The native boot card and the first frame of the animation share one drawing so the game can take over without a jump. The blue face becomes the [lich](play/lich.png) and goes dark from the hem upwards, leaving the eyes last. The five-second animation runs once at launch. A key or click skips it to the king's audience. The movie waits for the animation to end so the horn and picture start together. Replaying a film from the menu goes straight to the film.
