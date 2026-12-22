@@ -201,6 +201,40 @@ fn value<T: Copy>(pair: (T, T), power: Power) -> T {
     }
 }
 
+/// How far the wizard's light shines.
+pub(crate) fn orb_reach() -> i32 {
+    rules().orb.radius
+}
+
+impl Arcane {
+    /// The turn a shield that turned on its caster stops costing Defence.
+    pub(crate) fn penalty_until(&self) -> u64 {
+        self.penalty_until
+    }
+
+    /// The turn a mist gone wrong lets its caster act again.
+    pub(crate) fn dizzy_until(&self) -> u64 {
+        self.dizzy_until
+    }
+
+    /// For the test scripts: every one of these spells at once, good and
+    /// gone wrong.
+    pub(crate) fn qa_all(&mut self, at: GridPos, now: u64) {
+        self.shield = 3;
+        self.mist_until = now + 30;
+        self.orb_until = now + 320;
+        self.wall_until = now + 15;
+        self.footsteps = Some(Footsteps {
+            at,
+            until: now + 10,
+            next: now + 1,
+            toward: None,
+        });
+        self.penalty_until = now + 10;
+        self.dizzy_until = now + 3;
+    }
+}
+
 impl World {
     pub fn arcane(&self) -> &Arcane {
         &self.magic.arcane

@@ -21,6 +21,9 @@ extends Node
 ## `--scenario=discoveries` searches a generated crypt wall for a loose
 ## stone, a plastered niche and the door to a sealed burial chamber.
 ## It also walks into passive range and checks the gold brackets and disturbance.
+## `--scenario=status` reads the icons of what helps and ails the looter:
+## the card under the pointer, the list on A, and their place beside the
+## pack, the sheet and work in hand.
 ## `--scenario=schools` fills and throws an amphora, then ignites the
 ## oil by aiming a spell scroll with the keyboard.
 ## `--scenario=rituals` checks the kit, permanent sacrifices, stopping a
@@ -277,6 +280,8 @@ func _ready() -> void:
 		await _run_rope()
 	elif scenario == "pack":
 		await _run_pack()
+	elif scenario == "status":
+		await preload("res://tests/status.gd").run(self)
 	elif scenario == "loot":
 		await _run_loot()
 	elif scenario == "traps":
@@ -5367,7 +5372,7 @@ func _run_tutorial() -> void:
 	game.options_line("open")
 	game.options_line("select 0")
 	game.options_line("key Right")
-	game.options_line("select 41") # Review guide lessons
+	game.options_line("select 42") # Review guide lessons
 	game.options_line("key Enter")
 	game.options_line("key F5")
 	game.options_line("key Escape")

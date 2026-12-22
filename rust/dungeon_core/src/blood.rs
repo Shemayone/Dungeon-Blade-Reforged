@@ -70,7 +70,21 @@ pub struct Blood {
     nimble: bool,
     veins: Vec<Vein>,
 }
+/// How near the other half of a blood mirror has to be.
+pub(crate) fn mirror_reach() -> u32 {
+    R.mirror_reach
+}
 impl Blood {
+    /// The turn thickened blood runs freely again.
+    pub(crate) fn heavy_until(&self) -> u64 {
+        self.heavy_until
+    }
+    /// For the test scripts: every one of these spells at once.
+    pub(crate) fn qa_all(&mut self, foe: ActorId, now: u64) {
+        self.iron_until = now + 20;
+        self.heavy_until = now + 20;
+        self.mirror = Some((foe, now + 20));
+    }
     pub(crate) fn leave_field(&mut self) {
         self.veins.clear();
         self.mirror = None;

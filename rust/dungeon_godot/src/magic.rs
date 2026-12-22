@@ -827,53 +827,6 @@ fn scroll(c: &mut Gd<CanvasItem>, at: Vector2, phase: f32) {
     }
 }
 
-// These marks follow the active effects. Loading, expiry and crossing a
-// level need no special handling and no animation state survives a save.
-pub fn durations(w: &World) -> impl Iterator<Item = (&'static str, u64)> {
-    let s = w.sorcery();
-    let l = w.later();
-    let now = w.turn();
-    let a = w.arcane();
-    let expiry = |pair: Option<(ActorId, u64)>| {
-        pair.filter(|(id, _)| w.actor(*id).alive)
-            .map_or(0, |(_, until)| until)
-    };
-    [
-        (Rite::Shroud.name(), l.shroud_until),
-        (Rite::CallTheBones.name(), expiry(l.called)),
-        (Rite::BindTheRisen.name(), expiry(s.bound_dead)),
-        (Rite::GraveSight.name(), l.grave_until),
-        (Rite::RedSight.name(), s.red_until),
-        (
-            dungeon_core::ritual::Ritual::BloodScrying.name(),
-            w.scry_until(),
-        ),
-        (Rite::BorrowedStrength.name(), l.strong_until),
-        (Spell::Mistform.name(), a.mist_until),
-        (Spell::WizardLightOrb.name(), a.orb_until),
-        (Spell::WallOfForce.name(), a.wall_until),
-        (
-            Spell::PhantomFootsteps.name(),
-            a.footsteps.as_ref().map_or(0, |f| f.until),
-        ),
-        (Spell::Ironblood.name(), w.blood().iron_until),
-        (Spell::BloodMirror.name(), expiry(w.blood().mirror)),
-        (
-            dungeon_core::hints::words().magic.darkness.as_str(),
-            s.dark_until,
-        ),
-    ]
-    .into_iter()
-    .chain(
-        w.necro_timers()
-            .into_iter()
-            .map(|(s, until)| (s.name(), until)),
-    )
-    .filter(move |(_, until)| *until > now)
-    .map(move |(name, until)| (name, until - now))
-    .chain((a.shield > 0).then_some((Spell::SpellShield.name(), u64::from(a.shield))))
-}
-
 pub fn veil(c: &mut Gd<CanvasItem>, at: Vector2, time: f32) {
     for n in 0..6 {
         let step = (time * 9.) as i32 + n * 5;
@@ -903,6 +856,7 @@ pub fn ally_mark(c: &mut Gd<CanvasItem>, w: &World, id: ActorId, at: Vector2) {
 mod tests {
     use super::*;
     use crate::{feedback::Feedback, qa::magic_arena};
+    use dungeon_core::status::Stride;
     use dungeon_core::{Action, Event};
 
     fn play(case: &str, seed: u64) -> (World, Feedback) {
@@ -1067,12 +1021,18 @@ mod tests {
         );
         assert!(f.magic.is_none());
         assert!(f.figure(id, &w, Pose::Idle).is_some());
-        assert_eq!(durations(&w).next(), Some((Rite::CallTheBones.name(), 90)));
+        let left = |w: &World, rite: Rite| {
+            w.statuses(Stride::Walk)
+                .into_iter()
+                .find(|c| c.name == rite.name())
+                .map(|c| c.left)
+        };
+        assert_eq!(left(&w, Rite::CallTheBones), Some(Some(90)));
         let (mut w, _) = play("shroud", 7);
-        assert_eq!(durations(&w).next(), Some((Rite::Shroud.name(), 55)));
+        assert_eq!(left(&w, Rite::Shroud), Some(Some(55)));
         for _ in 0..55 {
             w.perform(Action::Wait);
         }
-        assert!(durations(&w).next().is_none());
+        assert_eq!(left(&w, Rite::Shroud), None);
     }
 }

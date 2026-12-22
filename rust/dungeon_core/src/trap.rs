@@ -849,11 +849,16 @@ impl World {
 
     /// The cloud the looter is standing in.
     pub fn cloud_here(&self) -> Option<TrapKind> {
+        self.gas_here().map(|(kind, _)| kind)
+    }
+
+    /// The gas the looter stands in, and the turn it thins out.
+    pub(crate) fn gas_here(&self) -> Option<(TrapKind, u64)> {
         let here = self.player().pos;
         self.clouds
             .iter()
             .find(|c| c.pos.level == here.level && c.pos.distance(here) <= 1)
-            .map(|c| c.kind)
+            .map(|c| (c.kind, c.until))
     }
 
     /// Each whole turn in a cloud: choke, sleep or panic, unless the
