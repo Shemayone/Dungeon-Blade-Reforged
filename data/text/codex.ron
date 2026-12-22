@@ -3579,7 +3579,7 @@
             kind: Item,
             lead: [
                 "Hard bread, hard cheese and dried meat, a day's food for one. The outfitter sells them for 1 silver, and every looter sets out with one.",
-                "Eaten by choice (on the making list, B), a ration gives back 4 stamina at once and keeps hunger off until the next dawn, once a day. At a dawn away from camp, a looter who has not eaten that day eats one from the pack if there is one, for no stamina. In camp the looter eats at the fire and needs none.",
+                "Eaten by choice, with a right click on it, a ration gives back 4 stamina at once and keeps hunger off until the next dawn, once a day. At a dawn away from camp, a looter who has not eaten that day eats one from the pack if there is one, for no stamina. In camp the looter eats at the fire and needs none.",
                 "A looter with nothing to eat wakes hungry: the stamina pool is halved until a ration is eaten. After the third hungry dawn, each one more is a light wound.",
             ],
         ),
@@ -3588,7 +3588,7 @@
             kind: Item,
             lead: [
                 "A leather skin holding four days' water. The outfitter sells them for 2 silver, and every looter sets out with one.",
-                "At a dawn away from camp, a looter who has not drunk that day drinks a day's water from it. B also drinks by choice, and tops the skin up at standing water or a bog. In camp it is filled at the well, or by the keeper for nothing. She can fill an empty skin with beer instead. Beer lifts spirits but does not quench thirst.",
+                "At a dawn away from camp, a looter who has not drunk that day drinks a day's water from it. A right click on it drinks by choice, and a right click on standing water or a bog tops it up. In camp it is filled at the well in the same way, or by the keeper for nothing. She can fill an empty skin with beer instead. Beer lifts spirits but does not quench thirst.",
                 "A looter with no water wakes thirsty: 1 off every check for each dry dawn, to 3, until they drink. After the second dry dawn, each one more is a light wound.",
             ],
         ),
@@ -3596,7 +3596,7 @@
             id: "wooden_mug",
             kind: Item,
             lead: [
-                "The alehouse keeper sells beer by the mug. It is drunk from the making list (B), and the mug is kept for a refill.",
+                "The alehouse keeper sells beer by the mug. A right click on it, in the pack or where it stands, drinks it. The mug is kept for a refill.",
                 "A beer lifts a looter's mood. Only the best drink of the day counts. For the road the keeper fills a [[beer_skin]].",
             ],
         ),
@@ -3604,7 +3604,7 @@
             id: "beer_skin",
             kind: Item,
             lead: [
-                "The alehouse keeper fills an empty [[waterskin]] with beer. It is drunk a serving at a time from the making list (B), and the last leaves the skin empty again.",
+                "The alehouse keeper fills an empty [[waterskin]] with beer. A right click on it drinks one serving at a time, and the last leaves the skin empty again.",
                 "Beer lifts the spirits but does not quench thirst. A looter still needs water at dawn and for rites.",
             ],
         ),
