@@ -8,7 +8,9 @@ A remake of [Dungeon Blade](https://github.com/Shemayone/Dungeon-Blade-old-GML-p
 
 ## Playing
 
-Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases): `DungeonBlade-v0.8-windows.zip` for Windows or `DungeonBlade-v0.8-linux.zip` for Linux. Unzip it anywhere and start `DungeonBlade.exe` (Windows) or `DungeonBlade.x86_64` (Linux). Nothing needs installing. `PLAYING.txt` in the zip says the same, with the first steps and where saves are kept.
+Read [what’s new in 0.81](tools/release/notes/v0.81.md), including the changes to waterskins and older saves.
+
+Download the latest build from [Releases](https://github.com/Shemayone/Dungeon-Blade-Reforged/releases). Choose the ZIP ending in `-windows.zip` or `-linux.zip`. Unzip it anywhere and start `DungeonBlade.exe` (Windows) or `DungeonBlade.x86_64` (Linux). Nothing needs installing. `PLAYING.txt` in the zip says the same, with the first steps and where saves are kept.
 
 Windows may warn that the program comes from an unknown publisher, since the build is not signed: choose **More info**, then **Run anyway**.
 
