@@ -323,13 +323,16 @@ impl World {
                 }
             }
         }
-        if self.turn() >= self.gangs[g].fire_at
+        if !self.barrier_between(here, self.player().pos)
+            && self.turn() >= self.gangs[g].fire_at
             && (FIRE_REACH.0..=FIRE_REACH.1).contains(&far)
             && self.creature_sees_player(id)
         {
             self.gangs[g].fire_at = self.turn() + FIRE_EVERY;
             events.push(Event::Message(pick(&mut self.play_rng, &t.black_fire)));
-            self.hurt_player(BLACK_FIRE, Location::Body, ActorKind::TombCultist, events);
+            if !self.arcane_deflect(events) {
+                self.hurt_player(BLACK_FIRE, Location::Body, ActorKind::TombCultist, events);
+            }
             return Some(cost::WAIT);
         }
         None

@@ -169,7 +169,7 @@ pub enum Price {
 }
 
 impl Price {
-    fn words(self, tier: u8) -> String {
+    pub(crate) fn words(self, tier: u8) -> String {
         match self {
             Self::Blood => "blood: a light wound".to_string(),
             Self::Nerve(n) => format!("nerve: {n} dread"),
@@ -431,6 +431,8 @@ pub enum Miscast {
 /// Presentation only. Never kept in the world or used to select a target.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub struct Cast {
+    pub spell: Option<crate::spells::Spell>,
+    pub area: Vec<GridPos>,
     pub rite: RiteId,
     pub from: GridPos,
     pub to: GridPos,
@@ -575,6 +577,9 @@ impl World {
     /// The risen dead the looter has bound: it follows, and strikes at
     /// what comes for the looter, until its day is out.
     pub(crate) fn bound_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
+        if let Some(spent) = self.necro_actor_turn(id, events) {
+            return Some(spent);
+        }
         if let Some(spent) = self.called_turn(id, events) {
             return Some(spent);
         }
@@ -630,11 +635,10 @@ impl World {
             .unwrap_or(crate::action::cost::WAIT)
     }
 
-    fn bound_strikes(&mut self, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
+    pub(crate) fn bound_strikes(&mut self, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
         let (Some(me), Some(them)) = (self.combat_stats(id), self.combat_stats(foe)) else {
             return;
         };
-        let name = self.actor(id).kind.name();
         let foe_name = self.actor(foe).kind.name();
         let here = self.actor(id).pos;
         self.make_noise(
@@ -645,18 +649,20 @@ impl World {
             false,
             events,
         );
+        let description = self.servant_strike_description(id, foe);
+        let defence = them.defence - self.marked_defence(foe);
         let roll = crate::combat::roll_attack(
             &mut self.play_rng,
-            format!("Your bound {name} strikes at the {foe_name}"),
+            description,
             vec![Modifier::new("Attack", me.attack)],
-            them.defence,
+            defence,
         );
         let slot = self.record_attack(id, foe, crate::Blow::Strike, &roll, events);
         if !roll.hit {
             return;
         }
         let through = me.damage + 2 * roll.degrees as i32 - them.armour;
-        let dealt = if them.traits.spirit {
+        let dealt = if them.traits.spirit && !self.necro_touch(id, foe) {
             0
         } else if them.bone {
             through / 2
@@ -683,7 +689,7 @@ impl World {
             && id != ActorId::PLAYER
             && a.alive
             && a.pos.level == here.level
-            && a.pos.distance(here) <= rites().red_reach
+            && a.pos.distance(here) <= self.red_reach()
             && a.kind
                 .stats()
                 .is_some_and(|s| s.family != Family::Spirit && !s.traits.spirit)
@@ -831,7 +837,7 @@ impl World {
     }
 
     /// Whether anything is after the looter and near.
-    fn hunted(&self) -> bool {
+    pub(crate) fn hunted(&self) -> bool {
         let here = self.player().pos;
         self.actors().any(|(id, a)| {
             id != ActorId::PLAYER
@@ -904,7 +910,7 @@ impl World {
         rites().study_turns * 100
     }
 
-    fn has_light_to_read(&self) -> bool {
+    pub(crate) fn has_light_to_read(&self) -> bool {
         let here = self.player().pos;
         self.carried_light().is_some()
             || self.corpse_light()
@@ -969,6 +975,7 @@ impl World {
                             && self.hand_of(*id).is_none()
                             && self.hand_of_actor(*id).is_none()
                             && self.lord_of(*id).is_none()
+                            && !self.necro_servant(*id)
                             && a.pos.level == here.level
                             && a.pos.distance(here) <= d.bind_reach
                             && self.is_visible(a.pos)
@@ -1098,6 +1105,7 @@ impl World {
                         && a.pos.distance(here) <= d.fire_reach
                         && self.is_visible(a.pos)
                         && (a.revealed || a.mind.state != State::Dormant)
+                        && !self.barrier_between(here, a.pos)
                         && self.in_plain_view(here, a.pos)
                 })
                 .min_by_key(|(id, a)| (a.mind.state != State::Hunting, a.pos.distance(here), id.0))
@@ -1115,7 +1123,7 @@ impl World {
     /// Grave goods to burn for an offering worth at least `tenths`: the
     /// single cheapest piece that covers it, or else the cheapest pieces
     /// until it is covered. Coin is not an offering.
-    fn offering_goods(&self, tenths: u32) -> Option<Vec<ItemId>> {
+    pub(crate) fn offering_goods(&self, tenths: u32) -> Option<Vec<ItemId>> {
         let mut goods: Vec<(u32, ItemId)> = self
             .carried_items()
             .into_iter()
@@ -1271,6 +1279,9 @@ impl World {
         if !self.perk(crate::perk::Perk::SecondPrice) {
             return price;
         }
+        self.trade_price(price, events)
+    }
+    pub(crate) fn trade_price(&self, price: Price, events: &mut Vec<Event>) -> Price {
         let (dread, nerve) = (self.player().dread, self.nerve());
         let hale = self.player().health.wound_points() + 2 < crate::wound::DOWN_AT;
         match price {
@@ -1288,7 +1299,7 @@ impl World {
 
     /// Takes one price. `half` is a critical's mercy, where the price
     /// can be halved.
-    fn pay_price(
+    pub(crate) fn pay_price(
         &mut self,
         price: Price,
         half: bool,
@@ -1297,6 +1308,17 @@ impl World {
         paid: &mut Vec<Price>,
     ) {
         let price = self.second_price(price, events);
+        self.take_price(price, half, choice, events, paid);
+    }
+
+    pub(crate) fn take_price(
+        &mut self,
+        price: Price,
+        half: bool,
+        choice: RiteChoice,
+        events: &mut Vec<Event>,
+        paid: &mut Vec<Price>,
+    ) {
         match price {
             Price::Blood => {
                 paid.push(price);
@@ -1390,7 +1412,7 @@ impl World {
 
     // ---- performing ----------------------------------------------------
 
-    fn cast_snapshot(&self, rite: RiteId, target: Target) -> Cast {
+    pub(crate) fn cast_snapshot(&self, rite: RiteId, target: Target) -> Cast {
         let from = self.player().pos;
         let subject = match target {
             Target::Dead(id) | Target::Foe(id) => Some(self.combatant(id)),
@@ -1404,6 +1426,8 @@ impl World {
             _ => subject.map_or(from, |s| s.at),
         };
         Cast {
+            spell: None,
+            area: Vec::new(),
             rite,
             from,
             to: if self.is_visible(to) { to } else { from },
@@ -1543,7 +1567,7 @@ impl World {
     }
 
     /// A fumbled rite: the price is gone, and something else comes of it.
-    fn miscast(
+    pub(crate) fn miscast(
         &mut self,
         what: Miscast,
         rite: RiteId,
@@ -1617,23 +1641,27 @@ impl World {
             }
             Miscast::Marked => self.add_marks(1, events),
             Miscast::DoubleAndAged => {
-                say(
-                    events,
-                    "It works, and more than works, and you feel a year go out of you in a breath.",
-                );
-                let now = self.player().character.attribute(Attribute::Endurance);
-                if now > 1 {
-                    self.player_mut()
-                        .character
-                        .force_attribute(Attribute::Endurance, now - 1);
-                    self.sorcery.years += 1;
-                    let pool = self.player().stamina_max();
-                    let player = self.player_mut();
-                    player.stamina = player.stamina.min(pool);
-                    say(events, format!("Endurance is {} now, for good.", now - 1));
-                }
+                self.spell_age(events);
                 self.rite_works(rite, target, choice, 2, events);
             }
+        }
+    }
+
+    pub(crate) fn spell_age(&mut self, events: &mut Vec<Event>) {
+        say(
+            events,
+            "It works, and more than works, and you feel a year go out of you in a breath.",
+        );
+        let now = self.player().character.attribute(Attribute::Endurance);
+        if now > 1 {
+            self.player_mut()
+                .character
+                .force_attribute(Attribute::Endurance, now - 1);
+            self.sorcery.years += 1;
+            let pool = self.player().stamina_max();
+            let player = self.player_mut();
+            player.stamina = player.stamina.min(pool);
+            say(events, format!("Endurance is {} now, for good.", now - 1));
         }
     }
 
@@ -1924,7 +1952,12 @@ impl World {
 
     // ---- the dead speak ------------------------------------------------
 
-    fn the_dead_answer(&mut self, body: StructureId, question: Question, events: &mut Vec<Event>) {
+    pub(crate) fn the_dead_answer(
+        &mut self,
+        body: StructureId,
+        question: Question,
+        events: &mut Vec<Event>,
+    ) {
         let d = rites();
         let at = self.structure(body).pos;
         let here = self.player().pos;

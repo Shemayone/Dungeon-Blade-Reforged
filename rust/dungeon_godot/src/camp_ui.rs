@@ -228,7 +228,10 @@ impl IControl for CampUi {
             Vector2::new(PAD, SIZE.y - 18.0),
             if self.talk && self.title == "Journal" {
                 "Up and Down turn the pages   Esc: close it"
-            } else if self.talk && (self.title == "Rites" || self.title == "Gathering and making") {
+            } else if self.talk
+                && (self.title == dungeon_core::spells::line("title")
+                    || self.title == "Gathering and making")
+            {
                 "Up and Down choose   Enter or click: begin it   Esc: leave it"
             } else if self.talk {
                 "Up and Down choose   Enter or click: say it   Esc: say nothing yet"

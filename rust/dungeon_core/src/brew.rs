@@ -1272,9 +1272,10 @@ impl World {
         self.brew.venom
     }
 
-    /// Whether a fire pot burns on a cell.
+    /// Whether a fire pot, oil or a spell burns on a cell.
     pub fn burning(&self, pos: GridPos) -> bool {
         self.brew.fires.iter().any(|f| f.covers(pos))
+            || self.small_fires().iter().any(|f| f.pos == pos)
     }
 
     /// Whether a smoke pot's cloud hangs over a cell.
@@ -1406,13 +1407,8 @@ impl World {
         let now = self.turn();
         match kind {
             ItemKind::FirePot => {
-                self.brew.fires.push(Patch {
-                    pos: at,
-                    until: now + d.fire_turns,
-                });
-                let patch = Patch { pos: at, until: 0 };
                 let had = self.molds.len();
-                self.molds.retain(|m| !patch.covers(*m));
+                self.land_firepot(at, events);
                 say(
                     events,
                     format!(
@@ -1715,20 +1711,29 @@ impl World {
         let d = recipes();
         let now = self.turn();
         let here = self.player().pos;
-        let fires = self.brew.fires.clone();
-        for fire in &fires {
-            // The turns of this stretch that the fire was still alight.
-            let gone = now.saturating_sub(fire.until);
-            let ticks = (turns as u64).saturating_sub(gone).min(d.fire_turns) as u32;
-            if ticks == 0 {
-                continue;
-            }
-            let inside: Vec<ActorId> = self
+        if !self.fires().is_empty() || !self.small_fires().is_empty() {
+            // Burning oil and spell flames can overlap a fire pot. Count
+            // each turn of fire once per victim, including during long work.
+            let ticks_at = |p: GridPos| {
+                let until = self
+                    .fires()
+                    .iter()
+                    .filter(|f| f.covers(p))
+                    .chain(self.small_fires().iter().filter(|f| f.pos == p))
+                    .map(|f| f.until)
+                    .max()
+                    .unwrap_or_default();
+                let gone = now.saturating_sub(until);
+                (turns as u64).saturating_sub(gone).min(d.fire_turns) as u32
+            };
+            let player_ticks = ticks_at(here);
+            let inside: Vec<(ActorId, u32)> = self
                 .actors()
-                .filter(|(id, a)| *id != ActorId::PLAYER && a.alive && fire.covers(a.pos))
-                .map(|(id, _)| id)
+                .filter(|(id, a)| *id != ActorId::PLAYER && a.alive)
+                .map(|(id, a)| (id, ticks_at(a.pos)))
+                .filter(|(_, ticks)| *ticks > 0)
                 .collect();
-            for id in inside {
+            for (id, ticks) in inside {
                 let Some(stats) = self.actor(id).kind.stats() else {
                     continue;
                 };
@@ -1755,13 +1760,17 @@ impl World {
                 }
                 self.hurt_creature(id, hits, events);
             }
-            if fire.covers(here) && self.player().alive {
-                for _ in 0..ticks.min(3) {
+            if player_ticks > 0 && self.player().alive {
+                for _ in 0..player_ticks.min(3) {
                     if !self.player().alive || self.player().health.is_down() {
                         break;
                     }
                     say(events, "You are standing in the fire.");
-                    self.last_harm = "a fire pot's fire".into();
+                    self.last_harm = if self.fires().iter().any(|f| f.covers(here)) {
+                        "a fire pot's fire".into()
+                    } else {
+                        crate::liquids::fire_cause().into()
+                    };
                     let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
                     self.hurt_player_with(
                         d.fire_damage,
@@ -1786,14 +1795,15 @@ impl World {
             }
         }
         let had = (
-            self.brew.fires.len(),
+            self.brew.fires.len() + self.small_fires().len(),
             self.brew.smokes.len(),
             self.brew.salt.len(),
         );
         self.brew.fires.retain(|f| f.until > now);
+        self.expire_small_fires(now);
         self.brew.smokes.retain(|f| f.until > now);
         self.brew.salt.retain(|f| f.until > now);
-        if self.brew.fires.len() < had.0 {
+        if self.brew.fires.len() + self.small_fires().len() < had.0 {
             say(events, "The fire burns down to a black stain on the stone.");
         }
         if self.brew.smokes.len() < had.1 {
@@ -1807,7 +1817,7 @@ impl World {
         }
         if had
             != (
-                self.brew.fires.len(),
+                self.brew.fires.len() + self.small_fires().len(),
                 self.brew.smokes.len(),
                 self.brew.salt.len(),
             )

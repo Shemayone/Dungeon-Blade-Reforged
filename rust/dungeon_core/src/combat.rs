@@ -185,11 +185,15 @@ impl ActorKind {
 impl crate::World {
     /// Named companions can differ from other hands of the same trade.
     pub(crate) fn combat_stats(&self, id: crate::ActorId) -> Option<CreatureStats> {
-        if self.is_varashi(id) {
-            Some(crate::varashi::stats())
+        let mut stats = if self.is_varashi(id) {
+            crate::varashi::stats()
         } else {
-            self.actor(id).kind.stats()
-        }
+            self.actor(id).kind.stats()?
+        };
+        stats.defence -= self.necro_defence_penalty(id) + self.blood_defence_penalty(id);
+        stats.attack -= self.blood_attack_penalty(id);
+        self.necro_gear(id, &mut stats);
+        Some(stats)
     }
 }
 

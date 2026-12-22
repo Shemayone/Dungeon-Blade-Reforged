@@ -137,7 +137,7 @@ fn say(events: &mut Vec<Event>, text: impl Into<String>) {
 
 /// The Hits a trap takes off a creature, from the damage it does a
 /// looter.
-fn hits_of(kind: TrapKind) -> u32 {
+pub(crate) fn hits_of(kind: TrapKind) -> u32 {
     let damage = match kind {
         TrapKind::Pit | TrapKind::LiddedPit => 4,
         TrapKind::SpikedPit => 8,
@@ -545,11 +545,20 @@ impl World {
     /// Pull the lever of a slab: a fallen one comes up, and one still
     /// hanging is pinned where it hangs.
     pub(crate) fn pull_slab_lever(&mut self, lever: StructureId, events: &mut Vec<Event>) -> u32 {
+        self.pull_slab_from(lever, self.player().pos, events)
+    }
+
+    pub(crate) fn pull_slab_from(
+        &mut self,
+        lever: StructureId,
+        reach: GridPos,
+        events: &mut Vec<Event>,
+    ) -> u32 {
         let at = self.structure(lever).pos;
         let Some(trap) = self.slab_lever(lever) else {
             return cost::FREE;
         };
-        if !self.player().pos.is_adjacent(at) && self.player().pos != at {
+        if !reach.is_adjacent(at) {
             say(events, "You can't reach that from here.");
             return cost::FREE;
         }

@@ -121,6 +121,12 @@ pub enum Action {
     Meet(crate::meetings::Contact),
     /// Explicit shovel use. Walking or using a bare tile never starts work.
     Dig(GridPos),
+    Spell(crate::spells::Spell, crate::spells::Aim, Option<ItemId>),
+    StudySpell(ItemId, crate::spells::Spell),
+    TrainSchool(crate::spells::School),
+    Liquid(crate::liquids::LiquidAction),
+    Undead(crate::necro::Command),
+    DismissArcane(crate::spells::Spell),
 }
 
 /// Costs in hundredths of a turn.
@@ -349,6 +355,12 @@ impl World {
 
     /// Applies the player's action and returns its cost.
     fn resolve(&mut self, action: Action, events: &mut Vec<Event>) -> u32 {
+        if let Some(cost) = self.mist_action(action, events) {
+            return cost;
+        }
+        if let Some(cost) = self.necro_action(action, events) {
+            return cost;
+        }
         // The dying can crawl and use what they carry, no more.
         let helpless = matches!(
             action,
@@ -366,7 +378,10 @@ impl World {
             return cost::FREE;
         }
         match action {
-            Action::Move(dir) => self.player_step(dir, Gait::Walk, events),
+            Action::Move(dir) => {
+                let cost = self.player_step(dir, Gait::Walk, events);
+                self.blood_stride(cost)
+            }
             Action::StepBack(dir) => self.player_step(dir, Gait::Back, events),
             Action::Sneak(dir) => self.player_step(dir, Gait::Sneak, events),
             Action::Run(dir) => self.player_step(dir, Gait::Run, events),
@@ -407,6 +422,12 @@ impl World {
             Action::Order(hand, order) => self.player_order(hand, order, events),
             Action::Rest => self.start_rest(events),
             Action::Dig(at) => self.start_dig(at, events),
+            Action::Spell(s, a, scroll) => self.perform_spell(s, a, scroll, events),
+            Action::StudySpell(item, s) => self.study_spell(item, s, events),
+            Action::TrainSchool(s) => self.train_school(s, events),
+            Action::Liquid(a) => self.resolve_liquid(a, events),
+            Action::Undead(cmd) => self.resolve_undead(cmd, events),
+            Action::DismissArcane(s) => self.dismiss_arcane(s, events),
             Action::SetPace(pace) => self.set_pace(pace, events),
             Action::Interact(target, interaction) => {
                 self.player_interact(target, interaction, events)
@@ -486,6 +507,9 @@ impl World {
             }
             if self.meet_princess(other, events) {
                 return cost::FREE;
+            }
+            if self.necro_bump(other, events) {
+                return cost::STEP;
             }
             // Walking into a creature strikes at it.
             if self.actor(other).kind.stats().is_some() && !self.player().health.is_down() {
@@ -692,7 +716,7 @@ impl World {
         let arrival = GridPos::new(new_level as usize, at.x, at.y);
         // Whatever sits at the foot of the stairs keeps the player
         // on them until it moves off.
-        if self.actor_at(arrival).is_some() {
+        if self.actor_at(arrival).is_some() || self.force_wall(arrival) {
             return false;
         }
         self.player_mut().pos = arrival;
@@ -1558,7 +1582,11 @@ impl World {
         let dawns = (was == 0 && left > 0) as u32;
         self.suffer(turns, dawns, events);
         self.sorcery_turn(events);
+        self.arcane_turn(events);
+        self.necro_turn(events);
+        self.blood_turn(turns, events);
         self.brew_turn(turns, events);
+        self.liquid_turn(events);
         self.puzzle_turn(turns, events);
         self.tomb_turn(events);
         self.provisions_turn(events);

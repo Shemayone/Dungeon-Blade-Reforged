@@ -1,0 +1,19 @@
+// Effect values. Spell costs and initial targeting ranges are in spells.ron.
+// Pairs give the ordinary and critical values. Durations are in turns.
+(
+    wind: (push: (2, 3), damage: 3, slam: 4, noise: 6),
+    hands: (damage: [9, 8, 7], ignite: 50, burn: 3),
+    shield: (charges: (3, 4), penalty: 2, penalty_turns: 10),
+    mist: (turns: (30, 45), warning: 5, dizzy: 3),
+    orb: (turns: (320, 480), radius: 5, backlash: 20),
+    steps: (turns: 10, noise: 4, backlash: 7, stride: 2),
+    black: (base: 8, per_degree: 2, cap: 14, critical: 16,
+            radius: 2, darkness: 5, backlash: 10),
+    lightning: (damage: [12, 9, 6, 3], critical_targets: 6, critical_min: 6,
+                jump: 3, water_radius: 5, water_damage: 6, wet_bonus: 3,
+                metal_bonus: 2, stun: 25, noise: 8),
+    wall: (width: (3, 5), turns: (15, 25), lock: 5),
+    // Weight in tenths of a stone.
+    hand: (weight: 100, per_rank: 30, above: 3, reach: (5, 8),
+           blade: 5, pot: 3, light: 2, heavy: 7),
+)

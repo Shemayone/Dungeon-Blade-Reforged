@@ -274,7 +274,9 @@ impl World {
                 let bg = walker.background;
                 let trade = match bg {
                     Background::Ranger => Trade::Torchbearer,
-                    Background::Mage | Background::Sorcerer => Trade::LoreReader,
+                    Background::Mage | Background::Sorcerer | Background::Necromancer => {
+                        Trade::LoreReader
+                    }
                     Background::Gravedigger | Background::Barbarian => Trade::Digger,
                     Background::Thief | Background::Knight | Background::Warrior => Trade::Porter,
                 };

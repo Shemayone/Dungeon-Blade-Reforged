@@ -265,21 +265,25 @@ impl CreationUi {
             self.art.portrait(
                 &mut p.c,
                 &slug,
-                rect(area.position.x, area.position.y, 96., 96.),
+                rect(area.position.x + 9., area.position.y, 78., 78.),
             );
             if !chosen && !hot {
                 p.c.draw_rect(area, Color::from_rgba(0., 0., 0., 0.24));
             }
-            let caption = rect(area.position.x, area.position.y + 79., 96., 25.);
+            let caption = rect(area.position.x, area.position.y + 60., 96., 22.);
             p.c.draw_rect(caption, if chosen { SELECTED } else { PANEL });
             p.c.draw_string_ex(
                 &p.body,
-                caption.position + Vector2::new(0., 18.),
+                caption.position + Vector2::new(0., 16.),
                 b.map_or("Blank slate", |b| b.name()),
             )
             .alignment(godot::global::HorizontalAlignment::CENTER)
             .width(96.)
-            .font_size(18)
+            .font_size(if b == Some(Background::Necromancer) {
+                13
+            } else {
+                16
+            })
             .modulate(if chosen { LIGHT } else { INK })
             .done();
             p.outline(area, if chosen || hot { GOLD } else { LINE });
@@ -432,7 +436,7 @@ impl CreationUi {
                 );
                 p.paragraph(
                     rect(380., 669., 540., 36.),
-                    "One of the eight backgrounds at random, as it comes, with a name of its own. You set out at once.",
+                    "One of the backgrounds at random, as it comes, with a name of its own. You set out at once.",
                     14,
                     INK,
                 );
@@ -726,9 +730,9 @@ fn choices() -> impl Iterator<Item = Option<Background>> {
 fn portrait_rect(i: usize) -> Rect2 {
     rect(
         33. + (i % 3) as f32 * 106.,
-        118. + (i / 3) as f32 * 113.,
+        118. + (i / 3) as f32 * 90.,
         96.,
-        104.,
+        82.,
     )
 }
 

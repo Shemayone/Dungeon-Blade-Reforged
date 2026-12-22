@@ -108,6 +108,11 @@ chainmail_legs, leather_cap, leather_coat, leather_legs, leather_boots,
 linen_boots, sandals, linen_tunic, coins, chalice, amphora, gem, plate,
 necklace, ring, ring_with_a_gem, necklace_with_a_gem.
 
+`tools/art/items_tools.py` draws four more items for the schools. The
+`arcane_spellbook`, `blood_spellbook` and `necromancy_spellbook` each
+take one by two cells. A star, a drop or a skull marks the binding.
+The single-cell `spell_scroll` has a violet seal.
+
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):
@@ -177,7 +182,7 @@ creature strip holds a still figure, a turned head, a kneeling figure and
 a watchful face. The three figures share the looters' proportions, cuffs and
 one-pixel borders, with tapering wisps below the waist. The witness carries a tablet and staff, the first dead
 a bronze bird, and the adventurer a broken sword and pack. The renderer
-sets the transparency. `player/whisperer_fallen.png` carries the eight
+sets the transparency. `player/whisperer_fallen.png` carries the nine
 spectral looter silhouettes in `Background::ALL` order. [Compare the portraits and poses](../../docs/play/whisperer-faces.png).
 Each matching strip in `portraits/` has three 96-pixel
 faces that emerge from shadow in the same blue, green or violet as the apparition. Run the creature
@@ -390,7 +395,7 @@ Its entrance coordinates select one of the two paintings and a tint.
 
 One set per starting background in `data/backgrounds.ron`, slug = the
 background id in lower case: thief, ranger, warrior, knight, barbarian,
-mage, sorcerer, gravedigger. The blank slate uses `wanderer`.
+mage, sorcerer, gravedigger, necromancer. The blank slate uses `wanderer`.
 
 | File | Frames |
 | --- | --- |
@@ -401,8 +406,9 @@ mage, sorcerer, gravedigger. The blank slate uses `wanderer`.
 
 The preview plays the same idle strip as the world. The figure breathes
 in on frames 2 and 3. The mage's and sorcerer's flames flicker on odd
-frames. Each portrait is assembled pixel by pixel from a face, hair,
-headgear and clothing. Rebuild the 27 strips and nine portraits with
+frames, as does the skull held by the masked necromancer. Each portrait
+is assembled pixel by pixel from a face, hair, headgear and clothing.
+Rebuild the 30 strips and ten portraits with
 
 ```sh
 ONLY=players python3 tools/art/build.py --extra

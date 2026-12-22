@@ -82,7 +82,7 @@ impl World {
                     "The cold of it stays in the wound. You lose a point of Endurance until you have slept a night at camp: 2 off your stamina, 1 off your wound threshold.".into(),
                 ));
             }
-            ActorKind::BloodBound if after.0 > before.0 => {
+            ActorKind::BloodBound if after.0 > before.0 && !self.death_marked(id) => {
                 let seen = self.is_visible(self.actor(id).pos);
                 let actor = &mut self.actors[id.0 as usize];
                 if actor.hits_taken > 0 {

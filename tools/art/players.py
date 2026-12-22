@@ -23,7 +23,8 @@ RAMP = {
 }
 COLORS = {key: (*bytes.fromhex(value), 255) for key, value in RAMP.items()}
 NAMES = ("thief", "ranger", "warrior", "knight", "barbarian", "mage",
-         "sorcerer", "gravedigger", "wanderer")
+         "sorcerer", "gravedigger", "necromancer", "wanderer")
+CASTERS = ("mage", "sorcerer", "necromancer")
 # Skins and mantles share the same cuts but not the same dyes.
 DYES = {
     "thief": dict(b="K", B="1", a="2", A="3"),
@@ -33,6 +34,7 @@ DYES = {
     "mage": dict(f="2", d="3", D="4", H="J"),
     "sorcerer": dict(b="K", B="v", a="V", A="U"),
     "gravedigger": dict(b="W", B="i", a="I", A="F"),
+    "necromancer": dict(f="1", d="2", D="3", H="4", b="K", B="q", a="Q", A="X"),
     "wanderer": dict(b="w", B="o", a="O", A="G"),
 }
 
@@ -469,9 +471,24 @@ BOW = """
 def head(f, name, x, y):
     put = f.stamp
     put(x + 27, y + 7, FACE)
-    if name in ("thief", "ranger", "wanderer"):
+    if name in ("thief", "ranger", "wanderer", "necromancer"):
         put(x + 22, y + 5, HOOD)
-        if name == "wanderer":
+        if name == "necromancer":
+            # A bone half-mask and a glimmer beneath a deep cowl.
+            put(x + 25, y + 7, """
+                ...aB......i
+                ..aB......iI
+                .aB......iF
+                .Bk...kkki
+                iIk...kXYk
+                IFk...kkkk
+                .IkiIIIFIIF
+                .ik.IFFIkIk
+                ....iIIFFF
+                .....iFiFI
+                .....iIiII
+            """)
+        elif name == "wanderer":
             put(x + 28, y + 9, """
                 kkkkkkkk
                 kkkkkkkk
@@ -589,7 +606,7 @@ def kit(f, name, y, attack, flicker):
                 ......O
                 ......o
             """)
-    elif name in ("sorcerer", "mage"):
+    elif name in CASTERS:
         x, h = (54, 15) if attack else (43, 21)
         fire = """
             ...X
@@ -603,6 +620,17 @@ def kit(f, name, y, attack, flicker):
         """
         if name == "mage":
             fire = fire.translate(str.maketrans("XYJ", "RpP"))
+        elif name == "necromancer":
+            fire = """
+                .X....X
+                ..XXXX..
+                .XYYYYX
+                XYYYYYYX
+                XYqqYqqX
+                XYqqYqqX
+                .XXYqYX
+                ..YXYX
+            """
         put(x, y + h - int(flicker), fire)
         put(x - 1, y + h + 8, "fD..dDDH\nfdDDDDd\n.ffddf")
     elif name == "ranger":
@@ -663,7 +691,7 @@ def kit(f, name, y, attack, flicker):
             .ffdddddffooWwGfff
             ..fffffffwWWwwGOww
         """)
-    if name not in ("mage", "sorcerer"):
+    if name not in CASTERS:
         put(44 if attack else 41, y + (20 if attack else 30), FIST)
 
 
@@ -677,7 +705,7 @@ def frame(name, n, bare=False):
     # Throw the weight onto the leading leg.
     x = 3 if attack else 0
     y = 2 if attack else -int(n in (2, 3))
-    mage = name in ("mage", "sorcerer")
+    mage = name in CASTERS
     if name not in ("barbarian", "gravedigger"):
         put(8 + int(n in (1, 2, 3)), 18 + y, CLOAK)
     if name == "ranger":
@@ -709,7 +737,19 @@ def frame(name, n, bare=False):
                 put(35 + x - i, y + 18 + i, "wLw")
     elif mage:
         put(19 + x, y + 14, ROBE)
-        put(26 + x, y + 19, FANGS if name == "mage" else "OGGOGOGO\n...GRpG\n....RG")
+        if name == "necromancer":
+            put(24 + x, y + 18, """
+                I...........I
+                .FI.......IF
+                ..iF.....Fi
+                ...iFIIIFi
+                ....iIXIi
+                ......i
+                .....IiI
+                ......I
+            """)
+        else:
+            put(26 + x, y + 19, FANGS if name == "mage" else "OGGOGOGO\n...GRpG\n....RG")
     else:
         put(19 + x, y + 16, JERKIN)
         if name == "knight":

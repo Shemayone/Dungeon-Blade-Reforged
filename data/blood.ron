@@ -1,0 +1,8 @@
+(
+    lance: 9, pierce: 3, bleed_chance: 50, bleed: 6, interval: 3,
+    stamina: 4, iron: 3, agility: 1, iron_turns: 20, iron_critical: 30,
+    borrowed_critical: 300, memory_dread: 3,
+    boil: 6, boil_open: 10, boil_more: 4, boil_turns: 2, boil_penalty: 2,
+    blast: (12,8,5), blast_pierce: 2, mirror: 20, mirror_reach: 10, mirror_critical: 5,
+    red: 100, red_critical: 15,
+)

@@ -495,11 +495,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 
 ### Planned work from the magic design, 22 December 2026
 
-**Liquids and spillage.** Give oil, blood and water a shared way to spill onto ground tiles. When an attack draws blood, spatter the wounded character's tile and the ground around them. Misses, blocked blows and hits on bloodless creatures leave no blood.
-
-Let the looter throw a filled amphora. It shatters where it lands and spills what it held, whether oil, blood or water. An empty amphora leaves no liquid. Keep the existing trade and Weighing Hall uses for intact amphoras.
-
-The proposed spells should use those same spills. Fire Hands can ignite oil, Chain Lightning can travel through connected water, and Blood Memory and Crimson Eruption can use bloodstains. Spill size, drying time and what happens when liquids mix are still open.
+**Liquids and spillage.** Implemented with the three schools. See the 22 December entry in section 12 for ground rules, spell interactions and amphoras.
 
 ## 9. Decisions on the open questions
 
@@ -1161,3 +1157,21 @@ The campaign looter used to pass over every cache and ignore the clue at a false
 ### Storied masks in small burials, 22 December 2026 (save version 60)
 
 The four-field economy check after the side chambers put the 90th percentile for tier-one barrows at 444 silver, above the 400 limit. Both a freeholder's urn and a freeholder's sealed side burial held a storied silver mask. Give commoners and freeholders bronze storied masks at tier one. Leave richer burials and deeper tiers in silver. Keep the chances of a storied find and of a mask, the buyer's errand, the placement of rooms and the order of rolls. Already rolled masks keep their metal. No save change.
+
+### The three schools and spilled liquids, 22 December 2026 (save version 61)
+
+Added thirty spells and a ninth background. Z lists the old rites, the spells a looter knows, servants and their kit, amphoras and the writing carried. Aimed actions are free until confirmed. The same action runs from a click, a key or a replay. The rules, names, prices and timings are in the five new pairs of RON files for spells, arcane magic, blood magic, necromancy and liquids.
+
+| School | Basic spells | Advanced spells |
+| --- | --- | --- |
+| Arcane magic | Wind Blow, Fire Hands, Spell Shield, Mistform, Wizard's Light Orb, Phantom Footsteps | Black Fire, Chain Lightning, Wall of Force, Telekinesis |
+| Blood magic | Blood Lance, Siphon Life, Ironblood, Blood-mend, Borrowed Strength, Blood Memory | Boiling Blood, Crimson Eruption, Blood Mirror, Red Sight |
+| Necromancy | Grasp of the Grave, Shroud of the Dead, Raise Dead, Assemble Undead, Speak with the Dead, Borrowed Eyes | Death Knell, Corpse Explosion, Last Service, Pallbearers |
+
+- Kept the eighteen existing rites and their Witchcraft checks so old characters, lessons and story choices still work. Each rite now names its school. A known equivalent grants the corresponding spell where the two share a name. The three school ratings live alongside the original character sheet so existing builds keep their eighteen skills and budgets. Mages, sorcerers and necromancers begin at 4 in their own school with three spells. Other ratings begin at 1. Camp training follows normal skill costs. Advanced spells require 3. Blood uses Willpower and the others Wisdom. The protections at 4 and 6 use the casting school.
+- The witch sells reusable books and single-spell sheets. A share of the existing writing budget produces sheets without changing the generation stream. Advanced sheets occur from tier 3. Red Sight stays with the sorceress. Reading takes 100 turns and uses Lore. A failed page can be retried after another expedition. Learning or fumbling consumes a sheet. Casting from one spends it even on a failed roll. A refused target spends nothing.
+- Wind can slam bodies into stone or smash pottery. Mist crosses occupied tiles in one move and reforms on legal ground. The shield checks a landed blow before a grab or wound. Chain Lightning uses armour as a proxy for metal where a creature has no equipment slots. Telekinesis fetches loose goods, works a mechanism or takes a second tile for a throw. Critical walls shorten to three tiles if five will not fit.
+- Blood magic uses actual wounds, stamina and creature hits. The mirror shares damage after armour. Bloodless bodies give no blood. Crushing wounds leave a pool that can fill an amphora. Eruption consumes its source on the attempt and exhausts the area for ten turns to prevent chains.
+- The necromancer keeps cut parts in a separate kit. Harvest takes five turns with a blade and preparing a body takes fifty. Ranks 1, 3, 5 and 6 allow one, two, three and four temporary servants. One assembled companion can travel with the looter. Its recovered heart permits rebuilding without another mark. Borrowed Eyes can steer a servant or use a placed skull. A hit ends the watch. The bier carries loose goods and one corpse and unloads on breakup, expiry or return to camp.
+- An amphora pours or breaks over a three by three area clipped by obstructions. Water washes away other spills, puts out flames and conducts lightning. Oil takes precedence over blood and burns across connected tiles. Blood records a witness and a short trail. It ages through fresh, wet, drying and dry stages. Only a natural pool can be collected, so a thrown vessel cannot multiply its contents. Intact vessels keep their trade and puzzle uses.
+- The version 61 tail adds school progress, effects, parts, allies and field liquids before the action list in replays. Old saves get empty state. A spell sheet and a filled amphora use the existing item contents field. The new actions, item kinds and background follow the existing saved variants. Balancing the new prices, durations and companion load limits still needs play over full expeditions.

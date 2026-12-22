@@ -286,6 +286,7 @@ pub struct World<
     Dug = Vec<GridPos>,
     Crown = Option<(GridPos, u32)>,
     Burials = Vec<crate::burials::Profile>,
+    Magic = crate::spells::Magic,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -527,6 +528,7 @@ pub struct World<
     pub(crate) crown: Crown,
     /// One profile per mound, absent on fields made before version 60.
     pub(crate) burial_profiles: Burials,
+    pub(crate) magic: Magic,
 }
 
 impl World {
@@ -651,6 +653,7 @@ impl World {
             dug: Vec::new(),
             crown: None,
             burial_profiles: Vec::new(),
+            magic: Default::default(),
         }
     }
 
@@ -785,6 +788,7 @@ impl World {
         // who made one before they came: a mark, and the rite it bought.
         w.sorcery = crate::rite::Sorcery::default();
         w.brew = crate::brew::Brewing::default();
+        w.start_school(background);
         if background == Some(Background::Sorcerer) {
             w.sorcery.marks = 1;
             w.teach(crate::rite::RiteId::BloodMend);
@@ -1310,12 +1314,22 @@ impl World {
             let tier = lies.map_or(1, |pos| self.tier_at(pos));
             crate::rite::RiteId::of_scroll_in(id.0, tier)
         });
+        let mut blank = Item::blank(kind);
+        if kind == ItemKind::SpellScroll {
+            let at = match location {
+                ItemLocation::Ground(pos) => Some(pos),
+                ItemLocation::Container(c) => self.storage_pos(c),
+                _ => None,
+            };
+            blank.fuel =
+                crate::spells::Spell::on_scroll(id, at.map_or(1, |p| self.tier_at(p))) as u32;
+        }
         self.items.push(Item {
             location,
             container,
             quality,
             rite,
-            ..Item::blank(kind)
+            ..blank
         });
         Some(id)
     }
@@ -1394,6 +1408,9 @@ impl World {
     // ---- movement ------------------------------------------------------
 
     pub fn is_passable(&self, pos: GridPos) -> bool {
+        if self.force_wall(pos) {
+            return false;
+        }
         let Some(cell) = self
             .levels
             .get(pos.level)

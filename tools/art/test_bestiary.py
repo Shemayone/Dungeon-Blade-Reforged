@@ -37,7 +37,7 @@ class BestiaryTest(unittest.TestCase):
         sheets = whisperers.build()
         fallen = sheets.pop("player/whisperer_fallen.png")
         with Image.open(ART / "player/whisperer_fallen.png") as stored:
-            self.assertEqual(stored.size, (8 * 64, 64))
+            self.assertEqual(stored.size, (9 * 64, 64))
             self.assertEqual(stored.convert("RGBA").tobytes(), fallen.tobytes())
         self.assertEqual(len(sheets), 3)
         for path, face in sheets.items():

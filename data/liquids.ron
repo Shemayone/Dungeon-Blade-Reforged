@@ -1,0 +1,17 @@
+// Ages are in turns, inclusive. Old blood can still speak, but is spent.
+(
+    fresh: 30,
+    wet: 150,
+    drying: 500,
+    dried: 2000,
+    fresh_bonus: 2,
+    pool_bonus: 4,
+    drying_penalty: 2,
+    dried_penalty: 4,
+    exhausted: 10,
+    memory: 10,
+    water_turns: 150,
+    spatter_min: 1,
+    spatter_max: 3,
+    shatter_noise: 4,
+)

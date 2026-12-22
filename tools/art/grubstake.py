@@ -790,7 +790,7 @@ def build():
         result["camp/"+name+".png"] = building(name)
     for name in ("old_digger", "digger", "porter", "rival_looter", "man_at_arms",
                  "ranger", "thief", "barbarian", "gravedigger", "mage",
-                 "knight", "sorcerer", "wanderer", "warrior"):
+                 "knight", "sorcerer", "necromancer", "wanderer", "warrior"):
         result[f"camp/seated_{name}.png"] = strip(patron(name, n) for n in range(2))
     result["camp/grass.png"] = strip(moor(n) for n in range(24))
     result["camp/path.png"] = strip(moor(n, n%16) for n in range(64))

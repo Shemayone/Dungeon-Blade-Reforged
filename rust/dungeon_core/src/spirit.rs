@@ -55,6 +55,7 @@ impl World {
         let to = from.offset(dir.delta().0, dir.delta().1);
         if self.levels[to.level].cell(to.x, to.y).is_none()
             || self.actor_at(to).is_some()
+            || self.force_wall(to)
             || self.salted(to)
         {
             return cost::WAIT;

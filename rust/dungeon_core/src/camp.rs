@@ -1326,7 +1326,13 @@ impl World {
         }
         let whole = light::DAY_TURNS + light::NIGHT_TURNS;
         let dawns = ((before + turns) / whole - before / whole) as u32;
-        self.suffer(turns.min(u32::MAX as u64) as u32, dawns, events);
+        let elapsed = turns.min(u32::MAX as u64) as u32;
+        self.suffer(elapsed, dawns, events);
+        self.sorcery_turn(events);
+        self.arcane_turn(events);
+        self.necro_turn(events);
+        self.blood_turn(elapsed, events);
+        self.liquid_turn(events);
         self.provisions_turn(events);
         self.finish_work((before / whole) as u32);
     }
@@ -1466,6 +1472,7 @@ impl World {
             return 0;
         }
         if to_camp {
+            self.magic.arcane.shield = 0;
             self.camp.visit += 1;
             self.dealings.street.clear();
             self.camp.haggled.clear();

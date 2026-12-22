@@ -147,6 +147,89 @@ SCROLL = """
 ...........r
 """
 
+# Brass corner plates, a clasp and a ribbon marker. Keep the seal on
+# each binding legible in silhouette as well as by dye.
+def spellbook(dye, seal):
+    cover = """
+.kkkkkkkkkkkkkk
+kOGOkBBvvvvvOGGk
+kGObkbbbbbbbbOGk
+kOBbkBOOOOOOBbOk
+kvBbkBobbbboBbbk
+kBBbkBbbbbbbbBbk
+kBBbkBbbbbbbbBbk
+kbbbkBbbbbbbbBbk
+koGokBbbbbbbbBok
+kOookBbbbbbbbOGk
+kbbbkBbbbbbbbBok
+kBBbkBbbbbbbbBbk
+kBBbkBbbbbbbbBbk
+kvBbkBobbbboBbbk
+kOBbkBOOOOOOBbOk
+kGObkbbbbbbbbOGk
+kOookbbbbbbbOOOk
+kbkkkkkkkkkkkkkk
+kkIJJJJJJRRJIIk
+kkMMPMPMPRRMPMk
+.kbbbbbbbRRbbbk
+..kkkkkkkRRkkkk
+.........RR
+.........R
+"""
+    rows = [list(row) for row in cover.strip().translate(str.maketrans("bBv", dye)).splitlines()]
+    for y, line in enumerate(seal.strip().splitlines(), 5):
+        for x, pixel in enumerate(line, 6):
+            if pixel != ".":
+                rows[y][x] = pixel
+    return "\n".join("".join(row) for row in rows), ("same",), (1, 2)
+
+
+ARCANE_BOOK = spellbook("bBv", """
+...G...
+.v.O.v.
+..vGv..
+GOJGJOG
+..vGv..
+.v.O.v.
+...G...
+""")
+BLOOD_BOOK = spellbook("YrR", """
+...G...
+..GpG..
+..GpG..
+.GJppG.
+.GppRG.
+.GpRrG.
+..GGG..
+""")
+NECROMANCY_BOOK = spellbook("0qQ", """
+..III..
+.IJJJJ.
+IJJJJJI
+IkkikkI
+IhIkIhI
+..IJI..
+..iIi..
+""")
+
+SPELL_SCROLL = """
+.....G........G
+....kOk......kOk
+..kkJFFFFFJJJIMk
+.kMIIPPPPPPPIMkk
+.kPIKUKKKPKPIMk
+.kPIPPPPUPPPIMk
+.kPIKUKPPKKPIMk
+.kPIPPPPPPPPIKk
+.kPIKKPPuuuuIMk
+.kPIPPuUVVVUuMk
+kkIIIIuVUGUVuIk
+kGOMPPuUVVVUuOk
+.kOkkkkUuuUukk
+.......U..uU
+......u....U
+"""
+
 OIL_LAMP = """
 ................
 ................
@@ -546,6 +629,10 @@ TOOLS = {
     "pickaxe": (PICKAXE, ("diag", 7, 22)),
     "shovel": (SHOVEL, ("diag", 7, 24)),
     "scroll": (SCROLL, ("same",)),
+    "arcane_spellbook": ARCANE_BOOK,
+    "blood_spellbook": BLOOD_BOOK,
+    "necromancy_spellbook": NECROMANCY_BOOK,
+    "spell_scroll": (SPELL_SCROLL, ("same",)),
     "oil_lamp": (OIL_LAMP, ("same",)),
     "oil_flask": (OIL_FLASK, ("same",)),
     "rope": (ROPE, ("same",), (1, 2)),

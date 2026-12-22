@@ -239,7 +239,14 @@ impl World {
             return (6, vec![Modifier::new("surprised", 0)]);
         }
         let mut parts = Vec::new();
-        let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32;
+        let dodge = ch.attribute(Attribute::Agility) as i32 + ch.skill(Skill::Dodge) as i32
+            - self.iron_penalty();
+        if self.arcane_defence() != 0 {
+            parts.push(Modifier::new(
+                crate::spells::Spell::SpellShield.name(),
+                self.arcane_defence(),
+            ));
+        }
         let (weapon_item, weapon) = self.wielded();
         let shield: i32 = [EquipSlot::MainHand, EquipSlot::OffHand]
             .into_iter()
@@ -405,6 +412,7 @@ impl World {
         self.wielded().1.ranged
             && self.arrows().is_some()
             && self.is_visible(there)
+            && !self.barrier_between(here, there)
             && self.sight().brightness(there) > 0
             && path::line_clear((here.x, here.y), (there.x, there.y), |x, y| {
                 self.blocks_sight(GridPos::new(here.level, x, y))
@@ -789,6 +797,7 @@ impl World {
         if hits == 0 {
             return;
         }
+        self.necro_hurt(target, hits, events);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;
         let name = kind.name();
@@ -796,6 +805,9 @@ impl World {
             self.start_hunting(target, false, events);
         }
         let deeper = self.out_of_tier(target) as u32;
+        let actor = self.actor(target);
+        let severe = hits > 1 || actor.hits_taken + hits >= stats.hits + actor.extra_hits + deeper;
+        self.spill_actor_wound(target, severe, events);
         let actor = &mut self.actors[target.0 as usize];
         actor.hits_taken += hits;
         if actor.hits_taken >= stats.hits + actor.extra_hits + deeper {
@@ -825,8 +837,9 @@ impl World {
             self.hand_falls(target, events);
             if self.risen_falls(target, at, events) {
                 // The looter it was lies there again.
-            } else if !self.gang_drops(target, at) {
+            } else if !self.necro_servant(target) && !self.gang_drops(target, at) {
                 self.leave_remains(at, kind);
+                self.necro_record_fall(target);
             }
             self.gang_morale(target, true, events);
             return;
@@ -1150,7 +1163,12 @@ impl World {
             return;
         }
         let kind = self.actor(id).kind;
-        let stats = kind.stats().expect("creatures have stats");
+        let stats = self.combat_stats(id).expect("creatures have stats");
+        if (self.mistform() && !stats.traits.spirit)
+            || self.barrier_between(self.actor(id).pos, self.player().pos)
+        {
+            return;
+        }
         let name = kind.name();
         let seen = self.is_visible(self.actor(id).pos);
         let who = if seen {
@@ -1175,7 +1193,11 @@ impl World {
             let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
             let attacker = self.combatant(id);
             let defender = self.combatant(ActorId::PLAYER);
-            let impact = self.hurt_player_with(stats.damage, location, kind, true, events);
+            let impact = if self.arcane_deflect(events) {
+                Impact::Deflected
+            } else {
+                self.hurt_player_with(stats.damage, location, kind, true, events)
+            };
             events.push(Event::Strike(Strike {
                 attacker,
                 defender,
@@ -1199,6 +1221,10 @@ impl World {
             format!("{who} strikes at you")
         };
         let mut parts = vec![Modifier::new("Attack", stats.attack)];
+        let knell = self.necro_knell_bonus(id);
+        if knell != 0 {
+            parts.push(Modifier::new(crate::spells::line("knell"), knell));
+        }
         let deeper = self.out_of_tier(id);
         if deeper > 0 {
             parts.push(Modifier::new("deeper than its kind", deeper));
@@ -1216,6 +1242,10 @@ impl World {
             if roll.fumble {
                 self.riposte(id, events);
             }
+            return;
+        }
+        if self.arcane_deflect(events) {
+            slot.finish(events, Impact::Deflected);
             return;
         }
         if stats.grabs {
@@ -1274,20 +1304,27 @@ impl World {
             events.push(Event::Message("Pain wakes you.".into()));
         }
         let armour = if armoured {
-            self.armour_at(location)
+            self.armour_at(location) + self.iron_armour()
         } else {
             0
         };
-        let through = damage - armour;
+        let through = self.blood_share(damage - armour, events);
         let threshold = (self.player().character.wound_threshold()
             - self.player().health.scars as i32
             - self.player().health.chilled as i32)
             .max(1);
         let hurt = wound::classify(through, threshold);
+        if hurt != Hurt::None {
+            self.necro_wake(events);
+        }
+        if self.last_service(hurt, events) {
+            return Impact::Deflected;
+        }
         let wounded = matches!(hurt, Hurt::Light | Hurt::Serious | Hurt::Mortal);
         // A looter who is already down cannot turn or ride a blow: the
         // first one that wounds ends it.
         if wounded && self.player().health.is_down() && self.over.is_none() {
+            self.spill_actor_wound(ActorId::PLAYER, true, events);
             let place = location.name();
             events.push(Event::Message(format!(
                 "A blow to the {place} where you lie. It is the last."
@@ -1378,6 +1415,7 @@ impl World {
         severity: Severity,
         events: &mut Vec<Event>,
     ) {
+        self.spill_actor_wound(ActorId::PLAYER, severity != Severity::Light, events);
         let health = &mut self.player_mut().health;
         health.wounds.push(Wound {
             location,
@@ -1435,7 +1473,7 @@ impl World {
                 self.player_mut().health.dying = Some(left - 1);
                 continue;
             }
-            if !self.player().health.is_bleeding() {
+            if self.iron_armour() > 0 || !self.player().health.is_bleeding() {
                 self.player_mut().health.bleed_clock = 0;
                 self.perks.bled = 0;
                 continue;

@@ -63,7 +63,14 @@ pub const BURN_MOLD_TURNS: u32 = 3;
 pub fn burns_away(kind: ItemKind) -> bool {
     matches!(
         kind,
-        ItemKind::Scroll | ItemKind::LinenBoots | ItemKind::LinenTunic | ItemKind::Bandage
+        ItemKind::Scroll
+            | ItemKind::SpellScroll
+            | ItemKind::ArcaneSpellbook
+            | ItemKind::BloodSpellbook
+            | ItemKind::NecromancySpellbook
+            | ItemKind::LinenBoots
+            | ItemKind::LinenTunic
+            | ItemKind::Bandage
     )
 }
 

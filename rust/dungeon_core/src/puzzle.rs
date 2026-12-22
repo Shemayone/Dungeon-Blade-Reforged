@@ -1878,7 +1878,7 @@ impl World {
     }
 
     /// Pulls one of a pair of levers.
-    fn pull_lever(&mut self, n: usize, id: StructureId, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn pull_lever(&mut self, n: usize, id: StructureId, events: &mut Vec<Event>) -> u32 {
         let d = rules();
         let now = self.turn();
         let at = self.structure(id).pos;
@@ -1958,10 +1958,14 @@ impl World {
     fn light_near(&self, at: GridPos, reach: u32) -> bool {
         let by = |pos: GridPos| pos.level == at.level && pos.distance(at) <= reach;
         self.light_sources().into_iter().any(|(_, pos)| by(pos))
-            || (self.corpse_light() && by(self.player().pos))
+            || ((self.corpse_light() || self.orb_radius().is_some()) && by(self.player().pos))
             || self.gang_lights().into_iter().any(by)
             || self.hired_lights().into_iter().any(by)
-            || self.fires().iter().any(|f| by(f.pos))
+            || self
+                .fires()
+                .iter()
+                .chain(self.small_fires())
+                .any(|f| by(f.pos))
             || self.structures().any(|(_, s)| {
                 s.kind == StructureKind::Brazier && s.state == OpenState::Open && by(s.pos)
             })

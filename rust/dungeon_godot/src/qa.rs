@@ -73,6 +73,10 @@ pub(crate) fn magic_arena(case: &str, seed: u64) -> Option<World> {
     world.refresh_sight();
 
     let rite = match case {
+        "schools" => {
+            world.qa_school_supplies()?;
+            return Some(world);
+        }
         "study" => return Some(world),
         "fire" | "miss" => RiteId::BlackFire,
         "light" | "critical" | "dark" => RiteId::CorpseLight,
@@ -133,6 +137,37 @@ pub(crate) fn probe_events(events: &[Event]) -> String {
 
 #[godot_api(secondary)]
 impl Game {
+    /// Select without confirming so the smoke uses the normal Enter key
+    /// handler to start a throw or cast and to confirm the aimed tile.
+    #[func]
+    fn qa_highlight(&mut self, label: GString) -> bool {
+        self.camp
+            .as_mut()
+            .is_some_and(|c| c.bind_mut().choose_containing(&label.to_string()))
+    }
+
+    #[func]
+    fn qa_school_state(&self) -> GString {
+        use dungeon_core::entity::ItemKind;
+        use dungeon_core::liquids::Liquid;
+        let world = &self.world;
+        let oil = world
+            .spills()
+            .iter()
+            .filter(|s| s.liquid == Liquid::Oil)
+            .count();
+        let state = format!(
+            "tick {} pots {} scrolls {} books {} oil {} fire {}",
+            world.time(),
+            world.carried_count(ItemKind::Amphora),
+            world.carried_count(ItemKind::SpellScroll),
+            world.carried_count(ItemKind::ArcaneSpellbook),
+            oil,
+            world.small_fires().len(),
+        );
+        GString::from(state.as_str())
+    }
+
     #[func]
     fn qa_magic_state(&self) -> GString {
         let w = &self.world;

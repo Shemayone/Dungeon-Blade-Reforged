@@ -26,6 +26,9 @@ DYES = {
     "mage": dict(s="84505b", d="af7975", D="e0ad93", f="ffd8b4", F="fff5dc", i="94a72e", W="3e3576"),
     "sorcerer": dict(w="45252a", W="7e4642", v="2a1445", V="52237d", a="a545af", A="df7ce0", i="00c5bf"),
     "gravedigger": dict(w="605041", W="b4a680", v="482e2c", V="77432c", a="b9702e", A="e29e48"),
+    "necromancer": dict(w="282435", W="76697a", v="161425", V="213035", a="477362",
+                         A="50bd9b", s="67536a", d="938297", D="b5a8b8", f="dcd4ca",
+                         F="efe4d4", i="3cf3c9"),
     "wanderer": dict(v="6d2d20", V="b35520", a="e48c1f", A="ffcf49"),
 }
 
@@ -406,14 +409,35 @@ def portrait(name):
         .......bssb
     """)
     face = BRAWN
-    if name in ("ranger", "mage"):
+    if name in ("ranger", "mage", "necromancer"):
         face = KEEN
     elif name in ("gravedigger", "sorcerer"):
         face = WEATHERED
     put(10 if name in ("knight", "warrior") else 12, 9, face)
 
-    if name in ("thief", "ranger", "wanderer"):
-        if name == "thief":
+    if name in ("thief", "ranger", "wanderer", "necromancer"):
+        if name == "necromancer":
+            # Glowing eyes above the bone mask, ivory pins at the temples.
+            put(15, 21, "kkkkkkk..........kkkkk\nkkIiikk..........kiIkk")
+            put(12, 24, """
+                2.....................2
+                234............44...432
+                .2344433333.34I4444432
+                .k23444444I44I4444332k
+                ..k2334444kkI4444432k
+                ...k23I44kkkk444433k
+                ....k2344333344432k
+                .....k23444444432k
+                .....k23242424232k
+                ......k32I2I2I232k
+                ......k323232323k
+                .......k2222222k
+                ........kkkkkkk
+            """)
+            for flip in (False, True):
+                put(11, 16, "2\n23\n234\n24I\n.34I\n.24I\n..34I\n..23I\n...24", flip)
+            put(20, 40, "...333\n..34443\n.343a343\n.34aia43\n..34343\n...343\n....3")
+        elif name == "thief":
             put(6, 3, FRINGE)
             # A scar and a torn silk mask covering the lower face.
             put(18, 14, "s\nsd\n.s\n.s\n..s\n..s")
