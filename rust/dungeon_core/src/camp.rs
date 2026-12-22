@@ -1741,10 +1741,7 @@ impl World {
                 continue;
             };
             let mut rng = crate::rng::Rng::new(self.rng.clone().next_u64() ^ (n as u64) << 20);
-            let bias: &[(String, u32)] = self
-                .district_at(s.pos)
-                .map_or(&[], |d| d.theme().loot_bias.as_slice());
-            for find in crate::loot::goods_in(&mut rng, burial, bias) {
+            for find in self.goods_table_at(s.pos).roll(&mut rng, burial) {
                 let mut item = crate::entity::Item::blank(find.kind);
                 item.quality = find.quality;
                 item.make = find.make;

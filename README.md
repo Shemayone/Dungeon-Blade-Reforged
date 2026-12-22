@@ -90,6 +90,10 @@ Ask the alehouse keeper, passing burglars or a peaceful crew about other expedit
 
 The hill and its doorway give you a clue to the size of the first level. A low cairn with a rough stone lintel usually holds one chamber. Look for red shields over a barrow with two or three chambers, or a bronze sun over a great barrow with four to six. [Compare the three entrances and their interiors](docs/play/crypts.png).
 
+Stand by the entrance or point at it to read the burial type below the minimap. Warrior graves favour arms, priest graves favour writings and offerings, and gemstone graves favour stones and jewellery. There are also family, merchant and royal burials. On the way down, read the [tally of gifts and the trap makers’ marks](docs/play/burial-signs.png) in the log. A rich tomb may already have been robbed.
+
+A stone coffin with a single silver coin and no bones can be a [decoy](docs/play/burial-decoy.png). Examine it again for a direction. Stand near the indicated floor or wall and press **E** to search. If you uncover the [true coffin](docs/play/burial-coffin.png), pry it open. A crowbar saves time.
+
 Open the map with **M** and zoom in with **+**. Look for the same cairns and standing stones you passed on foot. An empty doorway marks an open passage, a slab marks a closed one, a broken post marks a robbed mound and a cross marks a collapse.
 
 ![The explored moor with several burial hills and their entrances](docs/play/moor.webp)

@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 59.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 827 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 25 front-end tests, 71 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 60.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 832 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 25 front-end tests, 71 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -193,6 +193,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `picture.rs` | Chambers drawn whole from one picture (`ChamberArt`), floorless ones laid over the ground |
 | `validate.rs` | What a field must be before anyone walks it |
 | `loot.rs` | Burials, ranks, finds, unsealing |
+| `burials.rs` | Customs, wealth, trap density and false graves of generated cairns and tombs. `data/burials.ron` holds the weights and `data/text/burials.ron` the signs. Tests check the generated combinations, wall and floor searches, clues and reloads. `loot.rs` checks the haul and `rite.rs` checks voices and wrappings. |
 | `furniture.rs` | Heavy furniture: squeezing past, hill heights |
 
 ### Creatures, people and factions
@@ -311,6 +312,7 @@ Numbers, in `data/`:
 | `items.ron`, `materials.ron` | Items, sizes, weights, slots, stacks; metals and conditions |
 | `backgrounds.ron` | The eight backgrounds |
 | `loot.ron` | Burial ranks, coin, tier multipliers |
+| `burials.ron` | Kind by rank, wealth, trap counts, decoys and hiding places in the surface mounds |
 | `camp.ron` | Stock, prices, rumour tiers, revels |
 | `rites.ron`, `recipes.ron`, `snares.ron`, `puzzles.ron`, `testaments.ron` | Sorcery, making, set traps, puzzle templates, testaments |
 | `region.ron`, `road.ron`, `provisions.ron`, `legacy.ron`, `rumours.ron` | The country, the road, food and water, the next looter, rumours |
@@ -388,6 +390,8 @@ The `opening` scenario checks the exported display mode, Godot face, crowned lic
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
+The `field` run compares `burial_line` at a gate, on its map pin and downstairs, checks the entry signs and uses a generated decoy to uncover a hidden coffin.
+
 Use `await _finish()` to end a successful scenario that exits directly. It lets the audio thread release the game's streams before quitting. Keep `_fail` for failed assertions.
 
 Writing a scenario:
@@ -443,7 +447,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 59. Version 59 appends field-local raid reports and plans, searched ground and the circular hill, plus the Dig action and DigGround job. World and replay tests restore version 58 with its mood and meetings. Previously made fields keep their ground. Version 58 appends `Personal` (meetings, mood and daily comforts) after `Goods`, `Meet` at the end of `Action` and `SleepHome` at the end of `Interaction`. Regional saves without an answer get one invitation, deferred until camp. Tests cover v55 through v57, paid lessons, goods, a matching refusal replay, missing or stale replay data, v58 persistence and walking up in both kept release saves. Field changes carry personal history, successors start fresh. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Version 58 restores pending invitations for older saves. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
+- `save::VERSION` is 60. Each field ends with its list of burial profiles and the paired structure IDs of any decoys. Earlier worlds and replays get an empty list. Tests check the version 59 tail and a round trip through the field shelf.
+- Version 59 appends field-local raid reports and plans, searched ground and the circular hill, plus the Dig action and DigGround job. World and replay tests restore version 58 with its mood and meetings. Previously made fields keep their ground. Version 58 appends `Personal` (meetings, mood and daily comforts) after `Goods`, `Meet` at the end of `Action` and `SleepHome` at the end of `Interaction`. Regional saves without an answer get one invitation, deferred until camp. Tests cover v55 through v57, paid lessons, goods, a matching refusal replay, missing or stale replay data, v58 persistence and walking up in both kept release saves. Field changes carry personal history, successors start fresh. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Version 58 restores pending invitations for older saves. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - The `v0.8` tag ships save version 57. Its test save uses the full Cargo version, `tests/saves/v0.8.0/`, because `tests/saves/v0.8/` already holds the version 48 candidate. Keep both files unchanged.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.
 - `rust/dungeon_core/tests/saves.rs` loads the save kept for every release (`tests/saves/<release>/world.sav`, listed in `RELEASES`) and plays on from it. For a new release, write its save once on that release's code: `RELEASE=vX cargo test -p dungeon_core --test saves write_the_release_save -- --ignored`, then add `("vX", VERSION)` to `RELEASES`. The test refuses to overwrite a kept save.

@@ -1,0 +1,33 @@
+// One set of customs per generated crypt. The chief's rank still sets
+// the budget. The weights here choose which goods the mourners favoured.
+(
+    customs: [
+        (Commoner, [(Kin, 100)]),
+        (Freeholder, [(Kin, 28), (Merchant, 32), (Gemstone, 40)]),
+        (Warrior, [(Warrior, 100)]),
+        (Priest, [(Priest, 100)]),
+        (Noble, [(Regal, 50), (Merchant, 15), (Gemstone, 35)]),
+        (Royal, [(Regal, 100)]),
+    ],
+    // Multipliers in percent, in Kind order. Others stay at 100.
+    bias: [
+        [("weapons", 650), ("armour", 600)],
+        [("scrolls", 900), ("sorcerous_item", 450), ("organ_jars", 450), ("figurines", 400)],
+        [("gems", 1600), ("jewellery", 300)],
+        [("pottery", 240), ("figurines", 280), ("tools", 200)],
+        [("coins", 250), ("drinking_vessels", 450), ("jewellery", 200)],
+        [("burial_mask", 850), ("jewellery", 350), ("drinking_vessels", 250)],
+    ],
+    wealth: [(Meagre, 25), (Modest, 55), (Rich, 20)],
+    // Per-roll chance to keep a gift and chance of one extra roll per
+    // burial. A meagre grave can be bare, a rich commoner can have two.
+    gifts: [(60, 0), (100, 0), (100, 60)],
+    hazards: [(Clear, 40), (Guarded, 45), (Thick, 15)],
+    // Minimum traps in a guarded or heavily trapped crypt, if space permits.
+    guarded: 1,
+    thick: 2,
+    extra_traps: [(Darts, 4), (Spears, 3), (ChokingGas, 2), (Blade, 1)],
+    // A concealed burial requires an intact principal sarcophagus.
+    decoy: 24,
+    floor: 55,
+)

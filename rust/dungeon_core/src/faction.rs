@@ -295,6 +295,7 @@ impl World {
             .filter(|(id, st)| {
                 st.pos.level == from.level
                     && !st.gone
+                    && !st.hidden
                     && st.burial.is_some_and(|b| b.state != TombState::Plundered)
                     && matches!(
                         st.kind,
@@ -1024,7 +1025,8 @@ impl World {
                     // never roll a second time when the looter rummages.
                     st.burial = None;
                 }
-                let worth = self.play_rng.range(50, 150) as u32 * burial.reckoned() / 100;
+                let worth =
+                    self.play_rng.range(50, 150) as u32 * self.reckoned_at(burial, at) / 100;
                 let took = if outcome == Outcome::Partial {
                     let worth = worth.max(1);
                     let took = worth * crate::raids::rules().partial_percent / 100;

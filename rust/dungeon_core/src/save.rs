@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 59;
+pub const VERSION: u32 = 60;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -99,7 +99,14 @@ const MIGRATIONS: &[Migration] = &[
     before_goods,
     before_meetings,
     before_raids,
+    before_burial_profiles,
 ];
+
+// Only the world tail changes. Leave older graves exactly as they were
+// and insert the empty profile list before any replay actions below.
+fn before_burial_profiles(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Field reports belong to each world, including the start of a replay.
 // The shared file envelope also holds bones and cannot append them here.
@@ -951,7 +958,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     }
     let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
     let mut remaining = if replay {
-        type Prefix = World<(), (), (), (), (), (), (), (), (), ()>;
+        type Prefix = World<(), (), (), (), (), (), (), (), (), (), ()>;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
         &[][..]
@@ -981,6 +988,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(59, crate::raids::Reports);
     field!(59, Vec<crate::GridPos>);
     field!(59, Option<(crate::GridPos, u32)>);
+    field!(60, Vec<crate::burials::Profile>);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1025,7 +1033,7 @@ fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
                 "this replay was made before the first expedition's hints".into(),
             ))
         }
-        version @ 48..=58 => {
+        48.. if version < VERSION => {
             let (_, mut raw) = unpack(bytes)?;
             restore_world_tail(&mut raw, version, true)?;
             let corrupt = |_| SaveError::Corrupt("the replay cannot be read".into());
@@ -1137,6 +1145,9 @@ mod tests {
         if version < 59 {
             tail.extend(postcard::to_allocvec(&(&w.raids, &w.dug, &w.crown)).unwrap());
         }
+        if version < 60 {
+            tail.extend(postcard::to_allocvec(&w.burial_profiles).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1147,6 +1158,22 @@ mod tests {
         } else {
             pack(&header, &body).unwrap()
         }
+    }
+
+    #[test]
+    fn version_59_keeps_its_graves_and_replay_actions_without_rolling_profiles() {
+        let (mut old, _) = played(7, 0);
+        let at = old.player().pos;
+        old.raids.deferred.insert(2);
+        old.dug.push(at);
+        old.crown = Some((at.offset(3, 5), 10));
+        let actions = [Action::Dig(at.offset(1, 0)), Action::Search];
+        let world = decode_world(&old_visit(&old, 59, None)).unwrap();
+        assert!(world.burial_profiles.is_empty());
+        assert_eq!(world, old);
+        let replay = decode_replay(&old_visit(&old, 59, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
     }
 
     #[test]
@@ -1448,14 +1475,18 @@ mod tests {
             world.travel(&mut Vec::new());
         }
         let first = world.mounds().len();
+        let burials = world.burial_profiles.clone();
+        assert_eq!(burials.len(), first);
         let mut shelf = FieldShelf::new(&dir);
         move_field(&mut world, 1, &mut shelf, &mut |_| {}).unwrap();
+        assert_ne!(world.burial_profiles, burials);
         save(&dir, &world).unwrap();
         assert_eq!(shelf.sizes().len(), 1, "the field that was left");
         assert_eq!(shelf.sizes()[0].0, 0);
         // The field left is whole on disk, and the one stood in loads.
         let kept = shelf.take(0).unwrap().expect("the first field");
         assert_eq!(kept.mounds().len(), first);
+        assert_eq!(kept.burial_profiles, burials);
         let loaded = load(&dir).unwrap();
         assert_eq!(loaded, world);
         assert_eq!(loaded.region().unwrap().here, 1);
