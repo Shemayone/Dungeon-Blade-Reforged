@@ -421,6 +421,8 @@ impl World {
             .find(|(id, st)| {
                 st.pos.level == here.level
                     && st.pos.distance(here) <= 1
+                    && !st.hidden
+                    && !self.is_false_grave(*id)
                     && match st.kind {
                         StructureKind::Sarcophagus | StructureKind::Coffin => {
                             st.state == OpenState::Open

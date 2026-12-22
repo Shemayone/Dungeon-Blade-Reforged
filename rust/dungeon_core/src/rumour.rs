@@ -456,6 +456,14 @@ impl World {
                 let open: Vec<usize> = (0..self.mounds.len())
                     .filter(|m| self.mounds[*m].1 != MoundState::Plundered)
                     .filter(|m| !self.told_of(Topic::Rich, *m))
+                    .filter(|&m| {
+                        use crate::burials::Wealth;
+                        match self.burial_profile_at(self.mounds[m].0).map(|p| p.wealth) {
+                            Some(Wealth::Meagre) => !truth,
+                            Some(Wealth::Rich) => truth,
+                            _ => true,
+                        }
+                    })
                     .collect();
                 let best = open.iter().map(|m| self.mound_info[*m].rank).max()?;
                 let pool: Vec<usize> = open

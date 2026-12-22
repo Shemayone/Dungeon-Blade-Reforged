@@ -2382,9 +2382,24 @@ func _run_field() -> void:
 	await _keys(KEY_MINUS, 4)
 	await _shot("101a_barrow_field")
 	await _keys(KEY_EQUAL, 4)
+	# Read a visible mouth, check its pin, then walk down the actual stair.
+	await _walk_to(open_mound + Vector2i.DOWN, 4)
+	var burial: String = game.burial_line()
+	if burial.is_empty():
+		return _fail("the surface gate should name the burial")
+	await _shot("101a_burial_gate")
+	await _key(KEY_M)
+	await _keys(KEY_EQUAL, 3)
+	await _key(KEY_UP)
+	if not game.burial_line().begins_with(burial + ", robbed"):
+		return _fail("expected " + burial + " on the map, got " + game.burial_line())
+	await _shot("101b_burial_map")
+	await _key(KEY_ESCAPE)
 	await _walk_to(open_mound, 6)
 	if not game.state_line().contains(" at 1,"):
 		return _fail("the mouth leads down")
+	if not game.burial_line().begins_with(burial + ", depth 1") or not game.log_markup().contains(burial + "."):
+		return _fail("the landing and log should agree with the gate " + burial + " " + game.log_markup())
 	await _key(KEY_L)
 	await _shot("102_crypt_by_torchlight")
 	# A look round what the others left.
@@ -2415,6 +2430,40 @@ func _run_field() -> void:
 		var cairn: Vector2i = game.mound_near("buried")
 		await _walk_to(cairn + Vector2i(0, 2), 400)
 		await _shot("106_buried_barrow")
+	# Pry a real false grave, then search where its clue points.
+	var grave: Vector2i = game.stand_by_decoy(false)
+	if grave.x < 0:
+		return _fail("the field needs a closed decoy and a concealed coffin")
+	_alone_deep()
+	game.dread_line(0)
+	if not game.has_light():
+		await _key(KEY_L)
+	await RenderingServer.frame_post_draw
+	var point: Vector2 = game.get_global_transform_with_canvas() * (Vector2(grave) * 32 + Vector2(16, 16))
+	await _click(point.x, point.y)
+	for i in 100:
+		if not game.body_line().contains("task true"):
+			break
+		await get_tree().process_frame
+	if game.screen_line() == "pack":
+		await _key(KEY_ESCAPE)
+	var clue: String = game.log_markup()
+	var floor_clue := clue.contains("Search the floor there.")
+	if not clue.contains("No bones.") or not (floor_clue or clue.contains("Search the wall there.")):
+		return _fail("opening the false grave should point to the true one " + clue)
+	await _shot("107_false_grave")
+	var coffin: Vector2i = game.stand_by_decoy(true)
+	if coffin.x < 0:
+		return _fail("the true coffin must still be hidden after opening the decoy")
+	var reveal := "The true coffin lies beneath the floor." if floor_clue else "The true coffin lies behind the wall."
+	# Search can fail its Detection check.
+	for attempt in 20:
+		await _key(KEY_E)
+		if game.log_markup().contains(reveal):
+			break
+	if not game.log_markup().contains(reveal):
+		return _fail("Search should reveal the coffin at " + str(coffin) + " " + game.log_markup())
+	await _shot("108_true_coffin")
 	print("state ", game.state_line())
 	await _finish()
 

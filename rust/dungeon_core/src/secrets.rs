@@ -212,7 +212,11 @@ impl Site {
         burial.lying = Some(if roll < r.guarded {
             world.spawn_actor(ActorKind::BoneWalker, mark('G'));
             Lying::Quiet
-        } else if roll < r.guarded + r.trapped {
+        } else if roll < r.guarded + r.trapped
+            && world
+                .burial_profile_at(mark('S'))
+                .is_none_or(|p| p.hazards != crate::burials::Hazards::Clear)
+        {
             world.attach_trap(TrapKind::Crossbow, tomb, tier.min(3));
             Lying::TrappedLid
         } else {

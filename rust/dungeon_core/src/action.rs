@@ -314,6 +314,13 @@ impl World {
         self.second_wind(&mut events);
         self.perks_home();
         self.refresh_sight();
+        if before_pos.level != self.player().pos.level
+            && self.player().pos.level == crate::field::CRYPTS
+        {
+            if let Some(note) = self.burial_signs(self.player().pos) {
+                events.push(Event::Message(note));
+            }
+        }
         self.hire_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
@@ -744,7 +751,10 @@ impl World {
         if let InteractionTarget::Structure(s) = target {
             let p = self.structure(s).pos;
             let here = self.player().pos;
-            if self.covered(p) || (here.is_adjacent(p) && !self.camp_edge(here, p)) {
+            if (self.structure(s).hidden && self.structure(s).kind == StructureKind::Coffin)
+                || self.covered(p)
+                || (here.is_adjacent(p) && !self.camp_edge(here, p))
+            {
                 events.push(Event::Blocked);
                 return cost::FREE;
             }
@@ -827,6 +837,9 @@ impl World {
                         text = format!("{text} {note}");
                     }
                     events.push(Event::Message(text));
+                    if let Some(note) = self.burial_note(s) {
+                        events.push(Event::Message(note));
+                    }
                 }
                 cost::FREE
             }

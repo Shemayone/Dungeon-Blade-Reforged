@@ -596,29 +596,58 @@ pub fn goods(rng: &mut Rng, burial: Burial) -> Vec<Find> {
 /// As [`goods`], in a district whose theme leans the table of types:
 /// more figurines among the kin, more weapons among the soldiers.
 pub fn goods_in(rng: &mut Rng, burial: Burial, bias: &[(String, u32)]) -> Vec<Find> {
-    let (lo, hi) = burial.rank.rolls();
-    let rolls = rng.range(lo, hi);
-    let (low, high) = burial.rank.value();
-    let mut out = Vec::new();
-    for roll in 0..rolls {
-        let budget = rng.range(low, high) * burial.multiplier() / 10;
-        let kind = match (burial.rank, roll) {
-            (Rank::Warrior, 0) => {
-                if rng.percent(70) {
-                    Good::Weapon
-                } else {
-                    Good::Armour
+    GoodsTable::ordinary(bias).roll(rng, burial)
+}
+
+/// Both the looter and the field's valuation use the same local odds.
+pub(crate) struct GoodsTable<'a> {
+    bias: &'a [(String, u32)],
+    presence: u32,
+    extra: u32,
+}
+
+impl<'a> GoodsTable<'a> {
+    fn ordinary(bias: &'a [(String, u32)]) -> Self {
+        Self {
+            bias,
+            presence: 100,
+            extra: 0,
+        }
+    }
+
+    pub(crate) fn roll(self, rng: &mut Rng, burial: Burial) -> Vec<Find> {
+        let (lo, hi) = burial.rank.rolls();
+        let mut rolls = rng.range(lo, hi);
+        // Keep the rank's first offering whenever any rolls survive.
+        // Ordinary burials consume exactly the same draws as before.
+        if self.presence < 100 {
+            rolls = (0..rolls).filter(|_| rng.percent(self.presence)).count() as i32;
+        }
+        if self.extra > 0 && rng.percent(self.extra) {
+            rolls += 1;
+        }
+        let (low, high) = burial.rank.value();
+        let mut out = Vec::new();
+        for roll in 0..rolls {
+            let budget = rng.range(low, high) * burial.multiplier() / 10;
+            let kind = match (burial.rank, roll) {
+                (Rank::Warrior, 0) => {
+                    if rng.percent(70) {
+                        Good::Weapon
+                    } else {
+                        Good::Armour
+                    }
                 }
-            }
-            (Rank::Priest, 0) => Good::Writing,
-            _ => Good::roll_in(rng, bias),
-        };
-        out.extend(good(rng, kind, budget, burial));
+                (Rank::Priest, 0) => Good::Writing,
+                _ => Good::roll_in(rng, self.bias),
+            };
+            out.extend(good(rng, kind, budget, burial));
+        }
+        if rng.percent(burial.rank.notable()) {
+            out.push(notable(rng, burial));
+        }
+        heap(out)
     }
-    if rng.percent(burial.rank.notable()) {
-        out.push(notable(rng, burial));
-    }
-    heap(out)
 }
 
 /// Coin of one metal lies in one heap, a hundred to a stack, after the
@@ -659,13 +688,37 @@ pub fn scraps(rng: &mut Rng) -> Vec<Find> {
 }
 
 impl World {
-    /// What a burial holds, rolled where it lies: a district of the maze
-    /// leans the table of types the way its theme does.
-    pub(crate) fn grave_goods(&mut self, burial: Burial, at: crate::GridPos) -> Vec<Find> {
-        let bias: &'static [(String, u32)] = self
-            .district_at(at)
-            .map_or(&[], |d| d.theme().loot_bias.as_slice());
-        goods_in(&mut self.play_rng, burial, bias)
+    /// Mound wealth changes the number of offerings. Both mounds and
+    /// districts favour goods of their own kind.
+    pub(crate) fn goods_table_at(&self, at: crate::GridPos) -> GoodsTable<'static> {
+        if let Some(profile) = self.burial_profile_at(at) {
+            return GoodsTable {
+                bias: profile.bias(),
+                presence: profile.presence(),
+                extra: profile.extra(),
+            };
+        }
+        GoodsTable::ordinary(
+            self.district_at(at)
+                .map_or(&[], |d| d.theme().loot_bias.as_slice()),
+        )
+    }
+
+    fn grave_goods(&mut self, burial: Burial, id: StructureId) -> Vec<Find> {
+        self.goods_table_at(self.structure(id).pos)
+            .roll(&mut self.play_rng, burial)
+    }
+
+    /// Scale a rival's estimate by the expected number of offerings.
+    /// The gang never gets to peek at the actual contents.
+    pub(crate) fn reckoned_at(&self, burial: Burial, at: crate::GridPos) -> u32 {
+        let worth = burial.reckoned();
+        let Some(profile) = self.burial_profile_at(at) else {
+            return worth;
+        };
+        let (lo, hi) = burial.rank.rolls();
+        let rolls = (lo + hi) as u32;
+        (worth * (rolls * profile.presence() + 2 * profile.extra()) / (100 * rolls)).max(1)
     }
 
     /// Makes a find real, at a place. `None` if it does not fit there.
@@ -725,12 +778,15 @@ impl World {
     /// The lid is off for the first time: what was in there all along.
     /// `tell` is false when it is carried off or broken unopened.
     pub(crate) fn unseal(&mut self, id: StructureId, events: &mut Vec<Event>, tell: bool) {
+        if tell {
+            if let Some(clue) = self.decoy_clue(id) {
+                events.push(Event::Message(clue));
+            }
+        }
         let Some(burial) = self.structures[id.0 as usize].burial.take() else {
             return;
         };
-        let kind = self.structure(id).kind;
         let at = self.structure(id).pos;
-        let _ = kind;
         let lying = if let Some(lying) = burial.lying {
             lying
         } else if self.play_rng.percent(10) {
@@ -745,7 +801,7 @@ impl World {
         };
         match lying {
             Lying::Quiet => {
-                let finds = self.grave_goods(burial, at);
+                let finds = self.grave_goods(burial, id);
                 if finds.is_empty() {
                     say(events, "Bones, and nothing sent with them.");
                 } else {
@@ -754,7 +810,7 @@ impl World {
                 self.stock(id, finds);
             }
             Lying::Restless => {
-                let finds = self.grave_goods(burial, at);
+                let finds = self.grave_goods(burial, id);
                 self.stock(id, finds);
                 self.add_dread(crate::dread::RESTLESS_TOMB, events);
                 let free = crate::geom::Dir8::ALL
@@ -783,12 +839,12 @@ impl World {
             Lying::TrappedLid => {
                 // Nobody sets a bow to guard bare bones: such a coffin
                 // always holds something.
-                let mut finds = self.grave_goods(burial, at);
+                let mut finds = self.grave_goods(burial, id);
                 for _ in 0..8 {
                     if !finds.is_empty() {
                         break;
                     }
-                    finds = self.grave_goods(burial, at);
+                    finds = self.grave_goods(burial, id);
                 }
                 if finds.is_empty() {
                     finds.push(notable(&mut self.play_rng, burial));
@@ -802,7 +858,7 @@ impl World {
                 self.stock(id, finds);
             }
             Lying::FalseBottom => {
-                let finds = self.grave_goods(burial, at);
+                let finds = self.grave_goods(burial, id);
                 let bare = finds.is_empty();
                 self.stock(id, finds);
                 // The second layer is a rank richer, and waits for a
@@ -867,9 +923,11 @@ impl World {
             }
             if st.hidden {
                 let kind = st.kind;
+                let at = st.pos;
                 self.structures[i].hidden = false;
                 events.push(Event::Message(
                     match kind {
+                        crate::entity::StructureKind::Coffin => crate::burials::discovery(self, at),
                         crate::entity::StructureKind::SecretDoor => {
                             // Found, it is a door like any other.
                             self.structures[i].kind = crate::entity::StructureKind::Door;
@@ -897,13 +955,14 @@ impl World {
                     continue;
                 }
                 self.structures[i].cache = None;
-                let at = self.structures[i].pos;
-                let finds = self.grave_goods(cache, at);
-                self.stock(id, finds);
-                events.push(Event::Message(
+                let finds = self.grave_goods(cache, id);
+                let description = if finds.is_empty() {
+                    crate::burials::empty_cache()
+                } else {
                     "The floor of the coffin is a slab laid on ledges. Under it is a second layer, and it is the richer one."
-                        .into(),
-                ));
+                };
+                self.stock(id, finds);
+                events.push(Event::Message(description.into()));
                 found += 1;
             }
         }
@@ -1010,6 +1069,77 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn burial_customs_favour_different_finds_and_wealth_changes_empty_graves() {
+        use crate::burials::{Kind, Wealth};
+        use crate::entity::ItemCategory;
+
+        let mut world = crate::field::roll_field_for_test(7);
+        let id = world
+            .structures()
+            .find(|(_, s)| s.burial.is_some() && world.burial_profile_at(s.pos).is_some())
+            .unwrap()
+            .0;
+        let mound = world.zone_at(world.structure(id).pos) as usize - 1;
+        let grave = Burial::new(Rank::Warrior, 2, TombState::SealedDry);
+        let estimates = [Wealth::Meagre, Wealth::Modest, Wealth::Rich].map(|wealth| {
+            world.burial_profiles[mound].wealth = wealth;
+            world.reckoned_at(grave, world.structure(id).pos)
+        });
+        assert_eq!(estimates[1], grave.reckoned());
+        assert!(estimates[0] < estimates[1] && estimates[1] < estimates[2]);
+        let mut sample = |kind, wealth, rank| {
+            let profile = &mut world.burial_profiles[mound];
+            profile.kind = kind;
+            profile.wealth = wealth;
+            world.play_rng = Rng::new(71);
+            let grave = Burial::new(rank, 2, TombState::SealedDry);
+            (0..500)
+                .map(|_| world.grave_goods(grave, id))
+                .collect::<Vec<_>>()
+        };
+        // Same budget, with neither a warrior's nor a priest's fixed first roll.
+        let mut counts = |kind| {
+            let mut arms = 0;
+            let mut texts = 0;
+            let mut gems = 0;
+            for find in sample(kind, Wealth::Modest, Rank::Freeholder)
+                .into_iter()
+                .flatten()
+            {
+                match find.kind {
+                    ItemKind::Gem => gems += 1,
+                    ItemKind::Testament | ItemKind::Scroll => texts += 1,
+                    k if k.category() == ItemCategory::Weapon => arms += 1,
+                    _ => {}
+                }
+            }
+            (arms, texts, gems)
+        };
+        let arms = counts(Kind::Warrior);
+        let texts = counts(Kind::Priest);
+        let gems = counts(Kind::Gemstone);
+        assert!(arms.0 > texts.0.max(gems.0));
+        assert!(texts.1 > arms.1.max(gems.1));
+        assert!(gems.2 > arms.2.max(texts.2));
+
+        let mut empty = |wealth| {
+            sample(Kind::Kin, wealth, Rank::Commoner)
+                .iter()
+                .filter(|goods| goods.is_empty())
+                .count()
+        };
+        let modest = empty(Wealth::Modest);
+        assert!(empty(Wealth::Meagre) > modest && empty(Wealth::Rich) < modest);
+
+        // An older field has no profiles. Preserve the stream as well as the goods.
+        world.burial_profiles.clear();
+        let mut rng = world.play_rng.clone();
+        let grave = Burial::new(Rank::Noble, 2, TombState::Damp);
+        assert_eq!(world.grave_goods(grave, id), goods(&mut rng, grave));
+        assert_eq!(world.play_rng, rng);
     }
 
     #[test]

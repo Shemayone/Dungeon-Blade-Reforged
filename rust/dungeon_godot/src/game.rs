@@ -2443,6 +2443,21 @@ impl Game {
         self.map_cursor_moved();
     }
 
+    /// What the player can read at the gate, on the map or inside the crypt.
+    #[func]
+    fn burial_line(&self) -> GString {
+        if let Some(map) = self.map.as_ref().filter(|map| map.is_visible()) {
+            return GString::from(map.bind().under_cursor().as_str());
+        }
+        if self.world.player().pos.level == 0 {
+            return GString::from(self.burial_caption().unwrap_or_default().as_str());
+        }
+        self.status_label
+            .as_ref()
+            .map(|label| label.get_text())
+            .unwrap_or_default()
+    }
+
     /// How the nearest of one of the deep dead stands ("wraith",
     /// "bone_heap", "blood_bound"); with `banish`, they are taken off
     /// the field first. For the test scripts.
@@ -2715,6 +2730,46 @@ impl Game {
         };
         self.show_chamber(at);
         GString::from(name)
+    }
+
+    /// Stand beside a generated false grave, then beside its still-hidden
+    /// coffin. The smoke script must pry and search with the normal controls.
+    #[func]
+    fn stand_by_decoy(&mut self, real: bool) -> Vector2i {
+        let w = &self.world;
+        let beside = |target: GridPos| {
+            dungeon_core::stamp::DIR4
+                .into_iter()
+                .map(|(dx, dy)| target.offset(dx, dy))
+                .find(|&at| {
+                    w.zone_at(at) == w.zone_at(target)
+                        && w.is_passable(at)
+                        && w.actor_at(at).is_none_or(|id| id == ActorId::PLAYER)
+                        && !w.traps().iter().any(|trap| trap.pos == at)
+                })
+        };
+        let found = w.mounds().iter().find_map(|&(mouth, _)| {
+            let pair = w.burial_profile_at(mouth)?.decoy?;
+            let grave = w.structure(pair.false_grave);
+            let coffin = w.structure(pair.coffin);
+            if grave.gone || coffin.gone || !coffin.hidden {
+                return None;
+            }
+            let spot = beside(coffin.pos)?;
+            if real {
+                (grave.state == OpenState::Open && grave.pos.is_adjacent(w.player().pos))
+                    .then_some((spot, coffin.pos))
+            } else {
+                let at = beside(grave.pos)?;
+                (grave.state == OpenState::Closed && w.actor_at(grave.pos).is_none())
+                    .then_some((at, grave.pos))
+            }
+        });
+        let Some((at, target)) = found else {
+            return Vector2i::new(-1, -1);
+        };
+        self.show_chamber(at);
+        Vector2i::new(target.x, target.y)
     }
 
     /// The comparison sheet uses one octagon per style. Find a matching
@@ -5689,6 +5744,8 @@ impl Game {
             )
         } else if p.level == 0 {
             "Surface".to_string()
+        } else if let Some(name) = self.world.burial_label(p) {
+            format!("{name}, depth {}", p.level)
         } else {
             match self.world.district_at(p) {
                 Some(district) => {
@@ -7940,18 +7997,28 @@ impl Game {
                 };
                 if let Some(kind) = kind {
                     let text = match kind {
-                        PinKind::Down => "A stair down",
-                        PinKind::Up => "A stair up",
-                        PinKind::Shaft => "A shaft",
-                        PinKind::Mound(0) => "A mound, open",
-                        PinKind::Mound(1) => "A mound, shut",
-                        PinKind::Mound(2) => "A mound, robbed",
-                        _ => "A mound, fallen in",
+                        PinKind::Down => "A stair down".to_string(),
+                        PinKind::Up => "A stair up".to_string(),
+                        PinKind::Shaft => "A shaft".to_string(),
+                        PinKind::Mound(state) => {
+                            let name = self
+                                .world
+                                .burial_label(pos)
+                                .unwrap_or_else(|| "A mound".into());
+                            let condition = match state {
+                                0 => "open",
+                                1 => "shut",
+                                2 => "robbed",
+                                _ => "fallen in",
+                            };
+                            format!("{name}, {condition}")
+                        }
+                        _ => unreachable!(),
                     };
                     pins.push(Pin {
                         cell: (x, y),
                         kind,
-                        text: text.to_string(),
+                        text,
                     });
                 }
             }
@@ -8213,6 +8280,7 @@ impl Game {
                     || self.world.pavilion_guard_at(pos).is_some()
                         && self.world.is_visible(pos)
                         && !self.world.covered(pos)
+                    // Concealed coffins and wall caches must not light up under the mouse.
                     || self.world.is_visible(pos)
                         && (crate::crypt::has_visible_contents(&self.world, c)
                             || creature
@@ -8224,6 +8292,31 @@ impl Game {
     fn hovered_pos(&self) -> Option<GridPos> {
         self.hover
             .map(|(x, y)| GridPos::new(self.world.player().pos.level, x, y))
+    }
+
+    /// Open gates can be bare ground, so they have no clickable entity.
+    /// Read the mouth under the pointer or one in reach for keyboard play.
+    pub(crate) fn burial_caption(&self) -> Option<String> {
+        let here = self.world.player().pos;
+        if here.level != 0 {
+            return None;
+        }
+        let mouse = (self.base().get_global_mouse_position() / TILE).floor();
+        let pointed = GridPos::new(0, mouse.x as i32, mouse.y as i32);
+        let near = Dir8::ALL.into_iter().map(|dir| {
+            let (dx, dy) = dir.delta();
+            here.offset(dx, dy)
+        });
+        [pointed, here].into_iter().chain(near).find_map(|p| {
+            if self.world.current_level().tile(p.x, p.y)
+                == dungeon_core::Tile::Mound(dungeon_core::tile::MOUND_ENTRANCE)
+                && self.world.is_visible(p)
+            {
+                self.world.burial_label(p)
+            } else {
+                None
+            }
+        })
     }
 
     /// A meeting at arm's length also works for keyboard-only play.

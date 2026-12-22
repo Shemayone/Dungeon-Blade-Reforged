@@ -1005,10 +1005,11 @@ impl World {
             }
             RiteId::SpeakWithTheDead => self
                 .structures()
-                .filter(|(_, s)| {
+                .filter(|(id, s)| {
                     !s.gone
                         && !s.hidden
                         && near(s.pos)
+                        && !self.is_false_grave(*id)
                         && matches!(
                             s.kind,
                             StructureKind::Remains
@@ -2472,6 +2473,40 @@ mod tests {
         assert_eq!(w.second_price(Price::Blood, &mut events), Price::Blood);
         let w = skilled(5);
         assert_eq!(w.second_price(Price::Blood, &mut events), Price::Blood);
+    }
+
+    #[test]
+    fn a_false_grave_has_neither_a_voice_nor_wrappings() {
+        use crate::brew::Gather;
+        use crate::burials::{Decoy, Hazards, Kind, Profile, Wealth};
+
+        let mut w = world(Background::Sorcerer);
+        let false_grave = w.spawn_structure(StructureKind::Sarcophagus, GridPos::new(1, 2, 1));
+        let coffin = w.spawn_structure(StructureKind::Coffin, GridPos::new(1, 1, 2));
+        w.levels[1].set_zone(2, 1, 1);
+        w.levels[1].set_zone(1, 2, 1);
+        w.burial_profiles.push(Profile {
+            kind: Kind::Priest,
+            wealth: Wealth::Modest,
+            hazards: Hazards::Clear,
+            decoy: Some(Decoy {
+                false_grave,
+                coffin,
+            }),
+        });
+        w.structures[coffin.0 as usize].hidden = true;
+        assert!(w.rite_target(RiteId::SpeakWithTheDead).is_err());
+        w.structures[false_grave.0 as usize].state = OpenState::Open;
+        assert!(!w.gatherable().contains(&Gather::Cloth));
+        assert!(w.rite_target(RiteId::SpeakWithTheDead).is_err());
+
+        w.structures[coffin.0 as usize].hidden = false;
+        assert!(matches!(
+            w.rite_target(RiteId::SpeakWithTheDead),
+            Ok(Target::Body(id)) if id == coffin
+        ));
+        w.structures[coffin.0 as usize].state = OpenState::Open;
+        assert!(w.gatherable().contains(&Gather::Cloth));
     }
 
     #[test]

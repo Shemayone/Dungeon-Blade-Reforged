@@ -630,7 +630,7 @@ impl MapUi {
     }
 
     /// What the top line says of the tile under the cursor.
-    fn under_cursor(&self) -> String {
+    pub(crate) fn under_cursor(&self) -> String {
         let mut parts: Vec<String> = self
             .data
             .pins
@@ -643,8 +643,10 @@ impl MapUi {
                 _ => p.text.clone(),
             })
             .collect();
-        if !self.route.is_empty() {
-            parts.push(format!("{} steps", self.route.len()));
+        let steps = self.route.len();
+        if steps > 0 {
+            let unit = if steps == 1 { "step" } else { "steps" };
+            parts.push(format!("{steps} {unit}"));
         }
         parts.push(format!("({}, {})", self.cursor.0, self.cursor.1));
         parts.join("   ")

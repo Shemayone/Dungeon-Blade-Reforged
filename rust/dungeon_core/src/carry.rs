@@ -676,7 +676,9 @@ impl World {
             spent = self.paced(NICHE_TURNS * 100);
         }
         let empty = storage.is_none_or(|c| self.container(c).is_empty());
-        if empty && wall_stone {
+        if let Some(clue) = self.decoy_clue(id) {
+            events.push(Event::Message(clue));
+        } else if empty && wall_stone {
             events.push(Event::Message(crate::text::text().secrets.empty.clone()));
         } else if empty && lidless {
             events.push(Event::Message(format!(
