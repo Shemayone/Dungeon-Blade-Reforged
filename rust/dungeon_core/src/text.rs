@@ -96,13 +96,10 @@ pub struct ScavengerText {
     pub theft: Vec<String>,
     pub nothing_to_take: Vec<String>,
     pub caught: Vec<String>,
-    pub yields: Vec<String>,
-    pub yields_with: Vec<String>,
     pub gives_back: Vec<String>,
     pub rumour: Vec<String>,
     pub nothing_known: Vec<String>,
     pub no_coin: Vec<String>,
-    pub let_go: Vec<String>,
     pub flees: Vec<String>,
     pub about: Vec<String>,
 }
@@ -272,7 +269,6 @@ pub struct CampText {
     pub need_water: String,
     pub well: [String; 2],
     pub epitaphs: Vec<String>,
-    pub hireling: Hireling,
     pub old_hand: OldHand,
 }
 
@@ -282,17 +278,6 @@ pub struct CampText {
 pub struct OldHand {
     pub greetings: Vec<String>,
     pub leaving: Vec<String>,
-}
-
-/// What a hired hand says underground.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Hireling {
-    pub hired: Vec<String>,
-    pub afraid: Vec<String>,
-    pub hurt: Vec<String>,
-    pub flees: Vec<String>,
-    pub content: Vec<String>,
 }
 
 /// What is said of hired hands, from `data/text/hired.ron`.
@@ -712,13 +697,10 @@ fn load() -> Result<Text, String> {
             &mut s.theft,
             &mut s.nothing_to_take,
             &mut s.caught,
-            &mut s.yields,
-            &mut s.yields_with,
             &mut s.gives_back,
             &mut s.rumour,
             &mut s.nothing_known,
             &mut s.no_coin,
-            &mut s.let_go,
             &mut s.flees,
             &mut s.about,
         ] {
@@ -738,20 +720,6 @@ fn load() -> Result<Text, String> {
             return Err("data/text/hired.ron: a list with nothing in it".into());
         }
         lines.iter_mut().for_each(&fix);
-    }
-    {
-        let h = &mut camp.hireling;
-        for lines in [
-            &mut h.hired,
-            &mut h.afraid,
-            &mut h.hurt,
-            &mut h.flees,
-            &mut h.content,
-        ] {
-            if lines.is_empty() {
-                return Err("data/text/camp.ron: hireling: a list with nothing in it".into());
-            }
-        }
     }
     let mut restock: Restock = ron::from_str(include_str!("../../../data/text/restock.ron"))
         .map_err(|e| format!("data/text/restock.ron: {e}"))?;

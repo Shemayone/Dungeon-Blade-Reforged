@@ -4937,7 +4937,7 @@ func _run_dialogue() -> void:
 	if not game.dialogue_line().contains("Errand(1)"):
 		return _fail("clicking the question should show the handover " + game.dialogue_line())
 	await _key(KEY_1)
-	if not game.story_line("").contains("errands 1 open 2") or not game.dialogue_line().contains("face down"):
+	if not game.story_line("").contains("errands 1 open 2") or not game.dialogue_line().contains("He squinted"):
 		return _fail("the mask was not handed over")
 	await _key(KEY_2)
 	if game.screen_line() == "dialogue" or not game.silver_line().contains("dealing true"):
@@ -5492,7 +5492,7 @@ func _run_tutorial() -> void:
 	await _shot("offer")
 	var start: String = game.state_line()
 	await _key(KEY_3)
-	if not game.dialogue_line().contains("gravedigger") or game.dialogue_line().contains("Follow("):
+	if not game.dialogue_line().contains("poor walk") or game.dialogue_line().contains("Follow("):
 		return _fail("the sorcerer answers the introduction without closing the offer")
 	await _click(430, 437)
 	if _silver("purse") != 200 or game.state_line() != start or not game.dialogue_line().contains("two steps south"):
@@ -5508,7 +5508,7 @@ func _run_tutorial() -> void:
 		return _fail("the lesson follows the looter through the flap")
 	await _shot("camp-road")
 	await _key(KEY_2)
-	if not game.dialogue_line().contains("We rob the burial") or not game.dialogue_line().contains("signpost at the south"):
+	if not game.dialogue_line().contains("buried with silver") or not game.dialogue_line().contains("signpost at the south"):
 		return _fail("reviewing the first lesson should give directions from outside the tent")
 	await _key(KEY_ESCAPE)
 	await _shot("companions")
@@ -5540,27 +5540,27 @@ func _run_tutorial() -> void:
 	await _key(KEY_ESCAPE)
 	await _key(KEY_L)
 	await _walk_to(mouth, 400)
-	if not game.dialogue_line().contains("loose tile"):
+	if not game.dialogue_line().contains("cleaner than the rest"):
 		return _fail("a warning on the stair")
 	await _shot("crypt")
 	await _key(KEY_ENTER)
 	await _key(KEY_Q)
-	if not game.dialogue_line().contains("urns"):
+	if not game.dialogue_line().contains("Urns, niches"):
 		return _fail("listen before looting")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_GREATER)
-	if not game.dialogue_line().contains("peat smoke"):
+	if not game.dialogue_line().contains("Peat smoke"):
 		return _fail("the guide remembers the way out")
 	await _key(KEY_ESCAPE)
 	await _walk_to(post, 400)
-	if not game.do_in_reach("Take the trail") or not game.dialogue_line().contains("Here we part"):
+	if not game.do_in_reach("Take the trail") or not game.dialogue_line().contains("did I go too fast"):
 		return _fail("the guide says farewell in camp")
 	await _shot("home")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ENTER)
 	await _key(KEY_F4)
-	if not game.dialogue_line().contains("Here we part"):
+	if not game.dialogue_line().contains("did I go too fast"):
 		return _fail("lessons survive a save and reload")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ESCAPE)
@@ -5573,7 +5573,7 @@ func _run_tutorial() -> void:
 	game.options_line("key Escape")
 	await _key(KEY_ENTER)
 	await _key(KEY_F5)
-	if not game.dialogue_line().contains("Here we part"):
+	if not game.dialogue_line().contains("did I go too fast"):
 		return _fail("the rebound guide key opens the saved lessons")
 	await _shot("rebound-guide")
 	game.options_line("reset")

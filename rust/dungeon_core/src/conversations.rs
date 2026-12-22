@@ -68,12 +68,9 @@ struct Book {
     quiet: String,
     another: String,
     again: String,
-    advice: Vec<String>,
-    passers: HashMap<Background, (String, String, String)>,
-    retired: (String, String),
-    bench: (String, String, String),
-    rival: (String, String),
-    hail: String,
+    retired: String,
+    bench: (String, String),
+    rival: String,
     news: String,
     aside: String,
 }
@@ -91,15 +88,8 @@ fn book() -> &'static Book {
     BOOK.get_or_init(|| {
         let source = crate::text::fill(include_str!("../../../data/text/conversations.ron"));
         let b: Book = ron::from_str(&source).expect("data/text/conversations.ron");
-        assert!(
-            !b.advice.is_empty() && Background::ALL.iter().all(|bg| b.passers.contains_key(bg))
-        );
         b
     })
-}
-
-pub(crate) fn crew_greeting() -> &'static str {
-    &book().hail
 }
 
 pub(crate) fn raid_question() -> &'static str {
@@ -187,11 +177,18 @@ impl World {
             .replace("{name}", &self.walker_name(w.route))
     }
 
+    pub(crate) fn walker_manner(
+        &self,
+        w: &crate::CampWalker,
+    ) -> &'static crate::temperament::Stranger {
+        self.stranger(&self.walker_name(w.route), w.background)
+    }
+
     fn walker_greeting(&self, w: crate::CampWalker) -> String {
         let b = book();
         b.customers
             .get(&w.activity)
-            .map_or(&b.passers[&w.background].0, |pair| &pair.1)
+            .map_or(&self.walker_manner(&w).greet, |pair| &pair.1)
             .clone()
     }
 
@@ -403,13 +400,15 @@ impl World {
                 let t = Trader::Diggers;
                 replies.push(plain(&b.visits[&t.person().id].business, Next::Business(t)));
                 if more {
-                    replies.push(personal(&b.retired.0));
+                    replies.push(personal(&b.retired));
                 }
                 (
                     r.name.clone(),
                     t.person().place.clone(),
                     Portrait::Looter(r.background),
-                    b.retired.1.replace("{day}", &r.day.to_string()),
+                    self.basic_temper(&r.name)
+                        .retired
+                        .replace("{day}", &r.day.to_string()),
                 )
             }
             Speaker::Bench(p) => {
@@ -424,20 +423,22 @@ impl World {
                         (
                             b.bench.0.clone(),
                             inn.place.clone(),
-                            Portrait::Trader(Trader::Hiring),
-                            b.bench.2.clone(),
+                            Portrait::Looter(None),
+                            self.bench_temper().bench.clone(),
                         )
                     }
                     '~' => {
                         let rival = self.seated_rival()?;
                         if more {
-                            replies.push(personal(&b.rival.0));
+                            replies.push(personal(&b.rival));
                         }
                         (
                             rival.name.clone(),
                             inn.place.clone(),
                             Portrait::Looter(Some(Background::Thief)),
-                            b.rival.1.replace("{haul}", &rival.haul.to_string()),
+                            self.basic_temper(&rival.leader)
+                                .rival
+                                .replace("{haul}", &rival.haul.to_string()),
                         )
                     }
                     _ => return None,
@@ -447,11 +448,11 @@ impl World {
                 let walker = self.nearby_walker(p)?;
                 let bg = walker.background;
                 let route = walker.route;
-                let (_, q, answer) = &b.passers[&bg];
-                let (friendly, mut visitor) = self.visitor(bg);
+                let own = self.walker_manner(&walker);
+                let (friendly, _) = self.visitor(bg);
                 if more || matches!(subject, Subject::Personal) {
                     if more {
-                        replies.push(personal(q));
+                        replies.push(personal(&own.ask));
                     }
                     if friendly {
                         replies.push(plain(&b.warning, page(Subject::Advice)));
@@ -462,11 +463,9 @@ impl World {
                     }
                 }
                 let line = match subject {
-                    Subject::Advice if friendly => {
-                        b.advice[visitor.below_incl(b.advice.len() as u32 - 1) as usize].clone()
-                    }
+                    Subject::Advice if friendly => own.ahead.clone(),
                     Subject::More => self.walker_greeting(walker),
-                    _ => answer.clone(),
+                    _ => own.answer.clone(),
                 };
                 let mood = if friendly { &b.friendly } else { &b.neutral };
                 (
@@ -523,7 +522,7 @@ impl World {
             .take(if greeting { 1 } else { 2 })
             .collect::<Vec<_>>();
         let line = if words.is_empty() {
-            book().hail.clone()
+            self.basic_temper(&self.gangs[g].leader_name).hail.clone()
         } else {
             words.into_iter().rev().collect::<Vec<_>>().join(" ")
         };

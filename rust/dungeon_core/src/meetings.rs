@@ -141,8 +141,23 @@ impl World {
             return Some((page, None));
         }
         let entry = &book()[script];
+        let (greet, named) = match who {
+            Contact::Visitor(Speaker::Walker(p)) => {
+                let walker = self.walkers().into_iter().find(|w| w.pos == p)?;
+                let own = self.walker_manner(&walker);
+                (own.greet.clone(), own.named.as_str())
+            }
+            // The leader has already opened by mood and temperament.
+            Contact::Crew(_) => (
+                page.line.clone(),
+                self.basic_temper(&page.name).named.as_str(),
+            ),
+            _ => (String::new(), ""),
+        };
         let render = |s: &str| {
-            s.replace("{name}", &page.name)
+            s.replace("{greet}", &greet)
+                .replace("{named}", named)
+                .replace("{name}", &page.name)
                 .replace(
                     "{fee}",
                     &crate::data::data().camp.tutorial_silver.to_string(),
@@ -150,11 +165,11 @@ impl World {
                 .replace("{looter}", &self.player().name)
         };
         let mut opening = render(&entry.line);
-        // Keep the buyer's errand, a crew's terms, the news at a table
+        // Keep the buyer's errand, the news at a table
         // and what a customer says while ordering a drink.
         if matches!(
             topic,
-            Topic::Greeting(_) | Topic::Crew(..) | Topic::Visit(Speaker::Bench(_), _)
+            Topic::Greeting(_) | Topic::Visit(Speaker::Bench(_), _)
         ) || matches!(who, Contact::Visitor(Speaker::Walker(p)) if self.at_camp()
             && self.walkers().iter().any(|w| w.pos == p && w.activity != crate::camp_walkers::Activity::Walking))
         {
@@ -217,6 +232,8 @@ mod tests {
                     "{key}: {text}"
                 );
                 let filled = text
+                    .replace("{greet}", "Well met.")
+                    .replace("{named}", "Good.")
                     .replace("{looter}", "Ada")
                     .replace("{name}", "Ash")
                     .replace("{fee}", "10");

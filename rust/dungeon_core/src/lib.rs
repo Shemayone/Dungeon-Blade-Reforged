@@ -108,6 +108,7 @@ pub mod steal;
 pub mod story;
 mod summons;
 pub mod task;
+mod temperament;
 pub mod testament;
 pub mod text;
 pub mod threads;

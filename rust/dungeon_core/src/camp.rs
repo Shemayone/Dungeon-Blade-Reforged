@@ -1511,6 +1511,7 @@ impl World {
         if to_camp {
             self.end_pact_in_camp(events);
             self.magic.arcane.shield = 0;
+            let voices = self.company_voices();
             self.camp.visit += 1;
             self.dealings.street.clear();
             self.camp.haggled.clear();
@@ -1527,7 +1528,7 @@ impl World {
             let lines = &text().camp.arrival;
             let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
             say(events, arrival.replace("{scene}", line));
-            self.hired_travel(true, events);
+            self.hired_travel(true, &voices, events);
             self.restock(events);
             self.camp_stirs(events);
         } else {
@@ -1538,7 +1539,7 @@ impl World {
                 &trail.dark
             };
             say(events, arrival.replace("{scene}", scene));
-            self.hired_travel(false, events);
+            self.hired_travel(false, &[], events);
             self.plan_raids(events);
             self.start_expeditions(events);
             self.bogwalkers_turn();

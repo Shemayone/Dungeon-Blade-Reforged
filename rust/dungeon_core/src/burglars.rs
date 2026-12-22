@@ -65,6 +65,16 @@ pub struct Dealings {
     crews: BTreeMap<usize, Account>,
 }
 
+impl Dealings {
+    /// The routes of the passers-by who have signed on.
+    pub(crate) fn recruits(&self) -> impl Iterator<Item = usize> + '_ {
+        self.street
+            .iter()
+            .filter(|(_, a)| a.joined)
+            .map(|(&route, _)| route)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Terms {
@@ -121,7 +131,6 @@ struct Words {
     gossip: String,
     hire: String,
     back: String,
-    stock: String,
     buy: String,
     sell: String,
     show: String,
@@ -133,7 +142,6 @@ struct Words {
     sold: String,
     purse: String,
     short: String,
-    swap: String,
     repeat: String,
     tip: String,
     price: String,
@@ -153,8 +161,6 @@ struct Words {
     share_total: String,
     promised: String,
     bargain: String,
-    agreed: String,
-    refused: String,
     joined: String,
     already: String,
     absent: String,
@@ -302,7 +308,7 @@ impl World {
                     friendly: gang.standing == Standing::Friends,
                     trade: Trade::Digger,
                     at: self.actor(gang.leader).pos,
-                    back: Topic::Crew(g, crate::conversations::crew_greeting().into()),
+                    back: Topic::Crew(g, self.basic_temper(&gang.leader_name).hail.clone()),
                 })
             }
         }
@@ -388,6 +394,7 @@ impl World {
         let w = words();
         let purse = self.purse();
         d.detail = priced(&w.purse, purse);
+        let own = self.deal_words(who, &c.name);
         d.line = match page {
             Page::Trade => {
                 let percent = if c.friendly { t.buy.1 } else { t.buy.0 };
@@ -403,7 +410,7 @@ impl World {
                 if !a.sold {
                     d.replies.push(who.link(&w.show, Page::Sell(0)));
                 }
-                w.stock.clone()
+                own.trade.clone()
             }
             Page::Sell(start) => {
                 let bids = self.burglar_bids(who, c.friendly);
@@ -436,7 +443,7 @@ impl World {
                     let label = if n == 0 { &w.tip } else { &w.repeat };
                     d.replies.push(who.offer(label, Offer::Exchange(n)));
                     d.detail = self.burglar_tip()?;
-                    w.swap.clone()
+                    own.gossip.clone()
                 }
             }
             Page::Raids(n) => {
@@ -542,7 +549,13 @@ impl World {
             replies.push(counter);
         }
         replies.push(alternative);
-        terms.replace("{trade}", trade.name())
+        let terms = terms.replace("{trade}", trade.name());
+        // Their own word on it comes once, before any bargaining.
+        if account.bargained.is_none() && page == Page::Hire {
+            format!("{} {terms}", self.deal_words(who, &c.name).hire)
+        } else {
+            terms
+        }
     }
 
     /// Rebuild the offer, including its quoted price, before committing.
@@ -624,7 +637,12 @@ impl World {
                     mods,
                 );
                 self.account(who).bargained = Some(roll.success);
-                let answer = if roll.success { &w.agreed } else { &w.refused };
+                let own = self.deal_words(who, &c.name);
+                let answer = if roll.success {
+                    &own.agreed
+                } else {
+                    &own.refused
+                };
                 events.push(Event::Check(roll));
                 format!(
                     "{answer} {}",
@@ -1089,7 +1107,7 @@ mod tests {
             assert_eq!(offer, Offer::JoinForShare(w.loot_shares[&h]));
             assert_eq!(w.gang_of(leader), None);
             w.hand_dies(h, &mut Vec::new());
-            w.hired_travel(true, &mut Vec::new());
+            w.hired_travel(true, &w.company_voices(), &mut Vec::new());
             assert!(w.sale_shares(1000, None).next().is_none());
             assert!(w.loot_shares.is_empty());
         }

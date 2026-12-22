@@ -44,16 +44,16 @@
     her_label: "Speak of her sister",
     her_offer: "Say what you have read in her letters.",
     her_lines: [
-        "She is quiet for a long time. 'You read my post,' she says at last. 'Then you know I am not doing this for the gold.' She does not look at you again until you have gone.",
-        "'[princess_short] was always the one they loved,' she says. 'I was the one who was useful. I am still useful. Watch.'",
-        "'If you had a sister in the dark,' she says, 'and a door, and the price of the door was everything you are, what would you pay?' She does not wait for you to answer.",
+        "She holds out her hand for the letter, reads it through and changes one word with a pen. 'You read my post,' she says. 'You might have told me about the spelling.' She gives it back to you.",
+        "'[princess_short] was given a pony,' she says. 'I was given the pony's accounts. I can still tell you what it ate.'",
+        "'My sister will be so grateful,' she says. 'I have been practising what to say when she thanks me. So far I have \"Not at all\". Is it too much?'",
     ],
     keepers_label: "Ask about the woman in the red tent",
     keepers_offer: "What do they know of her?",
     keepers_lines: [
-        "'She was a princess once,' says the eldest. 'The elder one. They gave the crown to the younger and she went into the hills to make them sorry. She found the Wyrm instead.'",
+        "'She was a princess once,' says the eldest. 'The elder one. They gave the crown to the younger, and she went into the hills to make them sorry. She found what is below.'",
         "'She means to take its place,' says the youngest. 'Not to kill it. To be it. Then she will have her sister back, and keep her, and keep everything.'",
-        "'She is not cruel,' says the eldest, slowly. 'She is sure. It is worse.'",
+        "'She asked us how long we had kept the seals,' says the eldest. 'We told her. She said that she was sorry for us. We have spoken of it often since.'",
     ],
     // Speaking the Wyrm's whole name to its face.
     name_said: "You say the whole of its name, every part of it, in the old tongue, and the hall goes quiet. It hears you. For a moment it is no bigger than you are: it is easier to strike, and its breath is stopped in it.",

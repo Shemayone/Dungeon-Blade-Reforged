@@ -20,7 +20,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `recovery.ron` | Natural healing, serious wound improvement and healing draught messages use `{place}` for the wound location. |
 | `varashi.ron` | The hiring board introduction, contract, combat and skill summaries and training. The orders screen reuses these stats. Keep all the placeholders for the numbers. Keep `{wage}`, `{share}`, `{now}`, `{next}`, `{cost}` and `{points}`. |
 | `story.ron` | Story beats, journal and errands. The `guard` record supplies the red pavilion summons with or without a mask. Preserve `{looter}` and the `guard_message` journal ID. Under `patron.dialogue`, each checked exchange has a reply, success and failure entries, a follow-up question and a further answer. Keep entry IDs stable across saves. The handover uses `{offer}` and `{price}`. |
-| `conversations.ron` | Key each visit by the person's ID in `camp.ron`. Give the speaker a service reply, a free question and a checked reply with two permanent journal IDs. Passers have a greeting, question and answer per background. Old hands use `{day}` and visiting crews use `{haul}`. |
+| `conversations.ron` | Key each visit by the person's ID in `camp.ron`. Give the speaker a service reply, a free question and a checked reply with two permanent journal IDs. The answers of passers-by, old hands, visiting crews and the bench are in `temperaments.ron`. |
+| `temperaments.ron` | How people without a fixed name talk: three temperaments for each class (burglars in camp and on the moor) and four for everyone else (hired hands, crew leaders, cultists, scavengers, the bench). The file's own notes explain each entry and its slots. The order of the entries decides who has which, so add nothing in between. |
 | `burglars.ron` | Passing burglars and peaceful crews share these numbered trade, rumour and recruitment replies. Keep the slots `{name}`, `{price}`, `{item}`, `{trade}`, `{extra}`, `{percent}` and `{news}`. The share notices cover homecoming, each payout and the deduction at the counter. The `silver` responses use `{total}`, `{due}`, `{offer}`, `{funds}` and `{visits}` to settle the coin found together. The `goods` replies use `{kept}`, `{more}`, `{item}` and `{price}` to list unsold finds and confirm a payment in kind. |
 | `hints.ron` | `prologue` names the two films and their controls. `tips` holds the boards and `firsts` holds one-time messages. The `pack` section holds persistent controls, drop guidance and feedback for an already tightly packed bag. |
 | `lore.ron` | 28 lore fragments across the three acts, tomb inscriptions, clues for the "name of the dead" puzzle, sealed testament results by band, and the four endings |
@@ -35,7 +36,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `creatures.ron` | The 28 bestiary entries including the barrow rat and Bogwalker, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |
 | `places.ron` | Structures and obstacles with their before and after text, mound sizes and states, district themes, and terrain |
-| `camp.ron` | The nine camp folk with greetings, lines for marked customers, idle talk and farewells; hirelings; carousing nights; epitaphs |
+| `camp.ron` | The nine camp folk with greetings, lines for marked customers, idle talk and farewells; carousing nights; epitaphs |
 
 ## Two kinds of placeholder
 
