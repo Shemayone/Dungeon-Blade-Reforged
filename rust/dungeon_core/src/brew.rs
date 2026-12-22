@@ -38,6 +38,9 @@ struct BeerWords {
     drank_mug: String,
     drank_skin: String,
     drained: String,
+    drink_water: String,
+    water_note: String,
+    drank_water: String,
 }
 
 static BEER: LazyLock<BeerWords> = LazyLock::new(|| {
@@ -925,6 +928,9 @@ impl World {
                 true,
             ),
             ItemKind::Waterskin => self.skin_label(id),
+            ItemKind::WoodenMug if self.item(id).fuel == crate::elven::MUG_OF_WATER => {
+                (BEER.drink_water.clone(), BEER.water_note.clone(), true)
+            }
             kind @ (ItemKind::WoodenMug | ItemKind::BeerSkin) => {
                 let label = if kind == ItemKind::WoodenMug {
                     &BEER.drink_mug
@@ -1178,6 +1184,12 @@ impl World {
                 return cost::WAIT;
             }
             ItemKind::Waterskin => return self.use_skin(id, events),
+            ItemKind::WoodenMug if self.item(id).fuel == crate::elven::MUG_OF_WATER => {
+                self.items[id.0 as usize].fuel = 0;
+                self.drink_water();
+                say(events, &BEER.drank_water);
+                return crate::provisions::rules().drink_turns * cost::STEP;
+            }
             ItemKind::WoodenMug | ItemKind::BeerSkin => {
                 let vessel = &mut self.items[id.0 as usize];
                 vessel.fuel -= 1;

@@ -653,6 +653,12 @@ pub enum ItemKind {
     BeerSkin,
     /// What is left of the bride, in her own cloak (`vergevil.rs`).
     BrideBones,
+    /// A cup of blood that never dried, too full to carry (`elven.rs`).
+    BurialCup,
+    /// A waterskin with a cup of blood in it, and the day it was poured.
+    BloodSkin,
+    /// One that held blood, until it is washed.
+    FoulSkin,
 }
 
 impl ItemKind {
@@ -754,6 +760,9 @@ impl ItemKind {
         ItemKind::WoodenMug,
         ItemKind::BeerSkin,
         ItemKind::BrideBones,
+        ItemKind::BurialCup,
+        ItemKind::BloodSkin,
+        ItemKind::FoulSkin,
     ];
 
     /// The kind's row in the item file.
@@ -1070,7 +1079,7 @@ impl Item {
             lit: false,
             fuel: match kind {
                 ItemKind::Waterskin | ItemKind::BeerSkin => crate::provisions::rules().skin_drinks,
-                ItemKind::WoodenMug => 1,
+                ItemKind::WoodenMug | ItemKind::BurialCup | ItemKind::BloodSkin => 1,
                 _ => kind.burn_turns(),
             },
             count: kind.bundle(),
@@ -1118,6 +1127,9 @@ impl Item {
     pub(crate) fn plain_name(&self) -> String {
         if self.eternal() {
             return self.eternal_name();
+        }
+        if let Some(name) = self.poured_name() {
+            return name;
         }
         let kind = self.kind;
         let counted = |name: String| {

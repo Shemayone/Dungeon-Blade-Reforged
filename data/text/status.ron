@@ -441,6 +441,12 @@
             effects: ["Nothing walks, shoots or casts through it, and neither do you."],
             ends: ["Falls in time."],
         ),
+        "no_mark": (
+            name: "",
+            about: "The floor does not know that you are standing on it.",
+            effects: ["Your steps make no sound, even in mail or at a run.", "{n} to Stealth."],
+            ends: ["Your boots begin to make a noise again."],
+        ),
         "footsteps": (
             name: "",
             about: "Footsteps that are not yours lead away from you.",

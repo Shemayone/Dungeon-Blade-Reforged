@@ -23,6 +23,9 @@ extends Node
 ## It also walks into passive range and checks the gold brackets and disturbance.
 ## `--scenario=leads` promises to look for Vergevil, finds him, and
 ## breaks the coffin that calls him back.
+## `--scenario=cup` finds a cup of fresh blood, learns from Radnar how it
+## is poured, brings him elven blood in a skin and stands by while he
+## looks for the rest of his mother's people.
 ## `--scenario=status` reads the icons of what helps and ails the looter:
 ## the card under the pointer, the list on A, and their place beside the
 ## pack, the sheet and work in hand.
@@ -142,6 +145,9 @@ func _ready() -> void:
 		return
 	if scenario == "leads":
 		await preload("res://tests/leads.gd").run(self)
+		return
+	if scenario == "cup":
+		await preload("res://tests/cup.gd").run(self)
 		return
 	if scenario == "trainer":
 		await _run_trainer()

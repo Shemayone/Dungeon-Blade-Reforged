@@ -417,6 +417,7 @@ pub struct Traveller {
     past_dead: Vec<(String, String)>,
     tipsy_until: u64,
     leads: crate::leads::CampLeads,
+    elven: crate::elven::ElvenCamp,
     drank_day: Option<u64>,
 }
 
@@ -869,6 +870,7 @@ impl World {
             past_dead: self.past_dead.clone(),
             tipsy_until: self.brew.tipsy_until,
             leads: std::mem::take(&mut self.quests.camp),
+            elven: std::mem::take(&mut self.elven.camp),
             drank_day: self.brew.drank_day,
         }
     }
@@ -1030,6 +1032,7 @@ impl World {
         self.brew.tipsy_until = t.tipsy_until;
         self.brew.drank_day = t.drank_day;
         self.quests.camp = t.leads;
+        self.elven.camp = t.elven;
         self.kept.0.clear();
         self.task = None;
         self.pending = None;

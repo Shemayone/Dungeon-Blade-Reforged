@@ -1,0 +1,69 @@
+// The elven cup: old cups of fresh blood, what is poured where, and the
+// words of [guide]'s quest on the Leads page. His talk is in leads.ron.
+//
+// {vessel} is the name of the vessel poured into, {n} a number.
+(
+    title: "The elven cup",
+    giver: "[guide]",
+    stages: {
+        Wanted: "[guide] is looking for one kind of blood in the cups that were buried with the old dead: the kind that leaves no line on the side of the cup. I pour it into an empty skin, and bring it home within the day.",
+        Told: "[guide] is half elf. He has his three skins, and wants somebody to stand with him while he looks for the rest of his mother's people.",
+        Last: "The blood pointed to every grave he knew of, and then to him. There is nobody else.",
+        Failed: "I gave [guide] a carter's blood and told him it was the other kind. When he came to use it, it told him so.",
+    },
+    had: "He has had {n} of the three he needs.",
+    where_from: "The cups stand under mounds of the middling dead. The poor were not given any, and the kings had wine.",
+    // What he says first when he is spoken to.
+    greetings: {
+        Seen: "That's iron, on your sleeve. And wet stone. Sit down, there's room, and don't tell me about anything else you saw until you've told me about that.",
+        Told: "I've aired the blanket and swept round the bench. I don't know why. It isn't as if they'd be coming here.",
+        Last: "The bench is dry. I've been told that sorrel wants butter. Was there something?",
+        Failed: "Ask, if it's about oil or rope. I'll answer that.",
+    },
+
+    names: {
+        "cup": "cup of fresh blood",
+        "cup_man": "cup of human blood",
+        "cup_beast": "cup of animal blood",
+        "cup_elf": "cup of elven blood",
+        "skin": "skin of blood",
+        "skin_man": "skin of human blood",
+        "skin_beast": "skin of animal blood",
+        "skin_elf": "skin of elven blood",
+        "mug_water": "wooden mug of water",
+    },
+
+    lines: {
+        "seen": "A silver cup stands on the floor, full to the brim with blood. Everything else in here dried out before there was a road to it. The cup is wet, and there isn't even a skin on it.",
+        "home": "[guide] is on his feet before you are through the palisade. He looks at your boots, then at your hands.",
+        "full": "It is full to the brim. It would be down your front before you reached the stair.",
+        "untaught": "The blood holds to the cup like the skin on milk. Tip it and it only leans. Somebody must know how it is done.",
+        "turned": "The blood in the skin has turned, and smells like the floor of a smithy. The skin wants washing now.",
+        "no_vessel": "You need something empty to pour it into, or something with the same in it.",
+        "poured_blood": "You breathe on the blood, set the neck against the rim, and pour. It goes in without a sound.",
+        "poured_jar": "You pour the blood into the jar and stop the neck with wax.",
+        "poured": "You pour from one into the other, and lose a little on your boots.",
+        "washed": "You wash the skin at the well until the water runs clear, and then twice more.",
+        "out": "You pour the blood out. It lies where it falls, and shines.",
+        "blood_note": "Blood keeps for a day in leather. The skin must be washed at the well afterwards.",
+        "jar_note": "In clay it keeps, but any blood is only blood there.",
+        "drink_note": "As much as will go across: {n}.",
+        "out_note": "Leaves a pool at your feet, for a rite or a spell.",
+        "wash_note": "It will hold water or beer again.",
+        "wash_far": "Wash it at the well in camp.",
+        "way_none": "You did not come in by any stair that is still there.",
+        "way_camp": "You are as far home as it goes.",
+        "way": "You turn to face the way you came in, and take one step that is longer than it looks.",
+        "way_back": "You turn to face the way you came in, and something takes hold of your coat. You have not moved.",
+        "no_mark": "You set your foot down, and the floor makes no remark.",
+        "no_mark_back": "Every board, bone and flagstone under you complains at once.",
+        "no_mark_ends": "Your boots have begun to make a noise again.",
+        "sold": "She pays in old silver, warm from her hand.",
+    },
+
+    into: "Pour it into the {vessel}",
+    empty: "empty {vessel}",
+    out: "Pour the blood out",
+    wash: "Wash the skin",
+    pour: "Pour it into something",
+)

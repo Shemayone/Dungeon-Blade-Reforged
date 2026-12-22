@@ -5,7 +5,7 @@
     most_open: 3,
     // How each speaker feels about a new looter, 0 to 10. A node of talk
     // moves it with `feels` and asks for it with `AtLeast` and `Below`.
-    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3 },
+    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5 },
     // Varashi's lover and the couple's tomb.
     vergevil: (
         // Days from his homecoming until he walks back to the tomb.
@@ -35,5 +35,25 @@
         step: 1,
         // What the pair ask, in hundredths of her wage alone.
         pair: 150,
+    ),
+    // Radnar's cups of blood, and what they are worth.
+    elven: (
+        // The mounds that may have a cup, by the tier of their crypt, and
+        // how many in a hundred do.
+        tiers: (2, 4),
+        chance: 40,
+        // Out of a hundred cups: human, animal and elven blood.
+        kinds: (40, 25, 35),
+        // Silver for the first, second and third skin, and what the red
+        // tent gives for one at any time.
+        pays: (60, 90, 120),
+        her_price: 140,
+        // What a poured pool of it adds to a blood spell cast on it.
+        pool_bonus: 6,
+        // Turns of Leave No Mark, as cast and at best, and what it adds
+        // to Stealth.
+        no_mark: (60, 100),
+        no_mark_stealth: 2,
+        no_mark_backlash: 7,
     ),
 )

@@ -128,6 +128,10 @@ pub enum LiquidAction {
     Fill(ItemId, Liquid),
     Pour(ItemId),
     Throw(ItemId, GridPos),
+    /// From the first vessel into the second (`elven.rs`).
+    Decant(ItemId, ItemId),
+    /// A skin that held blood, at the well.
+    Wash(ItemId),
 }
 
 impl LiquidAction {
@@ -292,6 +296,11 @@ impl World {
         }
     }
 
+    /// A cupful poured out in one place: as deep as a pool from a wound.
+    pub(crate) fn pool_of_blood(&mut self, at: GridPos) {
+        self.lay_spill(at, Liquid::Blood, true, None);
+    }
+
     fn blood_stain(&self, at: GridPos) -> Option<&Spill> {
         self.spills()
             .iter()
@@ -314,7 +323,9 @@ impl World {
         }
         let r = rules();
         match stain.blood_age(now) {
-            0 => Some(if stain.large {
+            0 => Some(if let Some(elven) = self.elven_pool(at, stain.born) {
+                elven
+            } else if stain.large {
                 r.pool_bonus
             } else {
                 r.fresh_bonus
@@ -777,6 +788,16 @@ impl World {
 
     pub(crate) fn resolve_liquid(&mut self, action: LiquidAction, events: &mut Vec<Event>) -> u32 {
         let id = match action {
+            LiquidAction::Decant(from, to) => return self.decant(from, to, events),
+            LiquidAction::Wash(i) => return self.wash_skin(i, events),
+            LiquidAction::Pour(i)
+                if self
+                    .items
+                    .get(i.0 as usize)
+                    .is_some_and(|it| it.blood().is_some()) =>
+            {
+                return self.pour_blood_out(i, events)
+            }
             LiquidAction::Fill(i, _) | LiquidAction::Pour(i) | LiquidAction::Throw(i, _) => i,
         };
         let carried = self.carried_items();
@@ -825,6 +846,7 @@ impl World {
                 }
                 self.shatter_amphora(id, at, events);
             }
+            LiquidAction::Decant(..) | LiquidAction::Wash(_) => unreachable!("answered above"),
         }
         cost::STEP
     }

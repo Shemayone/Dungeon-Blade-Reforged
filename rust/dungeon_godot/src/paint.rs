@@ -807,7 +807,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 .width(thick)
                 .done();
         }
-        K::Goblet | K::DrinkingHorn | K::Figurine | K::BurialMask => {
+        K::Goblet | K::BurialCup | K::DrinkingHorn | K::Figurine | K::BurialMask => {
             c.draw_rect(boxed(0.3, 0.16, 0.4, 0.5), gold);
             c.draw_rect(boxed(0.44, 0.66, 0.12, 0.2), gold);
         }
@@ -826,6 +826,8 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Waterskin
         | K::WoodenMug
         | K::BeerSkin
+        | K::BloodSkin
+        | K::FoulSkin
         | K::HealingDraught
         | K::Antidote
         | K::BogHerbs
