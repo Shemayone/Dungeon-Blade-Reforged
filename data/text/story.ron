@@ -147,10 +147,6 @@
             stranger: "Anything the dead would miss. Seals with the wax still on, to begin with. The delicate work comes later, once the fence has stopped laughing at what you bring him.",
             waiting: "Nothing, for once. You have been through the near fields like a moth. Go deeper. If you meet a dead man in a crown, do not bow. Then come and tell me about him.",
             finished: "You have brought me everything I could think of, and I am thorough. Keep your hands free. I may have one more thing to put in them.",
-            veil: "Why the veil, here among thieves?",
-            veiled: "You passed a dozen thieves on your way here. How many faces could you draw from memory? And yet you will remember the colour of my veil.",
-            sister: "What was [princess_short] like?",
-            unveiled: "[princess_short] could whistle through a blade of grass. I spent a summer trying. Every time I cut my lip she gave me a fresh blade, quite certain I would manage it this time.",
             questions: "Ask. I like being asked things. It is only the answers I charge for.",
             again: "There's something else I'd like to ask.",
             trade: "Let's do business.",
@@ -187,6 +183,24 @@
                 ),
             },
         ),
+        // Lines for how she feels about the looter (leads.ron). Cold ones
+        // are said instead of the lists below, the others among them.
+        cold: [
+            "You may stand. I am expecting somebody I like.",
+            "Is it business? Put it on the table, then, and your hands back where they were.",
+            "Wipe your boots. No, outside. A little further.",
+        ],
+        playful: [
+            "You again, and with both your hands. I had a small bet on the left one.",
+            "I was about to be bored. You have perhaps a minute in which to prevent it.",
+            "Sit. Tell me the worst thing you picked up today, and then tell me whether you have washed.",
+        ],
+        flirting: [
+            "There you are. I have been trying your name on the guard, to see how it wears. It has held up very well.",
+            "You came back with all ten fingers. I am so glad. I had thought of something for at least six of them to do.",
+            "Close the flap behind you. No, tighter. There is a draught, if anybody should ask.",
+            "Chalk and lamp oil. I knew that it was you before the guard did, and he was looking at you.",
+        ],
         stranger: [
             "Mud to the knee. Good. The clean ones only come to look at the tent.",
             "I buy masks, jars, and tablets with a coiled serpent on them. I do not buy boots. You would be surprised how often I have to say so.",

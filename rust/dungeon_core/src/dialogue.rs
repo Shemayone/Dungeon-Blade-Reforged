@@ -58,10 +58,6 @@ pub struct DialogueText {
     stranger: String,
     waiting: String,
     finished: String,
-    veil: String,
-    veiled: String,
-    sister: String,
-    unveiled: String,
     again: String,
     questions: String,
     trade: String,
@@ -106,10 +102,6 @@ impl DialogueText {
             &mut self.stranger,
             &mut self.waiting,
             &mut self.finished,
-            &mut self.veil,
-            &mut self.veiled,
-            &mut self.sister,
-            &mut self.unveiled,
             &mut self.again,
             &mut self.questions,
             &mut self.trade,
@@ -138,7 +130,6 @@ pub enum Topic {
     Greeting(String),
     Questions,
     Work,
-    Identity,
     Answer(Challenge),
     Further(Challenge),
     Delivered(u8),
@@ -309,7 +300,6 @@ impl World {
             }
             Topic::Greeting(greeting) => greeting.clone(),
             Topic::Questions => t.questions.clone(),
-            Topic::Identity => if revealed { &t.unveiled } else { &t.veiled }.clone(),
             Topic::Work => {
                 if let Some(n) = self.story.open {
                     if let Some(o) = self
@@ -362,10 +352,7 @@ impl World {
         };
         if matches!(topic, Topic::Greeting(_) | Topic::Questions) {
             replies.push(plain(&t.work, Next::Page(Topic::Work)));
-            replies.push(plain(
-                if revealed { &t.sister } else { &t.veil },
-                Next::Page(Topic::Identity),
-            ));
+            replies.extend(self.talk_roots(crate::talk::Who::Sorceress));
             let character = &self.player().character;
             let modifiers = self.dialogue_modifiers();
             for c in Challenge::ALL.into_iter().filter(|&c| self.can_ask(c)) {
@@ -389,7 +376,6 @@ impl World {
                     next: Next::Act(Action::Reply(c)),
                 });
             }
-            replies.extend(self.talk_roots(crate::talk::Who::Sorceress));
         } else {
             replies.push(plain(&t.again, Next::Page(Topic::Questions)));
         }
@@ -429,6 +415,12 @@ impl World {
         } else {
             &x.failure
         };
+        let b = &crate::leads::rules().buyer;
+        let feels = if result.success {
+            b.answered
+        } else {
+            b.fumbled
+        };
         let torch = result.success && c == Challenge::Negotiate;
         self.lore.journal.push(answer.id.clone());
         events.push(Event::Check(result));
@@ -440,6 +432,7 @@ impl World {
             self.patron_name(),
             answer.text
         )));
+        self.warm(crate::talk::Who::Sorceress, feels, events);
         events.push(Event::Dialogue(Topic::Answer(c)));
         0
     }
@@ -508,13 +501,10 @@ mod tests {
             .any(|r| r.next == Next::Business(Trader::Patron)));
         assert!(page.replies.iter().any(|r| r.next == Next::Leave));
         let princess = crate::text::text().term("princess_short");
-        assert!(!w
-            .dialogue(&Topic::Identity)
-            .unwrap()
-            .line
-            .contains(princess));
+        let said = |w: &World, id| w.dialogue(&Topic::Talk(crate::talk::Key::of(id))).unwrap();
+        assert!(!said(&w, "veil").line.contains(princess));
         w.story.fired.push("buyer_unveils".into());
-        let shown = w.dialogue(&Topic::Identity).unwrap();
+        let shown = said(&w, "blade");
         assert_eq!(shown.name, w.patron_name());
         assert!(matches!(shown.portrait, Portrait::Sorceress));
         assert!(shown.line.contains(princess));
@@ -602,5 +592,97 @@ mod tests {
             .perform(Action::Reply(Challenge::Negotiate))
             .contains(&Event::Blocked));
         assert_eq!(before, away.play_rng);
+    }
+
+    /// The replies on her first page that are not about work.
+    fn idle(w: &World) -> Vec<String> {
+        let page = w.dialogue(&Topic::Questions).unwrap();
+        assert!(page.replies.len() <= 9, "a key for each");
+        page.replies
+            .iter()
+            .filter_map(|r| match r.next {
+                Next::Page(Topic::Talk(k)) => Some(crate::talk::node(k)?.id.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn her_tone_follows_how_she_feels_about_the_looter() {
+        use crate::talk::Who;
+        let mut w = red_tent();
+        let p = &story::words().patron;
+        let (cold, playful, flirting) = crate::leads::rules().buyer.tones;
+        for unveiled in [false, true] {
+            if unveiled {
+                w.story.fired.push("buyer_unveils".into());
+            }
+            for regard in 0..=10 {
+                w.quests.camp.regard.insert(Who::Sorceress, regard);
+                let mut heard: Vec<String> = Vec::new();
+                for _ in 0..60 {
+                    heard.push(w.patron_greeting());
+                }
+                let any = |lines: &[String]| {
+                    heard
+                        .iter()
+                        .any(|h| lines.iter().any(|l| h.starts_with(&**l)))
+                };
+                assert_eq!(any(&p.cold), regard < cold);
+                assert_eq!(any(&p.playful), (playful..flirting).contains(&regard));
+                assert_eq!(any(&p.flirting), regard >= flirting);
+                let tone = match regard {
+                    r if r < cold => "tent_cold",
+                    r if r < playful => "tent_civil",
+                    r if r < flirting => "tent_playful",
+                    _ => "tent_fond",
+                };
+                assert_eq!(idle(&w), [tone]);
+            }
+        }
+    }
+
+    #[test]
+    fn errands_and_answers_warm_her_and_a_shown_letter_cools_her() {
+        use crate::talk::{Key, Who};
+        let mut w = red_tent();
+        let b = &crate::leads::rules().buyer;
+        let start = w.fondness(Who::Sorceress);
+        set_dice(&mut w, (6, 6));
+        let events = w.perform(Action::Reply(Challenge::Flatter));
+        assert_eq!(w.fondness(Who::Sorceress), start + b.answered);
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Message(m) if m.contains("better of you"))));
+        set_dice(&mut w, (1, 1));
+        w.perform(Action::Reply(Challenge::Negotiate));
+        assert_eq!(w.fondness(Who::Sorceress), start + b.answered + b.fumbled);
+
+        // Pressing her about [princess_short] shuts the subject until the
+        // looter has been away.
+        w.story.fired.push("buyer_unveils".into());
+        w.quests.camp.regard.insert(Who::Sorceress, 8);
+        let leads = |w: &World, from, to| {
+            w.dialogue(&Topic::Talk(Key::of(from)))
+                .unwrap()
+                .replies
+                .iter()
+                .any(|r| match r.next {
+                    Next::Act(Action::Say(k)) | Next::Page(Topic::Talk(k)) => k == Key::of(to),
+                    _ => false,
+                })
+        };
+        assert!(leads(&w, "tent_fond", "blade"));
+        assert!(!leads(&w, "mask_play", "mask_lie"), "she has not said so");
+        w.perform(Action::Say(Key::of("blade")));
+        assert!(leads(&w, "mask_play", "mask_lie"));
+        w.perform(Action::Say(Key::of("mask_blow")));
+        assert_eq!(w.fondness(Who::Sorceress), 9);
+        assert!(w.lore.journal.contains(&"mask_blow".to_string()));
+        w.perform(Action::Say(Key::of("mask_else")));
+        assert_eq!(w.fondness(Who::Sorceress), 8);
+        assert!(!leads(&w, "tent_fond", "blade"));
+        w.camp.visit += 1;
+        assert!(leads(&w, "tent_fond", "blade"));
     }
 }

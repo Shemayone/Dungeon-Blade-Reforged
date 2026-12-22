@@ -6,6 +6,16 @@
     // How each speaker feels about a new looter, 0 to 10. A node of talk
     // moves it with `feels` and asks for it with `AtLeast` and `Below`.
     regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5 },
+    // What moves the veiled buyer's regard besides talk, and where her
+    // tone changes: cold below the first, playful from the second,
+    // flirting from the third.
+    buyer: (
+        errand: 1,
+        answered: 1,
+        fumbled: -1,
+        letter: -2,
+        tones: (3, 6, 8),
+    ),
     // Varashi's lover and the couple's tomb.
     vergevil: (
         // Days from his homecoming until he walks back to the tomb.

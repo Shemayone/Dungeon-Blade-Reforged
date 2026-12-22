@@ -19,6 +19,22 @@ static func run(test: Node) -> void:
 	if not game.do_in_reach("Talk to"):
 		return test._fail("Varashi is at the hiring post.")
 	await _settle(test)
+	# The fire comes first, and it is what she remembers the looter by.
+	await test._shot("00_at_the_post")
+	if not await _say(test, "in that brazier"):
+		return test._fail("She feeds the fire. " + game.dialogue_line())
+	await test._shot("00_gristle_for_the_fire")
+	for part in ["Take a lump", "You were a shaman", "What happened to the drum", "What did you write back"]:
+		if not await _say(test, part):
+			return test._fail("No reply holds '%s'. %s" % [part, game.dialogue_line()])
+		if part == "You were a shaman":
+			await test._shot("00_nine_winters")
+	if not await _say(test, "something else") or not await _say(test, "your side of the brazier"):
+		return test._fail("The seat by the fire is kept. " + game.dialogue_line())
+	if game.reply_index("What does your name mean") >= 0:
+		return test._fail("She does not tell a stranger her name.")
+	if not await _say(test, "something else"):
+		return test._fail("Back to her first page.")
 	if not await _say(test, "watching that hill"):
 		return test._fail("She has been watching the hill. " + game.dialogue_line())
 	await test._shot("01_she_is_counting")
@@ -98,7 +114,17 @@ static func run(test: Node) -> void:
 		return test._fail("He can be spoken to.")
 	await _settle(test)
 	await test._shot("08_vergevil")
-	if not await _say(test, "Who do you dream about"):
+	if not await _say(test, "for his supper"):
+		return test._fail("He sits over his supper. " + game.dialogue_line())
+	await test._shot("08_the_other_voice")
+	for part in ["I'm home now", "Give him the salt"]:
+		if not await _say(test, part):
+			return test._fail("No reply holds '%s'. %s" % [part, game.dialogue_line()])
+	await test._shot("08_salt")
+	if not await _say(test, "Does she ever argue") or not game.dialogue_line().contains("Empathy: 2d6"):
+		return test._fail("What the voice leaves out is a check. " + game.dialogue_line())
+	await test._shot("08_does_she_argue")
+	if not await _say(test, "something else") or not await _say(test, "Who do you dream about"):
 		return test._fail("He tells the name. " + game.dialogue_line())
 	await test._shot("09_the_name")
 	await test._key(KEY_ESCAPE)

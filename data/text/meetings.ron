@@ -7,7 +7,7 @@
     "varashi": (
         line: "[fighter]. Half orc, before you do the sum. Pick a practice sword. See that chalk line by your heel? I’ll have you over it before you touch me.",
         reply: "How did you get that scar?",
-        follow: "Not the way you’re thinking. A big slow man stepped inside my guard, and he said sorry while he did it. I made him show me how. It’s the first thing I teach.",
+        follow: "Not the way you’re thinking. A big slow man stepped inside my guard, and he said sorry while he did it. I’ve asked him how it’s done. He’d like to know, too.",
     ),
     "fence": (
         line: "{name}, antiquities. Lay it on the cloth, and I’ll count the silver out where we can both see it. The cloth cost more than your boots, so do wipe the thing first.",

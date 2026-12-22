@@ -124,9 +124,26 @@ pub struct Place {
 pub struct Rules {
     pub most_open: usize,
     pub regard: BTreeMap<Who, i8>,
+    pub buyer: BuyerRules,
     pub vergevil: VergevilRules,
     pub elven: crate::elven::ElvenRules,
     pub blade: crate::blade::BladeRules,
+}
+
+/// What moves the veiled buyer's regard besides talk.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuyerRules {
+    /// An errand of hers done.
+    pub errand: i8,
+    /// A checked reply that came off, or did not.
+    pub answered: i8,
+    pub fumbled: i8,
+    /// A letter of hers shown to the keepers.
+    pub letter: i8,
+    /// Below the first she is cold, from the second playful, and from
+    /// the third she flirts.
+    pub tones: (i8, i8, i8),
 }
 
 pub fn rules() -> &'static Rules {
@@ -136,6 +153,8 @@ pub fn rules() -> &'static Rules {
             ron::from_str(include_str!("../../../data/leads.ron")).expect("data/leads.ron");
         assert!(r.most_open > 0 && Who::ALL.iter().all(|w| r.regard.contains_key(w)));
         assert!(r.regard.values().all(|n| (0..=10).contains(n)));
+        let (cold, playful, flirting) = r.buyer.tones;
+        assert!(0 < cold && cold < playful && playful < flirting && flirting <= 10);
         r
     })
 }
@@ -173,6 +192,9 @@ pub(crate) struct Text {
     pub(crate) no_room: String,
     pub(crate) cannot_pay: String,
     pub(crate) skill: String,
+    pub(crate) unwritten: String,
+    pub(crate) warmer: String,
+    pub(crate) cooler: String,
     quests: BTreeMap<Quest, QuestText>,
     pub(crate) lover_title: String,
     pub(crate) greetings: BTreeMap<Who, BTreeMap<Stage, String>>,

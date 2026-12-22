@@ -7545,6 +7545,7 @@ impl Game {
                     if matches!(
                         action,
                         Action::Reply(_)
+                            | Action::Say(_)
                             | Action::Confide(_)
                             | Action::DivideSilver(..)
                             | Action::KeepFinds(..)

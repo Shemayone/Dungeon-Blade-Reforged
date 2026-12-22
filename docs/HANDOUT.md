@@ -535,6 +535,16 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Dialogue by personality: longer conversations, 22 December 2026 (no save change)
+
+- **Built:** Varashi, Vergevil and the old diggers rewritten in `data/text/leads.ron` as branching talk, and a new block for the woman in the red tent that is not about work. The two sample conversations Petr approved, the gristle for the fire and the king with a cold, are both in the game.
+- **People remember.** An insult at the brazier closes that subject for good, a kindness keeps a seat there. What Vergevil says about the ring can be passed on to Varashi, and both of them have something to say about it later. Varashi tells what her name means only from a regard of 6.
+- **Ysveth's tone follows her regard,** which Petr asked for: cold below 3, civil, playful from 6, and from 8 she flirts. Errands done and checked replies that come off raise it by 1, a fumbled reply lowers it by 1, and a letter shown to the Sealkeepers while an errand is open lowers it by 2. It was only moved by talk before. The numbers are in `data/leads.ron` under `buyer`.
+- **Her tell is strict:** "my sister" when she is lying, "Maelis" when she is not. One conversation lets the looter catch it.
+- **The veil and Maelis are nodes now.** `Topic::Identity` is gone. Pressing her about what else she made up shuts the subject of Maelis until the looter has been away.
+- **A check in this talk shows its dice on the page,** as it does in the red tent, and the page says whether it went into the journal. A change of regard is said in the log.
+- **Vergevil's curse** speaks as a courteous wife in the middle of his own sentences. An Empathy check notices that she never disagrees, which points at who is doing the remembering.
+
 ### Dialogue by personality: people without a fixed name, 22 December 2026 (no save change)
 
 - **Built:** `temperament.rs` and `data/text/temperaments.ron`. Burglars in camp and on the moor have one of three temperaments for their class. Hired hands, crew leaders, cultists, scavengers and the hand on the bench have one of four.
