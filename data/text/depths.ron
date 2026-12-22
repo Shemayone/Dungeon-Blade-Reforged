@@ -62,7 +62,7 @@
     steal: (
         chains_examine: "Iron chains run from the rock to the cuffs on her wrists. The links are as thick as a thumb and older than the kingdom.",
         chains_struck: "The last link parts. The chain falls away from her wrists and rings on the floor of the hall.",
-        she_wakes: "[princess_short] opens her eyes. She looks at you, and at the dark behind you, and does not scream. 'Is it awake?' she says. 'Then we had better go.'",
+        she_wakes: "[princess_short] opens her eyes. She looks at you, and at the dark behind you. 'Good evening,' she says, very hoarse. 'Is it awake? Then we had better go. I've lost a shoe. Please don't look for it.'",
         she_sleeps: "The chain is off, but [princess_short] does not wake. She is still warm. You will have to carry her.",
         carry: "You get [princess_short] up across your shoulders. She weighs what a person weighs.",
         set_down: "You set [princess_short] down.",
@@ -78,7 +78,7 @@
     end: (
         sorceress: (
             name: "blood sorceress",
-            examine: "[sorceress], in the flesh at last, smaller than her letters. Her sleeves are pinned back from forearms crossed with old cuts, and a red thread runs from her left wrist to the wrists of the two who walk behind her.",
+            examine: "[sorceress], in the flesh at last, smaller than her letters. Her sleeves are pinned back with two good brooches from forearms crossed with old cuts. A red thread runs from her left wrist to the wrists of the two who walk behind her, and she keeps it from tangling without looking.",
         ),
         keeper: (
             name: "sealkeeper",
@@ -87,15 +87,15 @@
         keepers_come: "Two of the keepers come into the hall behind you, as they said they would, and set themselves in its mouth. Nothing that follows you down will come through it easily.",
         hands_come: "Every dead thing in the deep turns its head the same way at once. Something is coming down the long way behind you, and more than one.",
         hand_comes: "{hand} comes into the mouth of the hall with its dead about it. It has left its own halls to see this ended.",
-        she_comes: "[sorceress] comes into the hall as if she had always known the way, her blood-bound a step behind. 'Stand aside, grave-robber. You have done all I asked, and more. This part is mine.'",
-        she_called: "The blood you spilt finds her. [sorceress] comes into the hall a while later, breathing hard, her blood-bound behind her. 'You called,' she says. 'Then you know what I am here to do. Stand aside.'",
-        bargain_begins: "[sorceress] stops before [wyrm] and opens her wrist over the floor of the hall. She begins to speak, very low, and the red runs toward it in a line as if the floor sloped that way.",
+        she_comes: "[sorceress] comes into the hall with her hem held out of the dust, her blood-bound a step behind. 'You have opened every door I asked you to,' she says, 'and two I was too polite to mention. Stand aside now. I'd hate to get any on you.'",
+        she_called: "The blood you spilt finds her. [sorceress] comes into the hall a while later, out of breath, her blood-bound behind her. There is ink on her fingers. 'You called me,' she says. 'People generally send for [princess_short]. Well, I came as I was. Stand aside, would you? You know what it's for.'",
+        bargain_begins: "[sorceress] stops before [wyrm] and makes it a small, correct curtsy. Then she opens her wrist over the floor of the hall and begins to speak, very low, and the red runs toward it in a line as if the floor sloped that way.",
         bargain_done: "The red line reaches [wyrm], and [wyrm] goes still. Its two lights dim to embers. [sorceress] lays her bleeding hand on its skull, and when she turns, her eyes have the same light in them.",
-        spoken_down: "You tell her what her letters told you: what she was before, what the rite will leave of her, who it is she is really doing this for. She hears you out. Then she closes her wrist in her other hand and goes back the way she came without a word, and her blood-bound go with her.",
-        not_heard: "She hears you out, which is worse than if she had not. 'No,' she says, and turns her back on you.",
-        rite_broken: "You know the rite as well as she does now: her letters taught it you. You say the last line of it backwards over the red line on the floor, and it stops running. [sorceress] stares at you, and at her empty wrist, and goes back into the dark with her blood-bound.",
-        rite_taken: "You put your own cut hand into the red line and say the words before she can. [wyrm] goes still, and its two lights turn toward you and stay there. It is yours now, as much as anything so old can be anyone's. [sorceress] says something that is not a word and goes back into the dark.",
-        she_falls: "[sorceress] falls. The red thread at her wrist goes slack, and the blood-bound at the other end of it fall with her, like puppets cut down.",
+        spoken_down: "You tell her what her letters told you: what she was before, what the rite will leave of her, who it is she is really doing this for. She hears you out. '[princess_short] used to do that,' she says. 'Stand there and be right at me.' She closes her wrist in her other hand and goes back the way she came, and her blood-bound go with her.",
+        not_heard: "She hears you out, to the very end. 'That was well put,' she says, 'and you had practised it. No.' She turns her back on you.",
+        rite_broken: "You know the rite as well as she does now: her letters taught it you. You say the last line of it backwards over the red line on the floor, and it stops running. [sorceress] stares at you, and at her empty wrist. 'You read all of them,' she says. 'Even the dull one.' She goes back into the dark with her blood-bound.",
+        rite_taken: "You put your own cut hand into the red line and say the words before she can. [wyrm] goes still, and its two lights turn toward you and stay there. It is yours now, as much as anything so old can be anyone's. [sorceress] looks at your hand, and at hers. 'That was mine,' she says. She says it once more, to nobody, and goes back into the dark.",
+        she_falls: "[sorceress] falls. The red thread at her wrist goes slack, and the blood-bound at the other end of it sit down, first one and then the other, and do not get up.",
         keeper_falls: "A keeper goes down in the mouth of the hall and does not get up.",
     ),
     // The princess, chained at the far end of the hall.

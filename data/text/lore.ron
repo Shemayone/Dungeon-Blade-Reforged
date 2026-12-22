@@ -136,7 +136,7 @@
             medium: Letter,
             thread: Some(Letters),
             title: "A letter in a fine hand, sealed with red wax",
-            text: "Sister. They gave you my crown because you smile at bishops and I do not. I went into the hills to find something that would make them sorry, and I found it, and I am sorry. I did not know it could smell us. I am coming for you, [princess_short]. Whatever it costs.",
+            text: "To my sister, wherever they have put you. I've gone into the hills to fetch you home. Father will have sent forty men with horns, so that you know to look brave when they arrive. I have brought a lamp and a cook. I had no idea such things still lived out here. My sister will remember how badly I take surprises. I shall pay whatever it costs. I've already had it costed.",
         ),
         (
             id: "sorceress_letter_2",
@@ -144,7 +144,7 @@
             medium: Letter,
             thread: Some(Letters),
             title: "Orders found on a cultist",
-            text: "The Lady requires: every jar unbroken, every mask uncracked, every tablet that names [long_sleep]. Pay what the looters ask. Kill none who sell. Those who carry the coiled serpent's tablets to the fence instead of to us are to be followed home.",
+            text: "Every jar whole, every mask uncracked, and every tablet that names [long_sleep]. Pay what the looters ask. They always ask too little, and it would be rude to correct them. Harm nobody who sells to us. If one of them takes the coiled serpent's tablets to the fence instead, follow them home, and admire the house.",
         ),
         (
             id: "sorceress_letter_3",
@@ -152,7 +152,7 @@
             medium: Letter,
             thread: Some(Letters),
             title: "A letter never sent, in the fine hand",
-            text: "Little one. I have bought every mask they dig up and none of them is yours. They tell me the deep is shut and the way to it is a name nobody remembers. Then I will make them remember. The looters are cheap and they do not ask what a jar is for. I am sorry for what that makes me. I am not sorry enough to stop.",
+            text: "[princess_short]. I have bought every mask they dig up, and none of them has your ears. Do you remember the plum tree? You fell out of it, and they sent for the bishop. I fell out of it a week later, to see. They sent for the gardener. They tell me the way down to you is shut, and that the key is a name nobody living remembers. I was always good with names. I shan't send this. You'd only forgive me, and I should have to sit there while you did it.",
         ),
         (
             id: "sorceress_letter_4",
@@ -160,7 +160,7 @@
             medium: Letter,
             thread: Some(Letters),
             title: "A note pinned inside a red sash",
-            text: "To the captain of the red tent. Count the grey cloaks each night and tell me where they walk. Buy nothing from a looter who has sat with them, and pay double to any who has not. If one of the stones they hand out comes to you, break it where they can hear.",
+            text: "To the captain of the red tent. Count the grey cloaks each night, and tell me where they walk. If a looter has sat with them, buy nothing, be charming, and count the spoons. If a looter hasn't, pay double. Should one of their little stones come your way, break it where they'll hear. I'm told they give every one a name. I should like to know how long that takes them.",
         ),
         (
             id: "sealkeeper_creed",
@@ -241,7 +241,7 @@
             medium: Letter,
             thread: Some(Letters),
             title: "[sorceress]'s last letter, left where you would find it",
-            text: "You have seen what I have seen. The serpent learned to stay from the dead, and I have learned it from the serpent. I can bring her back, and I can keep her, and I can keep you. Or you can kill it with its own name and watch the moor go quiet and the throne go to some cousin. Come down and choose.",
+            text: "You have seen what I've seen, and you are still reading, so I shall be plain, which I dislike. The serpent learned from the dead how to stay, and I have learned it from the serpent. I can wake [princess_short]. I can keep her. I could keep you, if you'd care to be kept. Or you can kill it with its own name, and give the throne to a cousin who breathes through his mouth. Come down and choose. Wear something warm.",
         ),
         (
             id: "keepers_last",
