@@ -176,6 +176,10 @@ pub struct ErrandText {
 #[serde(deny_unknown_fields)]
 pub struct PatronText {
     pub dialogue: crate::dialogue::DialogueText,
+    /// Lines for how she feels about the looter.
+    pub cold: Vec<String>,
+    pub playful: Vec<String>,
+    pub flirting: Vec<String>,
     pub stranger: Vec<String>,
     pub asking: Vec<String>,
     pub waiting: Vec<String>,
@@ -244,6 +248,9 @@ impl StoryText {
         let p = &mut self.patron;
         p.dialogue.fill();
         for list in [
+            &mut p.cold,
+            &mut p.playful,
+            &mut p.flirting,
             &mut p.stranger,
             &mut p.asking,
             &mut p.waiting,
@@ -713,15 +720,27 @@ impl World {
             .then(|| words().patron.unveiled_examine.clone())
     }
 
-    /// The buyer's greeting as the story stands.
+    /// The buyer's greeting as the story stands, and as she feels about
+    /// the looter.
     pub(crate) fn patron_greeting(&mut self) -> String {
         let p = &words().patron;
-        let lines = match self.patron_mood() {
+        let story = match self.patron_mood() {
             Mood::Stranger => &p.stranger,
             Mood::Asking => &p.asking,
             Mood::Waiting => &p.waiting,
             Mood::Unveiled => &p.unveiled,
             Mood::Deep => &p.deep,
+        };
+        let (cold, playful, flirting) = crate::leads::rules().buyer.tones;
+        let regard = self.fondness(crate::talk::Who::Sorceress);
+        let lines: Vec<&String> = if regard < cold {
+            p.cold.iter().collect()
+        } else if regard >= flirting {
+            story.iter().chain(&p.flirting).collect()
+        } else if regard >= playful {
+            story.iter().chain(&p.playful).collect()
+        } else {
+            story.iter().collect()
         };
         let n = self.play_rng.below_incl(lines.len() as u32 - 1) as usize;
         let mut line = lines[n].clone();
@@ -1008,6 +1027,11 @@ impl World {
         self.story.strength = (self.story.strength + 1).min(6);
         self.story.open = None;
         self.letter_from_errand(events);
+        self.warm(
+            crate::talk::Who::Sorceress,
+            crate::leads::rules().buyer.errand,
+            events,
+        );
         events.push(Event::Dialogue(crate::dialogue::Topic::Delivered(n)));
         true
     }
@@ -1120,9 +1144,19 @@ impl World {
     /// of the lich seen; "jar" stands a hand's black jar beside the looter;
     /// "piece" gives them a lord's fallen piece; "vault" opens a vault of
     /// the field that she would want; "signpost N" learns the way to field
-    /// N and stands the looter by the signpost. Says whether it could.
+    /// N and stands the looter by the signpost; "fond" has the buyer show
+    /// her face to a looter she likes well. Says whether it could.
     pub fn qa_story(&mut self, what: &str) -> bool {
         let at = match what {
+            "fond" => {
+                self.story.fired.push("buyer_unveils".into());
+                let regard = crate::leads::rules().buyer.tones.2;
+                self.quests
+                    .camp
+                    .regard
+                    .insert(crate::talk::Who::Sorceress, regard);
+                return true;
+            }
             "fence" => {
                 self.camp.fenced = self.camp.fenced.max(200);
                 return true;

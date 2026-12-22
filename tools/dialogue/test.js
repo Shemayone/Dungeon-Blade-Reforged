@@ -105,7 +105,7 @@ test("the talk of the leads shows its words and speakers and hides its links", (
     assert.ok(talk.length > 20);
     assert.ok(talk.every(g => g.who));
     const parts = new Set(talk.flatMap(g => g.fields.map(f => f.path[2])));
-    assert.deepEqual([...parts].sort(), ["answer", "ask"]);
+    assert.deepEqual([...parts].sort(), ["answer", "ask", "page"]);
     const node = talk[0].fields.find(f => f.path[2] === "answer");
     node.value = "Ask [lover].";
     const saved = write(b, names);

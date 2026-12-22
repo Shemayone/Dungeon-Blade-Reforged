@@ -1612,4 +1612,65 @@ mod tests {
             }
         }
     }
+
+    /// Every page of the two of them, at every stage, for a stranger and
+    /// for one who has heard it all.
+    #[test]
+    fn their_first_pages_never_run_out_of_keys() {
+        let mut w = camp();
+        for stage in [
+            Stage::Unasked,
+            Stage::Search,
+            Stage::Home,
+            Stage::Cursed,
+            Stage::Yours,
+            Stage::Cured,
+            Stage::Cold,
+            Stage::Thread,
+            Stage::Parted,
+            Stage::Fell,
+            Stage::Died,
+            Stage::Taken,
+        ] {
+            for heard in [false, true] {
+                w.quests.camp.vergevil.stage = stage;
+                w.quests.camp.heard.clear();
+                if heard {
+                    for n in &text().talk {
+                        w.quests.camp.heard.insert(Key::of(&n.id), 0);
+                    }
+                }
+                by_post(&mut w);
+                let page = w.dialogue(&Topic::Fighter).unwrap();
+                assert!(page.replies.len() <= 9, "{stage:?} {}", page.replies.len());
+                if let Some(p) = w.vergevil_position() {
+                    w.player_mut().pos = p.offset(0, 1);
+                    w.refresh_sight();
+                    let page = w.dialogue(&Topic::Lover).unwrap();
+                    assert!((2..=9).contains(&page.replies.len()), "{stage:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_kindness_by_the_fire_is_remembered_and_so_is_an_insult() {
+        let mut w = camp();
+        assert!(offered(&w, &Topic::Fighter, "fire"));
+        let mut rude = w.clone();
+        say_it(&mut rude, "fire_rude");
+        assert_eq!(rude.fondness(Who::Fighter), w.fondness(Who::Fighter) - 2);
+        assert!(!offered(&rude, &Topic::Fighter, "fire"));
+        assert!(!offered(&rude, &Topic::Fighter, "fire_again"));
+
+        say_it(&mut w, "fire_gristle");
+        assert!(!offered(&w, &Topic::Fighter, "fire"));
+        assert!(offered(&w, &Topic::Fighter, "fire_again"));
+        let again = Topic::Talk(Key::of("fire_again"));
+        assert!(!offered(&w, &again, "fire_name"), "she is not sure yet");
+        say_it(&mut w, "hills_take");
+        assert!(offered(&w, &again, "fire_name"));
+        say_it(&mut w, "fire_name");
+        assert!(w.lore.journal.contains(&"fire_name".to_string()));
+    }
 }

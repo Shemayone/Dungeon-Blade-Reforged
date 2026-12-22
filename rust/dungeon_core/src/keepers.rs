@@ -338,6 +338,8 @@ impl World {
             let s = &mut self.story.strength;
             *s = s.saturating_sub(rules().letter_strength);
             events.push(Event::Message(t.letter_felt.clone()));
+            let by = crate::leads::rules().buyer.letter;
+            self.warm(crate::talk::Who::Sorceress, by, events);
         }
         self.reckon_trust();
         true

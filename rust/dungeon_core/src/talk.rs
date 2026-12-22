@@ -78,6 +78,21 @@ pub enum If {
     AtLeast(i8),
     Below(i8),
     Class(Vec<Background>),
+    /// A beat of the story that has not happened yet, or has.
+    Before(String),
+    After(String),
+    /// One of these is enough.
+    Any(Vec<If>),
+}
+
+impl If {
+    /// This, or what it offers a choice of.
+    fn parts(&self) -> Vec<&If> {
+        match self {
+            Self::Any(of) => of.iter().flat_map(If::parts).collect(),
+            c => vec![c],
+        }
+    }
 }
 
 /// The one thing in the rules that a node changes.
@@ -185,11 +200,19 @@ pub(crate) fn validate(nodes: &[Node]) -> Result<(), String> {
             }
             reached.insert(id);
         }
-        for c in &n.when {
-            if let If::Heard(id) | If::Unheard(id) | If::Away(id) = c {
-                if !find(id).is_some_and(|n| n.acts()) {
+        for c in n.when.iter().flat_map(If::parts) {
+            match c {
+                If::Heard(id) | If::Unheard(id) | If::Away(id)
+                    if !find(id).is_some_and(|n| n.acts()) =>
+                {
                     return Err(format!("talk: {} waits for {id}, never recorded", n.id));
                 }
+                If::Before(beat) | If::After(beat)
+                    if !crate::story::words().beats.contains_key(beat) =>
+                {
+                    return Err(format!("talk: {} waits for {beat}, no such beat", n.id));
+                }
+                _ => {}
             }
         }
     }
@@ -210,6 +233,20 @@ impl World {
             .unwrap_or_else(|| crate::leads::rules().regard[&who])
     }
 
+    /// Moves a speaker's regard for the looter, and says so in the log.
+    pub(crate) fn warm(&mut self, who: Who, by: i8, events: &mut Vec<Event>) {
+        let was = self.fondness(who);
+        let now = (was + by).clamp(0, 10);
+        if now == was {
+            return;
+        }
+        self.quests.camp.regard.insert(who, now);
+        let t = text();
+        let line = if now > was { &t.warmer } else { &t.cooler };
+        let (name, ..) = self.speaker(who);
+        events.push(Event::Message(line.replace("{name}", &name)));
+    }
+
     fn heard_node(&self, id: &str) -> Option<u32> {
         self.quests.camp.heard.get(&Key::of(id)).copied()
     }
@@ -226,6 +263,9 @@ impl World {
             If::AtLeast(n) => self.fondness(who) >= *n,
             If::Below(n) => self.fondness(who) < *n,
             If::Class(any) => self.background.is_some_and(|b| any.contains(&b)),
+            If::Before(beat) => !self.story.has(beat),
+            If::After(beat) => self.story.has(beat),
+            If::Any(of) => of.iter().any(|c| self.condition(who, c)),
         }
     }
 
@@ -410,8 +450,28 @@ impl World {
             portrait,
             line: n.answer.clone(),
             replies,
-            detail: self.talk_refusals(n.who, Some(&n.then)),
+            detail: [self.talk_refusals(n.who, Some(&n.then)), self.kept(n)]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" "),
         })
+    }
+
+    /// Whether the journal has what was just said, for the foot of the
+    /// page. Said of a failed check too, as the page shows its dice.
+    fn kept(&self, n: &Node) -> String {
+        if self.lore.journal.contains(&n.id) {
+            crate::hints::words().dialogue_recorded.clone()
+        } else if text()
+            .talk
+            .iter()
+            .any(|t| t.check.as_ref().is_some_and(|c| c.fail == n.id))
+        {
+            text().unwritten.clone()
+        } else {
+            String::new()
+        }
     }
 
     /// Says a node that does something. Nothing rolls or changes twice
@@ -449,10 +509,7 @@ impl World {
             }
         }
         if first {
-            let regard = (self.fondness(n.who) + n.feels).clamp(0, 10);
-            if n.feels != 0 {
-                self.quests.camp.regard.insert(n.who, regard);
-            }
+            self.warm(n.who, n.feels, events);
             if n.page.is_some() && !self.lore.journal.contains(&n.id) {
                 self.lore.journal.push(n.id.clone());
             }
@@ -470,5 +527,32 @@ impl World {
             events.push(Event::Dialogue(Topic::Talk(key)));
         }
         self.refresh_sight();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_page_fits_and_every_reply_has_a_key() {
+        for n in &text().talk {
+            // Two more lead back and out.
+            assert!(n.then.len() <= 7, "{} has too many replies", n.id);
+            assert!(n.ask.chars().count() <= 84, "{}: {}", n.id, n.ask);
+            assert!(n.answer.chars().count() <= 760, "{} is too long", n.id);
+            for s in [&n.ask, &n.answer] {
+                assert!(!s.contains(['[', '\u{2014}']), "{}: {s}", n.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_check_leads_to_words_that_change_nothing() {
+        for n in &text().talk {
+            if let Some(t) = &n.check {
+                assert!(!node(Key::of(&t.fail)).unwrap().acts(), "{}", t.fail);
+            }
+        }
     }
 }

@@ -22,7 +22,7 @@ The file selector also opens `conversations.ron`, `camp.ron`, `tutorial.ron`, `v
 
 For rival expeditions, open `raids.ron` to write warnings and stories about failed, partial or successful raids. Open `restock.ron` for camp gossip, changes in rooms and chalk marks. The game fills in `{gang}` with the crew’s name, `{leader}` with its leader, `{place}` with the destination and `{mound}` with a description of a barrow. Keep chalk marks under 40 characters including the name. The question that prompts these stories is in `conversations.ron` under **General**.
 
-Open `leads.ron` for the quests the camp gives: the clue for each stage, and the talk that moves it. Each section is one exchange, with what the looter says (**Ask**), and what comes back (**Answer**). The portrait shows who is speaking. Which exchange follows which, and what each one asks for, stays in the file and is not shown here.
+Open `leads.ron` for the quests the camp gives: the clue for each stage, and the talk that moves it. Each section is one exchange, with what the looter says (**Ask**), and what comes back (**Answer**). A few also leave a page in the journal (**Page**). The portrait shows who is speaking. Which exchange follows which, and what each one asks for, stays in the file and is not shown here.
 
 The editor replaces only quoted values in the existing records. It preserves keys, IDs, comments, checks, control bindings, whitespace and unchanged escape sequences. Type quotes normally. Saving escapes them for RON. To add game logic or new speakers, change the relevant Rust and data definitions. The editor understands the syntax used in these dialogue files, including `//` comments and ordinary quoted text. It rejects unsupported syntax.
 

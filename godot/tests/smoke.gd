@@ -4959,6 +4959,25 @@ func _run_dialogue() -> void:
 	if game.screen_line() != "none" or game.silver_line().contains("dealing true"):
 		return _fail("the farewell should leave the tent")
 	game.options_line("reset")
+	# Once she has shown her face to a looter she likes.
+	var talk := preload("res://tests/leads.gd")
+	game.story_line("fond")
+	game.do_in_reach("Talk to")
+	await _shot("dialogue_fond")
+	for part in ["didn't come about work", "What was Maelis like", "to that mask", "sit very close", "play a dead man's nose", "You told me you never learned", "Pick up the mask"]:
+		if not await talk._say(self, part):
+			return _fail("no reply holds '%s': %s" % [part, game.dialogue_line()])
+		await _shot("dialogue_" + part.to_lower().replace(" ", "_").replace("'", ""))
+	for part in ["something else", "didn't come about work", "always wet", "Move the dry one"]:
+		if not await talk._say(self, part):
+			return _fail("no reply holds '%s': %s" % [part, game.dialogue_line()])
+	await _shot("dialogue_the_dry_chair")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_U)
+	for n in 12:
+		await _key(KEY_DOWN)
+	await _shot("dialogue_journal")
+	await _key(KEY_U)
 	await _finish()
 
 
@@ -5084,6 +5103,8 @@ func _run_story() -> void:
 	if not game.do_in_reach("Talk to") or game.screen_line() != "dialogue":
 		return _fail("she still speaks after the reveal")
 	await _key(KEY_2)
+	if not await preload("res://tests/leads.gd")._say(self, "What was Maelis like"):
+		return _fail("she can be asked about her sister " + game.dialogue_line())
 	if game.dialogue_line().begins_with("the veiled buyer") or not game.dialogue_line().contains("could whistle"):
 		return _fail("the sisters' names should be known " + game.dialogue_line())
 	await _shot("378b_the_sisters")
