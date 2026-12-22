@@ -156,6 +156,8 @@ pub enum Topic {
     Bedroll(crate::entity::StructureId),
     Advice(crate::tutorial::Advice),
     Summons,
+    /// The king: his greeting, or the answer to what was asked.
+    Audience(Option<crate::audience::Ask>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,6 +195,8 @@ pub enum Portrait {
     Ghost(crate::voices::Era, u8),
     Guide(Option<crate::tutorial::Lesson>),
     Fighter,
+    King,
+    Maelis,
 }
 
 pub struct Dialogue {
@@ -256,6 +260,7 @@ impl World {
             Topic::Bedroll(s) => return self.bedroll_page(*s),
             Topic::Advice(page) => return self.advice_page(*page),
             Topic::Summons => return self.guard_page(),
+            Topic::Audience(asked) => return self.audience_page(*asked),
             _ => {}
         }
         if !self.at_camp() || !self.person_in_reach(Trader::Patron) {
@@ -282,6 +287,7 @@ impl World {
             | Topic::Bedroll(_)
             | Topic::Advice(_)
             | Topic::Summons
+            | Topic::Audience(_)
             | Topic::Lesson(_)
             | Topic::Fighter => {
                 unreachable!()

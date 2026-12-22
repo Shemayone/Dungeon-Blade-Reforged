@@ -249,6 +249,8 @@ with transparent corners. Run `ONLY=maelis_portrait python3 tools/art/build.py -
 for `portraits/maelis_sleeping.png` and `portraits/maelis.png`. Use
 `ONLY=ysveth_portrait` for `portraits/ysveth_veiled.png` and `portraits/ysveth.png`.
 The HUD draws them at double size between the minimap and the hand bar.
+`portraits/taranor.png` is their father, lit from his left as in the prologue film.
+Run `ONLY=king_portrait python3 tools/art/build.py --extra` for him.
 
 The [Red Princess](../../docs/play/red-princess.png) has three strips in
 `tools/art/creatures_sorceress.py`. The tent uses `veiled_buyer.png` until

@@ -661,11 +661,7 @@ mod tests {
             .unwrap();
         w.player_mut().pos = crate::field::free_beside(&w, at).unwrap();
         let events = w.perform(Action::Wait);
-        assert!(
-            said(&events).contains("Regent's riders"),
-            "{}",
-            said(&events)
-        );
+        assert!(said(&events).contains("king's riders"), "{}", said(&events));
         assert!(w.story.princess.home_day.is_some());
         assert!(!w.story.princess.lost);
     }

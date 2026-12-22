@@ -128,6 +128,8 @@ pub enum Action {
     Undead(crate::necro::Command),
     DismissArcane(crate::spells::Spell),
     Ritual(crate::ritual::RitualAction),
+    /// What is asked of the king once his daughter is home.
+    Audience(crate::audience::Ask),
 }
 
 /// Costs in hundredths of a turn.
@@ -194,6 +196,10 @@ impl World {
         // A conversation costs no time and cannot cancel a guard, push or job.
         if let Action::Meet(who) = action {
             self.remember_meeting(who);
+            return events;
+        }
+        if let Action::Audience(ask) = action {
+            self.ask_the_king(ask, &mut events);
             return events;
         }
         if let Action::AnswerGuide(reply) = action {
@@ -449,6 +455,7 @@ impl World {
             | Action::Meet(_)
             | Action::DivideSilver(..)
             | Action::KeepFinds(..)
+            | Action::Audience(..)
             | Action::AnswerGuide(..) => {
                 unreachable!()
             }

@@ -39,6 +39,13 @@ class BestiaryTest(unittest.TestCase):
                     self.assertEqual(stored.size, (96, 96))
                     self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
 
+    def test_king_portrait(self):
+        import king_portrait
+        for path, face in king_portrait.build().items():
+            with self.subTest(path=path), Image.open(ART / path) as stored:
+                self.assertEqual(stored.size, (96, 96))
+                self.assertEqual(stored.convert("RGBA").tobytes(), face.tobytes())
+
     def test_whisperer_portraits(self):
         import whisperers
         sheets = whisperers.build()

@@ -6877,11 +6877,15 @@ impl Game {
         let Some(sheet) = self.world.ending_sheet() else {
             return;
         };
+        let closing = match &sheet.reward {
+            Some(reward) => format!("{} {reward}", sheet.closing),
+            None => sheet.closing.clone(),
+        };
         let text = format!(
             "{}\n\n{}\n\n{}\n\n{}\n\n{}\n{}\n\n{}",
             sheet.title.to_uppercase(),
             sheet.text,
-            sheet.closing,
+            closing,
             sheet.after,
             sheet.numbers,
             sheet.fallen,
@@ -6944,6 +6948,17 @@ impl Game {
         }
         self.set_inventory_visible(false);
         self.audio.play("ui_open");
+        if let Some(cue) = self
+            .world
+            .after()
+            .and_then(|a| crate::midi::Cue::ending(a.key()))
+        {
+            self.audio.sting(cue);
+        }
+    }
+
+    fn open_audience(&mut self) {
+        self.open_dialogue(dungeon_core::dialogue::Topic::Audience(None), None);
     }
 
     fn close_ending(&mut self) {
@@ -7292,6 +7307,7 @@ impl Game {
             action,
             Action::AnswerGhost(..)
                 | Action::AnswerGuide(_)
+                | Action::Audience(_)
                 | Action::AskFighter(_)
                 | Action::Interact(_, Interaction::SleepHome)
         ) && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
@@ -7307,6 +7323,7 @@ impl Game {
             Action::DivideSilver(..)
                 | Action::KeepFinds(..)
                 | Action::AnswerGuide(_)
+                | Action::Audience(_)
                 | Action::AskFighter(_)
                 | Action::Interact(_, Interaction::SleepHome)
         ) || self.world.turn()
@@ -7379,16 +7396,10 @@ impl Game {
                     });
                 }
                 Event::Retiring => self.make_heir_of_living(),
-                Event::Ending => {
-                    self.show_ending();
-                    if let Some(cue) = self
-                        .world
-                        .after()
-                        .and_then(|a| crate::midi::Cue::ending(a.key()))
-                    {
-                        self.audio.sting(cue);
-                    }
-                }
+                // The king is heard first, if he has a daughter to thank
+                // the looter for.
+                Event::Ending if self.world.audience_waiting() => self.open_audience(),
+                Event::Ending => self.show_ending(),
                 Event::Hint(text) => self.log_hint(&text),
                 Event::Beat(id) => match id.as_str() {
                     "buyer_unveils" => self.audio.sting(crate::midi::Cue::Unveiled),
@@ -7532,6 +7543,10 @@ impl Game {
                 }
             }
         }
+        // The king has ridden home. The ending follows.
+        if action == Action::Audience(dungeon_core::audience::Ask::Leave) {
+            self.show_ending();
+        }
         if save_due {
             self.save_now();
         }
@@ -7579,7 +7594,10 @@ impl Game {
         if !guard && (!self.playing || !self.dialogue_open()) {
             self.guard = Default::default();
         }
-        if !guide && !guard {
+        // A game put down in the middle of the king's visit, or one that
+        // ended before he rode out, finds him still at his fire.
+        let king = self.playing && self.world.audience_waiting();
+        if !guide && !guard && !king {
             return;
         }
         if self.any_panel_open()
@@ -7595,7 +7613,11 @@ impl Game {
         {
             return;
         }
-        if guide && self.approach.tick(&self.world, delta, false) {
+        if king {
+            if !self.dialogue_open() && !self.ending_open() {
+                self.open_audience();
+            }
+        } else if guide && self.approach.tick(&self.world, delta, false) {
             self.open_dialogue(dungeon_core::dialogue::Topic::GuideOffer, None);
         } else if guard && self.guard.tick(&self.world, delta, true) {
             self.open_dialogue(dungeon_core::dialogue::Topic::Summons, None);

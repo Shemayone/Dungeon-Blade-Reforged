@@ -18,6 +18,9 @@
     // whichever is more; and never more than `most_bonus` in all.
     act_bonus: 3,
     most_bonus: 6,
+    // And these on top of the most, once the king has given the camp's
+    // looters a hall to be raised in.
+    hall_bonus: 3,
     // Laying a body out under stones: turns, and the dread it takes off.
     lay_turns: 20,
     lay_dread: 2,
