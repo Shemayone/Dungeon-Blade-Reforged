@@ -201,7 +201,7 @@ Right-click or Enter to transfer. Right-click while dragging to rotate. Shift-cl
 F3 tidies the bag. Scroll through a pile at your feet. Esc cancels a drag.
 
 Click: use or walk.   Right click: menu.   + and - : zoom.   Escape or F10: the menu, where Options rebinds these keys.   F1 or ? : this list.
-F2: the encyclopedia of creatures, skills and items.   F4: review your guide's lessons.";
+F2: the encyclopedia, with combat, magic, cairns, creatures, skills and items.   F4: review your guide's lessons.";
 
 #[godot_api]
 impl INode2D for Game {
@@ -1819,6 +1819,15 @@ impl Game {
             }
             _ => "closed".into(),
         }
+    }
+
+    /// The chapters and groups of the encyclopedia's index that stand
+    /// open. For the test scripts.
+    #[func]
+    fn codex_folds(&self) -> GString {
+        self.codex
+            .as_ref()
+            .map_or(GString::new(), |c| c.bind().unfolded())
     }
 
     /// How the region stands: the field in hand, how many are known and

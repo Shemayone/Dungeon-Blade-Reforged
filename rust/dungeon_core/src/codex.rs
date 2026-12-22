@@ -1,5 +1,6 @@
 //! The encyclopedia: an article for every creature of the bestiary,
-//! every attribute, skill and item, and the pages that gather them.
+//! every attribute, skill, item, spell and rite, and the pages that
+//! gather them and explain the rules.
 //!
 //! The prose is written by hand in `data/text/codex.ron`. The numbers
 //! are not: every stat box and table here is built from the same rows
@@ -22,8 +23,14 @@ use crate::camp::{silver, Fare, Trader};
 use crate::combat::{CreatureStats, Edge, Family};
 use crate::data::data;
 use crate::entity::{Condition, ItemCategory, ItemKind, Material};
+use crate::perk::Perk;
+use crate::rite::{Price, Refuse};
+use crate::ritual::{Grade, Ritual};
+use crate::ritual_kit;
 use crate::rules::{self, Attribute, Skill};
+use crate::spells::{self, School, Spell};
 use crate::text::fill;
+use crate::trap::TrapKind;
 
 /// What an article is about, which decides the stat box it carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -34,6 +41,8 @@ pub enum Kind {
     Attribute,
     Skill,
     Item,
+    Spell,
+    Rite,
 }
 
 /// One piece of an article, in reading order.
@@ -57,12 +66,19 @@ pub struct Article {
     pub id: String,
     pub title: String,
     pub kind: Kind,
-    /// Where it sits in the index: "Tier 2", "Weapons", "Wits".
+    /// Where it sits in the index: "Tier 2", "Weapons", "Wits skills".
     pub group: String,
     pub blocks: Vec<Block>,
 }
 
 impl Article {
+    fn headings(&self) -> impl Iterator<Item = &str> {
+        self.blocks.iter().filter_map(|b| match b {
+            Block::Heading(h) => Some(h.as_str()),
+            _ => None,
+        })
+    }
+
     /// Every word of the article, for the search.
     pub fn plain(&self) -> String {
         let mut out = self.title.clone();
@@ -87,6 +103,25 @@ impl Article {
             }
         }
         out
+    }
+}
+
+/// A chapter of the index: a heading, and under it the groups of
+/// articles in reading order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chapter<'a> {
+    pub title: &'a str,
+    pub groups: Vec<(&'a str, Vec<&'a Article>)>,
+}
+
+impl Chapter<'_> {
+    /// How many articles it holds.
+    pub fn len(&self) -> usize {
+        self.groups.iter().map(|(_, list)| list.len()).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 }
 
@@ -130,7 +165,14 @@ pub fn spans(s: &str) -> Vec<Span> {
 
 fn link_text(id: &str) -> String {
     match codex().get(id) {
-        Some(a) if matches!(a.kind, Kind::Skill | Kind::Attribute) => a.title.clone(),
+        Some(a)
+            if matches!(
+                a.kind,
+                Kind::Skill | Kind::Attribute | Kind::Spell | Kind::Rite
+            ) =>
+        {
+            a.title.clone()
+        }
         Some(a) => lower_first(&a.title),
         None => id.replace('_', " "),
     }
@@ -263,48 +305,77 @@ impl Codex {
         self.get("encyclopedia").expect("checked when built")
     }
 
-    /// The index as the screen lists it: headings, each with its
-    /// articles in order. A heading names groups; an article belongs
-    /// under the heading that names its group.
-    pub fn index(&self) -> Vec<(String, Vec<&Article>)> {
+    /// The index as the screen lists it: chapters, each with its groups
+    /// of articles in order. A chapter names its groups, and an article
+    /// belongs to the chapter that names its group.
+    pub fn index(&self) -> Vec<Chapter<'_>> {
         self.contents
             .iter()
-            .map(|(heading, groups)| {
-                let mut list: Vec<&Article> = Vec::new();
-                for g in groups {
-                    list.extend(self.articles.iter().filter(|a| &a.group == g));
-                }
-                (heading.clone(), list)
+            .map(|(title, groups)| Chapter {
+                title,
+                groups: groups
+                    .iter()
+                    .map(|g| {
+                        let list = self.articles.iter().filter(|a| &a.group == g).collect();
+                        (g.as_str(), list)
+                    })
+                    .collect(),
             })
             .collect()
     }
 
-    /// Articles whose title holds every word of the query first, then
-    /// those whose text does, each lot in index order.
+    /// The chapter and the group an article is listed under.
+    pub fn place(&self, article: &Article) -> Option<(&str, &str)> {
+        self.contents.iter().find_map(|(title, groups)| {
+            let group = groups.iter().find(|g| **g == article.group)?;
+            Some((title.as_str(), group.as_str()))
+        })
+    }
+
+    /// Every article in the order of the index, for reading straight on
+    /// from one to the next.
+    pub fn in_order(&self) -> Vec<&Article> {
+        self.index()
+            .into_iter()
+            .flat_map(|c| c.groups)
+            .flat_map(|(_, list)| list)
+            .collect()
+    }
+
+    /// Articles that hold every word of the query, best first: the one
+    /// called that, those whose title starts with it, those with it in
+    /// the title or a heading, and then the rest, each lot in the order
+    /// of the index.
     pub fn search(&self, query: &str) -> Vec<&Article> {
         let words: Vec<String> = query.split_whitespace().map(|w| w.to_lowercase()).collect();
         if words.is_empty() {
             return Vec::new();
         }
-        let order: Vec<&Article> = self.index().into_iter().flat_map(|(_, a)| a).collect();
-        let title: Vec<&Article> = order
-            .iter()
-            .copied()
-            .filter(|a| {
-                let t = a.title.to_lowercase();
-                words.iter().all(|w| t.contains(w.as_str()))
+        let whole = words.join(" ");
+        let holds = |text: &str| words.iter().all(|w| text.contains(w.as_str()));
+        let mut found: Vec<(u8, &Article)> = self
+            .in_order()
+            .into_iter()
+            .filter_map(|a| {
+                let title = a.title.to_lowercase();
+                let rank = if title == whole {
+                    0
+                } else if title.starts_with(&whole) {
+                    1
+                } else if holds(&title) {
+                    2
+                } else if a.headings().any(|h| holds(&h.to_lowercase())) {
+                    3
+                } else if holds(&a.plain().to_lowercase()) {
+                    4
+                } else {
+                    return None;
+                };
+                Some((rank, a))
             })
             .collect();
-        let body: Vec<&Article> = order
-            .iter()
-            .copied()
-            .filter(|a| !title.iter().any(|t| t.id == a.id))
-            .filter(|a| {
-                let t = a.plain().to_lowercase();
-                words.iter().all(|w| t.contains(w.as_str()))
-            })
-            .collect();
-        title.into_iter().chain(body).collect()
+        found.sort_by_key(|(rank, _)| *rank);
+        found.into_iter().map(|(_, a)| a).collect()
     }
 }
 
@@ -355,6 +426,8 @@ enum Subject {
     Attribute(Attribute),
     Skill(Skill),
     Item(ItemKind),
+    Spell(Spell),
+    Rite(Ritual),
 }
 
 /// The id an article about a kind has: its name in snake case.
@@ -381,12 +454,55 @@ pub fn item_id(kind: ItemKind) -> String {
     snake(&format!("{kind:?}"))
 }
 
+/// The spell an article is about.
+pub fn spell_of(article: &Article) -> Option<Spell> {
+    if article.kind != Kind::Spell {
+        return None;
+    }
+    Spell::ALL
+        .iter()
+        .copied()
+        .find(|s| spell_id(*s) == article.id)
+}
+
+/// The kind of item an article is about.
+pub fn item_of(article: &Article) -> Option<ItemKind> {
+    if article.kind != Kind::Item {
+        return None;
+    }
+    ItemKind::ALL
+        .iter()
+        .copied()
+        .find(|k| item_id(*k) == article.id)
+}
+
 pub fn skill_id(skill: Skill) -> String {
     snake(&format!("{skill:?}"))
 }
 
 pub fn attribute_id(a: Attribute) -> String {
     snake(&format!("{a:?}"))
+}
+
+pub fn spell_id(spell: Spell) -> String {
+    snake(&format!("{spell:?}"))
+}
+
+pub fn rite_id(rite: Ritual) -> String {
+    snake(&format!("{rite:?}"))
+}
+
+/// The page that gathers a school's spells.
+pub fn school_page(school: School) -> &'static str {
+    match school {
+        School::Arcane => "arcane_magic",
+        School::Blood => "blood_magic",
+        School::Necromancy => "necromancy",
+    }
+}
+
+fn school_link(school: School) -> String {
+    link(school_page(school), school.name())
 }
 
 fn subject(kind: Kind, id: &str) -> Result<Subject, String> {
@@ -415,6 +531,18 @@ fn subject(kind: Kind, id: &str) -> Result<Subject, String> {
                 .find(|k| item_id(**k) == id)
                 .ok_or_else(missing)?,
         ),
+        Kind::Spell => Subject::Spell(
+            *Spell::ALL
+                .iter()
+                .find(|s| spell_id(**s) == id)
+                .ok_or_else(missing)?,
+        ),
+        Kind::Rite => Subject::Rite(
+            *Ritual::ALL
+                .iter()
+                .find(|r| rite_id(**r) == id)
+                .ok_or_else(missing)?,
+        ),
     })
 }
 
@@ -433,6 +561,8 @@ fn title_of(w: &Written, subject: &Subject) -> Result<String, String> {
         (None, Subject::Item(k)) => capital(k.name()),
         (None, Subject::Skill(s)) => s.name().to_string(),
         (None, Subject::Attribute(a)) => a.name().to_string(),
+        (None, Subject::Spell(s)) => s.name().to_string(),
+        (None, Subject::Rite(r)) => r.name().to_string(),
         (None, Subject::None) => {
             return Err(format!("data/text/codex.ron: {} needs a title", w.id))
         }
@@ -446,12 +576,23 @@ fn make(w: Written, quotes: &BTreeMap<String, String>, known: &Known) -> Result<
         (Some(g), _) => g.clone(),
         (None, Subject::Creature(k)) => format!("Tier {}", k.stats().map_or(1, |s| s.tier)),
         (None, Subject::Item(k)) => item_group(*k).to_string(),
-        (None, Subject::Skill(s)) => s.attribute().name().to_string(),
+        (None, Subject::Skill(s)) => format!("{} skills", s.attribute().name()),
         (None, Subject::Attribute(_)) => "Attributes".to_string(),
+        (None, Subject::Spell(s)) => match s.def().school {
+            School::Arcane => "Arcane spells",
+            School::Blood => "Blood spells",
+            School::Necromancy => "Necromancy spells",
+        }
+        .to_string(),
+        (None, Subject::Rite(_)) => "Rites".to_string(),
         (None, Subject::None) => "Pages".to_string(),
     };
     let mut blocks = Vec::new();
-    let quote = w.quote.clone().or_else(|| quotes.get(&w.id).cloned());
+    let quote = w.quote.clone().or_else(|| match &subject {
+        Subject::Spell(s) => Some(s.about().to_string()),
+        Subject::Rite(r) => Some(r.about().to_string()),
+        _ => quotes.get(&w.id).cloned(),
+    });
     if let Some(q) = quote {
         blocks.push(Block::Quote(fill(&q)));
     }
@@ -460,6 +601,8 @@ fn make(w: Written, quotes: &BTreeMap<String, String>, known: &Known) -> Result<
         Subject::Item(k) => item_facts(*k),
         Subject::Skill(s) => skill_facts(*s),
         Subject::Attribute(a) => attribute_facts(*a),
+        Subject::Spell(s) => spell_facts(*s),
+        Subject::Rite(r) => rite_facts(*r),
         Subject::None => Vec::new(),
     };
     if !facts.is_empty() {
@@ -479,6 +622,22 @@ fn make(w: Written, quotes: &BTreeMap<String, String>, known: &Known) -> Result<
             );
         }
         blocks.extend(s.after.iter().map(|p| Block::Para(fill(p))));
+    }
+    if let Subject::Skill(s) = &subject {
+        blocks.push(Block::Heading("Perks".into()));
+        blocks.push(Block::List(
+            Perk::of(*s)
+                .iter()
+                .map(|p| {
+                    format!(
+                        "{} (at {}): {}",
+                        p.name(),
+                        p.rating(),
+                        lower_first(p.text())
+                    )
+                })
+                .collect(),
+        ));
     }
     if !w.notes.is_empty() {
         blocks.push(Block::Heading("Notes".into()));
@@ -627,7 +786,205 @@ fn creature_facts(kind: ActorKind) -> Vec<(String, String)> {
     if !t.is_empty() {
         rows.push(("Special".to_string(), t.join(", ")));
     }
+    let (weak, resists) = answers(&s);
+    if !weak.is_empty() {
+        rows.push(("Weak to".to_string(), weak.join("; ")));
+    }
+    if !resists.is_empty() {
+        rows.push(("Resists".to_string(), resists.join("; ")));
+    }
     rows
+}
+
+/// What a creature is weak to and what it shrugs off, from the traits
+/// the rules of a blow read.
+fn answers(s: &CreatureStats) -> (Vec<&'static str>, Vec<&'static str>) {
+    let (mut weak, mut resists) = (Vec::new(), Vec::new());
+    if s.traits.burns {
+        weak.push("fire, for double damage");
+    }
+    if s.bone {
+        weak.push("blunt weapons");
+        resists.push("edges and points do half damage");
+    }
+    if s.traits.stone {
+        weak.push("the [[pickaxe]] and blunt weapons");
+        resists.push("edges and points lose 3 damage");
+    }
+    if s.traits.spirit {
+        weak.push("magical alloy, [[ghost_salt]] and spells");
+        resists.push("plain weapons do nothing, and fire half damage");
+    }
+    if s.family == Family::Vermin && s.morale.is_some() {
+        weak.push("a light in the looter's hand, which tests its morale");
+    }
+    if s.traits.drawn_to_light {
+        weak.push("darkness, in which it loses the looter");
+    }
+    if s.swarm {
+        resists.push("shields and parries do not count against it");
+    }
+    if s.traits.ignores_armour {
+        resists.push("its blows pass through armour");
+    }
+    (weak, resists)
+}
+
+// ---------------------------------------------------------------------
+// Magic.
+
+/// A price as a looter weighs it before paying.
+fn price_words(p: Price) -> String {
+    match p {
+        Price::Blood => "a light wound".to_string(),
+        Price::Nerve(n) => format!("{n} dread"),
+        Price::Offering(n) => format!("grave goods worth {n} silver a tier"),
+        Price::Attention(n) => format!("noise {n}"),
+        Price::Years => "1 point of an attribute, for good".to_string(),
+        Price::Weakness => "weakness afterwards".to_string(),
+        Price::Mark(1) => "[[marks|1 mark]]".to_string(),
+        Price::Mark(n) => format!("[[marks|{n} marks]]"),
+    }
+}
+
+fn prices_words(prices: &[Price]) -> String {
+    prices
+        .iter()
+        .map(|p| price_words(*p))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn whole_turns(n: u32) -> String {
+    match n {
+        1 => "1 turn".to_string(),
+        n => format!("{n} turns"),
+    }
+}
+
+/// What a spell's roll has to reach. A target of nothing in the data
+/// means the roll is made against whoever it is thrown at.
+fn spell_target(s: Spell) -> String {
+    match s.def().target {
+        0 => "Defence".to_string(),
+        t => t.to_string(),
+    }
+}
+
+fn spell_facts(s: Spell) -> Vec<(String, String)> {
+    let d = s.def();
+    let a = d.school.attribute();
+    let mut rows = vec![
+        ("School".to_string(), school_link(d.school)),
+        (
+            "Rank".to_string(),
+            if d.advanced {
+                format!(
+                    "advanced, needs rating {} in the school",
+                    spells::advanced_rating()
+                )
+            } else {
+                "basic".to_string()
+            },
+        ),
+        (
+            "Roll".to_string(),
+            format!(
+                "2d6 + {} + {} rating against {}",
+                link(&attribute_id(a), a.name()),
+                d.school.name().trim_end_matches(" magic"),
+                match d.target {
+                    0 => "the target's Defence".to_string(),
+                    t => t.to_string(),
+                }
+            ),
+        ),
+        ("Casting".to_string(), whole_turns(d.turns)),
+        (
+            "Range".to_string(),
+            match d.range {
+                0 => "the caster".to_string(),
+                1 => "adjacent".to_string(),
+                r => format!("{r} tiles"),
+            },
+        ),
+        ("Price".to_string(), prices_words(&d.prices)),
+    ];
+    if d.starter {
+        rows.push((
+            "Known from the start".to_string(),
+            format!(
+                "by a {}",
+                data().background(d.school.background()).name.to_lowercase()
+            ),
+        ));
+    }
+    rows
+}
+
+fn grade_name(g: Grade) -> &'static str {
+    match g {
+        Grade::Minor => "Minor",
+        Grade::Greater => "Greater",
+        Grade::Grand => "Grand",
+    }
+}
+
+fn materials_words(r: Ritual) -> String {
+    ritual_kit::materials(r)
+        .iter()
+        .map(|(s, n)| match n {
+            1 => s.name().to_string(),
+            n => format!("{n} {}", supply_plural(s.name())),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Candles are counted. Everything else in the pouch is measured.
+fn supply_plural(name: &str) -> String {
+    if name == "candle" {
+        "candles".to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+fn tools_words(r: Ritual) -> String {
+    let tools: Vec<&str> = ritual_kit::tools(r).iter().map(|s| s.name()).collect();
+    if tools.is_empty() {
+        "none".to_string()
+    } else {
+        tools.join(", ")
+    }
+}
+
+fn rite_facts(r: Ritual) -> Vec<(String, String)> {
+    let a = r.school().attribute();
+    vec![
+        ("School".to_string(), school_link(r.school())),
+        ("Grade".to_string(), grade_name(r.grade()).to_string()),
+        (
+            "Roll".to_string(),
+            format!(
+                "2d6 + {} + {} + half the school's rating against {}",
+                link(&skill_id(Skill::Witchcraft), Skill::Witchcraft.name()),
+                link(&attribute_id(a), a.name()),
+                r.difficulty().target()
+            ),
+        ),
+        ("Preparation".to_string(), whole_turns(r.turns())),
+        (
+            "Ground".to_string(),
+            match r.radius() {
+                0 => "no circle".to_string(),
+                n => format!("a dry circle, {0} by {0} tiles", n * 2 + 1),
+            },
+        ),
+        ("Materials".to_string(), materials_words(r)),
+        ("Tools".to_string(), tools_words(r)),
+        ("Price".to_string(), prices_words(r.prices())),
+    ]
 }
 
 fn item_group(kind: ItemKind) -> &'static str {
@@ -1325,9 +1682,302 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                 .map(|r| row(&[r.to_string(), capital(rules::skill_rating_name(r))]))
                 .collect(),
         ),
+        "spells_arcane" => spell_table(School::Arcane, known),
+        "spells_blood" => spell_table(School::Blood, known),
+        "spells_necromancy" => spell_table(School::Necromancy, known),
+        "rites" => (
+            vec![
+                s("Rite"),
+                s("Grade"),
+                s("Turns"),
+                s("Target"),
+                s("Price"),
+                s("Effect"),
+            ],
+            Ritual::ALL
+                .iter()
+                .map(|r| {
+                    let id = rite_id(*r);
+                    row(&[
+                        link(&id, r.name()),
+                        s(grade_name(r.grade())),
+                        r.turns().to_string(),
+                        r.difficulty().target().to_string(),
+                        prices_words(r.prices()),
+                        known.briefs.get(&id).cloned().unwrap_or_default(),
+                    ])
+                })
+                .collect(),
+        ),
+        "rite_materials" => (
+            vec![s("Rite"), s("Materials"), s("Tools")],
+            Ritual::ALL
+                .iter()
+                .map(|r| {
+                    row(&[
+                        link(&rite_id(*r), r.name()),
+                        materials_words(*r),
+                        tools_words(*r),
+                    ])
+                })
+                .collect(),
+        ),
+        "rite_supplies" => (
+            vec![s("Supply"), s("Price"), s("Kept")],
+            ritual_kit::stock()
+                .iter()
+                .map(|(supply, price)| {
+                    row(&[
+                        capital(supply.name()),
+                        format!("{price} silver"),
+                        s(if supply.tool() { "yes" } else { "spent" }),
+                    ])
+                })
+                .collect(),
+        ),
+        "marks" => (
+            vec![
+                s("Marks"),
+                s("Prices"),
+                s("The dead"),
+                s("Who refuses to deal"),
+            ],
+            crate::rite::rites()
+                .ladder
+                .iter()
+                .map(|r| {
+                    row(&[
+                        r.from.to_string(),
+                        format!("{}% worse", r.prices),
+                        match r.ignored {
+                            0 => s("no change"),
+                            1 => s("tier 1 leaves the looter be"),
+                            n => format!("tiers 1 to {n} leave the looter be"),
+                        },
+                        s(match r.refuse {
+                            Refuse::Nobody => "nobody",
+                            Refuse::Hired => "hired hands",
+                            Refuse::Most => "all but the fence and the witch",
+                            Refuse::All => "everyone",
+                        }),
+                    ])
+                })
+                .collect(),
+        ),
+        "traps" => (
+            vec![
+                s("Trap"),
+                s("Tiers"),
+                s("What gives it away"),
+                s("Escaped by"),
+            ],
+            TrapKind::ALL
+                .iter()
+                .map(|t| {
+                    let (least, most) = t.tiers();
+                    let (skill, difficulty) = t.avoid();
+                    row(&[
+                        capital(t.name()),
+                        format!("{least} to {most}"),
+                        s(t.tell()),
+                        format!(
+                            "{}, {}",
+                            link(&skill_id(skill), skill.name()),
+                            difficulty_name(difficulty)
+                        ),
+                    ])
+                })
+                .collect(),
+        ),
+        "mound_sizes" => (
+            vec![
+                s("Mound"),
+                s("Chambers"),
+                s("Tiers"),
+                s("Often raised for"),
+                s("Stair to the maze"),
+            ],
+            crate::stamp::content()
+                .mounds
+                .sizes
+                .iter()
+                .map(|m| {
+                    let mut ranks = m.ranks.clone();
+                    ranks.sort_by_key(|r| std::cmp::Reverse(r.1));
+                    row(&[
+                        capital(&m.name),
+                        span_words(m.chambers.0.into(), m.chambers.1.into()),
+                        span_words(m.tiers.0.into(), m.tiers.1.into()),
+                        ranks
+                            .iter()
+                            .take(2)
+                            .map(|(r, n)| format!("{} ({n}%)", r.name()))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        match m.may_lead_down {
+                            0 => s("never"),
+                            n => format!("{n} in 100"),
+                        },
+                    ])
+                })
+                .collect(),
+        ),
+        "mound_states" => (
+            vec![s("State"), s("Share"), s("How it looks")],
+            crate::stamp::content()
+                .mounds
+                .states
+                .iter()
+                .map(|m| row(&[capital(&m.name), format!("{}%", m.share), m.tell.clone()]))
+                .collect(),
+        ),
+        "burial_ranks" => (
+            vec![
+                s("Rank"),
+                s("Of all burials"),
+                s("Finds"),
+                s("Worth of each"),
+                s("A notable piece"),
+            ],
+            data()
+                .loot
+                .ranks
+                .iter()
+                .map(|r| {
+                    row(&[
+                        capital(r.id.name()),
+                        format!("{}%", r.share),
+                        span_words(r.rolls.0, r.rolls.1),
+                        format!("{} silver", span_words(r.value.0, r.value.1)),
+                        match r.notable {
+                            100 => s("always"),
+                            n => format!("{n} in 100"),
+                        },
+                    ])
+                })
+                .collect(),
+        ),
+        "tier_worth" => (
+            vec![s("Tier"), s("Worth of finds"), s("Commonest metals")],
+            data()
+                .loot
+                .tiers
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    let mut metals: Vec<(u32, Material)> =
+                        t.metal_shares().into_iter().zip(Material::ALL).collect();
+                    metals.sort_by_key(|m| std::cmp::Reverse(m.0));
+                    row(&[
+                        (i + 1).to_string(),
+                        match t.value_x10 {
+                            10 => s("as listed"),
+                            v if v % 10 == 0 => format!("{} times", v / 10),
+                            v => format!("{}.{} times", v / 10, v % 10),
+                        },
+                        metals
+                            .iter()
+                            .take(2)
+                            .map(|(n, m)| format!("{} ({n}%)", m.name()))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    ])
+                })
+                .collect(),
+        ),
+        "districts" => {
+            let mut themes: Vec<_> = crate::stamp::content().themes.iter().collect();
+            themes.sort_by_key(|d| (d.tiers, d.name.clone()));
+            (
+                vec![s("District"), s("Tiers"), s("What is there")],
+                themes
+                    .into_iter()
+                    .map(|d| {
+                        row(&[
+                            capital(&d.name),
+                            format!("{} to {}", d.tiers.0, d.tiers.1),
+                            d.summary.clone(),
+                        ])
+                    })
+                    .collect(),
+            )
+        }
+        "noises" => {
+            use crate::noise::loud;
+            use crate::task::din;
+            (
+                vec![s("What makes it"), s("Loudness")],
+                [
+                    ("A sneaking step, a thing handled", loud::SNEAK),
+                    ("A step, a door, a search", loud::WALK),
+                    ("Dragging something", loud::DRAG),
+                    ("Digging with a shovel", din::SHOVEL),
+                    ("A crowbar at work", din::CROWBAR),
+                    ("A blow in a fight, forcing a door, a shout", loud::FIGHT),
+                    ("Breaking a chest open, a scream", loud::BREAK_CHEST),
+                    ("Lifting a portcullis", din::GATE),
+                    ("A pickaxe on stone", din::PICKAXE),
+                ]
+                .into_iter()
+                .map(|(what, n)| row(&[s(what), n.to_string()]))
+                .collect(),
+            )
+        }
+        "lights" => (
+            vec![s("Light"), s("Lights"), s("Burns")],
+            ItemKind::ALL
+                .iter()
+                .filter_map(|k| Some((*k, k.light_radius()?)))
+                .map(|(k, radius)| {
+                    row(&[
+                        link(&item_id(k), &capital(k.name())),
+                        format!("{radius} tiles"),
+                        format!("{} turns", k.burn_turns()),
+                    ])
+                })
+                .collect(),
+        ),
         _ => return None,
     };
     Some(Block::Table { head, rows })
+}
+
+/// Spells of a school with the basic ones first, as they are learned.
+fn spell_table(school: School, known: &Known) -> (Vec<String>, Vec<Vec<String>>) {
+    let s = |x: &str| x.to_string();
+    let mut list: Vec<Spell> = Spell::ALL
+        .into_iter()
+        .filter(|x| x.def().school == school)
+        .collect();
+    list.sort_by_key(|x| x.def().advanced);
+    (
+        vec![s("Spell"), s("Rank"), s("Target"), s("Price"), s("Effect")],
+        list.into_iter()
+            .map(|x| {
+                let id = spell_id(x);
+                row(&[
+                    link(&id, x.name()),
+                    s(if x.def().advanced {
+                        "Advanced"
+                    } else {
+                        "Basic"
+                    }),
+                    spell_target(x),
+                    prices_words(&x.def().prices),
+                    known.briefs.get(&id).cloned().unwrap_or_default(),
+                ])
+            })
+            .collect(),
+    )
+}
+
+/// "3", or "1 to 3".
+fn span_words(least: i32, most: i32) -> String {
+    if least == most {
+        least.to_string()
+    } else {
+        format!("{least} to {most}")
+    }
 }
 
 fn signed(v: i32) -> String {
@@ -1362,7 +2012,7 @@ mod tests {
     }
 
     #[test]
-    fn every_creature_skill_attribute_and_item_has_an_article() {
+    fn everything_the_rules_name_has_an_article() {
         for k in ActorKind::CREATURES.iter() {
             assert!(
                 codex().get(&creature_id(*k)).is_some(),
@@ -1380,6 +2030,37 @@ mod tests {
         }
         for k in ItemKind::ALL {
             assert!(codex().get(&item_id(*k)).is_some(), "no article for {k:?}");
+        }
+        for s in Spell::ALL {
+            let a = codex().get(&spell_id(s));
+            assert!(
+                a.is_some_and(|a| a.kind == Kind::Spell),
+                "no article for {s:?}"
+            );
+        }
+        for r in Ritual::ALL {
+            let a = codex().get(&rite_id(r));
+            assert!(
+                a.is_some_and(|a| a.kind == Kind::Rite),
+                "no article for {r:?}"
+            );
+        }
+    }
+
+    /// The tables of spells and rites say what each does in a line.
+    #[test]
+    fn every_row_of_a_table_is_whole() {
+        for a in codex().articles() {
+            for b in &a.blocks {
+                let Block::Table { head, rows } = b else {
+                    continue;
+                };
+                assert!(!rows.is_empty(), "{}: an empty table", a.id);
+                for r in rows {
+                    assert_eq!(r.len(), head.len(), "{}: {r:?}", a.id);
+                    assert!(r.iter().all(|c| !c.is_empty()), "{}: {r:?}", a.id);
+                }
+            }
         }
     }
 
@@ -1409,14 +2090,43 @@ mod tests {
     #[test]
     fn every_article_is_in_the_index_once() {
         let listed: Vec<&str> = codex()
-            .index()
+            .in_order()
             .into_iter()
-            .flat_map(|(_, list)| list)
             .map(|a| a.id.as_str())
             .collect();
         for a in codex().articles() {
             let n = listed.iter().filter(|id| **id == a.id).count();
             assert_eq!(n, 1, "{} ({}) is listed {n} times", a.id, a.group);
+        }
+        for chapter in codex().index() {
+            for (group, list) in &chapter.groups {
+                assert!(!list.is_empty(), "{}: {group} is empty", chapter.title);
+            }
+        }
+    }
+
+    /// The front page is the way in: every chapter is on it.
+    #[test]
+    fn the_front_page_opens_every_chapter() {
+        let front = codex().home();
+        let linked: Vec<String> = all_text(front)
+            .iter()
+            .flat_map(|l| spans(l))
+            .filter_map(|s| match s {
+                Span::Link { id, .. } => Some(id),
+                Span::Text(_) => None,
+            })
+            .collect();
+        for chapter in codex().index() {
+            assert!(
+                chapter
+                    .groups
+                    .iter()
+                    .flat_map(|(_, list)| list)
+                    .any(|a| linked.contains(&a.id)),
+                "the front page has nothing from {}",
+                chapter.title
+            );
         }
     }
 
@@ -1511,12 +2221,36 @@ mod tests {
         }
     }
 
+    /// The encyclopedia speaks of the looter. The game speaks to them.
+    #[test]
+    fn the_prose_does_not_address_the_reader() {
+        for a in codex().articles() {
+            for line in all_text(a) {
+                if matches!(a.blocks.first(), Some(Block::Quote(q)) if *q == line) {
+                    continue;
+                }
+                // A perk's name may use the word.
+                let second = line
+                    .replace("Name your price", "")
+                    .to_lowercase()
+                    .split(|c: char| !c.is_alphabetic())
+                    .any(|w| matches!(w, "you" | "your" | "yours" | "yourself"));
+                assert!(!second, "{}: speaks to the reader: {line}", a.id);
+            }
+        }
+    }
+
     #[test]
     fn search_finds_by_title_first() {
         let found = codex().search("ghoul");
         assert_eq!(found[0].id, "ghoul");
         assert!(found.len() > 1, "other articles mention ghouls");
         assert!(codex().search("").is_empty());
+        // The article called that comes before those that only start so.
+        assert_eq!(codex().search("ring")[0].id, "ring");
+        assert_eq!(codex().search("magic")[0].id, "magic");
+        assert_eq!(codex().search("combat")[0].id, "combat");
+        assert_eq!(codex().search("cairns")[0].id, "cairns");
     }
 
     #[test]
@@ -1554,6 +2288,12 @@ mod tests {
         };
         let stats = ActorKind::Ghoul.stats().unwrap();
         assert!(rows.contains(&("Hits".to_string(), stats.hits.to_string())));
+        // What a blow does to each is told from the same traits.
+        let facts = |id: &str| codex().get(id).unwrap().plain();
+        assert!(facts("bone_walker").contains("blunt weapons"));
+        assert!(facts("shambler").contains("fire, for double damage"));
+        assert!(facts("wraith").contains("plain weapons do nothing"));
+        assert!(!facts("ghoul").contains("Weak to"));
         let sword = codex().get("sword").unwrap();
         assert!(sword
             .plain()

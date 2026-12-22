@@ -301,7 +301,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `dialogue_ui.rs` | Portrait and numbered replies at the foot of the screen. The row test checks mouse targets. Controls and journal confirmation live in `data/text/hints.ron`. |
 | `trade_ui.rs` | The counter screen |
 | `map_ui.rs`, `region_ui.rs` | Level and country maps. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
-| `codex_ui.rs` | The encyclopedia on F2 |
+| `codex_ui.rs` | The encyclopedia on F2: the folding index, the search, the article with its picture |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg` with 35 bindable actions including digging and guide review, text size, contrast, display, volumes and hints. A test restores custom movement on W when the shovel is added. |
 | `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
@@ -338,7 +338,7 @@ Numbers, in `data/`:
 | `fields/` | Mound kinds and field profiles by ring |
 | `tombs/*.ron` | The hand-made tombs |
 
-Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`. Conventions are in `data/text/README.md`. Every new creature, item or skill needs an article in `codex.ron` (a test checks).
+Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `story.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`. Conventions are in `data/text/README.md`. Every new creature, item, skill, spell or rite needs an article in `codex.ron` (a test checks). Its header comment explains the format, and perks reach the skill articles from `perks.ron`, so both are written without "you".
 
 ## 9. Setting up and checking a change
 
@@ -468,7 +468,7 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 3. Unit tests beside the code, using the helpers there (for example `dice(w, (a, b))` in the puzzle and thread tests forces the next 2d6; `World::from_rows` builds a small level from text).
 4. `save::VERSION` and a migration step if the saved world changed.
 5. The key in `settings.rs` bindings and `KEY_HELP`, the screen or menu row, the sprite (`tools/art` and `art.rs`), the sound (`tools/audio`, `sounds.json`, `audio.rs`).
-6. A codex article for anything a player can meet or hold.
+6. A codex article for anything a player can meet, hold or cast. If the rule itself changed, the page that explains it too (`combat`, `magic`, `cairns` and the others in `data/text/codex.ron`): numbers in tables and boxes follow the data, numbers in sentences do not.
 7. A smoke scenario with assertions, and a hook in `game.rs` if it needs one.
 8. A paragraph in `README.md` if a player needs to know it.
 9. The decision entry (section 3, rule 6), the pull request with screenshots, CI, merge.
@@ -508,7 +508,7 @@ The Linux opening runs under Xvfb with Openbox. Wait for `wmctrl -m` before star
 | `tests/budgets.rs` (release) | Time budgets for generation and turns; fails at 1.5 times the budget |
 | `tests/campaign.rs` (release) | A greedy looter, six seeds, two backgrounds, 25 expeditions: no stalls, every campaign leaves its first field, the near ring's median haul is 150 to 400 silver, costs at most 60, deaths under a quarter |
 | `tests/saves.rs` | Every release's save loads and plays on |
-| `codex.rs` tests | Every creature, item, skill and rite has an article in house style |
+| `codex.rs` tests | Every creature, item, attribute, skill, spell and rite has an article; every article is in the index; no link is dead; the prose is in house style and never says "you" |
 | `dungeon_godot` `every_kind_has_a_picture` | Every sheet named in code exists; every item, gem, creature and background has its picture |
 | `dungeon_godot` `every_sound_is_heard` | Every recorded sound is played; every sound asked for was recorded; every district has a bed |
 | `carry.rs` tests | Tidy preserves rotations and split stacks at zero turns, retains a tighter hand-packed layout on failure, and checks drop previews for full stacks, belt size and nesting |

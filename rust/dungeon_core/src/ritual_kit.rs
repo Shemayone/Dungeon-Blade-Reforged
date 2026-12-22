@@ -39,14 +39,14 @@ pub enum Supply {
 use Supply::*;
 
 impl Supply {
-    fn tool(self) -> bool {
+    pub fn tool(self) -> bool {
         matches!(
             self,
             Tinderbox | Dagger | Bowl | SilverDagger | Bell | Censer
         )
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         &WORDS.names[&self]
     }
 }
@@ -215,6 +215,21 @@ struct Offer {
     item: String,
     note: String,
     cost: u32,
+}
+
+/// What a rite uses up.
+pub fn materials(r: Ritual) -> &'static [(Supply, u32)] {
+    &RULES.recipes[&r].take
+}
+
+/// What a rite needs to hand and leaves whole.
+pub fn tools(r: Ritual) -> &'static [Supply] {
+    &RULES.recipes[&r].keep
+}
+
+/// The witch's counter, with the price of each thing in silver.
+pub fn stock() -> &'static [(Supply, u32)] {
+    &RULES.stock
 }
 
 fn price(s: Supply) -> Option<u32> {
