@@ -1544,6 +1544,27 @@ impl Bot {
         let mut found = false;
         for id in ids {
             let at = w.structure(*id).pos;
+            // Read the same chisel marks as a player. Check the lid before
+            // touching it in a crypt with a warning, and try to cut the cord
+            // only when the trap actually shows up in the Use list.
+            if w.structure(*id).kind == StructureKind::Sarcophagus
+                && w.structure(*id).state == OpenState::Closed
+                && w.burial_profile_at(at)
+                    .is_some_and(|p| p.hazards != crate::burials::Hazards::Clear)
+                && !foe_beside(w)
+            {
+                self.act(w, Action::Search);
+                if let Some((target, how)) = w
+                    .interactions_at(at)
+                    .into_iter()
+                    .find(|(_, how)| *how == Interaction::Disarm)
+                {
+                    self.act(w, Action::Interact(target, how));
+                }
+                if w.over.is_some() || self.spent() || foe_beside(w) {
+                    return found;
+                }
+            }
             for _ in 0..4 {
                 if w.structure(*id).state == OpenState::Open {
                     break;

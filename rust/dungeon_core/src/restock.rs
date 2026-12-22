@@ -838,10 +838,13 @@ impl World {
 
     // The expedition follows the same rooms that rob_mound strips.
     // A coffin or guard in an annex behind a false wall is outside them.
+    // Unzoned practice levels have no room records or generated annexes.
     fn in_recorded_room(&self, zone: u16, pos: GridPos) -> bool {
-        self.rooms
-            .iter()
-            .any(|room| room.zone == zone && room.holds(pos))
+        zone == 0
+            || self
+                .rooms
+                .iter()
+                .any(|room| room.zone == zone && room.holds(pos))
     }
 
     /// They got no further than the first accessible cache. A closed
@@ -1594,6 +1597,7 @@ mod tests {
     fn an_unseen_side_burial_stays_quiet_on_a_camp_visit() {
         let mut w = rooms();
         let pos = at(17, 1);
+        w.levels[CRYPTS].set_zone(pos.x, pos.y, 1);
         assert!(!w.levels[CRYPTS].is_remembered(pos.x, pos.y));
         let id = w.spawn_structure(StructureKind::Sarcophagus, pos);
         w.bury(id, Burial::new(Rank::Freeholder, 1, TombState::SealedDry));
