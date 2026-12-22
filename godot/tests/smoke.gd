@@ -23,6 +23,11 @@ extends Node
 ## It also walks into passive range and checks the gold brackets and disturbance.
 ## `--scenario=leads` promises to look for Vergevil, finds him, and
 ## breaks the coffin that calls him back.
+## `--scenario=cup` finds a cup of fresh blood, learns from Radnar how it
+## is poured, brings him elven blood in a skin and stands by while he
+## looks for the rest of his mother's people.
+## `--scenario=blade` has Hild look at a piece of the Dungeon Blade, takes
+## her to the forge, and makes both things of the sword that it can be.
 ## `--scenario=status` reads the icons of what helps and ails the looter:
 ## the card under the pointer, the list on A, and their place beside the
 ## pack, the sheet and work in hand.
@@ -142,6 +147,12 @@ func _ready() -> void:
 		return
 	if scenario == "leads":
 		await preload("res://tests/leads.gd").run(self)
+		return
+	if scenario == "cup":
+		await preload("res://tests/cup.gd").run(self)
+		return
+	if scenario == "blade":
+		await preload("res://tests/blade.gd").run(self)
 		return
 	if scenario == "trainer":
 		await _run_trainer()
@@ -4974,8 +4985,7 @@ func _run_dialogue() -> void:
 	await _shot("dialogue_the_dry_chair")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_U)
-	for n in 12:
-		await _key(KEY_DOWN)
+	await _key(KEY_UP)
 	await _shot("dialogue_journal")
 	await _key(KEY_U)
 	await _finish()

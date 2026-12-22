@@ -634,7 +634,7 @@ impl World {
         );
         if self.hands[i].broken {
             line += " Nothing holds its name any more. It will not stand again.";
-        } else {
+        } else if !self.wound_stays_open(id) {
             let place = self
                 .districts
                 .get(self.hands[i].vessel_district as usize)
@@ -645,6 +645,7 @@ impl World {
             );
         }
         events.push(Event::Message(line));
+        self.hand_gives_piece(i, events);
         self.spread_stops(self.hands[i].kind, events);
         let p = self.player_mut();
         let lifted = DREAD_LIFTED.min(p.dread.max(0));
@@ -758,7 +759,10 @@ impl World {
         let mut risen = 0;
         for i in 0..self.hands.len() {
             if let Some(fell) = self.hands[i].fallen_at {
-                if self.hands[i].broken || self.restocks < fell + RETURN_AFTER {
+                if self.hands[i].broken
+                    || self.wound_stays_open(self.hands[i].actor)
+                    || self.restocks < fell + RETURN_AFTER
+                {
                     continue;
                 }
                 let home = self.hands[i].home;

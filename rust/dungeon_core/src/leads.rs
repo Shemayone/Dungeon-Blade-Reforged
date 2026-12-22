@@ -3,7 +3,7 @@
 //! A lead belongs to the camp: the looter who takes the tent after a
 //! death goes on with it. What the page shows is read from the state of
 //! each quest, so nothing is kept twice. Each quest has a module of its
-//! own ([`crate::vergevil`]); what is said is in [`crate::talk`].
+//! own ([`crate::vergevil`], [`crate::elven`], [`crate::blade`]); what is said is in [`crate::talk`].
 //!
 //! Numbers are in `data/leads.ron`, words in `data/text/leads.ron`.
 
@@ -126,6 +126,8 @@ pub struct Rules {
     pub regard: BTreeMap<Who, i8>,
     pub buyer: BuyerRules,
     pub vergevil: VergevilRules,
+    pub elven: crate::elven::ElvenRules,
+    pub blade: crate::blade::BladeRules,
 }
 
 /// What moves the veiled buyer's regard besides talk.
@@ -255,6 +257,10 @@ pub fn page_words() -> PageWords {
     }
 }
 
+pub(crate) fn heard_from(giver: &str) -> String {
+    text().heard.replace("{giver}", giver)
+}
+
 /// A quest as the page shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lead {
@@ -274,7 +280,7 @@ pub struct LeadPin {
 
 impl World {
     /// The field a place lies in, by name.
-    fn field_named(&self, slot: u16) -> String {
+    pub(crate) fn field_named(&self, slot: u16) -> String {
         self.region
             .as_ref()
             .and_then(|r| r.slots.get(slot as usize))
@@ -283,9 +289,20 @@ impl World {
 
     /// The quests of the Leads page: what is open first.
     pub fn leads(&self) -> Vec<Lead> {
+        let mut all: Vec<Lead> = self
+            .vergevil_lead()
+            .into_iter()
+            .chain(self.elven_lead())
+            .chain(self.blade_lead())
+            .collect();
+        all.sort_by_key(|l| !l.open);
+        all
+    }
+
+    fn vergevil_lead(&self) -> Option<Lead> {
         let v = &self.quests.camp.vergevil;
         if v.stage == Stage::Unasked {
-            return Vec::new();
+            return None;
         }
         let (t, q) = (text(), &text().quests[&Quest::Vergevil]);
         let mut clues = vec![q.stages[&v.stage].clone()];
@@ -301,12 +318,12 @@ impl World {
                     .replace("{field}", &self.field_named(place.slot)),
             );
         }
-        vec![Lead {
+        Some(Lead {
             title: q.title.clone(),
-            heard: t.heard.replace("{giver}", &q.giver),
+            heard: heard_from(&q.giver),
             clues,
             open: v.stage.open(),
-        }]
+        })
     }
 
     /// Where the open leads lie in the field in hand.
@@ -337,5 +354,7 @@ impl World {
         self.quests.camp.heard.clear();
         self.quests.camp.regard.clear();
         self.vergevil_passes_on();
+        self.elven_passes_on();
+        self.hild_at_her_place();
     }
 }

@@ -18,7 +18,7 @@ First meetings use `{name}` for the speaker and `{looter}` for the player. Keep 
 
 ## Other dialogue
 
-The file selector also opens `conversations.ron`, `camp.ron`, `tutorial.ron`, `varashi.ron`, `story.ron`, `burglars.ron`, `hired.ron`, `temperaments.ron`, `keepers.ron`, `parley.ron`, `voices.ron`, `whispers.ron` and `leads.ron`. These show the selected line with its runtime slots. Keep each slot, including repeated uses. You can move it within the line.
+The file selector also opens `conversations.ron`, `camp.ron`, `tutorial.ron`, `varashi.ron`, `story.ron`, `burglars.ron`, `hired.ron`, `temperaments.ron`, `keepers.ron`, `parley.ron`, `voices.ron`, `whispers.ron`, `leads.ron`, `elven.ron` and `blade.ron`. These show the selected line with its runtime slots. Keep each slot, including repeated uses. You can move it within the line.
 
 For rival expeditions, open `raids.ron` to write warnings and stories about failed, partial or successful raids. Open `restock.ron` for camp gossip, changes in rooms and chalk marks. The game fills in `{gang}` with the crew’s name, `{leader}` with its leader, `{place}` with the destination and `{mound}` with a description of a barrow. Keep chalk marks under 40 characters including the name. The question that prompts these stories is in `conversations.ron` under **General**.
 

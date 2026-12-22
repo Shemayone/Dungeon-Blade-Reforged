@@ -669,6 +669,7 @@ impl World {
             return Err(t.blocked.clone());
         }
         match s {
+            LeaveNoMark | TheWayWeCame => self.elven_valid(s),
             WindBlow | FireHands if here == a.at => Err(t.direction.clone()),
             WindBlow | FireHands if self.arcane_blast(s, a.at).is_empty() => Err(t.blocked.clone()),
             BlackFire if self.black_fire_target(a.at).is_none() => Err(t.no_target.clone()),
@@ -1413,6 +1414,7 @@ impl World {
         let reverse = power == Power::Reversed;
         let mult = multiplier(power) as u64;
         match s {
+            LeaveNoMark | TheWayWeCame => self.elven_cast(s, power, events),
             WindBlow => self.wind_blow(a.at, power, events),
             FireHands if reverse => self.add_wound(Location::Body, Severity::Light, events),
             FireHands => self.fire_hands(a.at, power, events),

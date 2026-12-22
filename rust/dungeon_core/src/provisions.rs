@@ -221,6 +221,7 @@ impl World {
     pub(crate) fn refresh_mood(&mut self) {
         let adjustment = check_adjustment(self.mood());
         self.player_mut().character.set_mood_check(adjustment);
+        self.refresh_blade_hunger();
     }
 
     fn mood_after(&self, by: i8) -> i8 {
@@ -559,7 +560,7 @@ impl World {
         r.eat_turns * cost::STEP
     }
 
-    fn at_well(&self) -> bool {
+    pub(crate) fn at_well(&self) -> bool {
         let here = self.player().pos;
         self.at_camp()
             && self.structures().any(|(_, s)| {
@@ -612,6 +613,12 @@ impl World {
         (label, note, true)
     }
 
+    /// A day's water, from whatever it was in.
+    pub(crate) fn drink_water(&mut self) {
+        self.watered(self.today(), rules().mood.water);
+        self.feel_provisions();
+    }
+
     pub(crate) fn use_skin(&mut self, id: ItemId, events: &mut Vec<Event>) -> u32 {
         let r = rules();
         let skins = self.skins_from(id);
@@ -647,8 +654,7 @@ impl World {
         };
         self.items[skin.0 as usize].fuel -= 1;
         let was = self.larder.thirst;
-        self.watered(self.today(), r.mood.water);
-        self.feel_provisions();
+        self.drink_water();
         say(
             events,
             if was > 0 {

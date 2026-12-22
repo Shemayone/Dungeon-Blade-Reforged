@@ -76,6 +76,7 @@
         (id: "pinned", see: "might", text: "The load is more than twice the limit. No walking until something is put down."),
         (id: "overloaded", see: "might", text: "Slower and louder steps that cost stamina, and a penalty to dodging, sneaking and climbing."),
         (id: "burdened", see: "might", text: "Slower and louder steps, and a penalty to dodging, sneaking and climbing."),
+        (id: "blade_hunger", see: "hungry_blade", text: "Days since the bound sword last tasted blood. Low spirits, then -1 to every check, then a wound every night."),
         (id: "haunted", see: "dread", text: "Dread is at three quarters of Nerve. -1 to every check."),
         (id: "shaken", see: "dread", text: "Dread is at half of Nerve. -1 to checks of Willpower."),
         (id: "hungry", see: "rations", text: "No food at dawn. The stamina pool is halved until the looter eats."),
@@ -121,6 +122,7 @@
         (id: "light_orb", see: "wizard_light_orb"),
         (id: "red_sight", see: "red_sight"),
         (id: "scrying", see: "blood_scrying"),
+        (id: "no_mark", see: "leave_no_mark"),
         (id: "footsteps", see: "phantom_footsteps"),
         (id: "bound_risen", see: "bind_the_risen"),
         (id: "raised_dead", see: "servants", text: "Dead raised by necromancy. They follow and obey orders until they lie down again."),
@@ -916,6 +918,34 @@
             ],
             notes: ["On a miscast that turns on the caster, the caster takes a light wound."],
             see_also: ["shambler", "fire_pot", "amphora"],
+        ),
+        (
+            id: "leave_no_mark",
+            kind: Spell,
+            brief: "Silent steps and better Stealth.",
+            lead: [
+                "For 60 turns the caster's steps make no sound at all, in mail, under a load or at a run, and every check of [[stealth|Stealth]] is at +2. At its best it lasts 100 turns.",
+                "It hides only the feet. Digging, doors and fighting are heard as always, and a light is seen as far.",
+            ],
+            notes: [
+                "It is in no book and on no scroll. Somebody in camp knows it, and does not say so to strangers.",
+                "On a miscast that turns on the caster, one step is as loud as a door being broken down.",
+            ],
+            see_also: ["the_way_we_came", "noise_and_light"],
+        ),
+        (
+            id: "the_way_we_came",
+            kind: Spell,
+            brief: "Back to the nearest stair up.",
+            lead: [
+                "The caster stands beside the nearest stair up on the same level and in the same crypt. On the surface it leads to the trailhead. Nobody else is taken along, and whatever had hold of the caster is left holding air.",
+                "It takes 3 turns to say.",
+            ],
+            notes: [
+                "It is in no book and on no scroll. It is learned together with [[leave_no_mark|Leave No Mark]].",
+                "On a miscast that turns on the caster, they do not move.",
+            ],
+            see_also: ["leave_no_mark"],
         ),
         (
             id: "spell_shield",
@@ -2492,6 +2522,10 @@
                     heading: "Its vessel",
                     text: ["A destroyed hand stands again after three restocks, unless the vessel that holds its name has been found and broken. The vessel lies in a hidden tomb in one of its districts, found by searching and broken by smashing it. Destroying a hand takes 5 off the looter's dread."],
                 ),
+                (
+                    heading: "What each was buried with",
+                    text: ["A third of a broken sword lies among the bones of each of them. The page on the [[blade_piece|pieces]] says what they are good for. A hand killed with the [[dungeon_blade|whole sword]] never stands again."],
+                ),
             ],
             see_also: ["lich_dragon"],
         ),
@@ -3185,6 +3219,73 @@
             see_also: ["two_handed_sword", "weapons"],
         ),
         (
+            id: "dungeon_blade",
+            kind: Item,
+            lead: [
+                "The sword that the [old_tongue] smiths of the barrows made to kill [wyrm]. They broke it in three before it was ever used, and a third was buried with each of the [[hand_of_the_lich|great dead]]. There is one of it.",
+                "No wound from it closes. [wyrm] and its hands knit together again from everything else, and a hand that falls to the Blade does not get up, whether its vessel has been found or not. On these four a wound from it is worth at least 4 Hits, whatever armour they have.",
+            ],
+            sections: [
+                (
+                    heading: "Putting it together",
+                    list: [
+                        "Each hand of the lich drops a [[blade_piece|piece]] when it is destroyed.",
+                        "The fire has to be the one in the Smith-King's Forge, in the maze of one of the fields. All its fires have to burn. Where no field has the forge, any brazier burning in a maze will do.",
+                        "The smith of [camp] can be asked to come along. She does not fight well and she cannot be quiet underground, but with her beside the fire the work cannot fail. If she dies, the smithy stays shut.",
+                        "Without her it takes a severe check of [[crafting|Crafting]] at the end, and failing it undoes half the work.",
+                        "It takes 9 heats of 5 turns each, or 4 with the Smith-King's own hammer. Every heat can be heard a long way off.",
+                    ],
+                ),
+                (
+                    heading: "Changing it",
+                    text: ["Two people in [camp] can make something more of the sword, and it can be changed only once. One of them makes it the [[hungry_blade|hungry blade]], the other the [[speaking_blade|speaking blade]]. Left as it is, it asks for nothing."],
+                ),
+            ],
+            notes: ["It is cold iron as far as spirits are concerned, and it does not rust.", "When a looter dies with it, a crew of looters takes it, and the last of them to fall drops it."],
+            see_also: ["hungry_blade", "speaking_blade", "blade_piece", "lich_dragon"],
+        ),
+        (
+            id: "hungry_blade",
+            kind: Item,
+            lead: [
+                "The [[dungeon_blade]] after the woman in the red tent has washed it in its owner's blood. It hits harder than any other weapon in the barrows, and a wound from it is worth at least 7 Hits on [wyrm] and its hands.",
+                "It is bound to its owner. Put down, sold, thrown or stolen, it is in the hand again a moment later.",
+            ],
+            sections: [
+                (
+                    heading: "What it wants",
+                    list: [
+                        "Blood, every day. A wound to anything living feeds it. The dead do not count.",
+                        "Blood carried in a skin or an amphora feeds it, with a right click on the sword. So does a cut in the owner's own arm, which is a light wound.",
+                        "One day without: low spirits. Two: 1 off every check until it is fed. From the third, a light wound every night. From the fifth, a serious one.",
+                    ],
+                ),
+            ],
+            see_also: ["dungeon_blade", "burial_cup"],
+        ),
+        (
+            id: "speaking_blade",
+            kind: Item,
+            lead: [
+                "The [[dungeon_blade]] after [guide] of [camp] has sung elven blood into it. The rite goes wrong, every time, and he goes into the sword himself. It parries better than any other blade, and a wound from it is worth at least 5 Hits on [wyrm] and its hands.",
+            ],
+            sections: [
+                (
+                    heading: "What he does in there",
+                    list: [
+                        "He says how many are behind a shut door before it is opened, and whether they breathe.",
+                        "He hears rooms and hiding places behind the stone within 6 tiles, and within 12 when he is let listen, with a right click on the sword. That takes 2 turns.",
+                        "He can be spoken with anywhere, and he has opinions. Raising the dead and breaking promises cost his good will, and freeing trapped spirits or destroying a hand of the lich earn it. When he has had enough he warns of nothing, and shouts.",
+                    ],
+                ),
+                (
+                    heading: "Letting him out",
+                    text: ["Only breaking the sword does it, and then there is no more Dungeon Blade."],
+                ),
+            ],
+            see_also: ["dungeon_blade", "burial_cup"],
+        ),
+        (
             id: "dagger",
             kind: Item,
             lead: [
@@ -3614,6 +3715,7 @@
                 "A leather skin holding four days' water. The outfitter sells them for 2 silver, and every looter sets out with one.",
                 "At a dawn away from camp, a looter who has not drunk that day drinks a day's water from it. A right click on it drinks by choice, and a right click on standing water or a bog tops it up. In camp it is filled at the well in the same way, or by the keeper for nothing. She can fill an empty skin with beer instead. Beer lifts spirits but does not quench thirst.",
                 "A looter with no water wakes thirsty: 1 off every check for each dry dawn, to 3, until they drink. After the second dry dawn, each one more is a light wound.",
+                "What is in a skin can be poured into another vessel, and an empty skin holds other things than water. The page on the [[burial_cup|burial cup]] lists them.",
             ],
         ),
         (
@@ -3990,6 +4092,49 @@
             lead: [
                 "A woman's bones and a comb, rolled in the cloak she was buried with. They belong in the empty coffin beside the [[waiting_husband|waiting husband]].",
                 "Nobody in camp buys them. They can be put down, and picked up again where they were left.",
+            ],
+        ),
+        (
+            id: "blade_piece",
+            kind: Item,
+            lead: [
+                "A third of a broken sword: a point, a middle or a grip. It is heavier than it looks, it does not rust, and it hums when it is knocked. Each [[hand_of_the_lich]] carries one and drops it when it is destroyed.",
+                "The smith of [camp] will know what it is. All three together make the [[dungeon_blade]].",
+            ],
+            notes: ["Nobody buys one, and those who go through the packs of dead looters leave it lying as scrap."],
+        ),
+        (
+            id: "burial_cup",
+            kind: Item,
+            lead: [
+                "A silver cup, set down on the floor of a burial chamber and full to the brim with blood that never dried. They stand in some of the crypts of the middling dead, in chambers nobody has been into since.",
+                "It cannot be carried while it is full. The blood has to be poured into something else, and it does not pour like other blood. [[leads|Somebody in camp]] knows how. Emptied, it is a silver [[goblet]] like any other.",
+            ],
+            sections: [
+                (
+                    heading: "What can be poured where",
+                    list: [
+                        "A right click on a vessel lists what it can be poured into. The second vessel must be empty, or have the same in it already.",
+                        "Water: a [[waterskin]], a [[wooden_mug|mug]] or an [[amphora]]. Beer: a skin or a mug. Oil: an amphora.",
+                        "Blood from the cup: an empty waterskin, or an empty amphora, where nobody can tell any longer whose it was. Poured on the floor it is as good as a fresh pool for [[blood_magic|blood magic]], and the rarest kind is better.",
+                        "The [[hungry_blade]] drinks any of it.",
+                    ],
+                ),
+            ],
+        ),
+        (
+            id: "blood_skin",
+            kind: Item,
+            lead: [
+                "A waterskin with one cup of blood in it, from a [[burial_cup|burial cup]]. In leather it keeps for one day. Then it turns, and is good for nothing.",
+                "A [[rites|rite]] that asks for blood takes it from the skin, unless it is a kind too rare to be spent like that.",
+            ],
+        ),
+        (
+            id: "foul_skin",
+            kind: Item,
+            lead: [
+                "A [[waterskin]] that has held blood. Nothing can be put into it until it is washed at the camp's well, with a right click on it there.",
             ],
         ),
         (

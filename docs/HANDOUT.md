@@ -535,6 +535,16 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Dialogue by personality: longer conversations, 22 December 2026 (no save change)
+
+- **Built:** Varashi, Vergevil and the old diggers rewritten in `data/text/leads.ron` as branching talk, and a new block for the woman in the red tent that is not about work. The two sample conversations Petr approved, the gristle for the fire and the king with a cold, are both in the game.
+- **People remember.** An insult at the brazier closes that subject for good, a kindness keeps a seat there. What Vergevil says about the ring can be passed on to Varashi, and both of them have something to say about it later. Varashi tells what her name means only from a regard of 6.
+- **Ysveth's tone follows her regard,** which Petr asked for: cold below 3, civil, playful from 6, and from 8 she flirts. Errands done and checked replies that come off raise it by 1, a fumbled reply lowers it by 1, and a letter shown to the Sealkeepers while an errand is open lowers it by 2. It was only moved by talk before. The numbers are in `data/leads.ron` under `buyer`.
+- **Her tell is strict:** "my sister" when she is lying, "Maelis" when she is not. One conversation lets the looter catch it.
+- **The veil and Maelis are nodes now.** `Topic::Identity` is gone. Pressing her about what else she made up shuts the subject of Maelis until the looter has been away.
+- **A check in this talk shows its dice on the page,** as it does in the red tent, and the page says whether it went into the journal. A change of regard is said in the log.
+- **Vergevil's curse** speaks as a courteous wife in the middle of his own sentences. An Empathy check notices that she never disagrees, which points at who is doing the remembering.
+
 ### Dialogue by personality: people without a fixed name, 22 December 2026 (no save change)
 
 - **Built:** `temperament.rs` and `data/text/temperaments.ron`. Burglars in camp and on the moor have one of three temperaments for their class. Hired hands, crew leaders, cultists, scavengers and the hand on the bench have one of four.
@@ -1316,3 +1326,32 @@ The second part of the plan, and the first quest anybody in camp gives. Petr set
 - **Rewards.** The step that got past Varashi's guard adds 1 to Defence with a weapon in hand, and the pair can be hired together for one and a half times her wage.
 
 Save 67 appends `World::quests`, two states and one actor kind. Older worlds start with no promises, and Varashi asks once she has trained or gone out with the looter in this version. Playtesting should check whether ten days is felt as pressure, and how often a field has no grave to offer.
+
+### The elven cup, 22 December 2026 (save version 68)
+
+The third part of the plan. Petr set the outline: Radnar is half elf and lonely, he collects elven blood from cups found fresh in middling crypts, the looter learns to pour liquids from one vessel into another, and the ritual that should lead him to his mother's people shows that he is the last of them.
+
+- **The cups.** Two in five crypts of tiers 2 to 4 have one, set down the first time a looter walks in, in a chamber nobody has entered. The choice is a hash of the field's seed and the mound's number, so no die of the simulation moves and old saves gain cups in the crypts they have not visited. 40 in 100 hold human blood, 25 animal, 35 elven.
+- **Pouring is a rule, not a quest item.** Water, beer, oil and blood go from any vessel into any that is empty or has the same in it, one line for each on the right-click menu. Only blood from a cup has to be taught, because it does not behave like a liquid until it is spoken to. Blood keeps for a day in leather, spoils the skin until it is washed at the well, and in clay it is just blood.
+- **He does not say what he is.** Before the third skin he says "my mother's people" and changes the subject. He is told by the smell that a cup was seen, so the quest starts with the looter coming home and not with a marker.
+- **Lying to him.** Any other blood can be passed off as elven, once, with Bargain at Hard. If he believes it, the search leads to a carter and he stops talking about anything but oil and rope. If he does not, he pays nothing and thinks less of the looter.
+- **Ysveth pays more.** 140 silver for any skin of it, at any time. The number she has bought is kept for the last part of the plan.
+- **The search ends one way.** It points to eleven graves he has already visited, and then at him. His reward is what his mother taught him: Leave No Mark (silent steps, +2 Stealth) and The Way We Came (to the nearest stair up). They are in no book, so the spell scrolls found in the field are the same as before.
+- **It belongs to the camp.** The next looter finds him as the last one left him, and can still be taught the spells.
+
+Save 68 appends `World::elven`, three items, two spells and two liquid actions. Playtesting should check how many trips three skins take, and whether anybody finds the mug of water.
+
+### The Dungeon Blade, 22 December 2026 (save version 69)
+
+The fourth part of the plan. Petr set the outline: one sword in three pieces, three ways to have it, and a choice that cannot be taken back. Hild makes it whole. Ysveth ties it to the looter with the looter's own blood. Radnar tries to put the last of the elves into it and goes in himself.
+
+- **The pieces** come from the three hands of the lich, one each. A hand that fell in an older save gives its piece up the next time the looter is in its field, and a country without all three hands lets the others give two. Nobody buys a piece or either of the two changed swords, though the plain one sells like any good sword, and crews that strip the dead leave it as scrap, so the quest cannot be sold or lost.
+- **Hild below ground.** She was written as somebody who has never been down there, and she talks because she is afraid. It is loud enough to be heard next door. She is an ordinary hired hand in the rules, free of charge, and she can die. Then the smithy stays shut for good. Without her the forge asks for a severe Crafting check, so losing her makes the sword harder and not impossible.
+- **The Smith-King's hammer** cuts the work from nine heats to four. Every heat is as loud as a spike being driven.
+- **What the sword is for.** A wound from it does not close, so a hand killed with it never stands again, vessel or not, and the Wyrm does not knit while the princess is bound. On those four a wound counts for at least 4 Hits (7 for the bound one, 5 for the speaking one), which brings the Wyrm down in a third of the blows an ordinary sword needs. It still has to be hit.
+- **The bound one** (10 damage) comes back to the hand from anywhere. Each day without blood costs more: spirits, then 1 off every check, then a wound a night. Only the living feed it, so it is easy to keep among looters and hard to keep among the dead. A skin of blood or the looter's own arm will do.
+- **The speaking one** (7 damage, parry 2) names what is behind a shut door and hears hidden rooms. Radnar keeps his opinions in there. Raising the dead and breaking a truce cost his good will, and when it runs out he shouts. Letting him go means breaking the sword.
+- **Three items, not one with a flag,** so each has its own line in `items.ron`, its own picture and its own page.
+- **When a looter dies** the bond ends. A crew takes the sword, and the last of them to fall drops it.
+
+Save 69 appends `World::blade`, four items, a state, two speakers and one action. Playtesting should check whether anybody keeps the plain sword, and how often Hild comes home.

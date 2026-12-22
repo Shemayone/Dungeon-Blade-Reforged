@@ -857,6 +857,13 @@ pub struct Socket {
     pub tomb: Option<String>,
 }
 
+impl Placed {
+    /// One of the braziers of a forge.
+    pub(crate) fn has_brazier(&self, id: StructureId) -> bool {
+        matches!(&self.laid, Laid::Forge { braziers, .. } if braziers.iter().any(|(b, _)| *b == id))
+    }
+}
+
 impl Socket {
     /// The socket's footprint: left, top, width, height.
     pub fn rect(&self) -> (i32, i32, i32, i32) {
@@ -993,6 +1000,11 @@ fn nth(i: usize) -> &'static str {
 impl World {
     pub fn tombs(&self) -> &Tombs {
         &self.tombs
+    }
+
+    /// The looter is within the walls of a laid tomb.
+    pub(crate) fn stands_in_tomb(&self, n: usize) -> bool {
+        self.tombs.sockets[self.tombs.placed[n].socket].holds(self.player().pos)
     }
 
     /// Notes a socket as it is cut.

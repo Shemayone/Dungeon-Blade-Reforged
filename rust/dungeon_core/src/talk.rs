@@ -15,8 +15,11 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
+use crate::blade::Steel;
 use crate::camp::Trader;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
+use crate::elven::{Blood, Elven};
+use crate::entity::ItemKind;
 use crate::leads::{text, Known, Stage};
 use crate::{check, Action, Background, Difficulty, Event, Skill, World};
 
@@ -29,20 +32,28 @@ pub enum Who {
     Witch,
     /// The veiled buyer, under whichever name she goes by.
     Sorceress,
+    Guide,
+    Smith,
+    /// Radnar, once he is in the Dungeon Blade.
+    Blade,
 }
 
 impl Who {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
         Self::Witch,
         Self::Sorceress,
+        Self::Guide,
+        Self::Smith,
+        Self::Blade,
     ];
 
     fn trader(self) -> Option<Trader> {
         match self {
-            Self::Fighter | Self::Lover => None,
+            Self::Fighter | Self::Lover | Self::Guide | Self::Blade => None,
+            Self::Smith => Some(Trader::Smith),
             Self::Diggers => Some(Trader::Diggers),
             Self::Witch => Some(Trader::Witch),
             Self::Sorceress => Some(Trader::Patron),
@@ -83,6 +94,27 @@ pub enum If {
     After(String),
     /// One of these is enough.
     Any(Vec<If>),
+    /// Radnar's quest has come to one of these.
+    Elven(Vec<Elven>),
+    /// How many skins he has had.
+    Skins(u8),
+    /// A skin of this blood in the pack, or of any that is not elven.
+    Carries(Blood),
+    CarriesOther,
+    Without(Blood),
+    /// Whether every skin he had was what it was said to be.
+    Honest,
+    Cheated,
+    /// His two spells are still to be learned.
+    Untaught,
+    /// The Dungeon Blade has come to one of these.
+    Blade(Vec<Steel>),
+    /// So many of its pieces in the pack, or fewer than that.
+    Pieces(u8),
+    PiecesUnder(u8),
+    /// The Smith-King's own hammer.
+    Hammer,
+    Holds(ItemKind),
 }
 
 impl If {
@@ -106,6 +138,20 @@ pub enum Does {
     Thread,
     Lesson,
     Pair,
+    TeachPour,
+    GiveElf,
+    GiveFalse,
+    FalseCaught,
+    SellHer,
+    Search,
+    SearchFails,
+    LearnSpells,
+    ReadPiece,
+    TakeHild,
+    ImbueBlood,
+    ImbueElf,
+    ListenThrough,
+    FreeHim,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -263,6 +309,19 @@ impl World {
             If::AtLeast(n) => self.fondness(who) >= *n,
             If::Below(n) => self.fondness(who) < *n,
             If::Class(any) => self.background.is_some_and(|b| any.contains(&b)),
+            If::Elven(any) => any.contains(&self.elven_stage()),
+            If::Skins(n) => self.elven_given() == *n,
+            If::Carries(b) => self.blood_skin(Some(*b)).is_some(),
+            If::Without(b) => self.blood_skin(Some(*b)).is_none(),
+            If::CarriesOther => self.blood_skin(None).is_some(),
+            If::Honest => !self.elven_cheated(),
+            If::Cheated => self.elven_cheated(),
+            If::Untaught => !self.knows_elven_spells(),
+            If::Blade(any) => any.contains(&self.steel()),
+            If::Pieces(n) => self.pieces_carried() >= *n,
+            If::PiecesUnder(n) => self.pieces_carried() < *n,
+            If::Hammer => self.has_kings_hammer(),
+            If::Holds(kind) => self.carried_kind(*kind).is_some(),
             If::Before(beat) => !self.story.has(beat),
             If::After(beat) => self.story.has(beat),
             If::Any(of) => of.iter().any(|c| self.condition(who, c)),
@@ -280,7 +339,10 @@ impl World {
 
     fn talk_reply(&self, n: &'static Node) -> Reply {
         let mut words = n.ask.clone();
-        if let Some(price) = n.does.and_then(|d| self.deed_price(d)) {
+        if let Some(price) = n
+            .does
+            .and_then(|d| self.deed_price(d).or_else(|| self.deed_pays(d)))
+        {
             words = words.replace("{price}", &crate::camp::silver(price));
         }
         if let Some((skill, _)) = n.needs {
@@ -346,12 +408,21 @@ impl World {
     }
 
     pub(crate) fn within_talk(&self, who: Who) -> bool {
-        self.death().is_none()
-            && self.at_camp()
+        if self.death().is_some() {
+            return false;
+        }
+        let speaks = self.carried_kind(ItemKind::SpeakingBlade).is_some();
+        // He is still speaking when he goes into the steel.
+        if speaks && matches!(who, Who::Blade | Who::Guide) {
+            return true;
+        }
+        self.at_camp()
             && match who {
                 Who::Fighter => self.fighter_near(),
                 Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
-                Who::Diggers | Who::Witch | Who::Sorceress => {
+                Who::Guide => self.guide_near(),
+                Who::Blade => false,
+                Who::Diggers | Who::Witch | Who::Sorceress | Who::Smith => {
                     self.person_in_reach(who.trader().expect("a trader"))
                 }
             }
@@ -366,6 +437,10 @@ impl World {
                 Portrait::Fighter,
             ),
             Who::Lover => (term("lover"), text().lover_title.clone(), Portrait::Lover),
+            Who::Guide => {
+                let (name, place) = crate::tutorial::title();
+                (name.into(), place.into(), Portrait::Guide(None))
+            }
             Who::Sorceress => (
                 self.patron_name(),
                 Trader::Patron.person().place.clone(),
@@ -375,7 +450,12 @@ impl World {
                     Portrait::VeiledBuyer
                 },
             ),
-            Who::Diggers | Who::Witch => {
+            Who::Blade => (
+                crate::tutorial::title().0.into(),
+                crate::blade::text().inside.clone(),
+                Portrait::Blade,
+            ),
+            Who::Diggers | Who::Witch | Who::Smith => {
                 let t = who.trader().expect("a trader");
                 let person = t.person();
                 (
@@ -388,13 +468,16 @@ impl World {
     }
 
     /// The speaker's first page, to come back to.
-    fn first_page(who: Who) -> Topic {
+    fn first_page(&self, who: Who) -> Topic {
         use crate::conversations::{Speaker, Subject};
         match who {
             Who::Fighter => Topic::Fighter,
             Who::Lover => Topic::Lover,
+            Who::Blade => Topic::Blade,
+            Who::Guide if self.guide_gone() => Topic::Blade,
+            Who::Guide => Topic::Advice(crate::tutorial::Advice::Welcome),
             Who::Sorceress => Topic::Questions,
-            Who::Diggers | Who::Witch => Topic::Visit(
+            Who::Diggers | Who::Witch | Who::Smith => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
                 Subject::More,
             ),
@@ -442,7 +525,7 @@ impl World {
             check: None,
             next,
         };
-        replies.push(plain(&text().back, Next::Page(Self::first_page(n.who))));
+        replies.push(plain(&text().back, Next::Page(self.first_page(n.who))));
         replies.push(plain(&text().leave, Next::Leave));
         Some(Dialogue {
             name,
@@ -504,10 +587,24 @@ impl World {
             let success = roll.success;
             events.push(Event::Check(roll));
             if !success {
-                events.push(Event::Dialogue(Topic::Talk(Key::of(&t.fail))));
+                let fail = Key::of(&t.fail);
+                let n = node(fail).expect("checked when the file was read");
+                let first = self
+                    .quests
+                    .camp
+                    .heard
+                    .insert(fail, self.camp.visit)
+                    .is_none();
+                self.node_said(n, first, events);
                 return;
             }
         }
+        self.node_said(n, first, events);
+    }
+
+    /// What follows from a node: how the speaker feels about it, the page
+    /// in the journal, the deed, and the answer.
+    fn node_said(&mut self, n: &'static Node, first: bool, events: &mut Vec<Event>) {
         if first {
             self.warm(n.who, n.feels, events);
             if n.page.is_some() && !self.lore.journal.contains(&n.id) {
@@ -522,9 +619,15 @@ impl World {
             None => false,
         };
         if away {
-            events.push(Event::Message(format!("{name}: \"{}\"", n.answer)));
+            // An answer with a gesture in it brings its own quotation marks.
+            let line = if n.answer.contains('"') {
+                format!("{name}: {}", n.answer)
+            } else {
+                format!("{name}: \"{}\"", n.answer)
+            };
+            events.push(Event::Message(line));
         } else {
-            events.push(Event::Dialogue(Topic::Talk(key)));
+            events.push(Event::Dialogue(Topic::Talk(Key::of(&n.id))));
         }
         self.refresh_sight();
     }
@@ -543,15 +646,6 @@ mod tests {
             assert!(n.answer.chars().count() <= 760, "{} is too long", n.id);
             for s in [&n.ask, &n.answer] {
                 assert!(!s.contains(['[', '\u{2014}']), "{}: {s}", n.id);
-            }
-        }
-    }
-
-    #[test]
-    fn a_failed_check_leads_to_words_that_change_nothing() {
-        for n in &text().talk {
-            if let Some(t) = &n.check {
-                assert!(!node(Key::of(&t.fail)).unwrap().acts(), "{}", t.fail);
             }
         }
     }

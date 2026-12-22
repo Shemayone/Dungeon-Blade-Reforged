@@ -240,6 +240,10 @@ pub struct Character {
     /// Derived from the looter's saved mood when it changes or is loaded.
     #[serde(skip)]
     mood_check: i8,
+    /// The sword bound to the looter has gone two days without blood.
+    /// Derived, as the mood is.
+    #[serde(skip)]
+    blade_hunger: bool,
 }
 
 impl Default for Character {
@@ -252,6 +256,7 @@ impl Default for Character {
             tipsy: false,
             thirst: 0,
             mood_check: 0,
+            blade_hunger: false,
         }
     }
 }
@@ -298,6 +303,14 @@ impl Character {
     /// The signed effect of mood on a skill check.
     pub fn mood_check(&self) -> i8 {
         self.mood_check
+    }
+
+    pub fn blade_hunger(&self) -> bool {
+        self.blade_hunger
+    }
+
+    pub(crate) fn set_blade_hunger(&mut self, starved: bool) {
+        self.blade_hunger = starved;
     }
 
     pub(crate) fn set_mood_check(&mut self, modifier: i8) {

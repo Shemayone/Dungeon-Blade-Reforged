@@ -83,7 +83,12 @@ pub struct MenuLine {
 }
 
 impl MenuLine {
-    fn new(label: impl Into<String>, note: impl Into<String>, live: bool, act: Action) -> Self {
+    pub(crate) fn new(
+        label: impl Into<String>,
+        note: impl Into<String>,
+        live: bool,
+        act: Action,
+    ) -> Self {
         Self {
             label: label.into(),
             note: note.into(),
@@ -174,6 +179,8 @@ impl World {
                 ));
             }
         }
+        lines.extend(self.pouring_lines(id));
+        lines.extend(self.blade_lines(id));
         if !carried {
             return lines;
         }

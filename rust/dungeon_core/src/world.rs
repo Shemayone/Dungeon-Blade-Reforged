@@ -129,6 +129,8 @@ pub enum Interaction {
     SleepHome,
     /// Work at one of the coffins of the couple's tomb.
     Bed(crate::vergevil::BedAct),
+    /// Put the pieces of the Dungeon Blade in a burning brazier.
+    Reforge,
 }
 
 impl Interaction {
@@ -169,6 +171,7 @@ impl Interaction {
             Self::Puzzle(act) => act.label(),
             Self::Tomb(act) => act.label(),
             Self::Bed(act) => act.label(),
+            Self::Reforge => "Work the pieces of the Blade at",
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -303,6 +306,8 @@ pub struct World<
     Recovery = Vec<Option<u64>>,
     Expeditions = crate::expedition::Expeditions,
     Leads = crate::leads::Quests,
+    Elven = crate::elven::ElvenCups,
+    Sword = crate::blade::Blade,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -554,6 +559,10 @@ pub struct World<
     pub(crate) expeditions: Expeditions,
     /// The quests of the camp, and what they have laid in this field.
     pub(crate) quests: Leads,
+    /// Radnar's quest and the cups of this field (`elven.rs`).
+    pub(crate) elven: Elven,
+    /// The Dungeon Blade, and what it has done in this field (`blade.rs`).
+    pub(crate) blade: Sword,
 }
 
 impl World {
@@ -684,6 +693,8 @@ impl World {
             recovery: Vec::new(),
             expeditions: Default::default(),
             quests: Default::default(),
+            elven: Default::default(),
+            blade: Default::default(),
         }
     }
 
@@ -1632,6 +1643,9 @@ impl World {
                 }
             }
             if near && st.kind == StructureKind::Brazier && !st.gone {
+                if self.may_reforge(s) {
+                    out.push((target, Interaction::Reforge));
+                }
                 out.push((
                     target,
                     if st.state == OpenState::Open {
@@ -1838,6 +1852,9 @@ impl World {
             || self.covered(pos)
         {
             return fail("You can't reach that.".into());
+        }
+        if self.item(id).kind == ItemKind::BurialCup {
+            return fail(crate::elven::line("full").into());
         }
         let storages = self.carried_storages();
         if storages.is_empty() {

@@ -602,7 +602,13 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
 
     match kind {
         // Blades: a long line with a crossguard and grip.
-        K::Sword | K::TwoHandedSword | K::Dagger | K::Knife => {
+        K::Sword
+        | K::DungeonBlade
+        | K::HungryBlade
+        | K::SpeakingBlade
+        | K::TwoHandedSword
+        | K::Dagger
+        | K::Knife => {
             c.draw_line_ex(p(0.5, 0.08), p(0.5, 0.72), steel)
                 .width(thick)
                 .done();
@@ -807,7 +813,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 .width(thick)
                 .done();
         }
-        K::Goblet | K::DrinkingHorn | K::Figurine | K::BurialMask => {
+        K::Goblet | K::BurialCup | K::DrinkingHorn | K::Figurine | K::BurialMask => {
             c.draw_rect(boxed(0.3, 0.16, 0.4, 0.5), gold);
             c.draw_rect(boxed(0.44, 0.66, 0.12, 0.2), gold);
         }
@@ -826,6 +832,8 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Waterskin
         | K::WoodenMug
         | K::BeerSkin
+        | K::BloodSkin
+        | K::FoulSkin
         | K::HealingDraught
         | K::Antidote
         | K::BogHerbs
@@ -834,6 +842,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Plank
         | K::BurialCloth
         | K::BrideBones
+        | K::BladePiece
         | K::Salt
         | K::Wax
         | K::SmallPot

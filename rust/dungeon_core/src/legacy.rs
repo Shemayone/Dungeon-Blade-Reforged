@@ -338,6 +338,7 @@ impl World {
             self.hire.hands[h].lot = crate::hire::Lot::Gone;
         }
         self.couple_scatters(&out);
+        self.blade_scatters(&out);
         self.hire.owed = 0;
         self.goods = Default::default();
         self.loot_shares.clear();
@@ -738,8 +739,10 @@ impl World {
     pub(crate) fn strip_fallen(&mut self, n: usize) {
         if let Some(pack) = self.legacy.fallen[n].pack {
             for (item, _, _) in self.container(pack).items() {
-                self.detach(item);
-                self.items[item.0 as usize].location = ItemLocation::Gone;
+                if self.blade_is_taken(item) {
+                    self.detach(item);
+                    self.items[item.0 as usize].location = ItemLocation::Gone;
+                }
             }
         }
         let f = &mut self.legacy.fallen[n];

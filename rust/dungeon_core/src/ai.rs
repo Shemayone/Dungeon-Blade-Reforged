@@ -573,6 +573,13 @@ impl World {
         } else if self.sight().brightness(self.player().pos) == 0 {
             out.push(Modifier::new("no light at all", 2));
         }
+        if self.leaves_no_mark() {
+            let bonus = crate::leads::rules().elven.no_mark_stealth;
+            out.push(Modifier::new(
+                crate::spells::Spell::LeaveNoMark.name(),
+                bonus,
+            ));
+        }
         let mail = self.mail_worn();
         if mail > 0 {
             out.push(Modifier::new("chainmail", -mail));

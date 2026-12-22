@@ -297,6 +297,13 @@ impl World {
                     | (Salt, ItemKind::Salt)
                     | (Oil, ItemKind::OilFlask) => (item.count.max(1), false),
                     (Water, ItemKind::Waterskin) => (item.fuel, true),
+                    // Elven blood is worth more than any rite: it is
+                    // never taken without asking.
+                    (Blood | FreshBlood, ItemKind::BloodSkin)
+                        if item.blood() != Some(crate::elven::Blood::Elf) =>
+                    {
+                        (1, true)
+                    }
                     (_, ItemKind::Amphora) => {
                         let contents = match s {
                             Blood | FreshBlood => Liquid::Blood,
@@ -373,6 +380,9 @@ impl World {
                     for _ in 0..n {
                         self.use_up(i);
                     }
+                }
+                Source::Drain(i, _) if self.item(i).kind == ItemKind::BloodSkin => {
+                    self.empty_vessel(i)
                 }
                 Source::Drain(i, n) => self.items[i.0 as usize].fuel -= n,
             }

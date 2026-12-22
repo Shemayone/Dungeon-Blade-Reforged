@@ -94,6 +94,7 @@ statuses! {
     Pinned "pinned" Bad,
     Overloaded "overloaded" Bad,
     Burdened "burdened" Bad,
+    BladeHunger "blade_hunger" Bad,
     Haunted "haunted" Bad,
     Shaken "shaken" Bad,
     Hungry "hungry" Bad,
@@ -144,6 +145,7 @@ statuses! {
     GraveSight "grave_sight" Good,
     RedSight "red_sight" Good,
     Scrying "scrying" Good,
+    NoMark "no_mark" Good,
     Footsteps "footsteps" Good,
     CalledBones "called_bones" Good,
     BoundRisen "bound_risen" Good,
@@ -518,6 +520,10 @@ impl World {
             let left = self.brewing().tipsy_until.saturating_sub(self.turn());
             add(Status::Tipsy, new().left(left));
         }
+        let starved = self.blade_hunger();
+        if starved > 0 {
+            add(Status::BladeHunger, new().set("n", starved));
+        }
         if p.stamina <= 0 && !health.is_down() {
             add(Status::Exhausted, new());
         }
@@ -792,6 +798,13 @@ impl World {
             arcane.mist_until,
             new().named(Spell::Mistform.name()),
         );
+        until(
+            Status::NoMark,
+            self.no_mark_until(),
+            new()
+                .named(Spell::LeaveNoMark.name())
+                .signed("n", crate::leads::rules().elven.no_mark_stealth),
+        );
         until(Status::Dizzy, arcane.dizzy_until(), new());
         until(
             Status::ForceWall,
@@ -911,6 +924,7 @@ impl World {
                 self.lore.weak_pool = 0;
                 self.lore.blind_until = 0;
                 self.larder.hunger = 0;
+                self.qa_blade_hunger(0);
                 self.larder.thirst = 0;
                 self.sorcery.marks = 0;
                 self.sorcery.dark_until = 0;
@@ -942,6 +956,7 @@ impl World {
                     });
                 }
                 self.larder.hunger = 1;
+                self.qa_blade_hunger(2);
                 self.larder.thirst = 2;
                 // A panic runs off by itself, and lays down any work in hand.
                 self.panic_left = if strong { 4 } else { 0 };
@@ -1010,6 +1025,7 @@ impl World {
                 self.brew.salted_until = now + 30;
                 self.story.breath_stilled_until = now + 5;
                 self.magic.arcane.qa_all(at, now);
+                self.qa_no_mark(now + 60);
                 self.magic.blood.qa_all(one, now);
                 let Some(cargo) = self.new_container(Some((2, 2))) else {
                     return false;

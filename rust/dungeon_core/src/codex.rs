@@ -1057,8 +1057,12 @@ fn item_group(kind: ItemKind) -> &'static str {
             | K::Waterskin
             | K::WoodenMug
             | K::BeerSkin
+            | K::BurialCup
+            | K::BloodSkin
+            | K::FoulSkin
             | K::Arrows
-            | K::BrideBones => "Supplies",
+            | K::BrideBones
+            | K::BladePiece => "Supplies",
             K::HealingDraught
             | K::Antidote
             | K::FirePot
@@ -2017,7 +2021,7 @@ fn spell_table(school: School, known: &Known) -> (Vec<String>, Vec<Vec<String>>)
         .into_iter()
         .filter(|x| x.def().school == school)
         .collect();
-    list.sort_by_key(|x| x.def().advanced);
+    list.sort_by_key(|x| (x.unwritten(), x.def().advanced));
     (
         vec![s("Spell"), s("Rank"), s("Target"), s("Price"), s("Effect")],
         list.into_iter()
@@ -2025,7 +2029,9 @@ fn spell_table(school: School, known: &Known) -> (Vec<String>, Vec<Vec<String>>)
                 let id = spell_id(x);
                 row(&[
                     link(&id, x.name()),
-                    s(if x.def().advanced {
+                    s(if x.unwritten() {
+                        "Elven"
+                    } else if x.def().advanced {
                         "Advanced"
                     } else {
                         "Basic"

@@ -132,6 +132,8 @@ pub enum Action {
     Audience(crate::audience::Ask),
     /// Say something that is remembered, rolls dice or does something.
     Say(crate::talk::Key),
+    /// Use the Dungeon Blade for something other than a blow.
+    Blade(crate::blade::BladeAct),
 }
 
 /// Costs in hundredths of a turn.
@@ -344,6 +346,8 @@ impl World {
         }
         self.hire_settle(&mut events);
         self.vergevil_settle(&mut events);
+        self.elven_settle(&mut events);
+        self.blade_settle(before_pos, &mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -443,6 +447,7 @@ impl World {
             Action::StudySpell(item, s) => self.study_spell(item, s, events),
             Action::TrainSchool(s) => self.train_school(s, events),
             Action::Liquid(a) => self.resolve_liquid(a, events),
+            Action::Blade(a) => self.blade_act(a, events),
             Action::Undead(cmd) => self.resolve_undead(cmd, events),
             Action::DismissArcane(s) => self.dismiss_arcane(s, events),
             Action::SetPace(pace) => self.set_pace(pace, events),
@@ -706,7 +711,9 @@ impl World {
         if burden != crate::carry::Burden::Unburdened {
             loudness = loudness.max(crate::carry::BURDENED_STEP + self.mail_worn());
         }
-        self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
+        if !self.leaves_no_mark() {
+            self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
+        }
 
         self.take_way(target, events);
         if self.player().pos == target {
@@ -912,6 +919,9 @@ impl World {
                 if let Some(p) = history {
                     events.push(Event::Message(p.history.clone()));
                 }
+                if let Some(cut) = self.item(i).piece_words() {
+                    events.push(Event::Message(cut.to_string()));
+                }
                 cost::FREE
             }
             (InteractionTarget::Actor(a), Interaction::Examine) => {
@@ -1044,6 +1054,7 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Bed(act)) => {
                 self.work_bed(s, act, events)
             }
+            (InteractionTarget::Structure(s), Interaction::Reforge) => self.reforge(s, events),
             (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {
                 self.tomb_act(s, act, events)
             }
@@ -1410,6 +1421,10 @@ impl World {
         }
         if !self.item_in_reach(item) {
             events.push(Event::Message("You can't reach that.".into()));
+            return cost::FREE;
+        }
+        if self.item(item).kind == crate::entity::ItemKind::BurialCup {
+            events.push(Event::Message(crate::elven::line("full").into()));
             return cost::FREE;
         }
         let from = self.item(item).location;

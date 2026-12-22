@@ -319,10 +319,16 @@ impl World {
     }
 
     /// Whether a hand is on the looter's level and within so many tiles.
-    fn hand_within(&self, h: usize, tiles: u32) -> bool {
+    pub(crate) fn hand_within(&self, h: usize, tiles: u32) -> bool {
         let here = self.player().pos;
         self.hand_pos(h)
             .is_some_and(|p| p.level == here.level && p.distance(here) <= tiles)
+    }
+
+    /// One of the camp's own who came along for a reason: never hired from
+    /// the post, and not counted among the hired.
+    fn is_own_hand(&self, h: usize) -> bool {
+        self.is_vergevil_hand(h) || self.is_hild_hand(h)
     }
 
     /// How many a looter can keep in hand: half their Empathy, rounded
@@ -345,7 +351,7 @@ impl World {
             .enumerate()
             .filter(|(i, h)| {
                 Some(*i) != self.guests.fighter
-                    && !self.is_vergevil_hand(*i)
+                    && !self.is_own_hand(*i)
                     && h.lot == Lot::Roll
                     && h.trade == trade
                     && !h.stray
@@ -429,7 +435,7 @@ impl World {
         } else if self
             .hands_out()
             .into_iter()
-            .filter(|h| !self.is_vergevil_hand(*h))
+            .filter(|h| !self.is_own_hand(*h))
             .count() as u32
             >= limit
             || !self.can_promise_share(trade.def().share)
@@ -800,7 +806,7 @@ impl World {
                     } else if hand.trade.def().share > 0 && hand.wage > 0 && !stray {
                         self.hire.sharing.push(h);
                     }
-                    if trips == d.proven && !stray && !self.is_vergevil_hand(h) {
+                    if trips == d.proven && !stray && !self.is_own_hand(h) {
                         say(self, events, &t.proven, &name, 0, trips);
                     }
                 }
@@ -1134,8 +1140,9 @@ impl World {
     /// Tries a hand's nerve: two dice over their morale and they run.
     /// Returns whether they hold.
     pub(crate) fn hand_nerve(&mut self, h: usize, events: &mut Vec<Event>) -> bool {
-        // He has lain next to worse, and would not leave anybody.
-        if self.is_vergevil_hand(h) {
+        // He has lain next to worse, and would not leave anybody; and she
+        // would have to go up by herself.
+        if self.is_own_hand(h) {
             return true;
         }
         let hand = &self.hire.hands[h];

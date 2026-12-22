@@ -208,6 +208,12 @@
             effects: ["-1 to checks of Willpower.", "Underground, you hear whispers."],
             ends: ["Daylight and the camp take dread away."],
         ),
+        "blade_hunger": (
+            name: "Hungry sword",
+            about: "The sword that is bound to you has tasted no blood for {n} days.",
+            effects: ["From the second day, -1 to every skill check.", "From the third, a light wound every night. From the fifth, a serious one."],
+            ends: ["A wound to anything that bleeds, blood poured along it, or a cut in your own arm."],
+        ),
         "haunted": (
             name: "Haunted",
             about: "Your dread has reached three quarters of your Nerve.",
@@ -440,6 +446,12 @@
             about: "A wall that cannot be seen stands where you put it.",
             effects: ["Nothing walks, shoots or casts through it, and neither do you."],
             ends: ["Falls in time."],
+        ),
+        "no_mark": (
+            name: "",
+            about: "The floor does not know that you are standing on it.",
+            effects: ["Your steps make no sound, even in mail or at a run.", "{n} to Stealth."],
+            ends: ["Your boots begin to make a noise again."],
         ),
         "footsteps": (
             name: "",
