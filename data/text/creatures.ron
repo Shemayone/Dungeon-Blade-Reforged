@@ -73,6 +73,18 @@
             death: "The shambler goes down and does not get up, which is all it ever wanted.",
         ),
         (
+            id: "poltergeist",
+            name: "poltergeist",
+            plural: "poltergeists",
+            family: Spirit,
+            tier: 1,
+            examine: "A pale figure in a whirl of grave dust. A stone lifts from the floor and hangs beside its head.",
+            tell: "Fresh chips in the stonework, high as a man's head.",
+            lore: "A poltergeist throws loose objects to drive robbers from its cairn. A few throws wear it out. Ghost salt puts it down sooner.",
+            heard: ["Something hard strikes the wall {dir}.", "You hear a stone skip across the floor {dir}."],
+            death: "The dust settles. A last pebble drops straight down.",
+        ),
+        (
             id: "whisperer",
             name: "whisperer",
             plural: "whisperers",

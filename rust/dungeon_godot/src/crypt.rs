@@ -119,6 +119,26 @@ pub(crate) fn furnishing(
     true
 }
 
+/// Gold brackets leave the find and any trap on it visible. The dark keyline
+/// keeps them readable on both pale plaster and dark stone.
+pub(crate) fn mark_find(c: &mut Gd<CanvasItem>, at: Vector2) {
+    for x in [0., 1.] {
+        for y in [0., 1.] {
+            let corner = at + Vector2::splat(1.) + Vector2::new(x, y) * (TILE - 4.);
+            let arms = [
+                Rect2::new(corner - Vector2::new(x * 6., 0.), Vector2::new(8., 2.)),
+                Rect2::new(corner - Vector2::new(0., y * 6.), Vector2::new(2., 8.)),
+            ];
+            for arm in arms {
+                c.draw_rect(arm.grow(1.), Color::from_rgba8(39, 21, 12, 255));
+            }
+            for arm in arms {
+                c.draw_rect(arm, crate::front::GOLD);
+            }
+        }
+    }
+}
+
 /// A hidden recess alone must not attract the mouse highlight or open a menu.
 pub(crate) fn has_visible_contents(world: &World, cell: &dungeon_core::Cell) -> bool {
     !cell.items.is_empty()

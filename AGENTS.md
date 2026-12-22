@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.8** is the first release (Petr named it). The workspace version is 0.8.0 and the menu shows "Version 0.8" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 60.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 841 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 26 front-end tests, 72 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 61.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 856 passing core library tests (3 ignored), the integration tests in `rust/dungeon_core/tests`, 27 front-end tests, 72 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -174,7 +174,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `noise.rs` | `Sound`, loudness, how far noise carries, `cue` |
 | `path.rs` | A* and lines of sight |
 | `ai.rs` (1,650) | What creatures know (`Mind`, `State`) and do; steps and calls by kind |
-| `explore.rs` | Detection, listening, searching, what is taken up or let fall |
+| `explore.rs` | Detection, listening, searching and taking items. After sight updates, `check_walls` tries each nearby visible secret once. Tests cover directional clues in `data/text/secrets.ron`, manual searches, light, markers and persistence. |
+| `disturbance.rs` | `data/disturbance.ron` and `data/text/disturbance.ron` set the cairn rules and messages. Tests cover noise, plunder, destruction, separate ten-turn clocks, reachable ground, all three defenders, the starter shade split, thrown items and fallback missiles. `wander.rs` uses the same ghost roll. |
 | `travel.rs` | Walking back the known way; the looter's notes |
 
 ### Generation
@@ -202,7 +203,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | Module | What it holds |
 | --- | --- |
 | `roster.rs` | Small special rules of the roster (mold, niches, bog-dead and so on) |
-| `spirit.rs` | The mourning shade and the urn swarm |
+| `spirit.rs` | The mourning shade, poltergeist and urn swarm. The poltergeist's turn lives in `disturbance.rs`. Its stats and journal text live in the two `creatures.ron` files. |
 | `guardian.rs` | Wights and their grave goods; stone wardens |
 | `wight.rs` | Parley with the dead who claim their goods |
 | `haunt.rs` | Whisperers at the edge of light, true and false hints, voluntary scouting and camp |
@@ -248,7 +249,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `hints.rs` | The diggers' boards and first-time hints |
 | `save.rs` | Saving, loading, the migration chain, field files, bones |
 | `data.rs`, `text.rs`, `names.rs` | Reading `data/` and `data/text`; looter names |
-| `campaign.rs` | Balance campaigns. Tests cover escaping a darkness vault and spending time to discover and loot a wall cache. The looter follows decoy clues and returns to plundered graves when stuck in a bare field. |
+| `campaign.rs` | Balance campaigns. Tests cover escaping a darkness vault, waiting out a ghost at a gate, looting a wall cache, specialist sales and the reserved mask. The looter follows decoy clues and returns to plundered graves when stuck in a bare field. |
 | `tools.rs`, `task.rs` | Climbing and looking gear; long jobs |
 
 ### The story
@@ -281,7 +282,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `paint.rs` | Fallback shapes, for anything without a sprite. Nothing should reach them now |
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
-| `hud_ui.rs` | The status strip, hand bar, minimap, dread edges, work bar |
+| `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap, dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
 | `camp_ui.rs` | Lists of deals, talk, rites, making and orders |
 | `approach.rs` | Interpolates Radnar and the guard along visible paths to the looter. `guide_pixel` exposes the rendered position to smoke tests. |
@@ -298,7 +299,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `mist.rs`, `godot/mist.gdshader` | The moor's fog covers scenery and figures. The `Foreground` node holds targeting, status marks and combat feedback. The `road` run checks drifting pixels, clicks passing through and rain clearing the mist. The `chambers` run uses `qa_mist_crew` to place two torchlit rivals by the cairn, compares them with and without night mist, and checks that the crypt stays clear. |
 | `godot/local_light.gdshaderinc` | Both shaders use the same light map, torch hand, flicker, falloff and frame bounds. The high bit of the source kind marks tiles that block sight and cannot receive floor shadows. |
 | `qa.rs` | Playtest driver queries, combat and magic practice encounters, state and event formatting |
-| `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing and unseen attackers. Map captions live under `combat` in `data/text/hints.ron`. |
+| `feedback.rs` | Interruptible attack playback. The tests cover facing, turn order, interruption, shot and death timing, unseen attackers and visible arcs for `Event::Hurled`. `tools/art/creatures_spirits.py` draws `creatures/poltergeist.png`. Map captions live under `combat` in `data/text/hints.ron`. |
 | `magic.rs` | Interruptible spell and study playback before combat replies, ally marks, Shroud wisps and HUD timers. `Family::of` chooses a strip for each rite. Six tests cover aim, recoil, self-casts, movement, interruption, hidden targets, study, reversal, criticals, summons and expiry. Captions are in `data/text/hints.ron` under `magic`. |
 | `lib.rs`, `../build.rs` | Registration and the menu version. Cargo reads the short Git revision from HEAD and its branch ref, including in worktrees. Without Git the menu shows just the version. |
 
@@ -391,7 +392,7 @@ The `opening` scenario checks the exported display mode, Godot face, crowned lic
 
 The `pack` scenario exercises click and Tab focus, drag and cancel, quick transfer, the action buttons, free tidying and a second page of ground items. `loot` transfers coins both ways through an open urn. `field` also captures mound and travel map zooms.
 
-The `discoveries` scenario uses `stand_by_discovery` and `discovery_line` on seed 7. It checks hidden walls, searches with E, uses keys and clicks to take both wall finds, then enters a secret chamber and opens the sarcophagus.
+The `discoveries` scenario uses `stand_by_discovery` and `discovery_line` on seed 7. It checks hidden walls, searches with E, uses keys and clicks to take both wall finds, then enters a secret chamber and opens the sarcophagus. It also walks past a loose stone, samples the gold corners, opens it without E and checks `qa_cairn_disturbance` after opening and looting. `qa_poltergeist` sets up a throw on the next turn to check the animation and Dread.
 
 The `field` run compares `burial_line` at a gate, on its map pin and downstairs, checks the entry signs and uses a generated decoy to uncover a hidden coffin.
 
@@ -450,7 +451,8 @@ Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, la
 
 ## 13. Saves, migrations and the kept release saves
 
-- `save::VERSION` is 60. Each field ends with its list of burial profiles and the paired structure IDs of any decoys. Earlier worlds and replays get an empty list. Tests check the version 59 tail and a round trip through the field shelf.
+- `save::VERSION` is 61. Each field remembers wall checks and gold markers, disturbance scores and partial intervals. Tests cover migration from version 60, reloading and leaving a field on the shelf. Older fields start quiet with no checks used.
+- Version 60 added burial profiles and paired structure IDs for decoys. Earlier worlds and replays get an empty list. Tests check the version 59 tail and a round trip through the field shelf.
 - Version 59 appends field-local raid reports and plans, searched ground and the circular hill, plus the Dig action and DigGround job. World and replay tests restore version 58 with its mood and meetings. Previously made fields keep their ground. Version 58 appends `Personal` (meetings, mood and daily comforts) after `Goods`, `Meet` at the end of `Action` and `SleepHome` at the end of `Interaction`. Regional saves without an answer get one invitation, deferred until camp. Tests cover v55 through v57, paid lessons, goods, a matching refusal replay, missing or stale replay data, v58 persistence and walking up in both kept release saves. Field changes carry personal history, successors start fresh. Version 57 appends `goods::Goods` after `CampGuests` and `KeepFinds` after `AskFighter`. The version 56 world and replay test keeps the silver tally and starts with no item claims. Version 56 appends `CampGuests` after the silver ledger and adds `AnswerGuide` and `AskFighter` at the end of `Action`. Version 58 restores pending invitations for older saves. A version 55 world and replay test checks a nonempty ledger, shares and the silver action. Version 55 appended `silver::Ledger` and `DivideSilver` after `AnswerGhost`. The version 54 migration test checks existing shares and replay actions. Version 54 appends negotiated percentages by hand index after `Voices`. Version 53 added `Voices` after `Dealings` and `AnswerGhost` after `BargainWith`. The migration tests cover version 51, 52 and 53 worlds and replays, including a named ghost and a burglar account. The market migration replaces two existing roadside props in place. The kept v0.8 save test checks both new buyers. From 48 (release 0.8) on, a step may not refuse.
 - The `v0.8` tag ships save version 57. Its test save uses the full Cargo version, `tests/saves/v0.8.0/`, because `tests/saves/v0.8/` already holds the version 48 candidate. Keep both files unchanged.
 - A save is the field in hand (`world.sav`) plus a file per other visited field (`field_NN.sav`), the bones of the fallen, and a replay. `save::forget` clears them for a wholly new game.

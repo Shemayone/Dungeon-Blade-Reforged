@@ -116,6 +116,7 @@ impl World {
     pub(crate) fn spirit_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
         match self.actor(id).kind {
             ActorKind::MourningShade => Some(self.shade_turn(id, events)),
+            ActorKind::Poltergeist => Some(self.poltergeist_turn(id, events)),
             ActorKind::UrnSwarm => Some(self.swarm_turn(id, events)),
             ActorKind::Wraith => Some(self.wraith_turn(id, events)),
             _ => None,

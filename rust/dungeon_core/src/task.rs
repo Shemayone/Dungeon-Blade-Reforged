@@ -1078,6 +1078,9 @@ impl World {
         };
         self.make_noise(at, loudness, sound, ActorId::PLAYER, true, events);
         events.push(Event::Message(text.into()));
+        if matches!(job, Job::BreakWall | Job::BreakCapstone) {
+            self.cairn_damage(at, events);
+        }
         if job == Job::DigOut {
             self.mark_dug_entrance(at, events);
         }

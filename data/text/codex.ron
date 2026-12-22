@@ -659,6 +659,27 @@
             ],
         ),
         (
+            id: "poltergeist",
+            kind: Creature,
+            lead: [
+                "A poltergeist is a restless spirit that defends a disturbed cairn. Stones lift from the ground and loose grave goods start to rattle.",
+            ],
+            sections: [
+                (
+                    heading: "Thrown objects",
+                    text: [
+                        "The spirit hurls loose objects at you. Each throw raises dread. If the floor is bare it finds stones and bones to throw.",
+                        "You can pick up thrown grave goods where they land. Watch where they fall.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    text: ["The spirit fades after a few throws. If your nerve is running short, use [[ghost_salt]] or a weapon of magical alloy. Plain steel passes through it."],
+                ),
+            ],
+            see_also: ["bone_walker", "mourning_shade"],
+        ),
+        (
             id: "whisperer",
             kind: Creature,
             title: "Whisperer",
@@ -1659,7 +1680,8 @@
                 (
                     heading: "Uses",
                     list: [
-                        "Passive Detection: when a hidden thing first comes within 2 tiles the game rolls for the looter at -2, and says so only on a success.",
+                        "When you walk within 2 tiles of a visible wall, you get one chance to spot a loose stone, plastered niche or secret door. The same glance can catch traps and creatures lying in wait. It takes no extra time. Only successes appear in the log.",
+                        "The roll for a wall is Standard, with a penalty of 2 in passing. Eye for stone removes that penalty. A successful glance marks the spot until you open it.",
                         "Search (E) checks for traps, hidden doors and [[hidden_burials|hollows in the walls]] nearby.",
                         "Spotting a lurker, such as a [[crypt_spider]] or [[niche_lurker]], at Hard as the looter comes beside it.",
                         "Noticing a [[scavenger]] before it reaches the pack.",
@@ -1681,20 +1703,29 @@
             kind: Page,
             title: "Hidden burials and wall caches",
             lead: [
-                "Even a plundered cairn can have a sealed chamber or a small cache in the wall. Stand beside the wall with a light and press E to search. A successful [[detection|Detection]] check reveals nearby hiding places.",
+                "Even a plundered cairn can have a sealed chamber or a small cache in the wall. A successful [[detection|Detection]] check in passing tells you which way to look and highlights the spot. Step beside it and press X or click to open it.",
+                "Walking past again gives no second glance. Stand beside the wall with a light and press E to search for what you missed.",
             ],
             sections: [
                 (
                     heading: "Wall caches",
                     text: [
                         "Press X or click a loose stone to slide it out. This takes one turn and makes noise. The hollow may hold coins, jewellery or a small possession.",
-                        "A patch of hollow plaster can cover a burial niche. Searching breaks the plaster. It takes two turns to go through the bones for an offering. Occasionally it is silver.",
+                        "A patch of hollow plaster can cover a burial niche. It takes two turns to go through the bones for an offering. Occasionally it is silver.",
                     ],
                 ),
                 (
                     heading: "Sealed chambers",
                     text: [
                         "A door faced with stone can lead to a passage or a burial chamber. Open the door and look inside before stepping through. A [[bone_walker]] may be standing guard. Search again beside the coffin for a trap in the lid.",
+                    ],
+                ),
+                (
+                    heading: "Cairn disturbance",
+                    text: [
+                        "Noise, plunder and broken stone disturb the dead. Each cairn remembers its own disturbance, shown out of 100. Every 10 turns you spend inside, the higher the score, the more likely a defender is to rise. At 50 the dust starts to stir.",
+                        "Watch the ground behind you as well as ahead. A [[bone_walker]] can dig its way out of the floor. A ghost can rise too. Each rising lowers disturbance by 25.",
+                        "In the first two tiers of crypts, 98 in 100 ghosts are [[poltergeist|poltergeists]]. The other two are [[mourning_shade|mourning shades]]. Keep ghost salt or a way out close at hand.",
                     ],
                 ),
             ],

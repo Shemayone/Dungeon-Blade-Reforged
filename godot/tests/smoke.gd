@@ -20,6 +20,7 @@ extends Node
 ## side, visits the open entrance and takes a map of the whole field.
 ## `--scenario=discoveries` searches a generated crypt wall for a loose
 ## stone, a plastered niche and the door to a sealed burial chamber.
+## It also walks into passive range and checks the gold brackets and disturbance.
 ## `--scenario=save` starts a thief, walks a little and quits; run
 ## `--scenario=continue` after it, with the same `--save=<folder>`, to take
 ## the same thief up again from the main menu.
@@ -2576,10 +2577,14 @@ func _run_discoveries() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	_alone()
+	if game.qa_cairn_disturbance() != -1:
+		return _fail("disturbance should be absent outside the crypts")
 	for kind in ["stone", "niche", "chamber"]:
 		var wall: Vector2i = game.stand_by_discovery(kind)
 		if wall.x < 0:
 			return _fail("no generated " + kind + " in the crypts")
+		if kind == "stone" and game.qa_cairn_disturbance() != 0:
+			return _fail("the untouched crypt should start at zero disturbance")
 		if not game.has_light():
 			await _key(KEY_L)
 		var step := wall - _here()
@@ -2634,7 +2639,61 @@ func _run_discoveries() -> void:
 			if game.discovery_line(wall) != "empty":
 				return _fail("A should transfer the contents of the " + kind + " to the bag")
 			await _key(KEY_I)
-	await _finish()
+	await _key(KEY_I)
+	# Each passing glance gets one chance. A miss needs a different wall.
+	for attempt in 12:
+		var stone: Vector2i = game.stand_by_discovery("glance")
+		if stone.x < 0:
+			break
+		game.dread_line(0)
+		if game.discovery_line(stone) != "hidden":
+			return _fail("the new wall should still be hidden three tiles away")
+		await _step_toward(stone)
+		if game.discovery_line(stone) == "hidden":
+			continue
+		if game.discovery_line(stone) != "noticed" or not game.log_markup().contains("One stone sits loose"):
+			return _fail("walking past should mark the loose stone and give a clue")
+		await _shot("passing_glance")
+		if not _gold_corners(stone):
+			return _fail("the noticed stone needs a gold mark at each corner")
+		await _step_toward(stone)
+		var before: int = game.qa_cairn_disturbance()
+		var where: Vector2 = game.get_global_transform_with_canvas() * (Vector2(stone) * 32 + Vector2(16, 16))
+		await _click(where.x, where.y)
+		var opened: int = game.qa_cairn_disturbance()
+		if game.discovery_line(stone) != "loot" or opened <= before:
+			return _fail("removing the noticed stone without Search should disturb the cairn")
+		await _key(KEY_A)
+		await _key(KEY_I)
+		if game.qa_cairn_disturbance() <= opened:
+			return _fail("taking the find should raise disturbance further")
+		await _shot("disturbed_cairn")
+		if _gold_corners(stone):
+			return _fail("the opened hollow should lose its highlight")
+		game.dread_line(0)
+		if not game.qa_poltergeist():
+			return _fail("could not stage a poltergeist in the lit chamber")
+		await _key(KEY_KP_5)
+		if not game.qa_combat_frame().contains("hurl flight"):
+			return _fail("missing airborne ring in " + game.qa_combat_frame())
+		await get_tree().create_timer(0.10).timeout
+		await _snap("poltergeist_throw")
+		if not game.log_markup().contains("poltergeist flings") or game.dread_line(-1).begins_with("dread 0 "):
+			return _fail("the poltergeist should throw loose treasure and raise dread")
+		await _finish()
+		return
+	return _fail("the looter never noticed a stone in passing")
+
+func _gold_corners(tile: Vector2i) -> bool:
+	var view := get_viewport().get_texture().get_image()
+	for x in [2, 30]:
+		for y in [2, 30]:
+			var at := Vector2(tile) * 32 + Vector2(x, y)
+			var point := Vector2i(game.get_global_transform_with_canvas() * at)
+			var color := view.get_pixelv(point)
+			if color.r < 0.9 or color.g < 0.65 or color.b > 0.55:
+				return false
+	return true
 
 func _run_shovel() -> void:
 	await _key(KEY_ENTER)

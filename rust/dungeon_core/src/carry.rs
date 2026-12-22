@@ -481,6 +481,7 @@ impl World {
                 .into(),
         ));
         self.spill(storage, at, events);
+        self.cairn_damage(at, events);
         self.make_noise(at, SMASH, Sound::PotBreak, ActorId::PLAYER, true, events);
         self.disturb(at, events);
         cost::OPEN_CLOSE
@@ -496,6 +497,7 @@ impl World {
             "The urn breaks on the stone, and what it held rolls out of the ash.".into(),
         ));
         self.spill(storage, here, events);
+        self.cairn_damage(here, events);
         self.make_noise(here, SMASH, Sound::PotBreak, ActorId::PLAYER, true, events);
     }
 
@@ -558,6 +560,7 @@ impl World {
         events.push(Event::Message(format!(
             "The {name} slips out of your hands and breaks."
         )));
+        self.cairn_damage(here, events);
         self.make_noise(here, 4, Sound::PotBreak, ActorId::PLAYER, true, events);
         if jar {
             self.break_jar(here, events);
