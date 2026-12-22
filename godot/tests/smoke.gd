@@ -5372,7 +5372,7 @@ func _run_tutorial() -> void:
 	game.options_line("open")
 	game.options_line("select 0")
 	game.options_line("key Right")
-	game.options_line("select 41") # Review guide lessons
+	game.options_line("select 42") # Review guide lessons
 	game.options_line("key Enter")
 	game.options_line("key F5")
 	game.options_line("key Escape")
