@@ -5,9 +5,9 @@
         follow: "My first time down, a gravedigger showed me how to listen through stone. I still owe him a kindness. We part when we get back here.",
     ),
     "varashi": (
-        line: "I’m [fighter]. Pick a practice sword. See that chalk line by your heel? I wager I can put you across it before you land a blow.",
+        line: "[fighter]. Half orc, before you do the sum. Pick a practice sword. See that chalk line by your heel? I’ll have you over it before you touch me.",
         reply: "How did you get that scar?",
-        follow: "A lad with half my reach stepped inside my guard. I asked him to show me how. That’s your first lesson if you stay.",
+        follow: "Not the way you’re thinking. A big slow man stepped inside my guard, and he said sorry while he did it. I made him show me how. It’s the first thing I teach.",
     ),
     "fence": (
         line: "{name}. If you’ve got something to sell, lay it on the cloth. I’ll count the silver out where we can both see it.",
@@ -60,9 +60,9 @@
         follow: "She holds a flame behind a burial mask to find the cracks. Sometimes she keeps looking long after she’s set the mask down.",
     ),
     "patron": (
-        line: "Close the flap, {looter}. Some of the things I seek would fetch very little silver in the market. They matter a great deal to me.",
+        line: "Close the flap, {looter}. The whole camp is dying to know what I buy, and I should hate to spoil it for them. Sit. Not there, that one is still wet.",
         reply: "Why meet me in private?",
-        follow: "Every other tent has a dozen ears. I should like you to reach the tomb before the rest of the camp does.",
+        follow: "Because the alehouse would have it by supper, and by midnight there would be six people in your hole. I prefer to be robbed by one person at a time.",
     ),
     "keepers": (
         line: "Stand where we can see your hands. We keep the seals. If you have broken one, tell us now what came out.",

@@ -44,9 +44,9 @@
     her_label: "Speak of her sister",
     her_offer: "Say what you have read in her letters.",
     her_lines: [
-        "She is quiet for a long time. 'You read my post,' she says at last. 'Then you know I am not doing this for the gold.' She does not look at you again until you have gone.",
-        "'[princess_short] was always the one they loved,' she says. 'I was the one who was useful. I am still useful. Watch.'",
-        "'If you had a sister in the dark,' she says, 'and a door, and the price of the door was everything you are, what would you pay?' She does not wait for you to answer.",
+        "She holds out her hand for the letter, reads it through and changes one word with a pen. 'You read my post,' she says. 'You might have told me about the spelling.' She gives it back to you.",
+        "'[princess_short] was given a pony,' she says. 'I was given the pony's accounts. I can still tell you what it ate.'",
+        "'My sister will be so grateful,' she says. 'I have been practising what to say when she thanks me. So far I have \"Not at all\". Is it too much?'",
     ],
     keepers_label: "Ask about the woman in the red tent",
     keepers_offer: "What do they know of her?",

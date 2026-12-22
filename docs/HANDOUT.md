@@ -535,6 +535,17 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Dialogue by personality: Varashi and Ysveth, 22 December 2026 (no save change)
+
+Petr asked for all dialogue to be reviewed and based on personalities, at the level of Planescape: Torment and Baldur's Gate, and without clichés. The cast, their voices and two sample conversations are in a Claude Doc: <https://claude.ai/artifact/UeGfPGQ4QgsMjwU9THZFxN>. Read it before writing or changing any spoken line.
+
+- **Built:** new words for every line Varashi speaks and most of Ysveth's, in `varashi.ron`, `story.ron`, `threads.ron` and `meetings.ron`. No rule, label, id or slot changed.
+- **The test for a cliché:** a line or gesture that could stand in another game goes. Each line needs a detail only that person would have.
+- **Ysveth's tell:** she says "my sister" when she is lying and "[princess_short]" when she means it. Keep to it in new lines.
+- **One guard is dead, one is alive.** Only the bodyguard inside the pavilion has no pulse. The sentry outside is a living lad.
+- **"Dear" belongs to the figurine collector.** Nobody else says it.
+- **Still owed:** everyone else in camp, her letters in `lore.ron` and her lines in the last hall in `depths.ron` (both wait for the plotline work), and branching conversations with conditions and memory.
+
 ### Right-click menus for usable things, 22 December 2026 (no save change)
 
 Petr asked that things such as beer mugs and rations answer a right click with a context window. Rations, water and beer already had their effects, but only the B list and the belt keys reached them.
