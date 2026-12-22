@@ -260,6 +260,19 @@ pub enum Rating {
     Skill(Skill),
 }
 
+/// The keeper's counter, in menu order. Hot meals keep their original replay ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Fare {
+    Broth,
+    HotMeal,
+    Roast,
+    Mug,
+    RefillMug,
+    Beer,
+    Water,
+    EmptySkin,
+}
+
 /// Something done with one of the camp's people.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Deal {
@@ -318,6 +331,7 @@ pub enum Deal {
     Spikes(ItemId),
     /// Have the witch teach one of the book's eight rites.
     Lesson(crate::rite::RiteId),
+    Order(Fare),
 }
 
 impl Deal {
@@ -333,7 +347,9 @@ impl Deal {
             Self::Identify(_) | Self::Deposit | Self::Withdraw(_) => Trader::Fence,
             Self::Repair(_) => Trader::Smith,
             Self::Heal => Trader::Bonesetter,
-            Self::Lodge(_) | Self::Meal | Self::Revel(..) | Self::Raise(_) => Trader::Keeper,
+            Self::Lodge(_) | Self::Meal | Self::Order(_) | Self::Revel(..) | Self::Raise(_) => {
+                Trader::Keeper
+            }
             Self::Rumour(_) | Self::FieldWord | Self::AskOldHand(_) | Self::AskAfter(_) => {
                 Trader::Diggers
             }
@@ -433,8 +449,10 @@ pub struct LodgingRow {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MealRow {
-    pub price: u32,
+pub struct FareRow {
+    pub id: Fare,
+    pub tenths: u32,
+    #[serde(default)]
     pub dread: i32,
 }
 
@@ -483,7 +501,8 @@ pub struct CampData {
     pub heal_discount: u32,
     pub heal_discount_most: u32,
     pub lodging: Vec<LodgingRow>,
-    pub meal: MealRow,
+    pub fare: Vec<FareRow>,
+    pub drinking_turns: u64,
     pub silver_per_point: u32,
     pub revels: Vec<RevelRow>,
     pub bath_dread: i32,
@@ -705,6 +724,17 @@ impl CampData {
             "lodging",
         )?;
         ids(
+            self.fare.iter().map(|r| r.id as u8).collect(),
+            Fare::EmptySkin as usize + 1,
+            "fare",
+        )?;
+        if self.fare.iter().any(|r| {
+            r.dread < 0 || (r.tenths == 0) != matches!(r.id, Fare::Water | Fare::EmptySkin)
+        }) || !(1..light::DAY_TURNS).contains(&self.drinking_turns)
+        {
+            return bad("check the keeper's prices and time at the dice table".into());
+        }
+        ids(
             self.revels.iter().map(|r| r.id as u8).collect(),
             4,
             "revels",
@@ -717,7 +747,6 @@ impl CampData {
         if self.healing.iter().any(|r| r.price < 1 || r.nights < 1)
             || self.revels.iter().any(|r| r.least < 1)
             || self.rumours.iter().any(|r| r.price < 1 || r.truth > 20)
-            || self.meal.price < 1
             || self.cleansing < 1
             || self.silver_per_point < 1
             || self.trail_turns < 1
@@ -1997,6 +2026,92 @@ impl World {
 
     // ---- the lists -------------------------------------------------------
 
+    /// Only carried, empty vessels can take a refill. A player with several
+    /// skins can save their fullest one for the road.
+    fn vessel(&self, fare: Fare) -> Result<Option<ItemId>, &'static str> {
+        let t = &text().camp;
+        let (kind, empty, why) = match fare {
+            Fare::RefillMug => (ItemKind::WoodenMug, true, &t.need_mug),
+            Fare::Beer | Fare::Water => (ItemKind::Waterskin, true, &t.need_skin),
+            Fare::EmptySkin => (ItemKind::Waterskin, false, &t.need_water),
+            _ => return Ok(None),
+        };
+        self.carried_items()
+            .into_iter()
+            .filter(|&id| self.item(id).kind == kind && (self.item(id).fuel == 0) == empty)
+            .min_by_key(|&id| self.item(id).fuel)
+            .map(Some)
+            .ok_or(why.as_str())
+    }
+
+    fn menu_offer(&self, row: &FareRow, barred: bool, funds: u32) -> Offer {
+        let t = &text().camp.fare[&row.id];
+        let reason = if let Err(why) = self.vessel(row.id) {
+            Some(why)
+        } else if barred && row.tenths > 0 {
+            Some("Not until the debt is paid.")
+        } else if row.tenths > funds {
+            Some("You cannot pay for it.")
+        } else {
+            None
+        };
+        Offer {
+            label: t.label.clone(),
+            price: (row.tenths > 0).then_some(row.tenths),
+            deal: match row.id {
+                Fare::HotMeal => Deal::Meal,
+                id => Deal::Order(id),
+            },
+            live: reason.is_none(),
+            note: if let Some(why) = reason {
+                why.to_owned()
+            } else {
+                t.note
+                    .replace("{meal}", &self.meal_note(row.id, row.dread))
+                    .replace(
+                        "{drinks}",
+                        &crate::provisions::rules().skin_drinks.to_string(),
+                    )
+            },
+        }
+    }
+
+    fn serve(&mut self, fare: Fare, events: &mut Vec<Event>) {
+        // strike has just rechecked the live offer, including its vessel.
+        let vessel = self.vessel(fare).expect("live menu row");
+        let row = &data().camp.fare[fare as usize];
+        match fare {
+            Fare::Broth => self.enjoy_poor_meal(),
+            Fare::HotMeal => self.enjoy_meal(),
+            Fare::Roast => self.enjoy_fine_meal(),
+            Fare::Mug => {
+                if self
+                    .hand(Find::plain(ItemKind::WoodenMug), events)
+                    .is_none()
+                {
+                    events.push(Event::Blocked);
+                    return;
+                }
+            }
+            Fare::RefillMug => self.items[vessel.unwrap().0 as usize].fuel = 1,
+            Fare::Beer | Fare::Water => {
+                let skin = &mut self.items[vessel.unwrap().0 as usize];
+                if fare == Fare::Beer {
+                    skin.kind = ItemKind::BeerSkin;
+                }
+                skin.fuel = crate::provisions::rules().skin_drinks;
+            }
+            Fare::EmptySkin => self.items[vessel.unwrap().0 as usize].fuel = 0,
+        }
+        if row.tenths > 0 {
+            self.settle(row.tenths, events);
+            events.push(Event::Paid);
+        }
+        let p = self.player_mut();
+        p.dread = (p.dread - row.dread).max(0);
+        events.push(Event::Message(text().camp.fare[&fare].served.clone()));
+    }
+
     /// Everything a trader offers this looter now.
     pub fn offers(&self, trader: Trader) -> Vec<Offer> {
         let d = &data().camp;
@@ -2145,17 +2260,8 @@ impl World {
                 }
             }
             Trader::Keeper => {
-                let why_not = self.cannot_retire();
-                out.push(Offer {
-                    label: "Give up the barrows".into(),
-                    price: None,
-                    deal: Deal::Retire,
-                    live: why_not.is_none(),
-                    note: why_not.unwrap_or_else(|| {
-                        "You stay in camp for good, and another looter takes the tent and what is in it. There is no coming back from it.".into()
-                    }),
-                });
                 let barred = self.camp.debt > 0 && self.camp.debt_visits >= 3;
+                out.extend(d.fare.iter().map(|row| self.menu_offer(row, barred, funds)));
                 let bleeding = self.player().health.is_bleeding();
                 for row in &d.lodging {
                     if row.stage > stage {
@@ -2190,18 +2296,6 @@ impl World {
                         note,
                     });
                 }
-                let meal = d.meal.price * 10;
-                out.push(Offer {
-                    label: "A hot meal".into(),
-                    price: Some(meal),
-                    deal: Deal::Meal,
-                    live: meal <= funds && !barred,
-                    note: if barred {
-                        "Not until the debt is paid.".into()
-                    } else {
-                        format!("{} dread gone.", d.meal.dread)
-                    },
-                });
                 for row in &d.revels {
                     let amounts: &[u32] = match row.id {
                         Revel::DrinkAndDice => &[10, 50, 100, 200],
@@ -2218,10 +2312,16 @@ impl World {
                                 Revel::DrinkAndDice if bleeding => {
                                     "You are bleeding. See to it first.".to_string()
                                 }
-                                Revel::DrinkAndDice if amount >= d.carouse_from => {
-                                    "The night, and whatever the dice make of it.".to_string()
+                                Revel::DrinkAndDice => {
+                                    let t = &text().camp.carousing;
+                                    let mut note = t
+                                        .duration
+                                        .replace("{turns}", &d.drinking_turns.to_string());
+                                    if amount >= d.carouse_from {
+                                        note.push_str(&t.wager);
+                                    }
+                                    note
                                 }
-                                Revel::DrinkAndDice => "A quiet night.".to_string(),
                                 Revel::SongAndStory => {
                                     "A piece of tavern talk comes with it.".into()
                                 }
@@ -2240,6 +2340,16 @@ impl World {
                         });
                     }
                 }
+                let why_not = self.cannot_retire();
+                out.push(Offer {
+                    label: "Give up the barrows".into(),
+                    price: None,
+                    deal: Deal::Retire,
+                    live: why_not.is_none(),
+                    note: why_not.unwrap_or_else(|| {
+                        "You stay in camp for good, and another looter takes the tent and what is in it. There is no coming back from it.".into()
+                    }),
+                });
                 if self.camp.debt > 0 {
                     out.push(Offer {
                         label: format!("You owe her {} silver", self.camp.debt),
@@ -2835,7 +2945,7 @@ impl World {
             }
             Deal::Lodge(kind) => {
                 let row = &d.lodging[kind as usize];
-                self.settle(row.price, events);
+                self.settle(row.price * 10, events);
                 self.enjoy_lodging(kind);
                 self.sleep(1, events);
                 let p = self.player_mut();
@@ -2862,16 +2972,10 @@ impl World {
                     self.pilfer(events);
                 }
             }
-            Deal::Meal => {
-                self.settle(d.meal.price, events);
-                self.enjoy_meal();
-                let p = self.player_mut();
-                p.dread = (p.dread - d.meal.dread).max(0);
-                say(events, "Hot food, and a bench out of the wind.".into());
-                events.push(Event::Paid);
-            }
+            Deal::Meal => self.serve(Fare::HotMeal, events),
+            Deal::Order(fare) => self.serve(fare, events),
             Deal::Revel(kind, amount) => {
-                self.settle(amount, events);
+                self.settle(amount * 10, events);
                 self.enjoy_revel(kind, amount);
                 events.push(Event::Paid);
                 // From the third mark nobody drinks easy beside the
@@ -2900,10 +3004,14 @@ impl World {
                         };
                         let line = story(self, lines);
                         say(events, line);
-                        self.sleep(1, events);
-                        let p = self.player_mut();
-                        let pool = p.stamina_max();
-                        p.stamina = (p.stamina + pool / 2).min(pool);
+                        // Lamps burn and dawn can pass. Resolve the last throw
+                        // *after* this time so a brawl cannot bleed us for an hour.
+                        let day = self.day();
+                        self.pass_time(d.drinking_turns as u32 * crate::action::cost::STEP, events);
+                        self.finish_work(day);
+                        if self.over.is_some() {
+                            return 0;
+                        }
                         if amount >= d.carouse_from {
                             self.carouse(amount, events);
                         }
@@ -2949,6 +3057,9 @@ impl World {
                             self.camp.points
                         ),
                     );
+                }
+                if kind == Revel::DrinkAndDice {
+                    return 0; // pass_time already charged the entire round.
                 }
             }
             Deal::Raise(rating) => {
@@ -3055,9 +3166,9 @@ impl World {
         turns
     }
 
-    /// Pays the keeper, and with it anything owed her.
-    fn settle(&mut self, price: u32, events: &mut Vec<Event>) {
-        self.pay(price * 10, events);
+    /// Pays the keeper in tenths of silver, and with it anything owed her.
+    fn settle(&mut self, tenths: u32, events: &mut Vec<Event>) {
+        self.pay(tenths, events);
         if self.camp.debt > 0 && self.funds() >= self.camp.debt * 10 {
             let debt = self.camp.debt;
             self.pay(debt * 10, events);
@@ -3091,10 +3202,10 @@ impl World {
         )));
     }
 
-    /// The morning after a night of drink and dice: doubles mean the
-    /// night is remembered.
+    /// Doubles make a round of drink and dice memorable.
     fn carouse(&mut self, amount: u32, events: &mut Vec<Event>) {
         let d = &data().camp;
+        let tales = &text().camp.carousing;
         let dice = (self.play_rng.range(1, 6), self.play_rng.range(1, 6));
         if dice.0 != dice.1 {
             return;
@@ -3116,20 +3227,14 @@ impl World {
                     if let Some(id) = dearest {
                         let what = self.item(id).display_name();
                         self.destroy_item(id);
-                        say(events, format!("Robbed. You wake without your {what}."));
+                        say(events, tales.stolen.replace("{item}", &what));
                     }
                 } else {
                     let lost = self.purse();
                     for id in coins {
                         self.destroy_item(id);
                     }
-                    say(
-                        events,
-                        format!(
-                            "Robbed. You wake without the {} silver you had on you.",
-                            silver(lost)
-                        ),
-                    );
+                    say(events, tales.stolen_coin.replace("{amount}", &silver(lost)));
                 }
             }
             2 => {
@@ -3168,10 +3273,9 @@ impl World {
                 self.camp.points += 1;
                 say(
                     events,
-                    format!(
-                        "A legend. The camp is telling your story this morning, and most of it is true. One more development point: {} in all.",
-                        self.camp.points
-                    ),
+                    tales
+                        .legend
+                        .replace("{points}", &self.camp.points.to_string()),
                 );
             }
         }
@@ -4379,13 +4483,140 @@ mod tests {
     }
 
     #[test]
-    fn a_night_of_drink_and_dice_is_sometimes_remembered() {
+    fn the_keeper_charges_only_for_an_order_that_can_be_served() {
+        let mut w = camp(7, Background::Thief);
+        let order = |w: &mut World, fare| w.perform(Action::Deal(Deal::Order(fare)));
+        let item = |w: &World, kind| {
+            w.carried_items()
+                .into_iter()
+                .find(|&id| w.item(id).kind == kind)
+                .unwrap()
+        };
+        let skin = item(&w, ItemKind::Waterskin);
+        let start = (w.funds(), w.turn());
+        order(&mut w, Fare::Mug);
+        assert_eq!((w.funds(), w.turn()), start, "not at the counter");
+        beside(&mut w, Trader::Keeper);
+        for choice in [Fare::RefillMug, Fare::Beer, Fare::Water] {
+            assert!(!order(&mut w, choice).contains(&Event::Paid));
+            assert_eq!((w.funds(), w.turn()), start, "{choice:?} refused");
+        }
+        assert!(order(&mut w, Fare::Mug).contains(&Event::Paid));
+        let mug = item(&w, ItemKind::WoodenMug);
+        assert_eq!(
+            (w.item(mug).fuel, w.mood()),
+            (1, 0),
+            "buying is not drinking"
+        );
+        assert!(!order(&mut w, Fare::RefillMug).contains(&Event::Paid));
+        w.perform(Action::UseItem(mug));
+        assert_eq!((w.item(mug).fuel, w.mood()), (0, 1));
+        assert!(order(&mut w, Fare::RefillMug).contains(&Event::Paid));
+        assert_eq!((w.item(mug).fuel, carries(&w, ItemKind::WoodenMug)), (1, 1));
+        assert_eq!(w.funds(), start.0 - 30);
+        w.items[skin.0 as usize].fuel = 1;
+        assert!(!order(&mut w, Fare::Beer).contains(&Event::Paid));
+        order(&mut w, Fare::EmptySkin);
+        w.perform(Action::Wait);
+        assert_eq!(w.item(skin).fuel, 0);
+        assert!(order(&mut w, Fare::Beer).contains(&Event::Paid));
+        let drinks = crate::provisions::rules().skin_drinks;
+        assert_eq!(
+            (w.item(skin).kind, w.item(skin).fuel),
+            (ItemKind::BeerSkin, drinks)
+        );
+        assert!(!order(&mut w, Fare::Beer).contains(&Event::Paid));
+        for _ in 0..drinks {
+            w.perform(Action::UseItem(skin));
+        }
+        assert_eq!(
+            (w.item(skin).kind, w.item(skin).fuel),
+            (ItemKind::Waterskin, 0)
+        );
+        assert_eq!((w.funds(), w.mood()), (start.0 - 70, 1));
+        w.camp.debt = 5;
+        w.camp.debt_visits = 3;
+        assert!(!order(&mut w, Fare::Beer).contains(&Event::Paid));
+        order(&mut w, Fare::Water);
+        assert_eq!(
+            (w.item(skin).fuel, w.funds(), w.camp.debt),
+            (drinks, start.0 - 70, 5)
+        );
+        assert_eq!(w.camp.fun, 0);
+    }
+
+    #[test]
+    fn the_three_plates_show_the_real_gain_and_only_upgrades_lift_mood() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        w.player_mut().dread = 6;
+        for (fare, cost, mood, dread) in [
+            (Fare::Broth, 5, -1, 1),
+            (Fare::HotMeal, 10, 1, 1),
+            (Fare::Roast, 40, 2, 3),
+            (Fare::HotMeal, 10, 2, 1),
+        ] {
+            let deal = if fare == Fare::HotMeal {
+                Deal::Meal
+            } else {
+                Deal::Order(fare)
+            };
+            let before = w.funds();
+            let offered = w
+                .offers(Trader::Keeper)
+                .into_iter()
+                .find(|r| r.deal == deal)
+                .unwrap();
+            assert!(offered.live && offered.note.contains(&w.meal_note(fare, dread)));
+            assert!(w.perform(Action::Deal(deal)).contains(&Event::Paid));
+            assert_eq!((before - w.funds(), w.mood()), (cost, mood));
+            assert_eq!(w.player().character.mood_check(), mood.signum());
+        }
+        assert_eq!(w.player().dread, 0);
+        assert!(w.pay(w.funds(), &mut Vec::new()));
+        let before = w.turn();
+        assert!(!w
+            .perform(Action::Deal(Deal::Order(Fare::Roast)))
+            .contains(&Event::Paid));
+        assert_eq!(w.turn(), before);
+    }
+
+    #[test]
+    fn drinking_can_end_after_dark_or_cross_dawn_without_sleeping() {
+        let mut w = camp(7, Background::Thief);
+        beside(&mut w, Trader::Keeper);
+        let duration = data().camp.drinking_turns;
+        let round = Action::Deal(Deal::Revel(Revel::DrinkAndDice, 10));
+        w.skip(light::DAY_TURNS, &mut Vec::new());
+        let lamp = give(&mut w, Find::plain(ItemKind::OilLamp));
+        w.items[lamp.0 as usize].fuel = duration as u32 + 10;
+        w.items[lamp.0 as usize].lit = true;
+        w.player_mut().health.drained = 1;
+        w.player_mut().stamina = 1;
+        w.perform(round);
+        assert_eq!(w.turn(), light::DAY_TURNS + duration);
+        assert!(w.item(lamp).lit);
+        assert_eq!(w.item(lamp).fuel, 10);
+        assert_eq!(w.player().health.drained, 1);
+        assert_eq!(w.player().stamina, 1);
+        w.skip(w.until_dawn() - duration / 2, &mut Vec::new());
+        let before = w.turn();
+        w.perform(round);
+        assert_eq!((w.turn(), w.today()), (before + duration, 1));
+        assert_eq!(w.player().health.drained, 1);
+        w.perform(Action::Deal(Deal::Lodge(Lodging::Bed)));
+        assert_eq!((w.today(), w.player().health.drained), (2, 0));
+    }
+
+    #[test]
+    fn a_round_of_drink_and_dice_is_sometimes_remembered() {
         let (mut robbed, mut brawl, mut debt, mut friend, mut won, mut legend, mut quiet) =
             (0, 0, 0, 0, 0, 0, 0);
         for seed in 0..400 {
             let mut w = camp(seed, Background::Thief);
             beside(&mut w, Trader::Keeper);
             w.camp.banked = 3000;
+            let before = w.turn();
             let events = w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 200)));
             let said = messages(&events);
             assert_eq!(w.camp.points - w.camp.legend as u32, 2, "{said}");
@@ -4394,7 +4625,8 @@ mod tests {
                 w.player().health.penalty(),
                 1 + w.player().health.wounds.len() as i32
             );
-            assert!(light::turn_of_day(w.turn()) < 5);
+            assert_eq!(w.turn() - before, data().camp.drinking_turns);
+            assert_eq!(w.today(), 0, "the table is not a bed");
             if said.contains("Robbed.") {
                 robbed += 1;
                 assert_eq!(w.purse(), 0);
@@ -4417,12 +4649,12 @@ mod tests {
                 quiet += 1;
             }
         }
-        // Doubles come up one night in six, each pair as often as another.
+        // Doubles come up one round in six, each pair as often as another.
         assert!((300..=360).contains(&quiet), "{quiet}");
         for n in [robbed, brawl, debt, friend, won, legend] {
             assert!((3..=25).contains(&n), "{n}");
         }
-        // A sore head clears in the course of the morning.
+        // A sore head clears in time.
         let mut w = camp(1, Background::Thief);
         beside(&mut w, Trader::Keeper);
         w.camp.banked = 3000;
@@ -4432,7 +4664,7 @@ mod tests {
             w.perform(Action::Wait);
         }
         assert!(!w.player().health.sore_head);
-        // A small night is only a night.
+        // A small round has no wager.
         let mut w = camp(1, Background::Thief);
         beside(&mut w, Trader::Keeper);
         let events = w.perform(Action::Deal(Deal::Revel(Revel::DrinkAndDice, 10)));
@@ -4890,16 +5122,17 @@ mod tests {
         w.camp.banked = 2000;
         replay.start = w.clone();
         replay.actions.clear();
-        act(
-            &mut replay,
-            &mut w,
-            Action::Deal(Deal::Revel(Revel::DrinkAndDice, 100)),
-        );
-        act(
-            &mut replay,
-            &mut w,
-            Action::Deal(Deal::Revel(Revel::DrinkAndDice, 100)),
-        );
+        for _ in 0..2 {
+            let day = w.today();
+            act(
+                &mut replay,
+                &mut w,
+                Action::Deal(Deal::Revel(Revel::DrinkAndDice, 100)),
+            );
+            assert_eq!(w.today(), day);
+            act(&mut replay, &mut w, Action::Deal(Deal::Lodge(Lodging::Bed)));
+            assert_eq!(w.today(), day + 1);
+        }
         assert!(w.camp.points >= 2);
         let toil = w.player().character.skill(Skill::Toil);
         let packing = w.player().character.skill(Skill::Packing);

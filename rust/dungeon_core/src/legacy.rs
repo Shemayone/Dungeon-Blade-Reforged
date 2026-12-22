@@ -459,6 +459,7 @@ impl World {
         self.silver = Default::default();
         self.end_guided_trip();
         self.meetings = Default::default();
+        self.refresh_mood();
         // The camp table should not reward a successor for the dead
         // looter's hunger or thirst.
         self.larder = Default::default();
@@ -961,7 +962,8 @@ mod tests {
     fn the_next_looter_wakes_in_the_same_camp_and_the_body_lies_where_it_fell() {
         let (mut w, fell, sword) = dead_under_the_barrow();
         w.meetings.met.insert("smith".into());
-        w.meetings.mood = 2;
+        w.enjoy_fine_meal();
+        assert_eq!(w.player().character.mood_check(), 1);
         w.larder.hunger = 1;
         w.larder.thirst = 1;
         w.guests.tutorial = crate::tutorial::Tutorial::Offer;
@@ -976,6 +978,7 @@ mod tests {
         assert!(w.at_camp());
         assert!(w.meetings.met.is_empty());
         assert_eq!(w.mood(), 0);
+        assert_eq!(w.player().character.mood_check(), 0);
         assert!(w.guide_waiting());
         let p = w.player();
         assert_eq!(p.name, "Bera");
@@ -1021,7 +1024,7 @@ mod tests {
         w.set_forgiving(true);
         w.sorcery.marks = 1;
         w.meetings.met.insert("smith".into());
-        w.meetings.mood = 2;
+        w.enjoy_fine_meal();
         w.guests.tutorial = crate::tutorial::Tutorial::Offer;
         w.rituals.bag.pact = true;
         let said = messages(&w.wake_spared());
@@ -1032,7 +1035,9 @@ mod tests {
         let p = w.player();
         assert_eq!(p.name, "Ansa");
         assert!(p.alive);
-        assert_eq!(p.character, Background::Warrior.character());
+        let mut expected = Background::Warrior.character();
+        expected.set_mood_check(1);
+        assert_eq!(p.character, expected);
         assert_eq!(p.dread, 0);
         assert_eq!(p.health.wounds.len(), 1);
         assert_eq!(p.health.wounds[0].severity, crate::wound::Severity::Serious);

@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 63;
+pub const VERSION: u32 = 64;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -103,7 +103,14 @@ const MIGRATIONS: &[Migration] = &[
     before_cairn_disturbance,
     before_schools,
     before_rituals,
+    before_alehouse,
 ];
+
+// New item kinds and keeper orders are appended. Old skins contain water
+// and old meals retain their action ID, so no existing payload changes.
+fn before_alehouse(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // restore_world_tail appends the empty kit and bindings to worlds and replay starts.
 fn before_rituals(body: &[u8]) -> Result<Vec<u8>, String> {
@@ -744,6 +751,7 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
         world.restore_voice();
     }
     restore_invitation(&mut world, header.version, dir);
+    world.refresh_mood();
     Ok(world)
 }
 
@@ -1024,6 +1032,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     let version = split(bytes)?.0.version;
     let mut replay = read_replay(bytes, version)?;
     restore_invitation(&mut replay.start, version, None);
+    replay.start.refresh_mood();
     Ok(replay)
 }
 
@@ -1200,6 +1209,25 @@ mod tests {
     }
 
     #[test]
+    fn version_63_keeps_water_and_the_keepers_counter_in_worlds_and_replays() {
+        use crate::camp::{Deal, Revel};
+        let (old, _) = played(7, 0);
+        let actions = [
+            Action::Deal(Deal::Meal),
+            Action::Deal(Deal::Revel(Revel::DrinkAndDice, 10)),
+        ];
+        let w = decode_world(&old_visit(&old, 63, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(w.carried_items().iter().any(|&id| {
+            w.item(id).kind == crate::ItemKind::Waterskin
+                && w.item(id).fuel == crate::provisions::rules().skin_drinks
+        }));
+        let replay = decode_replay(&old_visit(&old, 63, Some(&actions))).unwrap();
+        assert_eq!(replay.start, old);
+        assert_eq!(replay.actions, actions);
+    }
+
+    #[test]
     fn version_62_keeps_magic_scrolls_and_actions_before_preparation() {
         let (mut old, _) = played(7, 0);
         old.teach(crate::rite::RiteId::CorpseLight);
@@ -1280,6 +1308,7 @@ mod tests {
         old.guests.tutorial = Tutorial::Off;
         let world = decode_world(&old_visit(&old, 58, None)).unwrap();
         assert_eq!(world, old);
+        assert_eq!(world.player().character.mood_check(), 1);
         assert!(world.dug.is_empty() && world.crown.is_none());
         assert_eq!(world.raids, crate::raids::Reports::default());
         let actions = [
@@ -1288,6 +1317,7 @@ mod tests {
         ];
         let replay = decode_replay(&old_visit(&old, 58, Some(&actions))).unwrap();
         assert_eq!(replay.start, old);
+        assert_eq!(replay.start.player().character.mood_check(), 1);
         assert_eq!(replay.actions, actions);
         let saved = encode(&Header::of(&world), &world).unwrap();
         assert_eq!(decode_world(&saved).unwrap(), old);

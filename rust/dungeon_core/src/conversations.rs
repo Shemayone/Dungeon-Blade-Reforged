@@ -1,4 +1,5 @@
 //! Numbered replies for people in camp, passers-by and looter crews.
+use crate::camp_walkers::Activity;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::story::Entry;
 use crate::{
@@ -58,6 +59,8 @@ struct Book {
     back: String,
     leave: String,
     street: String,
+    customers: HashMap<Activity, (String, String)>,
+    sleeper: String,
     neutral: String,
     friendly: String,
     warning: String,
@@ -169,6 +172,29 @@ impl World {
         self.nearby_walker(p).map(|w| w.background)
     }
 
+    pub fn walker_description(&self, w: crate::CampWalker) -> String {
+        let line = match w.activity {
+            Activity::Walking => {
+                return crate::text::text()
+                    .camp
+                    .passer_by
+                    .replace("{trade}", w.background.name())
+            }
+            Activity::Sleep => &book().sleeper,
+            other => &book().customers[&other].0,
+        };
+        line.replace("{trade}", w.background.name())
+            .replace("{name}", &self.walker_name(w.route))
+    }
+
+    fn walker_greeting(&self, w: crate::CampWalker) -> String {
+        let b = book();
+        b.customers
+            .get(&w.activity)
+            .map_or(&b.passers[&w.background].0, |pair| &pair.1)
+            .clone()
+    }
+
     pub fn pavilion_guard_name(inside: bool) -> &'static str {
         &sentry(inside).name
     }
@@ -186,8 +212,8 @@ impl World {
                 sentry(inside).greeting.clone(),
                 events,
             );
-        } else if let Some(bg) = self.walker_at(p) {
-            self.welcome(Speaker::Walker(p), book().passers[&bg].0.clone(), events);
+        } else if let Some(walker) = self.nearby_walker(p) {
+            self.welcome(Speaker::Walker(p), self.walker_greeting(walker), events);
         } else {
             events.push(Event::Blocked);
         }
@@ -223,7 +249,9 @@ impl World {
         if turn % interval != schedule.next_u64() % (interval / 2) {
             return;
         }
-        if let Some(w) = self.camp_walkers().into_iter().find(|w| self.beside(w.pos)) {
+        if let Some(w) = self.camp_walkers().into_iter().find(|w| {
+            w.activity == Activity::Walking && self.camp_plot(w.pos).is_none() && self.beside(w.pos)
+        }) {
             self.stop_travel(events);
             self.speak_on_road(w.pos, events);
         }
@@ -419,7 +447,7 @@ impl World {
                 let walker = self.nearby_walker(p)?;
                 let bg = walker.background;
                 let route = walker.route;
-                let (greeting, q, answer) = &b.passers[&bg];
+                let (_, q, answer) = &b.passers[&bg];
                 let (friendly, mut visitor) = self.visitor(bg);
                 if more || matches!(subject, Subject::Personal) {
                     if more {
@@ -437,7 +465,7 @@ impl World {
                     Subject::Advice if friendly => {
                         b.advice[visitor.below_incl(b.advice.len() as u32 - 1) as usize].clone()
                     }
-                    Subject::More => greeting.clone(),
+                    Subject::More => self.walker_greeting(walker),
                     _ => answer.clone(),
                 };
                 let mood = if friendly { &b.friendly } else { &b.neutral };

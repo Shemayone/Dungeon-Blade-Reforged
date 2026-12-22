@@ -641,6 +641,9 @@ pub enum ItemKind {
     BloodSpellbook,
     NecromancySpellbook,
     SpellScroll,
+    WoodenMug,
+    /// A waterskin set aside for beer until the last serving is gone.
+    BeerSkin,
 }
 
 impl ItemKind {
@@ -739,6 +742,8 @@ impl ItemKind {
         ItemKind::BloodSpellbook,
         ItemKind::NecromancySpellbook,
         ItemKind::SpellScroll,
+        ItemKind::WoodenMug,
+        ItemKind::BeerSkin,
     ];
 
     /// The kind's row in the item file.
@@ -1053,10 +1058,10 @@ impl Item {
             container: None,
             quality: kind.has_quality().then_some(Quality::PLAIN),
             lit: false,
-            fuel: if kind == ItemKind::Waterskin {
-                crate::provisions::rules().skin_drinks
-            } else {
-                kind.burn_turns()
+            fuel: match kind {
+                ItemKind::Waterskin | ItemKind::BeerSkin => crate::provisions::rules().skin_drinks,
+                ItemKind::WoodenMug => 1,
+                _ => kind.burn_turns(),
             },
             count: kind.bundle(),
             make: kind.has_make().then_some(Make::Bronze),
@@ -1123,6 +1128,7 @@ impl Item {
                     return format!("{} ({})", kind.name(), spell.name());
                 }
             }
+            ItemKind::WoodenMug | ItemKind::BeerSkin => return self.beer_name(),
             ItemKind::Waterskin => {
                 return match self.fuel {
                     0 => "waterskin, empty".to_string(),

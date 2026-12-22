@@ -16,7 +16,7 @@ The game starts fullscreen on first launch. Choose a window size under **Options
 
 Saves and settings are kept in `%APPDATA%\Godot\app_userdata\Dungeon Blade\` on Windows and `~/.local/share/godot/app_userdata/Dungeon Blade/` on Linux. The game saves when you go to the menu or quit, and there is one living looter at a time.
 
-The source build writes save version **63** and loads saves from version 48 onward.
+The source build writes save version **64** and loads saves from version 48 onward.
 
 ## Starting a looter
 
@@ -42,7 +42,11 @@ Loading an older save? If you’re out in the field, he’ll wait until you get 
 
 **Sleep in your tent** by clicking the bed on the left or using **X** beside it. Confirm to sleep until dawn for free and regain stamina. Stop any bleeding first. Camp provides food and water. Away from camp, keep rations and water in your pack for dawn. Hunger halves your stamina pool and thirst makes checks harder.
 
-Press **C** to see your mood. A hot meal, good ale or a comfortable bed can lift your spirits. Going hungry or thirsty brings them down. Only the best food, drink and rest of each day count toward good spirits, so buying the same supper twice won’t help.
+**At the alehouse**, the keeper shows how each meal will affect you before you pay. Thin broth and stale bread lower mood by 1. A hot meal raises it by 1 and roast mutton by 2. Only the best food, drink and rest of the day count. Hunger and thirst bring your spirits down. Press **C** to check your mood. Positive mood adds 1 to skill checks, negative mood takes 1 off and neutral mood leaves them unchanged.
+
+Buy a beer in a wooden mug and press **B** to drink it. Keep the mug for a cheaper refill. Bring an empty waterskin for four servings of beer or free water. The keeper has a wash tub if you want to pour out spare water. You can also use **B** beside the camp well for free water. Check your supplies before setting out. Skins stay empty until you fill them, and beer lifts your spirits but leaves you thirsty.
+
+Passing burglars stop for a drink, fill their skins and turn in at the inn or in their own tents after dark. **Drink and dice** takes an hour (360 turns). You can leave the table and keep playing. Choose a bed or the fireside to sleep until dawn.
 
 The camp is a tent town on the road: the smith, the outfitter, the fence, the bonesetter, the witch, the old diggers who sell the way to new fields, the hiring post and the alehouse. Walk into a tent to trade. Leave by the south flap and take the trail at the signpost to the field of mounds.
 

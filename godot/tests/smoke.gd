@@ -2233,12 +2233,22 @@ func _run_camp() -> void:
 	await _shot("92_alehouse_list")
 	if not game.silver_line().contains("dealing true"):
 		return _fail("the keeper's list is open")
-	# An evening of drink and dice, the cheapest there is.
-	await _keys(KEY_DOWN, 3)
+	# Play the cheapest round via the actual menu. Check both cost and duration.
+	var before_round := int(game.state_line().get_slice(" turn ", 1).get_slice(" ", 0))
+	var purse_at_bar := _silver("purse")
+	var rows: PackedStringArray = game.qa_rows().split("\n")
+	var dice_row := -1
+	for i in rows.size():
+		if rows[i].contains("Drink and dice: 10 silver"):
+			dice_row = i
+			break
+	if dice_row < 0:
+		return _fail("missing the cheapest round")
+	await _keys(KEY_DOWN, dice_row)
 	await _key(KEY_ENTER)
 	await _shot("93_drink_and_dice")
-	if _silver("purse") == 410:
-		return _fail("the evening was paid for")
+	if _silver("purse") != purse_at_bar - 100 or not game.state_line().contains(" turn %d " % (before_round + 360)):
+		return _fail("ten silver and an hour at the table " + game.state_line() + game.silver_line())
 	var f := FileAccess.open(out_dir.path_join("save_state.txt"), FileAccess.WRITE)
 	f.store_string(game.state_line())
 	f.close()
@@ -5158,6 +5168,55 @@ func _run_night() -> void:
 	if not game.dialogue_line().contains("Varashi") or game.state_line() != before or _silver("purse") != purse:
 		return _fail("advice on hiring is free")
 	await _key(KEY_ESCAPE)
+	await _on_road(KEY_KP_5, 95)
+	game.camp_checkpoint(46, 32, 0, 0, false)
+	var bar: String = game.alehouse_line()
+	if not bar.contains(" Mug 47,32") or not bar.contains(" BeerSkin 49,32"):
+		return _fail("customers at the taps " + bar)
+	await _shot("customers")
+	if not game.deal_with("keeper", "Thin broth") or not game.alehouse_line().contains("mood 0 checks 0"):
+		return _fail("poor food undoes the good rest " + game.alehouse_line())
+	if not game.qa_pick("Roast mutton") or not game.alehouse_line().contains("mood 3 checks 1"):
+		return _fail("upgrade to a fine meal " + game.alehouse_line())
+	await _shot("supper")
+	if not game.qa_pick("Beer in a wooden mug") or not game.alehouse_line().contains("WoodenMug 1"):
+		return _fail("buy a real mug of beer " + game.alehouse_line())
+	await _key(KEY_ESCAPE)
+	if not game.do_make("Drink beer from the wooden mug") or not game.alehouse_line().contains("WoodenMug 0"):
+		return _fail("drain the mug " + game.alehouse_line())
+	if not game.deal_with("keeper", "Refill a wooden mug") or not game.alehouse_line().contains("WoodenMug 1"):
+		return _fail("reuse the mug " + game.alehouse_line())
+	before = game.state_line()
+	purse = _silver("purse")
+	if not game.qa_pick("Fill a waterskin with beer") or game.state_line() != before or _silver("purse") != purse:
+		return _fail("a full waterskin must be refused without cost")
+	if not game.qa_pick("Pour out a skin") or not game.qa_pick("Fill a waterskin with beer") or not game.alehouse_line().contains("BeerSkin 4"):
+		return _fail("fill the empty skin " + game.alehouse_line())
+	await _key(KEY_ESCAPE)
+	for i in 4:
+		if not game.do_make("Drink beer from the skin"):
+			return _fail("drink beer from the skin")
+	if not game.alehouse_line().contains("Waterskin 0") or not game.alehouse_line().contains("mood 4 checks 1"):
+		return _fail("the skin is empty and the second beer earns no more mood " + game.alehouse_line())
+	purse = _silver("purse")
+	if not game.deal_with("keeper", "Fill a waterskin with water") or _silver("purse") != purse or not game.alehouse_line().contains("Waterskin 4"):
+		return _fail("free well water after the last beer " + game.alehouse_line())
+	await _key(KEY_ESCAPE)
+	game.camp_checkpoint(46, 32, 0, 0, true)
+	game.rumour_line("rich")
+	for i in 2:
+		if not game.deal_with("keeper", "Drink and dice: 10 silver"):
+			return _fail("spend an hour drinking after dusk")
+		await _key(KEY_ESCAPE)
+	game.camp_checkpoint(42, 31, 0, 0, false)
+	bar = game.alehouse_line()
+	if not bar.contains("Sleep 41,30") or not bar.contains("Sleep 42,30"):
+		return _fail("both inn bunks should be occupied " + bar)
+	await _shot("bunks")
+	game.camp_checkpoint(38, 54, 0, 0, false)
+	if not game.alehouse_line().contains("Sleep 37,54"):
+		return _fail("the ranger sleeps at home " + game.alehouse_line())
+	await _shot("sleeping")
 	await _finish()
 
 func _run_tutorial() -> void:

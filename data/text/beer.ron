@@ -1,0 +1,13 @@
+(
+    mug: "wooden mug of beer",
+    empty_mug: "wooden mug, empty",
+    last: "beer skin (one drink)",
+    skin: "beer skin ({left} drinks)",
+    drink_mug: "Drink beer from the wooden mug",
+    drink_skin: "Drink beer from the skin",
+    empty: "It is empty. The alehouse keeper can fill it again.",
+    note: "Beer lifts your mood once a day. You still need water.",
+    drank_mug: "You drain the beer and wipe the froth from the rim of the wooden mug.",
+    drank_skin: "You take a drink of beer and press the stopper back in.",
+    drained: "You drink the last of the beer. The waterskin is empty.",
+)

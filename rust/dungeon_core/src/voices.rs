@@ -1155,7 +1155,13 @@ impl World {
             v.prompt(Question::Hurt);
         }
         v.injured = wounds;
-        if action == Action::Deal(Deal::Meal) && events.contains(&Event::Paid) {
+        if matches!(
+            action,
+            Action::Deal(
+                Deal::Meal | Deal::Order(crate::camp::Fare::Broth | crate::camp::Fare::Roast)
+            )
+        ) && events.contains(&Event::Paid)
+        {
             v.prompt(Question::Meal);
         }
         if dark && now >= v.next_question {

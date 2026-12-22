@@ -12,7 +12,7 @@
         "Stay awake.",
         "Daylight filters through the blue stripe of your tent. You wake rested.",
     ),
-    mood: "Mood  {feeling} ({score})",
+    mood: "Mood  {feeling} ({score})    Checks {modifier}",
     market: ("Wanted here", "Buy back", "Bargain this visit  ·  The buyer pays {rate} in the hundred."),
     specialist_rate: "{name} offers {percent} in the hundred this visit.",
     unknown_stone: "A stone without a name fetches the price of amber.",
@@ -357,22 +357,74 @@
         ],
     ),
 
-    // What the looter remembers of a night at the alehouse, by how much
+    fare: {
+        Broth: (
+            label: "Thin broth and stale bread",
+            note: "Poor fare. {meal}",
+            served: "The bread needs a good soak. There’s barely a taste of meat in the broth.",
+        ),
+        HotMeal: (
+            label: "A hot meal",
+            note: "Good fare. {meal}",
+            served: "Hot food, and a bench out of the wind.",
+        ),
+        Roast: (
+            label: "Roast mutton and buttered roots",
+            note: "Fine fare. {meal}",
+            served: "The keeper saves you the crisp end. You mop up the gravy with warm bread.",
+        ),
+        Mug: (
+            label: "Beer in a wooden mug",
+            note: "Keep the mug. Drink from it under B, then bring it back for a cheaper refill.",
+            served: "The keeper draws a foaming beer. The wooden mug is yours to keep.",
+        ),
+        RefillMug: (
+            label: "Refill a wooden mug",
+            note: "A fresh beer in your own empty mug. Drink it under B.",
+            served: "She rinses your mug and fills it to the brim.",
+        ),
+        Beer: (
+            label: "Fill a waterskin with beer",
+            note: "{drinks} servings. Drink under B for better spirits. Keep water for thirst.",
+            served: "She draws the beer slowly and ties the neck of your skin tight.",
+        ),
+        Water: (
+            label: "Fill a waterskin with water",
+            note: "Free well water for one empty skin. Enough for {drinks} days.",
+            served: "She fills your skin from a cool stone jug and waves away your coin.",
+        ),
+        EmptySkin: (
+            label: "Pour out a skin of water",
+            note: "Empty your least full waterskin into the wash tub to make room for beer.",
+            served: "You tip the last of the water into the wash tub.",
+        ),
+    },
+    need_mug: "Bring an empty wooden mug for a refill.",
+    need_skin: "Bring an empty waterskin. You can pour spare water into the wash tub here.",
+    need_water: "You have no water to pour out.",
+    well: ("Fill an empty skin from the well for free.", "You draw up the bucket and fill the empty skin."),
+
+    // What the looter remembers of a round at the alehouse, by how much
     // was spent. The rules decide what it buys; this is only the story.
     carousing: (
+        duration: "{turns} turns at the dice table. You stay awake.",
+        wager: " The stakes are high enough to make a story.",
+        stolen: "Robbed. Someone at the table has slipped away with your {item}.",
+        stolen_coin: "Robbed. Someone at the table has lifted all {amount} silver from your purse.",
+        legend: "A legend. The camp is already telling your story, and most of it is true. One more development point brings you to {points}.",
         modest: [
-            "A quiet night: two cups, a seat by the fire, and an hour where nobody mentions the dead.",
-            "You win a hand of bones, lose two, and go to bed early and warm.",
+            "Two cups, a seat by the fire, and an hour where nobody mentions the dead.",
+            "You win a hand of bones, lose two, and push back from the table.",
             "The fiddler plays the one about the miller's wife. You find you know the words.",
         ],
         generous: [
-            "You buy a round, and then another, and by midnight half the alehouse is singing your name, wrongly.",
+            "You buy a round, and then another. Soon half the alehouse is singing your name, wrongly.",
             "Somebody's birthday. Nobody knows whose. You pay for the cake.",
             "You arm-wrestle a smith, a gravedigger and a goat. You remember beating the smith.",
         ],
         ruinous: [
-            "You wake up in a cart outside [camp] with a new tattoo, no boots, and a deed to a share of a barrow you have never heard of.",
-            "The whole camp drinks on your coin until dawn. The keeper has to send for more barrels. You are, briefly, a legend.",
+            "A man with a blue nose tries to sell you a share of a barrow. You recognise the map. You drew it.",
+            "The whole camp drinks on your coin. The keeper has to send for more barrels.",
             "You remember a wedding. You hope it was not yours.",
         ],
     ),

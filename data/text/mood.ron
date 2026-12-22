@@ -1,2 +1,6 @@
-// From the lowest spirits through the middle to the highest.
-("Miserable", "Low", "Steady", "Content", "Cheerful")
+(
+    // From the lowest spirits through the middle to the highest.
+    labels: ("Miserable", "Low", "Steady", "Content", "Cheerful"),
+    modifier: "mood",
+    meal: "Mood {before} → {after}. Checks {modifier}. Dread {old} → {new}.",
+)

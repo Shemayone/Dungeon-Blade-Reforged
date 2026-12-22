@@ -10,6 +10,16 @@ Click the bed inside your tent or press X beside it. Sleep until dawn restores s
 
 [Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She has Defence 15, three hits and a wound threshold of seven. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
 
+## An hour at the alehouse
+
+The keeper serves thin broth and stale bread for half a silver, a hot meal for one and roast mutton for four. [The menu](play/alehouse-supper.png) shows your mood and Dread before and after each meal, along with the resulting modifier to skill checks. If you have already had the roast, another plate cannot improve your mood today. Each round of Drink and dice still counts toward development points.
+
+Two silver buys a beer and the wooden mug it comes in. A refill costs one. Drink it with B. A skin of beer costs four silver for four servings. Bring an empty waterskin or pour your spare water into the wash tub. An empty skin can also take free water here or at the well with B. Save some water for the road.
+
+Watch [the bar](play/alehouse-customers.png) and the well as the day goes on. Other looters buy beer from their own trading money and carry their skins to be filled. After dark, two take [the bunks inside the inn](play/alehouse-bunks.png) and the others head back to [their own tents](play/alehouse-sleeping.png). A sleeping looter cannot be hired or hailed. The keeper stays up to serve late arrivals.
+
+Every round of Drink and dice costs 360 turns, even at night. Lamps keep burning. A round late enough can run past dawn. Only choosing to sleep gives you the benefits of a night's rest.
+
 ## The buyer's guard
 
 Return with a burial mask or reach 200 silver in sales. A guard approaches when you are free in camp. Follow his directions or call on the buyer later. One mask stays reserved, even in a porter's pack. Take it to the red pavilion yourself.
@@ -48,4 +58,4 @@ Save version 49 brings the two market stalls into existing version 48 games. Oda
 
 ## Checks
 
-The core settlement tests walk every door, try forbidden diagonals, check table range and storage, and exercise dawns and inheritance. Run `cargo test -p dungeon_core`. After building the extension and importing Godot assets, run the smoke scene with `--scenario=market`, `--scenario=settlement`, `--scenario=camp` or `--scenario=region`. Use a new throwaway folder for each `--save` argument. The smoke script clears that folder’s game saves.
+The core settlement tests walk every door, try forbidden diagonals, check table range and storage, and exercise dawns and inheritance. Run `cargo test -p dungeon_core`. After building the extension and importing Godot assets, run the smoke scene with `--scenario=market`, `--scenario=settlement`, `--scenario=camp`, `--scenario=night` or `--scenario=region`. Use a new throwaway folder for each `--save` argument. The smoke script clears that folder’s game saves.

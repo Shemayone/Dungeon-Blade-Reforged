@@ -150,12 +150,14 @@ impl World {
                 .replace("{looter}", &self.player().name)
         };
         let mut opening = render(&entry.line);
-        // Keep the buyer's current errand, a crew's terms and the news
-        // from the table. The other speakers have simple repeat greetings.
+        // Keep the buyer's errand, a crew's terms, the news at a table
+        // and what a customer says while ordering a drink.
         if matches!(
             topic,
             Topic::Greeting(_) | Topic::Crew(..) | Topic::Visit(Speaker::Bench(_), _)
-        ) {
+        ) || matches!(who, Contact::Visitor(Speaker::Walker(p)) if self.at_camp()
+            && self.walkers().iter().any(|w| w.pos == p && w.activity != crate::camp_walkers::Activity::Walking))
+        {
             opening.push(' ');
             opening.push_str(&page.line);
         }

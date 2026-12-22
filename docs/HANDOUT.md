@@ -1200,3 +1200,15 @@ The three schools each have a minor rite, two greater rites and a grand rite. Th
 - Save 63 appends the rituals record after magic in worlds and before the action list in replay starts. The kit, lessons, pact and scrying travel. Wards, waiting circles and bound actors belong to the field that owns their coordinates and IDs. Tests cover version 62 worlds and replays, prices and sacrifices, travel, the three schools, the supply kit and menu selection. The rituals run checks all twelve names, supplies, declining a sacrifice, stopping work and lighting an eternal flame.
 
 Still owed is balance from full expeditions, especially ingredient supply near the end, how often a circle survives preparation and how often players choose to sacrifice an attribute.
+
+### A busier alehouse, 22 December 2026 (save version 64)
+
+The keeper serves thin broth for half a silver, a hot meal for one and roast mutton for four. Poor food costs one mood, good food adds one and fine food adds two. Keep the existing daily best in each category so a better plate upgrades a meal and repeated orders cannot buy unlimited mood. A positive mood adds one to skill checks and a negative one takes one off. Keeping the modifier at one point lets the player see it on a roll without overwhelming training. The menu shows the result before purchase. The camp table still feeds everyone and the road still takes a toll at an unfed dawn.
+
+Two silver buys a wooden mug with beer, one refills it and four fills an empty waterskin. The last serving returns a normal empty skin. Beer gives comfort. Water remains necessary for thirst, spells and rituals. Camp no longer secretly fills skins each turn. The keeper offers free water and a wash tub for spare water, so someone starting with a full skin can choose beer. An empty skin can also be filled at the well without a trader.
+
+Drink and dice takes one hour, 360 turns, whatever the stakes. The ordinary clock runs first so a brawl on the last throw cannot bleed the looter through the preceding hour. Development points, bets, debts and sore heads still apply. A late round may cross dawn but only deliberately sleeping grants overnight recovery.
+
+Ten passing burglars take turns at the taps, draw water and retire after dark. Two use the inn bunks and eight use individual bedrolls. Keep service counters open for late arrivals. Each visitor starts with an empty skin and fills it once per day. Purchases come out of that visitor’s daily trading budget on arrival. The clock and fixed paths determine their movements, spending and greetings so a reload cannot duplicate a charge or move a sleeper. Hired walkers leave the circuit.
+
+Save 64 appends two item kinds and one keeper deal. Old meals keep their ID. Derive the check modifier from saved mood and preserve old water levels. The original 0.8 saves still have their own fixtures. Balance of the meal prices and check bonus over long expeditions remains for playtesting.

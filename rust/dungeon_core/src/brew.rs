@@ -5,7 +5,7 @@
 //! and sees to what the simpler products do when used.
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 use serde::Deserialize;
 
@@ -14,7 +14,7 @@ use crate::actor::{ActorId, ActorKind};
 use crate::ai::State;
 use crate::check::{self, Difficulty, Modifier};
 use crate::combat::Family;
-use crate::entity::{ItemId, ItemKind, ItemLocation, OpenState, StructureId, StructureKind};
+use crate::entity::{Item, ItemId, ItemKind, ItemLocation, OpenState, StructureId, StructureKind};
 use crate::geom::{Dir8, GridPos};
 use crate::loot::Find;
 use crate::noise::Sound;
@@ -23,6 +23,38 @@ use crate::task::{Job, Task};
 use crate::tile::Tile;
 use crate::world::{Event, World};
 use crate::wound::{Hurt, Location, Severity};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BeerWords {
+    mug: String,
+    empty_mug: String,
+    last: String,
+    skin: String,
+    drink_mug: String,
+    drink_skin: String,
+    empty: String,
+    note: String,
+    drank_mug: String,
+    drank_skin: String,
+    drained: String,
+}
+
+static BEER: LazyLock<BeerWords> = LazyLock::new(|| {
+    ron::from_str(include_str!("../../../data/text/beer.ron")).expect("data/text/beer.ron")
+});
+
+impl Item {
+    pub(crate) fn beer_name(&self) -> String {
+        match (self.kind, self.fuel) {
+            (ItemKind::WoodenMug, 0) => BEER.empty_mug.clone(),
+            (ItemKind::WoodenMug, _) => BEER.mug.clone(),
+            (ItemKind::BeerSkin, 1) => BEER.last.clone(),
+            (ItemKind::BeerSkin, n) => BEER.skin.replace("{left}", &n.to_string()),
+            _ => unreachable!("only mugs and beer skins carry beer"),
+        }
+    }
+}
 
 /// A recipe, by its row in `data/recipes.ron`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -893,6 +925,16 @@ impl World {
                 true,
             ),
             ItemKind::Waterskin => self.skin_label(),
+            kind @ (ItemKind::WoodenMug | ItemKind::BeerSkin) => {
+                let label = if kind == ItemKind::WoodenMug {
+                    &BEER.drink_mug
+                } else {
+                    &BEER.drink_skin
+                };
+                let live = self.item(id).fuel > 0;
+                let note = if live { &BEER.note } else { &BEER.empty };
+                (label.clone(), note.clone(), live)
+            }
             ItemKind::PartedRope => (
                 "Splice the parted rope".to_string(),
                 "Crafting at Standard, ten turns. A failure wastes the time.".to_string(),
@@ -1123,6 +1165,21 @@ impl World {
                 return cost::WAIT;
             }
             ItemKind::Waterskin => return self.use_skin(events),
+            ItemKind::WoodenMug | ItemKind::BeerSkin => {
+                let vessel = &mut self.items[id.0 as usize];
+                vessel.fuel -= 1;
+                let line = if vessel.kind == ItemKind::WoodenMug {
+                    &BEER.drank_mug
+                } else if vessel.fuel == 0 {
+                    vessel.kind = ItemKind::Waterskin;
+                    &BEER.drained
+                } else {
+                    &BEER.drank_skin
+                };
+                self.enjoy_beer();
+                say(events, line);
+                return crate::provisions::rules().drink_turns * cost::STEP;
+            }
             ItemKind::PartedRope => return self.splice(id, events),
             ItemKind::HandMirror => return self.look_under(events),
             ItemKind::HealingDraught => {
@@ -1869,15 +1926,22 @@ impl World {
         }
         let mut seen = Vec::new();
         for id in self.carried_items() {
-            let kind = self.item(id).kind;
+            let item = self.item(id);
+            let kind = item.kind;
             if seen.contains(&kind) {
                 continue;
             }
             if let Some((label, note, live)) = self.use_label(id) {
-                seen.push(kind);
+                // Empty mugs and part-used skins must not hide full ones.
+                let price = if matches!(kind, ItemKind::WoodenMug | ItemKind::BeerSkin) {
+                    item.beer_name()
+                } else {
+                    seen.push(kind);
+                    format!("have {}", self.carried_count(kind))
+                };
                 rows.push(MakeRow {
                     label,
-                    price: format!("have {}", self.carried_count(kind)),
+                    price,
                     note,
                     live,
                     act: Action::UseItem(id),
@@ -2141,6 +2205,77 @@ mod tests {
         let mut said = messages(&w.perform(Action::Make(id)));
         said.push('\n');
         said + &see_it_through(w, roll)
+    }
+
+    #[test]
+    fn beer_leaves_the_mug_and_an_empty_one_does_not_hide_a_second_drink() {
+        let b = Background::Thief;
+        let mut w = World::new_practice(9, "Ada", b.character(), Some(b));
+        w.start_at_camp(300);
+        let bag = ItemLocation::Container(w.player_bag().unwrap());
+        let a = w.spawn_item(ItemKind::WoodenMug, bag).unwrap();
+        let b = w.spawn_item(ItemKind::WoodenMug, bag).unwrap();
+        let before = w.turn();
+        let drink = u64::from(crate::provisions::rules().drink_turns);
+        assert_eq!(w.item(a).display_name(), BEER.mug);
+        w.perform(Action::UseItem(a));
+        assert_eq!(w.turn(), before + drink);
+        assert_eq!(w.item(a).location, bag);
+        assert_eq!(w.item(a).display_name(), BEER.empty_mug);
+        assert_eq!(w.mood(), 1);
+        let rows = w.making_rows();
+        let row = |id| rows.iter().find(|r| r.act == Action::UseItem(id)).unwrap();
+        assert!(!row(a).live);
+        assert!(row(b).live);
+        let said = messages(&w.perform(row(a).act));
+        assert!(said.contains(&BEER.empty));
+        assert_eq!(w.turn(), before + drink);
+        assert_eq!(w.item(b).fuel, 1);
+        w.perform(row(b).act);
+        assert_eq!(w.turn(), before + drink * 2);
+        assert_eq!(w.mood(), 1);
+        assert_eq!(w.item(b).fuel, 0);
+    }
+
+    #[test]
+    fn beer_keeps_across_saves_and_the_last_drink_returns_the_empty_skin() {
+        use crate::liquids::{Liquid, LiquidAction};
+        use crate::ritual::Ritual;
+        let mut w = world();
+        w.qa_supply_kit();
+        assert!(w.missing_materials(Ritual::WardTheThreshold).is_none());
+        let mut skin = None;
+        for id in w.carried_items() {
+            if w.item(id).kind == ItemKind::Waterskin {
+                w.items[id.0 as usize].kind = ItemKind::BeerSkin;
+                skin = Some(id);
+            }
+        }
+        let skin = skin.unwrap();
+        let bag = ItemLocation::Container(w.player_bag().unwrap());
+        let jar = w.spawn_item(ItemKind::Amphora, bag).unwrap();
+        let full = w.item(skin).fuel;
+        assert!(w.missing_materials(Ritual::WardTheThreshold).is_some());
+        let before = w.turn();
+        w.perform(Action::Liquid(LiquidAction::Fill(jar, Liquid::Water)));
+        assert_eq!(w.turn(), before);
+        assert_eq!(w.amphora_contents(jar), None);
+        assert_eq!(w.item(skin).fuel, full);
+        w.perform(Action::UseItem(skin));
+        let mut w: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
+        assert_eq!(w.item(skin).fuel, full - 1);
+        for left in (1..full).rev() {
+            assert_eq!(w.item(skin).kind, ItemKind::BeerSkin);
+            assert_eq!(w.item(skin).fuel, left);
+            assert!(w.item(skin).display_name().contains("beer"));
+            w.perform(Action::UseItem(skin));
+        }
+        assert_eq!(w.item(skin).kind, ItemKind::Waterskin);
+        assert_eq!(w.item(skin).fuel, 0);
+        assert_eq!(w.mood(), 1);
+        w.qa_provisions("water");
+        w.perform(Action::UseItem(skin));
+        assert_eq!(w.item(skin).fuel, full);
     }
 
     #[test]

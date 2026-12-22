@@ -1,45 +1,49 @@
 // Each burglar walks a loop. A stop gives x, y and extra turns spent
 // there. Join consecutive stops (including last to first) along one axis.
+// The second list takes them off the circuit. Each trip gives the first
+// turn to leave, the turn to be back, the errand and its destination.
+// Finish the current lap first. A sleeper sets off home in time to walk
+// back by dawn. The bar is south of the taps. The well is at (44,43).
 [
     // The bedrolls, the road from the gate and the dice players.
     (Ranger, [
         (39,52,0), (40,52,0), (40,53,0), (45,53,2), (45,52,0),
         (42,52,1), (42,53,0), (37,53,0), (37,52,3),
-    ]),
+    ], [(290, 420, Water, (43,43)), (1810, 2040, Mug, (47,32)), (3600, 8640, Sleep, (37,54))]),
     (Barbarian, [
         (47,49,0), (47,43,0), (48,43,2), (48,56,3), (47,56,0),
-    ]),
+    ], [(810, 1030, Mug, (47,32)), (2830, 2950, BeerSkin, (49,32)), (3820, 8640, Sleep, (42,30))]),
     (Gravedigger, [
         (43,46,0), (43,45,0), (40,45,3), (45,45,0), (45,46,2),
-    ]),
+    ], [(15, 145, Water, (43,43)), (2750, 2960, Mug, (47,32)), (3640, 8640, Sleep, (40,43))]),
     // The two counters opposite the alehouse.
     (Sorcerer, [
         (43,39,0), (46,39,0), (46,40,0), (42,40,3), (42,41,0),
         (39,41,2), (39,39,0),
-    ]),
+    ], [(15, 250, Mug, (47,32)), (2190, 2320, Water, (45,43)), (3760, 8640, Sleep, (41,30))]),
     (Knight, [
         (52,40,0), (54,40,2), (54,39,0), (58,39,0), (58,41,0),
         (50,41,3), (50,40,0),
-    ]),
+    ], [(15, 165, BeerSkin, (49,32)), (3220, 3440, Mug, (47,32)), (3800, 8640, Sleep, (50,43))]),
     // The witch's lane, the outfitter and the fence's wagon.
     (Mage, [
         (35,39,0), (36,39,0), (36,37,0), (28,37,2), (24,37,1),
         (24,38,0), (33,38,0), (33,39,0),
-    ]),
+    ], [(600, 730, Water, (43,43)), (1460, 1660, Mug, (47,32)), (3570, 8640, Sleep, (32,48))]),
     (Warrior, [
         (59,47,0), (59,45,0), (62,45,3), (65,45,0), (65,46,0),
         (60,46,0), (60,48,0), (54,48,2), (54,47,0),
-    ]),
+    ], [(1120, 1370, Mug, (47,32)), (1970, 2130, BeerSkin, (49,32)), (3690, 8640, Sleep, (54,43))]),
     (Thief, [
         (52,52,0), (53,52,4), (53,53,0), (51,53,0), (51,55,2),
         (49,55,0), (49,52,0),
-    ]),
+    ], [(310, 545, Mug, (47,32)), (1740, 1870, Water, (45,43)), (3720, 8640, Sleep, (49,49))]),
     // Smithy and north road.
     (Ranger, [
         (65,38,0), (59,38,0), (59,36,0), (65,36,3), (68,36,0),
         (68,38,1),
-    ]),
+    ], [(620, 790, BeerSkin, (49,32)), (2260, 2540, Mug, (47,32)), (3650, 8640, Sleep, (57,28))]),
     (Thief, [
         (45,25,0), (39,25,0), (39,24,2), (55,24,0), (55,25,2),
-    ]),
+    ], [(1350, 1510, Water, (43,43)), (3420, 3670, Mug, (49,32)), (3880, 8640, Sleep, (42,20))]),
 ]

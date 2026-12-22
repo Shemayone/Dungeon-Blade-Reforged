@@ -475,6 +475,55 @@ WATERSKIN = """
 ....kkkkkk
 """
 
+# The keeper ties a yellow cord round a skin of beer.
+BEER_SKIN = """
+................
+................
+......kk
+......wL
+.....kGGOk
+....kmnnGOk
+...kmnnnnOGk
+..kmnnnnnGkOk
+..kmnnnnnnmk
+..kmnnnnnnmk
+..kmnnnnnmmk
+..kmmnnnnmmk
+...kmmmmmmk
+....kkkkkk
+"""
+
+MUG_BODY = """
+.k13433221kkkkk.
+.kLLWLWLWwkLLWwk
+.kLsWLWLWwk..kWk
+.kLLWLWLWwk..kWk
+.kLLWLWLWwk..kWk
+.kLLWLWLWwk.LWwk
+.k13433221kWWwk.
+.kWLwWwWwwkkkk..
+..kkkkkkkk......
+................
+"""
+
+WOODEN_MUG = """
+................
+.....kkk........
+...kkZZFkkk.....
+..kFZZFZZFFk....
+.kZFFFEFFFek....
+.kFEGGEEOok.....
+""" + MUG_BODY
+
+EMPTY_MUG = """
+................
+................
+................
+...kkkkkkk......
+..kLLWwwWWk.....
+.kWwkkkkkWk.....
+""" + MUG_BODY
+
 HEALING_DRAUGHT = """
 ................
 ................
@@ -644,6 +693,9 @@ TOOLS = {
     "key": (KEY, ("same",), (2, 1)),
     "rations": (RATIONS, ("same",)),
     "waterskin": (WATERSKIN, ("same",)),
+    "beer_skin": (BEER_SKIN, ("same",)),
+    "wooden_mug": (WOODEN_MUG, ("same",)),
+    "empty_mug": (EMPTY_MUG, ("same",)),
     "healing_draught": (HEALING_DRAUGHT, ("same",)),
     "antidote": (ANTIDOTE, ("same",)),
     "fire_pot": (FIRE_POT, ("same",)),

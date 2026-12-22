@@ -476,8 +476,8 @@ impl Bot {
         // A shovel and a rope weigh more than the greedy will carry: the
         // buried and the fallen-in mounds are left for others.
         // Fill the waterskin.
-        self.take_offer(w, Trader::Keeper, |label, d| {
-            matches!(d, Deal::Buy(_)) && label.contains("water")
+        self.take_offer(w, Trader::Keeper, |_, d| {
+            d == Deal::Order(crate::camp::Fare::Water)
         });
         // The night by the fire, and out at dawn.
         if crate::light::daylight_left(w.turn()) + 300 < crate::light::DAY_TURNS {

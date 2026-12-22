@@ -91,7 +91,7 @@
         Smith: (door: 2, span: 1, rows: ["S.s.4", "2...3", "....."]),
         Inn: (door: 7, span: 2, rows: [
             "A+++++++++++++++",
-            ".+++........+++.",
+            ".11+........+++.",
             "......==a=......",
             "...??......~~...",
             "*.?R?r....~~~~..",
@@ -395,7 +395,17 @@
         (id: Bed, price: 2, stamina: 100, dread: 2, theft: 0, stage: Camp),
         (id: Room, price: 10, stamina: 100, dread: 4, theft: 0, stage: Palisade),
     ],
-    meal: (price: 1, dread: 1),
+    // The keeper accepts copper for the cheap end of the menu.
+    fare: [
+        (id: Broth,     tenths: 5,  dread: 1),
+        (id: HotMeal,   tenths: 10, dread: 1),
+        (id: Roast,     tenths: 40, dread: 3),
+        (id: Mug,       tenths: 20),
+        (id: RefillMug, tenths: 10),
+        (id: Beer,      tenths: 40),
+        (id: Water,     tenths: 0),
+        (id: EmptySkin, tenths: 0),
+    ],
 
     // Entertainment: least is the smallest spend that counts.
     silver_per_point: 100,
@@ -406,7 +416,9 @@
         (id: Feast, least: 150),
     ],
     bath_dread: 3,
-    // A night of drink and dice with this much spent is rolled for, and
+    // An hour at the dice table. Spending more buys rounds, not more time.
+    drinking_turns: 360,
+    // A game of drink and dice with this much spent is rolled for, and
     // with more than sore_head spent leaves one for sore_head_turns.
     carouse_from: 50,
     sore_head: 100,
