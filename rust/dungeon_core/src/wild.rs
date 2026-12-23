@@ -335,13 +335,20 @@ impl World {
     pub fn wild_line(&self) -> String {
         let p = self.player().pos;
         format!(
-            "ground {} at {},{},{} cairns {} known {}",
+            "ground {} at {},{},{} cairns {} known {} walkers {} beasts {:?}",
             self.wild.ground.map_or(-1, i32::from),
             p.level,
             p.x,
             p.y,
             self.mounds().len(),
-            self.wild.roam.cairns.len()
+            self.wild.roam.cairns.len(),
+            self.walkers().len(),
+            self.actors()
+                .filter(|(id, a)| *id != crate::ActorId::PLAYER
+                    && a.alive
+                    && a.pos.level == p.level)
+                .map(|(_, a)| a.kind)
+                .collect::<Vec<_>>(),
         )
     }
 }
@@ -685,6 +692,35 @@ mod tests {
     }
 
     #[test]
+    fn walking_meets_as_much_as_the_map_does_and_no_more() {
+        let h = moor();
+        let mut met = 0;
+        let hexes = 400;
+        let mut w = abroad(7, h);
+        enter(&mut w, &mut MemoryShelf::default(), &mut |_| {}).unwrap();
+        w.no_wandering = false;
+        let turn = w.turn();
+        let night = turn + crate::light::DAY_TURNS + 100;
+        let crowd = w.actors().count();
+        for n in 0..hexes {
+            // Half of them by day and half after dark.
+            w.time += (if n % 2 == 0 { turn } else { night } * crate::action::cost::STEP as u64)
+                .saturating_sub(w.time);
+            w.wild_settle(
+                ground::APART as u32 * crate::action::cost::STEP,
+                &mut Vec::new(),
+            );
+            if w.road_waits() {
+                met += 1;
+                w.country.met = None;
+            }
+        }
+        // 6 in 100 by day and 12 by night.
+        assert!((16..=60).contains(&met), "{met} of {hexes}");
+        assert_eq!(w.actors().count(), crowd);
+    }
+
+    #[test]
     fn over_the_edge_lies_the_next_hexagon() {
         let h = moor();
         let mut w = abroad(7, h);
@@ -749,6 +785,12 @@ mod tests {
         assert_eq!(w.mounds().len(), n as usize);
         assert_eq!(w.cairns_known(), BTreeMap::from([(h, n)]));
         assert_eq!(faults(&w), Vec::<String>::new());
+        // Nobody else knows of it.
+        w.qa_wild("mound");
+        assert!((0..200).all(|_| {
+            w.perform(Action::Wait);
+            w.walkers().is_empty()
+        }));
     }
 
     #[test]

@@ -158,6 +158,12 @@ The country has twelve fields in three rings; the old diggers sell the way to ea
 
 ![The map of the barrow country: twelve burial grounds in three rings round the camp](docs/play/region.webp)
 
+Every hexagon of that map without a burial ground can be walked on foot too, with the woods, rivers, roads and rock the map shows. On the moor lie a few lone cairns that nobody sells the way to, in other places every new game.
+
+![In an oak wood of the open country](docs/play/open-country.webp)
+
+![The map of a meadow with the river through it](docs/play/open-country-map.webp)
+
 **Options** on the menu sets the text size, high contrast colours, the window, four volumes, hints and every key. **Forgiving**, on the screen where the first looter of a world is made, makes that world forgive: a looter who goes down wakes in their tent at the next dawn with one wound dressed, and what they carried lies where they fell. F1 lists the keys; F2 opens the encyclopedia: combat, magic, cairns, creatures, skills, items and the rest of the rules.
 
 In a fight, the red square marks your chosen foe. A gold chevron at someone's feet shows who is striking. Watch for the arrow, the flash where a blow lands and the word beside the target. A wound names the part struck. Replies play in order. You can act again at once to skip the rest of the exchange. The log keeps the rolls.

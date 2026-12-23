@@ -192,8 +192,9 @@ impl World {
             self.alarm_x100[level] += 200;
         }
         if self.is_open_sky(level) {
-            // The barrows by night have their own, harder table.
-            if self.surface_night() {
+            // The barrows by night have their own, harder table. The open
+            // country has the meetings of the map (`wild_settle`).
+            if self.surface_night() && self.in_the_wild().is_none() {
                 self.under_turns += turns;
                 while self.under_turns >= CHECK_EVERY && self.over.is_none() {
                     self.under_turns -= CHECK_EVERY;

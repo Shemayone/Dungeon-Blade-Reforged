@@ -274,7 +274,9 @@ impl World {
             return crowd;
         }
         let mut crowd = Vec::new();
-        if self.player().pos.level != 0 || self.mound_info(0).is_none() {
+        // Nor does anybody pass a lone cairn: no crew knows of it.
+        let wild = self.in_the_wild().is_some();
+        if self.player().pos.level != 0 || self.mound_info(0).is_none() || wild {
             return crowd;
         }
         let walks = field_walks();
