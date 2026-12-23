@@ -437,6 +437,11 @@ impl Art {
         )
     }
 
+    /// The buyer from the red tent, where she fell.
+    pub fn her_body(&self, c: &mut Gd<CanvasItem>, at: Vector2) -> bool {
+        self.blit_sheet(c, "creatures/blood_sorceress", 3, at, false)
+    }
+
     /// The two who died over the castle gate, as they were found.
     pub fn fallen(
         &self,

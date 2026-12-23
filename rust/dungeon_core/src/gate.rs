@@ -760,6 +760,12 @@ impl World {
         }
     }
 
+    /// Where she lies, once she is beaten.
+    pub fn where_she_fell(&self) -> Option<GridPos> {
+        let her = self.her_body().map(|h| self.actor(h));
+        her.filter(|a| !a.alive).map(|a| a.pos)
+    }
+
     /// Whether she means to have it out with the looter.
     pub(crate) fn she_is_fighting(&self) -> bool {
         self.gate.field.fighting
@@ -1762,8 +1768,10 @@ mod tests {
     fn refused_or_left_waiting_she_fights() {
         let mut w = wyrm_slain();
         she_asks(&mut w);
-        says(&mut w, "claim_no");
-        assert!(w.she_is_fighting());
+        let events = says(&mut w, "claim_no");
+        let no = &crate::talk::node(Key::of("claim_no")).unwrap().answer;
+        assert!(events.contains(&Event::Message(no.clone())), "{events:?}");
+        assert!(w.she_is_fighting() && w.where_she_fell().is_none());
 
         let mut w = wyrm_slain();
         w.gate.camp.stage = Gate::Faced;
@@ -1829,6 +1837,7 @@ mod tests {
         w.hurt_creature(her, 999, &mut Vec::new());
         let events = w.perform(Action::Wait);
         assert!(told(&events, "beaten"));
+        assert_eq!(w.where_she_fell(), Some(w.actor(her).pos));
         assert!(!w.aided() && w.patron_gone());
         assert_eq!(w.her_end(), Some(text().ends["beaten"].as_str()));
         w.learn_clue(Clue::Letter);

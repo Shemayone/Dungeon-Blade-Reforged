@@ -803,6 +803,13 @@ impl INode2D for Game {
                         }
                         continue;
                     }
+                    // The last of the blood is not any heap of bones.
+                    if st.kind == StructureKind::Remains
+                        && self.world.where_she_fell() == Some(pos)
+                        && self.art.her_body(&mut canvas, at)
+                    {
+                        continue;
+                    }
                     if let StructureKind::Fallen(who) = st.kind {
                         if !self.art.fallen(&mut canvas, who, hovered, at) {
                             paint::structure(&mut canvas, st, at);

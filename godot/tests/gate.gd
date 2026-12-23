@@ -83,9 +83,8 @@ static func run(test: Node) -> void:
 	await _settle(test)
 	if not game.gate_line("").begins_with("gate Given") or not game.gate_line("").contains("tent false"):
 		return test._fail("The tent is empty. " + game.gate_line(""))
+	# She is still down there, so the journal opens at the lead.
 	await test._key(KEY_U)
-	await _settle(test)
-	await test._key(KEY_TAB)
 	await _settle(test)
 	await test._shot("10_the_leads_page")
 	await test._key(KEY_U)

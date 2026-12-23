@@ -729,8 +729,11 @@ impl World {
             None => false,
         };
         if away {
-            // An answer with a gesture in it brings its own quotation marks.
-            let line = if n.answer.contains('"') {
+            // An answer with a gesture in it brings its own quotation
+            // marks, and mostly says who is speaking.
+            let line = if n.answer.contains('"') && n.answer.contains(&name) {
+                n.answer.clone()
+            } else if n.answer.contains('"') {
                 format!("{name}: {}", n.answer)
             } else {
                 format!("{name}: \"{}\"", n.answer)
