@@ -162,6 +162,8 @@ Every hexagon of that map without a burial ground can be walked on foot too, wit
 
 Deer, rabbits, foxes and boar live in the woods and on the land beside them. They hear you before you see them, so come slowly and out of sight, or bring a bow. Meat roasted over a fire is a day's food, the outfitter buys hides, and a boar that stops and grunts at you is giving you the chance to leave.
 
+![Deer, a rabbit and a fox under the oaks](docs/play/wild-animals.webp)
+
 ![In an oak wood of the open country](docs/play/open-country.webp)
 
 ![The map of a meadow with the river through it](docs/play/open-country-map.webp)

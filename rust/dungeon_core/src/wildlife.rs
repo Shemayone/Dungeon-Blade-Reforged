@@ -1059,7 +1059,7 @@ mod tests {
     use crate::wild::{self, tests::abroad};
     use crate::world::{Interaction, InteractionTarget};
 
-    const DAY: u64 = crate::light::DAY_TURNS as u64 + crate::light::NIGHT_TURNS as u64;
+    const DAY: u64 = crate::light::DAY_TURNS + crate::light::NIGHT_TURNS;
 
     fn open(h: Hex) -> bool {
         let m = map();
