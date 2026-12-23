@@ -1673,13 +1673,14 @@ mod tests {
             assert_eq!(w.purse(), before - book().prices.fare[&fare]);
         }
         // A jug for the tables, once an evening.
-        let known = w.wild.roam.cairns.len();
+        let places = |w: &World| w.wild.roam.cairns.len() + w.wayside.rambles.tombs.len();
+        let known = places(&w);
         let liked = w.fondness(Who::Hob);
         let e = w.perform(order(Service::Round));
         assert!(e.contains(&Event::Paid), "{e:?}");
         assert!(said(&e).contains("You mark it on the map."), "{e:?}");
         assert!(!said(&e).contains('{'));
-        assert_eq!(w.wild.roam.cairns.len(), known + 1);
+        assert_eq!(places(&w), known + 1);
         assert_eq!(w.fondness(Who::Hob), liked + 1);
         let e = w.perform(order(Service::Round));
         assert_eq!(said(&e), words().round_done);
@@ -1689,11 +1690,11 @@ mod tests {
             .roam
             .cairns
             .extend(crate::wild::lone_cairns(seed).into_keys());
-        for left in (0..4).rev() {
+        while w.wayside.rambles.tombs.len() < 4 {
             let mut events = Vec::new();
             w.tale_for_a_round(&mut events);
             assert!(said(&events).starts_with("They ask where you have dug"));
-            assert!(!said(&events).contains('{'), "{left}: {events:?}");
+            assert!(!said(&events).contains('{'), "{events:?}");
         }
         // And after that they tell stories.
         let mut events = Vec::new();
