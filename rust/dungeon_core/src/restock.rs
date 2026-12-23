@@ -1738,39 +1738,48 @@ mod tests {
 
     #[test]
     fn the_gangs_dig_while_the_looter_is_away() {
-        let mut w = field();
         let plundered = |w: &World| {
             w.mounds()
                 .iter()
                 .filter(|(_, s)| *s == MoundState::Plundered)
                 .count()
         };
-        let before = plundered(&w);
-        let mut events = Vec::new();
-        let mut robbed = w.restock(&mut events).mounds_robbed;
-        let gangs = w.rivals().len() as u32;
-        assert!((GANGS.0..=GANGS.1).contains(&gangs));
-        // No gang opens more than one mound while the looter is away,
-        // and not every gang digs every time: about one mound for each
-        // of the looter's expeditions.
-        assert!(robbed <= gangs);
-        let mut trips = 1;
-        while trips < 20 {
-            let tally = w.restock(&mut events);
-            let live = w.rivals().iter().filter(|r| !r.lost).count() as u32;
-            assert!(
-                tally.mounds_robbed <= live.max(GANGS.1),
-                "{}",
-                tally.mounds_robbed
-            );
-            robbed += tally.mounds_robbed;
-            trips += 1;
+        // One run of twenty trips says little: by its dice it comes to
+        // anything from two mounds to fourteen. So eight of them.
+        const RUNS: u32 = 8;
+        let mut all = 0;
+        let mut told = None;
+        for dice in 0..RUNS {
+            let mut w = field();
+            w.play_rng = crate::rng::Rng::new(dice as u64);
+            let before = plundered(&w);
+            let mut events = Vec::new();
+            let mut robbed = w.restock(&mut events).mounds_robbed;
+            let gangs = w.rivals().len() as u32;
+            assert!((GANGS.0..=GANGS.1).contains(&gangs));
+            // No gang opens more than one mound while the looter is away,
+            // and not every gang digs every time: about one mound for every
+            // two of the looter's expeditions.
+            assert!(robbed <= gangs);
+            for _ in 1..20 {
+                let tally = w.restock(&mut events);
+                let live = w.rivals().iter().filter(|r| !r.lost).count() as u32;
+                assert!(
+                    tally.mounds_robbed <= live.max(GANGS.1),
+                    "{}",
+                    tally.mounds_robbed
+                );
+                robbed += tally.mounds_robbed;
+            }
+            assert_eq!(plundered(&w), before + robbed as usize);
+            all += robbed;
+            told = Some((w, events));
         }
         assert!(
-            (8..=35).contains(&robbed),
-            "{robbed} mounds in {trips} trips"
+            (6 * RUNS..=35 * RUNS).contains(&all),
+            "{all} mounds in {RUNS} runs of twenty trips"
         );
-        assert_eq!(plundered(&w), before + robbed as usize);
+        let (mut w, events) = told.unwrap();
         let said = messages(&events);
         assert!(w.rivals().iter().any(|r| said.contains(&r.name)), "{said}");
         // The journal has it, and it is so.

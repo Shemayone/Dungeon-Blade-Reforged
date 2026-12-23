@@ -658,19 +658,20 @@ impl World {
             want += rules().gate.alone_escort;
         }
         self.come_out(her, at);
+        let mut last = at;
         for id in &bound {
-            if let Some(p) = self.free_near(at, 3) {
+            if let Some(p) = self.at_her_back(at, last) {
                 self.come_out(*id, p);
+                last = p;
             }
         }
         while bound.len() < want {
-            let Some(id) = self
-                .free_near(at, 3)
-                .and_then(|p| self.spawn_actor(ActorKind::BloodBound, p))
-            else {
+            let place = self.at_her_back(at, last);
+            let Some(id) = place.and_then(|p| self.spawn_actor(ActorKind::BloodBound, p)) else {
                 break;
             };
             self.actors[id.0 as usize].mind.state = State::Idle;
+            last = self.actor(id).pos;
             bound.push(id);
         }
         self.gate.field.her = Some(her);

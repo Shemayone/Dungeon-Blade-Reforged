@@ -635,6 +635,25 @@ fn check_district(file: &str, t: &DistrictTheme, content: &Content, report: &mut
     if c.dead_ends > 100 || c.diagonal > 100 {
         report.add(at, "corridor shares are percentages");
     }
+    let w = &t.works;
+    if w.count.0 == 0 || w.count.0 > w.count.1 {
+        report.add(at, "works.count must be at least 1 and run from fewest to most");
+    }
+    if w.kinds.len() < w.count.1 as usize {
+        report.add(at, "works.kinds must name as many kinds as a district may have, so that none comes twice");
+    }
+    let mut kinds = BTreeSet::new();
+    for (kind, weight) in &w.kinds {
+        if *weight == 0 {
+            report.add(at, format!("works.kinds gives {kind:?} no weight"));
+        }
+        if !kinds.insert(*kind) {
+            report.add(at, format!("works.kinds names {kind:?} twice"));
+        }
+    }
+    if w.woven > 100 {
+        report.add(at, "works.woven is a percentage");
+    }
     let r = &t.rules;
     for (name, value) in [("noise_carry", r.noise_carry), ("light_burn", r.light_burn), ("dread_gain", r.dread_gain)] {
         if !(25..=400).contains(&value) {

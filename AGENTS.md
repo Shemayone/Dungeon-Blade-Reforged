@@ -57,7 +57,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 70.** From 48 on, every release's save must load in every later build (section 13).
+- **Save version 72.** From 48 on, every release's save must load in every later build (section 13).
 - **Numbers to expect from a clean checkout:** 1100 passing core library tests (4 ignored), the integration tests in `rust/dungeon_core/tests`, 35 front-end tests, 82 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
@@ -80,6 +80,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 | --- | --- |
 | `rust/dungeon_core` | Every rule. Plain Rust, no engine dependency, unit tested. |
 | `rust/dungeon_core/tests` | Integration tests: `gen_seeds`, `economy`, `budgets`, `balance`, `campaign`, `saves` (and the kept saves under `tests/saves/<release>/`) |
+| `rust/dungeon_core/examples` | `maze_map` draws a field's crypts and maze as pictures, or checks many first rolls: `cargo run --release -p dungeon_core --example maze_map -- <folder or -> <near, middle or far> <seeds>` |
 | `rust/dungeon_godot` | The GDExtension (godot-rust): drawing, sound, input, screens, test hooks |
 | `godot/` | The Godot project: `main.tscn` with the `Game` node, `project.godot`, `export_presets.cfg`, `dungeon_blade.gdextension`, art in `godot/art`, sound in `godot/audio`, fonts and opening art in `godot/front`, scripted runs in `godot/tests` |
 | `data/` | The numbers, as RON. `data/text` holds the prose. `data/stamps`, `data/districts`, `data/fields` and `data/tombs` feed the generator |
@@ -118,7 +119,7 @@ The Cargo workspace root is the repository root (`Cargo.toml`, `Cargo.lock`, `ta
 
 **Senses.** Sight is symmetric shadowcasting (`fov.rs`) lit by `light.rs` (torches, lamps, the sun); what has been seen is remembered. Noise (`noise.rs`) spreads by loudness through open ground; creatures hear it and the looter hears what is out of sight as `Event::Heard`. `noise::cue` is a sound for the player's ears only: nothing in the field hears it.
 
-**Generation.** `gen.rs` lays the surface and mounds; `field.rs` cuts each barrow's crypt from hand-drawn stamps (`stamp.rs`, `data/stamps`) by burial rank and tomb state; `maze.rs` lays the districts of the maze on a coarse grid, each by its theme (`data/districts`); `tomb.rs` sets the hand-made tombs into kept sockets; `validate.rs` refuses a field that breaks a rule, and the generator rerolls. `loot.rs` buries the goods. Generation draws from named streams of `World.rng`.
+**Generation.** `gen.rs` lays the surface and mounds; `field.rs` cuts each barrow's crypt from hand-drawn stamps (`stamp.rs`, `data/stamps`) by burial rank and tomb state, and most great barrows to a floor plan of their own (`barrows.rs`); `maze.rs` shares the maze out among districts with uneven borders, each by its theme (`data/districts`), sets down their great works (`works.rs`), cuts the corridors about those (`passages.rs`) and hangs the rooms on them; `tomb.rs` sets the hand-made tombs into kept sockets; `validate.rs` refuses a field that breaks a rule, and the generator rerolls. `loot.rs` buries the goods. Generation draws from named streams of `World.rng`.
 
 **The front end.** `Game` (`dungeon_godot/src/game.rs`) owns the `World`, turns keys and clicks into actions, plays back events (log lines, sounds, animations), and draws: the ground a chunk at a time (`chunk.rs`, redrawn only when stale), then structures, items, actors, light and the HUD. Screens (`camp_ui`, `trade_ui`, `inventory_ui`, `map_ui`, `region_ui`, `codex_ui`, `menu_ui`, `creation_ui`, `options_ui`) are their own nodes and talk back to `Game` through deferred calls.
 
@@ -192,7 +193,10 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `secrets.rs` | Fits four ordinary passages, then rolls for masonry, hidden niches and sealed side chambers from `data/secrets.ron`. Tests check original streams, reachability, both doorways, a guard and a trapped lid. `restock.rs` checks rival digs and the dead in unseen chambers. |
 | Wall finds | `data/text/secrets.ron` supplies names and messages. A wall flagstone holds a removable block. `carry.rs` tests both recesses, access, repeat visits, saves and ordinary floor stones. `haunt.rs` tests hints, `rite.rs` magical discovery. |
 | `dig.rs` | Shovel targeting and real buried entrances, with `data/dig.ron` and `data/text/dig.ron`. Tests exercise every side, gear, range, soil, interruption, saving and a rare drop. The `shovel` smoke run uses W and the context menu and surveys the ring layout. |
-| `maze.rs` (2,700) | The maze districts |
+| `barrows.rs` | Eight floor plans for the great barrows, each drawn afresh: passage grave, cross, ring, stalls, court, row, twin halls and coil. The entry holds the stair and the head chamber the lord, where there is one. Tests draw 120 of each, with and without a lord |
+| `maze.rs` (2,900) | The maze districts. Tests check that the ground is shared out unevenly, that linked neighbours have border enough for a way through, that every theme gets its great works, and that no two districts are cut alike |
+| `works.rs` (1,900) | The thirteen kinds of great work: set pieces of many rooms drawn as one thing (streets, star tombs, pillared halls, catacombs, blocks of rooms, burrows and so on). `data/districts/README.md` says what each is. Tests draw 150 of each |
+| `passages.rs` | The corridors: the eight layout recipes with their bends, slants and shifts, ways woven from work to work, and the search that takes a way round what is standing |
 | `tomb.rs` (2,900) | Hand-made tombs in kept sockets (`data/tombs`) |
 | `picture.rs` | Chambers drawn whole from one picture (`ChamberArt`), floorless ones laid over the ground |
 | `validate.rs` | What a field must be before anyone walks it |

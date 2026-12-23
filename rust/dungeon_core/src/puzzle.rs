@@ -554,6 +554,7 @@ impl World {
                             | StructureKind::Throne
                             | StructureKind::Tablet
                             | StructureKind::SecretDoor
+                            | StructureKind::Portcullis
                     )
                 });
                 if keeps {
@@ -586,7 +587,18 @@ impl World {
             .lords
             .iter()
             .any(|l| within(l.home) || l.sword.and_then(|s| self.item_pos(s)).is_some_and(within));
-        if busy || lords {
+        // Nor what another puzzle needs: it would lie behind this door.
+        let owed = self.puzzles.iter().any(|p| {
+            let goods: &[ItemId] = match &p.parts {
+                Parts::Offering { goods, .. } => goods,
+                _ => &[],
+            };
+            p.structures()
+                .iter()
+                .any(|s| within(self.structure(*s).pos))
+                || goods.iter().any(|i| self.item_pos(*i).is_some_and(within))
+        });
+        if busy || lords || owed {
             return None;
         }
         Some((door, outside))
