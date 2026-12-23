@@ -17,11 +17,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import beasts
+import folk
 import heroes
-from heroes import ALL, FIST, Kit
+from heroes import FIST, Kit
 from players import NAMES
 from sculpt import Fig
 
+ALL = {**heroes.ALL, **folk.ALL, **beasts.ALL}
 ART = Path(__file__).resolve().parents[2] / "godot" / "art"
 OUT = ART / "heroic"
 HELD = ["sword", "blade", "hungry", "speaking", "greatsword", "dagger", "spear", "pole", "axe", "greataxe",
@@ -163,7 +166,8 @@ def shared():
 def creature(name):
     """Two beats at rest, a blow and the fallen."""
     f = model(name)
-    return {f"creatures/{name}": strip([f.done(0), f.done(3), model(name, strike=True).done(), f.lie().done()])}
+    down = beasts.FALLEN.get(name, Fig.lie)(f)
+    return {f"creatures/{name}": strip([f.done(0), f.done(3), model(name, strike=True).done(), down.done()])}
 
 
 def work(job):
@@ -179,7 +183,7 @@ def save(sheets):
 
 
 def main(only):
-    jobs = [("looter", n) for n in NAMES] + [("tool", k) for k in HELD + OFF] + [("creature", n) for n in ("radnar", "barrow_lord")]
+    jobs = [("looter", n) for n in NAMES] + [("tool", k) for k in HELD + OFF] + [("creature", n) for n in ALL if n not in NAMES]
     jobs += [("seated", n) for n in NAMES]
     jobs = [j for j in jobs if not only or j[1] in only]
     with ProcessPoolExecutor() as pool:

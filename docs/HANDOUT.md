@@ -535,6 +535,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The camp and the creatures in the new style, 23 December 2026 (no save change)
+
+Petr saw ten of them, asked "Refine these first", and chose "Yes, draw them all" for the second drawing.
+
+- **Built:** 25 people of the camp and the world below and 24 creatures, each with two idle beats, a blow and a fall, in `godot/art/heroic/creatures`. The old sheets stay behind "Art style".
+- **Left as they are:** the hired hands and Maelis, which are Petr's own redraws, the Wyrm, redrawn two days ago at its own size, and the Whisperers.
+- **Still owed:** portraits that match, the ground and the walls.
+
 ### A map for every hexagon, part two: the burial fields, 23 December 2026 (save version 75)
 
 - **Built:** a field of a region is laid in the middle of its hexagon, with the ground of the country map round it, in the outline of part one. Scripted run `surroundings`; `country_ground -- <folder> <seed> fields` draws the first twelve.
@@ -555,7 +563,6 @@ Petr: "the inspiration is 1980s sword and sorcery movies and art of conan the ba
 - **Figures are mirrored in the game** instead of drawn twice, which halves the sheets. The light then comes from the other side when a looter turns, as if they turned towards it.
 - **Armour is cut to each looter.** One coat for ten bodies of different width would have hidden what tells them apart.
 - **The torch plays on the title.** Petr picked the letters lit by fire and asked to "keep animated torch, lose the coins falling and add effect of reflecting the flame in titles text". The coins were drifting sparks and are gone.
-- **Still owed:** the named people of the camp, the other creatures and the ground in the same style, and portraits that match.
 
 ### A map for every hexagon, part one: the open country, 23 December 2026 (save version 74)
 
