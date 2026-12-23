@@ -125,6 +125,8 @@ pub enum StructureKind {
     Bridal(crate::vergevil::Bed),
     /// The people below, and what stands in their two rooms (`below.rs`).
     Dweller(crate::below::Dweller),
+    /// The two who died over the castle gate (`gate.rs`).
+    Fallen(crate::gate::Fallen),
 }
 
 /// Small things that dress a chamber.
@@ -213,6 +215,7 @@ impl StructureKind {
             Self::Bridal(crate::vergevil::Bed::Hers) => "wife's coffin",
             Self::Bridal(crate::vergevil::Bed::Planks) => "plank coffin",
             Self::Dweller(who) => who.name(),
+            Self::Fallen(who) => who.name(),
         }
     }
 
@@ -276,6 +279,7 @@ impl StructureKind {
             Self::RiteAnchor => &crate::depths::words().ways.anchor_examine,
             Self::Chains => &crate::depths::words().steal.chains_examine,
             Self::Dweller(who) => who.examine(),
+            Self::Fallen(who) => who.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -676,6 +680,10 @@ pub enum ItemKind {
     /// One of the fallen in its own cloak. The fuel tells one that walked
     /// from one of ours (`below.rs`).
     WrappedBody,
+    /// The gate sergeant's last letter, and the third key to the small
+    /// gate (`gate.rs`).
+    GateLetter,
+    CastleKey,
 }
 
 impl ItemKind {
@@ -785,6 +793,8 @@ impl ItemKind {
         ItemKind::HungryBlade,
         ItemKind::SpeakingBlade,
         ItemKind::WrappedBody,
+        ItemKind::GateLetter,
+        ItemKind::CastleKey,
     ];
 
     /// The kind's row in the item file.

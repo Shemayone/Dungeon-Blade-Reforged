@@ -11,6 +11,10 @@
 //! trust 6 two of the keepers come into the deep with the looter and hold
 //! the hall's mouth against what comes after.
 //!
+//! None of that is the last of her. Once the Wyrm is dealt with, however
+//! that was, she comes for its place ([`crate::gate`]); what is said or
+//! done to her before then only sends her off.
+//!
 //! Numbers are in `data/depths.ron` under `end`, words in
 //! `data/text/depths.ron`.
 
@@ -160,6 +164,7 @@ pub(crate) fn stats_of(kind: ActorKind) -> Option<CreatureStats> {
     match kind {
         ActorKind::BloodSorceress => Some(r.sorceress),
         ActorKind::Sealkeeper => Some(r.keeper),
+        ActorKind::KingsRider => Some(crate::gate::rider_stats()),
         _ => None,
     }
 }
@@ -173,11 +178,32 @@ impl World {
         self.depths.as_mut().map(|d| &mut d.end)
     }
 
-    /// The sorceress, while she stands in the deep.
+    /// The sorceress, while she lives and has come to this field.
     pub fn the_sorceress(&self) -> Option<ActorId> {
-        self.gathering()?
-            .sorceress
-            .filter(|id| self.actor(*id).alive)
+        self.her_body().filter(|id| self.actor(*id).alive)
+    }
+
+    /// She who came here, alive or dead.
+    pub(crate) fn her_body(&self) -> Option<ActorId> {
+        self.claimant()
+            .or_else(|| self.gathering().and_then(|g| g.sorceress))
+    }
+
+    /// Those at the other end of her thread.
+    pub(crate) fn her_escort(&self) -> Vec<ActorId> {
+        self.claimants_escort()
+            .or_else(|| self.gathering().map(|g| g.escort.clone()))
+            .unwrap_or_default()
+    }
+
+    /// The two in the mouth of the hall, while they live.
+    pub(crate) fn keepers_at_the_door(&self) -> Vec<ActorId> {
+        let keepers = self.gathering().map(|g| g.keepers.clone());
+        keepers
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|k| self.actor(*k).alive)
+            .collect()
     }
 
     /// The Wyrm is bound by blood, hers or the looter's.
@@ -224,7 +250,7 @@ impl World {
     }
 
     /// Somewhere free beyond the hall's mouth, for one who comes.
-    fn beyond_the_mouth(&self, reach: i32) -> Option<GridPos> {
+    pub(crate) fn beyond_the_mouth(&self, reach: i32) -> Option<GridPos> {
         let (_, outside) = self.hall_mouth();
         let at = *outside.get(outside.len() / 2)?;
         self.free_near(at, reach)
@@ -432,13 +458,7 @@ impl World {
     /// drinks from no one.
     fn bind_the_wyrm(&mut self, how: WyrmEnd, events: &mut Vec<Event>) {
         self.story.wyrm_end = Some(how);
-        if let Some(wyrm) = self.the_wyrm() {
-            let a = &mut self.actors[wyrm.0 as usize];
-            a.mind.state = State::Dormant;
-            a.mind.last_known = None;
-            a.grabbing = false;
-            events.push(Event::Lost(wyrm));
-        }
+        self.wyrm_goes_still(events);
         if let Some(g) = self.gathering_mut() {
             g.bargain_at = None;
         }
@@ -449,19 +469,42 @@ impl World {
         }));
     }
 
+    pub(crate) fn wyrm_goes_still(&mut self, events: &mut Vec<Event>) {
+        if let Some(wyrm) = self.the_wyrm() {
+            let a = &mut self.actors[wyrm.0 as usize];
+            a.mind.state = State::Dormant;
+            a.mind.last_known = None;
+            a.grabbing = false;
+            events.push(Event::Lost(wyrm));
+        }
+    }
+
     /// The turns of those who came: hers, her blood-bound's, the
     /// keepers'; and the dead going for a keeper in their way. `None`
     /// leaves the turn to the ordinary hunt.
     pub(crate) fn gathering_turn(&mut self, id: ActorId, events: &mut Vec<Event>) -> Option<u32> {
-        let g = self.gathering()?.clone();
         let kind = self.actor(id).kind;
+        if kind == ActorKind::KingsRider {
+            return Some(self.rider_turn(id, events));
+        }
+        if self.gathering().is_none() && self.her_body().is_none() {
+            return None;
+        }
+        let g = self.gathering().cloned().unwrap_or_default();
         if kind == ActorKind::BloodSorceress {
-            return Some(self.sorceress_turn(id, &g, events));
+            return Some(if self.her_last_stand() {
+                self.her_turn(id, events)
+            } else {
+                self.sorceress_turn(id, &g, events)
+            });
         }
         if kind == ActorKind::Sealkeeper {
+            if self.keepers_turned() {
+                return None;
+            }
             return Some(self.keeper_turn(id, &g, events));
         }
-        if g.escort.contains(&id) && self.actor(id).mind.state != State::Hunting {
+        if self.actor(id).mind.state != State::Hunting && self.her_escort().contains(&id) {
             let Some(her) = self.the_sorceress() else {
                 return Some(cost::WAIT);
             };
@@ -471,7 +514,8 @@ impl World {
             }
             return Some(cost::WAIT);
         }
-        // What hunts the looter strikes at a keeper in its way.
+        // What hunts the looter strikes at a keeper, or one of the king's
+        // men, in its way.
         if self.actor(id).mind.state != State::Hunting || kind == ActorKind::LichDragon {
             return None;
         }
@@ -479,6 +523,7 @@ impl World {
         let keeper = g
             .keepers
             .iter()
+            .chain(self.kings_riders())
             .copied()
             .find(|k| self.actor(*k).alive && self.actor(*k).pos.is_adjacent(here))?;
         if here.is_adjacent(self.player().pos) && self.play_rng.below_incl(1) == 0 {
@@ -529,8 +574,9 @@ impl World {
                     && a.pos.is_adjacent(here)
                     && !matches!(
                         a.kind,
-                        ActorKind::Sealkeeper | ActorKind::Princess | ActorKind::BloodSorceress
+                        ActorKind::Sealkeeper | ActorKind::Princess | ActorKind::KingsRider
                     )
+                    && (a.kind != ActorKind::BloodSorceress || self.she_is_fighting())
                     && self.hand_of(*f).is_none()
             })
             .map(|(f, _)| f)
@@ -552,7 +598,12 @@ impl World {
 
     /// One blow between those who came and what they meet: a keeper at
     /// the dead, the dead at a keeper.
-    fn strike_one_who_came(&mut self, id: ActorId, foe: ActorId, events: &mut Vec<Event>) {
+    pub(crate) fn strike_one_who_came(
+        &mut self,
+        id: ActorId,
+        foe: ActorId,
+        events: &mut Vec<Event>,
+    ) {
         let (Some(me), Some(them)) = (self.combat_stats(id), self.combat_stats(foe)) else {
             return;
         };
@@ -586,7 +637,12 @@ impl World {
             Hurt::Serious => 2,
             Hurt::Mortal => them.hits + self.actor(foe).extra_hits,
         };
-        if self.actor(foe).kind != ActorKind::Sealkeeper {
+        let fallen = match self.actor(foe).kind {
+            ActorKind::Sealkeeper => Some(words().end.keeper_falls.as_str()),
+            ActorKind::KingsRider => Some(crate::gate::line("rider_falls")),
+            _ => None,
+        };
+        if fallen.is_none() {
             self.hurt_creature(foe, hits, events);
         } else if hits > 0 {
             let keeper = &mut self.actors[foe.0 as usize];
@@ -594,7 +650,7 @@ impl World {
             if keeper.hits_taken >= them.hits {
                 keeper.alive = false;
                 events.push(Event::ActorDied(foe));
-                events.push(Event::Message(words().end.keeper_falls.clone()));
+                events.push(Event::Message(fallen.unwrap_or_default().to_string()));
             }
         }
         if let Some(slot) = slot {
@@ -604,6 +660,9 @@ impl World {
 
     /// What can be done to her from where the looter stands.
     pub(crate) fn bargain_acts(&self, her: ActorId) -> Vec<BargainAct> {
+        if self.her_last_stand() {
+            return self.last_words(her);
+        }
         let Some(g) = self.gathering() else {
             return Vec::new();
         };
@@ -635,6 +694,9 @@ impl World {
         };
         if !self.bargain_acts(her).contains(&act) {
             return cost::WAIT;
+        }
+        if self.her_last_stand() {
+            return self.last_word(act, events);
         }
         let w = &words().end;
         match act {
@@ -676,15 +738,17 @@ impl World {
     /// She gives up the bargain and goes back up the way she came, and
     /// her blood-bound with her.
     fn she_turns(&mut self, her: ActorId, line: String, events: &mut Vec<Event>) {
-        let escort = self
-            .gathering()
-            .map(|g| g.escort.clone())
-            .unwrap_or_default();
         if let Some(g) = self.gathering_mut() {
             g.turned = true;
             g.bargain_at = None;
         }
         events.push(Event::Message(line));
+        self.she_goes(her, events);
+    }
+
+    /// She is gone from here, and her blood-bound with her.
+    pub(crate) fn she_goes(&mut self, her: ActorId, events: &mut Vec<Event>) {
+        let escort = self.her_escort();
         for id in std::iter::once(her).chain(escort) {
             if self.actor(id).alive {
                 let a = &mut self.actors[id.0 as usize];

@@ -204,6 +204,15 @@ impl World {
             events.push(Event::Dialogue(Topic::Lover));
         } else if self.lighter_position() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Below(crate::talk::Who::Lighter)));
+        } else if (self.chamberlain_position() == Some(p) || self.riders_in_camp().contains(&p))
+            && self.beside(p)
+        {
+            let near = self.chamberlain_position().is_some_and(|c| self.beside(c));
+            if near {
+                events.push(Event::Dialogue(Topic::Below(crate::talk::Who::Chamberlain)));
+            } else {
+                events.push(Event::Message(crate::gate::text().rider.examine.clone()));
+            }
         } else if self.radnar_at_alehouse() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Advice(
                 crate::tutorial::Advice::Welcome,

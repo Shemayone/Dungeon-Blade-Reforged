@@ -134,6 +134,8 @@ pub enum Interaction {
     /// Wrap a body, leave one at the three skulls, or lie down in the lit
     /// room.
     Below(crate::below::BelowAct),
+    /// Go through the pockets of one who died over the castle gate.
+    SearchFallen,
 }
 
 impl Interaction {
@@ -176,6 +178,7 @@ impl Interaction {
             Self::Bed(act) => act.label(),
             Self::Reforge => "Work the pieces of the Blade at",
             Self::Below(act) => act.label(),
+            Self::SearchFallen => "Search",
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -313,6 +316,7 @@ pub struct World<
     Elven = crate::elven::ElvenCups,
     Sword = crate::blade::Blade,
     Below = crate::below::Below,
+    Gate = crate::gate::GateState,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -571,6 +575,8 @@ pub struct World<
     /// The people below, and their two rooms if this is their field
     /// (`below.rs`).
     pub(crate) below: Below,
+    /// Who opened the castle gate, and the last of her (`gate.rs`).
+    pub(crate) gate: Gate,
 }
 
 impl World {
@@ -704,6 +710,7 @@ impl World {
             elven: Default::default(),
             blade: Default::default(),
             below: Default::default(),
+            gate: Default::default(),
         }
     }
 
@@ -1532,6 +1539,8 @@ impl World {
                 || self.fighter_position() == Some(pos)
                 || self.vergevil_position() == Some(pos)
                 || self.lighter_position() == Some(pos)
+                || self.chamberlain_position() == Some(pos)
+                || self.riders_in_camp().contains(&pos)
                 || self.pavilion_guard_at(pos).is_some()
                 || self.radnar_at_alehouse() == Some(pos))
         {
@@ -1564,6 +1573,9 @@ impl World {
                         .into_iter()
                         .map(|act| (target, Interaction::Below(act))),
                 );
+                if self.can_search_fallen(s) {
+                    out.push((target, Interaction::SearchFallen));
+                }
             }
             if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
                 out.push((target, Interaction::Travel));
@@ -1717,7 +1729,7 @@ impl World {
         }
         if let Some(a) = self.actor_at(pos).filter(|a| *a != ActorId::PLAYER) {
             let target = InteractionTarget::Actor(a);
-            if near && self.can_hail(a) {
+            if near && (self.can_hail(a) || matches!(self.at_the_end(a), Some(Some(_)))) {
                 out.push((target, Interaction::Talk));
             }
             if self.can_speak_name(a) || self.can_speak_wyrm_name(a) {

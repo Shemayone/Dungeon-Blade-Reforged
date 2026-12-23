@@ -486,6 +486,7 @@ impl World {
         // A blow at one of a gang is a blow at all of them.
         self.gang_struck(target, events);
         self.court_struck(target, events);
+        self.gate_struck(target, events);
         let name = if unaware && self.actor(target).revealed {
             format!("unsuspecting {name}")
         } else {
@@ -804,6 +805,9 @@ impl World {
         if hits == 0 {
             return;
         }
+        if let Some(other) = self.thread_takes(target, events) {
+            return self.hurt_creature(other, hits, events);
+        }
         self.necro_hurt(target, hits, events);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;
@@ -845,6 +849,7 @@ impl World {
             self.lord_falls(target, events);
             self.hand_falls(target, events);
             self.king_falls(target);
+            self.key_falls(target, events);
             if self.groom_falls(target) {
                 // He is not done yet.
             } else if self.risen_falls(target, at, events) {
@@ -907,6 +912,7 @@ impl World {
         }
         self.player_mut().stamina -= 2;
         self.court_struck(target, events);
+        self.gate_struck(target, events);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let defence = 7 + stats.might;
         let character = self.player().character.clone();

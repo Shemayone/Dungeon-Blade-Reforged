@@ -155,7 +155,8 @@ pub enum Topic {
     Lover,
     /// Radnar's, from inside the Dungeon Blade.
     Blade,
-    /// The first page of one of the people below.
+    /// The first page of one of the people below, and of those who come
+    /// about the castle gate.
     Below(crate::talk::Who),
 }
 
@@ -204,6 +205,8 @@ pub enum Portrait {
     Elder,
     Carver,
     Lighter,
+    /// The king's chamberlain.
+    Chamberlain,
 }
 
 pub struct Dialogue {
@@ -271,6 +274,11 @@ impl World {
             Topic::Talk(key) => return self.talk_page(*key),
             Topic::Lover => return self.lover_page(),
             Topic::Blade => return self.blade_page(),
+            Topic::Below(
+                who @ (crate::talk::Who::Chamberlain
+                | crate::talk::Who::Claimant
+                | crate::talk::Who::Doorkeeper),
+            ) => return self.gate_page(*who),
             Topic::Below(who) => return self.below_page(*who),
             _ => {}
         }

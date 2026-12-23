@@ -21,6 +21,7 @@ use crate::camp::Trader;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::elven::{Blood, Elven};
 use crate::entity::ItemKind;
+use crate::gate::{Clue, Gate};
 use crate::leads::{text, Known, Stage};
 use crate::{check, Action, Background, Difficulty, Event, Skill, World};
 
@@ -44,10 +45,18 @@ pub enum Who {
     Lighter,
     /// He who keeps the roll at the hiring post.
     Clerk,
+    /// The three in the grey tent.
+    Keepers,
+    /// The king's man, who wants one name (`gate.rs`).
+    Chamberlain,
+    /// [sorceress] when the Wyrm's place is empty, and the two at the
+    /// mouth of its hall.
+    Claimant,
+    Doorkeeper,
 }
 
 impl Who {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 16] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
@@ -60,6 +69,10 @@ impl Who {
         Self::King,
         Self::Lighter,
         Self::Clerk,
+        Self::Keepers,
+        Self::Chamberlain,
+        Self::Claimant,
+        Self::Doorkeeper,
     ];
 
     /// Who of these has the stall.
@@ -75,7 +88,11 @@ impl Who {
             | Self::Blade
             | Self::Elder
             | Self::King
-            | Self::Lighter => None,
+            | Self::Lighter
+            | Self::Chamberlain
+            | Self::Claimant
+            | Self::Doorkeeper => None,
+            Self::Keepers => Some(Trader::Keepers),
             Self::Clerk => Some(Trader::Hiring),
             Self::Smith => Some(Trader::Smith),
             Self::Diggers => Some(Trader::Diggers),
@@ -153,6 +170,20 @@ pub enum If {
     TableHungry,
     /// The share for the lit room lies ready.
     ShareDue,
+    /// What is settled with [sorceress] about the castle gate.
+    Gate(Vec<Gate>),
+    Clue(Clue),
+    /// All three things that say who opened it, or enough of them to
+    /// convince the king's man.
+    KnowsWho,
+    Proof,
+    /// [sorceress] has shown her face.
+    Unveiled,
+    /// How far the Sealkeepers trust the looter.
+    Trusted(u8),
+    /// Whether [princess_short] can still be brought home awake.
+    PrincessLives,
+    PrincessGone,
 }
 
 impl If {
@@ -203,6 +234,14 @@ pub enum Does {
     TakeShare,
     BuyOil,
     BuyWays,
+    SellPaper,
+    Face,
+    TakeSilver,
+    GiveHer,
+    StandWithHer,
+    Refuse,
+    LetBy,
+    BarTheWay,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -376,6 +415,14 @@ impl World {
             If::Before(beat) => !self.story.has(beat),
             If::After(beat) => self.story.has(beat),
             If::Any(of) => of.iter().any(|c| self.condition(who, c)),
+            If::Gate(_)
+            | If::Clue(_)
+            | If::KnowsWho
+            | If::Proof
+            | If::Unveiled
+            | If::Trusted(_)
+            | If::PrincessLives
+            | If::PrincessGone => self.gate_condition(c),
             _ => self.below_condition(c),
         }
     }
@@ -471,15 +518,15 @@ impl World {
         if matches!(who, Who::Elder | Who::King | Who::Lighter) {
             return self.within_below(who);
         }
+        if matches!(who, Who::Chamberlain | Who::Claimant | Who::Doorkeeper) {
+            return self.within_gate(who);
+        }
         self.at_camp()
             && match who {
                 Who::Fighter => self.fighter_near(),
                 Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
                 Who::Guide => self.guide_near(),
-                Who::Blade | Who::Elder | Who::King | Who::Lighter => false,
-                Who::Diggers | Who::Witch | Who::Sorceress | Who::Smith | Who::Clerk => {
-                    self.person_in_reach(who.trader().expect("a trader"))
-                }
+                _ => who.trader().is_some_and(|t| self.person_in_reach(t)),
             }
     }
 
@@ -511,7 +558,8 @@ impl World {
                 Portrait::Blade,
             ),
             Who::Elder | Who::King | Who::Lighter => self.below_speaker(who),
-            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk => {
+            Who::Chamberlain | Who::Claimant | Who::Doorkeeper => self.gate_speaker(who),
+            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk | Who::Keepers => {
                 let t = who.trader().expect("a trader");
                 let person = t.person();
                 (
@@ -533,8 +581,13 @@ impl World {
             Who::Guide if self.guide_gone() => Topic::Blade,
             Who::Guide => Topic::Advice(crate::tutorial::Advice::Welcome),
             Who::Sorceress => Topic::Questions,
-            Who::Elder | Who::King | Who::Lighter => Topic::Below(who),
-            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk => Topic::Visit(
+            Who::Elder
+            | Who::King
+            | Who::Lighter
+            | Who::Chamberlain
+            | Who::Claimant
+            | Who::Doorkeeper => Topic::Below(who),
+            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk | Who::Keepers => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
                 Subject::More,
             ),

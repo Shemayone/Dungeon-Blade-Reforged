@@ -1369,3 +1369,18 @@ The fifth part of the plan, and the first household in the maze. Petr agreed the
 - **What they are told.** Whether the thirty are coming back is left to the looter, and she has done the sums already.
 
 Save 70 appends `World::below`, one structure kind, one item, one actor and one action. Playtesting should check whether anybody sells the lamps, and whether three servings are too many to carry.
+
+### Who opened the gate, 22 December 2026 (save version 71)
+
+The last part of the plan, and the last fight of the game. Petr decided the answer: the buyer in the red tent opened the castle gate, she sold her sister willingly and out of envy, and whatever she regrets she will choose the power in the end.
+
+- **Three proofs, two of them needed to be sure.** A dead rider on the moor carries the sergeant's letter once an errand has been run for her. The sergeant sits in a chamber of the crypts that nobody has entered. A key with her name on it falls from the next hand of the lich to be destroyed after the letter has been read, and from any of the stronger risen when no hand is left, so that no save is shut out of it. What was read stays in the journal, so selling the letter costs only the chance to show it to the chamberlain first.
+- **He needs to have read the letter.** Without the king's own paper he will not take a name from a grave robber. He is the king's loyal man, and the traitor he hunts taught herself to be charming to his face.
+- **Four ways to leave it.** Told to her face, given to the king's man, paid to forget it, or not mentioned. Given away, her tent stands empty from then on, with no more errands and no more cup of tea. The choice cannot be undone and the reply says so.
+- **She always comes.** Four turns after the Wyrm is dealt with in any way she is beside the looter and asks. Standing with her is an ending without a fight. Anything else is the fight, in any field, until it is settled. The words that used to turn her back in the hall still do, for that hour. They do not change what she does.
+- **What was done before is in the fight.** One Hit for each point of strength from her errands. Riders at the looter's side, or one moment when she cannot go on, or neither and a third blood-bound. Her wounds go down the thread to her blood-bound first, the thread drags a looter in, and the sword she tied feeds her.
+- **The ending asks who has the Wyrm's place, not which rite was said.** A binding with the looter's own blood is no longer counted as helping her. Saves that had already ended that way keep their ending.
+- **The Sealkeepers at the door.** At full trust the eldest will say that they would let the princess die to keep the Wyrm asleep. Two of them stop anybody who carries her out while it is alive, and can be talked round, bargained with or fought. Dead or bound, they stand aside.
+- **The king can be told.** He may hear which daughter it was, or ride home without it. It pays nothing either way.
+
+Save 71 appends `World::gate`, one structure kind, two items, one actor, one interaction and a portrait. Playtesting should check whether the last fight is too hard for a looter who has just spent everything on the Wyrm.

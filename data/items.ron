@@ -58,6 +58,8 @@
     (id: Waterskin, name: "waterskin", category: Tool, size: (1, 1), weight: 10, price: 2),
     (id: WoodenMug, name: "wooden mug", category: Tool, size: (1, 1), weight: 2, price: 1),
     (id: BeerSkin, name: "beer skin", category: Tool, size: (1, 1), weight: 10, price: 2),
+    (id: GateLetter, name: "gate letter", category: Tool, size: (1, 1), weight: 0, price: 1),
+    (id: CastleKey, name: "castle key", category: Tool, size: (1, 1), weight: 2, price: 1),
     (id: WrappedBody, name: "wrapped body", category: Tool, size: (2, 3), weight: 90, price: 1),
     (id: BrideBones, name: "rolled cloak", category: Tool, size: (2, 1), weight: 30, price: 1),
     (id: BladePiece, name: "piece of a blade", category: Tool, size: (1, 1), weight: 12, price: 60),

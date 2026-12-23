@@ -369,12 +369,12 @@
         (
             id: "rescued_opposed",
             title: "The quiet moor",
-            text: "[princess_short] comes up out of the dark with you, blinking at a sky she had stopped believing in. [sorceress] is not found. The tombs go quiet, one by one, the way a house goes quiet after a fever. You are rich. You buy a farm you never visit. Sometimes, at night, you still hear digging.",
+            text: "[princess_short] comes up out of the dark with you, blinking at a sky she had stopped believing in. The tombs go quiet, one by one, the way a house goes quiet after a fever. You are rich. You buy a farm you never visit. Sometimes, at night, you still hear digging.",
         ),
         (
             id: "lost_opposed",
             title: "The last of the line",
-            text: "The rite had already closed on her, and [princess_short] does not wake. [sorceress] is gone. [king] waits at [crown_city] with a lamp in her window. He has it lit every night until he dies, and then, with no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
+            text: "The rite had already closed on her, and [princess_short] does not wake. [king] waits at [crown_city] with a lamp in her window. He has it lit every night until he dies, and then, with no heir of [royal_house] left, [realm] goes to a council of cousins who argue for a decade. [camp] stops being a camp. It becomes a town, with a wall and a mayor and a guild of diggers, and every stone in it was stolen from the dead.",
         ),
         (
             id: "rescued_aided",

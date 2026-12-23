@@ -1275,7 +1275,8 @@ impl World {
         Dir8::ALL
             .into_iter()
             .map(|d| at.offset(d.delta().0, d.delta().1))
-            .filter(|p| self.creature_can_enter(*p))
+            .filter(|p| self.is_passable(*p) && self.actor_at(*p).is_none())
+            .filter(|p| self.camp_edge(*p, at))
             .min_by_key(|p| {
                 others
                     .iter()

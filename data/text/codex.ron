@@ -4115,6 +4115,24 @@
             see_also: ["people_below"],
         ),
         (
+            id: "gate_letter",
+            kind: Item,
+            lead: [
+                "A letter from the gate sergeant of [crown_city] to the king's chamberlain. It is in the satchel of a dead rider on the moor, once the looter has run an errand for the buyer in the red tent, and it says that the castle gate was opened from inside.",
+                "The buyer pays 90 silver for it and burns it. [chamberlain] reads it and gives it back. What it says stays in the journal either way.",
+            ],
+            see_also: ["leads", "castle_key"],
+        ),
+        (
+            id: "castle_key",
+            kind: Item,
+            lead: [
+                "One of three keys to the small gate of [crown_city]. Once the [[gate_letter|sergeant's letter]] has been read, the next [[hand_of_the_lich]] to be destroyed lets it fall. With all three hands gone, any of the stronger risen may have it.",
+                "It opens nothing under these hills. The name on it is what it is worth.",
+            ],
+            notes: ["It need only be picked up once. What is written on it stays in the journal."],
+        ),
+        (
             id: "bride_bones",
             kind: Item,
             lead: [
@@ -4445,7 +4463,19 @@
                         "If her strength is 5 or more, [sorceress] comes herself with two blood-bound, walks to the Wyrm and opens her wrist over it. Twelve turns later it is bound to her and she has taken its place, unless she is stopped: spoken against once with [[empathy|Empathy]] at Severe within 3 tiles, or killed, which drops her blood-bound with her.",
                         "With her letters whole, the looter knows her rite as well as she does: they can break it outright, or, once she has begun, put their own blood in the line and take the Wyrm for themselves.",
                         "The blood rite said in the hall calls her down to the bargain, whatever her strength.",
-                        "If the keepers trust the looter fully, two of them come into the hall with the looter and hold its mouth against what follows.",
+                        "If the keepers trust the looter fully, two of them come into the hall with the looter and hold its mouth against what follows. They will not let the princess be taken past them while the Wyrm lives: they can be talked round with [[empathy|Empathy]], easier for a looter their eldest has confided in, or with 3 in [[guts|Guts]]. Whoever fights them loses the keepers' trust for good, and their tent with it.",
+                    ],
+                ),
+                (
+                    heading: "Her last offer",
+                    list: [
+                        "Four turns after the Wyrm is dealt with, in whatever way, [sorceress] comes for its place, wherever the looter is. Turned back in the hall before that, she comes all the same. She asks the looter to stand beside her, and waits 12 turns for an answer.",
+                        "A looter who agrees has no fight. Nobody else can talk her out of it: anybody who refuses, or strikes her, has to fight her, and she follows them from field to field until it is settled.",
+                        "She has 10 Hits, 1 more for each point of her strength, and her blood-bound take every wound meant for her until they fall. Every 6 turns she throws her thread up to 7 tiles. [[dodge|Dodge]] at Hard slips it, and otherwise it drags the looter to her feet.",
+                        "What was settled about the castle gate counts now. Told to her face and to nobody else, she falters for 3 turns at half her Hits, with 4 less Defence. Given to [chamberlain], she has three of his riders to deal with. A looter who took her silver, or said nothing, meets her with 4 more Hits and a third blood-bound.",
+                        "[[empathy|Empathy]] at Severe within 3 tiles, once, does not stop her but shakes her: 3 turns off her guard, and 3 less Attack for the rest of the fight. With her letters whole, her rite can be said backwards, which drops her blood-bound.",
+                        "The [[hungry_blade]] was tied by her. While the looter carries it she sets its hunger on them every 8 turns: 4 stamina gone, and 1 Hit back to her.",
+                        "If the princess was brought out with the Wyrm alive, [sorceress] stands on the way out and holds it back. Refused, she lets go of it.",
                     ],
                 ),
                 (
@@ -4453,8 +4483,9 @@
                     list: [
                         "From the day the way down opens, the rite on the princess closes in ten days; the days left show on the status line. After that she does not wake, though she can still be carried out.",
                         "The story ends the first time the looter is in camp once her fate is settled: brought home, lost, or the rite closed with her still below.",
-                        "Rescued: she left the deep before the rite closed and came home alive. Aided: the blood rite was said, or the Wyrm was bound with blood. The two questions choose one of four endings, closed by a word on how the Wyrm was dealt with.",
-                        "The king's reward: if she was rescued, her father comes to the camp before the ending and pays 10,000 silver and a hall in [crown_city]. Both are paid whether or not they are asked for, once for the whole camp. The hall gives every later looter 3 more points at creation. Asking for a daughter's hand is [[empathy|Empathy]] at Hard, once: +1 if the Wyrm is dead, -2 if blood was used. She may say no.",
+                        "Rescued: she left the deep before the rite closed and came home alive. Aided: the looter stood beside [sorceress] while she took the Wyrm's place. The two questions choose one of four endings, closed by a word on how the Wyrm was dealt with.",
+                        "The king's reward: if she was rescued, her father comes to the camp before the ending and pays 10,000 silver and a hall in [crown_city]. Both are paid whether or not they are asked for, once for the whole camp. The hall gives every later looter 3 more points at creation. Asking for a daughter's hand is [[empathy|Empathy]] at Hard, once: +1 if the Wyrm is dead, -2 if her sister has taken its place. She may say no.",
+                        "A looter who knows who opened his gate can tell him, or let him ride home without it.",
                         "After the ending the game goes on: the camp is still there in the morning, and so are the barrows.",
                     ],
                 ),

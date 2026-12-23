@@ -145,14 +145,15 @@ impl World {
         self.walk_her_patrol();
     }
 
-    /// The keepers stay only for the quiet moor.
+    /// The keepers stay only for the quiet moor, and for nobody who
+    /// fought two of them.
     pub(crate) fn keepers_stay(&self) -> bool {
-        self.after().is_none_or(|a| a == After::QuietMoor)
+        !self.keepers_fought() && self.after().is_none_or(|a| a == After::QuietMoor)
     }
 
     /// Takes the grey tent down, if it stands and the keepers do not
     /// stay. Whether it came down.
-    fn strike_keepers_tent(&mut self) -> bool {
+    pub(crate) fn strike_keepers_tent(&mut self) -> bool {
         if self.keepers_stay() {
             return false;
         }

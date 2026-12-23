@@ -228,8 +228,9 @@ impl World {
         // A Wyrm put down outside the deep (the tests', the old scripts')
         // fights as a plain creature.
         let wyrm = self.depths.as_ref()?.wyrm.clone();
-        // Bound with blood, it lies where it is and does nothing.
-        if self.wyrm_bound_by_blood() {
+        // Bound with blood, or held back by hers, it lies where it is and
+        // does nothing.
+        if self.wyrm_bound_by_blood() || self.she_holds_the_stair() {
             return Some(cost::WAIT);
         }
         let r = &rules().wyrm;

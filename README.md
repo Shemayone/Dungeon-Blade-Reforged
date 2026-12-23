@@ -78,6 +78,10 @@ Once she has trained you or gone out with you, ask her what she’s counting. He
 
 ![The lit room in the maze, with its long table](docs/play/below.png)
 
+**Who opened the gate.** The king's daughters were taken through a gate that was opened from inside. His chamberlain comes to the camp with six riders to find out by whom. There is a dead rider on the moor with a letter in his satchel, a sergeant who got further than he did, and a key. What you do with a name once you have it is up to you, and it follows you all the way down. Dealing with the Wyrm is no longer the last thing you have to do.
+
+![The king's chamberlain at the hiring post](docs/play/gate.png)
+
 Check her combat stats in the conversation before hiring. Varashi has Defence 15 and can take three hits. In the field, press **O** and select one of her orders to see her remaining hits and contract. A graze or light wound costs a hired hand one hit, a serious wound costs two and a mortal wound kills. Hired hands die when they run out of hits. They do not bleed.
 
 Across from the alehouse, Oda Venn buys figurines, burial masks and vessels. Silas Marr buys jewellery and gems. Point at a find in your pack to see the offer. A green border means the buyer will pay. A red one means the buyer fears a curse. Listen to the warning for a clue about where to try next. Garrow still buys general loot at the wagon.

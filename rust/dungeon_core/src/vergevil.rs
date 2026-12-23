@@ -484,6 +484,14 @@ impl World {
             | Does::ImbueElf
             | Does::ListenThrough
             | Does::FreeHim => return self.blade_deed(does, events),
+            Does::SellPaper
+            | Does::Face
+            | Does::TakeSilver
+            | Does::GiveHer
+            | Does::StandWithHer
+            | Does::Refuse
+            | Does::LetBy
+            | Does::BarTheWay => return self.gate_deed(does, events),
             _ => return self.below_deed(does, events),
         }
         false

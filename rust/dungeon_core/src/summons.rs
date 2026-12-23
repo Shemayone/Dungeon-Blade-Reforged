@@ -68,7 +68,8 @@ impl World {
     /// summons. The flag is true for the bodyguard inside. The renderer
     /// applies visibility and roof cover, as for other people in camp.
     pub fn pavilion_guards(&self) -> Vec<(GridPos, bool)> {
-        if !self.at_camp() {
+        // Nobody guards an empty tent.
+        if !self.at_camp() || self.patron_gone() {
             return Vec::new();
         }
         self.guard_posts(self.free_for_visitor())
