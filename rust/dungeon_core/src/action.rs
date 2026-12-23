@@ -134,6 +134,15 @@ pub enum Action {
     Say(crate::talk::Key),
     /// Use the Dungeon Blade for something other than a blow.
     Blade(crate::blade::BladeAct),
+    /// Walk to a hexagon of the country beside the one the looter is on.
+    /// From a signpost this is how they set out.
+    Cross(crate::country::Hex),
+    /// Go in at the camp's gate or into the field the looter stands by.
+    ComeIn,
+    /// Answer what stands in the way, by the place of the answer.
+    AnswerRoad(u8),
+    /// Sleep out in the country until the dawn.
+    Bivouac,
 }
 
 /// Costs in hundredths of a turn.
@@ -255,9 +264,21 @@ impl World {
         } else {
             action
         };
+        // Out in the country only the country's own actions are taken, and
+        // nothing of the camp or the field is settled before they come in.
+        let country = self.abroad().is_some() || World::is_country(action);
+        if country {
+            self.country_act(action, &mut events);
+            if self.abroad().is_some() || self.over.is_some() {
+                self.settle_dread(&mut events);
+                return events;
+            }
+        }
         let nocked = std::mem::take(&mut self.perks.nocked);
         // In a panic the looter's legs are not the player's to command.
-        let spent = if self.panic_left > 0 && !self.player().health.is_down() {
+        let spent = if country {
+            0
+        } else if self.panic_left > 0 && !self.player().health.is_down() {
             self.panic_step(&mut events)
         } else {
             self.panic_left = 0;
@@ -466,6 +487,9 @@ impl World {
             Action::Confide(t) => self.confide(t, events),
             Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
+            Action::Cross(_) | Action::ComeIn | Action::AnswerRoad(_) | Action::Bivouac => {
+                unreachable!("settled in perform")
+            }
             Action::AnswerGhost(..)
             | Action::Meet(_)
             | Action::DivideSilver(..)

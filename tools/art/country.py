@@ -1,0 +1,752 @@
+"""The country round the camp as a drawn map: the land, and the marks that
+stand on it.
+
+    ONLY=country python3 tools/art/build.py --extra
+
+It reads the hexagons, the road and the places from data/country.ron, so
+that the picture is of the country the rules walk through. Woods, ranges,
+hills and reeds are small drawings seen from the side, set thickly over
+all of their hexagons; nothing of the grid is in the picture. Needs scipy.
+
+land.png   1896x1037: hexagon (q, r) has its middle at x = 48 + 72q,
+           y = 42 + 83r, and 41 lower in the odd columns.
+marks.png  six by three frames of 96x90, the hexagon's middle at (48, 48):
+           the camp, the fields of the region in their order, one of each
+           kind of field for the lands beyond (cairns, barrows, maze,
+           deep), and the town the camp may become.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import re
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
+
+DATA = Path(__file__).resolve().parents[2] / "data" / "country.ron"
+STEP_X, STEP_Y, LOWER = 72, 83, 41
+LEFT, TOP = 48, 42
+FRAME = (96, 90)
+INK = (24, 22, 18)
+
+
+def read_country():
+    """The rows, the road, the camp and the fields of data/country.ron."""
+    source = re.sub(r"//.*", "", DATA.read_text())
+
+    def part(name):
+        return re.search(rf"\b{name}: (\[.*?\]|\(.*?\)),\n", source, re.S)[1]
+
+    def places(name):
+        return [(int(q), int(r)) for q, r in re.findall(r"\((\d+), (\d+)\)", part(name))]
+
+    rows = re.findall(r'"(\w[^"]*|\.[^"]*)"', part("rows"))
+    return rows, places("road"), places("camp")[0], places("fields")
+
+
+def middle(q, r, dx=0, dy=0):
+    return (LEFT + q * STEP_X + dx, TOP + r * STEP_Y + (LOWER if q % 2 else 0) + dy)
+
+
+# ---- shared drawing
+
+
+def tones(value, ramp):
+    n = len(ramp)
+    return np.array(ramp)[np.clip((np.clip(value, 0, 0.99) * n).astype(int), 0, n - 1)]
+
+
+def outlined(colour, mask, ink=INK):
+    """A picture of the mask with one dark pixel round it."""
+    h, w = mask.shape
+    out = np.zeros((h + 2, w + 2, 4), "u1")
+    m = np.pad(mask, 1)
+    out[1:-1, 1:-1, :3] = colour
+    out[..., 3] = m * 255
+    edge = ~m & (np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1))
+    out[edge] = (*ink, 255)
+    return Image.fromarray(out)
+
+
+def melt(image, rng, over):
+    """Thins the foot of a picture out, so that ranges run together."""
+    a = np.array(image)
+    h = a.shape[0]
+    keep = np.clip((h - np.arange(h)) / over, 0, 1)[:, None]
+    a[..., 3] = (a[..., 3] * (rng.random(a.shape[:2]) < keep)).astype("u1")
+    return Image.fromarray(a)
+
+
+def noise(cell, seed, w, h):
+    grid = np.random.default_rng(seed).random((h // cell + 3, w // cell + 3)).astype("f4")
+    return zoom(grid, cell, order=3)[:h, :w]
+
+
+def spline(points, step=2.0):
+    points = [points[0], *points, points[-1]]
+    out = []
+    for i in range(1, len(points) - 2):
+        a, b, e, f = (np.array(p, float) for p in points[i - 1 : i + 3])
+        k = max(2, int(np.hypot(*(e - b)) / step))
+        for t in np.arange(k) / k:
+            out.append(
+                0.5
+                * (
+                    2 * b
+                    + (e - a) * t
+                    + (2 * a - 5 * b + 4 * e - f) * t * t
+                    + (3 * b - a - 3 * e + f) * t**3
+                )
+            )
+    out.append(np.array(points[-1], float))
+    return np.array(out)
+
+
+def wander(points, seed, sway=5):
+    """A line through the points that never runs quite straight."""
+    line = spline(points)
+    g = np.random.default_rng(seed)
+    n = len(line)
+    k = np.arange(n)
+    off = sum(
+        np.sin(k * 2 * math.pi / length + g.random() * 6) * a
+        for length, a in ((26, 0.45), (43, 0.7), (71, 0.8))
+    )
+    off = off * sway * np.minimum(1, np.minimum(k, n - 1 - k) / 14)
+    along = np.gradient(line, axis=0)
+    along /= np.maximum(1e-6, np.hypot(along[:, 0], along[:, 1]))[:, None]
+    return line + np.stack([-along[:, 1], along[:, 0]], -1) * off[:, None]
+
+
+# ---- what grows and stands on the land
+
+GREEN = [(25, 36, 20), (38, 54, 26), (55, 74, 33), (77, 97, 42), (104, 121, 54)]
+OAK = [(29, 35, 18), (46, 54, 24), (66, 75, 31), (91, 98, 40), (120, 122, 54)]
+AUTUMN = [(54, 26, 14), (92, 44, 20), (134, 68, 28), (170, 96, 40), (198, 132, 62)]
+PINE = [(17, 30, 27), (25, 43, 36), (36, 59, 47), (50, 78, 58), (70, 99, 70)]
+ROCK = [(39, 38, 40), (55, 54, 56), (77, 75, 75), (104, 101, 97), (134, 130, 122), (163, 158, 147)]
+SNOW = [(120, 134, 142), (160, 173, 177), (205, 212, 209), (232, 234, 226)]
+HILL = [(52, 48, 30), (70, 65, 38), (91, 85, 49), (113, 105, 62), (135, 125, 76)]
+
+
+def oak(ramp, seed):
+    g = random.Random(seed)
+    w, h = 17, 19
+    y, x = np.mgrid[0:h, 0:w]
+    mask = np.zeros((h, w), bool)
+    light = np.zeros((h, w))
+    crowns = [(8, 8, 6)] + [
+        (8 + g.uniform(-4.5, 4.5), 7 + g.uniform(-3.5, 3.5), g.uniform(3, 4.4)) for _ in range(5)
+    ]
+    for bx, by, r in sorted(crowns, key=lambda b: -b[2] + b[1] * 0.2):
+        on = np.hypot(x - bx, y - by) < r
+        mask |= on
+        light = np.where(on, 0.5 - ((x - bx) * 0.32 + (y - by) * 0.5) / r * 0.62, light)
+    light = light + np.random.default_rng(seed).normal(0, 0.09, (h, w))
+    colour = tones(light, ramp)
+    trunk = np.zeros_like(mask)
+    trunk[13:18, 7:10] = True
+    trunk &= ~mask
+    colour[trunk] = (58, 40, 26)
+    return outlined(colour, mask | trunk)
+
+
+def pine(seed):
+    g = random.Random(seed)
+    w, h = 13, 22
+    y, x = np.mgrid[0:h, 0:w]
+    mask = np.zeros((h, w), bool)
+    light = np.zeros((h, w))
+    for i in range(19):
+        tier = (i % 6) / 6
+        half = 0.6 + i * 0.24 + tier * 1.7
+        on = (y == i) & (abs(x - 6 + g.uniform(-0.4, 0.4)) <= half)
+        mask |= on
+        light = np.where(on, 0.62 - (x - 6) / 7 * 0.45 - tier * 0.28, light)
+    light = light + np.random.default_rng(seed).normal(0, 0.07, (h, w))
+    colour = tones(light, PINE)
+    trunk = np.zeros_like(mask)
+    trunk[19:22, 5:8] = True
+    colour[trunk] = (48, 34, 24)
+    return outlined(colour, mask | trunk)
+
+
+def bare_tree(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (19, 21))
+    d = ImageDraw.Draw(image)
+
+    def limb(x, y, angle, length, depth):
+        to = (x + math.cos(angle) * length, y + math.sin(angle) * length)
+        colour = (38, 30, 24, 255) if depth < 2 else (66, 54, 42, 255)
+        d.line([(x, y), to], fill=colour, width=2 if depth == 0 else 1)
+        if depth < 3:
+            for turn in (-0.6, 0.55):
+                limb(*to, angle + turn + g.uniform(-0.2, 0.2), length * 0.7, depth + 1)
+
+    limb(9, 20, -1.57, 7, 0)
+    return image
+
+
+def mountain(seed, snow=True, size=1.0):
+    g = random.Random(seed)
+    rng = np.random.default_rng(seed)
+    w = int(74 * size * g.uniform(0.85, 1.15))
+    h = int(66 * size * g.uniform(0.85, 1.2))
+    y, x = np.mgrid[0:h, 0:w].astype("f4")
+    down = np.arange(h)
+
+    def jag(amp):
+        a = np.zeros(h)
+        for p in (17, 9, 4):
+            knots = np.arange(0, h + p, p)
+            a += np.interp(down, knots, rng.normal(0, amp * p / 17, len(knots)))
+        return a
+
+    peak = w * g.uniform(0.4, 0.58)
+    t = down / h
+    left = peak - (peak - 1) * t**1.12 + jag(3) * np.minimum(1, t * 4)
+    right = peak + (w - peak - 1) * t**1.08 + jag(3) * np.minimum(1, t * 4)
+    left[0], right[0] = peak - 1, peak + 1
+    ridge = peak + np.cumsum(rng.normal(0.12, 0.75, h)) + jag(2.4) * np.minimum(1, t * 3)
+    mask = (x >= left[:, None]) & (x <= right[:, None])
+    side = x - ridge[:, None]
+    light = np.where(side < 0, 0.76, 0.27)
+    # Spurs run out and down from the ridge, lit on their left.
+    for k in range(6):
+        y0 = int(h * g.uniform(0.12, 0.7))
+        slope = g.uniform(0.35, 0.8) * (-1 if k % 2 else 1)
+        run = ridge[y0] + np.cumsum(np.full(h, slope) + rng.normal(0, 0.5, h))
+        spur = np.zeros(h)
+        spur[y0:] = run[: h - y0]
+        dx = x - spur[:, None]
+        below = down[:, None] - y0
+        wide = np.minimum(9, 2 + below * 0.4)
+        light = np.where((below >= 0) & (dx >= 0) & (dx < wide), light - 0.24, light)
+        light = np.where((below >= 0) & (dx < 0) & (dx > -wide * 0.7), light + 0.16, light)
+    light += rng.normal(0, 0.04, (h, w))
+    light += gaussian_filter(rng.normal(0, 1, (h, w)), (3, 1)) * 0.35
+    light -= np.clip(y / h - 0.72, 0, 1) * 0.35
+    colour = tones(light, ROCK)
+    if snow:
+        line = h * g.uniform(0.26, 0.42) + gaussian_filter(rng.normal(0, 1, w), 1.3) * 9
+        on = y < line[None, :] + np.where(side < 0, 4, -3)
+        colour = np.where(on[..., None], tones(light, SNOW), colour)
+    return melt(outlined(colour, mask), rng, 11)
+
+
+def hill(seed):
+    g = random.Random(seed)
+    rng = np.random.default_rng(seed)
+    w, h = g.randrange(38, 58), g.randrange(14, 22)
+    y, x = np.mgrid[0:h, 0:w].astype("f4")
+    across = np.arange(w)
+    peak = g.uniform(0.38, 0.6) * w
+    rise = np.where(across < peak, across / peak, (w - 1 - across) / (w - 1 - peak))
+    top = h - 1 - np.sin(rise * 1.57) ** 1.25 * (h - 2) + gaussian_filter(rng.normal(0, 1, w), 2)
+    light = 0.72 - (x - peak) / w * 0.95 - (y - top[None, :]) / h * 0.12
+    for _ in range(7):
+        x0 = peak + g.uniform(-2, w * 0.42)
+        fall = y - (np.interp(x0, across, top) + 1)
+        dx = x - (x0 + fall * g.uniform(0.2, 0.9))
+        light = np.where((fall >= 0) & (fall < h * 0.6) & (abs(dx) < 0.8), light - 0.26, light)
+    light += rng.normal(0, 0.04, (h, w))
+    return melt(outlined(tones(light, HILL), y >= top[None, :]), rng, 7)
+
+
+def tuft(seed, colours):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (17, 13))
+    d = ImageDraw.Draw(image)
+    for _ in range(g.randrange(5, 9)):
+        a = -1.57 + g.uniform(-0.95, 0.95)
+        length = g.uniform(5, 11)
+        foot = (8 + g.uniform(-2, 2), 12)
+        d.line(
+            [foot, (8 + math.cos(a) * length, 12 + math.sin(a) * length)],
+            fill=(*g.choice(colours), 255),
+        )
+    return image
+
+
+def heather(seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (18, 8))
+    d = ImageDraw.Draw(image)
+    for _ in range(16):
+        x, y = g.randrange(18), g.randrange(8)
+        colour = g.choice([(97, 68, 74), (120, 82, 86), (70, 66, 40), (82, 80, 46)])
+        d.line([(x, y), (x + 1, y)], fill=(*colour, 255))
+    return image
+
+
+def boulder(seed):
+    g = random.Random(seed)
+    w, h = g.randrange(5, 11), g.randrange(4, 8)
+    y, x = np.mgrid[0:h, 0:w]
+    mask = ((x - w / 2 + 0.5) / (w / 2)) ** 2 + ((y - h + 1) / h) ** 2 <= 1
+    return outlined(tones((0.8 - x / w * 0.6) * np.ones((h, w)), ROCK), mask)
+
+
+def strip_field(seed):
+    """A ploughed strip."""
+    g = random.Random(seed)
+    w, h, lean = g.randrange(30, 46), g.randrange(18, 26), 8
+    image = Image.new("RGBA", (w + 10, h))
+    d = ImageDraw.Draw(image)
+    earth, furrow = g.choice(
+        [
+            ((150, 130, 66), (122, 103, 52)),
+            ((112, 118, 58), (92, 98, 48)),
+            ((116, 86, 54), (94, 68, 44)),
+            ((136, 128, 76), (108, 102, 58)),
+        ]
+    )
+    d.polygon(
+        [(lean, 0), (w + lean, 0), (w, h - 1), (0, h - 1)],
+        fill=(*earth, 255),
+        outline=(40, 42, 24, 255),
+    )
+    for k in range(3, w, 4):
+        d.line([(lean + k, 2), (k, h - 3)], fill=(*furrow, 255))
+    return image
+
+
+# ---- the land
+
+GROUND = {
+    ".": [(88, 86, 52), (98, 95, 57), (109, 104, 63)],
+    "g": [(84, 96, 48), (95, 107, 53), (107, 118, 60)],
+    "a": [(98, 102, 50), (108, 111, 55), (120, 121, 62)],
+    "m": [(66, 79, 58), (75, 89, 64), (85, 98, 68)],
+    "F": [(48, 60, 32), (54, 67, 35), (61, 74, 39)],
+    "P": [(40, 55, 40), (46, 61, 44), (52, 68, 48)],
+    "H": [(92, 86, 56), (104, 96, 62), (116, 107, 69)],
+    "M": [(80, 78, 68), (90, 87, 75), (102, 98, 84)],
+    "L": [(66, 79, 58), (75, 89, 64), (85, 98, 68)],
+}
+
+# Each water by the points it runs through (a hexagon, and how far from its
+# middle), its seed, its sway, and its width at the head and at the foot.
+RIVERS = [
+    ([(22, 5, 20, 20), (21, 6, 10, 0), (20, 7, -10, 10), (19, 7, 0, 20), (17, 7, 20, 20),
+      (16, 8, 0, 50), (15, 9, 20, -10), (15, 10, -6, 0), (14, 11, 30, 0), (14, 12, 20, 20)], 3, 5, 4, 9),
+    ([(23, 3, 0, -30), (22, 4, 20, 0), (22, 5, 30, -10)], 4, 5, 2, 5),
+    ([(25, 4, 0, 0), (24, 5, 0, -20)], 14, 5, 2, 4),
+    ([(24, 7, 10, 10), (23, 6, 20, 10), (24, 6, -10, 0)], 15, 5, 2, 4),
+    ([(20, 4, 20, 0), (21, 5, 0, 10), (21, 6, 10, 0)], 16, 5, 2, 4),
+    ([(20, 2, 10, 20), (20, 3, 38, 30), (20, 4, 20, 0)], 17, 5, 1, 2),
+    ([(6, 1, 20, 20), (6, 2, 20, 30), (6, 3, 38, 20), (6, 5, 20, -10), (7, 6, -20, -10),
+      (6, 7, 20, 0), (6, 8, -10, 0), (5, 9, 10, 0), (5, 10, 20, 0), (5, 12, 0, 0)], 5, 5, 2, 7),
+    ([(8, 2, 0, 30), (7, 3, 10, -20), (6, 3, 38, 20)], 6, 5, 1, 3),
+    ([(9, 4, 0, 20), (8, 5, 0, 0), (7, 5, 0, 20), (7, 6, -20, -10)], 7, 5, 1, 4),
+    ([(3, 5, 0, 0), (4, 6, 0, 10), (5, 6, 0, 40), (6, 7, 20, 0)], 8, 5, 1, 4),
+    ([(12, 6, -10, 20), (12, 7, 20, 30), (13, 8, 0, -10), (14, 9, -30, 10), (15, 10, -6, 0)], 9, 4, 1, 4),
+]  # fmt: skip
+
+
+def draw_land(rows, road, camp, fields):
+    columns = len(rows[0])
+    w, h = columns * STEP_X + 24, len(rows) * STEP_Y + LOWER
+    rng = np.random.default_rng(11)
+    g = random.Random(11)
+    yy, xx = np.mgrid[0:h, 0:w].astype("f4")
+
+    # The kind of ground under every pixel, its borders worn ragged.
+    wx = xx + (noise(40, 1, w, h) - 0.5) * 70 + (noise(11, 2, w, h) - 0.5) * 18
+    wy = yy + (noise(40, 3, w, h) - 0.5) * 70 + (noise(11, 4, w, h) - 0.5) * 18
+    near_q = np.round((wx - LEFT) / STEP_X)
+    best = np.full((h, w), 1e9, "f4")
+    at_q, at_r = np.zeros((h, w), "i4"), np.zeros((h, w), "i4")
+    for d in (-1, 0, 1):
+        q = near_q + d
+        low = np.where(q % 2 == 1, LOWER, 0)
+        r = np.round((wy - TOP - low) / STEP_Y)
+        far = (wx - LEFT - q * STEP_X) ** 2 + (wy - TOP - low - r * STEP_Y) ** 2
+        closer = far < best
+        best = np.where(closer, far, best)
+        at_q = np.where(closer, q, at_q).astype("i4")
+        at_r = np.where(closer, r, at_r).astype("i4")
+    letters = np.array([[ord(k) for k in row] for row in rows], "u1")
+    land = letters[np.clip(at_r, 0, len(rows) - 1), np.clip(at_q, 0, columns - 1)]
+
+    # Flat colours in three tones, broken by dabs of the pen.
+    grain = noise(26, 5, w, h) * 0.55 + noise(7, 6, w, h) * 0.3
+    tone = np.digitize(grain + rng.random((h, w)).astype("f4") * 0.2, [0.44, 0.62])
+    image = np.zeros((h, w, 3), "f4")
+    for letter, ramp in GROUND.items():
+        on = land == ord(letter)
+        image[on] = np.array(ramp, "f4")[tone[on]]
+    image = np.stack([gaussian_filter(image[..., i], 3) for i in range(3)], -1)
+    image = image * (0.93 + 0.07 * tone[..., None]) + (rng.random((h, w, 1)) - 0.5) * 7
+    canvas = Image.fromarray(np.clip(image, 0, 255).astype("u1"))
+    d = ImageDraw.Draw(canvas)
+    for _ in range(9000):
+        x, y = g.randrange(w), g.randrange(h)
+        f = g.choice([0.86, 0.9, 1.1, 1.14])
+        colour = tuple(int(min(255, v * f)) for v in canvas.getpixel((x, y)))
+        d.line([(x, y), (x + g.randrange(2, 7), y + g.choice([0, 0, 1, -1]))], fill=colour)
+
+    def stroke(draw, line, head, foot, fill):
+        for i, (x, y) in enumerate(line):
+            half = (head + (foot - head) * i / len(line)) / 2
+            draw.ellipse([x - half, y - half, x + half, y + half], fill=fill)
+
+    # Rivers, the mere and the pools of the marsh.
+    layer = Image.new("L", (w, h))
+    for points, seed, sway, head, foot in RIVERS:
+        line = wander([middle(*p) for p in points], seed, sway)
+        stroke(ImageDraw.Draw(layer), line, head, foot, 255)
+    water = (np.array(layer) > 0) | (land == ord("L"))
+    water |= (noise(17, 8, w, h) > 0.80) & (land == ord("m"))
+    deep, shore = distance_transform_edt(water), distance_transform_edt(~water)
+    a = np.array(canvas).astype("f4")
+    bank = (shore > 0) & (shore < 4.5)
+    a[bank] = a[bank] * 0.72 + np.array((52, 60, 38)) * 0.28
+    shallow = np.where((deep > 2.2)[..., None], (64, 101, 104), (92, 130, 126))
+    a = np.where(water[..., None], np.where((deep > 7)[..., None], (49, 82, 88), shallow), a)
+    a[(shore > 0) & (shore <= 1.5)] = (27, 31, 24)
+    canvas = Image.fromarray(np.clip(a, 0, 255).astype("u1"))
+    d = ImageDraw.Draw(canvas)
+    for _ in range(9000):
+        x, y, long = g.randrange(w - 9), g.randrange(h), g.randrange(3, 9)
+        if deep[y, x] > 2 and deep[y, x + long] > 2:
+            light = g.random() < 0.55
+            d.line([(x, y), (x + long, y)], fill=(112, 150, 142) if light else (40, 70, 78))
+
+    # The road, with planks where it meets water.
+    last = road[-1]
+    turns = [(0, 0), (14, 10), (18, -8), (-10, 14), (6, 0), (8, -12), (0, 0), (-16, 22), (4, 8)]
+    points = [middle(*p, *turns[i % len(turns)]) for i, p in enumerate([camp, *road])]
+    road_line = wander([*points, middle(last[0], last[1] + 1, 6, 20)], 21, 3)
+    stroke(d, road_line, 7, 7, (47, 36, 24))
+    stroke(d, road_line, 4.6, 4.6, (150, 112, 70))
+    trodden = np.zeros((h, w), bool)
+    for i, (x, y) in enumerate(road_line):
+        if i % 3 == 0:
+            d.point((x + g.randrange(-2, 3), y + g.randrange(-1, 2)), fill=(108, 78, 48))
+        if 0 <= x < w and 0 <= y < h:
+            trodden[int(y), int(x)] = True
+            if water[int(y), int(x)]:
+                d.line([(x, y - 5), (x, y + 5)], fill=(120, 84, 50) if i % 2 else (74, 50, 32))
+
+    # What stands on it, kept off the water, the road and the places.
+    free = distance_transform_edt(~(trodden | water))
+    from_place = np.full((h, w), 1e9, "f4")
+    for q, r in [camp, *fields]:
+        x, y = middle(q, r)
+        from_place = np.minimum(from_place, np.hypot(xx - x, (yy - y) * 1.15))
+    dry = [(54, 56, 28), (70, 70, 34), (118, 112, 60), (44, 44, 24)]
+    reed = [(40, 52, 32), (58, 72, 40), (104, 108, 62), (126, 116, 64)]
+    oaks = [oak(GREEN if i % 3 else OAK, i) for i in range(18)]
+    oaks += [oak(AUTUMN, 40), oak(AUTUMN, 41), bare_tree(5)]
+    pines = [pine(i) for i in range(16)] + [oak(GREEN, 60), bare_tree(9)]
+    sizes = [1.5, 0.8, 1.2, 0.75, 1.35, 0.9, 1.0, 1.6, 0.7, 1.1, 0.85, 1.25, 0.7, 1.0]
+    peaks = [mountain(i, True, size) for i, size in enumerate(sizes)]
+    low_peaks = [mountain(30 + i, i % 3 == 0, 0.8) for i in range(10)]
+    hills = [hill(i) for i in range(14)]
+    tufts = [tuft(i, dry) for i in range(8)]
+    reeds = [tuft(20 + i, reed) for i in range(8)]
+    stones = [boulder(i) for i in range(6)]
+    heaths = [heather(i) for i in range(6)]
+    strips = [strip_field(i) for i in range(14)]
+    copses = noise(48, 77, w, h) * 0.75 + noise(17, 78, w, h) * 0.25
+    copses = copses - np.where(land == ord("."), 0.05, 0)
+    downs = noise(90, 50, w, h)
+    standing = []
+
+    def scatter(step_x, step_y, kinds, choose, jitter=0.45):
+        for j, y in enumerate(np.arange(0, h + 60, step_y)):
+            for x in np.arange((j % 2) * step_x / 2 - 10, w + 20, step_x):
+                px = x + g.uniform(-jitter, jitter) * step_x
+                py = y + g.uniform(-jitter, jitter) * step_y
+                xi, yi = int(np.clip(px, 0, w - 1)), int(np.clip(py, 0, h - 1))
+                letter = chr(land[yi, xi])
+                if letter not in kinds:
+                    continue
+                what = choose(letter, free[yi, xi], from_place[yi, xi], xi, yi)
+                if what is not None:
+                    standing.append((py, px, what))
+
+    def tree(letter, clear, place, x, y):
+        if clear < 9 or place < 40 + g.uniform(0, 8):
+            return None
+        return g.choice(pines if letter == "P" or g.random() < 0.06 else oaks)
+
+    def copse(letter, clear, place, x, y):
+        if clear < 10 or place < 46 or copses[y, x] <= 0.70:
+            return None
+        return g.choice(pines if y < 470 else oaks)
+
+    def grass(letter, clear, place, x, y):
+        if clear > 8 and place > 34:
+            return g.choice(tufts * 3 + stones + heaths * (3 if letter == "." else 0))
+        return None
+
+    scatter(11, 8.5, "FP", tree)
+    scatter(12, 9, ".gHm", copse)
+    scatter(46, 27, "M", lambda _, clear, place, x, y: None if place < 62 or clear < 12
+            else g.choice(peaks if y < 215 else low_peaks), 0.32)  # fmt: skip
+    scatter(38, 19, "H", lambda _, clear, place, x, y: None if place < 46 or clear < 14
+            else g.choice(hills))  # fmt: skip
+    scatter(52, 34, ".", lambda _, clear, place, x, y: g.choice(hills)
+            if clear > 18 and place > 56 and downs[y, x] > 0.62 else None)  # fmt: skip
+    scatter(30, 24, ".g", grass)
+    scatter(19, 14, "m", lambda _, clear, place, x, y: g.choice(reeds)
+            if clear > 4 and place > 36 else None)  # fmt: skip
+    scatter(46, 27, "a", lambda _, clear, place, x, y: g.choice(strips + oaks[:4])
+            if clear > 30 and place > 52 else None, 0.1)  # fmt: skip
+    standing.sort(key=lambda s: s[0])
+    canvas = canvas.convert("RGBA")
+    for y, x, what in standing:
+        canvas.paste(what, (int(x - what.width / 2), int(y - what.height)), what)
+
+    # A little less colour, and a little warmer.
+    a = np.array(canvas.convert("RGB")).astype("f4")
+    grey = a.mean(-1, keepdims=True)
+    a = (grey + (a - grey) * 0.9) * np.array((1.0, 0.97, 0.95), "f4")
+    return Image.fromarray(a.astype("u1"))
+
+
+# ---- the marks
+
+TURF = [(36, 40, 23), (52, 58, 30), (70, 76, 38), (91, 96, 48), (114, 117, 62)]
+DARK = [(27, 26, 28), (42, 38, 38), (58, 52, 48), (76, 68, 58), (96, 86, 70)]
+CANVAS = ((132, 130, 136), (88, 86, 96), (170, 166, 166))
+RED = ((150, 52, 40), (104, 32, 26), (196, 90, 60))
+OCHRE = ((160, 126, 76), (112, 84, 50), (192, 160, 104))
+THATCH = ((176, 146, 88), (134, 104, 60), (104, 78, 44))
+SLATE = ((112, 122, 128), (76, 84, 92), (54, 60, 68))
+
+
+def put(image, what, x, y):
+    image.alpha_composite(what, (int(x - what.width / 2), int(y - what.height)))
+
+
+def shade(image, x, y, rx, ry):
+    layer = Image.new("RGBA", image.size)
+    ImageDraw.Draw(layer).ellipse([x - rx, y - ry, x + rx, y + ry], fill=(14, 16, 10, 95))
+    image.alpha_composite(layer)
+
+
+def worn_ground(rx, ry, colour, seed, thin=200):
+    """An empty frame with a ragged patch of bare ground in it."""
+    rng = np.random.default_rng(seed)
+    w, h = FRAME
+    y, x = np.mgrid[0:h, 0:w]
+    ragged = gaussian_filter(rng.normal(0, 1, (h, w)), 4) * 3.2
+    on = ((x - 48) / rx) ** 2 + ((y - 52) / ry) ** 2 + ragged * 0.35 < 1
+    a = np.zeros((h, w, 4), "u1")
+    earth = np.clip(np.array(colour) + rng.normal(0, 5, (h, w, 1)), 0, 255)
+    a[on, :3] = earth[on]
+    a[on, 3] = np.where(rng.random(on.sum()) < 0.8, thin, thin * 0.6)
+    return Image.fromarray(a)
+
+
+def mound(w, h, seed, ramp=TURF, door=True, glow=None):
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:h, 0:w].astype("f4")
+    u = (x - w / 2 + 0.5) / (w / 2)
+    top = h * (1 - np.sqrt(np.clip(1 - u * u, 0, 1)) ** 0.9)
+    light = 0.62 - u * 0.38 - y / h * 0.12 + rng.normal(0, 0.06, (h, w))
+    image = outlined(tones(light, ramp), (y >= top) & (abs(u) < 1))
+    if door:
+        d = ImageDraw.Draw(image)
+        half, high = max(3, int(w * 0.2)) // 2, max(4, int(h * 0.5))
+        cx = w // 2 + 1
+        d.rectangle([cx - half - 2, h - high - 1, cx + half + 2, h], fill=(118, 113, 104))
+        d.rectangle(
+            [cx - half - 3, h - high - 3, cx + half + 3, h - high - 1],
+            fill=(146, 141, 128),
+            outline=INK,
+        )
+        d.rectangle([cx - half, h - high + 1, cx + half, h], fill=glow or (9, 8, 9))
+        if glow:
+            d.rectangle([cx - half, h - high + 1, cx + half, h - high // 2], fill=(70, 16, 12))
+    return image
+
+
+def cairn(w, h, seed):
+    g = random.Random(seed)
+    image = Image.new("RGBA", (w + 2, h + 2))
+    d = ImageDraw.Draw(image)
+    for row in range(max(2, h // 4)):
+        y = h - 1 - row * 4
+        half = (w / 2) * (1 - row * 4 / h * 0.85)
+        x = w / 2 - half
+        while x < w / 2 + half - 2:
+            size = g.randrange(4, 7)
+            stone = ROCK[max(1, min(4, int(4.6 - x / w * 3 + g.random() * 0.7)))]
+            d.ellipse([x, y - 4, x + size, y], fill=stone, outline=INK)
+            x += size - 1
+    return image
+
+
+def tent(w, h, cloth):
+    lit, dark, seam = cloth
+    image = Image.new("RGBA", (w + 3, h + 3))
+    d = ImageDraw.Draw(image)
+    m = w * 0.45
+    d.polygon([(1, h), (m, 2), (w, h)], fill=dark, outline=INK)
+    d.polygon([(2, h - 1), (m, 4), (m - 1, h - 1)], fill=lit)
+    d.polygon([(m - 2, h), (m, h * 0.45), (m + 3, h)], fill=(16, 13, 13))
+    d.line([(m, 3), (w - 1, h - 1)], fill=seam)
+    d.point((m, 0), fill=(250, 195, 110))
+    d.point((m, 1), fill=(92, 70, 44))
+    return image
+
+
+def house(w, h, roof):
+    lit, slope, seam = roof
+    image = Image.new("RGBA", (w + 3, h + 7))
+    d = ImageDraw.Draw(image)
+    half = h // 2
+    d.rectangle([2, half + 3, w, h + 5], fill=(150, 132, 102), outline=INK)
+    d.line([(w - 1, half + 5), (w - 1, h + 4)], fill=(104, 88, 66))
+    eaves = [(0, half + 4), (4, 1), (w - 2, 1), (w + 2, half + 4)]
+    d.polygon(eaves, fill=slope, outline=INK)
+    for x in range(4, w - 1, 3):
+        d.line([(x, 3), (x - 1, half + 2)], fill=seam)
+    d.line([(5, 2), (w - 3, 2)], fill=lit)
+    d.rectangle([w // 2 - 1, h, w // 2 + 1, h + 5], fill=(48, 32, 22))
+    d.point((5, h + 1), fill=(250, 195, 110))
+    return image
+
+
+def ring_of(count, gap=(1.35, 1.8)):
+    """Points of the fence round the camp, but for its gate."""
+    for k in range(count):
+        a = k / count * math.tau
+        if not gap[0] < a < gap[1]:
+            yield 48 + math.cos(a) * 41, 52 + math.sin(a) * 27, math.sin(a) >= 0
+
+
+def camp_mark():
+    image = worn_ground(41, 28, (98, 72, 46), 1)
+    d = ImageDraw.Draw(image)
+    for x, y, front in ring_of(40):
+        if not front:
+            d.rectangle([x - 1, y - 9, x + 1, y], fill=(106, 76, 48), outline=INK)
+    tents = [
+        (30, 44, 20, 14, CANVAS),
+        (52, 41, 24, 17, RED),
+        (70, 49, 18, 13, OCHRE),
+        (24, 59, 19, 14, OCHRE),
+        (66, 65, 21, 15, CANVAS),
+        (40, 70, 18, 12, CANVAS),
+    ]
+    for x, y, w, h, cloth in tents:
+        shade(image, x, y, w / 2 + 2, 3)
+        put(image, tent(w, h, cloth), x, y)
+    d = ImageDraw.Draw(image)
+    d.ellipse([43, 53, 52, 58], fill=(50, 40, 34), outline=INK)
+    d.polygon([(45, 55), (47, 47), (50, 55)], fill=(250, 150, 50))
+    d.polygon([(46, 55), (48, 51), (49, 55)], fill=(255, 236, 150))
+    for x, y, front in ring_of(40):
+        if front:
+            d.rectangle([x - 1, y - 8, x + 1, y + 1], fill=(128, 92, 56), outline=INK)
+    return image
+
+
+def town_mark():
+    """The town the camp becomes when the line is ended: walled, roofed."""
+    image = worn_ground(43, 29, (112, 92, 56), 4)
+    d = ImageDraw.Draw(image)
+
+    def wall(front):
+        for x, y, ahead in ring_of(56, (1.4, 1.75)):
+            if ahead == front:
+                d.rectangle([x - 2, y - 8, x + 2, y + 1], fill=(124, 120, 112))
+                d.line([(x - 2, y - 8), (x + 1, y - 8)], fill=(156, 152, 142))
+                d.line([(x - 2, y + 1), (x + 2, y + 1)], fill=INK)
+
+    wall(False)
+    houses = [
+        (30, 40, 17, 12, THATCH),
+        (66, 39, 18, 12, SLATE),
+        (22, 54, 16, 11, SLATE),
+        (74, 54, 16, 11, THATCH),
+        (32, 68, 18, 12, THATCH),
+        (65, 69, 18, 12, SLATE),
+        (49, 53, 22, 16, SLATE),
+    ]
+    for x, y, w, h, roof in houses:
+        shade(image, x + 2, y, w / 2 + 2, 3)
+        put(image, house(w, h, roof), x, y)
+    d = ImageDraw.Draw(image)
+    wall(True)
+    return image
+
+
+def field_mark(kind, seed, thin=200):
+    """A burial ground: what stands on it, by its kind."""
+    g = random.Random(seed)
+    earth = {
+        "cairns": (86, 84, 52),
+        "barrows": (78, 80, 44),
+        "maze": (70, 70, 44),
+        "deep": (58, 48, 40),
+    }[kind]
+    image = worn_ground(40, 30, earth, seed, thin)
+    great = kind in ("maze", "deep")
+    want, apart = (14, 14) if kind == "cairns" else (12, 13)
+    spots = [(48.0, 62.0, 1.0)] if great else []
+    for _ in range(4000):
+        x, y = g.uniform(13, 83), g.uniform(27, 78)
+        if ((x - 48) / 37) ** 2 + ((y - 53) / 27) ** 2 > 1:
+            continue
+        if great and math.hypot((x - 48) * 0.75, (y - 54) * 1.1) < 24:
+            continue
+        if all(math.hypot((x - a) * 0.8, (y - b) * 1.25) > apart for a, b, _ in spots):
+            spots.append((x, y, g.random() ** 2))
+        if len(spots) == want:
+            break
+    for n, (x, y, size) in enumerate(sorted(spots, key=lambda s: s[1])):
+        if kind == "cairns":
+            w = int(10 + 8 * size)
+            what = cairn(w, int(w * 0.8), seed * 50 + n)
+        else:
+            middle_one = great and (x, y) == (48.0, 62.0)
+            w = 42 if middle_one else int(15 + 9 * size)
+            what = mound(
+                w,
+                int(w * 0.58),
+                seed * 50 + n,
+                DARK if kind == "deep" else TURF,
+                middle_one or size > 0.4 or n % 3 == 0,
+                (190, 58, 30) if kind == "deep" else None,
+            )
+        shade(image, x + 2, y, w / 2 + 1, 3)
+        put(image, what, min(max(x, what.width / 2 + 1), FRAME[0] - what.width / 2 - 1), y)
+    return image
+
+
+# The kinds of the region's twelve fields, as data/region.ron has them.
+KINDS = ["cairns", "cairns", "barrows", "barrows", "cairns", "barrows", "cairns", "barrows",
+         "maze", "barrows", "maze", "deep"]  # fmt: skip
+
+
+def draw_marks():
+    frames = [camp_mark()]
+    frames += [field_mark(kind, i) for i, kind in enumerate(KINDS)]
+    # These stand in woods and among peaks that were drawn without them.
+    frames += [
+        field_mark(kind, 20 + i, 255)
+        for i, kind in enumerate(["cairns", "barrows", "maze", "deep"])
+    ]
+    frames.append(town_mark())
+    w, h = FRAME
+    sheet = Image.new("RGBA", (w * 6, h * 3))
+    for i, frame in enumerate(frames):
+        sheet.paste(frame, (i % 6 * w, i // 6 * h))
+    a = np.array(sheet).astype("f4")
+    a[..., :3] *= 0.95
+    return Image.fromarray(a.astype("u1"))
+
+
+def build():
+    return {"country/land.png": draw_land(*read_country()), "country/marks.png": draw_marks()}

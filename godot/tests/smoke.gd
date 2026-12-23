@@ -187,7 +187,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -203,13 +203,16 @@ func _ready() -> void:
 	if scenario == "region":
 		await _run_region()
 		return
+	if scenario == "country":
+		await _run_country()
+		return
 	if scenario == "shovel":
 		await _run_shovel()
 		return
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2151,6 +2154,112 @@ func _run_rumours() -> void:
 # diggers sell the way to a second, the signpost shows the map, and
 # the looter walks there and back, then on to a maze field in the
 # middle ring. Each field left is kept in a file of its own.
+# With the map open and a place chosen: walks there, gives the first
+# answer to whatever stands in the way, and goes in.
+func _walk_there() -> void:
+	for i in 400:
+		if not game.region_line("").contains("map open"):
+			return
+		elif game.screen_line() == "dialogue":
+			await _key(KEY_1)
+		elif game.region_line("").contains("walking true"):
+			await get_tree().create_timer(0.1).timeout
+		else:
+			await _key(KEY_ENTER)
+	_fail("the walk comes to an end: " + game.region_line(""))
+
+
+# Waits for the looter to stand still on the map.
+func _stand_still() -> void:
+	for i in 100:
+		await get_tree().create_timer(0.1).timeout
+		if not game.region_line("").contains("walking true"):
+			return
+
+
+# Out into the country by the map: a stretch at a time, everything that can
+# be met there, a night in the open, the menu and back, and home.
+func _run_country() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _shot("country_signpost")
+	if not game.region_line("").contains("map open known 1 of 12"):
+		return _fail("the signpost opens the map: " + game.region_line(""))
+	await _key(KEY_M)
+	if game.region_line("").contains("map open"):
+		return _fail("M folds the map up again in camp")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	# The hexagon above the first field is open moor.
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.15).timeout
+	await _shot("country_on_foot")
+	await _stand_still()
+	var line: String = game.country_line()
+	print("out: ", line)
+	if not line.contains("abroad true") or not game.region_line("").contains("chosen hexagon 11,4"):
+		return _fail("the looter stands on the hexagon they chose: " + line + " / " + game.region_line(""))
+	await _shot("country_out_there")
+	await _key(KEY_MINUS)
+	await _key(KEY_MINUS)
+	await _shot("country_whole")
+	await _keys(KEY_EQUAL, 5)
+	await _shot("country_close")
+	await _keys(KEY_MINUS, 3)
+	# Everything that can stand in the way, by day and by night.
+	for n in [1, 2, 3, 4, 11, 12]:
+		game.region_line("meet %d" % n)
+		await get_tree().create_timer(0.5).timeout
+		if game.screen_line() != "dialogue" or not game.dialogue_line().contains("AnswerRoad(1)"):
+			return _fail("what is met can be answered: " + game.dialogue_line())
+		await _shot("country_met_%d" % n)
+		await _key(KEY_ESCAPE)
+		if game.screen_line() != "dialogue":
+			return _fail("nobody walks away from it without an answer")
+		await _key(KEY_1)
+		if game.screen_line() == "dialogue" or not game.country_line().contains("met none"):
+			return _fail("an answer settles it: " + game.country_line())
+	await _shot("country_after")
+	# A night in the open.
+	await _key(KEY_R)
+	await _shot("country_dawn")
+	if not game.country_line().contains("abroad true"):
+		return _fail("the looter wakes where they lay down: " + game.country_line())
+	# To the menu and back, and they are still out there.
+	line = game.country_line()
+	await _key(KEY_ESCAPE)
+	await _shot("country_menu")
+	await _key(KEY_ENTER)
+	await _shot("country_again")
+	if game.country_line() != line or not game.region_line("").contains("map open"):
+		return _fail("continued out in the country: " + game.country_line() + " / " + game.region_line(""))
+	# The field in hand, and in among its mounds.
+	game.region_line("quiet")
+	await _key(KEY_TAB)
+	await _walk_there()
+	await _shot("country_the_field")
+	if game.region_line("").contains("map open") or not game.silver_line().contains("camp false"):
+		return _fail("the looter goes in among the mounds: " + game.country_line())
+	# Its signpost opens the same map, with the camp chosen.
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _shot("country_homeward")
+	if not game.region_line("").contains("map open"):
+		return _fail("the field's signpost opens the map: " + game.region_line(""))
+	await _walk_there()
+	await _shot("country_home")
+	if not game.silver_line().contains("camp true"):
+		return _fail("home by the gate: " + game.country_line())
+	await _finish()
+
+
 func _run_region() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
@@ -2182,9 +2291,9 @@ func _run_region() -> void:
 	await _shot("332_map_from_the_camp")
 	if not game.region_line("").contains("map open known 2 of 12"):
 		return _fail("M in camp opens the map of the region: " + game.region_line(""))
-	await _key(KEY_RIGHT)
+	await _key(KEY_TAB)
 	await _key(KEY_ENTER)
-	if not game.region_line("").begins_with("here 0 "):
+	if not game.region_line("").begins_with("here 0 ") or game.region_line("").contains("walking true"):
 		return _fail("nobody sets out from the middle of the camp")
 	await _key(KEY_ESCAPE)
 	# Down to the gate. The signpost asks which field.
@@ -2196,17 +2305,17 @@ func _run_region() -> void:
 	if not line.contains("map open"):
 		return _fail("the signpost shows the map once two fields are known: " + line)
 	var first: String = line.get_slice(" chosen ", 1)
-	await _key(KEY_RIGHT)
+	await _key(KEY_TAB)
 	line = game.region_line("")
 	if line.get_slice(" chosen ", 1) == first:
-		return _fail("the arrows choose another field: " + line)
+		return _fail("Tab chooses another field: " + line)
 	# What the map says of ground nobody has walked is how it lies.
 	print("chosen: ", line)
 	if not line.contains("note Nobody you know has been there. ") or line.contains("will be new to you"):
 		return _fail("the map tells how an unwalked field lies: " + line)
 	await _shot("334_second_field_chosen")
 	var before: String = game.field_line().get_slice("mounds ", 1)
-	await _key(KEY_ENTER)
+	await _walk_there()
 	await _shot("335_the_second_field")
 	line = game.region_line("")
 	print("walked: ", line, " / ", game.field_line())
@@ -2235,9 +2344,9 @@ func _run_region() -> void:
 	if not line.contains("map open known 12 of 12"):
 		return _fail("the map shows every field that is known: " + line)
 	# The maze field of the middle ring is the ninth: seven on from here.
-	await _keys(KEY_RIGHT, 7)
+	await _keys(KEY_TAB, 7)
 	await _shot("337_maze_field_chosen")
-	await _key(KEY_ENTER)
+	await _walk_there()
 	await _shot("338_the_maze_field")
 	line = game.region_line("")
 	print("walked far: ", line, " / ", game.field_line())
@@ -2258,8 +2367,8 @@ func _run_region() -> void:
 	game.restock_line("post")
 	await _key(KEY_X)
 	await _key(KEY_1)
-	await _keys(KEY_RIGHT, 4)
-	await _key(KEY_ENTER)
+	await _keys(KEY_TAB, 4)
+	await _walk_there()
 	await _shot("339_back_in_the_first_field")
 	line = game.region_line("")
 	print("back: ", line, " / ", game.field_line())
@@ -5625,6 +5734,8 @@ func _run_tutorial() -> void:
 	await _on_road(KEY_RIGHT, 7)
 	await _on_road(KEY_DOWN, 6)
 	await _key(KEY_X)
+	await _shot("country-map")
+	await _walk_there()
 	if not game.dialogue_line().contains("chalk boards"):
 		return _fail("the guide comes to the moor")
 	await _shot("moor")

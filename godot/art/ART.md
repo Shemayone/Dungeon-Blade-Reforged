@@ -269,6 +269,10 @@ are 48×48 on transparent backgrounds. Run `ONLY=camp_portraits python3 tools/ar
 to draw them from the face patterns in `portraits.py` and the clothing and details in
 `camp_portraits.py`. Retired looters and passing burglars use the background miniatures.
 
+The six pictures of what is met out in the country, `portraits/road_*.png`, are 96×96 night
+and dusk pieces from `tools/art/road_portraits.py` (`ONLY=road_portraits`): footpads, a way
+that is lost, a fellow digger, dogs, one of the dead and a light over the bog.
+
 Run `ONLY=camp_guests python3 tools/art/build.py --extra` for [Radnar](../../docs/play/radnar.png)
 and [Varashi](../../docs/play/varashi.png). Each has a transparent 96×96 portrait in
 `portraits/` and four 64×64 frames in `creatures/` under the same name, `radnar.png`
@@ -436,6 +440,15 @@ All cells are 32×32. Rows and columns start at zero.
 The renderer samples them by world position so the turf and stone rings
 continue across chunk boundaries. A mound's size selects its painting, with footprint width as a fallback.
 Its entrance coordinates select one of the two paintings and a tint.
+
+`tools/art/country.py` paints the [map of the country](../../docs/play/country-map.png) from the hexagons, road and places in
+`data/country.ron` (`ONLY=country python3 tools/art/build.py --extra`, needs scipy). Run it
+after a change to any of them.
+
+| Sheet in `country/` | Frames |
+| --- | --- |
+| `land.png` | The country, 1896×1037. The middle of hexagon (q, r) is at x = 48 + 72q, y = 42 + 83r, 41 lower in odd columns. Imported with mipmaps, for the view of the whole map. |
+| `marks.png` | 6×3 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, and the town of one ending |
 
 | Sheet in `surface/` | Frames |
 | --- | --- |

@@ -28,7 +28,7 @@
             controls: (
                 ("{I}", "Open your pack. Point at an item to inspect it."),
                 ("{C}", "Check skills, stamina and wounds on your sheet."),
-                ("{X}", "Beside the signpost, choose the trail to the barrows."),
+                ("{X}", "Beside the signpost, open the map. Enter walks to the field it shows, and goes in."),
                 ("{F4}", "Read a lesson again. You can also click [guide]."),
             ),
         ),
@@ -89,7 +89,7 @@
                 ("{L}", "Put out your torch to save fuel."),
                 ("M", "Find the start of the trail on your map."),
                 ("{I}", "Drop heavy items if the load pins you down."),
-                ("{X}", "Use the field signpost to return to camp."),
+                ("{X}", "The field signpost opens the map with the camp chosen. Enter walks there."),
             ),
         ),
         Home: (

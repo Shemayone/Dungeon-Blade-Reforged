@@ -39,10 +39,9 @@
         "Someone has wiped the chalk away. Only a heel of bread remains.",
     ),
     trail: (
-        walk: "{kind}, in the {ring}. {duration} on [trail].",
         outward: "Take the trail out to the barrows ({duration})",
         homeward: "Take the trail home to camp ({duration})",
-        arrival: "{period} · {duration} on [trail]. {scene}",
+        arrival: "{period} · {duration} on foot. {scene}",
         daylight: "The barrows lie before you.",
         dark: "You come among the barrows in the dark.",
     ),
