@@ -221,12 +221,20 @@ impl World {
         let mut replies = Vec::new();
         let line = match page {
             Welcome => {
-                replies.extend(self.talk_roots(Who::Guide));
+                // An errand of his comes first, then advice, and talk that
+                // is not about digging after that.
+                let chat = Next::Page(Topic::Talk(crate::talk::Key::of("rad_ask")));
+                let (about_him, errands): (Vec<Reply>, Vec<Reply>) = self
+                    .talk_roots(Who::Guide)
+                    .into_iter()
+                    .partition(|r| r.next == chat);
+                replies.extend(errands);
                 replies.push(ask(&a.ask_magic, Magic));
                 replies.push(ask(&a.ask_people, People));
                 if let Some(lesson) = self.latest_lesson() {
                     replies.push(reply(&a.review, Next::Page(lesson)));
                 }
+                replies.extend(about_him);
                 self.elven_greeting().unwrap_or(&a.welcome)
             }
             Magic => {
@@ -560,10 +568,21 @@ mod tests {
         ] {
             let d = w.dialogue(&Topic::Advice(page)).unwrap();
             assert!(!d.line.is_empty() && !d.line.contains(['[', '{']));
-            assert!(d
-                .replies
-                .iter()
-                .all(|r| matches!(r.next, Next::Leave | Next::Page(Topic::Advice(_)))));
+            assert!(d.replies.len() <= 9, "every reply has a key");
+            if page == Welcome {
+                let at = |t| {
+                    let page = Next::Page(t);
+                    d.replies.iter().position(|r| r.next == page)
+                };
+                let chat = Topic::Talk(crate::talk::Key::of("rad_ask"));
+                assert_eq!(at(Topic::Advice(Magic)), Some(0));
+                assert_eq!(at(chat), Some(d.replies.len() - 2), "talk after advice");
+            }
+            // Advice, and what he says when it is not about digging.
+            assert!(d.replies.iter().all(|r| matches!(
+                r.next,
+                Next::Leave | Next::Page(Topic::Advice(_) | Topic::Talk(_))
+            )));
         }
         assert_eq!((w.turn(), w.funds(), w.guide_waiting()), (before, 0, false));
     }

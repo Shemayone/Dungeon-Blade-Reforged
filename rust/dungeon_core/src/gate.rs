@@ -892,12 +892,17 @@ impl World {
                 Some(self.within_gate(Who::Doorkeeper).then_some(Who::Doorkeeper))
             }
             ActorKind::KingsRider => Some(None),
+            // Not with something after them.
+            ActorKind::Princess if self.within_deep(Who::Maelis) && !self.hunted() => {
+                Some(Some(Who::Maelis))
+            }
             _ => None,
         }
     }
 
     /// A blow at one of them, whatever came of it.
     pub(crate) fn gate_struck(&mut self, id: ActorId, events: &mut Vec<Event>) {
+        self.wyrm_struck(id, events);
         match self.actor(id).kind {
             ActorKind::BloodSorceress | ActorKind::BloodBound
                 if self.her_last_stand()

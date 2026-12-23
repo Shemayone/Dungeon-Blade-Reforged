@@ -111,7 +111,7 @@ impl World {
 
     /// She is awake: freed before her time ran out (the doom clock of
     /// part four can keep her asleep for good).
-    fn princess_awake(&self) -> bool {
+    pub(crate) fn princess_awake(&self) -> bool {
         self.princess_free() && self.depths.as_ref().is_some_and(|d| d.wyrm.awake)
     }
 

@@ -1384,3 +1384,16 @@ The last part of the plan, and the last fight of the game. Petr decided the answ
 - **The king can be told.** He may hear which daughter it was, or ride home without it. It pays nothing either way.
 
 Save 71 appends `World::gate`, one structure kind, two items, one actor, one interaction and a portrait. Playtesting should check whether the last fight is too hard for a looter who has just spent everything on the Wyrm.
+
+### Talking with the people of the last act, 23 December 2026 (save version 72)
+
+Petr asked for dialogue that comes from who somebody is, at the level of Planescape: Torment and Baldur's Gate and without clichés, and said that the Wyrm is clever and witty and wants to play in riddles. This gives long conversations to the ones who had none: the Wyrm, the princess, Hamon Threlk, the Sealkeepers, and Radnar when it is not about digging.
+
+- **The Wyrm has been alone for a thousand years and is glad of the company.** It knocks on its own slab. It is polite, never threatens, never lies in a game, and changes the subject when names come up. That is also how a looter can find out what it is afraid of.
+- **The riddles are rules.** Three through the slab and four in the hall, each asked once, with one right answer among several that fit. A wrong one costs dread. A right one buys one true thing: where the spikes are, that it breathes in before the breath, which of her cuffs is the weak one, where one of its hands stands, what it knows of the castle, what it is afraid of. One riddle of the looter's own, for those who know its name, leaves it without breath for a while.
+- **It waits before it fights.** A looter who only walks in is asked to play. The fight comes when they say that it is enough, go quiet or strike something, and it counts first, longer for every right answer given in the hall. Someone who wants no game loses two turns at most. It never asks a looter who has hurt it, broken a pillar or a spike, or has something else after them.
+- **It knows about the gate and will not say who.** What it says is a riddle with a chair for an answer, so it cannot give the buyer away before the looter has the proofs.
+- **The princess is not a prize.** She is asked for a yes every night down there and says no, thank you. What a looter says to her about the promised hand is counted when it is asked for at the fire.
+- **She walks past people now.** Walking into her on her own feet changes places. Before this she was reported as asleep.
+
+Save 72 appends `World::deep_talk`, two speakers and two portraits. Playtesting should check whether the riddles are too easy, whether a guest who plays all seven finds the fight after it too short, and whether anybody misses that the slab can be spoken to.

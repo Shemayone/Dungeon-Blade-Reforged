@@ -29,6 +29,8 @@ extends Node
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
 ## skulls, talks the king of the ghouls into a letter and sees the lamplighter
 ## in camp; then has the king get up from his table, and puts the lamps out.
+## `--scenario=riddles` plays at riddles with the Wyrm, through the slab and
+## in its hall, and talks with the princess on the moor.
 ## `--scenario=gate` finds the king's dead rider and the sergeant, tells
 ## Ysveth to her face and gives her name to the chamberlain all the same,
 ## and then has the last fight with her in the Wyrm's hall.
@@ -159,6 +161,10 @@ func _ready() -> void:
 		return
 	if scenario == "below":
 		await preload("res://tests/below.gd").run(self)
+		return
+	if scenario == "riddles":
+		game.use_deep_field()
+		await preload("res://tests/riddles.gd").run(self)
 		return
 	if scenario == "gate":
 		await preload("res://tests/gate.gd").run(self)
@@ -1778,6 +1784,9 @@ func _run_end() -> void:
 	if not game.has_light():
 		await _key(KEY_L)
 	await _key(KEY_KP_5)
+	# The Wyrm asks for a game, and is left waiting.
+	if game.dialogue_line() != "":
+		await _key(KEY_ESCAPE)
 	await _shot("417_the_keepers_hold_the_mouth")
 	line = game.gathering_line("gather")
 	print("gathered: ", line)

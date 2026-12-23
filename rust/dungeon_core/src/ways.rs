@@ -353,9 +353,10 @@ impl World {
     }
 
     /// Coming into the hall with the keepers' word of where the anchors
-    /// are: all three are known.
+    /// are, or the Wyrm's own: all three are known.
     pub(crate) fn anchors_marked(&mut self, events: &mut Vec<Event>) {
-        if !self.story.has("keepers_anchors") {
+        let keepers = self.story.has("keepers_anchors");
+        if !keepers && !self.has_heard("wy_t_holds") {
             return;
         }
         let hidden: Vec<StructureId> = self
@@ -369,7 +370,11 @@ impl World {
         for s in hidden {
             self.structures[s.0 as usize].hidden = false;
         }
-        events.push(Event::Message(words().ways.anchors_marked.clone()));
+        events.push(Event::Message(if keepers {
+            words().ways.anchors_marked.clone()
+        } else {
+            crate::deep_talk::line("nails").into()
+        }));
     }
 
     /// One of the anchors broken. The last of them undoes the Wyrm.

@@ -100,6 +100,7 @@ SECOND=(
   "blade blade blade 7"
   "below below below 7"
   "gate gate gate 7"
+  "riddles riddles riddles 7"
   "story story story 7"
   "dialogue dialogue dialogue 7"
   "speakers speakers speakers 7"

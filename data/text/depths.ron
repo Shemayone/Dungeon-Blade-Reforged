@@ -62,7 +62,7 @@
     steal: (
         chains_examine: "Iron chains run from the rock to the cuffs on her wrists. The links are as thick as a thumb and older than the kingdom.",
         chains_struck: "The last link parts. The chain falls away from her wrists and rings on the floor of the hall.",
-        she_wakes: "[princess_short] opens her eyes. She looks at you, and at the dark behind you. 'Good evening,' she says, very hoarse. 'Is it awake? Then we had better go. I've lost a shoe. Please don't look for it.'",
+        she_wakes: "[princess_short] opens her eyes. She looks at you, and at the dark behind you. 'Good evening,' she says, very hoarse. 'Is it awake? Then we had better go. I've come without my shoes. Please don't look for any.'",
         she_sleeps: "The chain is off, but [princess_short] does not wake. She is still warm. You will have to carry her.",
         carry: "You get [princess_short] up across your shoulders. She weighs what a person weighs.",
         set_down: "You set [princess_short] down.",

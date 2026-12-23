@@ -492,6 +492,13 @@ impl World {
             | Does::Refuse
             | Does::LetBy
             | Does::BarTheWay => return self.gate_deed(does, events),
+            Does::Right
+            | Does::Wrong
+            | Does::Tell
+            | Does::TellNails
+            | Does::Stump
+            | Does::Begin
+            | Does::Steady => return self.deep_deed(does, events),
             _ => return self.below_deed(does, events),
         }
         false

@@ -523,6 +523,9 @@ impl World {
         out.extend(self.pace_modifier());
         out.extend(self.sight_modifier());
         out.extend(self.helper_modifier());
+        if job == Job::StrikeChains {
+            out.extend(self.cuff_modifier());
+        }
         let hurt = self.player().health.penalty();
         if hurt > 0 {
             out.push(Modifier::new("wounds", -hurt));

@@ -186,7 +186,7 @@ pub struct Reply {
     pub next: Next,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Portrait {
     VeiledBuyer,
     Sorceress,
@@ -207,6 +207,9 @@ pub enum Portrait {
     Lighter,
     /// The king's chamberlain.
     Chamberlain,
+    /// The Wyrm in the dark of its hall, and the slab it speaks through.
+    Wyrm,
+    Slab,
 }
 
 pub struct Dialogue {
@@ -279,6 +282,9 @@ impl World {
                 | crate::talk::Who::Claimant
                 | crate::talk::Who::Doorkeeper),
             ) => return self.gate_page(*who),
+            Topic::Below(who @ (crate::talk::Who::Wyrm | crate::talk::Who::Maelis)) => {
+                return self.deep_page(*who)
+            }
             Topic::Below(who) => return self.below_page(*who),
             _ => {}
         }
