@@ -42,6 +42,10 @@ const SPRITES: &[(&str, f32)] = &[
     ("UI_cont_slots", 32.0),
 ];
 
+/// How many tiles across the Wyrm is drawn, an odd number. It stands on
+/// one, as everything does.
+pub const WYRM_TILES: i32 = 3;
+
 /// The frames of a creature strip, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pose {
@@ -495,6 +499,59 @@ impl Art {
         self.blit_sheet(c, &path, pose as u32, at, !facing_right)
     }
 
+    /// The Wyrm, `WYRM_TILES` large, on its feet or, with the beat of its
+    /// breath, asleep. It is drawn a tile at a time: `seen` says whether
+    /// the looter sees the tile so many across and up from its feet, and
+    /// what stands over the rest is a shape in the dark.
+    pub fn wyrm(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        pose: Pose,
+        asleep: Option<u32>,
+        at: Vector2,
+        facing_right: bool,
+        seen: impl Fn(i32, i32) -> bool,
+    ) -> bool {
+        let (path, frame) = match asleep {
+            Some(beat) => ("creatures/lich_dragon_asleep", beat % 2),
+            None => ("creatures/lich_dragon", pose as u32),
+        };
+        let Some(texture) = self.sheet(path) else {
+            return false;
+        };
+        let side = texture.get_height() as f32;
+        let part = side / WYRM_TILES as f32;
+        for row in 0..WYRM_TILES {
+            for column in 0..WYRM_TILES {
+                let (across, up) = (column - WYRM_TILES / 2, WYRM_TILES - 1 - row);
+                let from = if facing_right {
+                    column
+                } else {
+                    WYRM_TILES - 1 - column
+                };
+                let src = Rect2::new(
+                    Vector2::new(frame as f32 * side + from as f32 * part, row as f32 * part),
+                    Vector2::splat(part),
+                );
+                let corner = at + Vector2::new(across as f32, -up as f32) * TILE;
+                let width = if facing_right { TILE } else { -TILE };
+                let tint = if seen(across, up) {
+                    Color::WHITE
+                } else {
+                    Color::from_rgb(0.15, 0.16, 0.22)
+                };
+                c.draw_texture_rect_region_ex(
+                    &texture,
+                    Rect2::new(corner, Vector2::new(width, TILE)),
+                    src,
+                )
+                .modulate(tint)
+                .done();
+            }
+        }
+        true
+    }
+
     /// The ghost that follows: its sprite, thin enough to see the stone
     /// through, thinner as `alpha` falls.
     pub fn ghost(
@@ -833,6 +890,13 @@ impl Art {
                     ),
                     StructureKind::Dressing(Dressing::Candles) => staged("structures/candles", 0),
                     StructureKind::Dressing(Dressing::Web) => staged("structures/web", 0),
+                    StructureKind::Dressing(Dressing::Hoard) => staged(
+                        "structures/hoard",
+                        (st.pos.x + 2 * st.pos.y).rem_euclid(3) as u32,
+                    ),
+                    StructureKind::Dressing(Dressing::OldShaft) => {
+                        staged("structures/old_shaft", 0)
+                    }
                     StructureKind::Dressing(Dressing::OrganJars) => {
                         staged("structures/organ_jars", opened as u32)
                     }

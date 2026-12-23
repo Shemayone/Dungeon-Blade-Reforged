@@ -136,6 +136,10 @@ pub enum Dressing {
     Candles,
     Web,
     OrganJars,
+    /// What the Wyrm lies on.
+    Hoard,
+    /// Where an old shaft came down, choked with earth since.
+    OldShaft,
 }
 
 /// What grows and stands on the field.
@@ -187,6 +191,8 @@ impl StructureKind {
             Self::Dressing(Dressing::Candles) => "candle stubs",
             Self::Dressing(Dressing::Web) => "web",
             Self::Dressing(Dressing::OrganJars) => "organ jars",
+            Self::Dressing(Dressing::Hoard) => "hoard",
+            Self::Dressing(Dressing::OldShaft) => "fallen shaft",
             Self::Scenery(Scenery::StandingStone) => "standing stone",
             Self::Scenery(Scenery::CarvedStone) => "carved stone",
             Self::Scenery(Scenery::Bush) => "thorn bush",
@@ -256,6 +262,8 @@ impl StructureKind {
             Self::Dressing(Dressing::Candles) => "Stubs of tallow candle, burned down where mourners left them.",
             Self::Dressing(Dressing::Web) => "Grey web, thick as cloth, from wall to wall.",
             Self::Dressing(Dressing::OrganJars) => "Squat jars with heads for lids, sealed with wax. What was taken out of the dead went into these.",
+            Self::Dressing(Dressing::Hoard) => &crate::depths::words().hoard_examine,
+            Self::Dressing(Dressing::OldShaft) => &crate::depths::words().shaft_examine,
             Self::Scenery(Scenery::StandingStone) => "A stone taller than you, set on end by people who are under the mounds now.",
             Self::Scenery(Scenery::CarvedStone) => "A standing stone cut with rings and cups. The cuts are full of lichen.",
             Self::Scenery(Scenery::Bush) => "Blackthorn, all spikes. Go round.",
@@ -433,8 +441,8 @@ impl Structure {
             // lets it be squeezed past: see furniture.rs.)
             kind if crate::furniture::is_furniture(kind) => !self.gone,
             StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
-            // Nobody walks onto a hole.
-            StructureKind::Shaft => true,
+            // Nobody walks onto a hole, or through what filled one.
+            StructureKind::Shaft | StructureKind::Dressing(Dressing::OldShaft) => true,
             StructureKind::Dweller(who) => !self.gone && who.stands_in_the_way(),
             StructureKind::CampFolk(_)
             | StructureKind::OldHand(_)

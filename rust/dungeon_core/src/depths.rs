@@ -75,6 +75,11 @@ pub struct Place {
 pub struct DepthsText {
     pub arrival: Place,
     pub districts: HashMap<String, Place>,
+    /// What the Wyrm lies on, and the old shaft over it, fallen in.
+    pub hoard_examine: String,
+    pub shaft_examine: String,
+    /// A rope tied to the shaft of a deep cut before it was filled.
+    pub shaft_blind: String,
     pub seal_name: String,
     pub seal_examine: String,
     pub seal_open_examine: String,
@@ -98,6 +103,9 @@ impl DepthsText {
             fix(&mut p.name);
             fix(&mut p.line);
         }
+        fix(&mut self.hoard_examine);
+        fix(&mut self.shaft_examine);
+        fix(&mut self.shaft_blind);
         fix(&mut self.seal_examine);
         fix(&mut self.seal_open_examine);
         fix(&mut self.seal_shut);
@@ -172,6 +180,12 @@ pub fn words() -> &'static DepthsText {
     &depths_data().1
 }
 
+/// What the looter was told once, kept in `Depths.visited` above any
+/// zone: what the last marked pillar means, and each line of the Wyrm
+/// heard asleep.
+pub(crate) const ROOF_TOLD: u16 = 0x100;
+pub(crate) const HEARD_TOLD: u16 = 0x101;
+
 /// The deep of a field, as it was cut.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Depths {
@@ -185,7 +199,9 @@ pub struct Depths {
     pub districts: Vec<String>,
     /// The final socket: left, top, width, height.
     pub hall: (i32, i32, i32, i32),
-    /// The zones the looter has set foot in.
+    /// The zones the looter has set foot in, and above any zone the
+    /// other things of the deep that are said once (`ROOF_TOLD`,
+    /// `HEARD_TOLD`).
     pub visited: Vec<u16>,
     /// The Wyrm in its hall and the one it holds.
     pub wyrm: crate::wyrm::WyrmState,
@@ -231,6 +247,17 @@ impl Frame {
 impl World {
     pub fn depths(&self) -> Option<&Depths> {
         self.depths.as_ref()
+    }
+
+    /// Marks something of the deep as told. True the first time.
+    pub(crate) fn tell_once(&mut self, what: u16) -> bool {
+        self.depths.as_mut().is_some_and(|d| {
+            let first = !d.visited.contains(&what);
+            if first {
+                d.visited.push(what);
+            }
+            first
+        })
     }
 
     /// The level of the deep, where the field has one.
@@ -605,6 +632,7 @@ impl World {
         let zone = self.zone_at(here);
         if zone == d.hall_zone() {
             self.anchors_marked(events);
+            self.wyrm_heard(events);
         }
         let Some(d) = self.depths.as_ref() else {
             return;
@@ -726,7 +754,7 @@ impl World {
             d.districts.len(),
             dead,
             wyrm,
-            d.visited.len()
+            d.visited.iter().filter(|z| **z < ROOF_TOLD).count()
         )
     }
 }

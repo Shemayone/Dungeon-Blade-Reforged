@@ -2552,17 +2552,17 @@
             id: "lich_dragon",
             kind: Creature,
             lead: [
-                "The lich-dragon is [wyrm], the power under the barrows that the [[hand_of_the_lich|hands]] serve. It lies in a pillared cavern beneath the last field of [region]. Its numbers are the highest in the bestiary by a wide margin, and no looter is expected to win a straight fight with it.",
+                "The lich-dragon is [wyrm], the power under the barrows that the [[hand_of_the_lich|hands]] serve. It lies on a hoard in the middle of a winding hall, beneath the last field of [region]. Its numbers are the highest in the bestiary by a wide margin, and no looter is expected to win a straight fight with it.",
                 "What is known of it comes from lore fragments and testaments. It is said that its true name makes it listen, and that nothing else does.",
             ],
             sections: [
                 (
                     heading: "In its hall",
                     list: [
-                        "It sleeps until a looter comes into its hall, or hurts it from outside, and it does not sleep again.",
+                        "It sleeps until a looter comes within 14 tiles of it with nothing in between, or until something loud reaches it, it is hurt, or a pillar, an anchor or a chain in its hall is broken. It does not sleep again. Roused by a noise or by damage to its hall, it goes to look at the place.",
                         "Grave breath: at most once in 5 turns, a cone 6 tiles long and a quarter turn wide, aimed at the looter. [[dodge|Dodge]] at Severe throws the looter flat under it; otherwise a serious wound and 4 dread. The living beside the looter are caught too. It does not breathe on one already at its side: it bites.",
-                        "Wingbeat: as it wakes, and every 30 turns while the looter is in the hall with a flame lit, it beats its wings and every flame in the hall goes out.",
-                        "Renewal: while the princess is chained at the end of the hall, one Hit of its wounds closes every 10 turns.",
+                        "Wingbeat: as it wakes, and at most once in 30 turns after that, it beats its wings and every flame in the hall within 16 tiles of it goes out.",
+                        "Renewal: while the princess is chained in the hall, one Hit of its wounds closes every 10 turns.",
                         "Its true name, said to its face, makes it 5 easier to strike and holds its breath for 20 turns: see [[lore_threads|Threads of lore]].",
                     ],
                 ),
@@ -4442,7 +4442,10 @@
                 (
                     heading: "The hall at the end",
                     list: [
-                        "Past the guard is the hall of the Wyrm, and in it the Wyrm and the one it holds: [princess], chained by both wrists at the far end, asleep. While she is bound the Wyrm drinks from her, and its wounds close.",
+                        "Past the guard is the hall of the Wyrm. It is a single passage five paces wide that winds one and a half times round to a chamber in the middle, about 130 steps from the door. The Wyrm can be heard breathing from most of the way in, and seen only from the last turn.",
+                        "In the chamber lies the Wyrm, on a hoard fused into one crust with three chests of royal goods standing in it. The one it holds, [princess], is chained by both wrists a few steps away, asleep. While she is bound the Wyrm drinks from her, and its wounds close.",
+                        "Four pillars marked in red stand in gaps between one turn of the passage and the next. A broken one leaves the gap open, a short way out for the looter and a short way after them for the Wyrm.",
+                        "An old shaft came down into the chamber once. It is choked with earth.",
                         "There is no way out of the deep but the stair it was entered by.",
                     ],
                 ),
@@ -4450,8 +4453,8 @@
                     heading: "Ways past the Wyrm",
                     list: [
                         "Slay it: it falls in the fight like anything else, if anything can stand that long. Its name spoken makes it easier to strike.",
-                        "Bring the roof down: four pillars of the hall are marked in red. Each is about 60 turns of work with a pickaxe ([[toil|Toil]] at Standard), and the work goes on with the Wyrm hunting. When the last goes, the roof of the hall comes down 25 turns later on everything still in it, the Wyrm and anyone chained there among them.",
-                        "Unbind it: three iron spikes bound in red hold its rite, hidden in the floor of the hall. A search within 4 tiles of one finds it with [[lore|Lore]] at Hard; breaking it is about 10 turns and [[witchcraft|Witchcraft]] at Severe. When the last breaks, the Wyrm falls to dust. The keepers, if they trust the looter enough, say where all three are.",
+                        "Bring the roof down: four pillars of the hall are marked in red. Each is about 60 turns of work with a pickaxe ([[toil|Toil]] at Standard), and the work goes on with the Wyrm hunting. When the last goes, the roof of the hall comes down 40 turns later on everything still in it, the Wyrm and anyone chained there among them. That is time enough to walk out from any of the four, unless the looter is wounded or heavily laden. Before the last pillar is struck the looter reckons up the turns and the steps to the door, and the turns left are shown at the top of the screen.",
+                        "Unbind it: three iron spikes bound in red hold its rite, hidden in the floor of the hall. A search within 4 tiles of one, with no wall between, finds it with [[lore|Lore]] at Hard; breaking it is about 10 turns and [[witchcraft|Witchcraft]] at Severe. When the last breaks, the Wyrm falls to dust. The keepers, if they trust the looter enough, say where all three are.",
                         "Steal her: her chains are about 20 turns of work ([[might|Might]] at Hard; a crowbar helps), loud enough to wake the Wyrm, and its breath stops the work as soon as a wound bleeds. Freed, she wakes and follows at half a looter's pace, or is carried on the back as 12 stones of weight. Out of the deep, a Wyrm still living climbs after her a level at a time, six turns behind, until the next dawn sends it back down for good. Its breath does her half what it does a looter, and four of those kill her. Brought to the camp, she is home.",
                         "Work stops for a wound that bleeds: dress it and take the work up again.",
                     ],
@@ -4459,7 +4462,7 @@
                 (
                     heading: "Who comes to the end",
                     list: [
-                        "Ten turns after the Wyrm wakes, every [[hand_of_the_lich|hand of the lich]] still standing in the country comes down behind the looter, each with half its dead.",
+                        "Ten turns after the Wyrm wakes, every [[hand_of_the_lich|hand of the lich]] still standing in the country comes down behind the looter, each with half its dead. They have the whole length of the hall to walk.",
                         "If her strength is 5 or more, [sorceress] comes herself with two blood-bound, walks to the Wyrm and opens her wrist over it. Twelve turns later it is bound to her and she has taken its place, unless she is stopped: spoken against once with [[empathy|Empathy]] at Severe within 3 tiles, or killed, which drops her blood-bound with her.",
                         "With her letters whole, the looter knows her rite as well as she does: they can break it outright, or, once she has begun, put their own blood in the line and take the Wyrm for themselves.",
                         "The blood rite said in the hall calls her down to the bargain, whatever her strength.",

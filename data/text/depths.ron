@@ -20,6 +20,10 @@
             line: "They were buried upright, shoulder to shoulder, facing the way you came. Some of them have stepped out of their niches since.",
         ),
     },
+    // What [wyrm] lies on, and the shaft that once came down over it.
+    hoard_examine: "Coin, cups, collars and the hilts of swords, a thousand years of them, pressed by one weight into a single black crust. None of it will come loose in your hands. What was put away in chests has fared better.",
+    shaft_examine: "A shaft came down here once. Fallen earth fills it from the floor to the roof, and a little grey light leaks round the edges of the plug. There is no way up it.",
+    shaft_blind: "You drop a stone in before you trust a rope to it. It lands at once. The shaft is choked an arm's length down, and goes nowhere.",
     // The slab over the stair down, in the maze.
     seal_name: "sealed stair",
     seal_examine: "A slab of black stone lies over a stair going down. A coiled [wyrm] is cut into it, ringed in old red. It does not move when you lean on it, and it is warm.",
@@ -28,15 +32,24 @@
     seal_breaks: "Somewhere in the maze a stone splits with a sound like a bell. The way down is open.",
     // The Wyrm in its hall.
     wyrm: (
+        // Heard asleep from the way in, the farthest off first
+        // (`heard_at` in data/depths.ron).
+        heard: [
+            "Far in, past more turns than you can guess at, something breathes. Until now you had taken it for the wind.",
+            "The breathing is plainer here. You count nine of your own breaths to one of its.",
+            "The air comes down the passage and goes back up it, and the dust on the floor creeps a little each way. It smells of old coin.",
+            "It is round the next bend. When it breathes, something heavy shifts on metal.",
+        ],
+        wakes_far: "Somewhere round the turns of the hall the breathing stops. Bone slides over bone, for a long time, and then a cold wind comes down the passage. [wyrm] is awake.",
         wakes: "Something the size of a barrow moves in the dark of the hall. Bone slides over bone, and two lights open at the height of a roof. It is [wyrm], and it is awake.",
         breath: "[wyrm] breathes out. The air of a thousand shut tombs comes with it, cold and grey and full of dust that was people.",
         breath_dodged: "You throw yourself flat and the grey breath rolls over you.",
         breath_hits: "The grave breath finds you. Where it touches, the flesh goes white and dead.",
         breath_others: "The grey breath washes over the {who}.",
         breath_held: "[wyrm] opens its jaws, and the name you gave it holds them. Nothing comes.",
-        wingbeat: "[wyrm] opens wings of hide and bone and beats them once. The wind of it goes round the hall like a flood.",
-        flames_out: "Every flame in the hall goes out.",
-        renews: "The wounds in [wyrm]'s side close over, a little, as the chained girl at the end of the hall shudders.",
+        wingbeat: "[wyrm] opens wings of hide and bone and beats them once. The wind of it goes down the hall like a flood.",
+        flames_out: "Every flame in the wind of them goes out.",
+        renews: "The wounds in [wyrm]'s side close over, a little, as the girl chained beside it shudders.",
     ),
     // The ways to win worked in the hall.
     ways: (
@@ -44,6 +57,12 @@
         pillar_breaks: "The pillar cracks through and comes down in pieces, and the roof above it settles with a sound like a held breath let go.",
         // After a pillar breaks, by how many still stand: one, two, three.
         pillars_left: ["One marked pillar still stands.", "Two marked pillars still stand.", "Three marked pillars still stand."],
+        // Before the last one is struck.
+        roof_warn: "This is the last of the four. Break it, and the roof will hold for some {turns} turns more. From here to the door is {steps} steps.",
+        roof_walk: "You could walk it, if nothing stopped you.",
+        roof_run: "At a walk you would not get there. You would have to run.",
+        roof_hopeless: "As you are now you would not get there, even running.",
+        roof_sure: "You have not struck it yet. Set to work on it again if you mean to.",
         roof_groans: "The last marked pillar goes. Far up in the dark the roof of the hall begins to groan, and dust comes down like rain. It will not hold long. Get out.",
         roof_creaks: "Stones are falling from the roof of the hall now, one and then three and then many.",
         roof_falls: "The roof of the hall comes down. For a long while there is nothing but the roar of it, and then nothing at all.",
@@ -98,7 +117,7 @@
         she_falls: "[sorceress] falls. The red thread at her wrist goes slack, and the blood-bound at the other end of it sit down, first one and then the other, and do not get up.",
         keeper_falls: "A keeper goes down in the mouth of the hall and does not get up.",
     ),
-    // The princess, chained at the far end of the hall.
+    // The princess, chained a few steps from it.
     princess: (
         name: "princess",
         examine: "[princess] of [royal_house], who was taken from her own bed in [crown_city]. She is chained to the rock by both wrists, alive and asleep. Something of her goes out of her, slowly, into the dark where [wyrm] lies.",

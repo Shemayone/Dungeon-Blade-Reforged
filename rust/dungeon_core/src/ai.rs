@@ -906,7 +906,7 @@ impl World {
                     return cost::WAIT;
                 }
                 let lost = self.time.saturating_sub(self.actor(id).mind.seen_at);
-                if lost > GIVE_UP_TURNS * TURN {
+                if lost > GIVE_UP_TURNS * TURN && !self.still_coming(id) {
                     self.stop_hunting(id, events);
                     return cost::WAIT;
                 }
