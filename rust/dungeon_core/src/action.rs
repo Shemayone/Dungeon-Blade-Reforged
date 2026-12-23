@@ -694,8 +694,7 @@ impl World {
             Gait::Run => cost::STEP / 2,
             _ => cost::STEP,
         };
-        let step =
-            pace * self.player().health.move_cost_percent() / 100 * burden.step_percent() / 100;
+        let step = self.step_time(pace, burden);
         // On a day of rain the crypts' shallows rise and drag at the legs.
         let step = if self.rain_in_the_shallows(target) {
             step * crate::road::rules().rain_wade_percent / 100
@@ -802,6 +801,27 @@ impl World {
         }
         self.glance_about(events);
         cost::STEP * self.player().health.move_cost_percent() / 100
+    }
+
+    /// What a step costs the looter at this pace, wounded and laden as
+    /// they are.
+    fn step_time(&self, pace: u32, burden: crate::carry::Burden) -> u32 {
+        pace * self.player().health.move_cost_percent() / 100 * burden.step_percent() / 100
+    }
+
+    /// Turns it takes the looter to go so many steps as they are now,
+    /// walking, or running for as long as their wind lasts.
+    pub(crate) fn turns_to_walk(&self, steps: u32, run: bool) -> u64 {
+        let burden = self.burden();
+        let wind = crate::puzzle::rules().run_stamina.max(1);
+        let fast = if run {
+            ((self.player().stamina.max(0) / wind) as u32).min(steps)
+        } else {
+            0
+        };
+        let time = fast * self.step_time(cost::STEP / 2, burden)
+            + (steps - fast) * self.step_time(cost::STEP, burden);
+        time.div_ceil(cost::STEP) as u64
     }
 
     fn player_interact(

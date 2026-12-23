@@ -247,6 +247,11 @@ python3 tools/art/build.py --creatures
 python3 tools/art/test_bestiary.py
 ```
 
+The Wyrm (`creatures/lich_dragon.png`) is drawn three tiles large (`WYRM_TILES` in
+`art.rs`), feet on its own tile. `creatures/lich_dragon_asleep.png` is two beats of one
+breath, 64×64 each, from `tools/art/wyrm_hall.py`, which draws its hoard and the choked
+shaft as well (`ONLY=wyrm_hall python3 tools/art/build.py --extra`).
+
 The [camp folk](../../docs/camp-folk.png) use the looters' 64×64 figure
 and palette. From left to right they are the fence, smith, outfitter,
 alehouse keeper, old digger, bonesetter, hedge witch, hireling and veiled
@@ -344,6 +349,8 @@ she wakes. Her shadow uses the same pose and sheet.
 | candles | unlit, lit_a, lit_b |
 | web | intact, burnt |
 | bones | variant 1, 2, 3 (decor) |
+| hoard | variant 1, 2, 3 (decor, `tools/art/wyrm_hall.py`) |
+| old_shaft | choked with earth (`tools/art/wyrm_hall.py`) |
 | stash_chest | closed, open |
 | throne | empty |
 | flagstone | in place (found), lifted (the hollow open) |

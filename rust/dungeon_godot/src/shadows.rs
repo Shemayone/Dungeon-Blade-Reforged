@@ -5,7 +5,7 @@ use dungeon_core::{ActorId, ActorKind, GridPos, Scenery as Feature, StructureKin
 use godot::classes::{CanvasItem, INode2D, Node2D};
 use godot::prelude::*;
 
-use crate::art::{background_slug, Pose};
+use crate::art::{background_slug, Pose, WYRM_TILES};
 use crate::game::Game;
 use crate::paint::TILE;
 
@@ -80,10 +80,15 @@ impl INode2D for Shadows {
                 continue;
             };
             let pos = figure.tile;
+            let over = if actor.kind == ActorKind::LichDragon {
+                WYRM_TILES
+            } else {
+                1
+            };
             if figure.pose == Pose::Fallen
                 || !world.is_visible(pos)
-                || !(x0 - 1..=x1).contains(&pos.x)
-                || !(y0 - 1..=y1).contains(&pos.y)
+                || !(x0 - over..x1 + over).contains(&pos.x)
+                || !(y0 - 1..y1 + over).contains(&pos.y)
             {
                 continue;
             }

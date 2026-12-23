@@ -104,6 +104,11 @@ pub const OBSTACLES: &[&str] = &[
 /// left for a corridor around it.
 pub const MAX_STAMP_SIDE: i32 = 44;
 
+/// The last hall is cut at the end of the deep level, in no district, and
+/// may be larger.
+pub const LAST_HALL: &str = "common_socket_final";
+pub const MAX_LAST_HALL_SIDE: i32 = 60;
+
 /// Most of a district cell that stamps may cover, in percent, when a theme
 /// carves its largest counts. The rest is corridor and solid rock.
 pub const MAX_FILL: u32 = 60;
@@ -257,8 +262,9 @@ pub fn check_stamp(stamp: &Stamp) -> Vec<String> {
         bad(format!("grid is {} by {}, smaller than 3 by 3", g.w, g.h));
         return out;
     }
-    if g.w > MAX_STAMP_SIDE || g.h > MAX_STAMP_SIDE {
-        bad(format!("grid is {} by {}, larger than {MAX_STAMP_SIDE} on a side", g.w, g.h));
+    let most = if stamp.id == LAST_HALL { MAX_LAST_HALL_SIDE } else { MAX_STAMP_SIDE };
+    if g.w > most || g.h > most {
+        bad(format!("grid is {} by {}, larger than {most} on a side", g.w, g.h));
     }
     for row in &stamp.rows {
         if row.ends_with(' ') {

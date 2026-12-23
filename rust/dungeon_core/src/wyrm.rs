@@ -1,21 +1,25 @@
 //! The Wyrm in the last tomb, and the princess it holds.
 //!
-//! The lich-dragon lies in the hall at the far end of the deep
-//! (`depths.rs`) and does nothing until the looter comes into the hall,
-//! or hurts it from outside. Awake, it fights as any creature does, with
-//! three powers of its own: grave breath, a cone it breathes every few
-//! turns that the looter must throw themselves clear of; the beat of its
-//! wings, which puts out every flame in the hall; and renewal, by which
+//! The lich-dragon lies asleep on its hoard in the middle of the hall at
+//! the far end of the deep (`depths.rs`). The way in winds, so it is
+//! heard long before it is seen. It wakes when the looter comes near it
+//! with nothing between them, when something loud reaches it, or when
+//! the looter does harm in its hall. Awake, it fights as any creature
+//! does, with three powers of its own: grave breath, a cone it breathes
+//! every few turns that the looter must throw themselves clear of; the
+//! beat of its wings, which puts out every flame near it; and renewal, by which
 //! its wounds close for as long as the princess is chained to it. Its
 //! true name spoken (`threads.rs`) holds its breath for a while.
 //!
 //! The princess is an actor of her own kind with no row among the
 //! creatures: nothing hunts her and she strikes at nothing. She lies
-//! chained at the far end of the hall. Freeing and carrying her are the
+//! chained a few steps from it. Freeing and carrying her are the
 //! ways to win's (part three of 13e).
 //!
 //! Numbers are in `data/depths.ron` under `wyrm`, words in
 //! `data/text/depths.ron`.
+
+use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
@@ -24,8 +28,8 @@ use crate::actor::{ActorId, ActorKind};
 use crate::ai::State;
 use crate::check::{self, Difficulty, Modifier};
 use crate::combat::Family;
-use crate::depths::{rules, words};
-use crate::geom::GridPos;
+use crate::depths::{rules, words, HEARD_TOLD};
+use crate::geom::{Dir8, GridPos};
 use crate::noise::Sound;
 use crate::rules::Skill;
 use crate::world::{Event, World};
@@ -35,6 +39,13 @@ use crate::wound::{Location, Severity};
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WyrmRules {
+    /// The looter this near, with nothing between, wakes it.
+    pub wakes_within: u32,
+    /// Steps from it at which each of the lines in `heard` is said, the
+    /// farthest first.
+    pub heard_at: Vec<u32>,
+    /// How far off its wings put out a flame.
+    pub wing_reach: u32,
     pub breath_every: u64,
     pub breath_reach: i32,
     pub breath_dread: i32,
@@ -47,7 +58,11 @@ pub struct WyrmRules {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WyrmText {
+    /// It is heard breathing, nearer and nearer, before it is seen.
+    pub heard: Vec<String>,
     pub wakes: String,
+    /// It wakes somewhere out of sight.
+    pub wakes_far: String,
     pub breath: String,
     pub breath_dodged: String,
     pub breath_hits: String,
@@ -99,6 +114,7 @@ impl WyrmText {
     pub(crate) fn fill(&mut self) {
         for s in [
             &mut self.wakes,
+            &mut self.wakes_far,
             &mut self.breath,
             &mut self.breath_dodged,
             &mut self.breath_hits,
@@ -108,6 +124,9 @@ impl WyrmText {
             &mut self.flames_out,
             &mut self.renews,
         ] {
+            *s = sentence(s);
+        }
+        for s in &mut self.heard {
             *s = sentence(s);
         }
     }
@@ -187,6 +206,9 @@ impl World {
         if let Some(d) = self.depths.as_mut() {
             d.wyrm.home = home;
         }
+        if let Some(id) = self.the_wyrm() {
+            self.actors[id.0 as usize].mind.state = State::Dormant;
+        }
         // The anchors of the rite are not to be seen until found.
         let Some(zone) = self.depths.as_ref().map(|d| d.hall_zone()) else {
             return;
@@ -210,6 +232,128 @@ impl World {
         self.depths
             .as_ref()
             .is_some_and(|d| pos.level == d.level as usize && self.zone_at(pos) == d.hall_zone())
+    }
+
+    /// Whether the hall is the Coil, one long passage wound round the
+    /// Wyrm. A deep cut before that was thought of holds an open cavern.
+    pub(crate) fn hall_winds(&self) -> bool {
+        self.depths
+            .as_ref()
+            .is_some_and(|d| d.hall.2.max(d.hall.3) > 44)
+    }
+
+    /// Whether two tiles of a level have nothing opaque between them.
+    pub(crate) fn clear_between(&self, a: GridPos, b: GridPos) -> bool {
+        a.level == b.level
+            && crate::path::line_clear((a.x, a.y), (b.x, b.y), |x, y| {
+                self.blocks_sight(GridPos::new(a.level, x, y))
+            })
+    }
+
+    /// Something was done to the hall at `at`: the Wyrm wakes if it was
+    /// asleep, and awake it comes to see, unless it has the looter in
+    /// sight already.
+    pub(crate) fn rouse_the_wyrm(&mut self, at: GridPos) {
+        let Some(id) = self.the_wyrm() else {
+            return;
+        };
+        let lies = self.actor(id).pos;
+        if !self.actor(id).alive
+            || lies.level != at.level
+            || self.wyrm_bound_by_blood()
+            || self.she_holds_the_stair()
+            || (self.actor(id).mind.state == State::Hunting && self.creature_sees_player(id))
+        {
+            return;
+        }
+        let now = self.time;
+        let mind = &mut self.actors[id.0 as usize].mind;
+        mind.state = State::Hunting;
+        mind.seen_at = now;
+        mind.last_known = Some(at);
+        mind.arrived_at = None;
+    }
+
+    /// Whether a hunter in the hall is still on its way to where it last
+    /// knew the looter to be. The way round the Coil is long, and it
+    /// does not give up until it has gone and looked.
+    pub(crate) fn still_coming(&self, id: ActorId) -> bool {
+        let a = self.actor(id);
+        self.hall_winds()
+            && a.mind.last_known.is_some_and(|p| {
+                p.level == a.pos.level && self.in_the_hall(p) && p.distance(a.pos) > 1
+            })
+    }
+
+    /// The Wyrm heard asleep, from farther off than it can be seen: each
+    /// of the lines once, and never a farther one after a nearer.
+    pub(crate) fn wyrm_heard(&mut self, events: &mut Vec<Event>) {
+        let here = self.player().pos;
+        let Some(d) = self.depths.as_ref().filter(|d| !d.wyrm.woke) else {
+            return;
+        };
+        if !self.hall_winds() || !self.in_the_hall(here) {
+            return;
+        }
+        let r = &rules().wyrm;
+        let next = (0..r.heard_at.len())
+            .rposition(|k| d.visited.contains(&(HEARD_TOLD + k as u16)))
+            .map_or(0, |k| k + 1);
+        if next >= r.heard_at.len() {
+            return;
+        }
+        let Some(at) = self
+            .the_wyrm()
+            .map(|id| self.actor(id))
+            .filter(|a| a.alive)
+            .map(|a| a.pos)
+        else {
+            return;
+        };
+        let Some(steps) = self.steps_to(here, None, |p| p == at) else {
+            return;
+        };
+        let Some(k) = r.heard_at.iter().rposition(|far| steps <= *far) else {
+            return;
+        };
+        if k < next {
+            return;
+        }
+        self.tell_once(HEARD_TOLD + k as u16);
+        self.stop_travel(events);
+        events.push(Event::Message(words().wyrm.heard[k].clone()));
+    }
+
+    /// Steps the looter would walk from a tile to the nearest one of its
+    /// level that will do, with `open` out of the way if it stands in it.
+    pub(crate) fn steps_to(
+        &self,
+        from: GridPos,
+        open: Option<GridPos>,
+        goal: impl Fn(GridPos) -> bool,
+    ) -> Option<u32> {
+        let level = self.levels.get(from.level)?;
+        let index = |p: GridPos| (p.y * level.width + p.x) as usize;
+        let mut seen = vec![false; (level.width * level.height) as usize];
+        let mut queue = VecDeque::from([(from, 0)]);
+        *seen.get_mut(index(from))? = true;
+        while let Some((p, steps)) = queue.pop_front() {
+            if goal(p) {
+                return Some(steps);
+            }
+            for d in Dir8::ALL {
+                let (dx, dy) = d.delta();
+                let n = p.offset(dx, dy);
+                if level.cell(n.x, n.y).is_none() || seen[index(n)] {
+                    continue;
+                }
+                if Some(n) == open || self.is_passable(n) {
+                    seen[index(n)] = true;
+                    queue.push_back((n, steps + 1));
+                }
+            }
+        }
+        None
     }
 
     /// Whether the princess is still chained and drunk from.
@@ -241,19 +385,29 @@ impl World {
         let here = self.actor(id).pos;
         let player = self.player().pos;
         if !wyrm.woke {
-            let roused = self.in_the_hall(player)
-                || self.actor(id).mind.state == State::Hunting
-                || self.actor(id).hits_taken > 0;
+            // A looter come near it with nothing between them, a sound
+            // loud enough, or harm done to it or in its hall.
+            let near = self.in_the_hall(player)
+                && here.distance(player) <= r.wakes_within
+                && self.clear_between(here, player);
+            let roused =
+                near || matches!(
+                    self.actor(id).mind.state,
+                    State::Investigating | State::Hunting
+                ) || !self.wyrm_unprovoked(id);
             if !roused {
+                // One from a save made before it slept lies down now.
+                self.actors[id.0 as usize].mind.state = State::Dormant;
                 return Some(cost::WAIT);
             }
             // Somebody who only walked in is company.
-            let called = untouched
+            let called = near
+                && untouched
                 && self.region.is_some()
                 && self.actor(id).mind.state != State::Hunting
                 && self.wyrm_unprovoked(id)
                 && !self.hunted();
-            self.wyrm_wakes(id, events);
+            self.wyrm_wakes(id, near, events);
             if called {
                 self.wyrm_invites(events);
             }
@@ -265,7 +419,7 @@ impl World {
         if here.level != player.level {
             return Some(cost::WAIT);
         }
-        // The wings first: a looter in the hall with a flame lit.
+        // The wings first: a flame lit in the hall, near enough.
         if now >= wyrm.wing_at && self.in_the_hall(player) && !self.hall_lights().is_empty() {
             self.wingbeat(id, events);
             return Some(cost::STEP);
@@ -289,12 +443,18 @@ impl World {
         None
     }
 
-    fn wyrm_wakes(&mut self, id: ActorId, events: &mut Vec<Event>) {
+    /// It wakes, with the looter in front of it or somewhere out of its
+    /// sight.
+    fn wyrm_wakes(&mut self, id: ActorId, near: bool, events: &mut Vec<Event>) {
         let now = self.turn();
         let time = self.time;
+        let player = self.player().pos;
         let actor = &mut self.actors[id.0 as usize];
         actor.mind.state = State::Hunting;
         actor.mind.seen_at = time;
+        if near {
+            actor.mind.last_known = Some(player);
+        }
         actor.revealed = true;
         if let Some(d) = self.depths.as_mut() {
             d.wyrm.woke = true;
@@ -302,20 +462,25 @@ impl World {
             d.wyrm.breath_at = now + 2;
         }
         events.push(Event::Spotted(id));
-        events.push(Event::Message(words().wyrm.wakes.clone()));
+        let w = &words().wyrm;
+        if near || self.is_visible(self.actor(id).pos) {
+            events.push(Event::Message(w.wakes.clone()));
+        } else if self.in_the_hall(player) {
+            self.stop_travel(events);
+            events.push(Event::Message(w.wakes_far.clone()));
+        }
         self.add_dread(rules().wyrm.breath_dread, events);
         self.wingbeat(id, events);
     }
 
-    /// Every flame in the hall, carried or set down.
+    /// Every flame in the hall its wings would reach, carried or set
+    /// down.
     fn hall_lights(&self) -> Vec<crate::entity::ItemId> {
-        let Some(d) = self.depths.as_ref() else {
+        let Some(at) = self.the_wyrm().map(|id| self.actor(id).pos) else {
             return Vec::new();
         };
-        let (x, y, w, h) = d.hall;
-        let middle = GridPos::new(d.level as usize, x + w / 2, y + h / 2);
         let player = self.player().pos;
-        self.lights_near(middle, (w.max(h) as u32) + 4)
+        self.lights_near(at, rules().wyrm.wing_reach)
             .into_iter()
             .filter(|item| {
                 let at = self.item_pos(*item).unwrap_or(player);
@@ -324,7 +489,7 @@ impl World {
             .collect()
     }
 
-    /// The beat of its wings: every flame in the hall goes out.
+    /// The beat of its wings: every flame near it goes out.
     fn wingbeat(&mut self, id: ActorId, events: &mut Vec<Event>) {
         let now = self.turn();
         let every = rules().wyrm.wing_every;
@@ -333,7 +498,12 @@ impl World {
             d.wyrm.wingbeats += 1;
         }
         let lights = self.hall_lights();
-        if self.in_the_hall(self.player().pos) {
+        let here = self.actor(id).pos;
+        let player = self.player().pos;
+        if self.in_the_hall(player)
+            && player.level == here.level
+            && player.distance(here) <= rules().wyrm.wing_reach
+        {
             events.push(Event::Message(words().wyrm.wingbeat.clone()));
         }
         if lights.is_empty() {
@@ -342,7 +512,6 @@ impl World {
         for item in lights {
             self.items[item.0 as usize].lit = false;
         }
-        let here = self.actor(id).pos;
         self.make_noise(here, 0, Sound::FlameOut, id, false, events);
         events.push(Event::Message(words().wyrm.flames_out.clone()));
         self.refresh_sight();
@@ -365,9 +534,7 @@ impl World {
         if dot <= 0 || 2 * dot * dot < (ax * ax + ay * ay) * (bx * bx + by * by) {
             return false;
         }
-        crate::path::line_clear((from.x, from.y), (p.x, p.y), |x, y| {
-            self.blocks_sight(GridPos::new(from.level, x, y))
-        })
+        self.clear_between(from, p)
     }
 
     /// Grave breath: the looter throws themselves flat (Dodge at Severe)
@@ -480,8 +647,23 @@ impl World {
         Some(cost::FREE)
     }
 
+    /// A free tile of the hall about `away` tiles from the Wyrm, in clear
+    /// sight of it if there is one: for the tests and their scripts.
+    pub(crate) fn before_the_wyrm(&self, away: i32) -> Option<GridPos> {
+        let wyrm = self.actor(self.the_wyrm()?).pos;
+        let (x, y, w, h) = self.depths.as_ref()?.hall;
+        (y..y + h)
+            .flat_map(|py| (x..x + w).map(move |px| GridPos::new(wyrm.level, px, py)))
+            .filter(|p| self.in_the_hall(*p) && self.is_passable(*p) && self.actor_at(*p).is_none())
+            .min_by_key(|p| {
+                let off = (p.distance(wyrm) as i32 - away).abs();
+                (!self.clear_between(wyrm, *p), off)
+            })
+    }
+
     /// For the test scripts: "hall N" stands the looter in the hall N
-    /// tiles from the Wyrm; "her" beside the princess; "breathe" makes its breath ready; "hurt N"
+    /// tiles from the Wyrm and in its sight; "door" just inside the way
+    /// in; "her" beside the princess; "breathe" makes its breath ready; "hurt N"
     /// wounds it N Hits.
     pub fn qa_the_wyrm(&mut self, what: &str) -> Option<Vec<Event>> {
         let d = self.depths.clone()?;
@@ -496,25 +678,13 @@ impl World {
             words.next().and_then(|n| n.parse::<i32>().ok()),
         ) {
             ("hall", Some(away)) => {
-                let wyrm = self.actor(id).pos;
-                let (x, y, w, h) = d.hall;
-                let mut best: Option<(i32, GridPos)> = None;
-                for py in y..y + h {
-                    for px in x..x + w {
-                        let p = GridPos::new(wyrm.level, px, py);
-                        if !self.in_the_hall(p)
-                            || !self.is_passable(p)
-                            || self.actor_at(p).is_some()
-                        {
-                            continue;
-                        }
-                        let off = (p.distance(wyrm) as i32 - away).abs();
-                        if best.is_none_or(|(b, _)| off < b) {
-                            best = Some((off, p));
-                        }
-                    }
-                }
-                self.player_mut().pos = best?.1;
+                self.player_mut().pos = self.before_the_wyrm(away)?;
+                self.refresh_sight();
+                self.depths_settle(&mut events);
+            }
+            ("door", None) => {
+                let (inside, _) = self.hall_mouth();
+                self.player_mut().pos = *inside.get(inside.len() / 2)?;
                 self.refresh_sight();
                 self.depths_settle(&mut events);
             }
@@ -609,26 +779,10 @@ mod tests {
             .expect("the Wyrm is in its hall")
     }
 
-    /// The looter set down in the hall, `away` tiles from the Wyrm
-    /// toward the way in.
+    /// The looter set down in the hall, `away` tiles from the Wyrm and in
+    /// its sight.
     fn in_hall(w: &mut World, away: i32) -> GridPos {
-        let wyrm = w.actor(wyrm_of(w)).pos;
-        let d = w.depths.clone().unwrap();
-        let (x, y, ww, h) = d.hall;
-        let mut best: Option<(i32, GridPos)> = None;
-        for py in y..y + h {
-            for px in x..x + ww {
-                let p = GridPos::new(wyrm.level, px, py);
-                if !w.in_the_hall(p) || !w.is_passable(p) || w.actor_at(p).is_some() {
-                    continue;
-                }
-                let off = (p.distance(wyrm) as i32 - away).abs();
-                if best.is_none_or(|(b, _)| off < b) {
-                    best = Some((off, p));
-                }
-            }
-        }
-        let at = best.unwrap().1;
+        let at = w.before_the_wyrm(away).unwrap();
         w.player_mut().pos = at;
         w.refresh_sight();
         at
@@ -642,13 +796,155 @@ mod tests {
         assert!(w.princess_bound());
         assert!(w.in_the_hall(w.actor(princess).pos));
         assert_eq!(w.actor(princess).kind.stats(), None);
-        // The far end from the way in: further from it than the Wyrm.
+        // In the middle of the Coil beside the Wyrm, not next to it, and
+        // nobody comes to her but past its eyes.
         let wyrm = w.actor(wyrm_of(&w)).pos;
-        assert!(w.actor(princess).pos.distance(wyrm) >= 10);
+        let her = w.actor(princess).pos;
+        assert!((4..=9).contains(&her.distance(wyrm)), "{her:?} {wyrm:?}");
+        let near = rules().wyrm.wakes_within;
+        for d in Dir8::ALL {
+            let (dx, dy) = d.delta();
+            let p = her.offset(dx, dy);
+            if w.is_passable(p) {
+                assert!(p.distance(wyrm) <= near && w.clear_between(wyrm, p));
+            }
+        }
+    }
+
+    /// The first tile inside the door of the hall.
+    fn at_the_door(w: &mut World) -> GridPos {
+        let (inside, _) = w.hall_mouth();
+        let at = inside[inside.len() / 2];
+        w.player_mut().pos = at;
+        w.refresh_sight();
+        at
     }
 
     #[test]
-    fn the_wyrm_sleeps_until_the_looter_comes_into_its_hall() {
+    fn the_way_in_winds_round_it() {
+        for seed in [7, 11, 23] {
+            let mut w = deep_field(seed);
+            assert!(w.hall_winds());
+            let door = at_the_door(&mut w);
+            let wyrm = w.actor(wyrm_of(&w)).pos;
+            let steps = w.steps_to(door, None, |p| p == wyrm).expect("a way in");
+            assert!(steps > 100, "{steps}");
+            assert!(steps > 4 * door.distance(wyrm), "{steps}");
+            assert_eq!(w.actor(wyrm_of(&w)).mind.state, State::Dormant);
+        }
+    }
+
+    #[test]
+    fn it_is_heard_before_it_is_seen_and_each_line_once() {
+        let mut w = deep_field(7);
+        let door = at_the_door(&mut w);
+        let wyrm = w.actor(wyrm_of(&w)).pos;
+        let mut heard = Vec::new();
+        // In along the shortest way, a step at a time.
+        let mut at = door;
+        for _ in 0..400 {
+            let left = w.steps_to(at, None, |p| p == wyrm).unwrap();
+            if left < 3 {
+                break;
+            }
+            let mut events = Vec::new();
+            w.player_mut().pos = at;
+            w.wyrm_heard(&mut events);
+            w.wyrm_heard(&mut events);
+            for e in events {
+                if let Event::Message(m) = e {
+                    heard.push((left, m));
+                }
+            }
+            at = Dir8::ALL
+                .into_iter()
+                .map(|d| at.offset(d.delta().0, d.delta().1))
+                .filter(|p| w.is_passable(*p))
+                .min_by_key(|p| w.steps_to(*p, None, |q| q == wyrm).unwrap_or(u32::MAX))
+                .unwrap();
+        }
+        let lines: Vec<_> = heard.iter().map(|(_, m)| m.clone()).collect();
+        assert_eq!(lines, words().wyrm.heard);
+        let steps: Vec<_> = heard.iter().map(|(n, _)| *n).collect();
+        assert_eq!(steps, rules().wyrm.heard_at);
+        // Back at the door, nothing more; and awake it is not heard so.
+        let mut events = Vec::new();
+        w.player_mut().pos = door;
+        w.wyrm_heard(&mut events);
+        assert!(events.is_empty());
+        let mut w = deep_field(7);
+        in_hall(&mut w, 12);
+        w.depths.as_mut().unwrap().wyrm.woke = true;
+        w.wyrm_heard(&mut events);
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn harm_done_in_its_hall_wakes_it_and_it_comes_to_look() {
+        let mut w = deep_field(7);
+        let id = wyrm_of(&w);
+        at_the_door(&mut w);
+        assert!(light(&mut w));
+        let mut events = Vec::new();
+        assert_eq!(w.wyrm_turn(id, &mut events), Some(cost::WAIT));
+        // The pillar farthest from its bed is broken.
+        let bed = w.actor(id).pos;
+        let pillar = w
+            .structures()
+            .filter(|(_, s)| s.kind == crate::entity::StructureKind::MarkedPillar)
+            .max_by_key(|(_, s)| s.pos.distance(bed))
+            .map(|(id, _)| id)
+            .unwrap();
+        w.pillar_broken(pillar, &mut events);
+        let at = w.structure(pillar).pos;
+        let mut events = Vec::new();
+        w.wyrm_turn(id, &mut events);
+        assert!(w.depths.as_ref().unwrap().wyrm.woke);
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, Event::Message(m) if *m == words().wyrm.wakes_far)));
+        // No company, and its wings are too far off to put a torch out.
+        assert!(!events.iter().any(|e| matches!(e, Event::Dialogue(_))));
+        assert!(w.carried_light().is_some());
+        // Round the turns to where the sound was, however long that is.
+        let mut nearest = u32::MAX;
+        for _ in 0..200 {
+            let mut events = Vec::new();
+            w.time += crate::schedule::TURN;
+            w.creature_turn(id, &mut events);
+            nearest = nearest.min(w.actor(id).pos.distance(at));
+            if nearest <= 1 {
+                break;
+            }
+            assert_eq!(w.actor(id).mind.state, State::Hunting);
+        }
+        assert!(nearest <= 1, "{nearest}");
+    }
+
+    #[test]
+    fn something_loud_wakes_it_and_a_footstep_does_not() {
+        let mut w = deep_field(7);
+        let id = wyrm_of(&w);
+        at_the_door(&mut w);
+        let near = w.actor(id).pos.offset(3, 0);
+        let mut events = Vec::new();
+        w.make_noise(near, 2, Sound::Step, ActorId::PLAYER, true, &mut events);
+        assert_eq!(w.wyrm_turn(id, &mut events), Some(cost::WAIT));
+        assert!(!w.depths.as_ref().unwrap().wyrm.woke);
+        w.make_noise(
+            near,
+            crate::task::din::PICKAXE,
+            Sound::RubbleFall,
+            ActorId::PLAYER,
+            true,
+            &mut events,
+        );
+        w.wyrm_turn(id, &mut events);
+        assert!(w.depths.as_ref().unwrap().wyrm.woke);
+    }
+
+    #[test]
+    fn the_wyrm_sleeps_until_the_looter_comes_near() {
         let mut w = deep_field(7);
         let id = wyrm_of(&w);
         let mut events = Vec::new();
@@ -656,6 +952,10 @@ mod tests {
         w.qa_depths("hall").unwrap();
         assert_eq!(w.wyrm_turn(id, &mut events), Some(cost::WAIT));
         assert!(!w.depths.as_ref().unwrap().wyrm.woke);
+        // Inside the door, with the turns of the hall between: nothing.
+        at_the_door(&mut w);
+        assert_eq!(w.wyrm_turn(id, &mut events), Some(cost::WAIT));
+        assert_eq!(w.actor(id).mind.state, State::Dormant);
         in_hall(&mut w, 12);
         assert_eq!(w.wyrm_turn(id, &mut events), Some(cost::STEP));
         assert!(w.depths.as_ref().unwrap().wyrm.woke);

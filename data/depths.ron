@@ -7,7 +7,7 @@
 // after another, and the last tomb (data/tombs/last_tomb.ron) at the far
 // end in the final socket.
 (
-    size: (120, 80),
+    size: (137, 80),
     // Every district of the deep is of the fifth tier.
     tier: 5,
     // Each district's rooms: how many, and how large across and down.
@@ -45,6 +45,12 @@
     // The Wyrm in its hall (the lich-dragon of data/creatures.ron). Turns
     // are the looter's turns.
     wyrm: (
+        // It sleeps until the looter is this near with nothing between
+        // them, or something loud or harmful is done in its hall. Before
+        // that it is heard, at these many steps from it (the words are
+        // `heard` in data/text/depths.ron).
+        wakes_within: 14,
+        heard_at: [110, 75, 40, 18],
         // Grave breath: a cone this many tiles long, at most once in this
         // many turns, Dodge at Severe or a serious wound and this much
         // dread. The cone is as wide as its length on each side, so a
@@ -55,14 +61,16 @@
         // What the breath does to the living in its way that are not the
         // looter (hired hands, gangs): Hits, unarmoured.
         breath_hits: 4,
-        // The beat of its wings puts out every flame in the hall: once as
-        // it wakes, then this often while the looter is in the hall.
+        // The beat of its wings puts out every flame in the hall within
+        // this many tiles of it: once as it wakes, then this often while
+        // there is one to put out.
+        wing_reach: 16,
         wing_every: 30,
         // While the princess is bound, a Hit of its wounds closes this
         // often.
         renew_every: 10,
     ),
-    // The princess, chained in the far end of the hall.
+    // The princess, chained beside the Wyrm.
     princess_hits: 4,
     // The ways to win that are worked in the hall.
     ways: (
@@ -71,8 +79,8 @@
         pillar_turns: 60,
         pillar_stamina: 8,
         // From the fourth pillar broken to the roof coming down on the
-        // whole hall.
-        roof_turns: 25,
+        // whole hall. Long enough to walk out from any of the four.
+        roof_turns: 40,
         // Each of the three anchors of the rite: found by a search within
         // this many tiles (Lore at Hard), broken in these turns
         // (Witchcraft at Severe).

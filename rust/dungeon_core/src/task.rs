@@ -696,6 +696,19 @@ impl World {
                 self.actor_name(near)
             ));
         }
+        // The last pillar under a roof: told what it means, and the first
+        // time not struck yet.
+        if let Some(id) = target {
+            if let Some(warning) = self.roof_warning(id) {
+                events.extend(warning);
+                if self.tell_once(crate::depths::ROOF_TOLD) {
+                    events.push(Event::Message(
+                        crate::depths::words().ways.roof_sure.clone(),
+                    ));
+                    return cost::FREE;
+                }
+            }
+        }
         let total = if let Some(st) = target
             .map(|id| self.structure(id))
             .filter(|st| st.work_total > 0)
@@ -1248,6 +1261,11 @@ impl World {
             return fail("You have no rope.");
         };
         let at = st.pos;
+        // The deep is the bottom: what looks like a way further down
+        // there goes nowhere.
+        if self.deep_level() == Some(at.level) {
+            return fail(&crate::depths::words().shaft_blind);
+        }
         self.detach(rope);
         self.items[rope.0 as usize].location = ItemLocation::Gone;
         self.structures[id.0 as usize].rope = Some(rope);
