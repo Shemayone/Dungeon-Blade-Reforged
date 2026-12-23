@@ -203,41 +203,42 @@ mod tests {
 
     #[test]
     fn drawn_chambers_lie_where_their_pictures_say() {
-        let bg = Background::Thief;
-        let world = World::new_game(7, "Ansa", bg.character(), Some(bg));
-        let pictures = world.pictures();
-        assert!(
-            pictures.len() >= 5,
-            "only {} drawn chambers in the field",
-            pictures.len()
-        );
+        let mut met = Vec::new();
+        for seed in 7..11 {
+            let world = crate::field::roll_field_for_test(seed);
+            for p in world.pictures() {
+                met.push(p.art);
+                lies_as_drawn(&world, p);
+            }
+        }
+        assert!(met.len() >= 5 * 4, "only {} in four fields", met.len());
         for art in [ChamberArt::Octagon, ChamberArt::Hall] {
-            assert!(pictures.iter().any(|p| p.art == art), "no {art:?}");
+            assert!(met.contains(&art), "no {art:?}");
         }
-        assert!(pictures
+        // Not every field has the one with a passage through it.
+        assert!(met
             .iter()
-            .any(|p| matches!(p.art, ChamberArt::OctagonPassage | ChamberArt::OctagonOpen)));
-        for p in pictures {
-            assert_eq!(p.art, p.art.as_cut(p.x, p.y), "{p:?} was not cut as drawn");
-        }
-        for p in pictures {
-            let (w, h) = p.art.size();
-            for row in 0..h {
-                for column in 0..w {
-                    let pos = GridPos::new(p.level as usize, p.x + column, p.y + row);
-                    let Some(cell) = world.picture_at(pos) else {
-                        continue;
-                    };
-                    assert_eq!((cell.column, cell.row), (column, row));
-                    let tile = world.levels[pos.level].tile(pos.x, pos.y);
-                    let wall = matches!(tile, Tile::Wall(_));
-                    let edge = column == 0 || row == 0 || column == w - 1 || row == h - 1;
-                    if cell.shows == '#' && !edge {
-                        assert!(wall, "{:?} at {column},{row} is {tile:?}", p.art);
-                    }
-                    if cell.shows == '.' && !edge {
-                        assert!(!wall, "{:?} at {column},{row} is {tile:?}", p.art);
-                    }
+            .any(|art| matches!(art, ChamberArt::OctagonPassage | ChamberArt::OctagonOpen)));
+    }
+
+    fn lies_as_drawn(world: &World, p: &Picture) {
+        assert_eq!(p.art, p.art.as_cut(p.x, p.y), "{p:?} was not cut as drawn");
+        let (w, h) = p.art.size();
+        for row in 0..h {
+            for column in 0..w {
+                let pos = GridPos::new(p.level as usize, p.x + column, p.y + row);
+                let Some(cell) = world.picture_at(pos) else {
+                    continue;
+                };
+                assert_eq!((cell.column, cell.row), (column, row));
+                let tile = world.levels[pos.level].tile(pos.x, pos.y);
+                let wall = matches!(tile, Tile::Wall(_));
+                let edge = column == 0 || row == 0 || column == w - 1 || row == h - 1;
+                if cell.shows == '#' && !edge {
+                    assert!(wall, "{:?} at {column},{row} is {tile:?}", p.art);
+                }
+                if cell.shows == '.' && !edge {
+                    assert!(!wall, "{:?} at {column},{row} is {tile:?}", p.art);
                 }
             }
         }

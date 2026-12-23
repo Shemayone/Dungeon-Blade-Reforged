@@ -1,14 +1,16 @@
-//! The maze under a field: districts on a coarse grid, each laid out by
-//! its theme's recipe, filled with rooms from stamps, and linked to its
+//! The maze under a field: districts side by side, each with a few great
+//! works set into it, corridors laid about them by its theme's recipe or
+//! from one to the next, rooms from stamps along those, and ways to its
 //! neighbours.
 //!
 //! The maze is the third level of a maze field and shares the field's
 //! grid, so the stair in a mound's crypt comes down on the same tile.
-//! Building runs in this order: the district grid, links, tiers and
-//! themes are planned before any mound is raised, so that the mounds
+//! Building runs in this order: the ground of each district, links, tiers
+//! and themes are planned before any mound is raised, so that the mounds
 //! that lead down can be chosen; then, once the crypts stand, each
-//! district gets the landings under its stairs, its corridors, the ways
-//! to its neighbours, and its rooms and side crypts.
+//! district gets the landings under its stairs, the sockets kept in it,
+//! its great works, its corridors, the ways to its neighbours, and its
+//! rooms and side crypts.
 
 use std::collections::VecDeque;
 
@@ -23,17 +25,31 @@ use crate::field::{
 };
 use crate::geom::GridPos;
 use crate::loot::{Rank, TombState};
+use crate::passages;
 use crate::rng::Rng;
 use crate::stamp::{self, content, DistrictTheme, Layout, Maze, Role, Stamp};
 use crate::tile::{Tile, WallPiece};
+use crate::works::{self, Style};
 use crate::world::{Event, World};
 
 /// The level the maze is on.
 pub const MAZE: usize = 2;
 
-/// Rock left standing at the edge of a district's cell. Only the links
-/// between districts cross it.
-const EDGE: i32 = 3;
+/// Rock left standing along the border of a district, on either side.
+/// Only the links between districts cross it.
+const EDGE: i32 = 2;
+
+/// The outermost tiles of the level, which no district has.
+const RIM: i32 = 3;
+
+/// How far a border may stray from the straight, to either side.
+const STRAY: i32 = 5;
+
+/// Tiles of common border that make two districts neighbours.
+const BORDER: u32 = 24;
+
+/// The ground of a district the themes' counts of rooms are meant for.
+const USUAL_GROUND: i32 = 6400;
 
 /// Ground no district may cut: the rock between them.
 const ROCK: u16 = u16::MAX - 1;
@@ -112,7 +128,8 @@ pub struct District {
     pub theme: u8,
     pub name: String,
     pub tier: u8,
-    /// The cell of the coarse grid: x, y, width, height in tiles.
+    /// The smallest rectangle its ground lies in: x, y, width, height in
+    /// tiles. Borders are uneven, so that neighbours' may overlap a little.
     pub rect: (i32, i32, i32, i32),
     pub rooms: u16,
     pub side_crypts: u16,
@@ -134,7 +151,10 @@ impl District {
 /// A district before anything is cut.
 #[derive(Debug, Clone)]
 pub(crate) struct CellPlan {
+    /// The smallest rectangle its ground lies in.
     pub rect: (i32, i32, i32, i32),
+    /// Tiles of ground it has.
+    pub ground: i32,
     pub tier: u8,
     pub theme: usize,
     /// Links between it and the first district.
@@ -145,6 +165,13 @@ pub(crate) struct CellPlan {
 #[derive(Debug, Clone)]
 pub(crate) struct MazePlan {
     pub cells: Vec<CellPlan>,
+    /// Whose ground each tile of the level is: a district's place in
+    /// `cells` and one, or `ROCK`.
+    pub ground: Vec<u16>,
+    /// The width of the level.
+    pub width: i32,
+    /// The fewest side crypts a maze of its kind is meant to have.
+    pub side_crypts: i32,
     pub links: Vec<(usize, usize)>,
     /// How many of `links`, from the first, are the spanning tree: the
     /// ways that must be passable with common tools.
@@ -156,17 +183,186 @@ pub(crate) struct MazePlan {
 }
 
 impl MazePlan {
-    /// The district whose cell holds a tile with `inset` tiles to spare.
+    /// Whose ground a tile is, if anyone's.
+    fn owner(&self, x: i32, y: i32) -> Option<usize> {
+        if x < 0 || y < 0 || x >= self.width {
+            return None;
+        }
+        match self.ground.get((y * self.width + x) as usize) {
+            Some(&ROCK) | None => None,
+            Some(&zone) => Some(zone as usize - 1),
+        }
+    }
+
+    /// The district a tile lies in with `inset` tiles to spare.
     pub fn cell_at(&self, x: i32, y: i32, inset: i32) -> Option<usize> {
-        self.cells.iter().position(|c| {
-            let (cx, cy, cw, ch) = c.rect;
-            x >= cx + inset && y >= cy + inset && x < cx + cw - inset && y < cy + ch - inset
-        })
+        let own = self.owner(x, y)?;
+        let all = [-inset, 0, inset].into_iter().all(|dy| {
+            [-inset, 0, inset]
+                .into_iter()
+                .all(|dx| self.owner(x + dx, y + dy) == Some(own))
+        });
+        all.then_some(own)
+    }
+
+    /// Where a way may be cut straight from one of two districts to the
+    /// other: which is which, the last tile of the first, the step, and
+    /// how many tiles of rock lie between. Clear of the corners, so that
+    /// the way comes out between walls.
+    fn crossings(&self, a: usize, b: usize) -> Vec<Crossing> {
+        let (ra, rb) = (self.cells[a].rect, self.cells[b].rect);
+        let mut out = Vec::new();
+        for y in ra.1.min(rb.1)..(ra.1 + ra.3).max(rb.1 + rb.3) {
+            for x in ra.0.min(rb.0)..(ra.0 + ra.2).max(rb.0 + rb.2) {
+                let Some(first) = self.owner(x, y).filter(|o| *o == a || *o == b) else {
+                    continue;
+                };
+                let second = if first == a { b } else { a };
+                for step in [(1, 0), (0, 1)] {
+                    let at = |k: i32, j: i32| {
+                        self.owner(x + step.0 * k + step.1 * j, y + step.1 * k + step.0 * j)
+                    };
+                    let rock = (1..=2 * EDGE + 2)
+                        .take_while(|k| at(*k, 0).is_none())
+                        .count() as i32;
+                    let straight = rock >= 2 * EDGE
+                        && (-1..=1).all(|j| {
+                            at(0, j) == Some(first)
+                                && at(rock + 1, j) == Some(second)
+                                && (1..=rock).all(|k| at(k, j).is_none())
+                        });
+                    if straight {
+                        out.push((first, second, (x, y), step, rock));
+                    }
+                }
+            }
+        }
+        out
     }
 }
 
-/// Lays the districts out on the coarse grid, joins them, and deals
-/// each a tier by its distance from the trail and a theme for its tier.
+/// A place for a way between two districts: see [`MazePlan::crossings`].
+type Crossing = (usize, usize, (i32, i32), (i32, i32), i32);
+
+/// Where a length of ground is cut in `n` parts: the ends and the cuts
+/// between them, each strayed from the even by up to `stray`.
+fn parts(rng: &mut Rng, length: i32, n: i32, stray: i32) -> Vec<i32> {
+    (0..=n)
+        .map(|i| {
+            let even = length * i / n;
+            if i == 0 || i == n {
+                even
+            } else {
+                even + rng.range(-stray, stray)
+            }
+        })
+        .collect()
+}
+
+/// How far a border lies to one side at every tile along it: a stretch
+/// this way, a stretch that.
+fn strays(rng: &mut Rng, length: i32, lo: i32, hi: i32) -> Vec<i32> {
+    let mut out = Vec::new();
+    while (out.len() as i32) < length {
+        let by = rng.range(lo, hi);
+        for _ in 0..rng.range(9, 26) {
+            out.push(by);
+        }
+    }
+    out
+}
+
+/// Shares the level out among `cols` by `rows` districts: columns of
+/// uneven width, each cut across at heights of its own, with borders
+/// that step in and out. `u16::MAX` is nobody's.
+fn share_out(rng: &mut Rng, (w, h): (i32, i32), cols: i32, rows: i32) -> Vec<u16> {
+    let (iw, ih) = (w - 2 * RIM, h - 2 * RIM);
+    let xs = parts(rng, iw, cols, iw / cols / 7);
+    let sides: Vec<Vec<i32>> = (0..=cols)
+        .map(|i| {
+            // The outer border only ever steps inward.
+            let lo = if i == 0 { 0 } else { -STRAY };
+            let hi = if i == cols { 0 } else { STRAY };
+            strays(rng, ih, lo, hi)
+        })
+        .collect();
+    let across: Vec<Vec<(i32, Vec<i32>)>> = (0..cols)
+        .map(|_| {
+            let ys = parts(rng, ih, rows, ih / rows / 9);
+            ys.into_iter()
+                .enumerate()
+                .map(|(i, y)| {
+                    let lo = if i == 0 { 0 } else { -STRAY };
+                    let hi = if i as i32 == rows { 0 } else { STRAY };
+                    (y, strays(rng, iw, lo, hi))
+                })
+                .collect()
+        })
+        .collect();
+    let mut owner = vec![u16::MAX; (w * h) as usize];
+    for y in 0..ih {
+        for x in 0..iw {
+            let over = |i: usize| x >= xs[i] + sides[i][y as usize];
+            let col = (0..cols as usize).find(|&i| over(i) && !over(i + 1));
+            let Some(col) = col else {
+                continue;
+            };
+            let cuts = &across[col];
+            let under = |j: usize| y >= cuts[j].0 + cuts[j].1[x as usize];
+            let row = (0..rows as usize).find(|&j| under(j) && !under(j + 1));
+            let Some(row) = row else {
+                continue;
+            };
+            owner[((y + RIM) * w + x + RIM) as usize] = (row as i32 * cols) as u16 + col as u16;
+        }
+    }
+    owner
+}
+
+/// Where two borders cross, a few tiles may be cut off from the rest of
+/// their district. Those stay rock.
+fn drop_scraps(ground: &mut [u16], w: i32) {
+    let mut piece = vec![0usize; ground.len()];
+    // Whose each piece is, and how large.
+    let mut pieces: Vec<(u16, u32)> = Vec::new();
+    for from in 0..ground.len() {
+        let who = ground[from];
+        if who == ROCK || piece[from] != 0 {
+            continue;
+        }
+        let name = pieces.len() + 1;
+        let mut size = 0;
+        let mut stack = vec![from];
+        piece[from] = name;
+        while let Some(i) = stack.pop() {
+            size += 1;
+            // The rim about the level is nobody's, so no step from ground
+            // that is somebody's leaves the level.
+            for next in [i - 1, i + 1, i - w as usize, i + w as usize] {
+                if ground[next] == who && piece[next] == 0 {
+                    piece[next] = name;
+                    stack.push(next);
+                }
+            }
+        }
+        pieces.push((who, size));
+    }
+    for (tile, piece) in ground.iter_mut().zip(piece) {
+        if *tile == ROCK {
+            continue;
+        }
+        let size = pieces[piece - 1].1;
+        if pieces
+            .iter()
+            .any(|(who, other)| who == tile && *other > size)
+        {
+            *tile = ROCK;
+        }
+    }
+}
+
+/// Shares the ground out among the districts, joins them, and deals each
+/// a tier by its distance from the trail and a theme for its tier.
 pub(crate) fn plan(
     rng: &mut Rng,
     maze: &Maze,
@@ -176,18 +372,37 @@ pub(crate) fn plan(
 ) -> MazePlan {
     let cell = maze.district_cell as i32;
     let (cols, rows) = ((size.0 / cell).max(1), (size.1 / cell).max(1));
-    let (off_x, off_y) = ((size.0 - cols * cell) / 2, (size.1 - rows * cell) / 2);
     let all = (cols * rows) as usize;
     let count = (rng.range(maze.districts.0 as i32, maze.districts.1 as i32) as usize).min(all);
-    let at = |i: usize| (i as i32 % cols, i as i32 / cols);
-    let beside = |a: usize, b: usize| {
-        let ((ax, ay), (bx, by)) = (at(a), at(b));
-        (ax - bx).abs() + (ay - by).abs() == 1
+    let shares = share_out(rng, size, cols, rows);
+    let share_at = |x: i32, y: i32| {
+        if x < 0 || y < 0 || x >= size.0 || y >= size.1 {
+            u16::MAX
+        } else {
+            shares[(y * size.0 + x) as usize]
+        }
     };
+    // How much border each two have in common.
+    let mut border = vec![0u32; all * all];
+    for y in 0..size.1 {
+        for x in 0..size.0 {
+            let a = share_at(x, y);
+            for b in [share_at(x + 1, y), share_at(x, y + 1)] {
+                if a != b && a != u16::MAX && b != u16::MAX {
+                    border[a as usize * all + b as usize] += 1;
+                    border[b as usize * all + a as usize] += 1;
+                }
+            }
+        }
+    }
+    let beside = |a: usize, b: usize| border[a * all + b] >= BORDER;
     // The trail comes in from the south: the first district is the one
     // under its head.
-    let start_col = ((trail_x - off_x) / cell).clamp(0, cols - 1);
-    let start_cell = ((rows - 1) * cols + start_col) as usize;
+    let start_cell = (0..size.1)
+        .rev()
+        .map(|y| share_at(trail_x, y))
+        .find(|s| *s != u16::MAX)
+        .unwrap_or(0) as usize;
 
     // Leave cells out, never the first and never so that the rest fall
     // apart.
@@ -224,7 +439,8 @@ pub(crate) fn plan(
     let ids: Vec<usize> = (0..all).filter(|i| kept[*i]).collect();
     let start = ids.iter().position(|i| *i == start_cell).unwrap_or(0);
 
-    // A spanning tree grown from the first district, then more links.
+    // A spanning tree grown from the first district, then more links. No
+    // district has more than four.
     let mut pairs: Vec<(usize, usize)> = Vec::new();
     for a in 0..ids.len() {
         for b in a + 1..ids.len() {
@@ -233,17 +449,29 @@ pub(crate) fn plan(
             }
         }
     }
+    let ways_of = |links: &[(usize, usize)], a: usize| {
+        links.iter().filter(|(x, y)| *x == a || *y == a).count()
+    };
     let mut links: Vec<(usize, usize)> = Vec::new();
     let mut inside = vec![false; ids.len()];
     inside[start] = true;
     loop {
-        let frontier: Vec<(usize, usize)> = pairs
+        let mut frontier: Vec<(usize, usize)> = pairs
             .iter()
             .copied()
             .filter(|(a, b)| inside[*a] != inside[*b])
             .collect();
         if frontier.is_empty() {
             break;
+        }
+        // Not all from one, while another will do.
+        let thin: Vec<(usize, usize)> = frontier
+            .iter()
+            .copied()
+            .filter(|(a, b)| ways_of(&links, if inside[*a] { *a } else { *b }) < 3)
+            .collect();
+        if !thin.is_empty() {
+            frontier = thin;
         }
         let (a, b) = frontier[rng.below_incl(frontier.len() as u32 - 1) as usize];
         inside[a] = true;
@@ -258,27 +486,32 @@ pub(crate) fn plan(
         .copied()
         .filter(|p| !links.contains(p))
         .collect();
-    for _ in 0..extra {
+    // A district that hangs by a single way in and has a second
+    // neighbour gets another first, from the neighbour with the fewest.
+    let mut added = 0;
+    for a in 0..ids.len() {
+        if ways_of(&links, a) >= 2 {
+            continue;
+        }
+        let other = (0..spare.len())
+            .filter(|i| spare[*i].0 == a || spare[*i].1 == a)
+            .min_by_key(|i| {
+                let (p, q) = spare[*i];
+                ways_of(&links, if p == a { q } else { p })
+            });
+        if let Some(i) = other {
+            links.push(spare.swap_remove(i));
+            added += 1;
+        }
+    }
+    while added < extra {
+        spare.retain(|(a, b)| ways_of(&links, *a) < 4 && ways_of(&links, *b) < 4);
         if spare.is_empty() {
             break;
         }
         let i = rng.below_incl(spare.len() as u32 - 1) as usize;
         links.push(spare.swap_remove(i));
-    }
-
-    // No district hangs by a single way in if it has a second neighbour.
-    for a in 0..ids.len() {
-        let degree = links.iter().filter(|(x, y)| *x == a || *y == a).count();
-        if degree >= 2 {
-            continue;
-        }
-        let own: Vec<usize> = (0..spare.len())
-            .filter(|i| spare[*i].0 == a || spare[*i].1 == a)
-            .collect();
-        if !own.is_empty() {
-            let i = own[rng.below_incl(own.len() as u32 - 1) as usize];
-            links.push(spare.swap_remove(i));
-        }
+        added += 1;
     }
 
     // Tiers by how many links lie between a district and the first.
@@ -361,17 +594,41 @@ pub(crate) fn plan(
         dealt[i] = theme;
     }
 
-    let cells = ids
-        .iter()
-        .enumerate()
-        .map(|(n, i)| {
-            let (gx, gy) = at(*i);
-            CellPlan {
-                rect: (off_x + gx * cell, off_y + gy * cell, cell, cell),
-                tier: tier_of(far[n]).clamp(1, 5),
-                theme: dealt[n],
-                steps: far[n].min(250) as u8,
+    // Everyone's ground, less the rock along every border.
+    let mut ground = vec![ROCK; (size.0 * size.1) as usize];
+    for y in 0..size.1 {
+        for x in 0..size.0 {
+            let own = share_at(x, y);
+            let Some(n) = ids.iter().position(|i| *i as u16 == own) else {
+                continue;
+            };
+            let deep =
+                (-EDGE..=EDGE).all(|dy| (-EDGE..=EDGE).all(|dx| share_at(x + dx, y + dy) == own));
+            if deep {
+                ground[(y * size.0 + x) as usize] = n as u16 + 1;
             }
+        }
+    }
+    drop_scraps(&mut ground, size.0);
+    let mut bounds = vec![(i32::MAX, i32::MAX, i32::MIN, i32::MIN, 0); ids.len()];
+    for y in 0..size.1 {
+        for x in 0..size.0 {
+            let own = ground[(y * size.0 + x) as usize];
+            if own != ROCK {
+                let b = &mut bounds[own as usize - 1];
+                *b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y), b.4 + 1);
+            }
+        }
+    }
+    let cells = bounds
+        .into_iter()
+        .enumerate()
+        .map(|(n, (x0, y0, x1, y1, ground))| CellPlan {
+            rect: (x0, y0, x1 - x0 + 1, y1 - y0 + 1),
+            ground,
+            tier: tier_of(far[n]).clamp(1, 5),
+            theme: dealt[n],
+            steps: far[n].min(250) as u8,
         })
         .collect();
     // Which of the other links are hidden: a share of all of them, and
@@ -390,6 +647,9 @@ pub(crate) fn plan(
     }
     MazePlan {
         cells,
+        ground,
+        width: size.0,
+        side_crypts: maze.side_crypts.0 as i32,
         links,
         tree,
         secret,
@@ -397,237 +657,41 @@ pub(crate) fn plan(
     }
 }
 
-/// A straight run of corridor, in tiles of the level.
-#[derive(Debug, Clone, Copy)]
-struct Run {
-    from: (i32, i32),
-    to: (i32, i32),
-    width: i32,
-    /// Standing water: the walk is waded.
-    wet: bool,
-}
-
-/// The corridors of a district before rooms: its recipe turned into
-/// runs inside the cell's inner square of side `s`, with `o` its corner.
-fn skeleton(rng: &mut Rng, theme: &DistrictTheme, o: (i32, i32), s: i32) -> Vec<Run> {
-    let main = theme.corridors.main_width.max(1) as i32;
-    let side = theme.corridors.width.max(1) as i32;
-    let turned = rng.percent(50);
-    let mut runs: Vec<Run> = Vec::new();
-    let mut add = |a: (i32, i32), b: (i32, i32), width: i32, wet: bool| {
-        let clamp = |v: i32| v.clamp(1, s - 2 - width);
-        let (a, b) = ((clamp(a.0), clamp(a.1)), (clamp(b.0), clamp(b.1)));
-        let (a, b) = if turned {
-            ((a.1, a.0), (b.1, b.0))
-        } else {
-            (a, b)
-        };
-        runs.push(Run {
-            from: (o.0 + a.0.min(b.0), o.1 + a.1.min(b.1)),
-            to: (o.0 + a.0.max(b.0), o.1 + a.1.max(b.1)),
-            width,
-            wet,
-        });
-    };
-    let pair = |rng: &mut Rng, p: (u8, u8)| rng.range(p.0 as i32, p.1.max(p.0) as i32);
-    let mid = s / 2;
-    match &theme.layout {
-        Layout::Spine {
-            spines,
-            cross_every,
-            ..
-        } => {
-            let n = pair(rng, *spines).max(1);
-            let every = pair(rng, *cross_every).max(6);
-            let ys: Vec<i32> = (0..n).map(|i| s * (i + 1) / (n + 1)).collect();
-            for &y in &ys {
-                add((2, y), (s - 3, y), main, false);
-            }
-            for w in ys.windows(2) {
-                let mut x = every / 2 + rng.range(0, 4);
-                let mut any = false;
-                while x < s - 4 {
-                    if !any || rng.percent(70) {
-                        add((x, w[0]), (x, w[1]), side, false);
-                        any = true;
-                    }
-                    x += every;
-                }
-            }
-        }
-        Layout::Galleries {
-            galleries,
-            length,
-            crossings,
-        } => {
-            let n = pair(rng, *galleries).max(2);
-            let len = (pair(rng, *length) + 16).min(s - 6);
-            let x0 = (s - len) / 2;
-            let ys: Vec<i32> = (0..n).map(|i| s * (i + 1) / (n + 1)).collect();
-            for &y in &ys {
-                add((x0, y), (x0 + len, y), main, false);
-            }
-            // Joined at one end like the teeth of a comb.
-            add((x0, ys[0]), (x0, ys[n as usize - 1]), main, false);
-            let c = pair(rng, *crossings).max(1);
-            for i in 0..c {
-                let x = x0 + len * (i + 1) / (c + 1) + rng.range(-2, 2);
-                add((x, ys[0]), (x, ys[n as usize - 1]), side, false);
-            }
-        }
-        Layout::HallAndRooms { halls, reach } => {
-            let n = pair(rng, *halls).max(1);
-            let mut hubs = Vec::new();
-            for i in 0..n {
-                let x = mid + (i * 2 - (n - 1)) * 11 + rng.range(-3, 3);
-                hubs.push((x, mid + rng.range(-10, 10)));
-            }
-            for w in hubs.windows(2) {
-                add(w[0], (w[1].0, w[0].1), main, false);
-                add((w[1].0, w[0].1), w[1], main, false);
-            }
-            for &(x, y) in &hubs {
-                for (dx, dy) in stamp::DIR4 {
-                    let r = pair(rng, *reach) + 14;
-                    add((x, y), (x + dx * r, y + dy * r), side, false);
-                    // A walk across the arm's end, for rooms to stand on.
-                    let t = r / 2;
-                    let end = (x + dx * r, y + dy * r);
-                    add(
-                        (end.0 - dy * t, end.1 - dx * t),
-                        (end.0 + dy * t, end.1 + dx * t),
-                        side,
-                        false,
-                    );
-                }
-            }
-        }
-        Layout::Ring { rings, radius } => {
-            let n = pair(rng, *rings).max(1);
-            let step = pair(rng, *radius).min((mid - 4) / n);
-            let outer = step * n;
-            for i in 1..=n {
-                let r = step * i;
-                add((mid - r, mid - r), (mid + r, mid - r), main, false);
-                add((mid - r, mid + r), (mid + r, mid + r), main, false);
-                add((mid - r, mid - r), (mid - r, mid + r), main, false);
-                add(
-                    (mid + r, mid - r),
-                    (mid + r, mid + r + main - 1),
-                    main,
-                    false,
-                );
-            }
-            for (dx, dy) in stamp::DIR4 {
-                add(
-                    (mid, mid),
-                    (mid + dx * outer, mid + dy * outer),
-                    side,
-                    false,
-                );
-            }
-        }
-        Layout::Axial {
-            axis_length,
-            side_pairs,
-        } => {
-            let len = (pair(rng, *axis_length) + 14).min(s - 6);
-            let y0 = (s - len) / 2;
-            add((mid, y0), (mid, y0 + len), main, false);
-            let n = pair(rng, *side_pairs).max(1);
-            for i in 0..n {
-                let y = y0 + len * (i + 1) / (n + 1);
-                let r = rng.range(14, 26);
-                add((mid - r, y), (mid + r, y), side, false);
-            }
-        }
-        Layout::Causeways { water, .. } => {
-            let lines = [s / 5, mid, s * 4 / 5];
-            let wet = pair(rng, *water) as u32;
-            // The walks across stay dry, and so does the middle one down:
-            // every room keeps a way that needs no wading.
-            for y in lines {
-                add((2, y), (s - 3, y), main, false);
-            }
-            for x in lines {
-                for w in [
-                    (2, lines[0]),
-                    (lines[0], lines[1]),
-                    (lines[1], lines[2]),
-                    (lines[2], s - 3),
-                ] {
-                    let flooded = x != mid && rng.percent(wet + 25);
-                    add((x, w.0), (x, w.1), main, flooded);
-                }
-            }
-        }
-        Layout::Courts {
-            avenue_width,
-            courts,
-        } => {
-            let width = pair(rng, *avenue_width).max(2);
-            add((2, mid), (s - 3, mid), width, false);
-            let n = pair(rng, *courts).max(2);
-            for i in 0..n {
-                let x = s * (i + 1) / (n + 1);
-                let r = rng.range(10, 18);
-                let up = i % 2 == 0;
-                add(
-                    (x, mid),
-                    (x, if up { mid - r } else { mid + r + width - 1 }),
-                    side,
-                    false,
-                );
-                let t = rng.range(6, 12);
-                let end = if up { mid - r } else { mid + r + width - 1 };
-                add((x - t, end), (x + t, end), side, false);
-            }
-        }
-        Layout::CaveWalk { dug, .. } => {
-            // Tunnels that wander: each sets off from somewhere on one
-            // already dug.
-            let want = (s * s * pair(rng, *dug) / 100 / 3).min(620);
-            let mut ends = vec![(mid, mid)];
-            let mut length = 0;
-            let mut guard = 0;
-            while length < want && guard < 2000 {
-                guard += 1;
-                let from = ends[rng.below_incl(ends.len() as u32 - 1) as usize];
-                let (dx, dy) = stamp::DIR4[rng.below_incl(3) as usize];
-                let reach = rng.range(4, 11);
-                let to = (
-                    (from.0 + dx * reach).clamp(3, s - 4),
-                    (from.1 + dy * reach).clamp(3, s - 4),
-                );
-                if to == from {
-                    continue;
-                }
-                add(from, to, 1, false);
-                length += (to.0 - from.0).abs() + (to.1 - from.1).abs();
-                ends.push(to);
-            }
-        }
-    }
-    runs
-}
-
 /// What is known of the maze level while it is cut.
-struct Cutter {
-    /// Who may cut each tile: 0 nobody yet, a zone, `ROCK` or `CARVED`.
-    taken: Vec<u16>,
-    /// Corridor floor, as against the floor of rooms.
-    corridor: Vec<bool>,
+pub(crate) struct Cutter {
+    /// Who may cut each tile: a district, `ROCK` or `CARVED`.
+    pub taken: Vec<u16>,
+    /// Corridor floor, as against the floor of rooms: the district it is
+    /// of, or 0.
+    corridor: Vec<u16>,
     w: i32,
     h: i32,
 }
 
 impl Cutter {
-    fn i(&self, x: i32, y: i32) -> usize {
+    pub fn i(&self, x: i32, y: i32) -> usize {
         (y * self.w + x) as usize
     }
 
     fn inside(&self, x: i32, y: i32) -> bool {
         x >= 1 && y >= 1 && x < self.w - 1 && y < self.h - 1
+    }
+
+    /// Whether a tile is floor of a corridor, whosever it is.
+    pub fn is_walk(&self, x: i32, y: i32) -> bool {
+        self.inside(x, y) && self.corridor[self.i(x, y)] != 0
+    }
+
+    /// Whether a district's way may go over a tile: ground of its own
+    /// not cut yet, or a corridor it has.
+    pub fn passes(&self, zone: u16, x: i32, y: i32) -> bool {
+        self.inside(x, y)
+            && (self.taken[self.i(x, y)] == zone || self.corridor[self.i(x, y)] == zone)
+    }
+
+    /// Whether a tile is a district's own and not cut yet.
+    fn uncut(&self, zone: u16, x: i32, y: i32) -> bool {
+        self.inside(x, y) && self.taken[self.i(x, y)] == zone
     }
 
     /// Cuts one tile of corridor if the district may cut there.
@@ -638,101 +702,63 @@ impl Cutter {
         let i = self.i(x, y);
         if self.taken[i] == zone || self.taken[i] == ROCK {
             self.taken[i] = CARVED;
-            self.corridor[i] = true;
+            self.corridor[i] = zone;
             world.levels[MAZE].set_tile(x, y, tile);
             world.levels[MAZE].set_zone(x, y, zone);
         }
     }
 
-    fn cut(&mut self, world: &mut World, zone: u16, run: Run, earth: bool) {
-        for y in run.from.1
-            ..=run.to.1.max(run.from.1)
-                + if run.from.0 == run.to.0 {
-                    0
-                } else {
-                    run.width - 1
-                }
-        {
-            for x in run.from.0
-                ..=run.to.0.max(run.from.0)
-                    + if run.from.0 == run.to.0 {
-                        run.width - 1
-                    } else {
-                        0
+    /// Cuts a corridor along tiles each beside the last, on the
+    /// district's own ground only.
+    fn lay(
+        &mut self,
+        world: &mut World,
+        zone: u16,
+        tiles: &[(i32, i32)],
+        width: i32,
+        earth: bool,
+        wet: bool,
+    ) {
+        for (n, &(x, y)) in tiles.iter().enumerate() {
+            let beside = [
+                n.checked_sub(1).map(|i| tiles[i]),
+                tiles.get(n + 1).copied(),
+            ];
+            let along = beside.iter().flatten().any(|o| o.0 != x);
+            let down = beside.iter().flatten().any(|o| o.1 != y);
+            for k in 0..width {
+                for j in 0..width {
+                    if (j > 0 && !down) || (k > 0 && !along) {
+                        continue;
                     }
-            {
-                let tile = ground(world, earth, run.wet);
-                self.floor(world, zone, x, y, tile);
+                    if self.uncut(zone, x + j, y + k) {
+                        let tile = ground(world, earth, wet);
+                        self.floor(world, zone, x + j, y + k, tile);
+                    }
+                }
             }
         }
     }
 
-    /// The shortest way through uncut ground of the district from any of
-    /// `sources` to a tile `goal` accepts, cut as a corridor one wide.
-    /// True when there was one, or when a source was there already.
-    fn dig(
-        &mut self,
-        world: &mut World,
-        zone: u16,
-        sources: &[(i32, i32)],
-        earth: bool,
-        goal: impl Fn(&Cutter, i32, i32) -> bool,
-    ) -> bool {
-        let mut came: Vec<u32> = vec![u32::MAX; self.taken.len()];
-        let mut queue = VecDeque::new();
-        for &(x, y) in sources {
-            if !self.inside(x, y) {
-                continue;
-            }
-            if goal(self, x, y) {
-                return true;
-            }
-            let i = self.i(x, y);
-            came[i] = i as u32;
-            queue.push_back((x, y));
-        }
-        let mut found = None;
-        'search: while let Some((x, y)) = queue.pop_front() {
-            for (dx, dy) in stamp::DIR4 {
-                let (nx, ny) = (x + dx, y + dy);
-                if !self.inside(nx, ny) {
-                    continue;
-                }
-                let n = self.i(nx, ny);
-                if came[n] != u32::MAX {
-                    continue;
-                }
-                if goal(self, nx, ny) {
-                    found = Some(self.i(x, y));
-                    break 'search;
-                }
-                if self.taken[n] == zone {
-                    came[n] = self.i(x, y) as u32;
-                    queue.push_back((nx, ny));
-                }
-            }
-        }
-        let Some(mut at) = found else {
+    /// Cuts a corridor from a tile to the nearest the district has, if
+    /// there is a way. True as well where the tile is one already.
+    fn join(&mut self, world: &mut World, zone: u16, from: (i32, i32), earth: bool) -> bool {
+        let way = passages::route(self, zone, &[from], None, |x, y| {
+            self.corridor[self.i(x, y)] == zone
+        });
+        let Some(way) = way else {
             return false;
         };
-        loop {
-            let (x, y) = (at as i32 % self.w, at as i32 / self.w);
-            let tile = ground(world, earth, false);
-            self.floor(world, zone, x, y, tile);
-            if came[at] as usize == at {
-                break;
-            }
-            at = came[at] as usize;
-        }
+        self.lay(world, zone, &way, 1, earth, false);
         true
     }
 
     /// The corridor tiles of a district.
-    fn walks(&self, rect: (i32, i32, i32, i32)) -> Vec<(i32, i32)> {
+    fn walks(&self, zone: u16, rect: (i32, i32, i32, i32)) -> Vec<(i32, i32)> {
         let mut tiles = Vec::new();
-        for y in rect.1..rect.1 + rect.3 {
-            for x in rect.0..rect.0 + rect.2 {
-                if self.corridor[self.i(x, y)] {
+        for y in rect.1 - 2 * EDGE..rect.1 + rect.3 + 2 * EDGE {
+            for x in rect.0 - 2 * EDGE..rect.0 + rect.2 + 2 * EDGE {
+                if self.inside(x, y) && self.corridor[self.i(x, y)] == zone {
                     tiles.push((x, y));
                 }
             }
@@ -929,24 +955,17 @@ pub(crate) fn build(
     let c = content();
     let (w, h) = (world.levels[MAZE].width, world.levels[MAZE].height);
     let mut cutter = Cutter {
-        taken: vec![ROCK; (w * h) as usize],
-        corridor: vec![false; (w * h) as usize],
+        taken: plan.ground.clone(),
+        corridor: vec![0; (w * h) as usize],
         w,
         h,
     };
-    for (n, cell) in plan.cells.iter().enumerate() {
-        let (x, y, cw, ch) = cell.rect;
-        for ty in y + EDGE..y + ch - EDGE {
-            for tx in x + EDGE..x + cw - EDGE {
-                let i = cutter.i(tx, ty);
-                cutter.taken[i] = n as u16 + 1;
-            }
-        }
-    }
 
-    // Landings under the stairs first, then each district's corridors.
+    // Landings under the stairs first, then what each district was laid
+    // out for, and its corridors about that.
     let mut rooms: Vec<Vec<Room>> = plan.cells.iter().map(|_| Vec::new()).collect();
     let mut open: Vec<Vec<Opening>> = plan.cells.iter().map(|_| Vec::new()).collect();
+    let mut landings: Vec<Vec<Vec<Opening>>> = plan.cells.iter().map(|_| Vec::new()).collect();
     for &(n, at) in stairs {
         let cell = &plan.cells[n];
         let theme = &c.themes[cell.theme];
@@ -982,7 +1001,7 @@ pub(crate) fn build(
                         chamber,
                         landing: true,
                     });
-                    open[n].extend(openings);
+                    landings[n].push(openings);
                     placed = true;
                     break;
                 }
@@ -997,119 +1016,144 @@ pub(crate) fn build(
             }
         }
     }
-    // The sockets each district keeps, hung as soon as its corridors are
-    // cut, while there is ground for them, and before the ways round, so
-    // that those are cut around them: what was hung, and what is still
-    // owed.
-    type Hung = Vec<(Chamber, bool, u16)>;
+    // The sockets each district keeps are set down first, while there is
+    // ground for them, then its great works, and the corridors go round
+    // them. What was set down, and what sockets are still owed.
+    type Set = Vec<(Chamber, bool, u16)>;
     type Owed = Vec<(crate::tomb::SocketSize, Option<String>)>;
-    let mut early: Vec<(Hung, Owed)> = plan
-        .cells
-        .iter()
-        .map(|_| (Vec::new(), Vec::new()))
-        .collect();
+    let mut early: Vec<(Set, Owed)> = Vec::new();
     for (n, cell) in plan.cells.iter().enumerate() {
         let theme = &c.themes[cell.theme];
         let earth = theme.ground == stamp::Ground::Earth;
-        let (x, y, cw, _) = cell.rect;
-        let runs = skeleton(&mut world.rng, theme, (x + EDGE, y + EDGE), cw - 2 * EDGE);
-        for run in runs {
-            cutter.cut(world, n as u16 + 1, run, earth);
-        }
-        join_up(world, &mut cutter, n as u16 + 1, cell.rect, earth);
-        let owed: Owed = sockets
-            .iter()
-            .filter(|(d, _, _)| *d == n)
-            .map(|(_, size, id)| (*size, id.clone()))
+        let site = Site {
+            level: MAZE,
+            zone: n as u16 + 1,
+        };
+        world.rng = field::stage_rng(seed, &format!("socket {n}"));
+        let (mut set, mut owed): (Set, Owed) = (Vec::new(), Vec::new());
+        // The ways in of each thing set down, and how many must open:
+        // every one of a landing's.
+        let mut mouths: Vec<(Vec<Opening>, usize)> = std::mem::take(&mut landings[n])
+            .into_iter()
+            .map(|openings| (openings, usize::MAX))
             .collect();
-        if !owed.is_empty() {
-            // On a stream of its own, so that the rest rolls as it would
-            // have without it.
-            let kept = std::mem::replace(
-                &mut world.rng,
-                field::stage_rng(seed, &format!("socket {n}")),
-            );
-            let walks = cutter.walks(cell.rect);
-            let site = Site {
-                level: MAZE,
-                zone: n as u16 + 1,
+        for (_, size, id) in sockets.iter().filter(|(d, _, _)| *d == n) {
+            let stamp = crate::tomb::SocketPlan::stamp_for(*size, id.as_deref());
+            let before = world.tombs.sockets.len();
+            let Some((chamber, openings)) = set_down(world, &mut cutter, site, cell, &stamp) else {
+                owed.push((*size, id.clone()));
+                continue;
             };
-            let mut hung: Hung = Vec::new();
-            let left = hang_sockets(
-                world,
-                &mut cutter,
-                site,
-                &mut Vec::new(),
-                &walks,
-                theme,
-                cell.tier,
-                owed,
-                &mut |chamber, plain, ground| hung.push((chamber, plain, ground)),
-            );
-            early[n] = (hung, left);
-            world.rng = kept;
+            if let Some(socket) = world.tombs.sockets.get_mut(before) {
+                socket.tier = cell.tier;
+            }
+            set.push((chamber, id.is_none(), ground_of(*size)));
+            mouths.push((openings, 1));
+        }
+        early.push((set, owed));
+
+        world.rng = field::stage_rng(seed, &format!("works {n}"));
+        for (chambers, openings) in lay_works(world, &mut cutter, site, cell, theme) {
+            rooms[n].extend(chambers.into_iter().map(|chamber| Room {
+                chamber,
+                landing: false,
+            }));
+            mouths.push((openings, 2));
+        }
+
+        world.rng = field::stage_rng(seed, &format!("ways {n}"));
+        let runs = if world.rng.percent(theme.works.woven) {
+            // From a way in or two of each to those of the others.
+            let mut ports = Vec::new();
+            for (openings, _) in &mouths {
+                let mut own: Vec<(i32, i32)> = openings
+                    .iter()
+                    .map(|o| o.beyond())
+                    .filter(|(x, y)| cutter.passes(site.zone, *x, *y))
+                    .collect();
+                while own.len() > 2 {
+                    let i = world.rng.below_incl(own.len() as u32 - 1) as usize;
+                    own.swap_remove(i);
+                }
+                ports.extend(own);
+            }
+            passages::woven(&mut world.rng, theme, cell.rect, &ports)
+        } else {
+            passages::recipe(&mut world.rng, theme, cell.rect)
+        };
+        for run in runs {
+            let tiles = passages::trace(&mut world.rng, &cutter, site.zone, &run);
+            cutter.lay(world, site.zone, &tiles, run.width, earth, run.wet);
+        }
+        join_up(world, &mut cutter, site.zone, cell.rect, earth);
+
+        // The ways in to what was set down: enough that it is not a blind
+        // alley, and most of the rest.
+        for (mut openings, least) in mouths {
+            for i in (1..openings.len()).rev() {
+                let j = world.rng.below_incl(i as u32) as usize;
+                openings.swap(i, j);
+            }
+            // The front, where it has one, before any other.
+            openings.sort_by_key(|o| o.glyph != 'E');
+            let mut opened = 0;
+            for opening in openings {
+                let (x, y) = opening.beyond();
+                let wanted = opened < least || (least > 1 && world.rng.percent(60));
+                if wanted && cutter.join(world, site.zone, (x, y), earth) {
+                    let width = opening.tiles.len().min(3);
+                    let door = width == 1 && world.rng.percent(45);
+                    open_up(world, MAZE, &opening, width, door);
+                    opened += 1;
+                } else {
+                    open[n].push(opening);
+                }
+            }
         }
         // Ways round: cross passages until the district has its loops,
         // with one to spare for what the rooms may close.
-        for _ in 0..40 {
+        for tries in 0..48 {
             let loops = crate::validate::shape(&world.levels[MAZE], cell.rect).loops;
             if loops > crate::validate::LOOPS_A_DISTRICT {
                 break;
             }
-            let walks = cutter.walks(cell.rect);
-            spurs(world, &mut cutter, n as u16 + 1, &walks, earth, 1, true);
+            let walks = cutter.walks(site.zone, cell.rect);
+            let clear = 3 - tries / 16;
+            spurs(world, &mut cutter, site.zone, &walks, earth, clear, true);
         }
     }
 
-    // The ways between districts: straight through the rock between two
-    // cells, then on by the shortest way to each side's corridors.
+    // The ways between districts: straight through the rock between two,
+    // then on by the shortest way to each side's corridors.
+    world.rng = field::stage_rng(seed, "carving");
     let mut gates: Vec<Gate> = Vec::new();
     for (link, &(a, b)) in plan.links.iter().enumerate() {
-        let (ra, rb) = (plan.cells[a].rect, plan.cells[b].rect);
-        let across = ra.1 == rb.1;
-        let (first, second) = if (across && ra.0 < rb.0) || (!across && ra.1 < rb.1) {
-            (a, b)
-        } else {
-            (b, a)
-        };
-        let (rf, rs) = (plan.cells[first].rect, plan.cells[second].rect);
+        let mut places = plan.crossings(a, b);
         let mut joined = false;
-        for _ in 0..24 {
-            if joined {
-                break;
-            }
-            let t = world.rng.range(EDGE + 6, rf.2 - EDGE - 7);
-            // The two ends of the cut, each the last tile of its own cell.
-            let (start, end, step) = if across {
-                (
-                    (rf.0 + rf.2 - EDGE - 1, rf.1 + t),
-                    (rs.0 + EDGE, rs.1 + t),
-                    (1, 0),
-                )
-            } else {
-                (
-                    (rf.0 + t, rf.1 + rf.3 - EDGE - 1),
-                    (rs.0 + t, rs.1 + EDGE),
-                    (0, 1),
-                )
-            };
-            let clear = |cutter: &Cutter, at: (i32, i32), zone: u16| {
-                let v = cutter.taken[cutter.i(at.0, at.1)];
-                v == zone || cutter.corridor[cutter.i(at.0, at.1)]
-            };
-            if !clear(&cutter, start, first as u16 + 1) || !clear(&cutter, end, second as u16 + 1) {
-                continue;
-            }
+        while !joined && !places.is_empty() {
+            let i = world.rng.below_incl(places.len() as u32 - 1) as usize;
+            let (first, second, start, step, rock) = places.swap_remove(i);
+            // The two ends of the cut, each a tile of its own district.
+            let end = (start.0 + step.0 * (rock + 1), start.1 + step.1 * (rock + 1));
             let (zf, zs) = (first as u16 + 1, second as u16 + 1);
             let earth_f = c.themes[plan.cells[first].theme].ground == stamp::Ground::Earth;
             let earth_s = c.themes[plan.cells[second].theme].ground == stamp::Ground::Earth;
-            let reach = |cutter: &Cutter, x: i32, y: i32| cutter.corridor[cutter.i(x, y)];
             // Each side must find its corridors before the rock is cut.
             if !cutter.can_reach(zf, start) || !cutter.can_reach(zs, end) {
                 continue;
             }
-            cutter.dig(world, zf, &[start], earth_f, reach);
-            cutter.dig(world, zs, &[end], earth_s, reach);
+            // Nor may the cut open into another beside it.
+            let beside = (1..=rock).any(|k| {
+                let (x, y) = (start.0 + step.0 * k, start.1 + step.1 * k);
+                [-1, 0, 1]
+                    .iter()
+                    .any(|j| cutter.is_walk(x + step.1 * j, y + step.0 * j))
+            });
+            if beside {
+                continue;
+            }
+            cutter.join(world, zf, start, earth_f);
+            cutter.join(world, zs, end, earth_s);
             // What stands in the way: by the gate table and the bias of
             // the two districts it joins. A way of the spanning tree
             // gets only what common tools open.
@@ -1145,10 +1189,10 @@ pub(crate) fn build(
             let mut n = 0;
             let mut threshold = GridPos::new(MAZE, at.0, at.1);
             while at != end {
-                let zone = if n < EDGE { zf } else { zs };
+                let zone = if n < rock / 2 { zf } else { zs };
                 let tile = ground(world, false, wet);
                 cutter.floor(world, zone, at.0, at.1, tile);
-                if n == EDGE {
+                if n == rock / 2 {
                     threshold = GridPos::new(MAZE, at.0, at.1);
                     if !wet {
                         world.levels[MAZE].set_tile(at.0, at.1, Tile::Doorway);
@@ -1196,6 +1240,20 @@ pub(crate) fn build(
 
     // Rooms and side crypts. Each district rolls on a stream of its own,
     // so that a hall kept in one leaves the next as it would have been.
+    let share = |cell: &CellPlan, n: i32| n * cell.ground.clamp(4600, 8400) / USUAL_GROUND;
+    // The deep themes bury few in side crypts. Where the field is made of
+    // those alone, each is asked for more, until the whole maze has what
+    // its kind of field is meant to have.
+    let asked: i32 = plan
+        .cells
+        .iter()
+        .map(|cell| {
+            let (least, most) = c.themes[cell.theme].side_crypts;
+            share(cell, (least as i32 + 3 * most as i32) / 4)
+        })
+        .sum();
+    let asked = asked.max(1);
+    let meant = plan.side_crypts.max(asked);
     let mut districts = Vec::new();
     for (n, cell) in plan.cells.iter().enumerate() {
         world.rng = field::stage_rng(seed, &format!("district {n}"));
@@ -1205,56 +1263,44 @@ pub(crate) fn build(
             level: MAZE,
             zone: n as u16 + 1,
         };
-        // The landings' ways out, to the corridors.
-        let exits: Vec<Opening> = std::mem::take(&mut open[n]);
-        let mut spare = Vec::new();
-        for exit in exits {
-            let (x, y) = exit.tiles[0];
-            let beyond = (x + exit.facing.0, y + exit.facing.1);
-            let i = cutter.i(beyond.0, beyond.1);
-            let usable = cutter.inside(beyond.0, beyond.1)
-                && (cutter.taken[i] == site.zone || cutter.corridor[i]);
-            if usable && cutter.can_reach(site.zone, beyond) {
-                cutter.dig(world, site.zone, &[beyond], earth, |c, x, y| {
-                    c.corridor[c.i(x, y)]
-                });
-                let door = world.rng.percent(40);
-                open_up(world, MAZE, &exit, 1, door);
-            } else {
-                spare.push(exit);
-            }
-        }
-        open[n] = spare;
-
         let (mut placed_rooms, mut placed_cells, mut placed_lairs) = (0u16, 0u16, 0u8);
+        // More in a large district and fewer in a small one, less what
+        // the great works brought with them.
+        let mut worked: Vec<Role> = rooms[n]
+            .iter()
+            .filter(|r| !r.landing)
+            .map(|r| r.chamber.role)
+            .collect();
+        let cells_of = worked.iter().filter(|r| **r == Role::Cell).count() as i32;
+        let (least, most) = theme.rooms;
+        let want_rooms = share(cell, world.rng.range(least as i32, most as i32));
+        let want_rooms = (want_rooms - (worked.len() as i32 - cells_of)).max(0);
         // The upper half of what the theme allows: the field's count of
-        // rooms is reached only with every district well filled.
-        let upper = |rng: &mut Rng, (lo, hi): (u16, u16)| {
-            rng.range((lo as i32 + hi as i32) / 2, hi as i32) as u16
-        };
-        let want_rooms = upper(&mut world.rng, theme.rooms);
-        let want_cells = upper(&mut world.rng, theme.side_crypts);
+        // side crypts is reached only with every district well filled.
+        let (least, most) = (theme.side_crypts.0 as i32, theme.side_crypts.1 as i32);
+        let want_cells = share(cell, world.rng.range((least + most) / 2, most)) * meant / asked;
+        let want_cells = (want_cells - cells_of).max(0);
         let want_lairs = world.rng.range(theme.lairs.0 as i32, theme.lairs.1 as i32) as u8;
         let mut wanted: Vec<Role> = Vec::new();
         for (role, count) in &theme.required {
             for _ in 0..*count {
-                wanted.push(*role);
+                match worked.iter().position(|r| r == role) {
+                    Some(i) => {
+                        worked.swap_remove(i);
+                    }
+                    None => wanted.push(*role),
+                }
             }
         }
         for _ in 0..want_lairs {
             wanted.push(Role::Lair);
         }
+        let fixed = wanted.len();
         while wanted.len() < want_rooms as usize + want_lairs as usize {
             wanted.push(pick(&mut world.rng, &theme.role_shares));
         }
         // Side crypts among the rest, so that neither crowds the other
         // off the corridors; what the theme must have comes first.
-        let fixed = theme
-            .required
-            .iter()
-            .map(|(_, n)| *n as usize)
-            .sum::<usize>()
-            + want_lairs as usize;
         for _ in 0..want_cells {
             wanted.push(Role::Cell);
         }
@@ -1270,7 +1316,7 @@ pub(crate) fn build(
             _ => 0,
         };
         wanted[fixed..].sort_by_key(late);
-        let mut walks = cutter.walks(cell.rect);
+        let mut walks = cutter.walks(site.zone, cell.rect);
         let mut missed: Vec<Role> = Vec::new();
         let mut count = |chamber: &Chamber| match chamber.role {
             Role::Cell => placed_cells += 1,
@@ -1280,6 +1326,9 @@ pub(crate) fn build(
             }
             _ => placed_rooms += 1,
         };
+        for room in rooms[n].iter().filter(|r| !r.landing) {
+            count(&room.chamber);
+        }
         // The sockets hung with the corridors are rooms of the district
         // by the ground they take; a plain one is kept as an ordinary
         // room. One that found no ground then waits until the district's
@@ -1320,12 +1369,12 @@ pub(crate) fn build(
             }
             // Passages hung between rooms are walks of their own.
             if role == Role::Passage && world.rng.percent(20) {
-                walks = cutter.walks(cell.rect);
+                walks = cutter.walks(site.zone, cell.rect);
             }
         }
         // What found no room along the first corridors gets side
         // passages cut for it into the ground still standing.
-        for _ in 0..SPUR_ROUNDS {
+        for round in 0..SPUR_ROUNDS {
             if missed.is_empty() {
                 break;
             }
@@ -1335,15 +1384,20 @@ pub(crate) fn build(
                 site.zone,
                 &walks,
                 earth,
-                SPURS_A_ROUND,
+                spur_room(round),
                 false,
             );
-            if cut == 0 {
+            if cut == 0 && spur_room(round) == 1 {
                 break;
             }
-            walks = cutter.walks(cell.rect);
+            walks = cutter.walks(site.zone, cell.rect);
             let again = std::mem::take(&mut missed);
             for role in again {
+                // What is left has no ground for a hall.
+                let role = match role {
+                    Role::Hall | Role::Vault if round >= SPUR_ROUNDS / 2 => Role::Chamber,
+                    role => role,
+                };
                 match hang_room(
                     world,
                     &mut cutter,
@@ -1379,14 +1433,14 @@ pub(crate) fn build(
                     site.zone,
                     &walks,
                     earth,
-                    SPURS_A_ROUND,
+                    spur_room(round - 1),
                     false,
                 );
-                if cut == 0 {
+                if cut == 0 && spur_room(round - 1) == 1 {
                     break;
                 }
             }
-            walks = cutter.walks(cell.rect);
+            walks = cutter.walks(site.zone, cell.rect);
             owed = hang_sockets(
                 world,
                 &mut cutter,
@@ -1411,13 +1465,14 @@ pub(crate) fn build(
         }
         // The rooms, and a great hall most of all, can close the ways
         // round: cross passages are cut again until the district has them.
-        for _ in 0..20 {
+        for tries in 0..30 {
             let loops = crate::validate::shape(&world.levels[MAZE], cell.rect).loops;
             if loops >= crate::validate::LOOPS_A_DISTRICT {
                 break;
             }
-            let walks = cutter.walks(cell.rect);
-            spurs(world, &mut cutter, site.zone, &walks, earth, 1, true);
+            let walks = cutter.walks(site.zone, cell.rect);
+            let clear = 3 - tries / 10;
+            spurs(world, &mut cutter, site.zone, &walks, earth, clear, true);
         }
 
         let adjective = &theme.names.adjectives[world
@@ -1454,16 +1509,16 @@ pub(crate) fn build(
 
     // Passages that ended up leading nowhere are filled in again, but
     // for the old diggings, where blind headings belong.
-    for cell in &plan.cells {
+    for (n, cell) in plan.cells.iter().enumerate() {
         if !matches!(c.themes[cell.theme].layout, Layout::CaveWalk { .. }) {
-            fill_blind(world, &mut cutter, cell.rect);
+            fill_blind(world, &mut cutter, n as u16 + 1, cell.rect);
         }
     }
 
     wall_up(world);
     field::dress_walls(world, MAZE);
 
-    sink_pit(world, plan);
+    sink_pit(world, plan, &cutter);
 
     watch("Filling the rooms");
     world.rng = field::stage_rng(seed, "population");
@@ -1538,19 +1593,169 @@ fn hang_sockets(
         if let Some(socket) = world.tombs.sockets.get_mut(before) {
             socket.tier = tier;
         }
-        let ground = match size {
-            crate::tomb::SocketSize::Small => 1,
-            _ => 3,
-        };
-        room(chamber, id.is_none(), ground);
+        room(chamber, id.is_none(), ground_of(size));
     }
     left
 }
 
+/// How many rooms a socket stands for, by the ground it takes.
+fn ground_of(size: crate::tomb::SocketSize) -> u16 {
+    match size {
+        crate::tomb::SocketSize::Small => 1,
+        _ => 3,
+    }
+}
+
+/// Whether a drawing can be set down with its corner at `at` and leave
+/// ground to walk all the way round it, two tiles wide.
+fn stands_clear(cutter: &Cutter, zone: u16, halo: &[(i32, i32)], at: (i32, i32)) -> bool {
+    halo.iter()
+        .all(|(x, y)| cutter.uncut(zone, at.0 + x, at.1 + y))
+}
+
+/// Every tile of a drawing, and every one within two tiles of it.
+fn halo(grid: &stamp::Grid) -> Vec<(i32, i32)> {
+    let mut out = Vec::new();
+    for y in -2..grid.h + 2 {
+        for x in -2..grid.w + 2 {
+            let near = (-2..=2).any(|dy| (-2..=2).any(|dx| grid.at(x + dx, y + dy) != ' '));
+            if near {
+                out.push((x, y));
+            }
+        }
+    }
+    out
+}
+
+/// Somewhere in a district a drawing stands clear, by chance.
+fn clear_place(
+    rng: &mut Rng,
+    cutter: &Cutter,
+    zone: u16,
+    rect: (i32, i32, i32, i32),
+    grid: &stamp::Grid,
+    tries: u32,
+) -> Option<(i32, i32)> {
+    let (free_x, free_y) = (rect.2 - grid.w, rect.3 - grid.h);
+    if free_x < 0 || free_y < 0 {
+        return None;
+    }
+    let halo = halo(grid);
+    (0..tries).find_map(|_| {
+        let at = (rect.0 + rng.range(0, free_x), rect.1 + rng.range(0, free_y));
+        stands_clear(cutter, zone, &halo, at).then_some(at)
+    })
+}
+
+/// Sets a stamp down by itself on a district's open ground, turned any
+/// way it may be, for its corridors to be led to.
+fn set_down(
+    world: &mut World,
+    cutter: &mut Cutter,
+    site: Site,
+    cell: &CellPlan,
+    stamp: &Stamp,
+) -> Option<(Chamber, Vec<Opening>)> {
+    for _ in 0..8 {
+        let turns = if stamp.rotate {
+            world.rng.below_incl(3) as u8
+        } else {
+            0
+        };
+        let mirror = stamp.mirror && world.rng.percent(50);
+        let grid = stamp.grid().transformed(turns, mirror);
+        let at = clear_place(&mut world.rng, cutter, site.zone, cell.rect, &grid, 40);
+        if let Some((x, y)) = at {
+            let taken = &mut cutter.taken;
+            return Some(field::carve(world, taken, site, stamp, &grid, x, y, false));
+        }
+    }
+    None
+}
+
+/// The most of a district's ground its great works may stand on.
+const WORKED_PERCENT: i32 = 42;
+
+/// Sets a district's great works down on its open ground: as many as its
+/// theme asks, no kind twice before every kind has had its turn. Each
+/// comes back as the rooms in it and the ways into it.
+fn lay_works(
+    world: &mut World,
+    cutter: &mut Cutter,
+    site: Site,
+    cell: &CellPlan,
+    theme: &DistrictTheme,
+) -> Vec<(Vec<Chamber>, Vec<Opening>)> {
+    let shares = &theme.works;
+    let mut count = world
+        .rng
+        .range(shares.count.0 as i32, shares.count.1 as i32);
+    if cell.ground > USUAL_GROUND * 6 / 5 {
+        count += 1;
+    }
+    let style = Style {
+        cells: stamps_for(theme, Role::Cell, cell.tier),
+        wet: matches!(theme.layout, Layout::Causeways { .. }),
+        living: shares.living,
+        house: false,
+    };
+    let mut kinds = shares.kinds.clone();
+    let mut out = Vec::new();
+    // Ground is left for the corridors and for rooms along them.
+    let mut left = cell.ground * WORKED_PERCENT / 100;
+    for _ in 0..count {
+        if kinds.is_empty() {
+            kinds = shares.kinds.clone();
+        }
+        // One that finds no ground gives way to another kind.
+        while !kinds.is_empty() {
+            let table: Vec<(usize, u32)> =
+                kinds.iter().enumerate().map(|(i, k)| (i, k.1)).collect();
+            let (kind, _) = kinds.swap_remove(pick(&mut world.rng, &table));
+            let placed = (0..3).find_map(|_| {
+                let work = works::draw(&mut world.rng, kind, &style);
+                let turns = world.rng.below_incl(3) as u8;
+                let work = work.transformed(turns, world.rng.percent(50));
+                let grid = &work.grid;
+                if (grid.w + 4) * (grid.h + 4) > left {
+                    return None;
+                }
+                clear_place(&mut world.rng, cutter, site.zone, cell.rect, grid, 60)
+                    .map(|at| (work, at))
+            });
+            if let Some((work, at)) = placed {
+                left -= (work.grid.w + 4) * (work.grid.h + 4);
+                let taken = &mut cutter.taken;
+                out.push(field::carve_work(
+                    world,
+                    taken,
+                    site,
+                    theme.ground,
+                    &work,
+                    at,
+                ));
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// How often side passages are cut for rooms that found no place, and
 /// how many at a time.
-const SPUR_ROUNDS: usize = 14;
+const SPUR_ROUNDS: usize = 16;
 const SPURS_A_ROUND: usize = 8;
+
+/// The rock a side passage keeps on either side: enough for a small room
+/// at first, less as the ground runs out.
+fn spur_room(round: usize) -> i32 {
+    match round {
+        0..=3 => 4,
+        4..=7 => 3,
+        8..=10 => 2,
+        _ => 1,
+    }
+}
 
 /// Hangs one room of a role in a district: on the spare way out of a
 /// room already there, or on a door cut in the side of a corridor.
@@ -1643,18 +1848,20 @@ fn hang_room(
     None
 }
 
-/// Cuts up to `count` side passages off a district's corridors into
-/// ground nothing has used: straight, one wide, until they meet another
-/// corridor or run out of room. Returns how many were cut.
+/// Cuts side passages off a district's corridors into ground nothing has
+/// used: straight, one wide, with `clear` tiles of rock on either side,
+/// until they meet another corridor or run out of room. One that must
+/// join two corridors, or else a round of them. Returns how many were cut.
 fn spurs(
     world: &mut World,
     cutter: &mut Cutter,
     zone: u16,
     walks: &[(i32, i32)],
     earth: bool,
-    count: usize,
+    clear: i32,
     must_join: bool,
 ) -> usize {
+    let count = if must_join { 1 } else { SPURS_A_ROUND };
     let mut cut = 0;
     if walks.is_empty() {
         return 0;
@@ -1670,7 +1877,6 @@ fn spurs(
         } else {
             world.rng.range(12, 30)
         };
-        let own = |c: &Cutter, x: i32, y: i32| c.inside(x, y) && c.taken[c.i(x, y)] == zone;
         let mut length = 0;
         let mut joins = false;
         for k in 1..=reach {
@@ -1678,16 +1884,13 @@ fn spurs(
             if !cutter.inside(ax, ay) {
                 break;
             }
-            if cutter.corridor[cutter.i(ax, ay)] {
+            if cutter.is_walk(ax, ay) {
                 joins = k > 1;
                 break;
             }
             // Rock on both sides, so that it is a passage and not a
             // widening of what it runs beside.
-            if !own(cutter, ax, ay)
-                || !own(cutter, ax + dy, ay + dx)
-                || !own(cutter, ax - dy, ay - dx)
-            {
+            if (-clear..=clear).any(|j| !cutter.uncut(zone, ax + dy * j, ay + dx * j)) {
                 break;
             }
             length = k;
@@ -1707,35 +1910,10 @@ fn spurs(
 impl Cutter {
     /// Whether a corridor can be dug from a tile to the district's own.
     fn can_reach(&self, zone: u16, from: (i32, i32)) -> bool {
-        if !self.inside(from.0, from.1) {
-            return false;
-        }
-        if self.corridor[self.i(from.0, from.1)] {
-            return true;
-        }
-        let mut seen = vec![false; self.taken.len()];
-        let mut queue = VecDeque::from([from]);
-        seen[self.i(from.0, from.1)] = true;
-        while let Some((x, y)) = queue.pop_front() {
-            for (dx, dy) in stamp::DIR4 {
-                let (nx, ny) = (x + dx, y + dy);
-                if !self.inside(nx, ny) {
-                    continue;
-                }
-                let n = self.i(nx, ny);
-                if seen[n] {
-                    continue;
-                }
-                if self.corridor[n] {
-                    return true;
-                }
-                if self.taken[n] == zone {
-                    seen[n] = true;
-                    queue.push_back((nx, ny));
-                }
-            }
-        }
-        false
+        passages::route(self, zone, &[from], None, |x, y| {
+            self.corridor[self.i(x, y)] == zone
+        })
+        .is_some()
     }
 }
 
@@ -1748,13 +1926,14 @@ fn join_up(
     rect: (i32, i32, i32, i32),
     earth: bool,
 ) {
-    for _ in 0..12 {
-        let walks = cutter.walks(rect);
+    for _ in 0..40 {
+        let walks = cutter.walks(zone, rect);
         let Some(&first) = walks.first() else {
             return;
         };
         let level = &world.levels[MAZE];
-        let reached = field::flood(level, &[first], |x, y| cutter.corridor[cutter.i(x, y)]);
+        let own = |x: i32, y: i32| cutter.corridor[cutter.i(x, y)] == zone;
+        let reached = field::flood(level, &[first], own);
         let apart: Vec<(i32, i32)> = walks
             .iter()
             .copied()
@@ -1764,20 +1943,22 @@ fn join_up(
             return;
         };
         // One stray piece at a time, from all of it at once.
-        let piece = field::flood(level, &[lost], |x, y| cutter.corridor[cutter.i(x, y)]);
+        let piece = field::flood(level, &[lost], own);
         let sources: Vec<(i32, i32)> = apart
             .iter()
             .copied()
             .filter(|(x, y)| piece[cutter.i(*x, *y)])
             .collect();
-        let joined = cutter.dig(world, zone, &sources, earth, |c, x, y| {
-            c.corridor[c.i(x, y)] && reached[c.i(x, y)]
+        let way = passages::route(cutter, zone, &sources, None, |x, y| {
+            own(x, y) && reached[cutter.i(x, y)]
         });
-        if !joined {
+        if let Some(way) = way {
+            cutter.lay(world, zone, &way, 1, earth, false);
+        } else {
             // No way to it: fill it in again rather than leave it lost.
             for (x, y) in sources {
                 let i = cutter.i(x, y);
-                cutter.corridor[i] = false;
+                cutter.corridor[i] = 0;
                 world.levels[MAZE].set_tile(x, y, Tile::Void);
                 world.levels[MAZE].set_zone(x, y, 0);
             }
@@ -1788,7 +1969,7 @@ fn join_up(
 /// Where the roof of the maze has fallen in under open moor: a hole in
 /// the grass with a corridor at the bottom of it, for whoever has a
 /// rope. Not in the first district, and under no mound or crypt.
-fn sink_pit(world: &mut World, plan: &MazePlan) {
+fn sink_pit(world: &mut World, plan: &MazePlan, cutter: &Cutter) {
     let clear_above = |world: &World, x: i32, y: i32| {
         (-2..=2).all(|dy| {
             (-2..=2).all(|dx| {
@@ -1815,13 +1996,17 @@ fn sink_pit(world: &mut World, plan: &MazePlan) {
             continue;
         }
         let (rx, ry, rw, rh) = plan.cells[n].rect;
-        let x = world.rng.range(rx + EDGE + 2, rx + rw - EDGE - 3);
-        let y = world.rng.range(ry + EDGE + 2, ry + rh - EDGE - 3);
+        let x = world.rng.range(rx + 1, rx + rw - 2);
+        let y = world.rng.range(ry + 1, ry + rh - 2);
         let below = GridPos::new(MAZE, x, y);
-        let floor = matches!(
-            world.levels[MAZE].tile(x, y),
-            Tile::StoneFloor { .. } | Tile::EarthFloor
-        );
+        let own = world.levels[MAZE].zone(x, y) as usize == n + 1;
+        // Never in among whoever lies in a room.
+        let floor = own
+            && cutter.is_walk(x, y)
+            && matches!(
+                world.levels[MAZE].tile(x, y),
+                Tile::StoneFloor { .. } | Tile::EarthFloor
+            );
         let top = GridPos::new(field::SURFACE, x, y);
         if !floor || !bare(world, below) || !clear_above(world, x, y) || !bare(world, top) {
             continue;
@@ -1834,13 +2019,13 @@ fn sink_pit(world: &mut World, plan: &MazePlan) {
 
 /// Fills in corridor that stops at rock, back to the last door or
 /// turning it serves.
-fn fill_blind(world: &mut World, cutter: &mut Cutter, rect: (i32, i32, i32, i32)) {
+fn fill_blind(world: &mut World, cutter: &mut Cutter, zone: u16, rect: (i32, i32, i32, i32)) {
     let open = |world: &World, x: i32, y: i32| {
         let t = world.levels[MAZE].tile(x, y);
         t.is_walkable() || matches!(t, Tile::Water { .. })
     };
     let blind = |world: &World, cutter: &Cutter, x: i32, y: i32| {
-        cutter.corridor[cutter.i(x, y)]
+        cutter.is_walk(x, y)
             && !matches!(
                 world.levels[MAZE].tile(x, y),
                 Tile::StairsUp | Tile::Doorway
@@ -1852,7 +2037,7 @@ fn fill_blind(world: &mut World, cutter: &mut Cutter, rect: (i32, i32, i32, i32)
                 <= 1
     };
     let mut stack: Vec<(i32, i32)> = cutter
-        .walks(rect)
+        .walks(zone, rect)
         .into_iter()
         .filter(|(x, y)| blind(world, cutter, *x, *y))
         .collect();
@@ -1861,7 +2046,7 @@ fn fill_blind(world: &mut World, cutter: &mut Cutter, rect: (i32, i32, i32, i32)
             continue;
         }
         let i = cutter.i(x, y);
-        cutter.corridor[i] = false;
+        cutter.corridor[i] = 0;
         world.levels[MAZE].set_tile(x, y, Tile::Void);
         world.levels[MAZE].set_zone(x, y, 0);
         for (dx, dy) in stamp::DIR4 {
@@ -2220,6 +2405,155 @@ mod tests {
         }
     }
 
+    /// The plan of an ordinary field's maze, and the size of its level.
+    fn planned(seed: u64) -> (MazePlan, (i32, i32)) {
+        let profile = content().profile(&FieldParams::default().profile).unwrap();
+        let size = (profile.size.0 as i32, profile.size.1 as i32);
+        let mut rng = field::stage_rng(seed, "districts");
+        let maze = profile.maze.as_ref().unwrap();
+        (plan(&mut rng, maze, size, (1, 3), size.0 / 2), size)
+    }
+
+    #[test]
+    fn the_ground_is_shared_out_unevenly_and_neighbours_meet() {
+        for seed in 0..60 {
+            let (p, (w, h)) = planned(seed);
+            let at = |x: i32, y: i32| p.ground[(y * w + x) as usize];
+            let sizes: Vec<i32> = p.cells.iter().map(|c| c.ground).collect();
+            let (least, most) = (sizes.iter().min().unwrap(), sizes.iter().max().unwrap());
+            assert!(*least >= USUAL_GROUND / 2, "seed {seed}: {sizes:?}");
+            assert!(most - least >= USUAL_GROUND / 8, "seed {seed}: {sizes:?}");
+            for (n, cell) in p.cells.iter().enumerate() {
+                // Its ground is where it is said to be, and all in one.
+                let (rx, ry, rw, rh) = cell.rect;
+                let own: Vec<(i32, i32)> = (0..h)
+                    .flat_map(|y| (0..w).map(move |x| (x, y)))
+                    .filter(|(x, y)| at(*x, *y) == n as u16 + 1)
+                    .collect();
+                assert_eq!(own.len() as i32, cell.ground);
+                assert!(own
+                    .iter()
+                    .all(|(x, y)| (rx..rx + rw).contains(x) && (ry..ry + rh).contains(y)));
+                let mut seen = vec![false; (w * h) as usize];
+                let mut stack = vec![own[0]];
+                seen[(own[0].1 * w + own[0].0) as usize] = true;
+                let mut together = 0;
+                while let Some((x, y)) = stack.pop() {
+                    together += 1;
+                    for (dx, dy) in stamp::DIR4 {
+                        let (nx, ny) = (x + dx, y + dy);
+                        if at(nx, ny) == n as u16 + 1 && !seen[(ny * w + nx) as usize] {
+                            seen[(ny * w + nx) as usize] = true;
+                            stack.push((nx, ny));
+                        }
+                    }
+                }
+                assert_eq!(
+                    together,
+                    own.len(),
+                    "seed {seed}: district {n} is in pieces"
+                );
+                // Its borders step in and out.
+                let left: std::collections::BTreeSet<i32> = (ry + rh / 4..ry + rh * 3 / 4)
+                    .filter_map(|y| (rx..rx + rw).find(|x| at(*x, y) == n as u16 + 1))
+                    .collect();
+                let right: std::collections::BTreeSet<i32> = (ry + rh / 4..ry + rh * 3 / 4)
+                    .filter_map(|y| (rx..rx + rw).rev().find(|x| at(*x, y) == n as u16 + 1))
+                    .collect();
+                assert!(left.len() + right.len() > 2, "seed {seed}: {n} is a box");
+            }
+            // Those that are linked face each other along enough of their
+            // border for a way through: past the rock left between them,
+            // and a step or two of it.
+            const APART: i32 = 2 * EDGE + 2;
+            for &(a, b) in &p.links {
+                let (a, b) = (a as u16 + 1, b as u16 + 1);
+                let mut border = 0;
+                for y in 0..h - APART {
+                    for x in 0..w - APART {
+                        let from = at(x, y);
+                        if from != a && from != b {
+                            continue;
+                        }
+                        let to = a + b - from;
+                        border += u32::from(at(x + 1, y) != from)
+                            * u32::from((2..=APART).any(|k| at(x + k, y) == to));
+                        border += u32::from(at(x, y + 1) != from)
+                            * u32::from((2..=APART).any(|k| at(x, y + k) == to));
+                    }
+                }
+                assert!(border >= 5, "seed {seed}: {a} and {b} share {border}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_theme_is_given_its_great_works_and_ground_is_left() {
+        let mut world = generate(3, &FieldParams::default());
+        let mut plan = planned(3).0;
+        let (w, h) = (world.levels[MAZE].width, world.levels[MAZE].height);
+        for (t, theme) in content().themes.iter().enumerate() {
+            let mut halls = 0;
+            for (n, cell) in plan.cells.iter_mut().enumerate() {
+                cell.theme = t;
+                cell.tier = theme.tiers.0;
+                world.levels[MAZE] = crate::map::Level::new(w, h);
+                world.rng = field::stage_rng(n as u64, "works");
+                let mut cutter = Cutter {
+                    taken: plan.ground.clone(),
+                    corridor: vec![0; (w * h) as usize],
+                    w,
+                    h,
+                };
+                let site = Site {
+                    level: MAZE,
+                    zone: n as u16 + 1,
+                };
+                let works = lay_works(&mut world, &mut cutter, site, cell, theme);
+                assert!(
+                    works.len() >= theme.works.count.0 as usize,
+                    "{}: {} works in district {n}",
+                    theme.id,
+                    works.len()
+                );
+                let cut = cutter.taken.iter().filter(|t| **t == CARVED).count() as i32;
+                assert!(
+                    cut * 100 <= cell.ground * WORKED_PERCENT,
+                    "{}: {cut} of {}",
+                    theme.id,
+                    cell.ground
+                );
+                for (chambers, openings) in &works {
+                    assert!(
+                        !openings.is_empty(),
+                        "{}: a work nobody can enter",
+                        theme.id
+                    );
+                    halls += chambers.iter().filter(|c| c.role != Role::Passage).count();
+                }
+            }
+            assert!(halls >= plan.cells.len() * 4, "{}: {halls} rooms", theme.id);
+        }
+    }
+
+    #[test]
+    fn no_two_districts_are_cut_alike() {
+        // The floor of each, as seen from its own corner.
+        let mut seen = std::collections::HashSet::new();
+        for seed in 0..4 {
+            let w = generate(seed, &FieldParams::default());
+            let level = &w.levels[MAZE];
+            for (n, d) in w.districts().iter().enumerate() {
+                let (rx, ry, rw, rh) = d.rect;
+                let floor: Vec<bool> = (ry..ry + rh)
+                    .flat_map(|y| (rx..rx + rw).map(move |x| (x, y)))
+                    .map(|(x, y)| level.tile(x, y).is_walkable())
+                    .collect();
+                assert!(seen.insert(floor), "seed {seed}: district {n}");
+            }
+        }
+    }
+
     #[test]
     fn what_lies_in_wait_is_placed_where_its_kind_lies() {
         let (mut bog, mut spiders, mut niche, mut molds, mut kinds) = (0, 0, 0, 0, Vec::new());
@@ -2386,12 +2720,11 @@ mod tests {
         let ring = c.ring(&FieldParams::default().ring).unwrap().tiers;
         let ds = w.districts();
         // The first district lies under the trailhead, in the south.
-        let south = ds.iter().map(|d| d.rect.1).max().unwrap();
-        let first = ds
-            .iter()
-            .filter(|d| d.rect.1 == south)
-            .min_by_key(|d| (d.rect.0 + d.rect.2 / 2 - 180).abs())
-            .unwrap();
+        let maze = &w.levels[MAZE];
+        let (x, y) = (maze.width / 2, maze.height);
+        let first = ds.iter().find(|d| d.steps == 0).unwrap();
+        assert!(first.rect.0 <= x && x < first.rect.0 + first.rect.2);
+        assert!(first.rect.1 + first.rect.3 >= y - RIM - STRAY);
         assert_eq!(first.tier, ring.0);
         for d in ds {
             assert!((ring.0..=ring.1).contains(&d.tier), "{}", d.name);
@@ -2627,11 +2960,11 @@ mod tests {
         );
         assert!(w.district_at(here).is_some());
         let foot = w.levels[MAZE].cell(here.x, here.y).unwrap().structures[0];
-        w.perform(Action::Interact(
+        let climbed = w.perform(Action::Interact(
             InteractionTarget::Structure(foot),
             Interaction::Climb,
         ));
-        assert_eq!(w.player().pos.level, field::SURFACE);
+        assert_eq!(w.player().pos.level, field::SURFACE, "{climbed:?}");
         assert!(w.player().pos.is_adjacent(top));
     }
 

@@ -253,20 +253,32 @@ pub fn flood(source: (i32, i32), loudness: i32, passage: impl Fn(i32, i32) -> Pa
     if loudness <= 0 {
         return map;
     }
+    // Every step costs one at the least, so a sound stays within a square
+    // about its source and what is known of a tile can lie in a plain list.
+    let side = 2 * loudness + 1;
+    let at =
+        |(x, y): (i32, i32)| ((y - source.1 + loudness) * side + x - source.0 + loudness) as usize;
+    let tiles = (side * side) as usize;
+    let mut asked: Vec<Option<Passage>> = vec![None; tiles];
+    let mut passage = |x: i32, y: i32| *asked[at((x, y))].get_or_insert_with(|| passage(x, y));
     // Best loudness seen at a tile, apart for paths that have and have
     // not yet spent their one wall.
-    let mut best: HashMap<((i32, i32), bool), i32> = HashMap::new();
+    let mut best = vec![0; tiles * 2];
+    let slot = |tile: (i32, i32), walled: bool| at(tile) * 2 + usize::from(walled);
     let mut heap = BinaryHeap::new();
-    best.insert((source, false), loudness);
+    best[slot(source, false)] = loudness;
     heap.push((loudness, source, false));
     while let Some((left, (x, y), walled)) = heap.pop() {
-        if best.get(&((x, y), walled)).is_some_and(|b| *b > left) {
+        if best[slot((x, y), walled)] > left {
             continue;
         }
         let through_wall = passage(x, y) == Passage::Wall;
         if !through_wall || (x, y) == source {
             let known = map.loud.entry((x, y)).or_insert(0);
             *known = (*known).max(left);
+        }
+        if left <= TILE_LOSS {
+            continue;
         }
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -285,9 +297,9 @@ pub fn flood(source: (i32, i32), loudness: i32, passage: impl Fn(i32, i32) -> Pa
                 if left <= 0 {
                     continue;
                 }
-                let slot = best.entry((next, next_walled)).or_insert(0);
-                if left > *slot {
-                    *slot = left;
+                let known = &mut best[slot(next, next_walled)];
+                if left > *known {
+                    *known = left;
                     heap.push((left, next, next_walled));
                 }
             }

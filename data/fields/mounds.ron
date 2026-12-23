@@ -35,7 +35,7 @@ Mounds(
             id: "great_barrow",
             name: "great barrow",
             footprint: ((14, 12), (20, 16)),
-            chambers: (4, 6),
+            chambers: (4, 8),
             entry: Entry,
             chamber_roles: [(Tomb, 30), (Chamber, 25), (Cell, 20), (Vault, 15), (Shrine, 10)],
             ranks: [(Noble, 40), (Warrior, 30), (Priest, 20), (Freeholder, 8), (Royal, 2)],

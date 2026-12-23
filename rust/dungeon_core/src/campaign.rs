@@ -290,12 +290,19 @@ impl Bot {
                 }
             }
         }
-        // Words with a gang: pay what is asked, or go on past.
+        // Words with a gang: pay what is asked, or answer those who hold a
+        // passage and would only ask again, or go on past. Who has nothing
+        // for a toll refuses it.
         if !matches!(action, Action::Parley(_)) && w.parley().is_some() {
             let offers = w.parley_offers();
-            let pick = [Approach::Pay, Approach::Leave]
-                .into_iter()
-                .find(|a| offers.iter().any(|o| o.approach == *a && o.live));
+            let pick = [
+                Approach::Pay,
+                Approach::Talk,
+                Approach::Leave,
+                Approach::Refuse,
+            ]
+            .into_iter()
+            .find(|a| offers.iter().any(|o| o.approach == *a && o.live));
             if let Some(a) = pick {
                 self.act(w, Action::Parley(a));
             }
@@ -945,8 +952,19 @@ impl Bot {
             })
     }
 
-    /// A walk on this level to a cell `goal` accepts.
+    /// A walk on this level to a cell `goal` accepts: round whoever stands
+    /// about where there is a way, and otherwise through where they stand.
     fn route(&self, w: &World, goal: impl Fn(GridPos) -> bool) -> Option<Vec<GridPos>> {
+        self.route_past(w, &goal, |p| w.actor_at(p).is_none())
+            .or_else(|| self.route_past(w, &goal, |_| true))
+    }
+
+    fn route_past(
+        &self,
+        w: &World,
+        goal: impl Fn(GridPos) -> bool,
+        free: impl Fn(GridPos) -> bool,
+    ) -> Option<Vec<GridPos>> {
         let start = w.player().pos;
         let l = &w.levels[start.level];
         let index = |p: GridPos| (p.y * l.width + p.x) as usize;
@@ -970,7 +988,7 @@ impl Bot {
                 if n.x < 0 || n.y < 0 || n.x >= l.width || n.y >= l.height {
                     continue;
                 }
-                if from[index(n)].is_none() && (goal(n) || self.walkable(w, n)) {
+                if from[index(n)].is_none() && free(n) && (goal(n) || self.walkable(w, n)) {
                     from[index(n)] = Some(p);
                     queue.push_back(n);
                 }
@@ -1225,7 +1243,19 @@ impl Bot {
                     if w.player().pos.level != here.level {
                         return goal(w.player().pos);
                     }
-                    if w.actor_at(next).is_none() && !w.is_passable(next) {
+                    if w.actor_at(next).is_some() {
+                        // Somebody with no quarrel stands in the way: give
+                        // them time to move on.
+                        for _ in 0..10 {
+                            if w.over.is_some()
+                                || w.hunter_in_view().is_some()
+                                || w.actor_at(next).is_none()
+                            {
+                                break;
+                            }
+                            self.act(w, Action::Wait);
+                        }
+                    } else if !w.is_passable(next) {
                         self.tried.insert(next);
                     }
                     blocked = true;

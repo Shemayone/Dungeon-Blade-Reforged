@@ -809,6 +809,15 @@ impl World {
             .collect()
     }
 
+    /// Sets what is written on the first scroll the looter carries, for
+    /// the prepared scenes of the magic probe. What a found scroll holds
+    /// follows from its number, and so from everything made before it.
+    pub fn qa_write_scroll(&mut self, rite: RiteId) -> Option<()> {
+        let (scroll, _) = *self.carried_scrolls().first()?;
+        self.items[scroll.0 as usize].rite = Some(rite);
+        Some(())
+    }
+
     /// Why a scroll cannot be studied now, if it cannot.
     pub(crate) fn study_bar(&self, item: ItemId, rite: RiteId) -> Option<String> {
         if self.knows_ritual(crate::ritual::Ritual::from_legacy(rite)) {

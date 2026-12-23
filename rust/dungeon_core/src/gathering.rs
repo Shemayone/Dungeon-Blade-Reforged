@@ -405,6 +405,19 @@ impl World {
         }
     }
 
+    /// A place for the next of her blood-bound when she comes to `at`, one
+    /// behind the other from `last` and no nearer to the looter than she
+    /// is: in a narrow way they would shut her in otherwise, and she comes
+    /// to ask first.
+    pub(crate) fn at_her_back(&self, at: GridPos, last: GridPos) -> Option<GridPos> {
+        let here = self.player().pos;
+        let off = |p: GridPos| (p.x - here.x).pow(2) + (p.y - here.y).pow(2);
+        let back = |p: GridPos| off(p) >= off(at);
+        self.free_near_where(last, 2, back)
+            .or_else(|| self.free_near_where(at, 3, back))
+            .or_else(|| self.free_near(at, 3))
+    }
+
     /// She comes into the deep with her blood-bound, for the Wyrm.
     fn she_comes(&mut self, called: bool, events: &mut Vec<Event>) {
         if self.gathering().is_none_or(|g| g.sorceress.is_some()) {
@@ -419,12 +432,14 @@ impl World {
         self.actors[her.0 as usize].revealed = true;
         self.actors[her.0 as usize].mind.state = State::Idle;
         let mut escort = Vec::new();
+        let mut last = at;
         for _ in 0..rules().end.escort {
             if let Some(id) = self
-                .free_near(at, 3)
+                .at_her_back(at, last)
                 .and_then(|p| self.spawn_actor(ActorKind::BloodBound, p))
             {
                 self.actors[id.0 as usize].mind.state = State::Idle;
+                last = self.actor(id).pos;
                 escort.push(id);
             }
         }
