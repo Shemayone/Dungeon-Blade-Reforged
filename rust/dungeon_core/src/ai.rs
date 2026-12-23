@@ -1087,16 +1087,22 @@ impl World {
         }
         // Who stands where on this level, gathered once: the search asks
         // of thousands of cells, and asking the actors one by one each
-        // time was most of a crowded turn.
-        let taken: path::CellSet = self
-            .actors
-            .iter()
-            .filter(|a| a.alive && a.pos.level == from.level)
-            .map(|a| (a.pos.x, a.pos.y))
-            .collect();
+        // time was most of a crowded turn. One bit for each cell.
+        let level = &self.levels[from.level];
+        let bit = |x: i32, y: i32| level.index(x, y).map(|i| (i / 64, 1u64 << (i % 64)));
+        let mut taken = vec![0u64; level.cells.len().div_ceil(64)];
+        for a in &self.actors {
+            if a.alive && a.pos.level == from.level {
+                if let Some((at, bit)) = bit(a.pos.x, a.pos.y) {
+                    taken[at] |= bit;
+                }
+            }
+        }
         let open = |x: i32, y: i32| {
             let cell = GridPos::new(from.level, x, y);
-            if taken.contains(&(x, y)) || (on_rim && !self.bogwalker_ground(cell)) {
+            if bit(x, y).is_none_or(|(at, bit)| taken[at] & bit != 0)
+                || (on_rim && !self.bogwalker_ground(cell))
+            {
                 return false;
             }
             (self.is_passable(cell)

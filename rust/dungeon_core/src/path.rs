@@ -1,43 +1,183 @@
 //! Finding a way: A* over the eight-way grid, and straight lines of sight.
 
+use std::cell::Cell;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
-use std::hash::{BuildHasherDefault, Hasher};
+use std::collections::BinaryHeap;
 
-/// A quick hash for grid cells: the search looks up a cell for every
-/// neighbour it tries, and the standard hash, made to resist crafted
-/// keys, took most of its time.
-#[derive(Default)]
-pub(crate) struct CellHasher(u64);
-
-impl CellHasher {
-    fn add(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
+/// What a search knows of a cell it has reached.
+#[derive(Clone, Copy, Default)]
+struct Known {
+    /// The search that wrote it: of an older one it says nothing.
+    search: u32,
+    cell: (i32, i32),
+    from: (i32, i32),
+    /// The steps taken to get there, or `SHUT`.
+    steps: i32,
 }
 
-impl Hasher for CellHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
+/// Fewer steps than any way has: a cell that cannot be stepped on, which
+/// is asked about once.
+const SHUT: i32 = -1;
 
-    fn write(&mut self, bytes: &[u8]) {
-        for b in bytes {
-            self.add(*b as u64);
+/// The cells a search has reached: a plain table kept from one search to
+/// the next, so that a crowd on the move neither asks for memory nor
+/// clears it at every step. A cell's place follows from its low bits,
+/// so neighbours lie together, and one that finds its place taken goes
+/// on by a fixed stride.
+#[derive(Default)]
+struct Reached {
+    search: u32,
+    count: usize,
+    /// The low bits of each coordinate that make a place.
+    bits: u32,
+    known: Vec<Known>,
+}
+
+impl Reached {
+    const BITS: u32 = 7;
+    const STRIDE: usize = 4177;
+
+    /// Forgets the last search.
+    fn clear(&mut self) {
+        if self.known.is_empty() {
+            self.bits = Self::BITS;
+            self.known = vec![Known::default(); 1 << (2 * self.bits)];
+        }
+        self.count = 0;
+        self.search = self.search.wrapping_add(1);
+        if self.search == 0 {
+            self.known.fill(Known::default());
+            self.search = 1;
         }
     }
 
-    fn write_i32(&mut self, n: i32) {
-        self.add(n as u32 as u64);
+    /// Where a cell is written, or would be.
+    fn place(&self, cell: (i32, i32)) -> usize {
+        let low = (1usize << self.bits) - 1;
+        let mask = self.known.len() - 1;
+        let mut at = ((cell.1 as usize & low) << self.bits) | (cell.0 as usize & low);
+        while self.known[at].search == self.search && self.known[at].cell != cell {
+            at = (at + Self::STRIDE) & mask;
+        }
+        at
+    }
+
+    fn get(&self, cell: (i32, i32)) -> Known {
+        self.known[self.place(cell)]
+    }
+
+    /// Notes a way to a cell, unless one as short is known or the cell
+    /// is not open.
+    fn shorter(
+        &mut self,
+        cell: (i32, i32),
+        from: (i32, i32),
+        steps: i32,
+        open: impl Fn(i32, i32) -> bool,
+    ) -> bool {
+        let at = self.place(cell);
+        let new = self.known[at].search != self.search;
+        if !new && steps >= self.known[at].steps {
+            return false;
+        }
+        let open = !new || open(cell.0, cell.1);
+        self.known[at] = Known {
+            search: self.search,
+            cell,
+            from,
+            steps: if open { steps } else { SHUT },
+        };
+        self.count += new as usize;
+        if self.count * 2 > self.known.len() {
+            self.grow();
+        }
+        open
+    }
+
+    fn grow(&mut self) {
+        self.bits += 1;
+        let larger = vec![Known::default(); 1 << (2 * self.bits)];
+        for k in std::mem::replace(&mut self.known, larger) {
+            if k.search == self.search {
+                let at = self.place(k.cell);
+                self.known[at] = k;
+            }
+        }
     }
 }
 
-/// A set of grid cells with the quick hash.
-pub(crate) type CellSet = std::collections::HashSet<(i32, i32), BuildHasherDefault<CellHasher>>;
+/// A cell to look at next. Of ways equally long, the one whose cell is
+/// nearest the goal as the crow flies goes first, then the fewer steps,
+/// then the cell itself: all in one number, which is quick to compare.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Next(Reverse<u128>);
 
-/// What the search knows of each cell it has reached: the cell it came
-/// from and the steps taken to get there.
-type Reached = HashMap<(i32, i32), ((i32, i32), i32), BuildHasherDefault<CellHasher>>;
+impl Next {
+    const HALF: i32 = 0x8000;
+
+    fn new(crow: i32, steps: i32, cell: (i32, i32)) -> Self {
+        let half = |n: i32| (n + Self::HALF) as u16 as u128;
+        Self(Reverse(
+            ((crow as u32 as u128) << 64)
+                | ((steps as u32 as u128) << 32)
+                | (half(cell.0) << 16)
+                | half(cell.1),
+        ))
+    }
+
+    fn steps(self) -> i32 {
+        (self.0 .0 >> 32) as u32 as i32
+    }
+
+    fn cell(self) -> (i32, i32) {
+        let half = |n: u128| n as u16 as i32 - Self::HALF;
+        (half(self.0 .0 >> 16), half(self.0 .0))
+    }
+}
+
+/// The cells to look at next, shortest way through them first. A step
+/// makes the way through a cell longer by two at most and never shorter,
+/// so three heaps are enough, and only the first has to be in order.
+#[derive(Default)]
+struct Frontier {
+    now: BinaryHeap<Next>,
+    longer: [Vec<Next>; 2],
+}
+
+impl Frontier {
+    fn clear(&mut self) {
+        self.now.clear();
+        self.longer.iter_mut().for_each(Vec::clear);
+    }
+
+    /// Adds a cell the way through which is `by` longer than now.
+    fn push(&mut self, by: i32, next: Next) {
+        match by {
+            0 => self.now.push(next),
+            by => self.longer[by as usize - 1].push(next),
+        }
+    }
+
+    /// The next cell, and by how much the way has become longer.
+    fn pop(&mut self) -> Option<(i32, Next)> {
+        let mut by = 0;
+        while self.now.is_empty() {
+            if by == 2 {
+                return None;
+            }
+            by += 1;
+            let spent = std::mem::take(&mut self.now).into_vec();
+            self.now = std::mem::replace(&mut self.longer[0], spent).into();
+            self.longer.swap(0, 1);
+        }
+        self.now.pop().map(|next| (by, next))
+    }
+}
+
+thread_local! {
+    /// What the last search leaves for the next one to use again.
+    static SPARE: Cell<(Reached, Frontier)> = Cell::default();
+}
 
 /// Cells on the straight line from `a` to `b`, both ends left out.
 pub fn line_between(a: (i32, i32), b: (i32, i32)) -> Vec<(i32, i32)> {
@@ -86,22 +226,41 @@ pub fn first_step(
     if chebyshev(from, goal) <= 1 {
         return None;
     }
-    let mut frontier = BinaryHeap::new();
-    let mut reached = Reached::default();
-    reached.reserve(limit.min(4096) * 2);
-    frontier.push(Reverse((chebyshev(from, goal), 0, 0, from)));
-    reached.insert(from, (from, 0));
+    let (mut reached, mut frontier) = SPARE.take();
+    reached.clear();
+    frontier.clear();
+    let step = search(from, goal, limit, open, &mut reached, &mut frontier);
+    SPARE.set((reached, frontier));
+    step
+}
+
+fn search(
+    from: (i32, i32),
+    goal: (i32, i32),
+    limit: usize,
+    open: impl Fn(i32, i32) -> bool,
+    reached: &mut Reached,
+    frontier: &mut Frontier,
+) -> Option<(i32, i32)> {
+    let mut length = chebyshev(from, goal);
+    frontier.push(0, Next::new(0, 0, from));
+    reached.shorter(from, from, 0, |_, _| true);
     let mut explored = 0;
-    while let Some(Reverse((_, _, so_far, cell))) = frontier.pop() {
+    while let Some((by, next)) = frontier.pop() {
+        length += by;
+        let (so_far, cell) = (next.steps(), next.cell());
         if chebyshev(cell, goal) <= 1 {
             // Walk back to the step after the start.
             let mut step = cell;
-            while reached[&step].0 != from {
-                step = reached[&step].0;
+            loop {
+                let before = reached.get(step).from;
+                if before == from {
+                    return Some(step);
+                }
+                step = before;
             }
-            return Some(step);
         }
-        if so_far > reached[&cell].1 {
+        if so_far > reached.get(cell).steps {
             continue;
         }
         explored += 1;
@@ -111,21 +270,13 @@ pub fn first_step(
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let next = (cell.0 + dx, cell.1 + dy);
-                if next == cell || !open(next.0, next.1) {
-                    continue;
-                }
-                let next_cost = so_far + 1;
-                if reached.get(&next).is_none_or(|(_, c)| next_cost < *c) {
-                    reached.insert(next, (cell, next_cost));
+                let steps = so_far + 1;
+                if reached.shorter(next, cell, steps, &open) {
                     // Among equally short ways, prefer the one that heads
                     // straight for the goal.
                     let crow = (next.0 - goal.0).pow(2) + (next.1 - goal.1).pow(2);
-                    frontier.push(Reverse((
-                        next_cost + chebyshev(next, goal),
-                        crow,
-                        next_cost,
-                        next,
-                    )));
+                    let by = steps + chebyshev(next, goal) - length;
+                    frontier.push(by, Next::new(crow, steps, next));
                 }
             }
         }
@@ -200,6 +351,76 @@ mod tests {
             back.sort();
             assert_eq!(forward.len(), back.len());
         }
+    }
+
+    /// The same search with a map of the standard library, to hold the
+    /// quick table to.
+    fn plain_first_step(
+        from: (i32, i32),
+        goal: (i32, i32),
+        limit: usize,
+        open: impl Fn(i32, i32) -> bool,
+    ) -> Option<(i32, i32)> {
+        if chebyshev(from, goal) <= 1 {
+            return None;
+        }
+        let mut frontier = BinaryHeap::new();
+        let mut reached = std::collections::HashMap::from([(from, (from, 0))]);
+        frontier.push(Reverse((chebyshev(from, goal), 0, 0, from)));
+        let mut explored = 0;
+        while let Some(Reverse((_, _, so_far, cell))) = frontier.pop() {
+            if chebyshev(cell, goal) <= 1 {
+                let mut step = cell;
+                while reached[&step].0 != from {
+                    step = reached[&step].0;
+                }
+                return Some(step);
+            }
+            if so_far > reached[&cell].1 {
+                continue;
+            }
+            explored += 1;
+            if explored > limit {
+                return None;
+            }
+            for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
+                let next = (cell.0 + dx, cell.1 + dy);
+                let steps = so_far + 1;
+                if next == cell
+                    || !open(next.0, next.1)
+                    || reached.get(&next).is_some_and(|(_, known)| steps >= *known)
+                {
+                    continue;
+                }
+                reached.insert(next, (cell, steps));
+                let crow = (next.0 - goal.0).pow(2) + (next.1 - goal.1).pow(2);
+                frontier.push(Reverse((steps + chebyshev(next, goal), crow, steps, next)));
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn the_quick_table_finds_the_same_way() {
+        let mut rng = crate::rng::Rng::new(5);
+        let mut found = 0;
+        // Wider than the table's own side, so that places are shared; the
+        // last searches reach more cells than it holds at first.
+        for (round, limit) in [(0, 60), (1, 2000), (2, 2000), (3, 40_000)] {
+            let (w, h) = (300, 220);
+            let rock: Vec<bool> = (0..w * h).map(|_| rng.percent(18 + 6 * round)).collect();
+            let open = |x: i32, y: i32| {
+                (0..w).contains(&x) && (0..h).contains(&y) && !rock[(y * w + x) as usize]
+            };
+            for _ in 0..30 {
+                let from = (rng.range(0, w - 1), rng.range(0, h - 1));
+                let goal = (rng.range(-20, w + 20), rng.range(0, h - 1));
+                let step = first_step(from, goal, limit, open);
+                assert_eq!(step, plain_first_step(from, goal, limit, open));
+                found += step.is_some() as u32;
+            }
+        }
+        assert!(found > 20, "only {found} ways found");
     }
 
     #[test]
