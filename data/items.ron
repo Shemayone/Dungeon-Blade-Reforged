@@ -71,6 +71,12 @@
     (id: FirePot, name: "fire pot", category: Tool, size: (1, 1), weight: 10, price: 20),
     // What brews and poisons are made of, and what they are made in.
     (id: BogHerbs, name: "bog herbs", category: Tool, size: (1, 1), weight: 0, price: 2, stack: 6),
+    (id: Woundwort, name: "woundwort", category: Tool, size: (1, 1), weight: 0, price: 3, stack: 6),
+    (id: Vervain, name: "vervain", category: Tool, size: (1, 1), weight: 0, price: 3, stack: 6),
+    (id: Monkshood, name: "monkshood", category: Tool, size: (1, 1), weight: 0, price: 4, stack: 6),
+    (id: PineResin, name: "pine resin", category: Tool, size: (1, 1), weight: 0, price: 2, stack: 6),
+    (id: WoundSalve, name: "wound salve", category: Tool, size: (1, 1), weight: 2, price: 16),
+    (id: CalmingDraught, name: "calming draught", category: Tool, size: (1, 1), weight: 5, price: 10),
     (id: SpiderGland, name: "spider gland", category: Tool, size: (1, 1), weight: 0, price: 6, stack: 4),
     (id: GraveMold, name: "grave mold", category: Tool, size: (1, 1), weight: 0, price: 8, stack: 4),
     (id: Plank, name: "plank", category: Tool, size: (1, 3), weight: 10, price: 1),

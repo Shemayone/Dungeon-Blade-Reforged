@@ -1,0 +1,97 @@
+// Words for the lone tombs and what grows wild (rust wayside.rs).
+(
+    tombs: {
+        // name: what the map calls it. note: the map's lines about it.
+        // seen: when it is first in sight. told: when somebody tells of
+        // it. down: on coming to its ground. within: on going in.
+        Howe: (
+            name: "The Long Howe",
+            note: "One long barrow by itself among the oaks, with its door on the south side and the earth slumped over it.",
+            seen: "Something long and green lies in under the oaks, too straight for a hill. It is a barrow, by itself. You mark it on the map.",
+            told: "The Long Howe, a barrow in the oak woods that is as long as a barn. Nobody has dug it, because it means a day with a shovel among trees.",
+            down: "Somewhere under these trees is the Long Howe. Look for two rows of stones, and where they lead.",
+            within: "One hall, longer than your light. Standing slabs part it into stalls, as if for cattle, and there is somebody in each.",
+        ),
+        Table: (
+            name: "The Leaning Table",
+            note: "Four stones and what they used to hold up. The mound behind them is low, and has been taken for a rise in the ground.",
+            seen: "Four stones lean together out there with the light between them. What is behind them is no rise in the ground. You mark it on the map.",
+            told: "The Leaning Table, four big stones by themselves on open grass. The shepherds eat their bread there and have never asked what it is the door of.",
+            down: "Somewhere on this open ground are the four stones of the Leaning Table.",
+            within: "An open court under the ground, swept, with a chamber on each side. They held their feasts in here, and then they shut the door on the guests.",
+        ),
+        Ring: (
+            name: "The Reed Ring",
+            note: "A round mound inside a ring of stones, with the marsh on all sides.",
+            seen: "There are stones standing in the reeds, evenly, in a ring, and a round hill inside it. You mark it on the map.",
+            told: "The Reed Ring, a round hill in the marsh with stones set about it. The last ones who went came back for a boat, and then thought better of it.",
+            down: "Somewhere in this marsh is the Reed Ring. The mound is dry. The way to it is not.",
+            within: "Water stands on the floor, black and quite still. A walk goes all the way round, and what it goes round has no window in it.",
+        ),
+        Door: (
+            name: "The Shut Door",
+            note: "A hill with a doorway cut in it. Somebody has walled it up twice.",
+            seen: "There is a doorway in the side of a hill over there, and it has been walled up more than once. You mark it on the map.",
+            told: "The Shut Door, a walled-up doorway in a hillside. It was opened once and walled up again from the outside, by the same people, in a hurry.",
+            down: "Somewhere among these hills is the Shut Door. The two stones before it were set with their carved sides toward the hill.",
+            within: "The passage bends, and goes on bending the same way. The stones of both walls are laid to be strong from within.",
+        ),
+    },
+    kind: "Lone tomb",
+    on_the_way: "Before you part, the digger tells you of a place. {place} You mark it on the map.",
+    been: "You have been inside.",
+    // What grows. name: of the plant where it stands. look: on examining
+    // it. found and spoiled: the two ends of picking it.
+    plants: {
+        BogHerbs: (
+            name: "bog herbs",
+            look: "A clump of the grey-leaved herb the witch pays for, on a tussock with water round it.",
+            found: "You cut the grey-leaved herb off above the root, so that it comes again.",
+            spoiled: "You pull, and it comes up with half the tussock. There is nothing left of the leaves.",
+        ),
+        Woundwort: (
+            name: "woundwort",
+            look: "Purple flowers in a spike, and hairy leaves that stink when you rub them. It stops blood.",
+            found: "You strip the leaves off the woundwort and roll them up in one of the big ones.",
+            spoiled: "You take the leaves that are nearest. They have gone black underneath, and they are no use to anybody.",
+        ),
+        Vervain: (
+            name: "vervain",
+            look: "A thin, square stalk with flowers so small you have to kneel to see them. It is boiled for people who cannot sleep.",
+            found: "You cut the vervain and tie it with a stalk of its own.",
+            spoiled: "What you have cut turns out to be a grass. By then you have knelt on the vervain.",
+        ),
+        Monkshood: (
+            name: "monkshood",
+            look: "Dark blue hoods on a stem, in the lee of a rock. Every part of it is poison, and the root most of all.",
+            found: "You dig the root of the monkshood out with the point of a knife, and wrap it without touching it.",
+            spoiled: "The root snaps and you have the stalk in your hand. You wipe the hand on the grass for a good while.",
+        ),
+        Resin: (
+            name: "bleeding stump",
+            look: "The stump of a pine, bleeding resin from every ring of it. It burns like a lamp.",
+            found: "You scrape the resin off the stump and roll it in needles so that it does not stick.",
+            spoiled: "You get resin on your knife, your sleeve and your hair, and none in the pack.",
+        ),
+    },
+    pick: "Gather",
+    not_now: "Not with the {who} coming for you.",
+    // From the map.
+    forage: "Herbs, {duration}",
+    none_here: "Nothing worth picking grows there.",
+    picked_over: "This ground has been picked over. Give it {days} more days.",
+    picked_over_one: "This ground has been picked over. Give it one more day.",
+    too_dark: "You cannot tell one leaf from another in the dark.",
+    foraged: "You go over the ground until you have {what}.",
+    foraged_none: "You go over the ground for two hours, and there is nothing here but nettles.",
+    // What is made of them.
+    calm: "It tastes of wet hay. Your hands stop, and after them the rest of you ({eased} dread less).",
+    calmed_today: "You have had today's. A second would do nothing.",
+    calm_note: "{calm} dread less, once a day.",
+    calm_use: "Drink a calming draught",
+    salve_use: "Put wound salve on a wound",
+    salve_note: "Closes a light wound, or dresses a serious one.",
+    salve_none: "You have no wound it would help.",
+    salve_light: "You rub the salve in. The light wound to the {place} closes over.",
+    salve_serious: "You pack the serious wound to the {place} with salve and bind it. It is dressed as well as anybody could do it.",
+)

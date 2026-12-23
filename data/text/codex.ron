@@ -2927,7 +2927,7 @@
                         "Judging a [[testament|sealed testament]] before breaking the seal (Hard), which shows whether the omen is good or bad.",
                         "Learning a rite from a [[scroll]].",
                         "Telling a true whisper from a false one, if Lore is the better of Lore and [[empathy|Empathy]].",
-                        "Finding [[bog_herbs]] on the moor (Easy).",
+                        "Picking [[herbs|herbs]] where they stand (Easy), and looking for them from the map (Standard).",
                     ],
                 ),
             ],
@@ -2968,7 +2968,7 @@
                         "Working a rite, together with [[wisdom|Wisdom]] or, for blood rites, [[willpower|Willpower]].",
                         "Holding rites. A looter knows at most Wisdom plus Witchcraft of them.",
                         "The strength of some: [[ward_the_threshold]] and [[bind_the_risen]] work on the dead of a tier up to the rating.",
-                        "Brewing [[healing_draught|healing draughts]] and [[fire_pot|fire pots]] (Standard) and [[ghost_salt]] (Hard).",
+                        "Brewing [[calming_draught|calming draughts]] (Easy), [[healing_draught|healing draughts]] and [[fire_pot|fire pots]] (Standard) and [[ghost_salt]] (Hard).",
                     ],
                 ),
                 (
@@ -3190,7 +3190,7 @@
                 (heading: "Recipes", table: "recipes"),
                 (
                     heading: "Gathering",
-                    text: ["Bog herbs are picked on the bog of the moor. Spider glands are cut from a dead [[crypt_spider]], and grave mold is scraped from a patch with a [[poisons|Poisons]] check. Burial cloth is torn from the dead themselves, which costs a little dread."],
+                    text: ["Bog herbs are picked on the bog of the moor, and the other plants in the open country (see [[herbs|Herbs]]). Spider glands are cut from a dead [[crypt_spider]], and grave mold is scraped from a patch with a [[poisons|Poisons]] check. Burial cloth is torn from the dead themselves, which costs a little dread."],
                 ),
                 (heading: "Brews and pots", table: "brews"),
                 (heading: "Ingredients", table: "ingredients"),
@@ -3861,6 +3861,48 @@
             ],
         ),
         (
+            id: "woundwort",
+            kind: Item,
+            lead: [
+                "The leaves of a plant of the oak woods. Two bunches and a lump of [[wax]] make [[wound_salve|wound salve]]. See [[herbs|Herbs]] for how it is found. The witch buys it at full value.",
+            ],
+        ),
+        (
+            id: "vervain",
+            kind: Item,
+            lead: [
+                "A thin plant of the meadows and the open moor. Two bunches are boiled down to [[calming_draught|calming draughts]]. See [[herbs|Herbs]] for how it is found. The witch buys it at full value.",
+            ],
+        ),
+        (
+            id: "monkshood",
+            kind: Item,
+            lead: [
+                "The root of a blue flower that grows in the hills. Two of them make a vial of [[weak_venom|weak venom]] with [[poisons|Poisons]] at Standard, without a spider. A fumble poisons the maker. See [[herbs|Herbs]] for how it is found.",
+            ],
+        ),
+        (
+            id: "pine_resin",
+            kind: Item,
+            lead: [
+                "Resin scraped from the stumps of the pine forest. Two lumps on a split [[plank]] make four [[torch|torches]], with no oil and no cloth. See [[herbs|Herbs]] for how it is found.",
+            ],
+        ),
+        (
+            id: "wound_salve",
+            kind: Item,
+            lead: [
+                "A salve of [[woundwort]] and wax, made with [[healing|Healing]] at Standard. It closes one light wound at once. On a serious wound that nobody has dressed it is as good as a dressing that cannot fail.",
+            ],
+        ),
+        (
+            id: "calming_draught",
+            kind: Item,
+            lead: [
+                "A draught boiled from [[vervain]] with [[witchcraft|Witchcraft]] at Easy. It takes 3 off [[dread|dread]], once a day, and does not dull the wits as spirits do.",
+            ],
+        ),
+        (
             id: "spider_gland",
             kind: Item,
             lead: [
@@ -4334,7 +4376,68 @@
                     ],
                 ),
             ],
-            see_also: ["the_road", "rations"],
+            see_also: ["the_road", "lone_tombs", "herbs", "rations"],
+        ),
+        (
+            id: "lone_tombs",
+            kind: Page,
+            title: "Lone tombs",
+            group: "The camp and the road",
+            lead: [
+                "Four great barrows stand by themselves in the open country, away from every field. They are the same four in every game, and each lies on another hexagon every time.",
+                "A lone tomb goes on the map when it comes in sight: from a hexagon beside it, or from any hill or mountain within three. A digger met on the way who can be got to talk knows of one about two times in five.",
+            ],
+            sections: [
+                (
+                    heading: "The four",
+                    list: [
+                        "The Long Howe, in the oak woods. Buried, so that it takes a [[shovel]] and most of a day, and tier 2 inside: one long hall in stalls. Two rows of stones lead to the door.",
+                        "The Leaning Table, on meadow or open moor. Sealed, tier 2, chambers round a court. Four carved stones stand before it.",
+                        "The Reed Ring, in the marsh. Sealed, tier 3, a closed tomb with a walk round it, and water on the floor. A ring of stones goes round the hill.",
+                        "The Shut Door, in the hills. Sealed, tier 4, a passage that winds in on a [[barrow_lord]] and its guard.",
+                    ],
+                ),
+                (
+                    heading: "What is in them",
+                    text: ["Each is a great barrow with four to eight chambers, and the graves are as rich as its tier. With whoever it was raised for lies one storied piece: a gold torc in the Long Howe, a silver necklace with a ruby in the Leaning Table, a gold chalice in the Reed Ring and a gold arm ring behind the Shut Door."],
+                ),
+            ],
+            notes: ["No crew digs there and nobody walks past, so a tomb left half done is found as it was."],
+            see_also: ["the_country", "cairns"],
+        ),
+        (
+            id: "herbs",
+            kind: Page,
+            title: "Herbs",
+            group: "The camp and the road",
+            lead: [
+                "Plants worth picking grow in the open country, each on its own kind of ground. They can be picked where they stand, or looked for from the map.",
+            ],
+            sections: [
+                (
+                    heading: "Where they grow",
+                    list: [
+                        "Oak wood and copses: [[woundwort]].",
+                        "Pine forest: [[pine_resin]], from the stumps.",
+                        "Marsh: [[bog_herbs]].",
+                        "Meadow: [[vervain]], and some woundwort. Open moor: vervain, thinly.",
+                        "Hills and mountains: [[monkshood]].",
+                    ],
+                ),
+                (
+                    heading: "Picking them",
+                    list: [
+                        "On the ground of a hexagon each plant is seen where it stands, and marked on the map of it. Picking one takes 10 turns and a [[lore|Lore]] check at Easy, and brings one, or two on a degree of success. A failure spoils the plant.",
+                        "From the map of the country, G goes over the whole hexagon in 2 hours: a Lore check at Standard for 2 to 4, and more on a good success, with one more chance of a meeting. It cannot be done in the dark.",
+                        "What was picked grows again in 7 days. A hexagon where anything was picked, by hand or from the map, gives nothing from the map until then.",
+                    ],
+                ),
+                (
+                    heading: "What they are for",
+                    text: ["The witch buys all of them at full value. They go into the [[wound_salve]], the [[calming_draught]], [[weak_venom|weak venom]] and [[torch|torches]], beside the brews that bog herbs have always gone into. The making list on B has the recipes."],
+                ),
+            ],
+            see_also: ["the_country", "brewing"],
         ),
         (
             id: "the_road",

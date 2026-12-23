@@ -150,6 +150,8 @@ pub enum Scenery {
     Bush,
     DeadTree,
     Reeds,
+    /// Something worth picking (`wayside.rs`).
+    Herb(crate::wayside::Plant),
 }
 
 impl StructureKind {
@@ -198,6 +200,7 @@ impl StructureKind {
             Self::Scenery(Scenery::Bush) => "thorn bush",
             Self::Scenery(Scenery::DeadTree) => "dead tree",
             Self::Scenery(Scenery::Reeds) => "reeds",
+            Self::Scenery(Scenery::Herb(plant)) => &plant.words().name,
             Self::MarkerStones => "marker stones",
             Self::CeilingProp => "ceiling prop",
             Self::Slab => "stone slab",
@@ -269,6 +272,7 @@ impl StructureKind {
             Self::Scenery(Scenery::Bush) => "Blackthorn, all spikes. Go round.",
             Self::Scenery(Scenery::DeadTree) => "A tree the marsh killed and left standing.",
             Self::Scenery(Scenery::Reeds) => "Reeds, head high. The ground under them is not ground.",
+            Self::Scenery(Scenery::Herb(plant)) => &plant.words().look,
             Self::Phylactery => "A jar of black stone no bigger than a head, sealed with lead, in a hollow under the floor. It is colder than the stone round it, and something is cut into the seal that your eye will not stay on.",
             Self::Slab => "A slab of dressed stone as thick as your arm is long, dropped from a slot in the lintel. It fills the doorway from side to side.",
             Self::CeilingProp => "A black timber post wedged under a cracked lintel by whoever dug here last. The roof above it is held up by this and by nothing else.",
@@ -440,7 +444,8 @@ impl Structure {
             // (Where a piece is the only way through, World::is_passable
             // lets it be squeezed past: see furniture.rs.)
             kind if crate::furniture::is_furniture(kind) => !self.gone,
-            StructureKind::Scenery(scenery) => scenery != Scenery::Reeds,
+            StructureKind::Scenery(Scenery::Reeds | Scenery::Herb(_)) => false,
+            StructureKind::Scenery(_) => true,
             // Nobody walks onto a hole, or through what filled one.
             StructureKind::Shaft | StructureKind::Dressing(Dressing::OldShaft) => true,
             StructureKind::Dweller(who) => !self.gone && who.stands_in_the_way(),
@@ -692,6 +697,14 @@ pub enum ItemKind {
     /// gate (`gate.rs`).
     GateLetter,
     CastleKey,
+    /// What grows wild in the open country, and what is made of it
+    /// (`wayside.rs`).
+    Woundwort,
+    Vervain,
+    Monkshood,
+    PineResin,
+    WoundSalve,
+    CalmingDraught,
 }
 
 impl ItemKind {
@@ -803,6 +816,12 @@ impl ItemKind {
         ItemKind::WrappedBody,
         ItemKind::GateLetter,
         ItemKind::CastleKey,
+        ItemKind::Woundwort,
+        ItemKind::Vervain,
+        ItemKind::Monkshood,
+        ItemKind::PineResin,
+        ItemKind::WoundSalve,
+        ItemKind::CalmingDraught,
     ];
 
     /// The kind's row in the item file.

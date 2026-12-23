@@ -198,10 +198,21 @@ fn drawing() -> &'static Drawing {
     })
 }
 
+/// What the map calls the ground at a place, a copse going for oak wood.
+pub(crate) fn key_at((x, y): Place) -> Option<&'static str> {
+    let kind = drawing().kind(x as f32, y as f32);
+    if kind & POOL != 0 {
+        return None;
+    }
+    let letter = LETTERS[(kind % 16) as usize % LETTERS.len()] as char;
+    let letter = if kind & COPSE != 0 { 'F' } else { letter };
+    map().ground.get(&letter).map(|g| g.key.as_str())
+}
+
 // ---- chance by place ----------------------------------------------------
 
 /// A number for a place on the sheet, the same whoever asks.
-fn roll(seed: u64, salt: u64, x: i32, y: i32) -> u32 {
+pub(crate) fn roll(seed: u64, salt: u64, x: i32, y: i32) -> u32 {
     let mut n =
         seed ^ salt.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (x as u32 as u64) << 32 ^ y as u32 as u64;
     n = (n ^ n >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -789,7 +800,13 @@ pub(crate) fn paint(world: &mut World, seed: u64, h: Hex) {
 
 /// Finds room for mounds of these sizes on dry open ground, well inside
 /// the hexagon, and clears it.
-pub(crate) fn seat(world: &mut World, rng: &mut Rng, sizes: &[(i32, i32)]) -> Vec<(i32, i32)> {
+/// A hill in the marsh may stand in the bog.
+pub(crate) fn seat(
+    world: &mut World,
+    rng: &mut Rng,
+    sizes: &[(i32, i32)],
+    marsh: bool,
+) -> Vec<(i32, i32)> {
     let mut seats: Vec<(i32, i32, i32, i32)> = Vec::new();
     for &(w, h) in sizes {
         // Ever closer to water and trees, until there is room.
@@ -810,10 +827,10 @@ pub(crate) fn seat(world: &mut World, rng: &mut Rng, sizes: &[(i32, i32)]) -> Ve
             let dry = (y - room..y + h + room + 2).all(|b| {
                 (x - room..x + w + room).all(|a| {
                     let surface = &world.levels[SURFACE];
-                    !matches!(
-                        surface.tile(a, b),
-                        Tile::Water { .. } | Tile::Bog { .. } | Tile::Path | Tile::Void
-                    ) && surface.cell(a, b).is_some_and(|c| c.structures.is_empty())
+                    let tile = surface.tile(a, b);
+                    let wet = matches!(tile, Tile::Bog { .. }) && !marsh;
+                    !wet && !matches!(tile, Tile::Water { .. } | Tile::Path | Tile::Void)
+                        && surface.cell(a, b).is_some_and(|c| c.structures.is_empty())
                 })
             });
             // The middle is where whoever comes from the map stands.

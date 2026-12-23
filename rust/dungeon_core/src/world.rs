@@ -136,6 +136,8 @@ pub enum Interaction {
     Below(crate::below::BelowAct),
     /// Go through the pockets of one who died over the castle gate.
     SearchFallen,
+    /// Gather what grows there (`wayside.rs`).
+    Pick,
 }
 
 impl Interaction {
@@ -179,6 +181,7 @@ impl Interaction {
             Self::Reforge => "Work the pieces of the Blade at",
             Self::Below(act) => act.label(),
             Self::SearchFallen => "Search",
+            Self::Pick => &crate::wayside::words().pick,
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -324,6 +327,7 @@ pub struct World<
     Country = crate::country::Abroad,
     Open = crate::wild::Wild,
     Setting = crate::wild::Setting,
+    Way = crate::wayside::Wayside,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -596,6 +600,9 @@ pub struct World<
     /// The hexagon round a field, and where on it the field's own ground
     /// lies (`wild.rs`). Fields made before there was one have none.
     pub(crate) setting: Setting,
+    /// What grows on this ground, and the lone tombs and herbs the
+    /// looter knows of (`wayside.rs`).
+    pub(crate) wayside: Way,
 }
 
 impl World {
@@ -734,6 +741,7 @@ impl World {
             country: Default::default(),
             wild: Default::default(),
             setting: Default::default(),
+            wayside: Default::default(),
         }
     }
 
@@ -1603,6 +1611,9 @@ impl World {
                         .into_iter()
                         .map(|act| (target, Interaction::Below(act))),
                 );
+                if self.plant_of(s).is_some() {
+                    out.push((target, Interaction::Pick));
+                }
                 if self.can_search_fallen(s) {
                     out.push((target, Interaction::SearchFallen));
                 }

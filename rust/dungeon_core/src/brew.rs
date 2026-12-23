@@ -76,10 +76,14 @@ pub enum RecipeId {
     TunicBandages,
     AlarmLine,
     ProbingPole,
+    WoundSalve,
+    CalmingDraught,
+    RootVenom,
+    ResinTorches,
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 14] = [
+    pub const ALL: [RecipeId; 18] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -94,6 +98,10 @@ impl RecipeId {
         Self::TunicBandages,
         Self::AlarmLine,
         Self::ProbingPole,
+        Self::WoundSalve,
+        Self::CalmingDraught,
+        Self::RootVenom,
+        Self::ResinTorches,
     ];
 
     pub fn def(self) -> &'static RecipeDef {
@@ -483,7 +491,7 @@ impl World {
             .collect()
     }
 
-    fn gather_check(
+    pub(crate) fn gather_check(
         &mut self,
         skill: Skill,
         difficulty: Difficulty,
@@ -959,6 +967,9 @@ impl World {
                     door,
                 )
             }
+            ItemKind::WoundSalve | ItemKind::CalmingDraught => {
+                return self.remedy_label(self.item(id).kind)
+            }
             ItemKind::HealingDraught => (
                 "Drink a healing draught".to_string(),
                 if health.is_down() {
@@ -1207,6 +1218,14 @@ impl World {
             }
             ItemKind::PartedRope => return self.splice(id, events),
             ItemKind::HandMirror => return self.look_under(events),
+            ItemKind::WoundSalve => {
+                self.use_up(id);
+                self.use_salve(events);
+            }
+            ItemKind::CalmingDraught => {
+                self.use_up(id);
+                self.drink_calm(events);
+            }
             ItemKind::HealingDraught => {
                 self.use_up(id);
                 let health = &mut self.player_mut().health;

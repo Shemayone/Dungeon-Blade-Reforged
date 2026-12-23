@@ -1081,13 +1081,16 @@ impl Art {
                         staged("structures/organ_jars", opened as u32)
                     }
                     // Plain frames, no highlighted twin.
+                    StructureKind::Scenery(Scenery::Herb(plant)) => {
+                        return self.blit_sheet(c, "surface/herbs", plant as u32, at, false);
+                    }
                     StructureKind::Scenery(scenery) => {
                         let feature = match scenery {
                             Scenery::DeadTree => Some(Self::look_at(at, 3)),
                             Scenery::Bush => Some(3),
                             Scenery::StandingStone => Some(4),
                             Scenery::CarvedStone => Some(5),
-                            Scenery::Reeds => None,
+                            Scenery::Reeds | Scenery::Herb(_) => None,
                         };
                         if feature.is_some_and(|frame| {
                             self.blit_sheet(c, "surface/landmarks", frame, at, false)
@@ -1097,7 +1100,7 @@ impl Art {
                         let frame = match scenery {
                             Scenery::StandingStone => 0,
                             Scenery::CarvedStone => 1,
-                            Scenery::Reeds => 6,
+                            Scenery::Reeds | Scenery::Herb(_) => 6,
                             Scenery::Bush => 9,
                             Scenery::DeadTree => 10,
                         };

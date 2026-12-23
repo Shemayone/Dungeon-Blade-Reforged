@@ -105,11 +105,11 @@
     travel: "Travel, {duration}",
     enter_camp: "Go into the camp",
     enter_field: "Go in among the mounds",
-    rest: "Make camp until morning",
+    rest: "Camp until morning",
     walking: "Walking. Any key stops you.",
     whole: "Whole map",
     keys: "Arrows choose    Enter travels    Tab next field    + and - zoom    Drag to look round    Esc closes",
-    keys_abroad: "Arrows choose    Enter travels    Tab next field    + and - zoom    R makes camp    Esc menu",
+    keys_abroad: "Arrows choose    Enter travels    Tab next field    + and - zoom    R makes camp    G gathers herbs    Esc menu",
     known: "{known} of {all} burial grounds known",
     after: "after {title}",
 )

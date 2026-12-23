@@ -82,6 +82,7 @@ SECOND=(
   "region region region 7"
   "country country country 7"
   "ground ground ground 7"
+  "wayside wayside wayside 7"
   "surroundings surroundings surroundings 7"
   "rumours rumours rumours 7"
   "unique unique unique 6"

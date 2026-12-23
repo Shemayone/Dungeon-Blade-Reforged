@@ -935,7 +935,7 @@ impl World {
                 }
                 Scroll | ArcaneSpellbook | BloodSpellbook | NecromancySpellbook | SpellScroll
                 | Plank | BurialCloth | Rope | PartedRope | Bandage | LinenTunic | LinenBoots
-                | BogHerbs | Bow | Arrows | Wax => {
+                | BogHerbs | Woundwort | Vervain | Monkshood | PineResin | Bow | Arrows | Wax => {
                     self.destroy_item(id);
                 }
                 _ => continue,
@@ -950,9 +950,9 @@ impl World {
             }
             let kind = st.kind;
             match kind {
-                StructureKind::Scenery(Scenery::Bush | Scenery::DeadTree | Scenery::Reeds) => {
-                    self.remove_structure(id)
-                }
+                StructureKind::Scenery(
+                    Scenery::Bush | Scenery::DeadTree | Scenery::Reeds | Scenery::Herb(_),
+                ) => self.remove_structure(id),
                 StructureKind::Door | StructureKind::Chest | StructureKind::Coffin
                     if !st.broken =>
                 {

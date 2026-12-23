@@ -143,6 +143,8 @@ pub enum Action {
     AnswerRoad(u8),
     /// Sleep out in the country until the dawn.
     Bivouac,
+    /// Look for herbs on the hexagon the looter stands on in the country.
+    Forage,
 }
 
 /// Costs in hundredths of a turn.
@@ -498,7 +500,11 @@ impl World {
             Action::Confide(t) => self.confide(t, events),
             Action::AskFighter(reply) => self.ask_fighter(reply, events),
             Action::BargainWith(who, offer) => self.bargain_with(who, offer, events),
-            Action::Cross(_) | Action::ComeIn | Action::AnswerRoad(_) | Action::Bivouac => {
+            Action::Cross(_)
+            | Action::ComeIn
+            | Action::AnswerRoad(_)
+            | Action::Bivouac
+            | Action::Forage => {
                 unreachable!("settled in perform")
             }
             Action::AnswerGhost(..)
@@ -1145,6 +1151,7 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Below(act)) => {
                 self.below_act(s, act, events)
             }
+            (InteractionTarget::Structure(s), Interaction::Pick) => self.pick_plant(s, events),
             (InteractionTarget::Structure(s), Interaction::SearchFallen) => {
                 self.search_fallen(s, events)
             }

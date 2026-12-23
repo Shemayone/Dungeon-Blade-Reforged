@@ -209,6 +209,7 @@ Every key can be changed under **Options**. These are the defaults.
 | S / J / V | Sneak / run / pace (careful, usual, hasty) |
 | < or > | Take the stair you stand on |
 | M | The map of the level (in camp, of the country); click to walk there |
+| G | On the map of the country: look for herbs on the hexagon you stand on |
 | Enter, < | On the map of the country: go down onto the ground of the hexagon you stand on, and back to the map |
 | Tab, F, H, G | Choose a target, strike or shoot, heavy blow, guard |
 | Y | Yield to a gang |

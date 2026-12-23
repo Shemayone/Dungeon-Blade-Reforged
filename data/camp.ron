@@ -297,7 +297,7 @@
     ),
     smith: (pays: 60, repair: 25, pristine: 50),
     // The witch pays full value for these.
-    witch_buys: [OrganJar, BogHerbs, SpiderGland, GraveMold],
+    witch_buys: [OrganJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold],
 
     // What is for sale. metal is left out for things without one. stage is
     // the first stage of the camp at which the row is offered.
