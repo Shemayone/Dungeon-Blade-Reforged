@@ -247,6 +247,9 @@ pub enum Event {
     Travelled {
         to_camp: bool,
     },
+    /// A step would leave the ground of the open country for the hexagon
+    /// beside it, at a place of the whole country: [`crate::wild::cross`].
+    Edge(crate::country::Hex, crate::ground::Place),
     /// Silver changed hands.
     Paid,
     /// A rating went up.
@@ -319,6 +322,7 @@ pub struct World<
     Gate = crate::gate::GateState,
     DeepTalk = crate::deep_talk::DeepTalk,
     Country = crate::country::Abroad,
+    Open = crate::wild::Wild,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -585,6 +589,9 @@ pub struct World<
     /// Where the looter is in the country, and what they have seen of it
     /// (`country.rs`).
     pub(crate) country: Country,
+    /// The hexagon of open country this world is, if it is no field, and
+    /// what the looter has found out there (`wild.rs`).
+    pub(crate) wild: Open,
 }
 
 impl World {
@@ -721,6 +728,7 @@ impl World {
             gate: Default::default(),
             deep_talk: Default::default(),
             country: Default::default(),
+            wild: Default::default(),
         }
     }
 
@@ -1484,7 +1492,7 @@ impl World {
     // ---- movement ------------------------------------------------------
 
     pub fn is_passable(&self, pos: GridPos) -> bool {
-        if self.force_wall(pos) {
+        if self.force_wall(pos) || self.past_the_edge(pos) {
             return false;
         }
         let Some(cell) = self

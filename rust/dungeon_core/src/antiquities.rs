@@ -214,11 +214,13 @@ pub(crate) fn place(w: &mut World, seed: u64) {
 
 impl World {
     /// The intact trail runs due south from the signpost. All other
-    /// paving on the surface is a remnant of an older road.
+    /// paving on the surface is a remnant of an older road, and so is the
+    /// one road of the open country.
     pub fn on_old_road(&self, p: GridPos) -> bool {
         p.level == SURFACE
             && self.levels[SURFACE].tile(p.x, p.y) == Tile::Path
-            && self.camp.trailhead.is_some_and(|t| p.x != t.x || p.y < t.y)
+            && (self.in_the_wild().is_some()
+                || self.camp.trailhead.is_some_and(|t| p.x != t.x || p.y < t.y))
     }
 
     fn formation(&self, shape: &[(i32, i32)]) -> Option<GridPos> {

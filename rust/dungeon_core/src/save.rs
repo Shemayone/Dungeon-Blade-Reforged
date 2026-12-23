@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 73;
+pub const VERSION: u32 = 74;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -113,7 +113,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_gate,
     before_the_riddles,
     before_the_country,
+    before_the_open_ground,
 ];
+
+// Two kinds of tile and a kind of cover are appended. restore_world_tail
+// adds a looter who has set foot on none of the open country.
+fn before_the_open_ground(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Topics, portraits and actions are appended. restore_world_tail adds a
 // looter who is not out in the country and has seen none of it.
@@ -963,7 +970,13 @@ pub fn record_death(dir: &Path, world: &World) -> Result<(), SaveError> {
 /// bones.
 pub fn forget(dir: &Path) -> Result<(), SaveError> {
     let mut files = vec![dir.join(WORLD_FILE)];
-    files.extend((0..crate::region::rules().fields()).map(|n| field_file(dir, n)));
+    // Every field, the lands beyond and the open country among them.
+    if let Ok(all) = fs::read_dir(dir) {
+        files.extend(all.flatten().map(|e| e.path()).filter(|p| {
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            name.starts_with("field_") && name.ends_with(".sav")
+        }));
+    }
     for file in files {
         match fs::remove_file(file) {
             Ok(()) => {}
@@ -1081,6 +1094,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1124,6 +1138,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(71, crate::gate::GateState);
     field!(72, crate::deep_talk::DeepTalk);
     field!(73, crate::country::Abroad);
+    field!(74, crate::wild::Wild);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1323,6 +1338,9 @@ mod tests {
         if version < 73 {
             tail.extend(postcard::to_allocvec(&w.country).unwrap());
         }
+        if version < 74 {
+            tail.extend(postcard::to_allocvec(&w.wild).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1437,6 +1455,18 @@ mod tests {
         assert_eq!(w.deep_talk, crate::deep_talk::DeepTalk::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 71, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_73_starts_with_open_ground_nobody_has_walked() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 73, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.wild, crate::wild::Wild::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 73, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

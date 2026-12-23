@@ -147,24 +147,41 @@ pub(crate) fn old_road_frame(world: &dungeon_core::World, p: dungeon_core::GridP
 /// of each in `surface/ground.png`, and on which sides it goes on.
 pub(crate) fn ground_layers(level: &dungeon_core::Level, x: i32, y: i32) -> Vec<(i32, i32)> {
     const BOG: i32 = 6;
-    let kind = |x: i32, y: i32| match level.tile(x, y) {
-        Tile::Bog { .. } => Some(BOG),
-        Tile::Water { deep } => Some(BOG + 1 + i32::from(deep)),
-        tile => tile.cover().map(|c| c as i32),
-    };
+    // Dry ground too, though they lie on the sheet below the wet.
+    const PLOUGH: i32 = 9;
+    const ROCK: i32 = 10;
     let sides = |x: i32, y: i32| {
         dungeon_core::Dir8::ALL[..4].iter().map(move |d| {
             let (dx, dy) = d.delta();
             (x + dx, y + dy)
         })
     };
+    let cover = |tile: Tile| match tile.cover()? {
+        dungeon_core::Cover::Plough => Some(PLOUGH),
+        cover => Some(cover as i32),
+    };
+    let kind = |x: i32, y: i32| match level.tile(x, y) {
+        Tile::Bog { .. } => Some(BOG),
+        Tile::Water { deep } => Some(BOG + 1 + i32::from(deep)),
+        Tile::Crag { .. } => Some(ROCK),
+        // A tree stands in what grows on both sides of it.
+        Tile::Tree { .. } => {
+            let round: Vec<i32> = sides(x, y)
+                .filter_map(|(a, b)| cover(level.tile(a, b)))
+                .collect();
+            let twice = |k: &&i32| round.iter().filter(|o| o == k).count() > 1;
+            round.iter().find(twice).copied()
+        }
+        tile => cover(tile),
+    };
+    let watery = |k: i32| (BOG..PLOUGH).contains(&k);
     // What a causeway was carried over shows at its sides.
     let under = |x: i32, y: i32| {
         if level.tile(x, y) != Tile::Path {
             return None;
         }
         let wet: Vec<i32> = sides(x, y)
-            .filter_map(|(a, b)| kind(a, b).filter(|&k| k >= BOG))
+            .filter_map(|(a, b)| kind(a, b).filter(|&k| watery(k)))
             .collect();
         let most = wet.iter().copied().max()?;
         (wet.len() > 1).then_some(most.min(BOG + 1))
@@ -186,16 +203,16 @@ pub(crate) fn ground_layers(level: &dungeon_core::Level, x: i32, y: i32) -> Vec<
             .filter(|(_, k)| k.is_some_and(same))
             .fold(0, |m, (i, _)| m | 1 << i)
     };
-    let wet = |k: i32| k >= BOG;
+    let wet = watery;
     match kind(x, y) {
-        Some(k) if k < BOG => vec![(k, mask(&|o| o == k))],
+        Some(k) if !wet(k) => vec![(k, mask(&|o| o == k))],
         Some(BOG) => vec![(BOG, mask(&wet))],
         Some(k) => {
             let mut layers = Vec::new();
             if around.contains(&Some(BOG)) {
                 layers.push((BOG, mask(&wet)));
             }
-            layers.push((BOG + 1, mask(&|o| o > BOG)));
+            layers.push((BOG + 1, mask(&|o| wet(o) && o > BOG)));
             if k == BOG + 2 {
                 layers.push((k, mask(&|o| o == k)));
             }
@@ -203,6 +220,26 @@ pub(crate) fn ground_layers(level: &dungeon_core::Level, x: i32, y: i32) -> Vec<
         }
         None => under(x, y).map(|k| (k, 15)).into_iter().collect(),
     }
+}
+
+/// A frame of `surface/growth.png`. It stands on the middle tile of its
+/// foot, and reaches a tile to each side and two up.
+const GROWTH: Vector2 = Vector2::new(64., 72.);
+
+/// Which frame of the sheet a tree or a crag is.
+pub(crate) fn growth_frame(tile: Tile) -> Option<Rect2> {
+    let n = match tile {
+        Tile::Tree { variant } => variant,
+        Tile::Crag { variant } => 8 * dungeon_core::Growth::ALL.len() as u8 + variant % 8,
+        _ => return None,
+    };
+    let at = Vector2::new((n % 8) as f32, (n / 8) as f32);
+    Some(Rect2::new(at * GROWTH, GROWTH))
+}
+
+/// Where the frame of what stands on a tile begins, in pixels.
+pub(crate) fn growth_corner(pos: Vector2i) -> Vector2 {
+    pos.to_vector2() * TILE + Vector2::new((TILE - GROWTH.x) / 2., TILE - GROWTH.y)
 }
 
 /// Where a layer of a tile lies on the ground sheet, in tiles.
@@ -390,8 +427,35 @@ impl Art {
         }
         matches!(
             tile,
-            Tile::Grass { .. } | Tile::Bog { .. } | Tile::Water { .. }
+            Tile::Grass { .. }
+                | Tile::Bog { .. }
+                | Tile::Water { .. }
+                | Tile::Tree { .. }
+                | Tile::Crag { .. }
         )
+    }
+
+    /// What stands taller than its tile in the open country, as much of it
+    /// as falls within an area, both in pixels.
+    pub(crate) fn growth(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        tile: Tile,
+        pos: Vector2i,
+        within: Rect2,
+        tint: Color,
+    ) {
+        let (Some(frame), Some(sheet)) = (growth_frame(tile), self.sheet("surface/growth")) else {
+            return;
+        };
+        let whole = Rect2::new(growth_corner(pos), GROWTH);
+        let Some(part) = whole.intersect(within) else {
+            return;
+        };
+        let source = frame.position + part.position - whole.position;
+        c.draw_texture_rect_region_ex(&sheet, part, Rect2::new(source, part.size))
+            .modulate(tint)
+            .done();
     }
 
     pub fn load() -> Self {
