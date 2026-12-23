@@ -7,8 +7,7 @@ use godot::classes::CanvasItem;
 use godot::prelude::*;
 
 use crate::art::Art;
-use crate::crypt::{has_visible_contents, visible_tile};
-use crate::paint::TILE;
+use crate::crypt::{cell, has_visible_contents, visible_tile};
 
 const FLOOR: i32 = 0;
 const FACE: i32 = 4;
@@ -18,6 +17,8 @@ const COPING: i32 = 7;
 const SHADOW: i32 = 9;
 const WAYS: i32 = 10;
 const EARTH: i32 = 11;
+/// The edges of the water, on the sheet of its own.
+const SHORE: i32 = 8;
 
 /// North, east, south, west, then the corners from the north-east on.
 const AROUND: [(i32, i32); 8] = [
@@ -42,15 +43,34 @@ pub(crate) fn draw(
     set: Option<&str>,
     at: Vector2,
 ) -> bool {
-    let set = set.unwrap_or("old_stone");
+    // The deep has no districts: its caves are one, the Wyrm's hall another.
+    let below = world.deep_level() == Some(pos.level)
+        && world
+            .depths()
+            .is_some_and(|d| d.hall_zone() != world.zone_at(pos));
+    let set = set.unwrap_or(if below { "the_deep" } else { "old_stone" });
     let Some(texture) = art.sheet(&format!("masonry/{set}")) else {
         return false;
     };
-    let mut put = |x: i32, y: i32| {
-        let side = Vector2::splat(TILE);
-        let from = Vector2::new(x as f32, y as f32) * TILE;
-        c.draw_texture_rect_region(&texture, Rect2::new(at, side), Rect2::new(from, side));
-    };
+    if let Tile::Water { deep } = tile {
+        let Some(water) = art.sheet("masonry/water") else {
+            return false;
+        };
+        let mut put = |x: i32, y: i32| cell(c, &water, at, x, y);
+        put(
+            pos.x.rem_euclid(8),
+            i32::from(deep) * 4 + pos.y.rem_euclid(4),
+        );
+        for (side, (dx, dy)) in AROUND.into_iter().take(4).enumerate() {
+            let p = pos.offset(dx, dy);
+            let wet = matches!(world.levels[p.level].tile(p.x, p.y), Tile::Water { .. });
+            if world.is_remembered(p) && !wet {
+                put(side as i32, SHORE);
+            }
+        }
+        return true;
+    }
+    let mut put = |x: i32, y: i32| cell(c, &texture, at, x, y);
     let level = &world.levels[pos.level];
     let look = |(dx, dy): (i32, i32)| {
         let p = pos.offset(dx, dy);
@@ -106,8 +126,8 @@ pub(crate) fn draw(
             }
             let wall = [0, 1, 2, 3, 4, 7]
                 .map(|i| matches!(look(AROUND[i]), Some(Tile::Wall(_) | Tile::Doorway)));
-            for side in 0..4 {
-                if wall[side] {
+            for (side, &walled) in wall.iter().enumerate().take(4) {
+                if walled {
                     put(side as i32, SHADOW);
                 }
             }
@@ -127,4 +147,30 @@ pub(crate) fn draw(
         _ => return false,
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    /// Every district, the halls outside any and the water have their
+    /// sheet, eight cells across and as many down as `draw` reaches.
+    #[test]
+    fn every_district_has_its_stone() {
+        let art = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../godot/art");
+        let mut sets: Vec<String> = dungeon_core::stamp::content()
+            .themes
+            .iter()
+            .map(|d| d.id.replace("ossuary_galleries", "ossuary"))
+            .collect();
+        assert!(!sets.is_empty());
+        sets.extend(["the_deep", "old_stone", "water"].map(String::from));
+        for set in sets {
+            let file = art.join(format!("heroic/masonry/{set}.png"));
+            let png = std::fs::read(&file).unwrap_or_else(|_| panic!("no sheet for {set}"));
+            let side = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+            let down = if set == "water" { 9 } else { 15 };
+            assert_eq!((side(16), side(20)), (8 * 32, down * 32), "{set}");
+        }
+    }
 }

@@ -44,6 +44,16 @@ RAMPS = {
     "gold": ramp("150b05", "2e1808", "52300f", "7d4c16", "a86c1e", "d2932f", "efbb4d", "fbdc80", "fff3bd"),
     "iron": ramp("08090d", "14161d", "232731", "363c48", "4e5663", "6b7480", "909a9f", "b9c0bd", "e2e6db"),
     "wood": ramp("0c0605", "1c0f0a", "301b10", "472a18", "613c21", "7f532e", "9f6e40", "bf8d58", "dcb27c"),
+    "kin": ramp("0a090b", "151315", "231f20", "35302e", "4a433d", "64594d", "807160", "a28e75", "c8b190"),
+    "ivory": ramp("0d090a", "1e1617", "372a28", "564238", "78604c", "9c8063", "bfa27c", "dfc49a", "f8e6bf"),
+    "shrine": ramp("08060d", "120e1b", "1f182b", "30253f", "433450", "5a4660", "766070", "988281", "c4ad9a"),
+    "violet": ramp("0b0512", "1d0b2c", "34134a", "501f6b", "71308b", "9448a8", "b86cc0", "da9cd4", "f6d4ec"),
+    "deep": ramp("050a09", "0c1513", "14231e", "1f342b", "2e4839", "44604a", "647a58", "8c986a", "bcbd87"),
+    "moss": ramp("070c07", "10190c", "1c2912", "2d3d19", "435522", "5f7030", "838d42", "adae62", "dbd69a"),
+    "wet": ramp("050a0d", "0c161b", "14252b", "1f363c", "2e4b4f", "446362", "657f76", "92a08a", "c4c5a2"),
+    "plaster": ramp("0f0a08", "231813", "3d2c22", "5a4433", "775d46", "94775a", "b19370", "ccb089", "e6d0a8"),
+    "clod": ramp("0d0807", "1b110d", "2c1d15", "40291c", "573924", "72502f", "907041", "b0915a", "d2b57d"),
+    "water": ramp("05090b", "081214", "0c1d1f", "12292a", "1b3837", "2a4c47", "476a5a", "8a9a6c", "e0c986"),
     "fire": ramp("200604", "4a0e06", "86200a", "c24412", "ee7a1e", "fdae3a", "ffd766", "fff0a6", "fffbe0"),
 }
 
@@ -195,10 +205,10 @@ class Sheet:
 
     # -- the parts every set has
 
-    def coping(self, tone_face, tone_top, lip=.72):
+    def coping(self, tone_face, tone_top, inks=None):
         """The front of a wall: a coping, the shade under it, the face."""
         self.lay(tone_top, 0, 4 * T)
-        self.lay(tone_face, 0, 4 * T + CAP)
+        self.lay(tone_face, 0, 4 * T + CAP, inks)
         self.px[5 * T:6 * T] = self.px[4 * T:5 * T]
 
     def tops(self, base=.17, relief=.05):
@@ -269,7 +279,7 @@ class Sheet:
         b = noise(rng, w, h, 5)
         tone += (b - np.roll(b, 1, 0)) * .35
         self.lay(tone, 0, 11 * T, "earth")
-        for _ in range(46):                               # stones trodden in
+        for _ in range(18):                               # stones trodden in
             sw, sh = int(rng.integers(3, 9)), int(rng.integers(2, 5))
             x, y = int(rng.integers(0, w - 9)), int(rng.integers(0, h - 6))
             self.shape(x, 11 * T + y, sw + 2, sh + 2, "earth", lambda d, k: (d.ellipse((k, k, (sw + 1) * k, (sh + 1) * k), 120), d.ellipse((2 * k, k, sw * k, sh * k), 255)), base=.52)
@@ -376,13 +386,13 @@ afga....agfa.
         Image.fromarray(self.px).save(OUT / f"{self.name}.png")
 
 
-def base(s, floor, face, top, relief=.10):
-    s.lay(floor, 0, 0)
+def base(s, floor, face, top, relief=.10, floor_inks=None, face_inks=None):
+    s.lay(floor, 0, 0, floor_inks)
     lit = np.linspace(1.10, .66, T - CAP)[:, None]
     face = face * lit
     face[:2] *= [[.30], [.55]]                            # the shade under the coping
     face[-1] = .02
-    s.coping(face, top)
+    s.coping(face, top, face_inks)
     s.tops()
     s.rims()
     s.shadows()
@@ -688,23 +698,552 @@ def old_stone():
     s.save()
 
 
-def niche_wall():
-    """The shelves of the dead, their grey stone turned to the colour of
-    the galleries."""
-    old = Image.open(OUT.parents[1] / "structures/niche_wall.png").convert("RGBA")
-    a = np.asarray(old).astype(float)
-    grey = a[..., :3] @ (.3, .59, .11) / 255
-    r = RAMPS["bone"]
-    out = np.asarray(old).copy()
-    out[..., :3] = r[np.clip((grey * .92 * len(r)).astype(int), 0, len(r) - 1)]
-    (OUT.parent / "structures").mkdir(exist_ok=True)
-    Image.fromarray(out).save(OUT.parent / "structures/niche_wall.png")
+def digits(name):
+    return {str(n): (name, n) for n in range(9)}
 
 
-SETS = {"warriors_rest": shield_ranks, "ossuary": ossuary, "old_stone": old_stone}
+def planks(rng, w, h, wide=8, base=.44):
+    """Boards across the room, their joints out of step, nails and grain."""
+    tone = np.full((h, w), .05)
+    for y in range(0, h, wide):
+        x = int(rng.integers(0, w))
+        end = x + w
+        while x < end:
+            n = min(int(rng.integers(38, 84)), end - x)
+            if end - x - n < 20:
+                n = end - x
+            t = base + rng.uniform(-.06, .06)
+            yy, xx = np.mgrid[0:wide - 1, 0:n - 1]
+            grain = np.sin(yy * 2.1 + np.sin(xx * .09 + rng.uniform(0, 6)) * 1.6 + rng.uniform(0, 6))
+            b = t + np.where(grain > .72, -.07, 0) + np.where(yy == 0, .10, 0) - np.where(yy == wide - 2, .08, 0)
+            for nx in (2, n - 4):
+                if 0 < nx < n - 1:
+                    b[2, nx] = .10
+                    b[wide - 3, nx] = .10
+            tone[y:y + wide - 1, (x + np.arange(n - 1)) % w] = b
+            x += n
+    return tone + noise(rng, w, h, 9) * .035
+
+
+def tablet(s, i, inks="kin"):
+    x, y = i * T, 5 * T + CAP
+    s.shape(x + 5, y, 22, 22, inks, lambda d, k: (d.rectangle((k, k, 21 * k, 21 * k), 150), d.rectangle((3 * k, 3 * k, 19 * k, 19 * k), 235)), base=.62, gain=.5)
+    for j in range(4):
+        n = 14 - (j * 5) % 4
+        s.lay(np.full((1, n), .16), x + 9, y + 5 + j * 4, inks)
+        s.lay(np.full((1, n), .82), x + 9, y + 6 + j * 4, inks)
+        for q in range(3, n, 4):
+            s.lay(np.full((2, 1), .62), x + 9 + q, y + 5 + j * 4, inks)
+
+
+def hole(s, i, inks=None, w=20, h=18, round_top=True):
+    """An empty recess, for what stands in it. Where it begins."""
+    x, y = i * T + (T - w) // 2, 5 * T + CAP + (T - CAP - h) - 2
+    yy, xx = np.mgrid[0:h, 0:w]
+    c = (w - 1) / 2
+    inside = np.ones((h, w), bool)
+    if round_top:
+        inside = (np.hypot(xx - c, np.minimum(yy - c, 0)) <= c + .3)
+    p = np.pad(inside, 1)
+    ring = (p[:-2, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:] | p[2:, 1:-1])
+    s.lay(np.full((h, w), .04), x, y, inks, inside)
+    up = inside & ~np.roll(inside, 1, 0)
+    s.lay(np.full((h, w), .02), x, y, inks, up)
+    s.lay(np.full((1, w), .82), x, y + h, inks)
+    del ring
+    return x, y
+
+
+def vase(s, x, y, inks="red", band="gold"):
+    s.shape(x, y, 12, 14, inks, lambda d, k: (d.rectangle((4 * k, k, 8 * k, 4 * k), 170), d.ellipse((k, 3 * k, 11 * k, 12 * k), 200), d.ellipse((3 * k, 4 * k, 8 * k, 9 * k), 255), d.rectangle((4 * k, 11 * k, 8 * k, 13 * k), 160)), base=.42, gain=.5)
+    s.art("6.6.6.6\n.5.5.5.", x + 3, y + 6, digits(band))
+
+
+def candle(s, x, y, n):
+    """`n` candles on a ledge at y, the middle one still alight."""
+    for q in range(n):
+        h = (7, 11, 5, 9)[q % 4]
+        s.shape(x + q * 5, y - h, 5, h + 1, "bone", lambda d, k: d.rectangle((k, k, 4 * k, 20 * k), 230), base=.64)
+    q = min(1, n - 1)
+    s.art(".5.\n575\n686\n.7.", x + q * 5 + 1, y - (7, 11)[q] - 3, digits("fire"))
+
+
+def kin_vaults():
+    """Each family behind its own stone, the names cut deep."""
+    s = Sheet("kin_vaults", "kin")
+    r = s.rng
+    floor = flags(r, W, 4 * T, .39, .062, cell=16, spread=.04)
+    for gx, gy in ((1, 1), (5, 2), (3, 3), (6, 0)):       # a slab with a sword or a cup on it
+        x, y = gx * T + 8, gy * T
+        stone(r, floor, x, y, x + 24, y + 47, .47, .07, .4)
+        cut = np.zeros((34, 14), bool)
+        cut[2:30, 6:8] = True
+        cut[8:10, 1:13] = True
+        cut[0:3, 5:9] = True
+        yy = (np.arange(34) + y + 6) % (4 * T)
+        for j in range(34):
+            row = floor[yy[j], x + 5:x + 19]
+            row[cut[j]] = .14
+            low = np.roll(cut[j], 1) & ~cut[j]
+            row[low] = .62
+    base(s, floor, courses(r, W, [8, 7, 8], 20, 40, .53, .10), lip(r))
+    tablet(s, 0)
+    tablet(s, 4)
+    vase(s, hole(s, 1)[0] + 4, 5 * T + CAP + 6)
+    vase(s, hole(s, 5)[0] + 4, 5 * T + CAP + 6, "iron")
+    skull_on_wall(s, 6)
+    x, y = hole(s, 2, w=26, h=17, round_top=False)
+    for q, inks in enumerate(("red", "iron", "red")):
+        s.shape(x + 1 + q * 8, y + 5, 9, 12, inks, lambda d, k: (d.rectangle((3 * k, k, 6 * k, 4 * k), 170), d.ellipse((k, 3 * k, 8 * k, 11 * k), 240)), base=.46, gain=.5)
+    torch(s, 3)
+    niche_dead(s, 7)
+    s.save()
+
+
+def keepers_quarters():
+    """Where the living kept house: boards, daub and black beams."""
+    s = Sheet("keepers_quarters", "wood")
+    r = s.rng
+    wall = .52 + noise(r, W, T - CAP, 20) * .06 + noise(r, W, T - CAP, 6) * .04
+    base(s, planks(r, W, 4 * T, base=.40), wall, lip(r, .40), floor_inks="wood", face_inks="plaster")
+    for row in (4, 5):
+        y = row * T + CAP
+        for x in range(0, W, 32):                        # posts, and a brace between
+            s.shape(x - 0, y, 6, 23, "wood", lambda d, k: d.rectangle((k, 0, 5 * k, 23 * k), 220), base=.42)
+        s.lay(np.array([[.5] * W, [.36] * W, [.05] * W]), 0, y + 20, "wood")
+    y = 5 * T + CAP
+
+    def shelf(i, items):
+        x = i * T
+        items(x)
+        s.lay(np.array([[.72] * 22, [.4] * 22, [.05] * 22]), x + 8, y + 15, "wood")
+
+    shelf(0, lambda x: (vase(s, x + 7, y + 2), s.shape(x + 19, y + 7, 9, 8, "iron", lambda d, k: d.ellipse((k, k, 8 * k, 9 * k), 240), base=.5)))
+    shelf(4, lambda x: (candle(s, x + 8, y + 14, 2), s.shape(x + 19, y + 7, 10, 8, "red", lambda d, k: d.rectangle((k, 2 * k, 9 * k, 8 * k), 240), base=.4)))
+    x = T                                                 # a cloak on a peg
+    s.shape(x + 9, y + 1, 17, 20, "red", lambda d, k: (d.polygon([(7 * k, k), (10 * k, k), (15 * k, 17 * k), (10 * k, 19 * k), (2 * k, 18 * k)], 150), d.polygon([(8 * k, 2 * k), (9 * k, 2 * k), (11 * k, 18 * k), (8 * k, 18 * k)], 240)), base=.38, gain=.5)
+    s.art("67\n56", x + 16, y + 1, digits("iron"))
+    x = 2 * T                                             # tools
+    for q, (a, b) in enumerate(((11, 3), (18, 2), (25, 4))):
+        s.shape(x + a, y + b, 4, 16, "wood", lambda d, k: d.rectangle((k, 0, 3 * k, 16 * k), 230), base=.55)
+    s.shape(x + 7, y + 1, 12, 6, "iron", lambda d, k: d.arc((k, k, 11 * k, 12 * k), 180, 360, 255, 2 * k), base=.6)
+    s.shape(x + 16, y + 12, 8, 8, "iron", lambda d, k: d.polygon([(k, k), (7 * k, k), (6 * k, 6 * k), (4 * k, 7 * k), (2 * k, 6 * k)], 240), base=.62)
+    s.shape(x + 24, y + 2, 7, 6, "iron", lambda d, k: d.polygon([(k, k), (6 * k, 2 * k), (6 * k, 5 * k), (k, 4 * k)], 240), base=.62)
+    x = 5 * T                                             # herbs and a fish hung to dry
+    s.lay(np.full((1, 24), .1), x + 7, y + 2, "wood")
+    for q, a in enumerate((9, 17, 24)):
+        s.shape(x + a, y + 2, 7, 13, ("moss", "clod", "moss")[q], lambda d, k: d.polygon([(3 * k, 0), (4 * k, 0), (6 * k, 9 * k), (4 * k, 12 * k), (2 * k, 11 * k), (k, 8 * k)], 240), base=.46, gain=.4)
+    skull_on_wall(s, 6)
+    torch(s, 3)
+    x = 7 * T                                             # a shuttered window onto nothing
+    s.shape(x + 8, y + 1, 21, 17, "wood", lambda d, k: (d.rectangle((k, k, 20 * k, 16 * k), 160), d.rectangle((3 * k, 3 * k, 9 * k, 14 * k), 240), d.rectangle((12 * k, 3 * k, 18 * k, 14 * k), 240)), base=.48, gain=.5)
+    s.save()
+
+
+def kings_row():
+    """Pale stone and beaten gold, for people who meant to be looked at."""
+    s = Sheet("kings_row", "ivory")
+    r = s.rng
+    floor = np.full((4 * T, W), .05)
+    for gy in range(4):
+        for gx in range(8):
+            stone(r, floor, gx * T, gy * T, gx * T + T - 1, gy * T + T - 1, .43 + (gx + gy) % 2 * .05 + r.uniform(-.02, .02), .05, .7)
+    v = noise(r, W, 4 * T, 24)
+    floor = np.where((np.abs(v) < .022) & (floor > .2), floor + .10, floor)   # veins
+    base(s, floor, courses(r, W, [23], 32, 32, .60, .09, chip=.5), lip(r, .46))
+    yy, xx = np.mgrid[-5:6, -5:6]
+    diamond = np.abs(yy) + np.abs(xx) <= 4
+    for gy in range(4):
+        for gx in range(8):
+            for j in range(-4, 5):
+                for i in range(-4, 5):
+                    if abs(i) + abs(j) <= 4:
+                        n = 2 if abs(i) + abs(j) == 4 else 5 if j < 0 else 4
+                        s.px[(gy * T + j) % (4 * T), (gx * T + i) % W] = (*RAMPS["gold"][n], 255)
+    del diamond
+    for row in (4, 5):                                    # a frieze under the coping
+        y = row * T + CAP
+        s.lay(np.array([[.3] * W, [.72] * W, [.5] * W, [.12] * W]), 0, y, "gold")
+        for x in range(0, W, 6):
+            s.lay(np.array([[.12], [.12]]), x, y + 1, "gold")
+        for x in range(0, W, T):
+            s.shape(x - 0, y + 3, 6, 20, "ivory", lambda d, k: (d.rectangle((0, 0, 5 * k, 20 * k), 160), d.rectangle((k, 0, 2 * k, 20 * k), 250), d.rectangle((3 * k, 0, 4 * k, 20 * k), 250)), base=.6)
+    y = 5 * T + CAP
+
+    def sun(i):
+        def rays(d, k):
+            for q in range(12):
+                a = q / 12 * 2 * math.pi
+                d.polygon([((9 + math.cos(a) * 8.4) * k, (9 + math.sin(a) * 8.4) * k), ((9 + math.cos(a + .3) * 5) * k, (9 + math.sin(a + .3) * 5) * k), ((9 + math.cos(a - .3) * 5) * k, (9 + math.sin(a - .3) * 5) * k)], 170)
+            d.ellipse((4 * k, 4 * k, 14 * k, 14 * k), 200)
+            d.ellipse((6 * k, 6 * k, 12 * k, 12 * k), 255)
+        s.shape(i * T + 10, y + 4, 18, 18, "gold", rays, base=.56, gain=.5)
+
+    def mask(i):
+        s.shape(i * T + 11, y + 4, 16, 18, "gold", lambda d, k: (d.polygon([(2 * k, 6 * k), (4 * k, k), (6 * k, 4 * k), (8 * k, 0), (10 * k, 4 * k), (12 * k, k), (14 * k, 6 * k), (13 * k, 12 * k), (8 * k, 17 * k), (3 * k, 12 * k)], 170), d.ellipse((5 * k, 5 * k, 11 * k, 14 * k), 250)), base=.54, gain=.5)
+        s.art("000..000\n.0....0.\n...33...\n...22...\n........\n..0000..", i * T + 15, y + 11, digits("gold"))
+
+    def king(i):                                          # a king in relief, his sword before him
+        x = i * T
+        s.shape(x + 8, y + 4, 22, 19, "ivory", lambda d, k: (d.ellipse((8 * k, k, 14 * k, 8 * k), 230), d.polygon([(4 * k, 18 * k), (5 * k, 9 * k), (9 * k, 7 * k), (13 * k, 7 * k), (17 * k, 9 * k), (18 * k, 18 * k)], 190), d.rectangle((10 * k, 9 * k, 12 * k, 18 * k), 255)), base=.6, gain=.6)
+        s.art("6.6.6.6\n7678767\n5555555", x + 15, y + 3, digits("gold"))
+        s.art("55555\n..6..\n..6..\n..5..\n..5..\n..5..\n..4..\n..4..", x + 16, y + 13, digits("gold"))
+
+    def curtain(i):
+        s.shape(i * T + 6, y + 4, 26, 19, "red", lambda d, k: (d.rectangle((k, 0, 25 * k, 18 * k), 120), [d.polygon([(q * k, 0), ((q + 2.4) * k, 0), ((q + 1.8) * k, 18 * k), (q * k, 18 * k)], 245) for q in (2, 7, 12, 17, 22)]), base=.40, gain=.42)
+        s.lay(np.array([[.55 + .15 * (q % 3 == 0) for q in range(24)]]), i * T + 7, y + 20, "gold")
+
+    sun(0)
+    curtain(1)
+    king(2)
+    torch(s, 3)
+    mask(4)
+    curtain(5)
+    sun(6)
+    king(7)
+    s.save()
+
+
+def old_diggings():
+    """Tunnels of other looters: clay, stones and props that may hold."""
+    s = Sheet("old_diggings", "clod")
+    r = s.rng
+    face = .40 + noise(r, W, T - CAP, 12) * .12 + noise(r, W, T - CAP, 5) * .08
+    b = noise(r, W, T - CAP, 6)
+    face += (b - np.roll(b, 1, 0)) * .5
+    base(s, np.full((4 * T, W), .4), face, lip(r, .34))
+    s.px[0:4 * T] = s.px[11 * T:15 * T]
+    for row in (4, 5):                                    # boulders in the clay
+        for _ in range(26):
+            w, h = int(r.integers(5, 13)), int(r.integers(4, 9))
+            x, y = int(r.integers(0, W - w - 2)), int(r.integers(1, 21 - h))
+            s.shape(x, row * T + CAP + y, w + 2, h + 2, "kin", lambda d, k: (d.polygon([(k, h * k * .7), (w * k * .3, k), (w * k * .8, k), ((w + 1) * k, h * k * .6), (w * k * .7, (h + 1) * k), (w * k * .2, h * k)], 160), d.polygon([(2 * k, h * k * .6), (w * k * .35, 2 * k), (w * k * .75, 2 * k), (w * k * .6, h * k * .7)], 250)), base=.46, gain=.5)
+    y = 5 * T + CAP
+
+    def prop(i):
+        x = i * T
+        for a in (1, 26):
+            s.shape(x + a, y - 1, 6, 24, "wood", lambda d, k: d.rectangle((k, 0, 5 * k, 24 * k), 230), base=.5)
+        s.shape(x, y - 4, 32, 6, "wood", lambda d, k: d.rectangle((0, k, 32 * k, 5 * k), 230), base=.58)
+
+    prop(0)
+    prop(2)
+    prop(4)
+    prop(6)
+    x = 2 * T                                             # a pick left leaning
+    s.shape(x + 10, y + 4, 14, 18, "wood", lambda d, k: d.line([(3 * k, 17 * k), (10 * k, 3 * k)], 255, 2 * k), base=.6)
+    s.shape(x + 12, y + 2, 14, 9, "iron", lambda d, k: d.arc((k, k, 14 * k, 16 * k), 200, 340, 255, int(2.2 * k)), base=.64)
+    x = 6 * T                                             # a lantern, still burning low
+    s.shape(x + 12, y + 4, 9, 13, "iron", lambda d, k: (d.arc((2 * k, 0, 7 * k, 6 * k), 180, 360, 220, k), d.rectangle((k, 4 * k, 8 * k, 12 * k), 230)), base=.44)
+    s.art("565\n787\n686\n565", x + 15, y + 10, digits("fire"))
+    for i, turn in ((1, 1), (5, -1)):                     # roots
+        x = i * T
+        for q in range(4):
+            a = 6 + q * 6
+            s.shape(x, y - 2, 32, 24, "clod", lambda d, k: d.line([(a * k, 0), ((a + 2 * turn) * k, 7 * k), ((a - turn) * k, 13 * k), ((a + 3 * turn) * k, (17 + q % 2 * 4) * k)], 255, int((2.6 - q % 2) * k)), base=.62, gain=.2)
+    torch(s, 3)
+    niche_dead(s, 7)
+    s.save()
+
+
+def shrine():
+    """The Mother's own rooms: black stone, violet inlay, few lights."""
+    s = Sheet("shrine", "shrine")
+    r = s.rng
+    yy, xx = np.mgrid[0:4 * T, 0:W]
+    a, b = (xx + yy) % T, (xx - yy) % T
+    k = ((xx + yy) // T * 7 + (xx - yy) // T * 13) % 11
+    floor = .37 + (k - 5) * .009 + noise(r, W, 4 * T, 13) * .035
+    floor = np.where((a == 1) | (b == 1), floor + .14, floor)
+    floor = np.where((a == 0) | (b == 0), .05, floor)
+    base(s, floor, courses(r, W, [9, 5, 9], 20, 36, .52, .10), lip(r))
+    for gx, gy in ((1, 0), (5, 2), (3, 2), (7, 0)):       # marks let into the floor
+        x, y = gx * T + 16, gy * T + 16 + (16 if gx % 2 == 0 else 0)
+        for q in range(8):
+            for d in range(3, 8):
+                i, j = round(math.cos(q * math.pi / 4) * d), round(math.sin(q * math.pi / 4) * d)
+                s.px[(y + j) % (4 * T), (x + i) % W] = (*RAMPS["violet"][5 - (d > 5) - q % 2], 255)
+    for row in (4, 5):
+        y = row * T + CAP + 9
+        s.lay(np.array([[.05] * W, [.40] * W, [.30] * W, [.05] * W]), 0, y, "violet")
+        for x in range(4, W, 8):
+            s.art(".6.\n575\n.4.", x, y, digits("violet"))
+    y = 5 * T + CAP
+    candle(s, hole(s, 0)[0] + 3, y + 21, 3)
+    candle(s, hole(s, 4)[0] + 3, y + 21, 3)
+
+    def mother(i):                                        # a hooded figure, no face, hands open
+        x, top = hole(s, i, w=22, h=20)
+        s.shape(x + 1, top + 1, 20, 19, "shrine", lambda d, k: (d.polygon([(10 * k, 0), (14 * k, 4 * k), (15 * k, 9 * k), (18 * k, 18 * k), (2 * k, 18 * k), (5 * k, 9 * k), (6 * k, 4 * k)], 170), d.polygon([(8 * k, 8 * k), (12 * k, 8 * k), (13 * k, 18 * k), (7 * k, 18 * k)], 250)), base=.56, gain=.55)
+        s.art(".000.\n00000\n00000\n.000.", x + 9, top + 4, digits("shrine"))
+        s.art("67....76\n5......5", x + 7, top + 13, digits("bone"))
+
+    mother(1)
+    mother(5)
+    x = 2 * T                                             # the wheel of eight points
+    s.shape(x + 6, y + 1, 21, 21, "violet", lambda d, k: (d.ellipse((k, k, 20 * k, 20 * k), 140), d.ellipse((3 * k, 3 * k, 18 * k, 18 * k), 220), [d.line([(10.5 * k, 10.5 * k), ((10.5 + math.cos(q * math.pi / 4) * 8) * k, (10.5 + math.sin(q * math.pi / 4) * 8) * k)], 90, k) for q in range(8)], d.ellipse((8 * k, 8 * k, 13 * k, 13 * k), 255)), base=.5, gain=.5)
+    skull_on_wall(s, 6)
+    torch(s, 3)
+    niche_dead(s, 7)
+    s.save()
+
+
+def the_deep():
+    """Under everything: green black, and the walls are watching."""
+    s = Sheet("the_deep", "deep")
+    r = s.rng
+    floor = flags(r, W, 4 * T, .40, .066, cell=16, spread=.05, wear=.05)
+    base(s, floor, courses(r, W, [12, 11], 18, 42, .52, .12, chip=1.2), lip(r))
+    for _ in range(11):                                   # veins that run through the slabs
+        x, y, a = r.uniform(0, W), r.uniform(0, 4 * T), r.uniform(0, 6.3)
+        for q in range(int(r.integers(26, 60))):
+            i, j = int(x) % W, int(y) % (4 * T)
+            s.px[j, i] = (*RAMPS["moss"][3 if q % 7 else 5], 255)
+            s.px[(j + 1) % (4 * T), i] = (*RAMPS["deep"][1], 255)
+            a += r.uniform(-.5, .5)
+            x += math.cos(a)
+            y += math.sin(a) * .7
+    y = 5 * T + CAP
+
+    def eye(x, y, w, h):
+        s.shape(x, y, w, h, "deep", lambda d, k: (d.polygon([(0, h * k / 2), (w * k * .25, k * .5), (w * k * .75, k * .5), (w * k, h * k / 2), (w * k * .75, (h - .5) * k), (w * k * .25, (h - .5) * k)], 200)), base=.62, gain=.6)
+        n = h - 4
+        s.shape(x + 3, y + 2, w - 6, n, "moss", lambda d, k: (d.ellipse((0, 0, (w - 6) * k, n * k), 200), d.ellipse((w * k * .2, k, w * k * .5, n * k), 255)), base=.7, gain=.3)
+        c = x + w // 2
+        s.lay(np.full((n, 2), .0), c - 1, y + 2)
+        s.px[y + 3, c - 2] = (*RAMPS["moss"][8], 255)
+
+    eye(6, y + 5, 21, 13)
+    for a, b, w, h in ((3, 2, 12, 8), (17, 1, 11, 8), (8, 12, 13, 9), (22, 11, 9, 8)):
+        eye(4 * T + a, y + b, w, h)
+
+    def maw(i):                                           # a face as wide as the wall, mouth open
+        x = i * T
+        s.shape(x + 3, y, 26, 23, "deep", lambda d, k: (d.ellipse((k, 0, 25 * k, 26 * k), 170), d.polygon([(5 * k, 4 * k), (13 * k, 8 * k), (21 * k, 4 * k), (15 * k, 11 * k), (11 * k, 11 * k)], 255)), base=.52, gain=.6)
+        s.art("0000......0000\n.0670....0760.\n..00......00..", x + 9, y + 6, digits("moss"))
+        s.lay(np.full((9, 14), .02), x + 9, y + 13)
+        s.art("8.7.8..7.8.7.8\n7...7....7...7\n..............\n..............\n..6...6..6....\n.76.7.7.77.76.", x + 9, y + 13, digits("bone"))
+
+    def coils(i, turn):
+        def draw(d, k):
+            for q in range(3):
+                pts = [((3 + n * .65) * k, (11.5 + math.sin(n * .26 * turn + q * 2.1) * (8 - q)) * k) for n in range(41)]
+                d.line(pts, 170 + q * 40, int((3.4 - q * .5) * k))
+        s.shape(i * T, y, 32, 23, "deep", draw, base=.60, gain=.5)
+
+    maw(1)
+    coils(2, 1)
+    maw(5)
+    coils(6, -1)
+    torch(s, 3)
+    niche_dead(s, 7)
+    s.save()
+
+
+def drowned_halls():
+    """The river came in: wet slabs, weed down the walls."""
+    s = Sheet("drowned_halls", "wet")
+    r = s.rng
+    floor = flags(r, W, 4 * T, .42, .064, cell=16, spread=.045, wear=.05)
+    base(s, floor, courses(r, W, [8, 7, 8], 12, 26, .52, .11, chip=.9), lip(r))
+    n = noise(r, W, 4 * T, 26) + noise(r, W, 4 * T, 9) * .35
+    pool = n > .42                                        # puddles, and the torch in them
+    rim = pool & ~np.roll(pool, 1, 0)
+    s.lay(np.where(rim, .10, .30 + (n - .42) * -.1), 0, 0, "water", pool)
+    low = ~pool & np.roll(pool, 1, 0)
+    s.lay(np.full(n.shape, .60), 0, 0, None, low)
+    for _ in range(60):
+        x, y, w = int(r.integers(0, W - 8)), int(r.integers(1, 4 * T - 1)), int(r.integers(2, 7))
+        if pool[y, x:x + w].all():
+            s.lay(np.full((1, w), .70 if w < 5 else .84), x, y, "water")
+
+    def weed(row, x0, w, long):
+        y = row * T + CAP
+        for x in range(x0, x0 + w):
+            h = int(r.uniform(.35, 1) * long * math.sin((x - x0 + .5) / w * math.pi) ** .5)
+            for j in range(-2, h):
+                q = 5 - j * 4 // max(1, h) + int(r.integers(0, 2)) - (x % 3 == 0)
+                s.px[y + j, x % W] = (*RAMPS["moss"][max(1, min(7, q))], 255)
+
+    for row in (4, 5):
+        for x0, w, long in ((10, 22, 9), (70, 15, 14), (118, 30, 8), (190, 18, 12)):
+            weed(row, x0, w, long)
+    y = 5 * T + CAP
+
+    def spout(i):                                         # a beast's head, and the river out of it
+        x = i * T
+        s.shape(x + 7, y + 1, 18, 15, "wet", lambda d, k: (d.polygon([(k, 5 * k), (4 * k, k), (14 * k, k), (17 * k, 5 * k), (14 * k, 12 * k), (9 * k, 14 * k), (4 * k, 12 * k)], 160), d.polygon([(5 * k, 4 * k), (9 * k, 2 * k), (13 * k, 4 * k), (11 * k, 9 * k), (7 * k, 9 * k)], 250)), base=.58, gain=.55)
+        s.art("00....00\n.0....0.", x + 12, y + 6, digits("wet"))
+        s.art(".0000.\n056750\n.5765.\n.5675.\n.5765.\n.4675.\n.5764.\n.5675.\n.5765.\n.4675.\n567765\n.6776.", x + 13, y + 11, digits("water"))
+
+    spout(0)
+    spout(4)
+    weed(5, 1 * T + 2, 28, 21)
+    weed(5, 5 * T + 4, 24, 19)
+    skull_on_wall(s, 6)
+
+    def drowned(i):                                       # a carved face the water has worn
+        x = i * T
+        s.shape(x + 8, y + 1, 16, 21, "wet", lambda d, k: (d.ellipse((k, k, 15 * k, 20 * k), 170), d.polygon([(8 * k, 5 * k), (10 * k, 12 * k), (6 * k, 12 * k)], 255)), base=.58, gain=.55)
+        s.art(".0....0.\n000..000\n00....00\n........\n........\n..0000..\n..0..0..", x + 12, y + 8, digits("wet"))
+        weed(5, x + 6, 20, 7)
+
+    drowned(2)
+    torch(s, 3)
+    niche_dead(s, 7)
+    s.save()
+
+
+def water():
+    """Standing water for every hall: shallow above, deep below, then the
+    broken edge it has to the north, east, south and west."""
+    r = np.random.default_rng(88)
+    s = Sheet("water", "water")
+    for row, base_tone, glints in ((0, .40, 60), (4, .22, 26)):
+        w, h = W, 4 * T
+        n = noise(r, w, h, 30) * .07 + noise(r, w, h, 10) * .05
+        wave = np.sin(np.mgrid[0:h, 0:w][0] * 2 * math.pi / 8 + noise(r, w, h, 22) * 5)
+        tone = base_tone + n + np.where(wave > .86, .10, np.where(wave < -.8, -.05, 0))
+        s.lay(tone, 0, row * T)
+        for _ in range(glints):
+            x, y, k = int(r.integers(1, W - 9)), int(r.integers(1, h - 2)), int(r.integers(2, 8))
+            s.lay(np.full((1, k), .74 if row == 0 else .62), x, row * T + y)
+            if k > 5 and row == 0:
+                s.lay(np.full((1, k - 4), .95), x + 2, row * T + y)
+    yy, xx = np.mgrid[0:T, 0:T]
+    for i, d in enumerate((yy, T - 1 - xx, T - 1 - yy, xx)):
+        run = xx if i in (0, 2) else yy
+        edge = 2.6 + np.sin(run * 2 * math.pi / T * 3 + i) * 1.1 + np.sin(run * 2 * math.pi / T * 7) * .6
+        s.lay(np.full((T, T), .03), i * T, 8 * T, None, d < edge)
+        s.lay(np.full((T, T), .66), i * T, 8 * T, None, (d >= edge) & (d < edge + 1))
+    Image.fromarray(s.px[:9 * T]).save(OUT / "water.png")
+
+
+# What stands on the floors and in the walls: its grey turned to the
+# colour of this stone. Things of the moor and the camp are not here.
+FITTINGS = {
+    "structures": "altar bridal ceiling_prop flagstone fresco inscription lever marked_pillar pillar plinth "
+                  "bronze_ear keepers_seal sarcophagus_lid_trap sarcophagus_open slab statue_necklace "
+                  "statue_turned throne vault_seal phylactery",
+    "obstacles": "bricked_wall portcullis stuck_door shaft rubble",
+}
+
+
+def fittings():
+    fit = ramp("0c090b", "1b1618", "2e2628", "453a38", "5f514a", "7c6a5c", "9b8570", "bea588", "e2cba6")
+    jobs = [(folder, name, fit) for folder, names in FITTINGS.items() for name in names.split()]
+    for folder, name, r in [*jobs, ("structures", "niche_wall", RAMPS["bone"])]:
+        a = np.asarray(Image.open(OUT.parents[1] / folder / f"{name}.png").convert("RGBA")).copy()
+        rgb = a[..., :3].astype(int)
+        spread = rgb.max(-1) - rgb.min(-1)
+        stone = (spread < 30) & (a[..., 3] > 0)
+        side = a.shape[0]                                 # every second frame has a bright outline
+        for n in range(1, a.shape[1] // side, 2):
+            part = np.s_[:, n * side:(n + 1) * side]
+            stone[part] &= rgb[part].min(-1) < 200
+        if name == "niche_wall":
+            stone = (a[..., 3] > 0) & ~((rgb[..., 0] > 240) & (spread > 20))
+        grey = rgb @ (.3, .59, .11) / 255
+        a[stone, :3] = r[np.clip((grey * .98 * len(r)).astype(int), 0, len(r) - 1)][stone]
+        (OUT.parent / folder).mkdir(exist_ok=True)
+        Image.fromarray(a).save(OUT.parent / folder / f"{name}.png")
+
+
+def old_things():
+    """What the first sprites still stood for: the door, the king's statue,
+    the stone coffin and the chest. Every second frame is outlined."""
+    fit = "fit"
+    RAMPS[fit] = ramp("0c090b", "1b1618", "2e2628", "453a38", "5f514a", "7c6a5c", "9b8570", "bea588", "e2cba6")
+
+    def strip(name, frames):
+        out = np.zeros((T, T * 2 * len(frames), 4), np.uint8)
+        for n, paint in enumerate(frames):
+            s = Sheet(name, fit)
+            paint(s)
+            one = s.px[:T, :T]
+            out[:, 2 * n * T:(2 * n + 1) * T] = one
+            on = np.pad(one[..., 3] > 0, 1)
+            edge = (on[:-2, 1:-1] | on[2:, 1:-1] | on[1:-1, :-2] | on[1:-1, 2:]) & ~on[1:-1, 1:-1]
+            lit = one.copy()
+            lit[edge] = (255, 244, 176, 255)
+            out[:, (2 * n + 1) * T:(2 * n + 2) * T] = lit
+        Image.fromarray(out).save(OUT.parent / f"{name}.png")
+
+    def leaf(s, x0, w):
+        yy, xx = np.mgrid[0:T, 0:T]
+        inside = (np.hypot(xx - 15.5, np.minimum(yy - 14.5, 0)) <= 8.6) & (yy <= 31)
+        part = inside & (xx >= x0) & (xx < x0 + w)
+        q = (xx - 7) // 4 if w > 8 else (xx - 7) // 2
+        t = .46 + np.array([.03, -.04, .02, -.03, .05])[q % 5] - (yy - 6) * .006
+        t = np.where((xx - 7) % (4 if w > 8 else 3) == 0, .10, t)
+        for y in (11, 21):
+            t = np.where(yy == y, .1, np.where(yy == y + 1, .1, t))
+        s.lay(t, 0, 0, "wood", part)
+        for y in (11, 21):
+            band = part & (yy == y)
+            s.lay(np.full((T, T), .62), 0, 0, "iron", band)
+            s.lay(np.where(xx % 5 == 4, .9, .40), 0, 0, "iron", part & (yy == y + 1))
+        s.lay(np.full((T, T), .03), 0, 0, "wood", part & ~(np.roll(part, 1, 1) & np.roll(part, -1, 1) & np.roll(part, 1, 0)))
+
+    def shut(s):
+        leaf(s, 7, 18)
+        s.art(".67.\n6..7\n5..6\n.55.", 19, 15, digits("gold"))
+
+    def ajar(s):
+        leaf(s, 7, 6)
+        s.art("6\n5", 11, 16, digits("gold"))
+
+    strip("spr_door", [shut, ajar])
+
+    def king(s):
+        s.shape(6, 26, 21, 6, fit, lambda d, k: (d.rectangle((k, k, 20 * k, 5 * k), 160), d.rectangle((3 * k, k, 18 * k, 3 * k), 240)), base=.46, gain=.5)
+        s.shape(6, 6, 20, 21, fit, lambda d, k: (d.polygon([(7 * k, 2 * k), (13 * k, 2 * k), (18 * k, 5 * k), (19 * k, 11 * k), (16 * k, 13 * k), (17 * k, 20 * k), (3 * k, 20 * k), (4 * k, 13 * k), (k, 11 * k), (2 * k, 5 * k)], 130), d.ellipse((2 * k, 2 * k, 8 * k, 8 * k), 230), d.ellipse((12 * k, 2 * k, 18 * k, 8 * k), 230), d.polygon([(6 * k, 4 * k), (14 * k, 4 * k), (12 * k, 11 * k), (8 * k, 11 * k)], 250), d.polygon([(6 * k, 13 * k), (9 * k, 13 * k), (8 * k, 20 * k), (5 * k, 20 * k)], 235), d.polygon([(11 * k, 13 * k), (14 * k, 13 * k), (15 * k, 20 * k), (12 * k, 20 * k)], 235)), base=.42, gain=.6)
+        s.shape(11, 1, 10, 9, fit, lambda d, k: (d.polygon([(k, 0), (3 * k, 2 * k), (5 * k, 0), (7 * k, 2 * k), (9 * k, 0), (9 * k, 5 * k), (7 * k, 8 * k), (3 * k, 8 * k), (k, 5 * k)], 170), d.polygon([(4 * k, 4 * k), (6 * k, 4 * k), (6 * k, 7 * k), (4 * k, 7 * k)], 255)), base=.50, gain=.5)
+        s.art("00.00", 13, 5, digits(fit))
+        s.shape(12, 12, 8, 16, fit, lambda d, k: (d.rectangle((3 * k, 0, 5 * k, 15 * k), 255), d.rectangle((k, 3 * k, 7 * k, 5 * k), 230)), base=.6, gain=.4)
+
+    strip("spr_statue", [king])
+
+    def coffin(s):
+        s.shape(1, 16, 30, 15, fit, lambda d, k: (d.rectangle((k, k, 29 * k, 14 * k), 150), [d.rectangle((q * k, 5 * k, (q + 4) * k, 11 * k), 235) for q in (3, 9, 15, 21)]), base=.36, gain=.5)
+        s.shape(0, 8, 32, 11, fit, lambda d, k: (d.polygon([(3 * k, k), (29 * k, k), (31 * k, 8 * k), (31 * k, 10 * k), (k, 10 * k), (k, 8 * k)], 170), d.ellipse((4 * k, 2 * k, 9 * k, 7 * k), 255), d.polygon([(9 * k, 3 * k), (20 * k, 2 * k), (28 * k, 3 * k), (28 * k, 6 * k), (20 * k, 7 * k), (9 * k, 6 * k)], 235)), base=.50, gain=.5)
+        s.lay(np.full((1, 13), .80), 13, 12)
+        s.lay(np.full((3, 1), .80), 16, 11)
+
+    strip("spr_sarcophagus", [coffin])
+
+    def bands(s, y, h):
+        for x in (7, 23):
+            s.lay(np.linspace(.75, .4, h)[:, None] * np.array([[1, .8]]), x, y, "iron")
+
+    def body(s):
+        s.shape(3, 18, 26, 13, "wood", lambda d, k: d.rectangle((k, k, 25 * k, 12 * k), 220), base=.46, gain=.5)
+        s.lay(np.full((1, 24), .16), 4, 24, "wood")
+        bands(s, 19, 11)
+
+    def closed(s):
+        body(s)
+        s.shape(3, 10, 26, 10, "wood", lambda d, k: (d.rounded_rectangle((k, k, 25 * k, 14 * k), 4 * k, 160), d.rounded_rectangle((3 * k, 2 * k, 23 * k, 6 * k), 2 * k, 245)), base=.54, gain=.5)
+        bands(s, 11, 8)
+        s.lay(np.array([[.8] * 24, [.4] * 24]), 4, 18, "iron")
+        s.art("5665\n6776\n6006\n5005\n4554", 14, 17, digits("gold"))
+
+    def opened(s):
+        s.shape(3, 4, 26, 11, "wood", lambda d, k: (d.rounded_rectangle((k, k, 25 * k, 14 * k), 4 * k, 200)), base=.36, gain=.5)
+        bands(s, 5, 9)
+        body(s)
+        s.lay(np.full((6, 24), .03), 4, 13, "wood")
+        s.lay(np.array([[.8] * 24, [.4] * 24]), 4, 18, "iron")
+
+    strip("spr_chest", [closed, opened])
+
+
+SETS = {f.__name__: f for f in (kin_vaults, keepers_quarters, kings_row, old_diggings, shrine, the_deep, drowned_halls, ossuary, old_stone, water)}
+SETS["warriors_rest"] = shield_ranks
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or SETS:
         SETS[name]()
     if not sys.argv[1:]:
-        niche_wall()
+        fittings()
+        old_things()

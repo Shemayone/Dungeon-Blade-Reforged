@@ -850,11 +850,6 @@ impl Art {
             Tile::Path => {
                 // Trodden earth over the grass, two looks in a checker.
                 let cell = at / TILE;
-                if let Some(earth) = self.new_sheet("surface/path") {
-                    let part = Vector2::new(cell.x.rem_euclid(4.), cell.y.rem_euclid(2.));
-                    c.draw_texture_rect_region(&earth, dest, Rect2::new(part * TILE, dest.size));
-                    return true;
-                }
                 let look = (cell.x as i32 + cell.y as i32).rem_euclid(2) as u32;
                 self.blit(c, "spr_grass_new", look, dest);
                 self.blit_sheet(c, "surface/features", 7 + look, at, false)
@@ -1112,7 +1107,7 @@ impl Art {
                         return self.blit_sheet(c, "surface/features", 2, at, false);
                     }
                     StructureKind::SecretDoor => {
-                        return self.blit(c, "spr_door", highlight as u32, Self::cell_rect(at));
+                        return self.old_thing(c, "spr_door", highlight as u32, at);
                     }
                     StructureKind::Throne => staged("structures/throne", 0),
                     StructureKind::Flagstone => staged("structures/flagstone", opened as u32),
@@ -1154,12 +1149,15 @@ impl Art {
             }
         };
         let open = has_open_frames && st.state == OpenState::Open;
-        self.blit(
-            c,
-            name,
-            open as u32 * 2 + highlight as u32,
-            Self::cell_rect(at),
-        )
+        self.old_thing(c, name, open as u32 * 2 + highlight as u32, at)
+    }
+
+    /// One of the first sprites, or what has taken its place.
+    fn old_thing(&self, c: &mut Gd<CanvasItem>, name: &str, frame: u32, at: Vector2) -> bool {
+        if self.new_sheet(name).is_some() {
+            return self.blit_sheet(c, name, frame, at, false);
+        }
+        self.blit(c, name, frame, Self::cell_rect(at))
     }
 
     pub(crate) fn trader_sheet(trader: Trader, world: &dungeon_core::World) -> &'static str {
