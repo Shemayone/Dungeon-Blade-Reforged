@@ -483,7 +483,7 @@ after a change to any of them.
 
 ## The new figures: `heroic/`
 
-The looters, Radnar and the barrow lord after sword and sorcery painting:
+The looters, the camp people and the creatures after sword and sorcery painting:
 one warm fire from the front, near black behind, a thin cold edge. While
 "Art style" in the options is New, which is the default, `Art::sheet`
 takes `heroic/<path>.png` before `<path>.png`. Old shows the sheets
@@ -492,7 +492,10 @@ described in the rest of this file, so keep both when a looter changes.
 `python3 tools/art/heroes_build.py` writes them all (it needs numpy;
 about a minute and a half), or one looter with the name after it.
 `sculpt.py` models a body four times finer than the sheet and reduces it,
-`heroes.py` holds the figures and their gear.
+`heroes.py` holds the looters and their gear, `folk.py` the people and
+`beasts.py` the creatures. `FALLEN` in `beasts.py` names those that do
+not fall on their backs. Not redrawn: the hired hands, Maelis, the Wyrm
+and the Whisperers.
 
 - Same names, frames and sizes as the old sheets, except that there is no
   `_a`: the game mirrors `_d`.

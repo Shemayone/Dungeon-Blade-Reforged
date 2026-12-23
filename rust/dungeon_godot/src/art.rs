@@ -1625,6 +1625,25 @@ mod every_kind_has_a_picture {
         assert!(wrong.is_empty(), "missing or of another size: {wrong:?}");
     }
 
+    /// The people and creatures in the new style have the frames of the old.
+    #[test]
+    fn every_new_creature_stands_in_for_an_old_one() {
+        let mut found = 0;
+        for file in std::fs::read_dir(art().join("heroic/creatures")).expect("no folder") {
+            let file = file.expect("unreadable").file_name();
+            let Some(name) = file.to_str().and_then(|f| f.strip_suffix(".png")) else {
+                continue;
+            };
+            found += 1;
+            assert_eq!(
+                size(&format!("heroic/creatures/{name}")),
+                size(&format!("creatures/{name}")),
+                "{name}"
+            );
+        }
+        assert!(found >= 51, "only {found} drawn");
+    }
+
     const LOOKS: [&str; 10] = [
         "thief",
         "ranger",

@@ -37,6 +37,8 @@ RAMPS = {
     "moss": "0a0f0c 141d13 23301c 364827 4f6335 718349 9da769 cfcf98",
     "corpse": "120e18 27202e 41384c 5f5468 81758a a59aa2 cbc2bb eee7d6",
     "bog": "0b0d0c 191d18 2b3125 434932 5e6345 80805b a8a37b d4cba4",
+    "stone": "0e0d12 1f1e26 35343e 4f4e59 6c6a74 8c8990 b0aca9 d8d2c6",
+    "ghost": "06141a 0c2a32 155058 24807f 45b0a2 7ed8c2 bcf2dc f4fff6",
     "teal": "080f14 11202a 1c3740 2c5557 44796f 6aa089 9cc6a4 d2e8c4",
 }
 
