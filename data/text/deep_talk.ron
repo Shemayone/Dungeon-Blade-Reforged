@@ -1,0 +1,46 @@
+// [wyrm] and [princess_short], who can both be spoken with at the end
+// (rust/dungeon_core/src/deep_talk.rs). What is said is in leads.ron under
+// `Wyrm` and `Maelis`. Greetings go by where the talk is and how things
+// stand. {hand} and {field} are filled in where they are spoken.
+(
+    speakers: {
+        "Slab": ("A voice", "Under the black slab"),
+        "Hall": ("[wyrm_cap]", "The last hall, in the dark"),
+        "Maelis": ("[princess]", "Out of her chains"),
+        "Sky": ("[princess]", "Under the sky"),
+        "Fire": ("[princess]", "The king's fire"),
+    },
+    greetings: {
+        // Through the slab over the stair.
+        "slab_first": "Something on the other side of the slab clears its throat. It has a long throat. \"You've been standing there for a while,\" says a voice, down by your knees, where the stone is warm. \"You lean a little to the left. Everyone who carries a shovel does. Do sit down. I was about to ask somebody something.\"",
+        "slab_again": "\"It's the left-hand lean,\" says the voice under the slab. \"I'd know it anywhere. I haven't had any other callers. Did I say that out loud?\"",
+        "slab_done": "\"Three is plenty through a wall,\" says the voice under the slab. \"My ear goes cold. Come round to the front some time. I have some better ones there, I'm keeping them in the dry.\"",
+        // Another looter of the same camp sat here before.
+        "slab_heir": "\"You aren't the one who was here before,\" says a voice under the slab. \"That one leaned to the right, and breathed through the mouth when thinking.\" It listens to you not saying anything. \"Oh,\" it says. \"I see. I am sorry. I had one all ready for them.\" It is quiet for as long as is proper. \"Would you like it?\"",
+        // In its hall, the lamps just gone out.
+        "hall_first": "\"There,\" says [wyrm], from somewhere over your head. \"Now we can both see equally well. I do apologise about the lamp. It makes people look at my teeth, and then they don't listen.\" Bone comes to rest on stone all round you, with the noise of a very large tent being folded. \"You must have come a long way. Would you care for a game first?\"",
+        "hall_met": "\"The left-hand lean!\" says the dark. \"You came round to the front. I so hoped that it would be you.\" Bone comes to rest on stone all round you, with the noise of a very large tent being folded. \"Mind the step. No, that was the step. I have some here that I've been keeping for you. I kept them where I wouldn't roll on them.\"",
+        "hall_dull": "\"Ah,\" says [wyrm]. \"Yes.\" It is a polite voice, and it has somewhere else that it would sooner be, and it hasn't been able to go there for a thousand years. \"Shall we try again? I could make them shorter.\"",
+        "hall_again": "\"I'm still here,\" says [wyrm]. \"I'm so sorry, that's the sort of thing people say to be alarming. I only meant that I was listening.\"",
+        "hall_fond": "\"No, don't get up,\" says [wyrm]. You are already up. \"I only say it because I once heard somebody say it. I've had a lovely evening. I should like to put off the end of it for as long as we can both stand to.\"",
+        // Out of her chains.
+        "hall_free": "\"I can walk,\" says [princess_short], who is holding on to the rock. \"I've been told so. Which of these is the way out?\" She has not looked behind you once, and she is taking care that you should notice it.",
+        "hall_over": "[princess_short] is looking at what is left of it. \"It was very well mannered,\" she says. \"I should like them to leave that out of the songs.\"",
+        "dark": "\"Yes?\" whispers [princess_short]. She has hold of the end of your pack strap. \"I'm not holding on,\" she says. \"I'm seeing to it that you don't get lost.\"",
+        "sky": "[princess_short] has stopped. There is nothing there. There is some grass, and a good deal of weather. \"I'm coming,\" she says, and she doesn't. \"What is that one called?\"",
+        "sky_again": "\"I'm keeping up,\" says [princess_short]. She has a handful of heather, a snail shell and a bit of blue rag. \"I'm only keeping up slowly.\"",
+        "fire": "[princess_short] has been given three cloaks, and two of them are on other people. \"They keep asking me if I'm cold,\" she says. \"I've been cold. This isn't it.\"",
+    },
+    // At the king's fire: the way to her, and back to him.
+    to_her: "(Go round the fire to [princess_short].)",
+    to_him: "I should speak to your father.",
+    lines: {
+        "knock": "Somebody knocks on the black slab. It is a polite knock, and it comes from underneath.",
+        // It gets up: tired of waiting, having counted, or struck.
+        "quiet": "\"You've gone quiet,\" says [wyrm]. \"No, that's all right. They do.\" It gets up.",
+        "counted": "It has finished counting. \"Well,\" says [wyrm], \"here I come.\" It really does sound sorry.",
+        "broken": "\"Oh,\" says [wyrm]. \"In the middle?\" You have hurt its feelings. Then it gets up.",
+        "nails": "It told you where to look, to the pace. Three spikes bound in red, set round the hall where the rite was tied.",
+        "breath_in": "Your coat goes towards it. You are already on your way to the floor.",
+    },
+)

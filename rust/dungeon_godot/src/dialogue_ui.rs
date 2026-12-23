@@ -62,6 +62,8 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::Lighter => "portraits/hollow_boy".into(),
         Portrait::Carver => "portraits/ghoul_king".into(),
         Portrait::Chamberlain => "portraits/chamberlain".into(),
+        Portrait::Wyrm => "portraits/wyrm".into(),
+        Portrait::Slab => "portraits/black_slab".into(),
         Portrait::King => "portraits/taranor".into(),
         Portrait::Maelis => "portraits/maelis".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),

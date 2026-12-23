@@ -235,6 +235,7 @@ impl World {
         }
         let r = &rules().wyrm;
         let now = self.turn();
+        let untouched = self.actor(id).hits_taken == 0;
         self.wyrm_renews(id, now, events);
 
         let here = self.actor(id).pos;
@@ -246,8 +247,20 @@ impl World {
             if !roused {
                 return Some(cost::WAIT);
             }
+            // Somebody who only walked in is company.
+            let called = untouched
+                && self.region.is_some()
+                && self.actor(id).mind.state != State::Hunting
+                && self.wyrm_unprovoked(id)
+                && !self.hunted();
             self.wyrm_wakes(id, events);
+            if called {
+                self.wyrm_invites(events);
+            }
             return Some(cost::STEP);
+        }
+        if self.wyrm_sits(id, events) {
+            return Some(cost::WAIT);
         }
         if here.level != player.level {
             return Some(cost::WAIT);
@@ -405,6 +418,7 @@ impl World {
             modifiers.push(Modifier::new("wounds", -hurt));
         }
         modifiers.extend(self.burden_modifier());
+        modifiers.extend(self.breath_warning());
         let result = check::check(
             &mut self.play_rng,
             &character,
@@ -449,13 +463,21 @@ impl World {
         }
     }
 
-    /// Walking into the princess: she does not wake.
-    pub(crate) fn meet_princess(&mut self, other: ActorId, events: &mut Vec<Event>) -> bool {
+    /// Walking into the princess: she does not wake, or on her own feet
+    /// she makes way as anybody does who came along.
+    pub(crate) fn meet_princess(&mut self, other: ActorId, events: &mut Vec<Event>) -> Option<u32> {
         if self.actor(other).kind != ActorKind::Princess {
-            return false;
+            return None;
         }
-        events.push(Event::Message(words().princess.bound.clone()));
-        true
+        if !self.princess_awake() {
+            events.push(Event::Message(words().princess.bound.clone()));
+            return Some(cost::FREE);
+        }
+        if self.is_passable(self.actor(other).pos) {
+            return Some(self.swap_places(other, events));
+        }
+        self.meet_at_the_end(other, events);
+        Some(cost::FREE)
     }
 
     /// For the test scripts: "hall N" stands the looter in the hall N

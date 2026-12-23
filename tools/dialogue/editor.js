@@ -3,9 +3,11 @@ const $ = selector => document.querySelector(selector);
 const {parse, write, inspect, kind, books, termsOf} = DialogueBook;
 const meetingLabels = {line:"Opening line", reply:"Player’s question", follow:"Speaker’s answer"};
 const portraits = ["fence", "smith", "outfitter", "keeper", "diggers", "bonesetter", "witch",
-    "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil", "speaking_blade"];
+    "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil", "speaking_blade",
+    "chamberlain", "maelis", "wyrm"];
 const talkers = {Fighter:"varashi", Lover:"vergevil", Diggers:"diggers", Witch:"witch", Sorceress:"patron",
-    Guide:"radnar", Smith:"smith", Blade:"speaking_blade"};
+    Guide:"radnar", Smith:"smith", Blade:"speaking_blade",
+    Chamberlain:"chamberlain", Keepers:"keepers", Doorkeeper:"keepers", Wyrm:"wyrm", Maelis:"maelis"};
 const art = "../../godot/art/";
 const library = new Map();
 let book, group, activeField, names;

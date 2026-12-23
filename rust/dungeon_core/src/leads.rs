@@ -131,6 +131,7 @@ pub struct Rules {
     pub blade: crate::blade::BladeRules,
     pub below: crate::below::BelowRules,
     pub gate: crate::gate::GateRules,
+    pub deep_talk: crate::deep_talk::DeepTalkRules,
 }
 
 /// What moves the veiled buyer's regard besides talk.

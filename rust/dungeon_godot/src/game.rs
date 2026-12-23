@@ -2480,6 +2480,21 @@ impl Game {
         GString::from(self.world.elven_line().as_str())
     }
 
+    /// The riddles and the princess on her feet: `what` moves it on, as
+    /// `World::qa_deep_talk` tells. For the test scripts.
+    #[func]
+    fn deep_talk_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_deep_talk(&what) else {
+                return GString::from("refused");
+            };
+            self.qa_moved(events);
+        }
+        self.refresh_ui();
+        GString::from(self.world.deep_talk_line().as_str())
+    }
+
     /// Who opened the gate: `what` moves it on, as `World::qa_gate`
     /// tells. For the test scripts.
     #[func]
@@ -9653,6 +9668,25 @@ impl Game {
                     &trail.homeward
                 };
                 label.replace("{duration}", &dungeon_core::road::duration(self.world.trail_turns()))
+            }
+            InteractionTarget::Structure(s)
+                if action == Interaction::Talk
+                    && self.world.structure(s).kind
+                        == dungeon_core::StructureKind::DeepSeal =>
+            {
+                "Speak to whoever is under the slab".into()
+            }
+            InteractionTarget::Actor(a)
+                if action == Interaction::Talk
+                    && self.world.actor(a).kind == ActorKind::LichDragon =>
+            {
+                "Answer the voice in the dark".into()
+            }
+            InteractionTarget::Actor(a)
+                if action == Interaction::Talk
+                    && self.world.actor(a).kind == ActorKind::Princess =>
+            {
+                format!("Talk to {}", dungeon_core::text::text().term("princess_short"))
             }
             InteractionTarget::Structure(s) if action == Interaction::Talk => {
                 match self.world.camp_tile(self.world.structure(s).pos) {

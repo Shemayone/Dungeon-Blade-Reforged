@@ -317,6 +317,7 @@ pub struct World<
     Sword = crate::blade::Blade,
     Below = crate::below::Below,
     Gate = crate::gate::GateState,
+    DeepTalk = crate::deep_talk::DeepTalk,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -577,6 +578,9 @@ pub struct World<
     pub(crate) below: Below,
     /// Who opened the castle gate, and the last of her (`gate.rs`).
     pub(crate) gate: Gate,
+    /// What the Wyrm has said in this field, and how long it will wait
+    /// for an answer (`deep_talk.rs`).
+    pub(crate) deep_talk: DeepTalk,
 }
 
 impl World {
@@ -711,6 +715,7 @@ impl World {
             blade: Default::default(),
             below: Default::default(),
             gate: Default::default(),
+            deep_talk: Default::default(),
         }
     }
 
@@ -1525,6 +1530,12 @@ impl World {
         else {
             return out;
         };
+        // What cannot be seen in the dark can still be answered.
+        if self.player().pos == pos && self.within_deep(crate::talk::Who::Wyrm) {
+            if let Some(wyrm) = self.the_wyrm().filter(|_| !self.at_the_slab()) {
+                out.push((InteractionTarget::Actor(wyrm), Interaction::Talk));
+            }
+        }
         // Nothing can be done with what cannot be seen.
         if !self.is_visible(pos)
             || self.covered(pos)
@@ -1563,7 +1574,8 @@ impl World {
                         st.kind,
                         StructureKind::CampFolk(_) | StructureKind::OldHand(_)
                     )
-                    || matches!(st.kind, StructureKind::Dweller(d) if d.talks() && !st.gone))
+                    || matches!(st.kind, StructureKind::Dweller(d) if d.talks() && !st.gone)
+                    || self.slab_talks(s))
             {
                 out.push((target, Interaction::Talk));
             }
@@ -1746,6 +1758,11 @@ impl World {
             }
             if near && self.actor(a).kind == ActorKind::Princess && self.princess_free() {
                 out.push((target, Interaction::Carry));
+            }
+            if self.actor(a).kind == ActorKind::LichDragon
+                && self.within_deep(crate::talk::Who::Wyrm)
+            {
+                out.push((target, Interaction::Talk));
             }
             for act in self.bargain_acts(a) {
                 out.push((target, Interaction::Bargain(act)));

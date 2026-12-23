@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::below::People;
 use crate::blade::Steel;
 use crate::camp::Trader;
+use crate::deep_talk::Place;
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::elven::{Blood, Elven};
 use crate::entity::ItemKind;
@@ -53,10 +54,14 @@ pub enum Who {
     /// mouth of its hall.
     Claimant,
     Doorkeeper,
+    /// The Wyrm, through the slab and in its hall, and the princess once
+    /// she is out of her chains (`deep_talk.rs`).
+    Wyrm,
+    Maelis,
 }
 
 impl Who {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
@@ -73,6 +78,8 @@ impl Who {
         Self::Chamberlain,
         Self::Claimant,
         Self::Doorkeeper,
+        Self::Wyrm,
+        Self::Maelis,
     ];
 
     /// Who of these has the stall.
@@ -91,7 +98,9 @@ impl Who {
             | Self::Lighter
             | Self::Chamberlain
             | Self::Claimant
-            | Self::Doorkeeper => None,
+            | Self::Doorkeeper
+            | Self::Wyrm
+            | Self::Maelis => None,
             Self::Keepers => Some(Trader::Keepers),
             Self::Clerk => Some(Trader::Hiring),
             Self::Smith => Some(Trader::Smith),
@@ -184,6 +193,23 @@ pub enum If {
     /// Whether [princess_short] can still be brought home awake.
     PrincessLives,
     PrincessGone,
+    /// Where the two at the end are spoken with.
+    At(Vec<Place>),
+    /// Whether any of the answers a riddle leads to has been given.
+    Answered(String),
+    Unanswered(String),
+    /// The Wyrm owes a true answer; one of its hands still stands; its
+    /// whole name is known; how it stands.
+    Owed,
+    HandsLeft,
+    TrueName,
+    WyrmLives,
+    WyrmGone,
+    KnowsNotWho,
+    /// What has become of [sorceress].
+    SisterLoose,
+    SisterDead,
+    SisterCrowned,
 }
 
 impl If {
@@ -242,6 +268,16 @@ pub enum Does {
     Refuse,
     LetBy,
     BarTheWay,
+    /// A riddle answered, rightly or not; a true thing told for it, and
+    /// the one about the spikes; a riddle it cannot answer; the count.
+    Right,
+    Wrong,
+    Tell,
+    TellNails,
+    Stump,
+    Begin,
+    /// [princess_short] sees to the looter.
+    Steady,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -343,6 +379,16 @@ pub(crate) fn validate(nodes: &[Node]) -> Result<(), String> {
                 {
                     return Err(format!("talk: {} waits for {id}, never recorded", n.id));
                 }
+                If::Answered(id) | If::Unanswered(id)
+                    if !find(id).is_some_and(|r| {
+                        !r.then.is_empty()
+                            && r.then
+                                .iter()
+                                .all(|a| find(a).is_some_and(|a| a.does.is_some() || a.marks))
+                    }) =>
+                {
+                    return Err(format!("talk: {} waits for {id}, no such riddle", n.id));
+                }
                 If::Before(beat) | If::After(beat)
                     if !crate::story::words().beats.contains_key(beat) =>
                 {
@@ -423,6 +469,18 @@ impl World {
             | If::Trusted(_)
             | If::PrincessLives
             | If::PrincessGone => self.gate_condition(c),
+            If::At(_)
+            | If::Answered(_)
+            | If::Unanswered(_)
+            | If::Owed
+            | If::HandsLeft
+            | If::TrueName
+            | If::WyrmLives
+            | If::WyrmGone
+            | If::KnowsNotWho
+            | If::SisterLoose
+            | If::SisterDead
+            | If::SisterCrowned => self.deep_condition(who, c),
             _ => self.below_condition(c),
         }
     }
@@ -434,6 +492,7 @@ impl World {
             && n.needs
                 .is_none_or(|(s, least)| self.player().character.skill(s) >= least)
             && (n.check.is_none() || self.heard_node(&n.id).is_none())
+            && !self.riddle_over(n)
     }
 
     fn talk_reply(&self, n: &'static Node) -> Reply {
@@ -521,6 +580,9 @@ impl World {
         if matches!(who, Who::Chamberlain | Who::Claimant | Who::Doorkeeper) {
             return self.within_gate(who);
         }
+        if matches!(who, Who::Wyrm | Who::Maelis) {
+            return self.within_deep(who);
+        }
         self.at_camp()
             && match who {
                 Who::Fighter => self.fighter_near(),
@@ -559,6 +621,7 @@ impl World {
             ),
             Who::Elder | Who::King | Who::Lighter => self.below_speaker(who),
             Who::Chamberlain | Who::Claimant | Who::Doorkeeper => self.gate_speaker(who),
+            Who::Wyrm | Who::Maelis => self.deep_speaker(who),
             Who::Diggers | Who::Witch | Who::Smith | Who::Clerk | Who::Keepers => {
                 let t = who.trader().expect("a trader");
                 let person = t.person();
@@ -586,7 +649,9 @@ impl World {
             | Who::Lighter
             | Who::Chamberlain
             | Who::Claimant
-            | Who::Doorkeeper => Topic::Below(who),
+            | Who::Doorkeeper
+            | Who::Wyrm
+            | Who::Maelis => Topic::Below(who),
             Who::Diggers | Who::Witch | Who::Smith | Who::Clerk | Who::Keepers => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
                 Subject::More,
@@ -636,12 +701,12 @@ impl World {
             next,
         };
         replies.push(plain(&text().back, Next::Page(self.first_page(n.who))));
-        replies.push(plain(&text().leave, Next::Leave));
+        replies.push(self.parting(n.who));
         Some(Dialogue {
             name,
             place,
             portrait,
-            line: self.below_words(&n.answer),
+            line: self.deep_words(self.below_words(&n.answer)),
             replies,
             detail: [self.talk_refusals(n.who, Some(&n.then)), self.kept(n)]
                 .into_iter()
@@ -709,6 +774,7 @@ impl World {
                 return;
             }
         }
+        self.spoken_to(n.who);
         self.node_said(n, first, events);
     }
 
@@ -731,7 +797,8 @@ impl World {
         if away {
             // An answer with a gesture in it brings its own quotation
             // marks, and mostly says who is speaking.
-            let line = if n.answer.contains('"') && n.answer.contains(&name) {
+            let named = n.answer.to_lowercase().contains(&name.to_lowercase());
+            let line = if n.answer.contains('"') && named {
                 n.answer.clone()
             } else if n.answer.contains('"') {
                 format!("{name}: {}", n.answer)

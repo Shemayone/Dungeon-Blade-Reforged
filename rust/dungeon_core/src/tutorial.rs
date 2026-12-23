@@ -560,10 +560,12 @@ mod tests {
         ] {
             let d = w.dialogue(&Topic::Advice(page)).unwrap();
             assert!(!d.line.is_empty() && !d.line.contains(['[', '{']));
-            assert!(d
-                .replies
-                .iter()
-                .all(|r| matches!(r.next, Next::Leave | Next::Page(Topic::Advice(_)))));
+            assert!(d.replies.len() <= 9, "every reply has a key");
+            // Advice, and what he says when it is not about digging.
+            assert!(d.replies.iter().all(|r| matches!(
+                r.next,
+                Next::Leave | Next::Page(Topic::Advice(_) | Topic::Talk(_))
+            )));
         }
         assert_eq!((w.turn(), w.funds(), w.guide_waiting()), (before, 0, false));
     }

@@ -199,6 +199,9 @@ impl World {
         if self.aided() {
             all.push(Modifier::new(t.blood.clone(), r.blood));
         }
+        if let Some((said, by)) = self.asked_before() {
+            all.push(Modifier::new(said, by));
+        }
         all
     }
 
@@ -261,6 +264,13 @@ impl World {
         }
         if self.could_tell_him() {
             replies.push(say(&t.ask_truth, Ask::Truth));
+        }
+        if self.within_talk(crate::talk::Who::Maelis) {
+            replies.push(Reply {
+                words: crate::deep_talk::to_her().into(),
+                check: None,
+                next: Next::Page(Topic::Below(crate::talk::Who::Maelis)),
+            });
         }
         replies.push(say(&t.ask_leave, Ask::Leave));
         let name = match portrait {
@@ -388,6 +398,8 @@ mod tests {
     fn asks(page: &Dialogue) -> Vec<Ask> {
         page.replies
             .iter()
+            // The way round the fire to her is not a word to him.
+            .filter(|r| r.next != Next::Page(Topic::Below(crate::talk::Who::Maelis)))
             .map(|r| match r.next {
                 Next::Act(Action::Audience(a)) => a,
                 _ => panic!("not a word to the king"),

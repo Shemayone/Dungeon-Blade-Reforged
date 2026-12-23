@@ -350,6 +350,7 @@ impl World {
         self.blade_settle(before_pos, &mut events);
         self.below_settle(&mut events);
         self.gate_settle(&mut events);
+        self.deep_talk_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -531,8 +532,8 @@ impl World {
             if self.hail(other, events) {
                 return cost::FREE;
             }
-            if self.meet_princess(other, events) {
-                return cost::FREE;
+            if let Some(spent) = self.meet_princess(other, events) {
+                return spent;
             }
             if self.meet_at_the_end(other, events) {
                 return cost::FREE;
@@ -829,6 +830,12 @@ impl World {
             (InteractionTarget::Actor(id), Interaction::Talk) => {
                 if self.can_hail(id) {
                     self.hail(id, events);
+                } else if self.actor(id).kind == crate::ActorKind::LichDragon
+                    && self.within_talk(crate::talk::Who::Wyrm)
+                {
+                    events.push(Event::Dialogue(crate::dialogue::Topic::Below(
+                        crate::talk::Who::Wyrm,
+                    )));
                 } else if let Some(Some(who)) = self.at_the_end(id) {
                     events.push(Event::Dialogue(crate::dialogue::Topic::Below(who)));
                 } else {
@@ -844,6 +851,12 @@ impl World {
                     }
                     StructureKind::Dweller(_) if self.player().pos.is_adjacent(st.pos) => {
                         self.talk_below(s, events)
+                    }
+                    StructureKind::DeepSeal if self.slab_talks(s) => {
+                        events.push(Event::Dialogue(crate::dialogue::Topic::Below(
+                            crate::talk::Who::Wyrm,
+                        )));
+                        cost::FREE
                     }
                     StructureKind::OldHand(n) if self.player().pos.is_adjacent(st.pos) => {
                         self.talk_old_hand(n as usize, events)

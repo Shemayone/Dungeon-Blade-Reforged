@@ -143,6 +143,10 @@ frames, and the first three have small people low in the cell. The furniture is
 and lit for when they are pointed at. The portrait is `chamberlain`, and the
 items are `gate_letter` and `castle_key`. Rebuild with `ONLY=gate`.
 
+`tools/art/wyrm_portrait.py` draws who is spoken with under the ground at the
+end: `portraits/wyrm.png`, lit from its own throat, and `black_slab.png`, which
+it talks through while the stair is shut. Rebuild with `ONLY=wyrm_portrait`.
+
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):

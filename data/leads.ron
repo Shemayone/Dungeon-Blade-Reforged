@@ -5,7 +5,7 @@
     most_open: 3,
     // How each speaker feels about a new looter, 0 to 10. A node of talk
     // moves it with `feels` and asks for it with `AtLeast` and `Below`.
-    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5, Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5 },
+    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5, Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5, Wyrm: 5, Maelis: 5 },
     // What moves the veiled buyer's regard besides talk, and where her
     // tone changes: cold below the first, playful from the second,
     // flirting from the third.
@@ -160,5 +160,27 @@
         // The chamberlain's men.
         riders: 3,
         rider_stats: (tier: 3, attack: 9, defence: 13, damage: 8, armour: 3, threshold: 11, hits: 7, pace_x100: 100, initiative: 9, might: 8, sight: 10, sight_of_light: 20, family: Living, dread: Some(0)),
+    ),
+    // The Wyrm's riddles, and what [princess_short] says on the way home.
+    deep_talk: (
+        // Turns it sits still for a looter who has gone quiet.
+        waits: 8,
+        // Turns it counts before it comes: for nothing, for each right
+        // answer given in its hall, and at most.
+        count: (2, 2, 10),
+        // Dread for a wrong answer, through the slab and in the hall.
+        wrong: (1, 2),
+        // Turns it has no breath after the riddle it cannot answer.
+        stumped: 12,
+        // What two of the true answers are worth: on the Dodge out of its
+        // breath, and on the blow at her chains.
+        breath_in: 2,
+        cuff: 2,
+        // Dread the princess's bandage takes away.
+        steadies: 2,
+        // On asking for her hand: having said that it would wait, and
+        // having said that it never would or that it was owed.
+        waited: 2,
+        pressed: -4,
     ),
 )
