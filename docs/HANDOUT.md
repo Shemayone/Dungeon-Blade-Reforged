@@ -535,6 +535,19 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Wild animals in the woods, 23 December 2026 (save version 76)
+
+Petr: "Add wild animals like deer, rabbits, fox, boar to the forest and adjacent tiles."
+
+- **Built:** herds in every wooded hexagon and in every hexagon that borders on one, burial fields included. Deer, rabbits and foxes run, boar warn and then charge. Dead ones are cut up for meat and hides. Scripted run `wildlife`.
+- **Tiles are read as the hexagons of the map.** A copse on the moor has no herds of its own unless a wooded hexagon lies beside it.
+- **An animal is not a monster.** The three shy kinds stop no walk, no rest and no work, give no dread and carry no mark over their heads. They roll on random streams of their own, so a recorded game plays out as it did.
+- **Coming close is the skill.** Each kind has a distance at which it takes notice. Moving slowly, cover and Stealth shorten it, a fight or a shout empties the wood. The herd runs together.
+- **A boar gives a choice.** It stops and grunts first, and lets go of anyone who backs off. Come near or stand there too long and it charges, with its weight behind the first blow, and it gives up a long chase.
+- **Foxes take rabbits,** so there is something to come upon that has nothing to do with the looter.
+- **Hunting feeds, looting pays.** Two cuts of meat over a fire make two days' food. Raw meat keeps two days and may sicken. The whole of a stag brings less than one good ring, and the keeper and the outfitter are the only ones who buy it.
+- **The woods fill again** in two days for a rabbit, six for a deer or fox and eight for a boar. What ran over the edge is back the next morning, and what was left lying is gone.
+
 ### New walls and floors below ground, 23 December 2026 (no save change)
 
 Petr on the preview: "walls and floors are good, keep the outdoor tiles as they are".

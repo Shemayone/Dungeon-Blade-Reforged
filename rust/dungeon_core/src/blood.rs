@@ -152,9 +152,9 @@ impl World {
     fn living_body(&self, at: GridPos) -> Option<ActorId> {
         self.actor_at(at).filter(|id| {
             *id != ActorId::PLAYER
-                && self.combat_stats(*id).is_some_and(|s| {
-                    matches!(s.family, Family::Living | Family::Vermin) && !s.traits.spirit
-                })
+                && self
+                    .combat_stats(*id)
+                    .is_some_and(|s| s.family.is_flesh() && !s.traits.spirit)
         })
     }
     fn mend_index(&self, option: u8) -> Option<usize> {

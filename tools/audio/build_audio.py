@@ -822,6 +822,96 @@ def warden_wake(rng, v):
     return x
 
 
+@sound("hooves", "sfx", "SFX", "Deer and boar: hooves drumming on turf at a run", variants=3, volume_db=-9)
+def hooves(rng, v):
+    x = np.zeros(secs(0.55))
+    t = 0.0
+    # The four beats of a gallop, uneven, on soft ground.
+    for gap in (0.055, 0.09, 0.06, 0.12):
+        hit = thump(rng, rng.uniform(70, 100), 0.16, 0.45, 0.5)
+        place(x, hit * rng.uniform(0.6, 1.0), secs(t))
+        n = secs(0.07)
+        place(x, bandpass(white(n, rng), 400, 2200) * exp_decay(n, 0.06) * 0.12, secs(t))
+        t += gap * rng.uniform(0.9, 1.15)
+    return x
+
+
+@sound("deer_bark", "sfx", "SFX", "Deer: the short hoarse bark that sends the herd off", variants=2, volume_db=-7)
+def deer_bark(rng, v):
+    x = np.zeros(secs(0.7))
+    n = secs(0.3)
+    bend = np.interp(np.linspace(0, 1, n), [0, 0.15, 1], [0.8, 1.0, 0.55])
+    f = rng.uniform(300, 360) * bend * (1 + 0.05 * smooth_random(n, 60, rng, -1, 1))
+    rough = saw(f) * (0.7 + 0.3 * sine(rng.uniform(55, 75), n))
+    breath = bandpass(white(n, rng), 500, 3500) * 0.5
+    y = formant(rough + breath, [(700, 1.0), (1500, 0.6), (2700, 0.25)], q=4.0)
+    place(x, soft_clip(y, 1.6) * adsr(n, 0.008, 0.06, 0.5, 0.17), 0)
+    return x
+
+
+@sound("rabbit_thump", "sfx", "SFX", "Rabbit: a hind foot drummed on the ground, then off", variants=2, volume_db=-10)
+def rabbit_thump(rng, v):
+    x = np.zeros(secs(0.6))
+    place(x, thump(rng, 120, 0.14, 0.5, 0.35), 0)
+    t = 0.16
+    for k in range(5):                           # through the grass
+        n = secs(0.05)
+        rustle = bandpass(white(n, rng), 700, 4200) * np.sin(np.linspace(0, np.pi, n)) ** 2
+        place(x, rustle * 0.22 * (1 - k * 0.16), secs(t))
+        t += rng.uniform(0.055, 0.075)
+    return x
+
+
+@sound("fox_yelp", "sfx", "SFX", "Fox: two sharp yelps", variants=2, volume_db=-9)
+def fox_yelp(rng, v):
+    x = np.zeros(secs(0.7))
+    t = 0.0
+    for k in range(2):
+        n = secs(rng.uniform(0.11, 0.15))
+        bend = np.interp(np.linspace(0, 1, n), [0, 0.3, 1], [0.7, 1.25, 0.75])
+        f = rng.uniform(620, 740) * bend
+        y = saw(f) + 0.25 * white(n, rng)
+        y = formant(y, [(1100, 1.0), (2300, 0.7), (3600, 0.3)], q=5.0)
+        place(x, y * np.sin(np.linspace(0, np.pi, n)) ** 1.3 * (1 - 0.25 * k), secs(t))
+        t += rng.uniform(0.2, 0.26)
+    return x
+
+
+def boar_voice(rng, dur, low, high):
+    """Breath torn into grains by a slack throat."""
+    n = secs(dur)
+    f = np.interp(np.linspace(0, 1, n), [0, 0.4, 1], [low, high, low * 0.85])
+    grain = np.maximum(sine(f * (1 + 0.12 * smooth_random(n, 40, rng, -1, 1))), 0) ** 3
+    y = grain * (brown(n, rng) * 0.8 + pink(n, rng) * 0.6) + 0.35 * saw(f)
+    return formant(y, [(380, 1.0), (900, 0.7), (1900, 0.3)], q=3.5)
+
+
+@sound("boar_grunt", "sfx", "SFX", "Boar: the low grunt that says no nearer", variants=2, volume_db=-5)
+def boar_grunt(rng, v):
+    x = np.zeros(secs(0.9))
+    t = 0.0
+    for k in range(2 + v % 2):
+        d = rng.uniform(0.16, 0.24)
+        y = boar_voice(rng, d, 52, 84)
+        place(x, y * adsr(len(y), 0.02, 0.05, 0.7, 0.08), secs(t))
+        t += d + rng.uniform(0.04, 0.09)
+    return x
+
+
+@sound("boar_squeal", "sfx", "SFX", "Boar: a squeal of rage as it comes, or runs", variants=2, volume_db=-6)
+def boar_squeal(rng, v):
+    x = np.zeros(secs(1.0))
+    n = secs(0.6)
+    bend = np.interp(np.linspace(0, 1, n), [0, 0.2, 0.6, 1], [0.55, 1.0, 1.15, 0.6])
+    f = rng.uniform(760, 900) * bend * (1 + 0.06 * smooth_random(n, 45, rng, -1, 1))
+    y = saw(f) * (0.75 + 0.25 * sine(38, n)) + 0.3 * white(n, rng)
+    y = formant(y, [(1000, 1.0), (1800, 0.8), (3100, 0.45)], q=4.0)
+    place(x, soft_clip(y, 1.8) * adsr(n, 0.03, 0.1, 0.8, 0.2), 0)
+    low = boar_voice(rng, 0.25, 60, 95)
+    place(x, low * adsr(len(low), 0.01, 0.05, 0.7, 0.1) * 0.7, secs(0.58))
+    return x
+
+
 @sound("mold_puff", "sfx", "SFX", "Grave mold bursts a cloud of spores", volume_db=-8)
 def mold_puff(rng, v):
     n = secs(0.9)

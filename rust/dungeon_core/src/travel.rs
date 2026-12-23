@@ -269,6 +269,7 @@ impl World {
                 *id != ActorId::PLAYER
                     && a.alive
                     && a.kind.stats().is_some()
+                    && !a.kind.is_shy()
                     && self.is_visible(a.pos)
                     && !known.contains(id)
             })

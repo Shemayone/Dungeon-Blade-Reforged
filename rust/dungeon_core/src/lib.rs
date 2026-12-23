@@ -140,6 +140,7 @@ mod wander;
 pub mod ways;
 pub mod wight;
 pub mod wild;
+pub mod wildlife;
 pub(crate) mod works;
 pub mod world;
 pub mod wound;

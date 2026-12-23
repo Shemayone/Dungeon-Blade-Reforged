@@ -1820,6 +1820,7 @@
                         "Risen dead never flee and rarely leave their district. Most lie dormant until their tomb is disturbed.",
                         "Spirits pass through walls and doors and cannot be harmed by plain steel. A burning weapon does half damage to them, and weapons of magical alloy, [[ghost_salt|ghost salt]] and most spells do full damage.",
                         "Constructs guard a hall or threshold and do not leave it.",
+                        "Beasts are the animals of the woods, met only out in the country. [[boar|Boar]] fight, and the others run. [[hunting|Hunting]] tells more.",
                         "The living carry light, can be talked to before a fight, pick up loot, and remember the looter between expeditions.",
                     ],
                 ),
@@ -1985,6 +1986,109 @@
             ],
             notes: ["One bare footprint and one boot print, both full of water on dry ground, are the sign of a bogwalker."],
             see_also: ["the_road", "bog_dead", "shambler"],
+        ),
+        (
+            id: "deer",
+            kind: Creature,
+            lead: [
+                "Deer live in the woods of [[the_country|the country]] and graze on the hexagons beside them. They go in herds of 2 to 5, stags and hinds together, and do no harm to anyone.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "A looter on their feet is noticed at 12 tiles. One of the herd barks and all of them run, about 45 tiles before they stop to graze again.",
+                        "Against a looter who creeps or stands still the herd makes one roll, [[stealth|Stealth]] against 10, and it holds for 20 turns.",
+                        "A fight, a bowshot or any other loud noise within a few tiles sends the herd off.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "They run twice as fast as a looter walks. The [[bow]] is the way to take one: creep to within 5 tiles, where a shot has no penalty for range.",
+                        "One that is grazing has Defence 6. One that runs has 11.",
+                        "A wounded deer runs at half its pace, no faster than a looter walks.",
+                    ],
+                ),
+            ],
+            notes: ["A dead deer gives 3 cuts of [[raw_meat|raw meat]] and a [[deer_hide|hide]]. [[hunting|Hunting]] has the details."],
+            see_also: ["hunting", "boar", "rabbit", "fox"],
+        ),
+        (
+            id: "rabbit",
+            kind: Creature,
+            lead: [
+                "Rabbits live in and beside the woods, 2 to 4 together, on the open grass. They are the commonest of the wild animals.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "A rabbit sits still until a looter is within 6 tiles, then runs about 18 and sits down again.",
+                        "Rabbits run from a [[fox]] within 5 tiles, if they notice it.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    text: ["One hit kills it. [[stealth|Stealth]] against 8 is enough to come close, and a bowshot from outside the 6 tiles needs none."],
+                ),
+            ],
+            notes: ["A dead rabbit gives 1 cut of [[raw_meat|raw meat]] and a [[rabbit_skin|skin]]. Others take its place after two days."],
+            see_also: ["hunting", "fox"],
+        ),
+        (
+            id: "fox",
+            kind: Creature,
+            lead: [
+                "A fox lives alone in the woods or beside them, and hunts [[rabbit|rabbits]]. It does not attack looters.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "It notices a looter at 9 tiles, or on a failed [[stealth|Stealth]] roll against 11, and trots off about 40 tiles.",
+                        "A hungry fox goes after any rabbit within 12 tiles. Once it has caught one it leaves the rest alone for 400 turns.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    text: ["One hit kills it. A fox busy with a rabbit walks toward it in a straight line, which brings it into range of a looter who stands still."],
+                ),
+            ],
+            notes: ["Nobody eats fox. The [[fox_pelt|pelt]] is worth more than any other skin."],
+            see_also: ["hunting", "rabbit"],
+        ),
+        (
+            id: "boar",
+            kind: Creature,
+            lead: [
+                "Boar are the only wild animals that fight. They root about in the woods in groups of 1 to 3, most of them under oaks, with a few on the land beside a wood.",
+            ],
+            sections: [
+                (
+                    heading: "Behaviour",
+                    list: [
+                        "A boar that notices a looter within 7 tiles turns, raises its bristles and grunts. This is a warning.",
+                        "It charges a looter who comes within 3 tiles, or who is still in front of it 12 turns later. Backing off 9 tiles calms it.",
+                        "It gives up a chase 26 tiles from where it began.",
+                        "A loud noise sends the whole group running, unless they are charging already. The squeal of one that charges scatters the others.",
+                    ],
+                ),
+                (
+                    heading: "Combat",
+                    text: ["The first blow after a run of 2 steps or more has +2 to Attack and +2 damage. After that it fights at its plain numbers. A serious wound tests its morale."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Do not run in a straight line: it covers ten tiles in seven turns. Put a tree in the way.",
+                        "A [[spear]] held ready strikes it as it comes in.",
+                        "Shooting one starts a fight with that one only.",
+                    ],
+                ),
+            ],
+            notes: ["A dead boar gives 4 cuts of [[raw_meat|raw meat]] and a [[boar_hide|hide]]."],
+            see_also: ["hunting", "deer"],
         ),
         (
             id: "poltergeist",
@@ -3735,6 +3839,57 @@
             ],
         ),
         (
+            id: "raw_meat",
+            kind: Item,
+            lead: [
+                "Meat cut from a [[deer]], a [[boar]] or a [[rabbit]]. Two cuts and a flame make two cuts of [[roast_meat|roast meat]]. The keeper of the alehouse buys it.",
+                "Eaten raw it keeps hunger off for the day but counts as a poor meal, and 35 times in 100 it brings on weak poison. At a dawn away from camp it is eaten only if the pack holds neither roast meat nor [[rations]].",
+                "Raw meat keeps for two days after it is cut. At the third dawn it is thrown away.",
+            ],
+            see_also: ["hunting", "roast_meat"],
+        ),
+        (
+            id: "roast_meat",
+            kind: Item,
+            lead: [
+                "[[raw_meat|Raw meat]] cooked over a flame, with [[crafting|Crafting]] at Easy. It takes 60 turns in the field beside a burning torch or lamp, or an evening in camp. It does not spoil.",
+                "It feeds a looter for a day as [[rations]] do, and gives back 4 stamina if eaten by choice. It is a hot meal, so it also lifts the mood. At a dawn away from camp it is eaten before rations.",
+            ],
+            see_also: ["hunting", "rations"],
+        ),
+        (
+            id: "deer_hide",
+            kind: Item,
+            lead: [
+                "The skin of a [[deer]], taken off whole with [[crafting|Crafting]] at Easy. The outfitter buys it at full value.",
+            ],
+            see_also: ["hunting"],
+        ),
+        (
+            id: "boar_hide",
+            kind: Item,
+            lead: [
+                "The skin of a [[boar]], bristles and all. It is the heaviest of the hides. The outfitter buys it at full value.",
+            ],
+            see_also: ["hunting"],
+        ),
+        (
+            id: "fox_pelt",
+            kind: Item,
+            lead: [
+                "The winter coat of a [[fox]]. It is light, and worth more than any other skin. The outfitter buys it at full value.",
+            ],
+            see_also: ["hunting"],
+        ),
+        (
+            id: "rabbit_skin",
+            kind: Item,
+            lead: [
+                "The skin of a [[rabbit]]. The outfitter gives a silver for it, for glove linings.",
+            ],
+            see_also: ["hunting"],
+        ),
+        (
             id: "waterskin",
             kind: Item,
             lead: [
@@ -4319,6 +4474,7 @@
                         "It is 480 paces across and 360 from top to bottom. Walking from the middle of one to the middle of the next takes as long as the map says, whichever way the looter does it.",
                         "Past the edge lies the next hexagon. A step over it goes there, just where the last one ended.",
                         "Trees, hedges and rock are walked round. Oaks, pines, hedges and rock hide what is behind them. Rivers have fords.",
+                        "Deer, rabbits, foxes and boar live in the woods and on the hexagons beside them. See [[hunting]].",
                         "The chance of a meeting is the same as on the map, once for every hexagon's worth of walking.",
                         "On the moor of Hollowmoor lie lone [[cairns|cairns]], one to three together, 14 to 18 such places in all and in other hexagons every new game. Nobody sells the way to them. Whoever sets foot on such a hexagon marks it on the map.",
                         "A burial field lies in the middle of its hexagon with the moor, the wood or the rock of the map round it. Whoever comes over the edge walks in to the mounds, and whoever walks off it that way has a trip to settle up in camp, as by the signpost.",
@@ -4383,6 +4539,49 @@
                 "The weather of a day is the same in every field of the region.",
             ],
             see_also: ["the_country", "guts", "torch", "rations"],
+        ),
+        (
+            id: "hunting",
+            kind: Page,
+            title: "Hunting",
+            group: "The camp and the road",
+            lead: [
+                "Four kinds of wild animal live in the woods of [[the_country|the country]]: [[deer]], [[rabbit|rabbits]], [[fox|foxes]] and [[boar]]. They are met on foot, on the ground of a hexagon, and not on the map.",
+                "Hunting feeds a looter on a long trip and brings in a little silver. A day of it is worth much less than a day in the barrows.",
+            ],
+            sections: [
+                (
+                    heading: "Where they are",
+                    list: [
+                        "Pine forest and oak wood have the most, about 20 herds to a hexagon. Oaks have more boar, pines more deer and foxes.",
+                        "Every hexagon that borders on a wood has about half as many, most of them on the side nearest the trees. This includes the land round a burial field.",
+                        "Hexagons with no wood beside them have none.",
+                        "A hexagon keeps the same number of animals for the whole game. What runs over its edge is back the next morning. What is killed is replaced after two days for rabbits, six for deer and foxes, and eight for boar.",
+                    ],
+                ),
+                (
+                    heading: "Getting close",
+                    list: [
+                        "Creeping or standing still, the looter rolls [[stealth|Stealth]] once every 20 turns for each herd in range. A light in hand, mail and a heavy pack count against it as they always do.",
+                        "Walking up to them on foot never works.",
+                        "Deer, rabbits and foxes do not stop a long walk or any work. A boar does.",
+                    ],
+                ),
+                (
+                    heading: "Butchering",
+                    text: ["A dead animal is taken apart with X, standing on it or beside it. It needs an edge: a [[knife]], [[dagger]], sword or axe. A knife or a dagger adds 1 to the roll."],
+                    list: [
+                        "[[crafting|Crafting]] at Easy gives the hide and all the meat. A failure gives half the meat and no hide.",
+                        "It takes 10 turns for a rabbit, 15 for a fox, 40 for a deer and 50 for a boar.",
+                        "A carcass left out is gone the next day.",
+                    ],
+                ),
+                (
+                    heading: "Selling",
+                    text: ["The outfitter buys hides and pelts and the keeper buys [[raw_meat|raw meat]], both at full value. It has to reach her within two days, or be roasted first."],
+                ),
+            ],
+            see_also: ["the_country", "rations", "raw_meat", "roast_meat"],
         ),
         (
             id: "going_down",

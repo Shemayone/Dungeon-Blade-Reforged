@@ -73,11 +73,16 @@ pub enum ActorKind {
     /// One of the chamberlain's men, come down behind the looter
     /// (`gate.rs`).
     KingsRider,
+    /// The wild animals of the woods (`wildlife.rs`).
+    Deer,
+    Rabbit,
+    Fox,
+    Boar,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 28] = [
+    pub const CREATURES: [ActorKind; 32] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -106,6 +111,10 @@ impl ActorKind {
         Self::Bogwalker,
         Self::WaitingHusband,
         Self::GhoulKing,
+        Self::Deer,
+        Self::Rabbit,
+        Self::Fox,
+        Self::Boar,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -139,6 +148,10 @@ impl ActorKind {
             "bogwalker" => Self::Bogwalker,
             "waiting_husband" => Self::WaitingHusband,
             "ghoul_king" => Self::GhoulKing,
+            "deer" => Self::Deer,
+            "rabbit" => Self::Rabbit,
+            "fox" => Self::Fox,
+            "boar" => Self::Boar,
             _ => return None,
         })
     }

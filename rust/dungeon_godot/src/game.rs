@@ -821,6 +821,13 @@ impl INode2D for Game {
                         }
                         continue;
                     }
+                    if let StructureKind::Carcass(what) = st.kind {
+                        let left = (pos.x + pos.y) % 2 == 0;
+                        if !self.art.carcass(&mut canvas, what, hovered, at, left) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
                     if let StructureKind::Dweller(who) = st.kind {
                         // Each of them on a beat of their own.
                         let own = beat / 2 + pos.x as u32 * 3 + pos.y as u32;
@@ -1377,6 +1384,8 @@ impl Game {
             let mark = match actor.mind.state {
                 State::Hunting => Some(("!", Color::from_rgba8(235, 80, 60, 255))),
                 State::Investigating => Some(("?", Color::from_rgba8(240, 210, 90, 255))),
+                // They always run, and their legs say so.
+                State::Fleeing if actor.kind.is_shy() => None,
                 State::Fleeing => Some(("~", Color::from_rgba8(150, 200, 235, 255))),
                 _ => None,
             };
@@ -2382,6 +2391,19 @@ impl Game {
             }
         }
         GString::from(self.world.wild_line().as_str())
+    }
+
+    /// The animals of the woods here, for the test scripts, which can set
+    /// some down or drop one dead first (`World::qa_wildlife`).
+    #[func]
+    fn wildlife_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            if !self.world.qa_wildlife(&what.to_string()) {
+                return GString::from("no room");
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.wildlife_line().as_str())
     }
 
     /// Enter on the map of the country, or its first button: walk to the
@@ -6052,10 +6074,21 @@ impl Game {
                 .world
                 .depths()
                 .map_or("princess", |d| crate::art::princess_look(&d.wyrm)),
+            ActorKind::Deer if !self.world.is_stag(id) => "deer_hind",
             kind => kind.name(),
         };
-        self.art
-            .creature(canvas, look, figure.pose, at, figure.right)
+        let mut pose = figure.pose;
+        if kind.way().is_some() && pose != Pose::Fallen {
+            if self.world.is_feeding(id) && pose != Pose::Strike {
+                return self.art.feeding(canvas, look, at, figure.right);
+            }
+            // The third frame of an animal is one at a run.
+            let state = self.world.actor(id).mind.state;
+            if matches!(state, State::Fleeing | State::Hunting) {
+                pose = Pose::Strike;
+            }
+        }
+        self.art.creature(canvas, look, pose, at, figure.right)
     }
 
     fn draw_looter(

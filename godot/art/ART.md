@@ -129,6 +129,10 @@ The `burial_cup` is the silver goblet with blood above the rim, and
 becomes that goblet when it is emptied. The `skin_of_blood` has a red
 cloth at the neck, the `foul_skin` is slack and crusted.
 
+`tools/art/items_game.py` draws what a hunter brings home: `raw_meat`,
+`roast_meat` and `rabbit_skin` in one cell, `fox_pelt` in one by two, and
+`deer_hide` and `boar_hide` in two by two.
+
 `tools/art/blade.py` draws everything of the Dungeon Blade: the items
 `piece_of_a_blade`, `dungeon_blade` (three dark seams where the pieces
 met), `hungry_blade` (black, a red channel, a guard of thorns) and
@@ -245,6 +249,13 @@ spectral looter silhouettes in `Background::ALL` order. [Compare the portraits a
 Each matching strip in `portraits/` has three 96-pixel
 faces that emerge from shadow in the same blue, green or violet as the apparition. Run the creature
 build and `ONLY=whisperers python3 tools/art/build.py --extra` to redraw.
+
+`tools/art/wildlife.py` draws the animals of the woods: `deer.png` (a
+stag), `deer_hind.png`, `rabbit.png`, `fox.png` and `boar.png`. Each strip
+has five 64-pixel frames: at ease, a breath, running, dead on its side, and
+feeding with the head down. The dead frame also lies on the ground as the
+carcass, and the third is the boar's charge. The game picks stag or hind by the
+animal's number. Run `python3 tools/art/wildlife.py` to redraw them.
 
 Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing
 helpers in `tools/art/bestiary.py` use the same one-character inks as
