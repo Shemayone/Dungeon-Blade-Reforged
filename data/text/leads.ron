@@ -538,7 +538,7 @@
         // "my sister" when she is lying and [princess_short] when she is not.
         (id: "tent_cold", who: Sorceress, root: true, when: [Below(3), Unheard("gate_you")],
             ask: "I didn't come about work.",
-            answer: "No. You sure came about my good nature so you can bask in it, right? ",
+            answer: "No. You sure came about my good nature so you can bask in it, right?",
             then: ["tent_stand", "veil", "blade"]),
         (id: "tent_stand", who: Sorceress, when: [Unheard("tent_stand")], marks: true, feels: 1,
             ask: "Stay on your feet and say nothing.",
@@ -549,11 +549,11 @@
             then: ["faces", "veil", "blade"]),
         (id: "tent_playful", who: Sorceress, root: true, when: [AtLeast(6), Below(8), Unheard("gate_you")],
             ask: "I didn't come about work.",
-            answer: "Then I shall put the scales away, and you may put your elbows on the table, and we shall both pretend we were badly brought up and pour our hearts to each one's desire. You can begin. ",
+            answer: "Then I shall put the scales away, and you may put your elbows on the table, and we shall both pretend we were badly brought up and pour our hearts to each one's desire. You can begin.",
             then: ["mask", "faces", "veil", "blade"]),
         (id: "tent_fond", who: Sorceress, root: true, when: [AtLeast(8), Unheard("gate_you")],
             ask: "I didn't come about work.",
-            answer: "Good. I sent two people away at sunset and told them that I had a headache. Come closer. Do I look to you as if I had a headache *winks* ?",
+            answer: "Good. I sent two people away at sunset and told them that I had a headache. Come closer. Do I look to you as if I had a headache? *winks*",
             then: ["fond_look", "chair", "mask", "faces", "veil", "blade"]),
         (id: "fond_look", who: Sorceress,
             ask: "I'd have to look for longer than this.",
@@ -768,11 +768,11 @@
         // ---- the red tent buys it too -------------------------------------
         (id: "her_buys", who: Sorceress, root: true, when: [Carries(Elf)], does: Some(SellHer),
             ask: "Would you buy a skin of elven blood? ({price} silver)",
-            answer: "\"Would I! Put it there, away from the lamp. Does that blathering redhair bufoon by the alehouse know that you came to me first? He will sit out there tonight with an empty hand, poor man, and I shall sit in here with a full one.\" She draws the knife, dips a tip into a liquid and holds it up against the candle's light. It is ...extraordinary. \"How good of you to bring it to me first.\"",
+            answer: "\"Would I! Put it there, away from the lamp. Does that blathering red-haired buffoon by the alehouse know that you came to me first? He will sit out there tonight with an empty hand, poor man, and I shall sit in here with a full one.\" She draws the knife, dips a tip into a liquid and holds it up against the candle's light. It is... extraordinary. \"How good of you to bring it to me first.\"",
             then: ["her_why"]),
         (id: "her_why", who: Sorceress,
             ask: "What do you want it for?",
-            answer: "\"They lived for a very long time separated f. He thinks that the interesting question is where they went. I have never much cared where they went.\""),
+            answer: "\"They lived for a very long time. He thinks that the interesting question is where they went. I have never much cared where they went.\""),
 
         // ---- the Dungeon Blade: the diggers know what it was ------------
         (id: "dig_sword", who: Diggers, root: true, when: [Blade([Unfound, Pieces, Read])],
