@@ -379,12 +379,23 @@ impl World {
 
     /// A free cell at or near a place.
     pub(crate) fn free_near(&self, at: GridPos, reach: i32) -> Option<GridPos> {
+        self.free_near_where(at, reach, |_| true)
+    }
+
+    /// A free cell at or near a place that is also as asked.
+    pub(crate) fn free_near_where(
+        &self,
+        at: GridPos,
+        reach: i32,
+        asked: impl Fn(GridPos) -> bool,
+    ) -> Option<GridPos> {
         (1..=reach)
             .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy, r))))
             .filter(|(dx, dy, r)| dx.abs().max(dy.abs()) == *r)
             .map(|(dx, dy, _)| at.offset(dx, dy))
             .find(|p| {
-                self.creature_can_enter(*p)
+                asked(*p)
+                    && self.creature_can_enter(*p)
                     && crate::path::line_clear((at.x, at.y), (p.x, p.y), |x, y| {
                         !self.is_passable(GridPos::new(at.level, x, y))
                     })

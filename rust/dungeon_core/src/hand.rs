@@ -183,6 +183,35 @@ impl World {
             .collect()
     }
 
+    /// Plain wall between the hall about `home` and a corridor, where
+    /// another way in could be broken: which of `floor` is just inside it,
+    /// and the wall itself.
+    fn breach_for(&self, home: GridPos, floor: &[GridPos]) -> Option<(usize, GridPos)> {
+        let open = |p: GridPos| self.levels[p.level].tile(p.x, p.y).is_walkable();
+        let bare = |p: GridPos| {
+            self.levels[p.level]
+                .cell(p.x, p.y)
+                .is_some_and(|c| c.structures.is_empty())
+        };
+        floor.iter().enumerate().find_map(|(i, p)| {
+            let (dx, dy) = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .into_iter()
+                .find(|&(dx, dy)| {
+                    let wall = p.offset(dx, dy);
+                    let beyond = wall.offset(dx, dy);
+                    let sides = [wall.offset(dy, dx), wall.offset(-dy, -dx)];
+                    matches!(self.levels[wall.level].tile(wall.x, wall.y), Tile::Wall(_))
+                        && bare(wall)
+                        && open(beyond)
+                        && bare(beyond)
+                        && self.zone_at(beyond) == self.zone_at(*p)
+                        && !self.rooms.iter().any(|r| r.holds(beyond))
+                        && sides.into_iter().all(|s| !open(s))
+                })?;
+            (p.distance(home) <= 6).then(|| (i, p.offset(dx, dy)))
+        })
+    }
+
     /// Sets a hand of the lich in the deepest district of a field whose
     /// maze reaches the fourth tier, with its guard and its vessel. The
     /// region names which of the three it is, so that each is met once.
@@ -212,7 +241,7 @@ impl World {
             })
         };
         let area = |w: &World, n: usize| w.rooms[n].rect.2 * w.rooms[n].rect.3;
-        let Some((hall, home, floor, doors)) = rooms
+        let Some((hall, home, floor, doors, broken)) = rooms
             .iter()
             .copied()
             .filter(|n| !lorded(self, *n))
@@ -246,12 +275,23 @@ impl World {
                         }
                     }
                 }
-                Some((n, home, floor, doors))
+                // In a district of closed rooms the marshal has had another
+                // way broken through to the corridor, for its second post.
+                let mut broken = None;
+                if kind == HandKind::Marshal && doors.len() + 1 == MARSHAL_HOLDS {
+                    broken = self.breach_for(home, &floor[doors.len()..]);
+                    if let Some((i, door)) = broken {
+                        floor.swap(doors.len() + i, doors.len());
+                        doors.push(door);
+                    }
+                }
+                Some((n, home, floor, doors, broken.map(|b| b.1)))
             })
-            .max_by_key(|(n, home, floor, doors)| {
+            .max_by_key(|(n, home, floor, doors, broken)| {
                 (
                     floor.iter().filter(|p| p.distance(*home) <= 6).count() >= retinue.len(),
                     doors.len(),
+                    broken.is_none(),
                     self.rooms[*n].lair,
                     area(self, *n),
                     *n,
@@ -260,6 +300,11 @@ impl World {
         else {
             return;
         };
+        if let Some(door) = broken {
+            let zone = self.zone_at(home);
+            self.levels[door.level].set_tile(door.x, door.y, Tile::Doorway);
+            self.levels[door.level].set_zone(door.x, door.y, zone);
+        }
         let Some(actor) = self.spawn_actor(ActorKind::HandOfTheLich, home) else {
             return;
         };

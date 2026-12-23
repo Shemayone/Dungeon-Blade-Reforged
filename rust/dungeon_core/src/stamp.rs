@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 
 use crate::loot::Rank;
+pub use crate::works::WorkKind;
 
 /// How the checker treats a glyph. The game maps each glyph to a tile or a
 /// structure of its own; this is only what matters for walking through.
@@ -464,6 +465,8 @@ pub struct DistrictTheme {
     pub required: Vec<(Role, u8)>,
     /// Relative chance of each role for the remaining rooms.
     pub role_shares: Vec<(Role, u32)>,
+    /// The great works set into it before its corridors are cut.
+    pub works: WorkShares,
     pub corridors: Corridors,
     pub ground: Ground,
     /// Art keys the front end maps to tiles.
@@ -559,6 +562,24 @@ pub struct Corridors {
     pub dead_ends: u8,
     /// Share of corridors cut on the diagonal, in percent.
     pub diagonal: u8,
+}
+
+/// Which great works a district has. What each kind is stands in
+/// `data/districts/README.md`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkShares {
+    /// Fewest and most of them. A large district gets one more.
+    pub count: (u8, u8),
+    /// Relative chance of each kind. None comes twice before all have
+    /// come once.
+    pub kinds: Vec<(WorkKind, u32)>,
+    /// Share of such districts, in percent, whose corridors run from one
+    /// work to the next and follow no recipe.
+    pub woven: u32,
+    /// People lived in them, and few are buried.
+    #[serde(default)]
+    pub living: bool,
 }
 
 /// Numbers that change how the game plays inside the district. Percent

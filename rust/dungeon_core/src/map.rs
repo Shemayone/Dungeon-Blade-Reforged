@@ -48,7 +48,7 @@ impl Level {
         x >= 0 && y >= 0 && x < self.width && y < self.height
     }
 
-    fn index(&self, x: i32, y: i32) -> Option<usize> {
+    pub(crate) fn index(&self, x: i32, y: i32) -> Option<usize> {
         self.in_bounds(x, y).then(|| (y * self.width + x) as usize)
     }
 

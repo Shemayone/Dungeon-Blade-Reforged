@@ -31,7 +31,7 @@ The last two rings hold no field when the region is made. After the ending the o
 | `maze_field` | 2 | 360 by 240 | 90 to 110 | 20 / 60 / 20 | 11 to 12 districts, 350 to 450 rooms, 250 to 400 side crypts |
 | `deep_field` | one in the region | 360 by 240 | 95 to 110 | 20 / 56 / 24 | 12 districts, 380 to 450 rooms, 280 to 400 side crypts, the deep below |
 
-A cairn has one chamber, a barrow two or three, and a great barrow four to six. So a fifth of the crypts in a full field are a single chamber, and a cairn scatter has none above three.
+A cairn has one chamber, a barrow two or three, and a great barrow four to eight, most of them laid out to one of the floor plans in `rust/dungeon_core/src/barrows.rs`. So a fifth of the crypts in a full field are a single chamber, and a cairn scatter has none above three.
 
 ### Why the district cell is 80 tiles
 

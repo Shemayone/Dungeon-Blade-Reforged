@@ -7,6 +7,7 @@
 //! a short passage.
 
 use crate::actor::ActorKind;
+use crate::barrows::{self, PlanKind};
 use crate::data::pick;
 use crate::entity::{
     Dressing, ItemKind, ItemLocation, Make, OpenState, Scenery, StructureKind, Stuck,
@@ -22,6 +23,7 @@ use crate::stamp::{self, content, Class, Exit, Grid, Role, Stamp};
 use crate::tile::{Tile, WallPiece, MOUND_ENTRANCE};
 use crate::trap::TrapKind;
 use crate::validate::validate;
+use crate::works::Work;
 use crate::world::World;
 
 pub(crate) const SURFACE: usize = 0;
@@ -321,7 +323,7 @@ pub(super) fn before_secrets(
             .filter(|(i, p)| zones[*i] != 0 && c.mounds.sizes[p.size].may_lead_down > 0)
             .filter_map(|(i, p)| {
                 let (x, y) = mouth(p);
-                plan.cell_at(x, y, 16)
+                plan.cell_at(x, y, 11)
                     .map(|cell| (i, cell, c.mounds.sizes[p.size].may_lead_down))
             })
             .collect();
@@ -343,8 +345,18 @@ pub(super) fn before_secrets(
             .into_iter()
             .filter(|(i, _, _)| !leads.contains(i))
             .collect();
+        // The next few over shallow districts, where there are any: a new
+        // looter is owed more than one way in to what they can face.
+        let lowest = plan.cells.iter().map(|c| c.tier).min().unwrap_or(1);
+        let shallow = |cell: usize| plan.cells[cell].tier <= lowest + 1;
         while !pool.is_empty() {
-            let table: Vec<(usize, u32)> = pool.iter().enumerate().map(|(n, f)| (n, f.2)).collect();
+            let early = leads.len() < 6 && pool.iter().any(|f| shallow(f.1));
+            let table: Vec<(usize, u32)> = pool
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| !early || shallow(f.1))
+                .map(|(n, f)| (n, f.2))
+                .collect();
             let (i, _, _) = pool.swap_remove(pick(&mut world.rng, &table));
             leads.push(i);
         }
@@ -377,6 +389,7 @@ pub(super) fn before_secrets(
             }
             let crypt = &mut mound.crypt;
             if crypt.great
+                && !crypt.full()
                 && crypt.tombs == 0
                 && crypt.open.len() >= 2
                 && cut_crypt_socket(&mut world, &mut taken, crypt, &mut sockets, Some(size))
@@ -402,11 +415,14 @@ pub(super) fn before_secrets(
             let Some((_, mound)) = raised.iter_mut().find(|(i, _)| i == lead) else {
                 continue;
             };
+            if mound.crypt.full() {
+                continue;
+            }
             add_descent(&mut world, &mut taken, &mut mound.crypt);
             let Some(at) = mound.crypt.descent else {
                 continue;
             };
-            match plan.cell_at(at.x, at.y, 12) {
+            match plan.cell_at(at.x, at.y, 8) {
                 Some(cell) if over[cell] < 2 && stairs.iter().all(|(_, s)| s.distance(at) > 12) => {
                     over[cell] += 1;
                     stairs.push((cell, GridPos::new(maze::MAZE, at.x, at.y)));
@@ -431,7 +447,7 @@ pub(super) fn before_secrets(
         let mut great: Vec<usize> = (0..raised.len())
             .filter(|&k| {
                 let crypt = &raised[k].1.crypt;
-                crypt.great && crypt.tombs == 0 && !crypt.chambers.is_empty()
+                crypt.great && !crypt.full() && crypt.tombs == 0 && !crypt.chambers.is_empty()
             })
             .collect();
         for i in (1..great.len()).rev() {
@@ -639,6 +655,14 @@ pub(crate) struct Opening {
     pub glyph: char,
 }
 
+impl Opening {
+    /// The tile before it, outside what it opens.
+    pub fn beyond(&self) -> (i32, i32) {
+        let (x, y) = self.tiles[0];
+        (x + self.facing.0, y + self.facing.1)
+    }
+}
+
 pub(crate) fn index(level: &Level, x: i32, y: i32) -> usize {
     (y * level.width + x) as usize
 }
@@ -707,6 +731,73 @@ pub(crate) fn carve(
             world.record_picture(site.level, ox, oy, art.as_cut(ox, oy));
         }
     }
+    let (marks, openings) = cut_grid(world, taken, site, stamp.ground, grid, (ox, oy), shaft);
+    (
+        Chamber {
+            role: stamp.role,
+            marks,
+        },
+        openings,
+    )
+}
+
+/// Cuts a great work with its corner at `(ox, oy)`: every room of it a
+/// chamber of its own, and what lies in none of them a passage.
+pub(crate) fn carve_work(
+    world: &mut World,
+    taken: &mut [u16],
+    site: Site,
+    ground: stamp::Ground,
+    work: &Work,
+    (ox, oy): (i32, i32),
+) -> (Vec<Chamber>, Vec<Opening>) {
+    // The smallest first: whoever asks which room a tile is in is told
+    // the first that holds it, and one may lie within another.
+    let mut order: Vec<usize> = (0..work.rooms.len()).collect();
+    order.sort_by_key(|&n| (work.rooms[n].1 .2 * work.rooms[n].1 .3, n));
+    for &n in &order {
+        let (role, (x, y, w, h)) = work.rooms[n];
+        if role != Role::Passage {
+            let rect = (ox + x, oy + y, w, h);
+            world.record_room(site.level, rect, site.zone, role == Role::Lair);
+        }
+    }
+    let (marks, openings) = cut_grid(world, taken, site, ground, &work.grid, (ox, oy), false);
+    let mut chambers: Vec<Chamber> = work
+        .rooms
+        .iter()
+        .map(|(role, _)| Chamber {
+            role: *role,
+            marks: Vec::new(),
+        })
+        .collect();
+    let mut between = Vec::new();
+    for (ch, pos) in marks {
+        match work.room_at(pos.x - ox, pos.y - oy) {
+            Some(n) => chambers[n].marks.push((ch, pos)),
+            None => between.push((ch, pos)),
+        }
+    }
+    if !between.is_empty() {
+        chambers.push(Chamber {
+            role: Role::Passage,
+            marks: between,
+        });
+    }
+    (chambers, openings)
+}
+
+/// Cuts a drawing tile by tile. Comes back with the furniture and sockets
+/// in it, by their glyphs, and the openings on its edge.
+fn cut_grid(
+    world: &mut World,
+    taken: &mut [u16],
+    site: Site,
+    ground: stamp::Ground,
+    grid: &Grid,
+    (ox, oy): (i32, i32),
+    shaft: bool,
+) -> (Vec<(char, GridPos)>, Vec<Opening>) {
     let exits: Vec<Exit> = grid.exits();
     let is_exit = |x: i32, y: i32| exits.iter().any(|e| e.tiles.contains(&(x, y)));
     let mut marks = Vec::new();
@@ -719,7 +810,7 @@ pub(crate) fn carve(
         let i = index(&world.levels[site.level], pos.x, pos.y);
         taken[i] = CARVED;
         world.levels[site.level].set_zone(pos.x, pos.y, site.zone);
-        let ground = match stamp.ground {
+        let ground = match ground {
             stamp::Ground::Earth => Tile::EarthFloor,
             stamp::Ground::Paved => Tile::StoneFloor {
                 variant: world.rng.below_incl(3) as u8,
@@ -783,13 +874,7 @@ pub(crate) fn carve(
             glyph: e.glyph,
         })
         .collect();
-    (
-        Chamber {
-            role: stamp.role,
-            marks,
-        },
-        openings,
-    )
+    (marks, openings)
 }
 
 /// The door, grate, brickwork or false wall of a way through.
@@ -859,7 +944,9 @@ struct Crypt {
     tier: u8,
     great: bool,
     wants: usize,
+    /// The fewest and the most chambers its mound's size promises.
     least: usize,
+    most: usize,
     lair_owed: bool,
     crossings: u32,
     chambers: Vec<Chamber>,
@@ -872,6 +959,11 @@ struct Crypt {
 }
 
 impl Crypt {
+    /// Whether it has all the chambers a mound of its size may have.
+    fn full(&self) -> bool {
+        self.chambers.len() + self.tombs >= self.most
+    }
+
     fn suits(&self, s: &Stamp) -> bool {
         s.tiers.0 <= self.tier.max(1) && (self.great || !s.has_tag("great_barrow"))
     }
@@ -951,7 +1043,23 @@ fn begin_crypt(
     let centre = (plan.rect.0 + plan.rect.2 / 2, plan.rect.1 + plan.rect.3 / 2);
     let mut chambers = Vec::new();
     let mut open: Vec<Opening> = Vec::new();
+    let mut lair_owed = lair && !alone;
+    let mut wants = wants;
+    // Most great barrows were laid out as one thing before the hill was
+    // raised over them. Where the roof has come down nobody can tell.
+    if great && !fallen && world.rng.percent(LAID_OUT) {
+        if let Some((laid, ways)) = lay_out(world, taken, site, mouth, lair_owed) {
+            chambers = laid;
+            open = ways;
+            lair_owed = false;
+            // It is as large as whoever drew it meant it to be.
+            wants = chambers.len();
+        }
+    }
     for _ in 0..12 {
+        if !chambers.is_empty() {
+            break;
+        }
         let stamp = &stamps[pick(&mut world.rng, &table)];
         // Turned so that as much of it as can be lies under the mound.
         let mut turns: Vec<(i32, Grid, i32, i32)> = Vec::new();
@@ -988,7 +1096,6 @@ fn begin_crypt(
             }
             chambers.push(chamber);
             open.extend(openings);
-            break;
         }
     }
 
@@ -998,13 +1105,64 @@ fn begin_crypt(
         great,
         wants,
         least: size.chambers.0 as usize,
-        lair_owed: lair && !alone,
+        most: size.chambers.1 as usize,
+        lair_owed,
         crossings: 0,
         chambers,
         tombs: 0,
         open,
         descent: None,
     }
+}
+
+/// Share of the great barrows whose crypt has a floor plan of its own, in
+/// percent, where there is ground for one.
+const LAID_OUT: u32 = 85;
+
+/// Cuts a great barrow's crypt to one of the floor plans, the stair at
+/// its foot under the mound's mouth. Nothing is cut when none fits.
+fn lay_out(
+    world: &mut World,
+    taken: &mut [u16],
+    site: Site,
+    mouth: GridPos,
+    lord: bool,
+) -> Option<(Vec<Chamber>, Vec<Opening>)> {
+    let style = crate::works::Style {
+        cells: Vec::new(),
+        wet: false,
+        living: false,
+        house: true,
+    };
+    // Every kind has its turn before any comes round again.
+    let mut kinds: Vec<PlanKind> = Vec::new();
+    for _ in 0..PlanKind::ALL.len() * 3 {
+        if kinds.is_empty() {
+            kinds = PlanKind::ALL.to_vec();
+        }
+        let i = world.rng.below_incl(kinds.len() as u32 - 1) as usize;
+        let work = barrows::draw(&mut world.rng, kinds.swap_remove(i), lord, &style);
+        let work = work.transformed(0, world.rng.percent(50));
+        let &(fx, fy) = work.grid.find('<').first()?;
+        let (ox, oy) = (mouth.x - fx, mouth.y - fy);
+        let level = &world.levels[CRYPTS];
+        if !stamp_fits(level, taken, site.zone, &work.grid, ox, oy) {
+            continue;
+        }
+        let ground = stamp::Ground::Paved;
+        let (mut laid, open) = carve_work(world, taken, site, ground, &work, (ox, oy));
+        // What lies along the passages counts with the entry hall: the
+        // crypt's chambers are its rooms.
+        let (rooms, passages): (Vec<Chamber>, Vec<Chamber>) =
+            laid.drain(..).partition(|ch| ch.role != Role::Passage);
+        let mut rooms = rooms;
+        let first = rooms.first_mut()?;
+        first
+            .marks
+            .extend(passages.into_iter().flat_map(|p| p.marks));
+        return Some((rooms, open));
+    }
+    None
 }
 
 /// Hangs chambers on the crypt's free exits, by chance, until it has
@@ -1890,6 +2048,50 @@ mod tests {
         assert!(
             rerolled <= 4,
             "{rerolled} of 40 fields had to be rolled again"
+        );
+    }
+
+    #[test]
+    fn great_barrows_have_floor_plans_and_no_two_are_alike() {
+        // The crypt of a mound, as seen from its stair.
+        let of = |w: &World, n: usize| -> Vec<(i32, i32)> {
+            let level = &w.levels[CRYPTS];
+            let zone = n as u16 + 1;
+            let mouth = w.mounds[n].0;
+            (0..level.height)
+                .flat_map(|y| (0..level.width).map(move |x| (x, y)))
+                .filter(|(x, y)| w.zone_at(GridPos::new(CRYPTS, *x, *y)) == zone)
+                .filter(|(x, y)| level.tile(*x, *y).is_walkable())
+                .map(|(x, y)| (x - mouth.x, y - mouth.y))
+                .collect()
+        };
+        let great = content()
+            .mounds
+            .sizes
+            .iter()
+            .position(|s| s.id == "great_barrow")
+            .unwrap();
+        let mut seen = std::collections::HashSet::new();
+        let mut floor = 0;
+        for seed in 0..6 {
+            let w = generate(seed, &FieldParams::default());
+            for (n, info) in w.mound_info.iter().enumerate() {
+                if info.size as usize != great {
+                    continue;
+                }
+                let least = content().mounds.sizes[great].chambers.0;
+                assert!(info.chambers >= least, "seed {seed}: mound {n}");
+                let plan = of(&w, n);
+                floor += plan.len();
+                assert!(seen.insert(plan), "seed {seed}: mound {n}");
+            }
+        }
+        assert!(seen.len() >= 12, "{} great barrows", seen.len());
+        // Large enough to be worth the digging.
+        assert!(
+            floor / seen.len() >= 150,
+            "{} tiles each",
+            floor / seen.len()
         );
     }
 

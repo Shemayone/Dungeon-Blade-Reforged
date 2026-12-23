@@ -2581,10 +2581,16 @@ func _run_map() -> void:
 	await _key(KEY_KP_5)
 	if not game.state_line().contains(" at 2,"):
 		return _fail("the stair leads down to the maze")
-	# The shambler on the way to the district centre interrupts travel.
-	# Take the passage south of the same landing for a quiet return route.
-	var passage := stair + Vector2i.DOWN * 12
-	await _walk_to(passage, 3)
+	# The dead on the way would interrupt travel. Any floor a dozen tiles
+	# off will do to walk to: where it lies depends on the field.
+	_alone_deep()
+	var passage := stair
+	for far in [12, 11, 13, 10, 14, 9]:
+		for way in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			if passage == stair and await _walk_to(stair + way * far, 3) == 3:
+				passage = stair + way * far
+	if passage == stair:
+		return _fail("a passage leads away from the stair")
 	var near := _place()
 	var steps := await _walk_to(passage, 90)
 	print("walked ", steps, " ", game.state_line())
@@ -2988,6 +2994,8 @@ func _run_discoveries() -> void:
 		await _shot("disturbed_cairn")
 		if _gold_corners(stone):
 			return _fail("the opened hollow should lose its highlight")
+		# Whoever lies under this mound has no part in the throw.
+		_alone_deep()
 		game.dread_line(0)
 		if not game.qa_poltergeist():
 			return _fail("could not stage a poltergeist in the lit chamber")
@@ -3224,6 +3232,8 @@ func _run_bands() -> void:
 	else:
 		# The first cell is the nearer and has the looter's ear.
 		print("no offering to make: ", line)
+	# The cell has moved on, and does not stand in the way.
+	game.deep_line("tomb_cultist", true)
 	# A scavenger, spoken to before it can creep up, gives up at once.
 	line = game.band_line("scavenger")
 	print("set down: ", line)
@@ -3804,8 +3814,7 @@ func _run_puzzles() -> void:
 	# The painting, and the gifts laid wrong and then right.
 	if not game.go_to_puzzle("offering", "painting"):
 		return _fail("the offering puzzle has a painting that can be stood by")
-	_alone()
-	game.deep_line("mourning_shade", true)
+	_alone_deep()
 	game.dread_line(0)
 	if not game.has_light():
 		await _key(KEY_L)
@@ -3837,8 +3846,7 @@ func _run_puzzles() -> void:
 	# Two levers: one alone grinds; the other in time lifts the grate.
 	if not game.go_to_puzzle("levers", "lever0"):
 		return _fail("the lever puzzle has a first lever")
-	_alone()
-	game.deep_line("mourning_shade", true)
+	_alone_deep()
 	game.dread_line(0)
 	await _key(KEY_KP_5)
 	if not game.do_in_reach("Pull the lever"):
@@ -3860,8 +3868,7 @@ func _run_puzzles() -> void:
 	# The closed eye: shut under a light, open after ten turns of dark.
 	if not game.go_to_puzzle("dark", "door"):
 		return _fail("the dark puzzle has a door")
-	_alone()
-	game.deep_line("mourning_shade", true)
+	_alone_deep()
 	game.dread_line(0)
 	if not game.has_light():
 		await _key(KEY_L)
@@ -3919,9 +3926,7 @@ func _run_gaze() -> bool:
 	if not game.go_to_puzzle("gaze", "mosaic"):
 		_fail("the gaze puzzle has a mosaic under the dust")
 		return false
-	_alone()
-	game.deep_line("mourning_shade", true)
-	game.deep_line("stone_warden", true)
+	_alone_deep()
 	game.dread_line(0)
 	if not game.has_light():
 		await _key(KEY_L)

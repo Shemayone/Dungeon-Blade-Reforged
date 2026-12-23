@@ -584,6 +584,10 @@ mod tests {
     #[test]
     fn out_of_the_deep_the_wyrm_comes_up_after_her_until_dawn() {
         let mut w = deep_field(7);
+        // The dead that may lie at the head of the stair are left out of it.
+        for a in w.actors.iter_mut().skip(1) {
+            a.alive &= a.pos.level != crate::maze::MAZE;
+        }
         let wyrm = w.the_wyrm().unwrap();
         let home = w.actor(wyrm).pos;
         w.qa_the_wyrm("her");

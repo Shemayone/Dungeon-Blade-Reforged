@@ -1,13 +1,13 @@
 # District themes
 
-A maze district is one cell of the field's coarse grid, 80 tiles on a side. Its theme decides how it is laid out, what it is built from, who lives in it and what it pays. Each file here is one theme in [RON](https://github.com/ron-rs/ron), and its chamber stamps are in `data/stamps/` under the same name.
+A maze district is one cell of the field's coarse grid, about 80 tiles on a side: the columns are of uneven width, each is cut across at its own heights, and the borders between districts step in and out. A district's counts are scaled by the ground it got. Its theme decides how it is laid out, what it is built from, who lives in it and what it pays. Each file here is one theme in [RON](https://github.com/ron-rs/ron), and its chamber stamps are in `data/stamps/` under the same name.
 
 The eight themes are the ones named in the generator document. All text is original to Dungeon Blade, and the names are working titles until the setting file arrives.
 
 | Theme | Tiers | Layout | Rooms | Side crypts | Most per field |
 | --- | --- | --- | --- | --- | --- |
 | Ossuary galleries | 1 to 2 | `Galleries` | 30 to 42 | 20 to 36 | 3 |
-| Kin vaults | 1 to 2 | `Spine` | 22 to 30 | 40 to 54 | 3 |
+| Kin vaults | 1 to 2 | `Spine` | 22 to 30 | 36 to 50 | 3 |
 | Keepers' quarters | 1 to 3 | `HallAndRooms` | 34 to 46 | 6 to 14 | 2 |
 | Drowned halls | 2 to 3 | `Causeways` | 24 to 32 | 18 to 28 | 2 |
 | Warriors' rest | 2 to 4 | `Ring` | 26 to 32 | 22 to 30 | 2 |
@@ -22,9 +22,30 @@ The counts are sized to the cell. At its largest counts the stamps of a district
 1. The field deals the district a theme allowed at its tier, by `weight`, using no theme more than `max_per_field` times.
 2. The carver draws a room count from `rooms`, a side crypt count from `side_crypts` and a lair count from `lairs`.
 3. It places the `required` rooms first, then deals the rest by `role_shares`. Within a role it picks stamps by their `weight`, from the sets in `stamp_sets`, skipping stamps whose `tiers` exclude the district's tier. Sets are listed most specific first, and a stamp from the first set counts three times as likely as one from a later set.
-4. The `layout` recipe arranges the rooms and cuts the corridors. `Cell` stamps are hung on corridors with their front exit facing in.
-5. `Entry` and `Descent` stamps are placed where the field has decided a way up or down goes. `Lair` stamps go furthest from the district's own entrances.
-6. Tombs get a burial rank from `ranks` and a state from `tomb_states`. Rooms roll contents from `contents`.
+4. The great works in `works` are set down, each drawn afresh, on at most 42% of the ground. The rooms they bring are taken off the counts of step 2.
+5. The corridors are cut, either by the `layout` recipe or, in `woven` percent of districts, from one work to the next. Each recipe bends, slants and shifts its lines by chance, so that no two districts of a theme are cut alike. The rest of the rooms are hung on the corridors. `Cell` stamps are hung with their front exit facing in.
+6. `Entry` and `Descent` stamps are placed where the field has decided a way up or down goes. `Lair` stamps go furthest from the district's own entrances.
+7. Tombs get a burial rank from `ranks` and a state from `tomb_states`. Rooms roll contents from `contents`.
+
+## Great works
+
+A great work is a set piece of many rooms, laid out as one thing by those who dug it. `rust/dungeon_core/src/works.rs` draws them, and no two of a kind come out the same.
+
+| Kind | What it is |
+| --- | --- |
+| `Street` | A corridor with side crypts of one pattern, door facing door |
+| `Star` | An eight-sided hub with a tomb on each slanting side |
+| `GreatHall` | A long hall of pillars with recesses down its walls |
+| `Comb` | A narrow hall with burial fingers cut into both sides |
+| `Catacomb` | Lanes crossing between square piers, the dead in the piers |
+| `Block` | Rooms wall to wall inside one outline |
+| `Enfilade` | Rooms one behind the other on a single axis |
+| `Nested` | A tomb inside a walk that goes all the way round it |
+| `Cloister` | An open court with small rooms on every side |
+| `Procession` | A broad avenue between recesses, to a shrine at its head |
+| `Warren` | Burrows and dens in bare earth |
+| `Cruciform` | Four arms about a crossing, a grave at the end of each |
+| `Rotunda` | A round chamber with a ring of pillars |
 
 ## Layout recipes
 
@@ -52,7 +73,8 @@ Lengths are in tiles and every pair is a lowest and highest value.
 | `layout` | One of the recipes above |
 | `rooms`, `side_crypts`, `lairs` | How many of each to carve. Side crypts are `Cell` stamps and are not counted as rooms |
 | `required`, `role_shares` | Rooms that must exist, and the relative chance of each role for the rest |
-| `corridors` | `width` of side passages, `main_width` of the main way, and the percent of `dead_ends` and `diagonal` cuts |
+| `works` | `count`, the fewest and most great works (a large district gets one more), the relative chance of each of its `kinds`, the percent of districts whose corridors are `woven` from work to work, and `living: true` where people lived in them and few are buried |
+| `corridors` | `width` of side passages, `main_width` of the main way, and the percent of `dead_ends` and `diagonal` cuts. A diagonal way goes a tile over for a tile on |
 | `ground`, `wall_style`, `floor_style` | `Paved` or `Earth`, and art keys for the front end |
 | `rules` | See below |
 | `ranks` | Relative chance of each burial rank for the district's tombs. A stamp is only used for a rank it lists |

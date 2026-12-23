@@ -15,7 +15,8 @@ DistrictTheme(
     lairs: (0, 1),
     required: [(Hall, 3), (Chamber, 2), (Shrine, 1)],
     role_shares: [(Passage, 50), (Tomb, 18), (Chamber, 14), (Hall, 6), (Vault, 6), (Shrine, 3)],
-    corridors: (width: 1, main_width: 2, dead_ends: 8, diagonal: 0),
+    works: (count: (2, 3), kinds: [(Comb, 26), (Catacomb, 26), (Street, 16), (Enfilade, 12), (Block, 12), (GreatHall, 8)], woven: 35),
+    corridors: (width: 1, main_width: 2, dead_ends: 8, diagonal: 10),
     ground: Paved,
     wall_style: "niche_stone",
     floor_style: "worn_flagstone",
@@ -29,7 +30,7 @@ DistrictTheme(
         lit_braziers: 0,
     ),
     ranks: [(Commoner, 89), (Freeholder, 8), (Priest, 2), (Warrior, 1)],
-    tomb_states: (quiet: 56, restless: 10, plundered: 34, restless_per_tier: 8),
+    tomb_states: (quiet: 52, restless: 10, plundered: 38, restless_per_tier: 8),
     contents: (
         empty: 22,
         goods: 16,

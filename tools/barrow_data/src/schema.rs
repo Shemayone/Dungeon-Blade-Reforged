@@ -163,6 +163,8 @@ pub struct DistrictTheme {
     pub required: Vec<(Role, u8)>,
     /// Relative chance of each role for the remaining rooms.
     pub role_shares: Vec<(Role, u32)>,
+    /// The great works set down before the corridors are cut.
+    pub works: WorkShares,
     pub corridors: Corridors,
     pub ground: Ground,
     /// Art keys the front end maps to tiles.
@@ -258,6 +260,40 @@ pub struct Corridors {
     pub dead_ends: u8,
     /// Share of corridors cut on the diagonal, in percent.
     pub diagonal: u8,
+}
+
+/// Which great works a district has.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkShares {
+    /// Fewest and most of them. A large district gets one more.
+    pub count: (u8, u8),
+    /// Relative chance of each kind.
+    pub kinds: Vec<(WorkKind, u32)>,
+    /// Share of such districts, in percent, whose corridors run from one
+    /// work to the next and follow no recipe.
+    pub woven: u32,
+    /// People lived in them, and few are buried.
+    #[serde(default)]
+    pub living: bool,
+}
+
+/// A kind of great work. `data/districts/README.md` says what each is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+pub enum WorkKind {
+    Street,
+    Star,
+    GreatHall,
+    Comb,
+    Catacomb,
+    Block,
+    Enfilade,
+    Nested,
+    Cloister,
+    Procession,
+    Warren,
+    Cruciform,
+    Rotunda,
 }
 
 /// Numbers that change how the game plays inside the district. Percent

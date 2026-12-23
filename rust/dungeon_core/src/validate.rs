@@ -397,7 +397,7 @@ pub struct Shape {
     pub open: u32,
     /// Blocks of rock the floor runs all the way round.
     pub loops: usize,
-    /// Passages that stop at rock.
+    /// Passages that stop at rock, with nothing laid at the end.
     pub dead_ends: usize,
 }
 
@@ -411,6 +411,16 @@ pub fn shape(level: &Level, rect: (i32, i32, i32, i32)) -> Shape {
         level.in_bounds(x, y)
             && (level.tile(x, y).is_walkable() || matches!(level.tile(x, y), Tile::Water { .. }))
     };
+    // A finger of a burial hall stops at its grave, and leads there.
+    let grave_at = |x: i32, y: i32| {
+        [(0, 0), (0, -1), (1, 0), (0, 1), (-1, 0)]
+            .iter()
+            .any(|(dx, dy)| {
+                level
+                    .cell(x + dx, y + dy)
+                    .is_some_and(|c| !c.structures.is_empty())
+            })
+    };
     let mut open = 0;
     let mut dead_ends = 0;
     for y in y0..y0 + h {
@@ -423,7 +433,10 @@ pub fn shape(level: &Level, rect: (i32, i32, i32, i32)) -> Shape {
                 .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
                 .filter(|d| *d != (0, 0) && open_at(x + d.0, y + d.1))
                 .count();
-            if around == 1 && !matches!(level.tile(x, y), Tile::StairsUp | Tile::StairsDown) {
+            if around == 1
+                && !matches!(level.tile(x, y), Tile::StairsUp | Tile::StairsDown)
+                && !grave_at(x, y)
+            {
                 dead_ends += 1;
             }
         }
@@ -513,6 +526,10 @@ pub fn layout_is_healthy(world: &World, profile: &FieldProfile) -> Vec<String> {
     wrong
 }
 
+/// Tiles two districts lie side by side for that make them neighbours
+/// whatever way the border between them strays.
+const SURE_BORDER: i32 = 40;
+
 /// Two to four ways out of every district that has two neighbours, and
 /// every link runs both ways.
 pub fn districts_are_joined(world: &World, profile: &FieldProfile) -> Vec<String> {
@@ -521,8 +538,13 @@ pub fn districts_are_joined(world: &World, profile: &FieldProfile) -> Vec<String
     }
     let ds = world.districts();
     let mut wrong = Vec::new();
+    // Borders are uneven, and only the rectangles about each district
+    // are kept: two are neighbours for certain when they meet along a
+    // good length of a side.
     let beside = |a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)| {
-        (a.0 == b.0 && (a.1 - b.1).abs() == a.3) || (a.1 == b.1 && (a.0 - b.0).abs() == a.2)
+        let over_x = (a.0 + a.2).min(b.0 + b.2) - a.0.max(b.0);
+        let over_y = (a.1 + a.3).min(b.1 + b.3) - a.1.max(b.1);
+        over_x.min(over_y) >= -8 && over_x.max(over_y) >= SURE_BORDER
     };
     for (i, d) in ds.iter().enumerate() {
         let neighbours = ds
