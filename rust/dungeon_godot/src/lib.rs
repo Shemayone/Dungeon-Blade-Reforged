@@ -36,6 +36,7 @@ mod settings;
 mod settlement;
 mod shadows;
 mod status_ui;
+mod stonework;
 mod trade_ui;
 
 /// The version shown on the menu: the workspace's, without a patch

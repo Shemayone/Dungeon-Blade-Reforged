@@ -68,7 +68,7 @@ pub(crate) fn size_name(world: &World, pos: GridPos) -> Option<&'static str> {
     )
 }
 
-fn cell(c: &mut Gd<CanvasItem>, texture: &Gd<Texture2D>, at: Vector2, x: i32, y: i32) {
+pub(crate) fn cell(c: &mut Gd<CanvasItem>, texture: &Gd<Texture2D>, at: Vector2, x: i32, y: i32) {
     let side = Vector2::splat(TILE);
     let source = Vector2::new(x as f32, y as f32) * TILE;
     c.draw_texture_rect_region(texture, Rect2::new(at, side), Rect2::new(source, side));
