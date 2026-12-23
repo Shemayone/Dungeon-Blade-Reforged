@@ -4442,7 +4442,7 @@ impl Game {
     }
 
     /// The village for its scripted run, which can set the hour and the
-    /// place first (`World::qa_village`).
+    /// place first (`World::qa_village`), and go up to somebody.
     #[func]
     fn village_line(&mut self, what: GString) -> GString {
         if !what.is_empty() {
@@ -4457,6 +4457,18 @@ impl Game {
             self.refresh_ui();
         }
         GString::from(self.world.village_line_qa().as_str())
+    }
+
+    /// Goes up to somebody of the village and speaks to them.
+    #[func]
+    fn village_talk(&mut self, id: GString) -> bool {
+        self.village_line(id.clone());
+        let folk = self.world.villagers();
+        let Some(v) = folk.into_iter().find(|v| v.id == id.to_string()) else {
+            return false;
+        };
+        self.perform(InteractionTarget::Walker(v.pos), Interaction::Talk);
+        self.dialogue_open()
     }
 
     /// Street positions and the last reply from a buyer, for the market run.

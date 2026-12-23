@@ -456,7 +456,7 @@ The `riddles` scenario hears the knock, plays through the slab and in the hall, 
 
 The `ground` scenario goes down from the map onto the moor, over its edge and back up, finds a lone cairn, and walks a hexagon of each kind of ground with its map. `surroundings` does the same round a burial field: off it over the edge, back onto it, and up to the map.
 
-The `village` scenario goes down into the village, stands by five of its people on their strips, looks at the street, the forge and the map of the ground, and goes through dusk, evening and night in the alehouse with a talk and the counter. `village_line("evening bar")` sets the hour (`dawn`, `noon`, `dusk`, `evening`, `night`) and then the place (`green`, `street`, `door`, `bar` or anybody's id), and always tells who is where.
+The `village` scenario goes down into the village, stands by five of its people on their strips, looks at the street, the forge and the map of the ground, and goes through dusk, evening and night in the alehouse with a talk and the counter. `village_line("evening bar")` sets the hour (`dawn`, `noon`, `dusk`, `evening`, `night`) and then the place (`green`, `street`, `door`, `bar` or anybody's id), and always tells who is where. `village_talk("tam")` goes up to somebody and speaks to them.
 
 The `wildlife` scenario goes down into an oak wood, sets animals beside the looter and walks at them until they run, cuts up a dead deer, lays one of each kind out dead and has a boar give warning. `wildlife_line("deer 4 6")` sets down four deer six tiles east, `wildlife_line("fell fox")` drops a dead fox in reach, and an empty string counts them.
 

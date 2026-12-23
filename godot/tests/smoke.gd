@@ -2320,12 +2320,12 @@ func _run_village() -> void:
 	print("counter: ", game.silver_line())
 	await _shot("village_counter")
 	await _key(KEY_ESCAPE)
-	line = game.village_line("tam")
-	if not game.do_in_reach("Talk to Tam"):
-		return _fail("Tam drinks at the alehouse of an evening: " + line)
-	print("tam: ", game.dialogue_line())
-	await _shot("village_tam")
-	await _key(KEY_ESCAPE)
+	for who in ["farrier", "hob", "jenet", "corm", "tam", "sele"]:
+		if not game.village_talk(who):
+			return _fail(who + " can be talked with of an evening: " + game.village_line(""))
+		print(who, ": ", game.dialogue_line())
+		await _shot("village_talk_" + who)
+		await _key(KEY_ESCAPE)
 	line = game.village_line("night corm")
 	await _shot("village_asleep")
 	await _finish()
