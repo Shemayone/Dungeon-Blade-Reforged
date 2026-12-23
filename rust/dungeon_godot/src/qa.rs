@@ -81,7 +81,10 @@ pub(crate) fn magic_arena(case: &str, seed: u64) -> Option<World> {
             world.qa_school_supplies()?;
             return Some(world);
         }
-        "study" => return Some(world),
+        "study" => {
+            world.qa_write_scroll(RiteId::BlackFire)?;
+            return Some(world);
+        }
         "fire" | "miss" => RiteId::BlackFire,
         "light" | "critical" | "dark" => RiteId::CorpseLight,
         "mend" => RiteId::BloodMend,
