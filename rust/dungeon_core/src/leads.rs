@@ -206,15 +206,30 @@ pub(crate) struct Text {
     lines: BTreeMap<String, String>,
 }
 
+pub(crate) fn read_text(source: &str) -> Result<Text, String> {
+    let t: Text = ron::from_str(&crate::text::fill(source)).map_err(|e| e.to_string())?;
+    crate::talk::validate(&t.talk)?;
+    Ok(t)
+}
+
 pub(crate) fn text() -> &'static Text {
     static TEXT: OnceLock<Text> = OnceLock::new();
     TEXT.get_or_init(|| {
-        let source = crate::text::fill(include_str!("../../../data/text/leads.ron"));
-        let t: Text = ron::from_str(&source).expect("data/text/leads.ron");
-        if let Err(why) = crate::talk::validate(&t.talk) {
-            panic!("data/text/leads.ron: {why}");
+        // A debug game reads the writer's own copy, so that a conversation
+        // changed in tools/dialogue is there on the next start. A draft
+        // that does not hold together is left alone, and the log says why.
+        if cfg!(debug_assertions) {
+            let path =
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/text/leads.ron");
+            if let Ok(draft) = std::fs::read_to_string(path) {
+                match read_text(&draft) {
+                    Ok(t) => return t,
+                    Err(e) => eprintln!("Using built-in leads. data/text/leads.ron: {e}"),
+                }
+            }
         }
-        t
+        read_text(include_str!("../../../data/text/leads.ron"))
+            .unwrap_or_else(|e| panic!("data/text/leads.ron: {e}"))
     })
 }
 

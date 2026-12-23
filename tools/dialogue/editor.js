@@ -1,18 +1,15 @@
 "use strict";
 const $ = selector => document.querySelector(selector);
-const {parse, write, inspect, kind, books, termsOf} = DialogueBook;
+const {parse, write, inspect, kind, books, termsOf, changed: dirty} = DialogueBook;
 const meetingLabels = {line:"Opening line", reply:"Player’s question", follow:"Speaker’s answer"};
 const portraits = ["fence", "smith", "outfitter", "keeper", "diggers", "bonesetter", "witch",
     "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil", "speaking_blade",
     "chamberlain", "maelis", "wyrm"];
-const talkers = {Fighter:"varashi", Lover:"vergevil", Diggers:"diggers", Witch:"witch", Sorceress:"patron",
-    Guide:"radnar", Smith:"smith", Blade:"speaking_blade",
-    Chamberlain:"chamberlain", Keepers:"keepers", Doorkeeper:"keepers", Wyrm:"wyrm", Maelis:"maelis"};
 const art = "../../godot/art/";
 const library = new Map();
+const disk = new Map(); // Handles of files that Save can write to.
 let book, group, activeField, names;
 const changed = f => f.value !== f.original;
-const dirty = b => b.fields.some(changed);
 const unsaved = () => [...library.values()].some(dirty);
 
 function node(tag, text, className = "") {
@@ -28,7 +25,6 @@ function status(message, error = false) {
 }
 
 function speaker(g) {
-    if (g.who) return talkers[g.who] ?? g.who.toLowerCase();
     if (book.type === "tutorial") return "radnar";
     if (book.type === "varashi") return "varashi";
     if (book.type === "story" && g.key.startsWith("patron/")) return "patron";
@@ -75,8 +71,8 @@ function preview() {
     const box = $("#preview");
     box.replaceChildren();
     const meeting = book.type === "meetings";
-    for (const f of meeting || group.who ? group.fields : [activeField]) {
-        const reply = meeting ? f.path[1] === "reply" : f.path[2] === "ask" && !!group.who;
+    for (const f of meeting ? group.fields : [activeField]) {
+        const reply = meeting && f.path[1] === "reply";
         let value = resolve(f.value);
         if (meeting) {
             value = value.replaceAll("{looter}", () => $("#looter").value)
@@ -134,7 +130,7 @@ function refresh() {
         choice.textContent = b.name + (dirty(b) ? " *" : "");
     }
     const edits = book.fields.filter(changed).length;
-    $("#save").disabled = !!errors;
+    $("#save").disabled = !!errors || !canSave();
     status(errors ? "Check the sections marked ! before saving." :
         edits ? book.name + "  ·  " + edits + " unsaved edit" + (edits === 1 ? "" : "s") :
         book.name + "  ·  No unsaved changes in this file", !!errors);
@@ -184,8 +180,6 @@ function search() {
 
 function selectBook() {
     book = library.get($("#book").value);
-    $("#welcome").hidden = true;
-    $("main").hidden = false;
     $("#search").value = "";
     $("nav").replaceChildren();
     for (const g of book.groups) {
@@ -205,17 +199,57 @@ function selectBook() {
     selectGroup(book.groups[0]);
 }
 
-async function openFiles(files) {
+const talk = () => library.get("leads")?.tree;
+const targets = () => disk.size ? [...library.values()].filter(dirty) : [view === "branches" ? library.get("leads") : book].filter(Boolean);
+const canSave = () => targets().length > 0;
+let view = "lines";
+
+function show(next) {
+    view = next;
+    $("#welcome").hidden = true;
+    $("#views").hidden = !talk();
+    $("#branches").hidden = view !== "branches";
+    $("main").hidden = view !== "lines";
+    for (const v of ["branches", "lines"]) $("#view-" + v).setAttribute("aria-selected", String(v === view));
+    if (view === "branches") Branches.open(talk(), context(), branchStatus);
+    else refresh();
+}
+
+// What the branches need from the other files.
+function context() {
+    const under = (type, first, last) => new Map((library.get(type)?.fields ?? [])
+        .filter(f => f.path[0] === first && (!last || f.path.at(-1) === last)).map(f => [f.path[1], f.value]));
+    const leads = library.get("leads").fields;
+    const beats = under("story", "beats");
+    const camp = library.get("camp")?.groups.map(g => [g.label.toLowerCase(), g.fields.find(f => f.path.at(-1) === "name")?.value]) ?? [];
+    return {
+        terms: names, beats: beats.size ? beats : undefined, people: new Map(camp.filter(([, name]) => name)),
+        greetings: new Map(leads.filter(f => f.path[0] === "greetings").map(f => [f.path.slice(1).join("/"), f.value])),
+        back: leads.find(f => f.path[0] === "back")?.value, leave: leads.find(f => f.path[0] === "leave")?.value,
+    };
+}
+
+function branchStatus(message, error) {
+    if (view !== "branches") return;
+    const stops = Branches.stops(talk());
+    $("#save").disabled = !!stops || !canSave();
+    if (message) return status(message, error);
+    status(stops ? stops + (stops === 1 ? " problem keeps" : " problems keep") + " this from being saved, because the game would refuse the file. Click the problem count to see them." :
+        dirty(library.get("leads")) ? "Unsaved changes." : disk.size ? "No unsaved changes. Save writes into the folder you opened." : "No unsaved changes.", !!stops);
+}
+
+// `picked`: [{name, file, handle}]. Without a handle Save asks where.
+async function openFiles(picked) {
     try {
-        const selected = [...files].filter(f => /\.ron$/i.test(f.name) &&
+        const selected = picked.filter(f => /\.ron$/i.test(f.name) &&
             (books.includes(kind(f.name)) || kind(f.name) === "names"));
         if (!selected.length) throw Error("Choose a dialogue file or the game’s data/text folder.");
-        const incoming = new Map();
-        for (const file of selected) {
-            const source = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(await file.arrayBuffer());
-            const next = parse(source, file.name);
+        const incoming = new Map(), handles = new Map();
+        for (const {name, file, handle} of selected) {
+            const next = parse(await read(file), name);
             if (incoming.has(next.type)) throw Error("Choose only one copy of " + next.type + ".ron.");
             incoming.set(next.type, next);
+            if (handle) handles.set(next.type, handle);
         }
         const replacements = [...incoming.keys()].filter(k => library.has(k) && dirty(library.get(k)));
         if (replacements.length && !confirm("Discard unsaved edits to " + replacements.join(", ") + "?")) return;
@@ -225,56 +259,110 @@ async function openFiles(files) {
             $("#terms").replaceChildren(new Option("Insert a name…", ""));
             for (const [k,v] of names) $("#terms").append(new Option(v + "  [" + k + "]", "[" + k + "]"));
         }
+        // A folder replaces what was open, so that Save has one meaning.
+        if (handles.size || disk.size) { library.clear(); disk.clear(); }
         for (const [k,b] of incoming) library.set(k, b);
+        for (const [k,h] of handles) disk.set(k, h);
         if (!library.size) return status("Names loaded. Now choose a dialogue file.");
+        $("#save").textContent = disk.size ? "Save" : "Save as…";
         const keys = books.filter(k => library.has(k));
         $("#book").replaceChildren(...keys.map(k => new Option(library.get(k).name, k)));
         $("#book").value = keys.find(k => incoming.has(k)) ?? book.type;
         selectBook();
+        show(talk() && (incoming.has("leads") || view === "branches") ? "branches" : "lines");
     } catch (e) {
         status(e.message, true);
     }
 }
 
-async function save() {
-    if (!book || $("#save").disabled) return;
-    const target = book;
+const read = async file => new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(await file.arrayBuffer());
+
+async function openFolder() {
+    if (!window.showDirectoryPicker) return $("#directory").click();
     try {
+        let folder = await window.showDirectoryPicker({id:"dungeon-blade-text", mode:"readwrite"});
+        // The checkout, its data folder and data/text will all do.
+        for (const inner of ["data", "text"]) {
+            folder = await folder.getDirectoryHandle(inner).catch(() => folder);
+        }
+        const picked = [];
+        for await (const [name, handle] of folder.entries()) {
+            const type = kind(name);
+            if (handle.kind === "file" && name === type + ".ron" && (books.includes(type) || type === "names")) {
+                picked.push({name, handle, file: await handle.getFile()});
+            }
+        }
+        await openFiles(picked);
+    } catch (e) {
+        if (e.name !== "AbortError") status("Could not open the folder. " + e.message, true);
+    }
+}
+
+// Puts what was saved in the place of what was open.
+function settle(target, saved) {
+    // A writer could have continued editing while a slow disk flushed.
+    if (library.get(target.type) !== target || write(target, names) !== saved.source) return false;
+    library.set(target.type, saved);
+    if (target.type === "leads" && saved.tree) Branches.saved(saved.tree);
+    if (book === target) {
+        const oldKey = group.key;
+        selectBook();
+        selectGroup(book.groups.find(g => g.key === oldKey));
+    }
+    return true;
+}
+
+const live = ["meetings", "leads"]; // A debug game reads these when it starts.
+const advice = types => types.every(t => live.includes(t)) ? " Start the debug game again to hear it." : " Run build.bat to build the game with the new lines.";
+
+async function saveFolder() {
+    const done = [];
+    for (const target of targets()) {
+        const source = write(target, names), handle = disk.get(target.type);
+        const saved = parse(source, target.name);
+        if (await read(await handle.getFile()) !== target.source &&
+            !confirm(target.name + " was changed by something else since you opened it. Write over that?")) continue;
+        const stream = await handle.createWritable();
+        await stream.write(source);
+        await stream.close();
+        settle(target, saved);
+        done.push(target.type);
+    }
+    if (view === "lines") refresh();
+    else branchStatus();
+    if (done.length) status("Saved " + done.map(t => t + ".ron").join(", ") + "." + advice(done));
+}
+
+let saving = false;
+async function save() {
+    if (saving || !library.size || $("#save").disabled) return;
+    saving = true;
+    try {
+        if (disk.size) return await saveFolder();
+        const [target] = targets();
         const source = write(target, names);
         const saved = parse(source, target.name);
         const data = new Blob([source], {type:"text/plain;charset=utf-8"});
         const filename = target.type + ".ron";
-        let message;
-        if (window.showSaveFilePicker) {
-            const handle = await window.showSaveFilePicker({suggestedName:filename,
-                types:[{description:"Game dialogue", accept:{"text/plain":[".ron"]}}]});
-            const stream = await handle.createWritable();
-            await stream.write(data);
-            await stream.close();
-            message = "Saved " + handle.name + ".";
-        } else {
+        if (!window.showSaveFilePicker) {
             const link = document.createElement("a");
             link.href = URL.createObjectURL(data);
             link.download = filename;
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 60000);
             // The browser may cancel a download without notifying the page.
-            status("Download requested. Copy " + filename + " from Downloads into data/text. Edits stay marked until you reopen the copy.");
-            return;
+            return status("Download requested. Copy " + filename + " from Downloads into data/text. Edits stay marked until you reopen the copy.");
         }
-        // A writer could have continued editing while a slow disk flushed.
-        if (library.get(target.type) !== target || target.fields.some((f,i) => f.value !== saved.fields[i].value)) return;
-        library.set(target.type, saved);
-        if (book === target) {
-            const oldKey = group.key;
-            selectBook();
-            selectGroup(book.groups.find(g => g.key === oldKey));
-            status(message + (target.type === "meetings" ?
-                " Restart the debug game to read data/text/meetings.ron. Rebuild for exports." :
-                " Rebuild the game to use the new lines."));
-        }
+        const handle = await window.showSaveFilePicker({suggestedName:filename,
+            types:[{description:"Game dialogue", accept:{"text/plain":[".ron"]}}]});
+        const stream = await handle.createWritable();
+        await stream.write(data);
+        await stream.close();
+        if (settle(target, saved)) status("Saved " + handle.name + "." + advice([target.type]));
     } catch (e) {
         if (e.name !== "AbortError") status("Could not save. " + e.message, true);
+    } finally {
+        saving = false;
     }
 }
 
@@ -286,12 +374,21 @@ $("#looter").oninput = preview;
 $("#search").oninput = search;
 $("#book").onchange = selectBook;
 $("#save").onclick = save;
-for (const [button, picker] of [["#folder","#directory"], ["#open","#files"], ["#start","#directory"], ["#browse","#files"]]) {
-    $(button).onclick = () => $(picker).click();
-    $(picker).onchange = e => {openFiles(e.target.files); e.target.value = "";};
+$("#view-branches").onclick = () => show("branches");
+$("#view-lines").onclick = () => show("lines");
+$("#folder").onclick = $("#start").onclick = openFolder;
+$("#open").onclick = $("#browse").onclick = () => $("#files").click();
+for (const picker of ["#directory", "#files"]) {
+    $(picker).onchange = e => {
+        openFiles([...e.target.files].map(file => ({name: file.name, file})));
+        e.target.value = "";
+    };
 }
 window.ondragover = e => e.preventDefault();
-window.ondrop = e => {e.preventDefault(); openFiles(e.dataTransfer.files);};
+window.ondrop = e => {
+    e.preventDefault();
+    openFiles([...e.dataTransfer.files].map(file => ({name: file.name, file})));
+};
 window.onbeforeunload = e => {
     if (unsaved()) {
         e.preventDefault();
@@ -301,6 +398,7 @@ window.onbeforeunload = e => {
 window.onkeydown = e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        save();
+        document.activeElement?.blur?.();
+        setTimeout(save);
     }
 };

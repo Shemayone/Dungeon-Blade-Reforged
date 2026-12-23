@@ -535,6 +535,17 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### An editor for branches, 23 December 2026 (no save change)
+
+Petr: "I need dialogue editor so I can review or edit dialogues or even modify branches." The Dialogue desk of 0.81 changed words and hid the links.
+
+- **Built:** a Branches page in `tools/dialogue`: every conversation of `talk` in `leads.ron` as a map, with new, linked, moved and cut branches, conditions, checks, regard, journal pages and deeds in plain words, undo, and a trial that plays the talk by the same conditions. Save writes into the opened folder.
+- **It stays outside the game.** It is a page opened from the checkout, with no server and no install, because it edits source files that a player does not have.
+- **It refuses what `talk::validate` refuses.** Saving is shut until the file would load. Limits that only the tests hold are warnings.
+- **A line keeps its id once saved,** since saves know it by a hash of it. The ids the rules look up cannot be deleted. `test.js` compares both lists with the Rust source.
+- **A debug game reads `leads.ron` from the checkout** at the start, as it does `meetings.ron`, so a change needs no build.
+- **Owed:** the other files (first meetings, camp lines, errands) have a fixed course in Rust, so there only the words can be changed.
+
 ### Fields that lie differently, 23 December 2026 (no save change)
 
 Petr: "Layout of cairns map should look more diverse and detailed." Every field was the same rings round one hill on plain grass.

@@ -818,6 +818,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_draft_that_does_not_hold_together_is_refused_with_the_reason() {
+        let source = include_str!("../../../data/text/leads.ron");
+        assert!(crate::leads::read_text(source).is_ok());
+        let broken = source.replace("then: [\"fire_pray\"", "then: [\"fire_gone\"");
+        let why = crate::leads::read_text(&broken).map(|_| ()).unwrap_err();
+        assert!(why.contains("fire leads to fire_gone"), "{why}");
+        assert!(crate::leads::read_text(&source[..source.len() / 2]).is_err());
+    }
+
+    #[test]
     fn every_page_fits_and_every_reply_has_a_key() {
         for n in &text().talk {
             // Two more lead back and out.
