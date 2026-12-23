@@ -62,7 +62,12 @@ impl World {
             || GridPos::new(SURFACE, level.width / 2, level.height / 2),
             |(p, _)| p,
         );
-        at.distance(center) >= (level.height as u32 * RULES.outer_percent / 200)
+        // By the size of the field, whatever lies round it.
+        let height = self
+            .setting
+            .hex
+            .map_or(level.height, |_| self.setting.own.3);
+        at.distance(center) >= (height as u32 * RULES.outer_percent / 200)
     }
 
     /// At generation, on the road and after a spent action. Leave the

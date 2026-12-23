@@ -5,12 +5,14 @@
 //! One PPM a hexagon, a pixel a tile, named by its column and row: put side
 //! by side with the edges over each other they are the drawn map again.
 //! `all` for the hexagons draws every one that can be walked, and `cairns`
-//! those with lone cairns. With `-` for the folder nothing is drawn: each is
+//! those with lone cairns, and `fields` the first twelve burial fields with
+//! the country round them. With `-` for the folder nothing is drawn: each is
 //! made and what the generator's checks find is printed.
 
 use dungeon_core::country::map;
+use dungeon_core::region::Region;
 use dungeon_core::tile::{Cover, Growth, Tile, MOUND_ENTRANCE};
-use dungeon_core::{ground, wild, World};
+use dungeon_core::{field, ground, validate, wild, World};
 
 fn colour(world: &World, x: i32, y: i32) -> [u8; 3] {
     let level = &world.levels[0];
@@ -53,18 +55,32 @@ fn main() {
     };
     let seed: u64 = seed.parse().expect("a seed");
     let m = map();
+    let region = Region::new(seed);
     let cairns = wild::lone_cairns(seed);
     let all: Vec<u16> = match hexes.first().map(String::as_str) {
         Some("all") => m.hexes().filter(|h| m.turns(*h).is_some()).collect(),
         Some("cairns") => cairns.keys().copied().collect(),
+        Some("fields") => (0..12).map(|n| m.field(n)).collect(),
         _ => hexes.iter().map(|h| h.parse().expect("a number")).collect(),
     };
     for h in all {
         let (q, r) = m.place(h);
         let began = std::time::Instant::now();
-        let world = wild::generate(seed, h);
+        let field = (0..12).find(|n| m.field(*n) == h);
+        let world = match field {
+            Some(n) => field::generate(region.slots[n].seed, &region.params(n)),
+            None => wild::generate(seed, h),
+        };
+        let place = field.map_or(String::new(), |n| {
+            let wrong = validate::validate(&world, &region.params(n));
+            format!(
+                " {} {} {wrong:?}",
+                region.slots[n].profile,
+                region.lie(n).id
+            )
+        });
         println!(
-            "{h} ({q}, {r}) {} mounds {} in {:?} {}",
+            "{h} ({q}, {r}) {}{place} mounds {} in {:?} {}",
             m.ground(h).key,
             world.mounds().len(),
             began.elapsed(),

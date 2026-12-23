@@ -194,7 +194,7 @@ impl World {
         if self.is_open_sky(level) {
             // The barrows by night have their own, harder table. The open
             // country has the meetings of the map (`wild_settle`).
-            if self.surface_night() && self.in_the_wild().is_none() {
+            if self.surface_night() && !self.on_open_land(self.player().pos) {
                 self.under_turns += turns;
                 while self.under_turns >= CHECK_EVERY && self.over.is_none() {
                     self.under_turns -= CHECK_EVERY;

@@ -183,6 +183,21 @@ pub(crate) struct MazePlan {
 }
 
 impl MazePlan {
+    /// The same maze under a part of a larger level.
+    pub fn embed(&mut self, (dx, dy): (i32, i32), (w, h): (i32, i32)) {
+        let mut ground = vec![ROCK; (w * h) as usize];
+        for (i, own) in self.ground.iter().enumerate() {
+            let (x, y) = (i as i32 % self.width, i as i32 / self.width);
+            ground[((y + dy) * w + x + dx) as usize] = *own;
+        }
+        self.ground = ground;
+        self.width = w;
+        for cell in &mut self.cells {
+            cell.rect.0 += dx;
+            cell.rect.1 += dy;
+        }
+    }
+
     /// Whose ground a tile is, if anyone's.
     fn owner(&self, x: i32, y: i32) -> Option<usize> {
         if x < 0 || y < 0 || x >= self.width {

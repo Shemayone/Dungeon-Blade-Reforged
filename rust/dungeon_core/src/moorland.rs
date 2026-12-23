@@ -5,7 +5,8 @@
 
 use crate::entity::{Scenery, StructureKind};
 use crate::field::{flood, stage_rng, SURFACE};
-use crate::lie::{Course, Lay, Lie, Noise};
+use crate::ground::Land;
+use crate::lie::{Around, Course, Lay, Lie, Noise};
 use crate::rings::Plan;
 use crate::rng::Rng;
 use crate::stamp::DIR4;
@@ -29,6 +30,11 @@ struct Moor<'a> {
     /// Mire and pools keep off this ground, whose edge wanders.
     dry: Vec<bool>,
     trail: (i32, i32),
+    /// The field's own part of the level: left, top, width, height.
+    own: (i32, i32, i32, i32),
+    /// Which tiles are the field's to paint, where the ground of its
+    /// hexagon lies round it. All of them, for a field by itself.
+    ours: Option<Vec<bool>>,
 }
 
 impl Moor<'_> {
@@ -38,6 +44,16 @@ impl Moor<'_> {
 
     fn inside(&self, x: i32, y: i32, edge: i32) -> bool {
         x >= edge && y >= edge && x < self.w - edge && y < self.h - edge
+    }
+
+    /// Tiles from the edge of the field's own part, under nothing off it.
+    fn edge(&self, x: i32, y: i32) -> i32 {
+        let (x0, y0, w, h) = self.own;
+        (x - x0).min(y - y0).min(x0 + w - 1 - x).min(y0 + h - 1 - y)
+    }
+
+    fn ours(&self, x: i32, y: i32) -> bool {
+        self.ours.as_ref().is_none_or(|o| o[self.i(x, y)])
     }
 
     /// The way in from the camp stays as it is.
@@ -161,6 +177,7 @@ pub(crate) fn paint(
     lay: &Lay,
     plans: &[Plan],
     margin: i32,
+    around: Option<&Around>,
 ) {
     let (w, h) = lay.size;
     let mut rng = stage_rng(seed, "moorland");
@@ -183,15 +200,22 @@ pub(crate) fn paint(
             }
         }
     }
-    let moor = Moor {
+    let (dx, dy) = around.map_or((0, 0), |a| a.shift);
+    let mut moor = Moor {
         lay,
         w,
         h,
         margin,
         near,
         dry,
-        trail: (w / 2, h - margin - 2),
+        trail: (w / 2, h - dy - margin - 2),
+        own: (dx, dy, w - 2 * dx, h - 2 * dy),
+        ours: None,
     };
+    if let Some(around) = around {
+        moor.ours = Some(lay_the_land(world, &moor, &around.land, &wet, &grain));
+    }
+    let moor = moor;
     let level = |world: &World, x: i32, y: i32| world.levels[SURFACE].tile(x, y);
 
     run_water(world, &moor, &grain);
@@ -206,7 +230,7 @@ pub(crate) fn paint(
     );
     for y in 0..h {
         for x in 0..w {
-            if !reached[moor.i(x, y)] && open_tile(level(world, x, y)) {
+            if !reached[moor.i(x, y)] && open_tile(level(world, x, y)) && moor.ours(x, y) {
                 let variant = rng.below_incl(1) as u8;
                 world.levels[SURFACE].set_tile(x, y, Tile::Bog { variant });
             }
@@ -215,6 +239,51 @@ pub(crate) fn paint(
     grow_cover(world, &moor, lie, &wet, &grain, &mut rng);
     set_stones(world, &moor);
     plant(world, &moor, lie, &ways, &mut rng);
+}
+
+/// Lays the ground of the hexagon round the field, and says what is left
+/// to it: the mounds and the ground between them, with an edge that wanders
+/// into the country's.
+fn lay_the_land(
+    world: &mut World,
+    moor: &Moor,
+    land: &Land,
+    wet: &Noise,
+    grain: &Noise,
+) -> Vec<bool> {
+    let mut ours = vec![false; (moor.w * moor.h) as usize];
+    for y in 0..moor.h {
+        for x in 0..moor.w {
+            let i = moor.i(x, y);
+            // The field has no corners, and no straight side.
+            let (x0, y0, w, h) = moor.own;
+            let across = (2 * (x - x0) - w) as f32 / w as f32;
+            let down = (2 * (y - y0) - h) as f32 / h as f32;
+            let out = (across * across * across * across + down * down * down * down)
+                .sqrt()
+                .sqrt();
+            let sway = 0.75 * wet.get(x, y) + 0.25 * grain.get(x, y);
+            let inward = (1. - out) * h as f32 / 2. + 14. - 62. * sway;
+            ours[i] = inward > 0.
+                || moor.near[i] <= DRY + 2
+                || moor.lay.water[i] > 0.
+                || moor.by_trail(x, y) && y <= moor.trail.1 + 12;
+            // Whoever comes to a field has seen what it lies in, but not the
+            // mounds.
+            if !ours[i] && moor.near[i] as f32 >= 6. + 8. * grain.get(x, y) {
+                world.levels[SURFACE].remember_at(x, y);
+            }
+            if !ours[i] && world.levels[SURFACE].tile(x, y) != Tile::Path {
+                world.levels[SURFACE].set_tile(x, y, land.tile(x, y));
+            }
+        }
+    }
+    for (x, y, kind) in land.stones() {
+        if !ours[moor.i(x, y)] {
+            world.spawn_structure(StructureKind::Scenery(kind), GridPos::new(SURFACE, x, y));
+        }
+    }
+    ours
 }
 
 /// Meres and the streams that feed and drain them.
@@ -255,7 +324,7 @@ fn run_water(world: &mut World, moor: &Moor, grain: &Noise) {
             // A pool in the wider reaches, never so long that there is no
             // wading place beside it.
             let room = moor.near[moor.i(x, y)] >= DRY + 2;
-            if broad && room && n % 23 > 9 && moor.inside(x, y, moor.margin) {
+            if broad && room && n % 23 > 9 && moor.edge(x, y) >= moor.margin {
                 surface.set_tile(x, y, Tile::Water { deep: true });
             }
         }
@@ -278,6 +347,7 @@ fn spread_marsh(
         for x in 0..moor.w {
             let i = moor.i(x, y);
             if !moor.soaks(x, y)
+                || !moor.ours(x, y)
                 || moor.lay.never[i]
                 || !matches!(
                     world.levels[SURFACE].tile(x, y),
@@ -286,7 +356,12 @@ fn spread_marsh(
             {
                 continue;
             }
-            let edge = x.min(y).min(moor.w - 1 - x).min(moor.h - 1 - y);
+            // A field in its country has no rim of its own.
+            let edge = if moor.ours.is_some() {
+                99
+            } else {
+                moor.edge(x, y)
+            };
             let from_edge = (1. - (edge - moor.margin) as f32 / 26.).clamp(0., 1.);
             let n = wet.get(x, y) * 0.75 + grain.get(x, y) * 0.25;
             let outer = (1. - edge as f32 / moor.margin as f32).max(0.);
@@ -318,7 +393,7 @@ fn lay_ways(world: &mut World, moor: &Moor, grain: &Noise, rng: &mut Rng) -> Vec
     for way in &moor.lay.ways {
         let surface = &world.levels[SURFACE];
         let dry = |x: i32, y: i32| {
-            moor.inside(x, y, moor.margin - 2)
+            moor.edge(x, y) >= moor.margin - 2
                 && moor.near[moor.i(x, y)] >= 2
                 && !((x - trail.0).abs() <= 3 && y > trail.1 - 6)
         };
@@ -453,6 +528,9 @@ fn grow_cover(
                 continue;
             };
             let i = moor.i(x, y);
+            if !moor.ours(x, y) {
+                continue;
+            }
             let (high, low) = (moor.lay.high[i], moor.lay.low[i]);
             let g = grain.get(x, y);
             let cover = if shore[i] as f32 <= 1.2 + 3.5 * g * wet.get(x, y) + low {
@@ -482,7 +560,7 @@ fn grow_cover(
 /// Whether a thing may stand on a tile without closing a lane: all the
 /// ground about it is open, so whoever comes can walk round it.
 fn stands(world: &World, moor: &Moor, x: i32, y: i32, apart: i32) -> bool {
-    moor.inside(x, y, moor.margin)
+    moor.edge(x, y) >= moor.margin
         && moor.near[moor.i(x, y)] >= 2
         && !moor.by_trail(x, y)
         && matches!(world.levels[SURFACE].tile(x, y), Tile::Grass { .. })
@@ -516,11 +594,12 @@ fn plant(world: &mut World, moor: &Moor, lie: &Lie, ways: &[bool], rng: &mut Rng
     let grove = Noise::new(rng, (moor.w, moor.h), 14);
     let brake = Noise::new(rng, (moor.w, moor.h), 11);
     let woods = (lie.woods as f32 / 100. - 1.) * 0.08;
-    let tries = moor.w * moor.h / 12;
+    let (x0, y0, w, h) = moor.own;
+    let tries = w * h / 12;
     for _ in 0..tries {
         let (x, y) = (
-            rng.range(moor.margin, moor.w - moor.margin - 1),
-            rng.range(moor.margin, moor.h - moor.margin - 1),
+            x0 + rng.range(moor.margin, w - moor.margin - 1),
+            y0 + rng.range(moor.margin, h - moor.margin - 1),
         );
         let i = moor.i(x, y);
         let roll = rng.below_incl(999);

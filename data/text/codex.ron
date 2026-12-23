@@ -4314,14 +4314,16 @@
                 ),
                 (
                     heading: "On the ground",
-                    text: ["Every hexagon with no field in it can be walked on foot. Enter goes down onto the one the looter stands on. The rivers, woods, rock and roads lie on it where the map has them."],
+                    text: ["Every hexagon can be walked on foot. Enter goes down onto the one the looter stands on. The rivers, woods, rock and roads lie on it where the map has them."],
                     list: [
                         "It is 480 paces across and 360 from top to bottom. Walking from the middle of one to the middle of the next takes as long as the map says, whichever way the looter does it.",
                         "Past the edge lies the next hexagon. A step over it goes there, just where the last one ended.",
                         "Trees, hedges and rock are walked round. Oaks, pines, hedges and rock hide what is behind them. Rivers have fords.",
                         "The chance of a meeting is the same as on the map, once for every hexagon's worth of walking.",
                         "On the moor of Hollowmoor lie lone [[cairns|cairns]], one to three together, 14 to 18 such places in all and in other hexagons every new game. Nobody sells the way to them. Whoever sets foot on such a hexagon marks it on the map.",
-                        "The key < goes back to the map from anywhere on the surface, for the walk to the middle.",
+                        "A burial field lies in the middle of its hexagon with the moor, the wood or the rock of the map round it. Whoever comes over the edge walks in to the mounds, and whoever walks off it that way has a trip to settle up in camp, as by the signpost.",
+                        "From one field to another the way leads by the camp. Straight from camp a looter may walk onto any field.",
+                        "The key < goes back to the map from anywhere on the open ground, for the walk to the middle. Among the mounds of a field the way out is the signpost.",
                     ],
                 ),
                 (

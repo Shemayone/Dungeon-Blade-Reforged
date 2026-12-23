@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 74;
+pub const VERSION: u32 = 75;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -114,11 +114,17 @@ const MIGRATIONS: &[Migration] = &[
     before_the_riddles,
     before_the_country,
     before_the_open_ground,
+    before_the_surroundings,
 ];
 
 // Two kinds of tile and a kind of cover are appended. restore_world_tail
 // adds a looter who has set foot on none of the open country.
 fn before_the_open_ground(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+// Fields made until now have nothing round them. restore_world_tail says so.
+fn before_the_surroundings(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
 
@@ -1095,6 +1101,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1139,6 +1146,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(72, crate::deep_talk::DeepTalk);
     field!(73, crate::country::Abroad);
     field!(74, crate::wild::Wild);
+    field!(75, crate::wild::Setting);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1341,6 +1349,9 @@ mod tests {
         if version < 74 {
             tail.extend(postcard::to_allocvec(&w.wild).unwrap());
         }
+        if version < 75 {
+            tail.extend(postcard::to_allocvec(&w.setting).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1467,6 +1478,18 @@ mod tests {
         assert_eq!(w.wild, crate::wild::Wild::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 73, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_74_keeps_its_fields_as_they_were_with_nothing_round_them() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 74, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.setting, crate::wild::Setting::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 74, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

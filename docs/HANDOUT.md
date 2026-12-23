@@ -535,6 +535,17 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### A map for every hexagon, part two: the burial fields, 23 December 2026 (save version 75)
+
+- **Built:** a field of a region is laid in the middle of its hexagon, with the ground of the country map round it, in the outline of part one. Scripted run `surroundings`; `country_ground -- <folder> <seed> fields` draws the first twelve.
+- **What is under the mounds is as it was.** Mounds, maze and lie are planned at the size they always had and then set into the larger level. A field made alone (`FieldParams::land` none), as in most tests, is unchanged to the tile.
+- **The river of the map runs through a field** where it is drawn. The mounds keep four tiles off it, and a field with a river is never dealt the rings round one hill, which leave it no way through.
+- **No rim of bog.** The field's own ground wanders into the country's: pines round a far field, crags round one in the mountains. Its trail south is trodden less and less.
+- **In and out on foot:** over the edge from any hexagon beside it. Walking off is leaving, so the next field waits until the looter has been home, and `<` works on the open land round the mounds but not among them.
+- **The surroundings are known on arrival, the mounds are not.** On the open land the pace and the meetings are the country's; the night checks of the barrows stay among the mounds.
+- **A field dug before this keeps its old rectangle,** and the last half of the way to it is walked on the map. Unvisited fields of an old game get the new ground.
+- **The camp has no hexagon of its own ground.** The way to it goes by the map from the edge.
+
 ### A map for every hexagon, part one: the open country, 23 December 2026 (save version 74)
 
 Petr: "I would like to make for every hex a map, that, if not unique like barrows, will be generated through what it represents with rivers going through the map as shown on the map, same with forests and other small landmarks. occasional generated cairn of one or more will be present on some tiles inside location of hollowmoor, every new game different spots." Then: "to simulate properly we would have to make travel from center of one grid to another center of the grid take about 1 hour", and "we only are trying to 1 to 1 travel time on the country map and when focused". Two outlines were shown, and Petr chose the hexagon.
@@ -548,7 +559,6 @@ Petr: "I would like to make for every hex a map, that, if not unique like barrow
 - **Lone cairns:** 14 to 18 hexagons of the moor hold one to three, never beside each other or on the road, never told of. Whoever has gone down a lone cairn goes home by the camp before the next field, as from a field.
 - **Meetings** come once for each hexagon's worth of walking, at the odds of the map.
 - **What the longer walk asks for:** a middle field is a trip with a night out. The simulated looter who went in on arrival met dusk and came home with next to nothing. With a camp made on the way it brings home 182 silver from 5.2 mounds a trip, against 193 from 5.2 before, and it dies less often over all trips (53 of 300, before 69). It carries no far field yet, as before.
-- **Next, part two:** the barrow fields set in the same outline with their own surroundings. They keep their rectangle until then, and the last half of the way to one is walked on the map.
 
 ### The country in hexagons, 23 December 2026 (save version 73)
 
