@@ -615,9 +615,16 @@ fn picture(a: &Article) -> Option<String> {
                 id => id,
             };
             let path = format!("res://art/creatures/{file}.png");
-            there(&path).then(|| {
-                format!("[img width={PICTURE} height={PICTURE} region=0,0,64,64]{path}[/img]")
-            })
+            if !there(&path) {
+                return None;
+            }
+            // Frames are square. The Wyrm's are larger than the rest, and it
+            // may take more of the page: whole steps keep the pixels square.
+            let side = try_load::<Texture2D>(&path).ok()?.get_size().y;
+            let shown = side * (PICTURE / side).ceil();
+            Some(format!(
+                "[img width={shown} height={shown} region=0,0,{side},{side}]{path}[/img]"
+            ))
         }
         Kind::Item => {
             let kind = item_of(a)?;

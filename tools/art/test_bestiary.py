@@ -63,7 +63,7 @@ class BestiaryTest(unittest.TestCase):
 
     def test_people_of_the_plotlines(self):
         # Drawn whole by their own modules, with what stands round them.
-        for module in ("below", "gate"):
+        for module in ("below", "gate", "wyrm_sheet"):
             sheets = importlib.import_module(module).build()
             for path, art in sheets.items():
                 with self.subTest(path=path), Image.open(ART / path) as stored:
@@ -93,7 +93,7 @@ class BestiaryTest(unittest.TestCase):
                 with self.subTest(path=path), Image.open(ART / path) as sheet:
                     self.assertEqual(sheet.size, (count * 64, 64))
                     self.assertEqual(sheet.convert("RGBA").tobytes(), players[path].tobytes())
-        own = {path.split("/")[1][:-4] for module in ("below", "gate")
+        own = {path.split("/")[1][:-4] for module in ("below", "gate", "wyrm_sheet")
                for path in importlib.import_module(module).build() if path.startswith("creatures/")}
         missing = slugs - sources.keys() - own - {"risen_looter"}
         self.assertFalse(missing, f"Missing figures: {missing}")

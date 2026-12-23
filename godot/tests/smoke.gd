@@ -2519,7 +2519,7 @@ func _run_codex() -> void:
 		await _shot("40%d_codex_%s" % [2 + ["melee", "sword", "bestiary", "brewing", "barrow_lord", "strength"].find(id), id])
 	# The pages on how things work, a spell and a rite with their boxes.
 	game.codex_line("search ")
-	var pages := ["combat", "magic", "arcane_magic", "fire_hands", "unseal", "marks", "cairns", "burials", "traps", "wounds", "bogwalker", "states"]
+	var pages := ["combat", "magic", "arcane_magic", "fire_hands", "unseal", "marks", "cairns", "burials", "traps", "wounds", "bogwalker", "states", "lich_dragon"]
 	for i in pages.size():
 		if game.codex_line("article " + pages[i]) != "open " + pages[i]:
 			return _fail("article " + pages[i] + ": " + game.codex_line(""))

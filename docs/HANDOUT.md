@@ -549,9 +549,8 @@ Petr was shown today's hall and three others and picked the Coil. The hall is on
 - **The roof takes 40 turns, not 25.** From the two far pillars of the old hall a walk to the door was death, and nothing said so. A test walks out from each pillar broken last. Before the last one is struck the looter is told the turns, the steps to the door and whether they would make it. The first time nothing is struck yet, because walking into a pillar with a pickaxe is enough to start on it. The top line counts the turns down.
 - **The old shaft is choked with earth** (`Dressing::OldShaft`). It took a rope and then refused every climb. A shaft at the bottom of a deep that was cut before this takes no rope and says why.
 - **The hoard:** `Dressing::Hoard` round the Wyrm, fused into one crust, and three chests of royal goods.
-- **The Wyrm is drawn three tiles large** from the sheet it had, on the one tile it stands on, and has a sheet of its own for sleep (`tools/art/wyrm_hall.py`). `Art::wyrm` draws it a tile at a time, so what stands over a tile out of sight is a dark shape.
+- **The Wyrm is drawn three tiles large** on the one tile it stands on, and has a sheet of its own for sleep. Both were redrawn at 96 pixels after Petr saw a preview (`tools/art/wyrm_sheet.py`): pale hide shrunk on bone, with the crown and the horns of its portrait. `Art::wyrm` draws it a tile at a time, so what stands over a tile out of sight is a dark shape.
 - **A region whose deep is already dug keeps its cavern,** with its own words (`"open"` under `last_tomb` in `tombs.ron`, chosen by `hall_winds`). The new rules hold there too.
-- **Still owed:** a larger sheet for the Wyrm awake, if Petr likes a preview of it.
 
 ### Dialogue by personality: longer conversations, 22 December 2026 (no save change)
 
