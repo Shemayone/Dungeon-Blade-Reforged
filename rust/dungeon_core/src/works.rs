@@ -403,9 +403,7 @@ impl Draft {
                 } else {
                     pick(rng, &[(1, 45), (2, 40), (3, 15)]).min(area / 9 + 1)
                 };
-                for _ in 0..graves {
-                    things.push('S');
-                }
+                things.extend(std::iter::repeat_n('S', graves as usize));
                 if rng.percent(60) {
                     things.push('U');
                 }
@@ -996,6 +994,9 @@ fn split(rng: &mut Rng, rect: Rect, least: i32, most: i32, out: &mut Vec<Rect>) 
     }
 }
 
+/// Two rooms by their places, and the wall they share.
+type Shared = (usize, usize, Vec<(i32, i32)>);
+
 fn block(rng: &mut Rng, style: &Style) -> Draft {
     let (w, h) = (rng.range(20, 31), rng.range(15, 23));
     let mut d = Draft::new(w + 4, h + 4);
@@ -1039,7 +1040,7 @@ fn block(rng: &mut Rng, style: &Style) -> Draft {
         d.room(role, (x, y, pw, ph), Shape::Square);
     }
     // Where two rooms have a stretch of wall between them.
-    let mut walls: Vec<(usize, usize, Vec<(i32, i32)>)> = Vec::new();
+    let mut walls: Vec<Shared> = Vec::new();
     for a in 0..parts.len() {
         for b in 0..parts.len() {
             let (p, q) = (parts[a], parts[b]);

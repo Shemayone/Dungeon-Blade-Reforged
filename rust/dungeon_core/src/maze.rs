@@ -1119,7 +1119,7 @@ pub(crate) fn build(
             }
             let walks = cutter.walks(site.zone, cell.rect);
             let clear = 3 - tries / 16;
-            spurs(world, &mut cutter, site.zone, &walks, earth, 1, clear, true);
+            spurs(world, &mut cutter, site.zone, &walks, earth, clear, true);
         }
     }
 
@@ -1384,7 +1384,6 @@ pub(crate) fn build(
                 site.zone,
                 &walks,
                 earth,
-                SPURS_A_ROUND,
                 spur_room(round),
                 false,
             );
@@ -1434,7 +1433,6 @@ pub(crate) fn build(
                     site.zone,
                     &walks,
                     earth,
-                    SPURS_A_ROUND,
                     spur_room(round - 1),
                     false,
                 );
@@ -1474,7 +1472,7 @@ pub(crate) fn build(
             }
             let walks = cutter.walks(site.zone, cell.rect);
             let clear = 3 - tries / 10;
-            spurs(world, &mut cutter, site.zone, &walks, earth, 1, clear, true);
+            spurs(world, &mut cutter, site.zone, &walks, earth, clear, true);
         }
 
         let adjective = &theme.names.adjectives[world
@@ -1850,20 +1848,20 @@ fn hang_room(
     None
 }
 
-/// Cuts up to `count` side passages off a district's corridors into
-/// ground nothing has used: straight, one wide, with `clear` tiles of
-/// rock on either side, until they meet another corridor or run out of
-/// room. Returns how many were cut.
+/// Cuts side passages off a district's corridors into ground nothing has
+/// used: straight, one wide, with `clear` tiles of rock on either side,
+/// until they meet another corridor or run out of room. One that must
+/// join two corridors, or else a round of them. Returns how many were cut.
 fn spurs(
     world: &mut World,
     cutter: &mut Cutter,
     zone: u16,
     walks: &[(i32, i32)],
     earth: bool,
-    count: usize,
     clear: i32,
     must_join: bool,
 ) -> usize {
+    let count = if must_join { 1 } else { SPURS_A_ROUND };
     let mut cut = 0;
     if walks.is_empty() {
         return 0;

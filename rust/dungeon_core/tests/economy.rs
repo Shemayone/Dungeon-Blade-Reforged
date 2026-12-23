@@ -56,9 +56,11 @@ const PACK_CELLS: u32 = 30;
 /// The dearest thing the camp sells on the first day.
 const DEAREST: u32 = 400;
 
+/// How many fields are measured. Four were too few for a debug run: their
+/// middle expedition swung by a tenth with every change to the maps.
 fn seeds() -> u64 {
     if cfg!(debug_assertions) {
-        4
+        8
     } else {
         40
     }
@@ -188,9 +190,9 @@ fn deeper_districts_are_richer_and_deadlier_and_worth_is_in_band() {
         } else {
             band
         };
-        // The debug run makes four fields a ring, which gives the fifth
-        // tier four districts or so: a median of four says nothing, so
-        // there it is printed and only the release run holds it.
+        // The debug run makes eight fields a ring, which gives the fifth
+        // tier a handful of districts: a median of less than ten says
+        // nothing, so there it is printed and the release run holds it.
         let enough = !cfg!(debug_assertions) || of.len() >= 10;
         if enough && !(band.0..=band.1).contains(&middle) {
             wrong.push(format!(
