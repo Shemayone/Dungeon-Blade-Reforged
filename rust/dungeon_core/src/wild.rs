@@ -276,6 +276,61 @@ impl World {
             .unwrap_or(GridPos::new(SURFACE, x, y))
     }
 
+    /// For the test scripts. On the map, "at Q,R" stands the looter on a
+    /// hexagon and "cairn" on the nearest with a lone one; on the ground,
+    /// "north" stands them on a last tile before the edge, "mound" at the
+    /// foot of a cairn and "path" on the nearest road or ford.
+    pub fn qa_wild(&mut self, what: &str) {
+        let m = map();
+        let on_map = if let Some(place) = what.strip_prefix("at ") {
+            m.hexes()
+                .find(|h| format!("{},{}", m.place(*h).0, m.place(*h).1) == place)
+        } else if what == "cairn" {
+            let seed = self.region.as_ref().map_or(0, |r| r.seed);
+            lone_cairns(seed)
+                .into_keys()
+                .min_by_key(|h| m.from_camp(*h))
+        } else {
+            None
+        };
+        if let (Some(h), None) = (on_map, self.wild.ground) {
+            self.country.at = Some(h);
+            self.set_on_trail(true);
+            self.look_round(h, &mut Vec::new());
+        }
+        if self.wild.ground.is_none() {
+            return;
+        }
+        let to = match what {
+            "north" => (0..ground::WIDTH * 60)
+                .map(|n| ((ground::WIDTH / 2 + n / 60) % ground::WIDTH, n % 60))
+                .map(|(x, y)| GridPos::new(SURFACE, x, y))
+                .find(|p| {
+                    ground::inside(p.x, p.y)
+                        && !ground::inside(p.x, p.y - 1)
+                        && self.creature_can_enter(*p)
+                }),
+            "mound" => self
+                .mounds()
+                .first()
+                .map(|(p, _)| GridPos::new(SURFACE, p.x, p.y + 2)),
+            "path" => {
+                let from = self.player().pos;
+                (0..ground::WIDTH * ground::HEIGHT)
+                    .map(|n| GridPos::new(SURFACE, n % ground::WIDTH, n / ground::WIDTH))
+                    .filter(|p| {
+                        ground::inside(p.x, p.y)
+                            && self.levels[SURFACE].tile(p.x, p.y) == crate::Tile::Path
+                    })
+                    .min_by_key(|p| p.distance(from))
+            }
+            _ => None,
+        };
+        if let Some(to) = to {
+            stand(self, to);
+        }
+    }
+
     /// The open country for the test scripts.
     pub fn wild_line(&self) -> String {
         let p = self.player().pos;

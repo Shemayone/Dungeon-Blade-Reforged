@@ -761,6 +761,14 @@ impl RegionUi {
         self.update(data);
     }
 
+    /// Chooses the hexagon the looter stands on.
+    pub(crate) fn choose_here(&mut self) {
+        if let Some(data) = &self.data {
+            self.pick = data.here;
+            self.redraw();
+        }
+    }
+
     /// The country as the rules have it now.
     pub(crate) fn update(&mut self, data: RegionData) {
         let m = country::map();

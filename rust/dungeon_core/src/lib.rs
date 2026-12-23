@@ -175,7 +175,7 @@ pub use noise::{Distance, Sound};
 pub use restock::{restock_table, Change, Outcome, Rival, Room, Tally};
 pub use rules::{Attribute, Character, Skill};
 pub use task::{Job, JobSpec, Pace, Task, TaskProgress};
-pub use tile::{Cover, Tile};
+pub use tile::{Cover, Growth, Tile};
 pub use trap::{Cloud, Trap, TrapKind};
 pub use world::{Event, Interaction, InteractionTarget, MoveOutcome, World};
 pub use wound::{Health, Location, Severity, Wound};

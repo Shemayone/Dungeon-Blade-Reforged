@@ -714,6 +714,7 @@ impl INode2D for Game {
         use dungeon_core::road::Weather;
         let rain = !camp && self.world.weather_here() == Some(Weather::Rain);
         let here = self.world.player().pos;
+        let open_country = self.world.in_the_wild().is_some() && here.level == 0;
         let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
         for y in y0..y1 {
@@ -948,7 +949,10 @@ impl INode2D for Game {
                 // Keep the memory veil and unlit cells independent of the
                 // shader. Lit sprites already carry their own falloff.
                 let brightness = self.world.sight().brightness(pos);
-                let shade = if !visible {
+                let shade = if !visible && open_country {
+                    // Known like the back of a map, and only out of sight.
+                    Color::from_rgba(0.03, 0.03, 0.07, 0.42)
+                } else if !visible {
                     Color::from_rgba(0.03, 0.03, 0.07, 0.7)
                 } else if self.lighting.is_some() && brightness > sky {
                     Color::TRANSPARENT_BLACK
@@ -986,8 +990,7 @@ impl INode2D for Game {
             }
         }
 
-        let wild = self.world.in_the_wild().is_some() && self.world.player().pos.level == 0;
-        if wild {
+        if open_country {
             self.draw_crowns(&mut canvas, (x0, y0, x1, y1));
         }
         if camp || self.world.player().pos.level == 0 {
@@ -1282,7 +1285,7 @@ impl INode2D for Game {
                     _ => paint::shambler(&mut canvas, at, right, frame),
                 }
             }
-            if wild {
+            if open_country {
                 self.draw_leaves_over(&mut canvas, figure.tile, at);
             }
         }
@@ -1292,7 +1295,7 @@ impl INode2D for Game {
         if !self.world.mistform() {
             self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
         }
-        if wild {
+        if open_country {
             self.draw_leaves_over(&mut canvas, p, at);
         }
         crate::magic::spell_caster(&mut canvas, &self.world, at, self.anim_time as f32);
@@ -2085,13 +2088,6 @@ impl Game {
         if what == "map" {
             self.open_region();
         }
-        // "ground": down onto the ground where the looter is; "up": back.
-        if what == "ground" {
-            self.onto_the_ground();
-        }
-        if what == "up" {
-            self.back_to_country();
-        }
         // "meet N": the Nth thing that can happen on the way happens now.
         // "quiet": nothing more happens there on its own.
         if what == "quiet" || what.starts_with("meet ") {
@@ -2364,6 +2360,27 @@ impl Game {
     #[func]
     fn country_line(&self) -> GString {
         GString::from(self.world.country_line().as_str())
+    }
+
+    /// The ground of the open country in hand, for the test scripts, which
+    /// can put the looter somewhere on it first (`World::qa_wild`).
+    #[func]
+    fn wild_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_wild(&what.to_string());
+            self.ground_stale = true;
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.wild_line().as_str())
     }
 
     /// Enter on the map of the country, or its first button: walk to the

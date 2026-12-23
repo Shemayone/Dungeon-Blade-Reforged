@@ -81,6 +81,7 @@ SECOND=(
   "puzzles puzzles puzzles 7"
   "region region region 7"
   "country country country 7"
+  "ground ground ground 7"
   "rumours rumours rumours 7"
   "unique unique unique 6"
   "unique_deep unique_deep unique_deep 4"

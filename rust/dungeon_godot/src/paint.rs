@@ -115,6 +115,15 @@ pub fn tile(c: &mut Gd<CanvasItem>, t: Tile, at: Vector2) {
             c.draw_rect(part(at, s, x, 0.3, 0.4, 0.12), rgb(36, 52, 56));
             c.draw_rect(part(at, s, 0.3, 0.65, 0.35, 0.1), rgb(40, 58, 60));
         }
+        Tile::Tree { .. } => {
+            c.draw_rect(full, rgb(58, 112, 52));
+            c.draw_rect(part(at, s, 0.42, 0.6, 0.16, 0.35), rgb(82, 58, 38));
+            c.draw_rect(part(at, s, 0.15, 0.05, 0.7, 0.6), rgb(36, 72, 34));
+        }
+        Tile::Crag { .. } => {
+            c.draw_rect(full, rgb(104, 100, 90));
+            c.draw_rect(part(at, s, 0.15, 0.2, 0.4, 0.5), rgb(136, 130, 116));
+        }
         Tile::Mound(piece) if piece == MOUND_ENTRANCE => {
             c.draw_rect(full, rgb(96, 90, 84));
             c.draw_rect(part(at, s, 0.15, 0.1, 0.7, 0.9), rgb(14, 12, 16));

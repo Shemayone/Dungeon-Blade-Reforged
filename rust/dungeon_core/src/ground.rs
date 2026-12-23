@@ -214,14 +214,28 @@ fn chance(seed: u64, salt: u64, x: i32, y: i32) -> f32 {
 }
 
 /// Smooth noise over the whole sheet, 0 to 1, with hills this far apart.
+/// Its net lies aslant, another way for each use, and is bent, so that no
+/// edge drawn along it runs with the tiles.
 fn swell(seed: u64, salt: u64, cell: i32, x: i32, y: i32) -> f32 {
-    let (cx, cy) = (x.div_euclid(cell), y.div_euclid(cell));
-    let ease = |v: i32| {
-        let t = v as f32 / cell as f32;
-        t * t * (3. - 2. * t)
+    const TURNS: [(f32, f32); 4] = [
+        (4. / 5., 3. / 5.),
+        (12. / 13., 5. / 13.),
+        (15. / 17., 8. / 17.),
+        (20. / 29., 21. / 29.),
+    ];
+    // Much like a sine, and the same on every machine.
+    let wave = |t: f32| {
+        let t = (t - t.floor()) * 2. - 1.;
+        4. * t * (1. - t.abs())
     };
-    let (tx, ty) = (ease(x.rem_euclid(cell)), ease(y.rem_euclid(cell)));
-    let at = |a, b| chance(seed, salt, cx + a, cy + b);
+    let (c, s) = TURNS[salt as usize % TURNS.len()];
+    let (x, y) = (x as f32 / cell as f32, y as f32 / cell as f32);
+    let (x, y) = (x * c - y * s, x * s + y * c);
+    let (x, y) = (x + 0.24 * wave(y * 0.61), y + 0.24 * wave(x * 0.53));
+    let (cx, cy) = (x.floor(), y.floor());
+    let ease = |t: f32| t * t * (3. - 2. * t);
+    let (tx, ty) = (ease(x - cx), ease(y - cy));
+    let at = |a, b| chance(seed, salt, cx as i32 + a, cy as i32 + b);
     let top = at(0, 0) + (at(1, 0) - at(0, 0)) * tx;
     let foot = at(0, 1) + (at(1, 1) - at(0, 1)) * tx;
     top + (foot - top) * ty
@@ -823,7 +837,9 @@ pub(crate) fn open_ways(world: &mut World, h: Hex, mouths: &[(i32, i32)]) -> Gri
             })
         })
         .unwrap_or((WIDTH / 2, HEIGHT / 2));
-    world.levels[SURFACE].set_tile(mid.0, mid.1, Tile::Path);
+    if !open(world.levels[SURFACE].tile(mid.0, mid.1)) {
+        world.levels[SURFACE].set_tile(mid.0, mid.1, Tile::Path);
+    }
     let mut goals: Vec<Vec<(i32, i32)>> = mouths.iter().map(|m| vec![*m]).collect();
     goals.extend(
         sides(h)

@@ -22,9 +22,9 @@
     // key: the name in data/text/country.ron. turns: across it, on foot
     // (360 to an hour; 0 is not to be crossed). A hexagon's own ground is
     // 360 tiles across, and a step on it takes its share of these turns, so
-    // walking it tile by tile is as long as walking it on the map. risk: the chance in
-    // percent of meeting something there by day. sight: how many hexagons
-    // round it are seen from it.
+    // walking it tile by tile is as long as walking it on the map. risk:
+    // the chance in percent of meeting something there by day. sight: how
+    // many hexagons round it are seen from it.
     ground: {
         'P': (key: "pines", turns: 1200, risk: 9, sight: 1),
         'F': (key: "oaks", turns: 720, risk: 8, sight: 1),

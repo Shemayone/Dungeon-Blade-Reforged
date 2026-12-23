@@ -56,6 +56,9 @@ pub(crate) struct TerrainStrip {
     tiles: Rect2,
     source: Rect2,
     tint: Color,
+    /// The same picture at half the size, for the map seen whole: at less
+    /// than its own size a picture loses every other tree.
+    far: Option<Gd<Texture2D>>,
 }
 
 impl TerrainStrip {
@@ -131,15 +134,23 @@ impl TerrainStrip {
             Self::growth(world, art, &mut px, SIDE);
         }
         let size = Vector2::new((w * SIDE) as f32, (h * SIDE) as f32);
-        let image = Image::create_from_data(
+        let mut image = Image::create_from_data(
             size.x as i32,
             size.y as i32,
             false,
             godot::classes::image::Format::RGBA8,
             &PackedByteArray::from(px),
         )?;
+        let texture = ImageTexture::create_from_image(&image)?.upcast();
+        let far = wild
+            .then(|| {
+                image.shrink_x2();
+                ImageTexture::create_from_image(&image)
+            })
+            .flatten();
         Some(Self {
-            texture: ImageTexture::create_from_image(&image)?.upcast(),
+            far: far.map(|t| t.upcast()),
+            texture,
             tiles: Rect2::new(Vector2::ZERO, Vector2::new(w as f32, h as f32)),
             source: Rect2::new(Vector2::ZERO, size),
             tint: Color::WHITE,
@@ -181,7 +192,9 @@ impl TerrainStrip {
                             let source =
                                 ((v as usize + dy as usize) * row + u as usize + dx as usize) * 4;
                             let to = (ty as usize * across + tx as usize) * 4;
-                            let over = from[source + 3] as f32 / 255.;
+                            // Shrunk so far the leaves are half air. They are
+                            // set thicker, or a wood would not read as one.
+                            let over = (from[source + 3] as f32 / 140.).min(1.);
                             let was = px[to + 3] as f32 / 255.;
                             let alpha = over + was * (1. - over);
                             if over <= 0. {
@@ -260,6 +273,7 @@ impl TerrainStrip {
                     let size = Vector2::new((x - first) as f32, 1.);
                     let offset = (pos - area.position).to_vector2() * step;
                     strips.push(Self {
+                        far: None,
                         texture: texture.clone(),
                         tiles: Rect2::new(pos.to_vector2(), size),
                         source: Rect2::new(source.position + offset, size * step),
@@ -284,6 +298,7 @@ impl TerrainStrip {
                             .expect("it begins inside");
                         let step = source.size / patch.to_vector2();
                         strips.push(Self {
+                            far: None,
                             texture: grass.clone(),
                             tiles: Rect2::new(tiles.position.to_vector2(), tiles.size.to_vector2()),
                             source: Rect2::new(source.position, tiles.size.to_vector2() * step),
@@ -354,6 +369,7 @@ impl TerrainStrip {
                 if let Some(texture) = texture {
                     let side = texture.get_height() as f32;
                     strips.push(Self {
+                        far: None,
                         texture: texture.clone(),
                         tiles: Rect2::new(Vector2::new(x as f32, y as f32), Vector2::ONE),
                         source: Rect2::new(
@@ -478,7 +494,15 @@ impl IControl for MapUi {
                     strip.tiles.size * scale,
                 );
                 if view.intersects(dest) {
-                    c.draw_texture_rect_region_ex(&strip.texture, dest, strip.source)
+                    let (texture, source) = match &strip.far {
+                        Some(half) if scale < 3. => {
+                            let source =
+                                Rect2::new(strip.source.position / 2., strip.source.size / 2.);
+                            (half, source)
+                        }
+                        _ => (&strip.texture, strip.source),
+                    };
+                    c.draw_texture_rect_region_ex(texture, dest, source)
                         .modulate(strip.tint)
                         .done();
                 }
