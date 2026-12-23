@@ -126,6 +126,9 @@ fn make(seed: u64, h: Hex, mounds: u8, watch: &mut dyn FnMut(&'static str)) -> W
         ];
         world.alarm_x100 = vec![0; world.levels.len()];
         ground::paint(&mut world, seed, h);
+        if h == map().village() {
+            crate::village::raise(&mut world);
+        }
         let middle = ground::open_ways(&mut world, h, &[]);
         world.build_camp_without_post(middle);
         world.player_mut().pos = middle;
@@ -265,7 +268,8 @@ impl World {
             // Whoever has dug has a trip to settle up in camp.
             self.country.from_camp = false;
         }
-        if !self.on_open_land(self.player().pos) || self.country.met.is_some() {
+        if !self.on_open_land(self.player().pos) || self.country.met.is_some() || self.in_village()
+        {
             return;
         }
         self.wild.roam.trod += spent / crate::action::cost::STEP;
@@ -401,7 +405,12 @@ fn change_ground(
     let (here, seed) = (region.here, region.seed);
     let key = |ground: Option<Hex>| ground.map_or(here, |h| SHELF + h as usize);
     let mut next = match (shelf.take(key(to))?, to) {
-        (Some(kept), _) => kept,
+        (Some(mut kept), _) => {
+            if to == Some(map().village()) {
+                crate::village::raise(&mut kept);
+            }
+            kept
+        }
         (None, Some(h)) => {
             let mounds = lone_cairns(seed).get(&h).copied().unwrap_or(0);
             make(seed, h, mounds, watch)
@@ -471,7 +480,10 @@ pub fn enter(
     let middle = world.wild_landing((ground::WIDTH / 2, ground::HEIGHT / 2));
     stand(world, middle);
     let ground = &map().ground(h).key;
-    if let Some(line) = words().down.get(ground) {
+    if h == map().village() {
+        let line = crate::village::arrival(world.turn());
+        events.push(Event::Message(line.into()));
+    } else if let Some(line) = words().down.get(ground) {
         events.push(Event::Message(line.clone()));
     }
     world.look_for_cairns(h, &mut events);

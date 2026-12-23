@@ -58,10 +58,19 @@ pub enum Who {
     /// she is out of her chains (`deep_talk.rs`).
     Wyrm,
     Maelis,
+    /// The people of the village (`village.rs`).
+    Farrier,
+    Alewife,
+    Hob,
+    Jenet,
+    Corm,
+    Sele,
+    Tam,
+    Nan,
 }
 
 impl Who {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 26] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
@@ -80,6 +89,14 @@ impl Who {
         Self::Doorkeeper,
         Self::Wyrm,
         Self::Maelis,
+        Self::Farrier,
+        Self::Alewife,
+        Self::Hob,
+        Self::Jenet,
+        Self::Corm,
+        Self::Sele,
+        Self::Tam,
+        Self::Nan,
     ];
 
     /// Who of these has the stall.
@@ -87,7 +104,7 @@ impl Who {
         Self::ALL.into_iter().find(|w| w.trader() == Some(trader))
     }
 
-    fn trader(self) -> Option<Trader> {
+    pub(crate) fn trader(self) -> Option<Trader> {
         match self {
             Self::Fighter
             | Self::Lover
@@ -100,7 +117,15 @@ impl Who {
             | Self::Claimant
             | Self::Doorkeeper
             | Self::Wyrm
-            | Self::Maelis => None,
+            | Self::Maelis
+            | Self::Hob
+            | Self::Jenet
+            | Self::Corm
+            | Self::Sele
+            | Self::Tam
+            | Self::Nan => None,
+            Self::Farrier => Some(Trader::Farrier),
+            Self::Alewife => Some(Trader::Alewife),
             Self::Keepers => Some(Trader::Keepers),
             Self::Clerk => Some(Trader::Hiring),
             Self::Smith => Some(Trader::Smith),
@@ -278,6 +303,10 @@ pub enum Does {
     Begin,
     /// [princess_short] sees to the looter.
     Steady,
+    /// Tam Reddle's door weight, for what he thinks it is worth or for
+    /// what it is.
+    WeightCheap,
+    WeightFair,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -583,6 +612,9 @@ impl World {
         if matches!(who, Who::Wyrm | Who::Maelis) {
             return self.within_deep(who);
         }
+        if who.of_village() {
+            return self.within_village(who);
+        }
         self.at_camp()
             && match who {
                 Who::Fighter => self.fighter_near(),
@@ -622,7 +654,8 @@ impl World {
             Who::Elder | Who::King | Who::Lighter => self.below_speaker(who),
             Who::Chamberlain | Who::Claimant | Who::Doorkeeper => self.gate_speaker(who),
             Who::Wyrm | Who::Maelis => self.deep_speaker(who),
-            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk | Who::Keepers => {
+            who if who.of_village() => self.village_speaker(who),
+            _ => {
                 let t = who.trader().expect("a trader");
                 let person = t.person();
                 (
@@ -652,7 +685,10 @@ impl World {
             | Who::Doorkeeper
             | Who::Wyrm
             | Who::Maelis => Topic::Below(who),
-            Who::Diggers | Who::Witch | Who::Smith | Who::Clerk | Who::Keepers => Topic::Visit(
+            who if who.of_village() && !who.trader().is_some_and(|t| self.person_in_reach(t)) => {
+                Topic::Below(who)
+            }
+            _ => Topic::Visit(
                 Speaker::Trader(who.trader().expect("a trader")),
                 Subject::More,
             ),

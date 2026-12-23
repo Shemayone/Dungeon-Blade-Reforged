@@ -885,7 +885,12 @@ impl World {
             }
         }
         match (target, interaction) {
-            (InteractionTarget::Walker(pos), Interaction::Talk) => self.speak_on_road(pos, events),
+            (InteractionTarget::Walker(pos), Interaction::Talk) => {
+                if self.talk_to_villager(pos, events) {
+                    return cost::FREE;
+                }
+                self.speak_on_road(pos, events)
+            }
             (InteractionTarget::Structure(s), Interaction::SleepHome) => self.sleep_home(s, events),
             (InteractionTarget::Actor(id), Interaction::Talk) => {
                 if self.can_hail(id) {

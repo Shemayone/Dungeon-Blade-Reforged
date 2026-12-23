@@ -43,6 +43,8 @@
     road_turns: 240,
     road_risk: 3,
     camp: (13, 5),
+    // The village on it (village.ron).
+    village: (14, 10),
     // How far round the camp everybody knows the ground.
     camp_sight: 2,
     // Where the twelve fields of the region lie, in the order of

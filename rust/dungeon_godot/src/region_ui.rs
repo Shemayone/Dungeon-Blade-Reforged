@@ -26,6 +26,7 @@ const MARKS_ACROSS: usize = 6;
 /// The frame of the town the camp may become.
 const TOWN: usize = 17;
 const LONE: usize = 18;
+const VILLAGE: usize = 21;
 const HALF_WIDE: f32 = 48.0;
 const HALF_HIGH: f32 = 41.5;
 
@@ -291,6 +292,9 @@ impl IControl for RegionUi {
         let (name, kind, text) = if camp {
             let kind = if pick == data.here { &t.here } else { "" };
             (data.camp.clone(), kind.to_string(), t.camp_note.clone())
+        } else if pick == m.village() {
+            let kind = if pick == data.here { &t.here } else { &t.on_road };
+            (t.village.clone(), kind.clone(), t.village_note.clone())
         } else if let Some(s) = spot {
             (s.name.clone(), s.kind.clone(), s.note.clone())
         } else if !known {
@@ -493,6 +497,7 @@ impl RegionUi {
         if let Some(marks) = sheet("country/marks") {
             let town = data.after == Some("last_of_the_line");
             let camp = (m.camp(), if town { TOWN } else { 0 }, true);
+            let village = (m.village(), VILLAGE, true);
             let fields = data.spots.iter().filter(|s| s.known);
             let lone = data
                 .cairns
@@ -501,7 +506,7 @@ impl RegionUi {
             for (h, mark, walked) in fields
                 .map(|s| (s.at, s.mark, s.visited))
                 .chain(lone)
-                .chain([camp])
+                .chain([camp, village])
             {
                 let to = Rect2::new(on(middle(h) - Vector2::new(48.0, 48.0)), MARK * z);
                 let shade = if walked { 1.0 } else { 0.72 };
@@ -579,6 +584,13 @@ impl RegionUi {
                 let ink = if s.at == self.pick { GOLD } else { INK };
                 caption(&mut p.c, &p.body, at, &s.name, px, ink);
             }
+        }
+        let village = m.village();
+        if z >= 0.6 || village == self.pick || Some(village) == self.hover {
+            let px = (20.0 * z).clamp(16.0, 25.0) as i32;
+            let at = on(middle(village) + Vector2::new(0.0, 40.0)) + Vector2::new(0.0, 8.0);
+            let ink = if village == self.pick { GOLD } else { INK };
+            caption(&mut p.c, &p.body, at, &country::words().village, px, ink);
         }
         let at = on(middle(m.camp()) + Vector2::new(0.0, 44.0)) + Vector2::new(0.0, 10.0);
         caption(
@@ -854,6 +866,8 @@ impl RegionUi {
             None
         } else if self.pick == m.camp() {
             Some(t.enter_camp.clone())
+        } else if self.pick == m.village() {
+            data.ground.then(|| t.enter_village.clone())
         } else {
             data.spots
                 .iter()
@@ -924,6 +938,8 @@ impl RegionUi {
         let mark = if camp {
             let town = data.after == Some("last_of_the_line");
             Some(if town { TOWN } else { 0 })
+        } else if self.pick == country::map().village() {
+            Some(VILLAGE)
         } else {
             data.spots
                 .iter()

@@ -42,10 +42,13 @@ pub enum Trader {
     Keepers,
     Collector,
     Goldsmith,
+    /// The smith and the alewife of the village (`village.rs`).
+    Farrier,
+    Alewife,
 }
 
 impl Trader {
-    pub const ALL: [Trader; 12] = [
+    pub const ALL: [Trader; 14] = [
         Self::Fence,
         Self::Smith,
         Self::Outfitter,
@@ -58,6 +61,8 @@ impl Trader {
         Self::Keepers,
         Self::Collector,
         Self::Goldsmith,
+        Self::Farrier,
+        Self::Alewife,
     ];
 
     fn row(self) -> &'static TraderRow {
@@ -93,7 +98,7 @@ impl Trader {
         self.specialist()
             || matches!(
                 self,
-                Self::Fence | Self::Smith | Self::Outfitter | Self::Witch
+                Self::Fence | Self::Smith | Self::Outfitter | Self::Witch | Self::Farrier
             )
     }
 }
@@ -261,7 +266,7 @@ pub enum Rating {
 }
 
 /// The keeper's counter, in menu order. Hot meals keep their original replay ID.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Fare {
     Broth,
     HotMeal,
@@ -332,6 +337,8 @@ pub enum Deal {
     /// Have the witch teach one of the book's eight rites.
     Lesson(crate::rite::RiteId),
     Order(Fare),
+    /// Something of the village's smith or its alewife.
+    Village(crate::village::Service),
 }
 
 impl Deal {
@@ -360,6 +367,7 @@ impl Deal {
             Self::SealStones | Self::Letter | Self::Speak(1) => Trader::Keepers,
             Self::Speak(_) => Trader::Patron,
             Self::Spikes(_) => Trader::Smith,
+            Self::Village(service) => service.trader(),
         }
     }
 }
@@ -685,7 +693,8 @@ impl CampData {
         }
         for (i, row) in self.stock.iter().enumerate() {
             // The keepers sell at the list price and do not haggle.
-            let sells = row.trader.haggles() || row.trader == Trader::Keepers;
+            let sells =
+                row.trader.haggles() || matches!(row.trader, Trader::Keepers | Trader::Alewife);
             if !sells || row.trader == Trader::Fence || row.trader.specialist() {
                 return bad(format!(
                     "stock row {}: {:?} sells nothing",
@@ -883,7 +892,7 @@ pub fn silver(tenths: u32) -> String {
 }
 
 /// Rounds tenths to whole silver, never less than one.
-fn whole(tenths: u32) -> u32 {
+pub(crate) fn whole(tenths: u32) -> u32 {
     (((tenths + 5) / 10).max(1)) * 10
 }
 
@@ -1211,6 +1220,9 @@ impl World {
     }
 
     pub fn person_in_reach(&self, trader: Trader) -> bool {
+        if trader.of_village() {
+            return self.village_trader(trader);
+        }
         let here = self.player().pos;
         if (-1..=1).any(|dy| {
             (-1..=1).any(|dx| {
@@ -1245,8 +1257,12 @@ impl World {
             .sum()
     }
 
-    /// Coin carried and silver with the fence, in tenths.
+    /// Coin carried and silver with the fence, in tenths. His chit is no
+    /// money in the village.
     pub fn funds(&self) -> u32 {
+        if self.in_village() {
+            return self.purse();
+        }
         self.purse() + self.camp.banked
     }
 
@@ -1591,6 +1607,9 @@ impl World {
     /// Greets a trader: their line, and the one roll of Bargain that
     /// sets their prices for this visit.
     pub(crate) fn talk(&mut self, trader: Trader, events: &mut Vec<Event>) -> u32 {
+        if trader.of_village() {
+            self.village_morning();
+        }
         let person = trader.person();
         // They have a different word for one who carries the marks.
         let lines = if self.sorcerer_marks() >= 1 && !person.marked.is_empty() {
@@ -1744,7 +1763,7 @@ impl World {
     /// What a row of stock costs this looter today, in tenths.
     pub fn buy_price(&self, row: usize) -> Option<u32> {
         let stock = data().camp.stock.get(row)?;
-        let list = Self::stock_find(stock).value() as u32 * 10;
+        let list = Self::stock_find(stock).value() as u32 * 10 * stock.trader.list() / 100;
         let percent = (100 + self.haggle(stock.trader)) as u32;
         // The marked pay more for the same thing.
         // After the quiet moor, everything is a little cheaper.
@@ -1844,6 +1863,9 @@ impl World {
         }
         if let Some(why) = self.blade_not_sold(id) {
             return Some(why);
+        }
+        if trader == Trader::Farrier && self.not_iron(id) {
+            return Some(&crate::village::words().iron_only);
         }
         (trader.specialist()
             && trader.row().avoids.contains(&self.item(id).kind)
@@ -1947,6 +1969,7 @@ impl World {
                 .witch_buys
                 .contains(&item.kind)
                 .then(|| (whole(value), "full value".to_string())),
+            Trader::Farrier => self.iron_bid(id),
             // The veiled buyer wants what has not been read by anyone.
             Trader::Patron => (item.kind == ItemKind::Testament && !item.read).then(|| {
                 (
@@ -1971,6 +1994,7 @@ impl World {
             Refuse::Most => (!matches!(trader, Trader::Fence | Trader::Witch)).then(|| {
                 format!("The {name} looks for your shadow, does not find it, and will not deal with you. Only the fence and the witch still will.")
             }),
+            Refuse::All if trader.of_village() => Some(crate::village::words().marked.clone()),
             Refuse::All => Some(format!(
                 "The {name} will not look at you. The camp is closed to what you have become."
             )),
@@ -2080,7 +2104,7 @@ impl World {
 
     /// Only carried, empty vessels can take a refill. A player with several
     /// skins can save their fullest one for the road.
-    fn vessel(&self, fare: Fare) -> Result<Option<ItemId>, &'static str> {
+    pub(crate) fn vessel(&self, fare: Fare) -> Result<Option<ItemId>, &'static str> {
         let t = &text().camp;
         let (kind, empty, why) = match fare {
             Fare::RefillMug => (ItemKind::WoodenMug, true, &t.need_mug),
@@ -2129,9 +2153,20 @@ impl World {
     }
 
     fn serve(&mut self, fare: Fare, events: &mut Vec<Event>) {
-        // strike has just rechecked the live offer, including its vessel.
+        let tenths = data().camp.fare[fare as usize].tenths;
+        self.serve_at(fare, tenths, &text().camp.fare[&fare].served, events);
+    }
+
+    /// The same order at another counter's price.
+    pub(crate) fn serve_at(
+        &mut self,
+        fare: Fare,
+        tenths: u32,
+        served: &str,
+        events: &mut Vec<Event>,
+    ) {
+        // The offer has just been found live, including its vessel.
         let vessel = self.vessel(fare).expect("live menu row");
-        let row = &data().camp.fare[fare as usize];
         match fare {
             Fare::Broth => self.enjoy_poor_meal(),
             Fare::HotMeal => self.enjoy_meal(),
@@ -2155,13 +2190,18 @@ impl World {
             }
             Fare::EmptySkin => self.items[vessel.unwrap().0 as usize].fuel = 0,
         }
-        if row.tenths > 0 {
-            self.settle(row.tenths, events);
+        if tenths > 0 {
+            if self.at_camp() {
+                self.settle(tenths, events);
+            } else {
+                self.pay(tenths, events);
+            }
             events.push(Event::Paid);
         }
+        let dread = data().camp.fare[fare as usize].dread;
         let p = self.player_mut();
-        p.dread = (p.dread - row.dread).max(0);
-        events.push(Event::Message(text().camp.fare[&fare].served.clone()));
+        p.dread = (p.dread - dread).max(0);
+        events.push(Event::Message(served.to_string()));
     }
 
     /// Everything a trader offers this looter now.
@@ -2567,6 +2607,7 @@ impl World {
                     out.extend(self.keepers_talk_offer());
                 }
             }
+            Trader::Farrier | Trader::Alewife => out.extend(self.village_offers(trader)),
             Trader::Outfitter | Trader::Collector | Trader::Goldsmith => {}
         }
         if trader == Trader::Witch && !self.lore().cursed.is_empty() {
@@ -2701,7 +2742,7 @@ impl World {
             .enumerate()
             // The witch's lesson texts are always listed at their usual rate.
             // Adding a page must not reshuffle the supply market on old seeds.
-            .filter(|(_, r)| r.stage <= stage && !r.item.spell_text())
+            .filter(|(_, r)| r.stage <= stage && !r.item.spell_text() && !r.trader.of_village())
             .map(|(n, _)| n as u16)
             .collect();
         self.camp.dear = None;
@@ -2760,7 +2801,7 @@ impl World {
     fn strike(&mut self, deal: Deal, events: &mut Vec<Event>) -> u32 {
         let say = |events: &mut Vec<Event>, text: String| events.push(Event::Message(text));
         let trader = deal.trader();
-        if !self.at_camp() || !self.person_in_reach(trader) {
+        if !self.among_people() || !self.person_in_reach(trader) {
             say(events, "There is nobody here to deal with.".into());
             return 0;
         }
@@ -3210,6 +3251,7 @@ impl World {
                 }
             }
             Deal::Settle => self.settle_hire(events),
+            Deal::Village(service) => self.village_deal(service, events),
             Deal::FieldWord => {
                 if !self.buy_field_word(events) {
                     return 0;
@@ -3533,7 +3575,8 @@ mod tests {
         // The Sealkeepers come later, with the story's second act.
         assert_eq!(w.camp_folk().count(), 11);
         for trader in Trader::ALL.into_iter().filter(|t| *t != Trader::Keepers) {
-            assert_eq!(w.camp_folk().filter(|(_, t)| *t == trader).count(), 1);
+            let here = usize::from(!trader.of_village());
+            assert_eq!(w.camp_folk().filter(|(_, t)| *t == trader).count(), here);
             assert!(!trader.name().is_empty());
         }
         let level = w.camp().level.unwrap();
@@ -5281,6 +5324,7 @@ mod tests {
                 row.item
             );
             let list = World::stock_find(row).value() as u32 * 10;
+            let list = list * row.trader.list() / 100;
             assert_eq!(price, whole(list), "{:?}", row.item);
         }
         // The price formula: iron price, times the metal, times the wear.

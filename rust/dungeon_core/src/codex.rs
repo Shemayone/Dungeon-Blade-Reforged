@@ -1192,6 +1192,8 @@ fn trader_trade(t: Trader) -> &'static str {
         Trader::Hiring => "the hiring post",
         Trader::Patron => "the patron",
         Trader::Keepers => "the Sealkeepers",
+        Trader::Farrier => "the village smith",
+        Trader::Alewife => "the village alehouse",
         Trader::Collector | Trader::Goldsmith => &t.person().place,
     }
 }

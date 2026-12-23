@@ -76,6 +76,8 @@ pub struct Country {
     pub road_turns: u64,
     pub road_risk: u32,
     camp: (u16, u16),
+    /// The village on the road (`village.rs`).
+    village: (u16, u16),
     camp_sight: u32,
     fields: Vec<(u16, u16)>,
     beyond: Vec<(u16, u16)>,
@@ -111,7 +113,7 @@ impl Country {
         {
             return bad(&format!("no ground is called '{letter}'"));
         }
-        let mut places = vec![c.camp];
+        let mut places = vec![c.camp, c.village];
         places.extend(c.fields.iter().chain(&c.beyond));
         if places
             .iter()
@@ -128,6 +130,9 @@ impl Country {
         }
         if c.fields.len() != crate::region::rules().fields() {
             return bad("it needs a place for each field of data/region.ron");
+        }
+        if !c.road.contains(&c.village) {
+            return bad("the village lies on the road");
         }
         c.from_camp = c.distances(c.camp());
         if places
@@ -165,15 +170,21 @@ impl Country {
         self.hex(self.camp)
     }
 
+    pub fn village(&self) -> Hex {
+        self.hex(self.village)
+    }
+
     pub fn ground(&self, h: Hex) -> &Ground {
         let (q, r) = self.place(h);
         &self.ground[&(self.rows[r as usize].as_bytes()[q as usize] as char)]
     }
 
-    /// Whether the camp or a field has its place there.
+    /// Whether the camp, the village or a field has its place there.
     pub fn is_place(&self, h: Hex) -> bool {
         let named = self.fields.iter().chain(&self.beyond);
-        named.chain([&self.camp]).any(|p| self.hex(*p) == h)
+        named
+            .chain([&self.camp, &self.village])
+            .any(|p| self.hex(*p) == h)
     }
 
     pub fn on_road(&self, h: Hex) -> bool {
@@ -190,7 +201,8 @@ impl Country {
 
     /// The chance in percent of meeting something on a hexagon.
     pub fn risk(&self, h: Hex, night: bool) -> u32 {
-        let day = if h == self.camp() {
+        // Nobody is robbed among houses.
+        let day = if h == self.camp() || h == self.village() {
             0
         } else if self.on_road(h) {
             self.road_risk
@@ -320,6 +332,8 @@ pub struct CountryText {
     pub ground: BTreeMap<String, (String, String)>,
     pub on_road: String,
     pub camp_note: String,
+    pub village: String,
+    pub village_note: String,
     pub unknown: String,
     pub unknown_note: String,
     pub labels: BTreeMap<String, String>,
@@ -335,6 +349,7 @@ pub struct CountryText {
     /// On coming down onto each kind of ground.
     pub down: BTreeMap<String, String>,
     pub look: String,
+    pub enter_village: String,
     pub from_above: String,
     pub to_map: String,
     pub back: String,
@@ -396,7 +411,7 @@ fn map_needs(t: &CountryText) -> bool {
 static MAP: OnceLock<Country> = OnceLock::new();
 static WORDS: OnceLock<CountryText> = OnceLock::new();
 
-fn load<T>(name: &str, built_in: &str, parse: fn(&str) -> Result<T, String>) -> T {
+pub(crate) fn load<T>(name: &str, built_in: &str, parse: fn(&str) -> Result<T, String>) -> T {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../")
         .join(name);
@@ -562,7 +577,8 @@ impl World {
     /// stands on it.
     pub fn country_seen(&self, h: Hex) -> bool {
         let m = map();
-        self.country.seen.contains(&h)
+        // The camp's eggs come from the village: anybody can say where it is.
+        h == map().village() || self.country.seen.contains(&h)
             || m.round(m.camp(), m.camp_sight).contains(&h)
             || self
                 .field_on(h)

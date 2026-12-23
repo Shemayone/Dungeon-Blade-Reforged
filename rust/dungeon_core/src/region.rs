@@ -440,6 +440,7 @@ pub struct Traveller {
     drank_day: Option<u64>,
     country: crate::country::Abroad,
     roam: crate::wild::Roam,
+    village: crate::village::Village,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -912,6 +913,7 @@ impl World {
             drank_day: self.brew.drank_day,
             country: std::mem::take(&mut self.country),
             roam: std::mem::take(&mut self.wild.roam),
+            village: std::mem::take(&mut self.village),
             slot: self.here_slot(),
         }
     }
@@ -1077,6 +1079,7 @@ impl World {
         self.brew.drank_day = t.drank_day;
         self.country = t.country;
         self.wild.roam = t.roam;
+        self.village = t.village;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;

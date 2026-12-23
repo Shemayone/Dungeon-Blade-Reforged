@@ -390,7 +390,7 @@ impl World {
         match does {
             Does::Salve => Some(r.salve * 10),
             Does::Pair => Some(self.fighter_wage() * r.pair / 100),
-            _ => self.below_price(does),
+            _ => self.village_price(does).or_else(|| self.below_price(does)),
         }
     }
 
@@ -499,6 +499,10 @@ impl World {
             | Does::Stump
             | Does::Begin
             | Does::Steady => return self.deep_deed(does, events),
+            Does::WeightCheap | Does::WeightFair => {
+                self.village_deed(does, events);
+                return false;
+            }
             _ => return self.below_deed(does, events),
         }
         false

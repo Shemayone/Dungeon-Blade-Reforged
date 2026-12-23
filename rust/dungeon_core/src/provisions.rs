@@ -325,6 +325,14 @@ impl World {
         &self.larder
     }
 
+    /// What comes with a night in the village alehouse.
+    pub(crate) fn breakfast(&mut self) {
+        let r = &rules().mood;
+        self.fed(self.today(), r.ration);
+        self.watered(self.today(), r.water);
+        self.feel_provisions();
+    }
+
     /// The day, counted in dawns since the game began.
     pub fn today(&self) -> u64 {
         self.turn() / (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS)
@@ -560,8 +568,20 @@ impl World {
         r.eat_turns * cost::STEP
     }
 
+    /// What is said of a skin filled at this well, before and after.
+    fn well_words(&self) -> (String, String) {
+        if self.at_village_well() {
+            return crate::village::words().well.clone();
+        }
+        let [before, after] = crate::text::text().camp.well.clone();
+        (before, after)
+    }
+
     pub(crate) fn at_well(&self) -> bool {
         let here = self.player().pos;
+        if self.at_village_well() {
+            return true;
+        }
         self.at_camp()
             && self.structures().any(|(_, s)| {
                 !s.gone
@@ -577,11 +597,7 @@ impl World {
         let skins = self.skins_from(id);
         let held = skins.iter().map(|s| self.item(*s).fuel).sum::<u32>();
         if self.at_well() && skins.iter().any(|&s| self.item(s).fuel == 0) {
-            return (
-                "Fill the waterskin".into(),
-                crate::text::text().camp.well[0].clone(),
-                true,
-            );
+            return ("Fill the waterskin".into(), self.well_words().0, true);
         }
         let room = skins.iter().any(|s| self.item(*s).fuel < r.skin_drinks);
         if self.water_at_hand() && room && !self.at_camp() {
@@ -625,7 +641,8 @@ impl World {
         if self.at_well() {
             if let Some(&skin) = skins.iter().find(|&&id| self.item(id).fuel == 0) {
                 self.items[skin.0 as usize].fuel = r.skin_drinks;
-                say(events, crate::text::text().camp.well[1].clone());
+                let drawn = self.well_words().1;
+                say(events, drawn);
                 return r.fill_turns * cost::STEP;
             }
         }

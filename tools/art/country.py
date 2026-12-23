@@ -21,7 +21,8 @@ land.png   1896x1037: hexagon (q, r) has its middle at x = 48 + 72q,
 marks.png  six by four frames of 96x90, the hexagon's middle at (48, 48):
            the camp, the fields of the region in their order, one of each
            kind of field for the lands beyond (cairns, barrows, maze,
-           deep), and the town the camp may become.
+           deep), the town the camp may become, a lone cairn, two and
+           three, and the village on the road.
 """
 
 from __future__ import annotations
@@ -729,6 +730,36 @@ def town_mark():
     return image
 
 
+def village_mark():
+    """The village on the road: thatch, a forge, and strips to the north."""
+    image = worn_ground(40, 26, (104, 96, 54), 9, 215)
+    d = ImageDraw.Draw(image)
+    strips = [(12, 30, (150, 128, 66)), (30, 27, (74, 96, 52)), (48, 26, (112, 82, 50)), (66, 29, (140, 146, 72))]
+    for x, y, earth in strips:
+        d.polygon([(x + 3, y - 7), (x + 19, y - 7), (x + 17, y + 7), (x, y + 7)], fill=earth)
+        for k in range(4):
+            line = tuple(int(v * 0.74) for v in earth)
+            d.line([(x + 6 + k * 4, y - 6), (x + 3 + k * 4, y + 6)], fill=line)
+        d.line([(x, y + 8), (x + 17, y + 8)], fill=(40, 58, 34))
+    # The street goes through it, as the road does.
+    d.line([(8, 60), (34, 56), (62, 57), (90, 53)], fill=(150, 124, 80), width=4)
+    houses = [
+        (22, 49, 19, 12, THATCH),
+        (46, 48, 21, 13, THATCH),
+        (71, 47, 17, 11, SLATE),
+        (30, 71, 16, 11, THATCH),
+        (63, 72, 17, 11, THATCH),
+    ]
+    for x, y, w, h, roof in houses:
+        shade(image, x + 2, y, w / 2 + 2, 3)
+        put(image, house(w, h, roof), x, y)
+    d = ImageDraw.Draw(image)
+    d.ellipse([43, 61, 51, 65], fill=(74, 108, 116), outline=(52, 70, 54))
+    for k, (x, y) in enumerate([(73, 31), (75, 27), (78, 23), (82, 20)]):    # the forge is lit
+        d.ellipse([x - 2 - k, y - 1 - k, x + 2 + k, y + 2], fill=(176, 172, 164, 150 - 30 * k))
+    return image
+
+
 def field_mark(kind, seed, thin=200):
     """A burial ground: what stands on it, by its kind."""
     g = random.Random(seed)
@@ -801,6 +832,7 @@ def draw_marks():
     ]
     frames.append(town_mark())
     frames += [lone_mark(count) for count in (1, 2, 3)]
+    frames.append(village_mark())
     w, h = FRAME
     sheet = Image.new("RGBA", (w * 6, h * 4))
     for i, frame in enumerate(frames):

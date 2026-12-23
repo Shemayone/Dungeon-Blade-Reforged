@@ -135,6 +135,7 @@ pub mod tutorial;
 pub mod validate;
 pub mod varashi;
 pub mod vergevil;
+pub mod village;
 pub mod voices;
 mod wander;
 pub mod ways;

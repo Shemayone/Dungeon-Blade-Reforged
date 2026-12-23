@@ -324,6 +324,7 @@ pub struct World<
     Country = crate::country::Abroad,
     Open = crate::wild::Wild,
     Setting = crate::wild::Setting,
+    Hamlet = crate::village::Village,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -596,6 +597,8 @@ pub struct World<
     /// The hexagon round a field, and where on it the field's own ground
     /// lies (`wild.rs`). Fields made before there was one have none.
     pub(crate) setting: Setting,
+    /// What the looter has had to do with the village.
+    pub(crate) village: Hamlet,
 }
 
 impl World {
@@ -734,6 +737,7 @@ impl World {
             country: Default::default(),
             wild: Default::default(),
             setting: Default::default(),
+            village: Default::default(),
         }
     }
 
@@ -1563,6 +1567,9 @@ impl World {
         }
         let near = self.player().pos.is_adjacent(pos);
 
+        if self.villager_at(pos).is_some() {
+            out.push((InteractionTarget::Walker(pos), Interaction::Talk));
+        }
         if near
             && (self.walker_at(pos).is_some()
                 || self.fighter_position() == Some(pos)
