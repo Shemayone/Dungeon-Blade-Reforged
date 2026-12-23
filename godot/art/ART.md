@@ -441,7 +441,7 @@ The renderer samples them by world position so the turf and stone rings
 continue across chunk boundaries. A mound's size selects its painting, with footprint width as a fallback.
 Its entrance coordinates select one of the two paintings and a tint.
 
-`tools/art/country.py` paints the map of the country from the hexagons, road and places in
+`tools/art/country.py` paints the [map of the country](../../docs/play/country-map.png) from the hexagons, road and places in
 `data/country.ron` (`ONLY=country python3 tools/art/build.py --extra`, needs scipy). Run it
 after a change to any of them.
 

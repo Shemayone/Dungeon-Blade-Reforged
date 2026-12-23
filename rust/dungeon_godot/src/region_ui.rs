@@ -338,7 +338,7 @@ impl IControl for RegionUi {
             p.text(SIDE.position.x, 466.0, &t.walking, 15, FAINT);
         } else {
             if let Some(label) = self.first_action(&data) {
-                p.button(FIRST_BUTTON, &label, 20, true);
+                p.button(FIRST_BUTTON, &label, 20, data.held.is_empty());
             }
             if self.can_rest() {
                 p.button(SECOND_BUTTON, &t.rest, 14, false);

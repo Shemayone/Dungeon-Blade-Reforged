@@ -7,17 +7,24 @@
   <title>Dialogue desk · Dungeon Blade Reforged</title>
   <link rel="icon" href="../../godot/front/blade.png">
   <link rel="stylesheet" href="style.css">
+  <script defer src="vocabulary.js"></script>
+  <script defer src="tree.js"></script>
   <script defer src="ron.js"></script>
+  <script defer src="branches.js"></script>
   <script defer src="editor.js"></script>
 </head>
 <body>
   <header>
     <img src="../../godot/front/blade.png" alt="" width="42" height="42">
     <div><small>Dungeon Blade Reforged</small><h1>Dialogue desk</h1></div>
+    <div id="views" role="tablist" hidden>
+      <button role="tab" id="view-branches">Branches</button>
+      <button role="tab" id="view-lines">Other lines</button>
+    </div>
     <div class="actions">
-      <button id="folder">Open text folder</button>
-      <button id="open">Open RON</button>
-      <button id="save" class="primary" disabled>Save as…</button>
+      <button id="folder">Open game folder</button>
+      <button id="open">Open files</button>
+      <button id="save" class="primary" disabled>Save</button>
     </div>
     <input id="directory" type="file" webkitdirectory multiple hidden>
     <input id="files" type="file" accept=".ron" multiple hidden>
@@ -27,12 +34,48 @@
     <div class="moor"></div>
     <div class="intro">
       <small>Offline editor</small>
-      <h2>Write the first encounter</h2>
-      <p>Open the game’s <code>data/text</code> folder to work with all speakers, their names and their dialogue. You can also drop <code>meetings.ron</code> or another dialogue file here.</p>
-      <button class="primary" id="start">Choose data/text folder</button>
-      <button id="browse">Choose a file</button>
-      <p>Everything stays on this device. Save a copy, then use it in the game’s text folder.</p>
+      <h2>Conversations and their branches</h2>
+      <p>Open the game’s <code>data/text</code> folder, or the whole checkout. You can read every conversation as a map, change what is said, and add, move or cut branches.</p>
+      <button class="primary" id="start">Open the game folder</button>
+      <button id="browse">Choose files</button>
+      <p>Everything stays on this device. In Edge and Chrome, Save writes straight into the folder.</p>
     </div>
+  </section>
+  <section id="branches" hidden>
+    <aside>
+      <input id="find" type="search" placeholder="Find a line…" aria-label="Find a line in any conversation">
+      <div id="people"></div>
+    </aside>
+    <div id="chart">
+      <div class="tools">
+        <button id="undo" title="Ctrl+Z">Undo</button>
+        <button id="redo" title="Ctrl+Y">Redo</button>
+        <span class="gap"></span>
+        <button id="smaller" aria-label="Zoom out">−</button>
+        <span id="zoom"></span>
+        <button id="larger" aria-label="Zoom in">+</button>
+        <button id="fit">Fit</button>
+        <span class="gap"></span>
+        <button id="problems"></button>
+      </div>
+      <div id="map" tabindex="0" aria-label="Map of the conversation"><div id="sheet"></div></div>
+      <div id="trouble" hidden></div>
+      <p class="hint">Click a line to edit it. Drag the <b>+</b> at its right onto another line to link them, or click the <b>+</b> for a new reply.</p>
+    </div>
+    <section id="side">
+      <div role="tablist" class="tabs">
+        <button role="tab" id="tab-edit">Edit</button>
+        <button role="tab" id="tab-play">Play</button>
+      </div>
+      <div id="edit"></div>
+      <div id="play" hidden></div>
+    </section>
+    <dialog id="picker">
+      <h3></h3>
+      <input type="search" placeholder="Find a line…" aria-label="Find a line">
+      <div class="choices"></div>
+      <button class="cancel">Cancel</button>
+    </dialog>
   </section>
   <main hidden>
     <aside>

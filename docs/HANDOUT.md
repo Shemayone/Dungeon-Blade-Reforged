@@ -541,12 +541,23 @@ Petr: the map round the camp "needs refreshment", then "what about making hexago
 
 - **Built:** `country.rs` with `data/country.ron` and `data/text/country.ron`, 26 by 12 hexagons with the camp and every field in one each; the screen (`region_ui.rs`, rewritten); the painters `tools/art/country.py` and `road_portraits.py`; encyclopedia page `the_country`; scripted run `country`.
 - **A signpost opens the map** in camp and in a field. The looter walks one hexagon after another by the quickest way, and any key stops them.
-- **How far a field is follows from the ground on the way,** not from its ring alone. The first field is 50 minutes from camp as before, the near ones 50 minutes to an hour and a half, the middle about three hours, the far about eight.
+- **How far a field is follows from the ground on the way,** not from its ring alone. The first field is 50 minutes from camp as before, the near ones 50 minutes to an hour and a half, the middle about three hours, the far seven to eight.
 - **Encounters are rolled for each hexagon by its ground,** doubled after dark, from the same table as before. Each now waits for an answer. The first answer is the old roll with the old outcome, the others are new: pay, run, go back, throw a ration, go round, follow the light.
 - **A field that is walked into is found for nothing.** The old diggers still sell the ways, which saves the search and says what lies there.
 - **One field at a time.** Hands are hired for a trip, partners settle at the camp's post and the field left behind restocks from the looter's coming home, so the way from one field to the next leads by the camp.
 - **Nothing in the pack works out there.** The looter has no place on a level, so eating, dressing wounds and light wait until they go in somewhere. A night in the open costs what a night's sleep does.
 - **Still owed, after Petr has played it:** the village, the lone tombs, the stone circle, the ruin and gathering herbs, all of them in the second mockup.
+
+### An editor for branches, 23 December 2026 (no save change)
+
+Petr: "I need dialogue editor so I can review or edit dialogues or even modify branches." The Dialogue desk of 0.81 changed words and hid the links.
+
+- **Built:** a Branches page in `tools/dialogue`: every conversation of `talk` in `leads.ron` as a map, with new, linked, moved and cut branches, conditions, checks, regard, journal pages and deeds in plain words, undo, and a trial that plays the talk by the same conditions. Save writes into the opened folder.
+- **It stays outside the game.** It is a page opened from the checkout, with no server and no install, because it edits source files that a player does not have.
+- **It refuses what `talk::validate` refuses.** Saving is shut until the file would load. Limits that only the tests hold are warnings.
+- **A line keeps its id once saved,** since saves know it by a hash of it. The ids the rules look up cannot be deleted. `test.js` compares both lists with the Rust source.
+- **A debug game reads `leads.ron` from the checkout** at the start, as it does `meetings.ron`, so a change needs no build.
+- **Owed:** the other files (first meetings, camp lines, errands) have a fixed course in Rust, so there only the words can be changed.
 
 ### Fields that lie differently, 23 December 2026 (no save change)
 
