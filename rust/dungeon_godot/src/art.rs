@@ -1175,6 +1175,8 @@ impl Art {
             Trader::Keepers => "creatures/sealkeeper",
             Trader::Collector => "creatures/figurine_collector",
             Trader::Goldsmith => "creatures/goldsmith",
+            Trader::Farrier => "village/farrier",
+            Trader::Alewife => "village/alewife",
         }
     }
 

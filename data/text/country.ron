@@ -16,7 +16,7 @@
     on_road: "On [trail]",
     camp_note: "Tents, the alehouse, and everybody who buys and sells. Every road you walk starts here.",
     village: "[village]",
-    village_note: "Nine houses, a forge and an alehouse, and the strips they live off. The camp eats what grows here.",
+    village_note: "Six houses and a barn, a forge and an alehouse, and the strips they live off. The camp eats what grows here.",
     unknown: "Not explored",
     unknown_note: "You can see the lie of the land from here, but not what stands on it. Walk there, or beside it.",
     labels: {

@@ -578,7 +578,8 @@ impl World {
     pub fn country_seen(&self, h: Hex) -> bool {
         let m = map();
         // The camp's eggs come from the village: anybody can say where it is.
-        h == map().village() || self.country.seen.contains(&h)
+        h == map().village()
+            || self.country.seen.contains(&h)
             || m.round(m.camp(), m.camp_sight).contains(&h)
             || self
                 .field_on(h)

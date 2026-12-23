@@ -71,6 +71,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::VeiledBuyer => "portraits/ysveth_veiled".to_string(),
         Portrait::Sorceress => "portraits/ysveth".to_string(),
         Portrait::Trader(t) => format!("portraits/{}", t.person().id),
+        Portrait::Villager(who) => format!("portraits/{}", format!("{who:?}").to_lowercase()),
         Portrait::Looter(bg) => format!(
             "player/{}_portrait",
             bg.map_or_else(|| "wanderer".into(), crate::art::background_slug)

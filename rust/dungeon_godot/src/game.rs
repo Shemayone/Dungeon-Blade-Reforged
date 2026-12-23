@@ -711,6 +711,11 @@ impl INode2D for Game {
             self.art
                 .camp_plots(&mut canvas, &self.world, beat, (x0, y0, x1, y1))
         }
+        let village = self.world.village_ground();
+        if village {
+            self.art
+                .village_houses(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
+        }
         use dungeon_core::road::Weather;
         let rain = !camp && self.world.weather_here() == Some(Weather::Rain);
         let here = self.world.player().pos;
@@ -728,6 +733,9 @@ impl INode2D for Game {
                     continue;
                 }
                 let visible = self.world.is_visible(pos);
+                if village && self.world.covered(pos) {
+                    continue;
+                }
                 if camp && self.world.covered(pos) {
                     let darkness = (6. - self.world.sight().brightness(pos).min(6) as f32) * 0.065;
                     if darkness > 0. {
@@ -782,7 +790,7 @@ impl INode2D for Game {
                             .blit_sheet(&mut canvas, "camp/fittings", 2, at, false);
                         continue;
                     }
-                    if camp
+                    if (camp || village)
                         && matches!(
                             st.kind,
                             StructureKind::Building(_)
@@ -966,7 +974,7 @@ impl INode2D for Game {
                 if shade.a > 0.0 {
                     canvas.draw_rect(Rect2::new(at, Vector2::splat(TILE)), shade);
                 }
-                if rain && visible {
+                if rain && visible && self.world.camp_plot(pos).is_none() {
                     // A few slanting streaks a cell, falling with the turns.
                     let seed = (x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663)) as u32;
                     for n in 0..3u32 {
@@ -996,6 +1004,11 @@ impl INode2D for Game {
         if camp || self.world.player().pos.level == 0 {
             self.art
                 .walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
+        }
+        if village {
+            let view = (x0, y0, x1, y1);
+            self.art.village_folk(&mut canvas, &self.world, beat, view);
+            self.art.village_glow(&mut canvas, &self.world, beat, view);
         }
         if camp {
             self.art
@@ -4406,6 +4419,24 @@ impl Game {
         GString::from(self.sister_portrait().unwrap_or_default())
     }
 
+    /// The village for its scripted run, which can set the hour and the
+    /// place first (`World::qa_village`).
+    #[func]
+    fn village_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            for word in what.to_string().split(' ') {
+                self.world.qa_village(word);
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(self.world.village_line_qa().as_str())
+    }
+
     /// Street positions and the last reply from a buyer, for the market run.
     #[func]
     fn market_line(&self) -> GString {
@@ -5694,11 +5725,22 @@ impl Game {
             chunk.position.to_vector2() * TILE,
             chunk.size.to_vector2() * TILE,
         );
+        let village = self.world.village_ground();
+        if village {
+            for y in chunk.position.y..chunk.end().y {
+                for x in chunk.position.x..chunk.end().x {
+                    self.art.village_crop(canvas, x, y);
+                }
+            }
+        }
         for y in chunk.position.y..chunk.end().y + 2 {
-            for x in chunk.position.x - 1..=chunk.end().x {
+            for x in chunk.position.x - 2..=chunk.end().x {
                 let at = Vector2i::new(x, y);
                 self.art
                     .growth(canvas, map.tile(x, y), at, within, Color::WHITE);
+                if village {
+                    self.art.village_prop(canvas, x, y, within, Color::WHITE);
+                }
             }
         }
         for y in chunk.position.y..chunk.end().y {
@@ -5748,6 +5790,10 @@ impl Game {
 
     /// Whoever stands behind a tree or a bush is seen through its leaves.
     fn draw_leaves_over(&self, canvas: &mut Gd<CanvasItem>, tile: GridPos, at: Vector2) {
+        if self.world.village_ground() {
+            let over = Rect2::new(at, Vector2::splat(TILE));
+            self.art.village_front(canvas, tile, over);
+        }
         let level = self.world.current_level();
         for y in tile.y + 1..=tile.y + 2 {
             for x in tile.x - 1..=tile.x + 1 {
@@ -6840,6 +6886,8 @@ impl Game {
                 || format!("The looters' {}", self.world.camp_stage().name()),
                 |plot| self.world.plot_name(plot),
             )
+        } else if let Some(name) = self.world.village_place() {
+            name
         } else if let Some(ground) = self.wild_name().filter(|_| p.level == 0) {
             ground
         } else if p.level == 0 {
@@ -9461,6 +9509,9 @@ impl Game {
         if self.world.at_camp() {
             names.extend(self.world.camp_labels());
         }
+        if self.world.village_ground() {
+            names.extend(self.world.village_labels());
+        }
         let title = if self.world.at_camp() {
             "The looters' camp".to_string()
         } else {
@@ -9477,6 +9528,7 @@ impl Game {
                 }
             }
             match here.level {
+                0 if self.world.village_ground() => dungeon_core::country::words().village.clone(),
                 0 => self.wild_name().unwrap_or_else(|| "The moor".to_string()),
                 1 => "Under the mounds".to_string(),
                 _ => "The maze".to_string(),
@@ -9486,6 +9538,10 @@ impl Game {
             width: w,
             height: h,
             camp: self.world.at_camp(),
+            village: self
+                .world
+                .village_ground()
+                .then(|| dungeon_core::country::words().village.clone()),
             pixels,
             terrain: crate::map_ui::TerrainStrip::moor(&self.world, &self.art),
             title,
@@ -9680,8 +9736,17 @@ impl Game {
                         && (crate::crypt::has_visible_contents(&self.world, c)
                             || creature
                             || self.world.walkers().iter().any(|w| w.pos == pos))
+                    || self.villager_seen(pos).is_some()
             })
             .map(|_| pos)
+    }
+
+    /// Whoever of the village is in plain sight on a tile.
+    fn villager_seen(&self, pos: GridPos) -> Option<dungeon_core::village::Villager> {
+        if !self.world.is_visible(pos) || self.world.covered(pos) {
+            return None;
+        }
+        self.world.villagers().into_iter().find(|v| v.pos == pos)
     }
 
     fn hovered_pos(&self) -> Option<GridPos> {
@@ -9893,6 +9958,10 @@ impl Game {
                 self.log(&line);
                 return;
             }
+            if let Some(v) = self.villager_seen(pos).filter(|_| idle) {
+                self.log(&self.world.villager_description(v));
+                return;
+            }
             if self.world.covered(pos) {
                 if let Some(plot) = self.world.camp_plot(pos) {
                     self.log(&self.world.plot_name(plot));
@@ -10025,7 +10094,9 @@ impl Game {
                 dungeon_core::text::text().term("guide")
             }
             InteractionTarget::Walker(p) => {
-                if let Some(inside) = self.world.pavilion_guard_at(p) {
+                if let Some(v) = self.world.villager_at(p) {
+                    self.world.villager_name(v)
+                } else if let Some(inside) = self.world.pavilion_guard_at(p) {
                     World::pavilion_guard_name(inside)
                 } else {
                     self.world.walker_at(p).map_or("burglar", |bg| bg.name())
@@ -10181,7 +10252,11 @@ impl Game {
                 format!("Talk to {}", dungeon_core::text::text().term("princess_short"))
             }
             InteractionTarget::Structure(s) if action == Interaction::Talk => {
-                match self.world.camp_tile(self.world.structure(s).pos) {
+                let at = self.world.structure(s).pos;
+                if self.world.village_tile(at) == Some('=') {
+                    return format!("Talk to {}", dungeon_core::Trader::Alewife.person().name);
+                }
+                match self.world.camp_tile(at) {
                     Some('=' | '!') => {
                         return format!("Talk to {}", dungeon_core::Trader::Keeper.person().name)
                     }
@@ -10295,6 +10370,8 @@ fn qa_trader(who: &str) -> Option<Trader> {
         "patron" => Trader::Patron,
         "witch" => Trader::Witch,
         "keepers" => Trader::Keepers,
+        "farrier" => Trader::Farrier,
+        "alewife" => Trader::Alewife,
         _ => return None,
     })
 }

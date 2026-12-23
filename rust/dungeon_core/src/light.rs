@@ -190,10 +190,11 @@ impl World {
         };
         cell.tile.is_opaque()
             || self.smoky(pos)
-            || cell
-                .structures
-                .iter()
-                .any(|s| self.structure(*s).blocks_sight())
+            || self.village_hides(pos).unwrap_or_else(|| {
+                cell.structures
+                    .iter()
+                    .any(|s| self.structure(*s).blocks_sight())
+            })
     }
 
     /// Brightness of the sky over a level: the sun on the surface, nothing

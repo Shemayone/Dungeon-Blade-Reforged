@@ -542,6 +542,11 @@ fn days() -> &'static [Vec<Leg>] {
     })
 }
 
+/// Everybody of the village by the name of their picture.
+pub fn ids() -> impl Iterator<Item = &'static str> {
+    book().people.iter().map(|p| p.id.as_str())
+}
+
 /// Somebody of the village, as they are at one turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Villager {
@@ -733,6 +738,13 @@ impl World {
         self.at_camp() || self.in_village()
     }
 
+    /// Whether a place in the village hides what is behind it: a hayrick
+    /// does, and a house with its roof on. A bench or a rail does not.
+    pub(crate) fn village_hides(&self, at: GridPos) -> Option<bool> {
+        let ch = self.village_tile(at)?;
+        Some(ch == 'Y' || self.covered(at))
+    }
+
     fn village_green(&self) -> GridPos {
         let middle = GridPos::new(SURFACE, crate::ground::WIDTH / 2, crate::ground::HEIGHT / 2);
         (0..12)
@@ -802,13 +814,17 @@ impl World {
             })
     }
 
+    /// Whether the lamps of the village are lit at this hour.
+    pub fn village_lamps_lit(&self) -> bool {
+        LAMPS.contains(&turn_of_day(self.turn()))
+    }
+
     /// The lamps, the hearths and the forge that are burning now.
     pub(crate) fn village_lights(&self) -> Vec<(GridPos, i32, LightKind)> {
         if !self.village_ground() {
             return Vec::new();
         }
-        let t = turn_of_day(self.turn());
-        let lamps = LAMPS.contains(&t);
+        let lamps = self.village_lamps_lit();
         let mut out = Vec::new();
         for (y, row) in book().map.iter().enumerate() {
             for (x, ch) in row.bytes().enumerate() {
@@ -962,6 +978,14 @@ impl World {
 
     pub(crate) fn within_village(&self, who: Who) -> bool {
         self.villager(who).is_some_and(|v| self.hails(&v))
+    }
+
+    /// What a villager is called.
+    pub fn villager_name(&self, v: Villager) -> &'static str {
+        match v.who.and_then(Who::trader) {
+            Some(t) => &t.person().name,
+            None => &words().people[v.id].name,
+        }
     }
 
     /// What is seen of somebody: who it is, and what they are at.
@@ -1312,6 +1336,7 @@ impl World {
                 .find(|p| p.site == Site::Tavern)
                 .map(|p| GridPos::new(SURFACE, p.outside().0, p.outside().1 + 3)),
             "green" => Some(self.village_green()),
+            "street" => Some(at_map((57, 30))),
             id => self
                 .villagers()
                 .into_iter()

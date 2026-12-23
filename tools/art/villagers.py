@@ -4,7 +4,7 @@ hens and dog.
     python3 tools/art/villagers.py            # all of them
     python3 tools/art/villagers.py jenet      # one
 
-`godot/art/heroic/village/<id>.png` has six frames of 64 pixels: two at
+`godot/art/village/<id>.png` has six frames of 64 pixels: two at
 rest, two at work and two sitting down with something in the hand. All of
 them asleep are in `village/asleep.png`, in the order of `PEOPLE`, and
 the animals in `village/fowl.png`.
@@ -20,7 +20,7 @@ from PIL import Image
 from heroes import GOLD, HEX, arm, belt, bracer, chest, grip, keys, leg, neck, shoe
 from sculpt import INK, K, M, Fig, X, Y, rgb
 
-OUT = Path(__file__).resolve().parents[2] / "godot/art/heroic/village"
+OUT = Path(__file__).resolve().parents[2] / "godot/art/village"
 HIP = (30.5, 38.5)
 NEAR, FAR = (20.8, 23), (39, 22.4)
 REST, WORK_A, WORK_B, SEAT = "rest", "a", "b", "seat"

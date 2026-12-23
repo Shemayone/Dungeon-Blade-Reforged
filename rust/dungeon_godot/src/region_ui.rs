@@ -293,7 +293,11 @@ impl IControl for RegionUi {
             let kind = if pick == data.here { &t.here } else { "" };
             (data.camp.clone(), kind.to_string(), t.camp_note.clone())
         } else if pick == m.village() {
-            let kind = if pick == data.here { &t.here } else { &t.on_road };
+            let kind = if pick == data.here {
+                &t.here
+            } else {
+                &t.on_road
+            };
             (t.village.clone(), kind.clone(), t.village_note.clone())
         } else if let Some(s) = spot {
             (s.name.clone(), s.kind.clone(), s.note.clone())

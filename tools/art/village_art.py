@@ -880,8 +880,8 @@ def smoke(n):
         x = 30 + 14 * t + 4 * math.sin(t * 7 + k)
         y, w = 92 - 84 * t, 3 + 10 * t
         puff = Image.new("RGBA", (64, 96)); d = ImageDraw.Draw(puff)
-        d.ellipse((x - w, y - w * .8, x + w, y + w * .8), (206, 204, 206, round(120 * (1 - t) ** 1.3 * min(1, t * 9))))
-        d.ellipse((x - w * .6, y - w * .7, x + w * .5, y + w * .2), (232, 230, 226, round(90 * (1 - t) ** 1.3 * min(1, t * 9))))
+        d.ellipse((x - w, y - w * .8, x + w, y + w * .8), (206, 204, 206, round(185 * (1 - t) ** 1.3 * min(1, t * 9))))
+        d.ellipse((x - w * .6, y - w * .7, x + w * .5, y + w * .2), (232, 230, 226, round(130 * (1 - t) ** 1.3 * min(1, t * 9))))
         glaze.alpha_composite(puff)
     a.image = glaze
     return a
