@@ -15,6 +15,8 @@
     },
     on_road: "On [trail]",
     camp_note: "Tents, the alehouse, and everybody who buys and sells. Every road you walk starts here.",
+    village: "[village]",
+    village_note: "Six houses and a barn, a forge and an alehouse, and the strips they live off. The camp eats what grows here.",
     unknown: "Not explored",
     unknown_note: "You can see the lie of the land from here, but not what stands on it. Walk there, or beside it.",
     labels: {
@@ -49,6 +51,7 @@
         "farmland": "You put the map away and keep along the hedge. The furrows are deep and the farmers are near.",
     },
     look: "Walk this ground",
+    enter_village: "Go into [village]",
     to_map: "Back to the map of the country",
     // Said on the way back to the map, when there is a way.
     back: "You make for the middle of it and take the map out again. {duration} on foot.",

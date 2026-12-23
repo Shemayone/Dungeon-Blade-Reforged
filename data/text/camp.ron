@@ -320,6 +320,43 @@
             ],
             farewells: ["Mind how you go. You're half a pound lighter on the left."],
         ),
+        // The two who trade in the village (village.ron).
+        (
+            id: "farrier",
+            place: "Smith of [village]",
+            name: "[farrier]",
+            examine: "[farrier], the smith of [village]. He turns his head to listen, always the same way.",
+            greetings: [
+                "Thirty-eight, thirty-nine. Put it on the bench, whatever it is. Forty.",
+                "I shoe oxen and I mend ploughs. If yours is a plough with a point on it, let's see.",
+                "It'll be plain. It'll be iron. It'll be straight, or you bring it back.",
+            ],
+            marked: ["You can stand there. No, there, in the doorway, where there's light behind you. I like to see an outline."],
+            idle: [
+                "My father's fire, that is. I've only ever put coal on it.",
+                "Rust's only iron that's gone out. You can call it back in. It takes a bit of shouting.",
+                "Hild up at the camp makes a better sword. I make a better hinge. Ask anybody which they've used today.",
+            ],
+            farewells: ["Mind the step. I made that too."],
+        ),
+        (
+            id: "alewife",
+            place: "The Full Bucket",
+            name: "[alewife]",
+            examine: "[alewife], who keeps the Full Bucket. There is chalk on her sleeve and behind her ear.",
+            greetings: [
+                "There's ale, there's the other ale, and there's water. The other ale isn't ready.",
+                "Wipe your feet. I know it's only boards. They're my boards.",
+                "What'll it be? I'll tell you now that there's no wine, so you needn't look sad about it afterwards.",
+            ],
+            marked: ["It doesn't come up in the mug, your face. Look. There's the rafters and there's me. Drink it quick and I'll say I didn't see."],
+            idle: [
+                "I had a sign. A bucket, painted. Somebody took it to carry water in.",
+                "That stool's under the drip. It's a farthing less, on that stool.",
+                "Four people have asked me what's in it. Barley. They look so let down.",
+            ],
+            farewells: ["Pull the door to. It sticks. No, harder. It's a barn door, it's used to cows."],
+        ),
     ],
 
     // Spoken by a hired hand of any trade. The first list is said on

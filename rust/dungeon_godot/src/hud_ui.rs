@@ -540,8 +540,11 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
                 continue;
             };
             let tile = crate::crypt::visible_tile(world, cell);
+            let spot = dungeon_core::GridPos::new(here.level, x, y);
             let colour = if tile.level_change().is_some() {
                 stair
+            } else if world.village_ground() && world.camp_plot(spot).is_some() {
+                Color::from_rgba8(150, 98, 52, 255)
             } else if matches!(tile, dungeon_core::Tile::Mound(_)) {
                 let [r, g, b] = hill_colour(world, dungeon_core::GridPos::new(here.level, x, y));
                 Color::from_rgba8(r, g, b, 255)

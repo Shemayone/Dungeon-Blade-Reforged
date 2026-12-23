@@ -1,0 +1,301 @@
+// The village on the Spade Road (data/village.ron): its houses, what is
+// to be seen there, and what its people say in passing. Longer talk is in
+// `talk` of text/leads.ron, and what the smith and the alewife say over
+// their trade is in text/camp.ron, text/conversations.ron and
+// text/meetings.ron.
+//
+// [term] is a name from names.ron.
+(
+    title: "[village]",
+    green: "[village], on the green",
+    fields: "[village], in the fields",
+    // By the place of each plot in data/village.ron.
+    plots: {
+        "4,23": "The Tarrants' barn",
+        "15,23": "The Tarrants' longhouse",
+        "33,24": "The Addys' cottage",
+        "44,22": "The Full Bucket",
+        "63,23": "The forge",
+        "78,24": "The smith's cottage",
+        "12,43": "The Reddles' cottage",
+        "28,43": "The Hallams' croft, empty",
+        "67,43": "The Cobbes' cottage",
+    },
+    // By the letters of the map.
+    fittings: {
+        ':': "Turned earth, with the marks of the spade still shining in it.",
+        's': "Barley stubble. It has been gleaned once, and somebody is going over it again.",
+        'w': "Winter wheat, a finger high.",
+        'k': "Kale. It will stand through the snow, and by the end of it nobody will want to see any more.",
+        'o': "Onions, their necks bent over to dry.",
+        't': "Turnips, shoulder to shoulder.",
+        'h': "A laid hedge. Whoever laid it took trouble over it.",
+        '#': "Split chestnut, tied with withies. It keeps out anything that doesn't mean it.",
+        'O': "The oak on the green. There is a nail in it at the height of a child's hat, and another at the height of a taller child's.",
+        '~': "The goose pond. It is as deep as a goose.",
+        'b': "A bench made of half a tree. The other half is under the other bench.",
+        'L': "A lantern on a post. It is lit at dusk for whoever is late on the road.",
+        'W': "The village well. The rope is new and the iron on the bucket is old.",
+        'Y': "A hayrick, thatched like a house and drier than some.",
+        'q': "Split logs, stacked bark side up.",
+        'c': "A farm cart with its shafts on the ground.",
+        'v': "A stone trough. It is older than the village. One long side has been cut to take a lid.",
+        'e': "A straw hive. The bees have gone in for the year, and hum when you bend down.",
+        'X': "A scarecrow in a digger's coat. There is a crow on its shoulder.",
+        '1': "A bed of straw and sheepskin.",
+        '2': "A bed of straw and sheepskin.",
+        '3': "A bed made up with clean blankets. Nobody has slept in it for some time.",
+        '4': "A child's cot, full of folded sacks.",
+        'H': "A hearth, with a pot on the hook.",
+        'C': "A cupboard. The good plate is on top of it, where it can be seen.",
+        'T': "A table, scrubbed until the grain stands up.",
+        'i': "A stool.",
+        '=': "The bar is a barn door on trestles. The latch is still on it.",
+        'K': "Casks on a stand, each with a date chalked on it. The one at the end says NOT YET.",
+        'l': "A rush light in an iron clip.",
+        'N': "A loom, with a hand's breadth of grey cloth on it.",
+        'P': "A withy basket.",
+        'S': "Sacks of seed corn. Somebody has put a bell on the topmost, for the mice.",
+        'u': "Hay up to the tie beam.",
+        'M': "A plough with its share off for mending.",
+        'G': "A red cow. She looks at you as she would at weather.",
+        'R': "Tongs, by size. There is an outline on the board for each pair.",
+        'F': "The forge. The coals are banked up at night and have not been out since the smith's father lit them.",
+        'B': "The bellows, patched with the uppers of a boot.",
+        'A': "The anvil. The near edge is worn round, where three smiths have stood.",
+        'Q': "A tub of black water with a skin of scale on it.",
+        'E': "The bench. Forty horseshoe nails lie on it in four rows, and thirty-nine of them are the same.",
+        'I': "Bar iron, and beside it a heap of things that used to be something: hinges, a pot leg, half a sword.",
+        'Z': "A grindstone with a foot board.",
+        'D': "Notches in the door-post, with a letter cut beside each. The highest is level with your belt. Somebody has begun another above it and stopped.",
+    },
+    // Set after the words of `examine`.
+    doing: {
+        Walk: "On the way somewhere.",
+        Stand: "Looking at the field over the gate.",
+        Sit: "Sitting in what sun there is.",
+        Eat: "Eating.",
+        Drink: "Over a mug.",
+        Sleep: "Asleep.",
+        Smith: "At the anvil.",
+        Serve: "Behind the bar.",
+        Draw: "Drawing water.",
+        Milk: "Milking.",
+        Feed: "Feeding the geese.",
+        Hoe: "Hoeing down the row.",
+        Dig: "Turning the ground over.",
+        Pick: "Bent over the row, picking.",
+        Scare: "Running at the crows.",
+        Play: "Playing by the well.",
+    },
+    // By the ids of data/village.ron. `first` is said at a first meeting,
+    // `day` after that and `evening` over a mug.
+    people: {
+        "farrier": (
+            name: "[farrier]", place: "Smith of [village]",
+            examine: "[farrier], the smith. He turns his head to listen, always the same way.",
+            first: "Other side, if you don't mind. This ear's the anvil's. You're not from here, so it's either a horse or a question.",
+            day: [
+                "The fire's banked. I'll be at the anvil when I've finished this.",
+                "Thirty-seven. No, that's nails. What was it you said?",
+            ],
+            evening: [
+                "I don't do iron after dark. You look at it by candle, and you think it's straight.",
+                "Sit on this side. I can hear you or I can hear the fire.",
+            ],
+        ),
+        "alewife": (
+            name: "[alewife]", place: "The Full Bucket",
+            examine: "[alewife], who keeps the Full Bucket. There is chalk on her sleeve and behind her ear.",
+            first: "You'll be from the camp. You've all got the same look round the door, to see where the other door is. There isn't one.",
+            day: ["I'm only fetching water. The bar's where it was.", "Half of what I sell is this. I don't make a secret of it."],
+            evening: [],
+        ),
+        "hob": (
+            name: "[hob]", place: "[village]",
+            examine: "[hob], who is eighty or says so. He has a withy in his teeth and a hurdle across his knees.",
+            first: "Sit down. Not there, that's Ansel's. He's been dead nine years, but I'd have to explain it to people.",
+            day: [
+                "You're back. That's two of you this month who came back.",
+                "I'm mending this. When it's mended I'll take it apart. It's for my hands.",
+                "There'll be rain. I say it every day. You'd be surprised how they praise me for it.",
+            ],
+            evening: [
+                "They water it. I don't say anything. At my age I'd only have to go out twice.",
+                "This is my second. It was my second last night too, and all.",
+            ],
+        ),
+        "jenet": (
+            name: "[jenet]", place: "[village]",
+            examine: "[jenet]. She has her sleeves rolled to the shoulder, and she has looked at your boots, your belt and your hands, in that order.",
+            first: "If you've come through the gate, shut it. If you've come over the wall, I'll want to know which part.",
+            within: "If you left that door open, shut it. I've shut enough of them today.",
+            day: [
+                "Talk if you like. I'll be going down the row while you do it.",
+                "Your lot have eaten every egg between here and the river. I'm not complaining. I'm buying hens.",
+                "Mind the seed. That's March, that you're standing on.",
+            ],
+            evening: [
+                "I've sat down. If you want something that's outside, it's tomorrow.",
+                "Go on. I'm no use now until I've had this.",
+            ],
+        ),
+        "corm": (
+            name: "[corm]", place: "[village]",
+            examine: "[corm]. He is nineteen and digs as though somebody were watching. Under his cap there is the rim of an iron helmet.",
+            first: "You're a digger! You are, you've got the knees. I'm nearly one. I've got the spade.",
+            day: [
+                "Look at that edge. That's a good edge, isn't it? Would you call that a grave or a trench?",
+                "Four feet before dinner. How deep do they go? No, don't say. Six?",
+            ],
+            evening: [
+                "I was going to ask you something, and then you came in and I forgot all of it.",
+                "Is it true you can smell when there's silver? Wat says it's true.",
+            ],
+        ),
+        "sele": (
+            name: "[sele]", place: "[village]",
+            examine: "[sele], with a crook in one hand and a kale knife in the other. Five geese know where she is without looking.",
+            first: "Stand still and let them see you. There. Now you've been counted.",
+            within: "Come in where I can see you. There. That's everybody counted.",
+            day: [
+                "They don't mind you. They minded the last one, and he turned out to owe money.",
+                "Take a leaf. No, a lower one. That one's still growing.",
+            ],
+            evening: [
+                "It's gone dark, so I count again. It's always five. I'd not sleep, else.",
+            ],
+        ),
+        "tam": (
+            name: "[tam]", place: "[village]",
+            examine: "[tam]. He is a long man, and he looks at the ground a good way in front of him before he puts a foot on it.",
+            first: "Good day. If it still is.",
+            day: [
+                "Ah. You.",
+                "Turnips. I'd show you another thing if there was one.",
+                "Been dry. I'd not have said so to a turnip.",
+            ],
+            evening: [
+                "I was just listening. You go on.",
+                "She's asleep. I stood in the yard until the light went out. She does it herself.",
+            ],
+        ),
+        "nan": (
+            name: "[nan]", place: "[village]",
+            examine: "[nan], who is eight, with a clapper made of two shingles. She has a digger's glove on one hand and it comes up to the elbow.",
+            first: "You've got to stand like a post or run about. If you just walk they think you've brought something.",
+            within: "Mind the glove. It's a digger's. It's older than you.",
+            day: [
+                "Forty-one. There were forty-three. Two of them have gone to look at the scarecrow.",
+                "I'm not playing. This is my work. I get an egg.",
+            ],
+            evening: [],
+        ),
+        "wat": (
+            name: "Wat Cobbe", place: "[village]",
+            examine: "Wat Cobbe. He has stopped, since you were coming, and is leaning on the hoe in case it takes long.",
+            first: "",
+            day: [
+                "If you're going to the camp, tell the woman with the green awning that she still has my sack.",
+                "They say you can live for a year on what's in one of those hills. They say it to me. I notice they're all back by spring asking for turnips.",
+                "Hoe's a good tool. You're never in a hole with a hoe.",
+                "My wife says I talk to anybody. Bet, I say, who else have I got? There's anybody, and there's you.",
+            ],
+            evening: [
+                "Everything's dearer since you people came. I'm charging for it myself.",
+                "I told him, and he told me. So that's settled. What were we saying?",
+            ],
+        ),
+        "bet": (
+            name: "Bet Cobbe", place: "[village]",
+            examine: "Bet Cobbe, with her apron full. She has worked out what you are and is being civil about it.",
+            first: "",
+            day: [
+                "Did he tell you about the sack? He'll have told you about the sack.",
+                "You don't need to stop for me. If you've stopped for him, take a turnip. You've earned it.",
+                "There's a loaf's worth on every strip, if you go over it twice. The first time you only see the field.",
+                "My sister's girl went up to dig. She wrote and said it was mostly carrying.",
+            ],
+            evening: ["You'll want the Bucket. It's the door with the noise in it."],
+        ),
+    },
+    fowl: {
+        "Goose": "A grey goose. It has seen you, and is telling the others.",
+        "Hen": "A brown hen, going through the dirt as if it had dropped something.",
+        "Dog": "A yellow dog that belongs to the alehouse, or the other way about.",
+    },
+    // On coming down onto the ground of the village: by day, in the
+    // evening, and when everybody has gone to bed.
+    arrive: [
+        "You put the map away. Smoke, thatch, and a hammer going somewhere. Out in the strips a woman straightens up, looks to see how many of you there are, and goes back to her row.",
+        "You put the map away. The lanterns are lit along the street, and somebody in the alehouse is singing all of a song.",
+        "You put the map away. The village is dark. A dog gets up, looks at you, and lies down again.",
+    ],
+    well: (
+        "From the village well, for nothing.",
+        "You let the bucket down a long way. The water is very cold, and the skin is full before the ripples have gone.",
+    ),
+    no_digging: "Somebody has lived here for four hundred years, and is watching you with the spade in your hand. Not here.",
+    asleep: "Asleep.",
+    iron_only: "I don't have bronze in the fire, nor steel. Steel I'd spoil. Bronze I've had enough of.",
+    iron_bid: "{percent} in the hundred, by the weight. He doesn't mind rust.",
+    mend: "Mend the {item}",
+    mended: "He has it hot and straight before you have found the money. \"It'll do,\" says [farrier]. It is a {item} now.",
+    spikes: "Have the {item} cut into spikes",
+    spiked: "The {item} goes into the coals as one thing and comes out as six. He counts them into your hand aloud.",
+    // A short list, dearer than nothing and cheaper than the camp.
+    fare: {
+        HotMeal: (
+            label: "Barley pottage with bacon",
+            note: "Good fare. {meal}",
+            served: "It comes in the bowl that she had it in herself, wiped. There is bacon at the bottom, if you go down for it.",
+        ),
+        Mug: (
+            label: "Ale in a wooden mug",
+            note: "Keep the mug. Right-click it to drink, then bring it back for a cheaper refill.",
+            served: "She fills it, looks at it, and fills it again to where it should have been. The mug is yours to keep.",
+        ),
+        RefillMug: (
+            label: "Fill your own mug",
+            note: "Fresh ale in your own empty mug. Right-click it to drink.",
+            served: "She sniffs the mug first, says \"Hers\", and fills it.",
+        ),
+        Beer: (
+            label: "Fill a waterskin with ale",
+            note: "{drinks} servings. Right-click it to drink, for better spirits. Keep water for thirst.",
+            served: "She fills the skin through a funnel that is also the top of somebody's helmet.",
+        ),
+        Water: (
+            label: "Fill a waterskin with water",
+            note: "Free. {drinks} days' water.",
+            served: "She fills it from the pail. \"That's what the others are paying for,\" she says.",
+        ),
+    },
+    bed: (
+        label: "The bed behind the hearth, and porridge",
+        note: "Until dawn. A bed gives back all your stamina, and nobody here goes through your pack.",
+        served: "You sleep with your back against the warm side of the chimney. In the morning there is porridge, and nobody asks you anything until you have finished it.",
+    ),
+    round: (
+        label: "A jug for the tables",
+        note: "Once an evening. They will think the better of you, and one of them may know something.",
+        served: "[alewife] carries the jug round. Nobody says anything until it is empty, and then they all move up.",
+    ),
+    round_done: "They have had one from you tonight. Two would be showing off.",
+    round_alone: "There is nobody at the tables to drink it. They come in at dusk.",
+    // {way} is a point of the compass, {far} how long the walk is and
+    // {heap} one of `heaps`.
+    heaps: ["a heap of stones", "two heaps of stones", "some heaps of stones"],
+    cairn: "\"There's {heap} {way} of here,\" somebody says, \"{far} off. We used to lose sheep to it.\" They argue about the way until they agree. You mark it on the map.",
+    // {place} is what is told of one of the lone tombs (wayside.ron).
+    tomb: "They ask where you have dug, and then they all want to tell you where you haven't. {place} You mark it on the map.",
+    tales: [
+        "Wat Cobbe tells you about a sack. It takes most of the jug.",
+        "[hob] says that when he was a boy the hills were lower. Nobody laughs. Somebody asks him by how much.",
+        "They want to know what it is like down there. You tell them about the stairs. After a while [jenet] says that it sounds like a lot of stairs.",
+        "[tam] has not said a word all evening. He says one now. It is \"Ah\". It seems to settle something.",
+        "Somebody starts the song about the king's daughter, sees who is listening, and changes it to the one about the pig.",
+    ],
+    marked: "They look at the ground beside you, where there ought to be a shadow. Somebody shuts a door. There is nothing for you in [village] now.",
+    weight_gone: "The little figure is heavier than it should be. Behind you the door swings to by itself.",
+)

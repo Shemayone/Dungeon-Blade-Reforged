@@ -441,6 +441,7 @@ pub struct Traveller {
     country: crate::country::Abroad,
     roam: crate::wild::Roam,
     rambles: crate::wayside::Rambles,
+    village: crate::village::Village,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -914,6 +915,7 @@ impl World {
             country: std::mem::take(&mut self.country),
             roam: std::mem::take(&mut self.wild.roam),
             rambles: std::mem::take(&mut self.wayside.rambles),
+            village: std::mem::take(&mut self.village),
             slot: self.here_slot(),
         }
     }
@@ -1080,6 +1082,7 @@ impl World {
         self.country = t.country;
         self.wild.roam = t.roam;
         self.wayside.rambles = t.rambles;
+        self.village = t.village;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;

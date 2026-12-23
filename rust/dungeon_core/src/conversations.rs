@@ -275,7 +275,9 @@ impl World {
     }
 
     fn confidence(&self, t: Trader) -> Option<&'static Visit> {
-        if !self.at_camp() || !self.person_in_reach(t) || self.mark_bar(t, Deal::Speak(0)).is_some()
+        if !self.among_people()
+            || !self.person_in_reach(t)
+            || self.mark_bar(t, Deal::Speak(0)).is_some()
         {
             return None;
         }
@@ -309,7 +311,7 @@ impl World {
     }
 
     pub(crate) fn visit(&self, who: Speaker, subject: &Subject) -> Option<Dialogue> {
-        if !self.at_camp() && !matches!(who, Speaker::Walker(_)) {
+        if !self.among_people() && !matches!(who, Speaker::Walker(_)) {
             return None;
         }
         if matches!(subject, Subject::Raids(_)) && who != Speaker::Trader(Trader::Keeper) {
@@ -627,7 +629,8 @@ mod tests {
                 Skill::Bargain | Skill::Guts | Skill::Empathy
             ));
             let Some((id, _)) = w.camp_folk().find(|(_, trader)| *trader == t) else {
-                assert_eq!(t, Trader::Keepers);
+                // The village has its own test.
+                assert!(t == Trader::Keepers || t.of_village());
                 continue;
             };
             let pos = w.structure(id).pos;

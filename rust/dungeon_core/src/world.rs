@@ -332,6 +332,7 @@ pub struct World<
     Setting = crate::wild::Setting,
     Herds = crate::wildlife::Wildlife,
     Way = crate::wayside::Wayside,
+    Hamlet = crate::village::Village,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -610,6 +611,8 @@ pub struct World<
     /// What grows on this ground, and the lone tombs and herbs the
     /// looter knows of (`wayside.rs`).
     pub(crate) wayside: Way,
+    /// What the looter has had to do with the village.
+    pub(crate) village: Hamlet,
 }
 
 impl World {
@@ -750,6 +753,7 @@ impl World {
             setting: Default::default(),
             wildlife: Default::default(),
             wayside: Default::default(),
+            village: Default::default(),
         }
     }
 
@@ -1579,6 +1583,9 @@ impl World {
         }
         let near = self.player().pos.is_adjacent(pos);
 
+        if self.villager_at(pos).is_some() {
+            out.push((InteractionTarget::Walker(pos), Interaction::Talk));
+        }
         if near
             && (self.walker_at(pos).is_some()
                 || self.fighter_position() == Some(pos)

@@ -126,6 +126,9 @@ impl World {
         if self.at_camp() {
             return Err(&t.camp);
         }
+        if self.village_tile(at).is_some() {
+            return Err(&crate::village::words().no_digging);
+        }
         if !self.is_visible(at) || !self.player().pos.is_adjacent(at) || self.in_pit() {
             return Err(&t.reach);
         }

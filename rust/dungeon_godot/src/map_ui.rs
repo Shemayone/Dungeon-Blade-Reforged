@@ -412,6 +412,18 @@ impl TerrainStrip {
                 }
             }
         }
+        if world.village_ground() {
+            strips.extend(
+                crate::village::on_the_map(art).map(|(texture, tiles, source)| Self {
+                    least: 0.,
+                    far: None,
+                    texture,
+                    tiles,
+                    source,
+                    tint: Color::WHITE,
+                }),
+            );
+        }
         strips
     }
 }
@@ -422,6 +434,8 @@ pub(crate) struct MapData {
     pub width: i32,
     pub height: i32,
     pub camp: bool,
+    /// The name of the village, on its own ground.
+    pub village: Option<String>,
     /// One RGBA pixel a tile, in row order; nothing where unseen.
     pub pixels: Vec<u8>,
     pub terrain: Vec<TerrainStrip>,
@@ -548,7 +562,15 @@ impl IControl for MapUi {
         }
 
         let centre = |at: (f32, f32)| origin + Vector2::new(at.0, at.1) * scale;
-        if self.data.camp {
+        if let Some(name) = self.data.village.as_ref().filter(|_| self.step == 0) {
+            // From this far off the houses have no room for their own.
+            let middle = Vector2::splat(self.data.names.len().max(1) as f32);
+            let sum =
+                |of: fn(&(f32, f32)) -> f32| self.data.names.iter().map(|n| of(&n.0)).sum::<f32>();
+            let at = centre((sum(|p| p.0) / middle.x, sum(|p| p.1) / middle.y));
+            let at = at - Vector2::new(width(name, 17) / 2., 34. * scale);
+            text(&mut c, at, name, 17, GOLD);
+        } else if self.data.camp || self.data.village.is_some() {
             // Reserve every marker before fitting the signs around them.
             let px = if self.step <= 1 { 12 } else { 15 };
             let mut occupied = vec![Rect2::new(spot(self.data.looter), Vector2::ZERO).grow(9.)];

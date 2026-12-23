@@ -214,6 +214,8 @@ pub enum Portrait {
     Slab,
     /// Whoever or whatever is met on the way.
     Road(crate::road::Trouble),
+    /// One of the village who has nothing to sell.
+    Villager(crate::talk::Who),
 }
 
 pub struct Dialogue {
@@ -290,6 +292,7 @@ impl World {
             Topic::Below(who @ (crate::talk::Who::Wyrm | crate::talk::Who::Maelis)) => {
                 return self.deep_page(*who)
             }
+            Topic::Below(who) if who.of_village() => return self.village_page(*who),
             Topic::Below(who) => return self.below_page(*who),
             _ => {}
         }

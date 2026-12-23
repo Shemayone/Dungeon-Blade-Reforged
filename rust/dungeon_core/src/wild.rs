@@ -133,6 +133,9 @@ fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
         ];
         world.alarm_x100 = vec![0; world.levels.len()];
         ground::paint(&mut world, seed, h);
+        if h == map().village() {
+            crate::village::raise(&mut world);
+        }
         let middle = ground::open_ways(&mut world, h, &[]);
         world.build_camp_without_post(middle);
         world.player_mut().pos = middle;
@@ -275,7 +278,8 @@ impl World {
         if level == SURFACE && !self.at_camp() && self.country.at.is_none() {
             self.sow();
         }
-        if !self.on_open_land(self.player().pos) || self.country.met.is_some() {
+        if !self.on_open_land(self.player().pos) || self.country.met.is_some() || self.in_village()
+        {
             return;
         }
         self.wild.roam.trod += spent / crate::action::cost::STEP;
@@ -411,6 +415,11 @@ fn change_ground(
     let (here, seed) = (region.here, region.seed);
     let key = |ground: Option<Hex>| ground.map_or(here, |h| SHELF + h as usize);
     let mut next = match (shelf.take(key(to))?, to) {
+        // Walked before the village was built.
+        (Some(mut kept), Some(h)) if h == map().village() => {
+            crate::village::raise(&mut kept);
+            kept
+        }
         // Walked before there were any lone tombs: it is made again, with
         // the one that has stood there all along.
         (Some(kept), Some(h)) if kept.mounds.is_empty() && lone_tombs(seed).contains_key(&h) => {
@@ -483,7 +492,10 @@ pub fn enter(
     let middle = world.wild_landing((ground::WIDTH / 2, ground::HEIGHT / 2));
     stand(world, middle);
     let ground = &map().ground(h).key;
-    if let Some(line) = words().down.get(ground) {
+    if h == map().village() {
+        let line = crate::village::arrival(world.turn());
+        events.push(Event::Message(line.into()));
+    } else if let Some(line) = words().down.get(ground) {
         events.push(Event::Message(line.clone()));
     }
     world.look_for_cairns(h, &mut events);

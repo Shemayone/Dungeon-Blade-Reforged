@@ -1,0 +1,261 @@
+// The village on the Spade Road (rust/dungeon_core/src/village.rs): where
+// everything stands, what is charged there, and how each of its people
+// spends the day. The words are in data/text/village.ron.
+//
+// map legend
+//   (space) the land as it is      .  turf        ,  trodden way
+//   :  plough   s  stubble   w  winter wheat   k  kale   o  onions   t  turnips
+//   h  hedge    #  fence     O  an oak         ~  shallow water
+//   b  bench    L  lantern   W  the well       Y  hayrick    q  logs
+//   c+ cart     v  trough    e  beehive        X  scarecrow
+// In a house
+//   1-4 beds    H  hearth    C  cupboard       T  table      i  stool
+//   =  the bar  K  casks     l  lamp           N  loom       P  basket
+//   S  sacks    u  hay       M  plough tackle  G  cow        R  rack
+//   F  forge    B  bellows   A  anvil          Q  quench tub E  workbench
+//   I  bar iron Z  grindstone                  D  the door-post in the croft
+// Plots stamp their plans on the map, as in data/camp.ron: the entrance is
+// a run of floor on the south side, starting at "door".
+(
+    // The place of the map's first tile on the ground of the hexagon, so
+    // that whoever comes down from the country map stands on the green.
+    at: (197, 159),
+    map: [
+        "                                                                                            ",
+        "    hhhhhhhhhhhhhhhhhhhhhhhhhh  hhhhhhhhhhhhhhhhhhhhhhhh    hhhhhhhhhhhhhhhhhhhhhhhhhhhh    ",
+        "    h........................h  h......................h    h..........................h    ",
+        "    h.ssssssssssssssssssssss.h  h.kkkkkkkkkkkkkkkkkkkk.h    h.wwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h.ssssssssssssssssssssss.h  h.kkkkkkkkkkkkkkkkkkkk.h    h.wwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h.ssssssssssssssssssssss.h  h.kkkkkkkkkkkkkkkkkkkk.h    h.wwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h........................h  h......................h    h..........................h    ",
+        "    h.ssssssssssssssssssssss.h  h.kkkkkkkkkkXkkkkkkkkk.h    h.::::::::::::::::::::::::.h    ",
+        "    h.ssssssssssssssssssssss.h  h.kkkkkkkkkkkkkkkkkkkk.h    h.::::::::::::::::::::::::.h    ",
+        "    h.ssssssssssssssssssssss.h  h.kkkkkkkkkkkkkkkkkkkk.h    h.::::::::::::::::::::::::.h    ",
+        "    h........................h  h......................h    h..........................h    ",
+        "    h.::::::::::::::::::::::.h  h.oooooooooooooooooooo.h    h.::::::::::::::::::::::::.h    ",
+        "    h.::::::::::::::::::::::.h  h.oooooooooooooooooooo.h    h.::::::::::::::::::::::::.h    ",
+        "    h.::::::::::::::::::::::.h  h.oooooooooooooooooooo.h    h.::::::::::::::::::::::::.h    ",
+        "    h........................h  h......................h    h..........................h    ",
+        "    h.::::::::::::::::::::::.h  h.kkkkkkkkkkkkkkkkkkkk.h    h.::::::::::::::::::::::::.h    ",
+        "    h........................h  h......................h    h..........................h    ",
+        "    hhhhhhhhhhhhhhhhhhhhhhh,,h  hhhhhhhhhhhhhhhhhhhhh,,h    hh,,hhhhhhhhhhhhhhhhhhhhhhhh    ",
+        "   ........................,,........................,,,,,,,,,,,.........................   ",
+        "   ........................,,.............................,,.............................   ",
+        "   ..Y..Y...########..#####,,.............................,,.............................   ",
+        "   .........#..c+..........,,.............................,,.............................   ",
+        "   .........#..............,,.............................,,.............................   ",
+        "   ........................,,.............................,,.............................   ",
+        "   ........................,,.............................,,.............................   ",
+        "   ........................,,.qq..........................,,.............c+...........e..   ",
+        "   ........................,,.qq.........#................,,............................e   ",
+        "   ........................,,............#................,,..........................e..   ",
+        "   ........................,,............#................,,.............................   ",
+        "   ..........v.............,,.....b.......................,,..v.........qq...............   ",
+        "   ........................,,..............L..............,,.L...........................   ",
+        "   .,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+        "   .,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+        "   .,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+        "   .....,,...............................,,L.............,,..................,,..........   ",
+        "   .....,,..############...###########...,,.............,,,..................,,..........   ",
+        "   .....,,..#kkkkkkkkkk#...#.........#...,,.............,,,...bb.............,,.#########   ",
+        "   .....,,..#..........#...#.........#...,,......O.....,,W,,.................,,.#ooooooo#   ",
+        "   .....,,..#oooooooooo#...#.........#...,,.............,,,.......~~~~~......,,.#.......#   ",
+        "   .....,,..#..........#...#.........#...,,.....bb......,,,......~~~~~~~~....,,.#kkkkkkk#   ",
+        "   .....,,..######.#####...#####.#####...,,......................~~~~~~~~....,,.........#   ",
+        "   .....,,...............................,,.......................~~~~~~.....,,.#kkkkkkk#   ",
+        "   .....,,...............................,,..................................,,.#.......#   ",
+        "   .....,,...............................,,..................................,,.#ttttttt#   ",
+        "   .....,,...............................,,.....Y..Y.........................,,.#########   ",
+        "   .....,,............Y..............q...,,....................v.............,,..........   ",
+        "   .....,,...............................,,................................c+,,..........   ",
+        "   .....,,...............................,,......Y...........................,,..........   ",
+        "   .....,,...............................,,..................................,,..........   ",
+        "   .....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..........   ",
+        "   .....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..........   ",
+        "   ................................,,..........,,........................................   ",
+        "   .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh,,h........h,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.   ",
+        "    h................................h        h........................................h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h...................X............h        h.......................X................h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.ssssssssssssssssssssssssssssssssssssss.h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.ssssssssssssssssssssssssssssssssssssss.h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.ssssssssssssssssssssssssssssssssssssss.h    ",
+        "    h................................h        h........................................h    ",
+        "    h.tttttttttttttttttttttttttttttt.h        h.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.h    ",
+        "    h................................h        h........................................h    ",
+        "    hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh        hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh    ",
+        "                                                                                            ",
+    ],
+    plans: {
+        Barn: (door: 3, span: 2, rows: [
+            "uuu..MM.S",
+            "uu......S",
+            ".........",
+            "G..G.....",
+            ".........",
+            "G......P.",
+        ]),
+        Longhouse: (door: 5, span: 1, rows: [
+            "12..H..C.34",
+            ".........N.",
+            "..iTTi.....",
+            "..iTTi...P.",
+            "...........",
+            "l.........S",
+        ]),
+        Cottage: (door: 3, span: 1, rows: [
+            "1.H.C.2",
+            ".......",
+            ".iTi..P",
+            ".......",
+            "S......",
+        ]),
+        Croft: (door: 2, span: 1, rows: [
+            "1.H..D",
+            "......",
+            ".iT...",
+            "....P.",
+            "......",
+        ]),
+        Forge: (door: 3, span: 3, rows: [
+            "R.FFB..II",
+            ".........",
+            "....A.Q..",
+            "E........",
+            "E.......Z",
+            ".........",
+        ]),
+        Tavern: (door: 6, span: 2, rows: [
+            "KKKKC.....H12",
+            ".........l...",
+            "=======......",
+            "........i.i..",
+            ".iTTi...TTT..",
+            ".iTTi...i.i..",
+            "l...........l",
+        ]),
+    },
+    plots: [
+        (x: 4, y: 23, site: Barn, dye: 0),
+        (x: 15, y: 23, site: Longhouse, dye: 1),
+        (x: 33, y: 24, site: Cottage, dye: 2),
+        (x: 44, y: 22, site: Tavern, dye: 3),
+        (x: 63, y: 23, site: Forge, dye: 4),
+        (x: 78, y: 24, site: Cottage, dye: 5),
+        (x: 12, y: 43, site: Cottage, dye: 4),
+        (x: 28, y: 43, site: Croft, dye: 0),
+        (x: 67, y: 43, site: Cottage, dye: 1),
+    ],
+    // Silver in tenths and shares in the hundred. `list` is what each asks
+    // of the price in items.ron before any haggling.
+    prices: (
+        list: (farrier: 85, alewife: 100),
+        // What the farrier gives for iron of any kind, rusted through or
+        // not, and asks for a step of wear off it, up to sound.
+        iron: 60,
+        mend: 15,
+        spikes: 10,
+        // The alehouse, by the names of data/camp.ron.
+        fare: { HotMeal: 8, Mug: 15, RefillMug: 8, Beer: 30, Water: 0 },
+        bed: 15,
+        // A jug for everybody at the tables, once an evening.
+        round: 40,
+        // Tam Reddle's door weight: what he would take for it, and what
+        // it is worth.
+        weight: (20, 250),
+    ),
+    // Everybody's day. A stint gives the turn they set out for it (dawn is
+    // 0, dusk 3480, the next dawn 8640), where to and what they do there.
+    // `along` and `rows` are the tiles they work up and down from there, at
+    // `pace` turns a tile. The way is found on the map, by the lanes where
+    // there are lanes. The last stint ends in bed.
+    people: [
+        (id: "farrier", who: Some(Farrier), bed: (78, 24), day: [
+            (at: 40, to: (66, 25), does: Smith),
+            (at: 1560, to: (62, 36), does: Eat),
+            (at: 1720, to: (66, 25), does: Smith),
+            (at: 3500, to: (54, 25), does: Drink, left: true),
+            (at: 5500, to: (78, 24), does: Sleep),
+        ]),
+        (id: "alewife", who: Some(Alewife), bed: (56, 22), day: [
+            (at: 20, to: (57, 38), does: Draw),
+            (at: 130, to: (47, 23), does: Serve),
+            (at: 5700, to: (56, 22), does: Sleep),
+        ]),
+        (id: "hob", who: Some(Hob), bed: (15, 23), day: [
+            (at: 260, to: (48, 39), does: Sit),
+            (at: 1360, to: (17, 25), does: Eat),
+            (at: 1800, to: (28, 19), does: Stand),
+            (at: 2300, to: (49, 39), does: Sit),
+            (at: 3420, to: (48, 26), does: Drink, left: true),
+            (at: 4900, to: (15, 23), does: Sleep),
+        ]),
+        (id: "jenet", who: Some(Jenet), bed: (16, 23), day: [
+            (at: 20, to: (5, 26), does: Milk, left: true),
+            (at: 300, to: (6, 11), does: Hoe, along: 21, rows: 3, pace: 9),
+            (at: 1420, to: (20, 25), does: Eat, left: true),
+            (at: 1780, to: (6, 11), does: Hoe, along: 21, rows: 3, pace: 9),
+            (at: 3300, to: (56, 37), does: Draw),
+            (at: 3440, to: (17, 26), does: Eat),
+            (at: 3800, to: (48, 27), does: Drink, left: true),
+            (at: 4900, to: (16, 23), does: Sleep),
+        ]),
+        (id: "corm", who: Some(Corm), bed: (33, 24), day: [
+            (at: 110, to: (62, 7), does: Dig, along: 23, rows: 3, pace: 14),
+            (at: 1500, to: (52, 25), does: Drink),
+            (at: 1900, to: (62, 11), does: Dig, along: 23, rows: 3, pace: 14),
+            (at: 3450, to: (52, 25), does: Drink),
+            (at: 5300, to: (33, 24), does: Sleep),
+        ]),
+        (id: "sele", who: Some(Sele), bed: (39, 24), day: [
+            (at: 40, to: (65, 40), does: Feed),
+            (at: 320, to: (34, 3), does: Pick, along: 19, rows: 3, pace: 16),
+            (at: 1480, to: (34, 26), does: Eat),
+            (at: 1840, to: (34, 11), does: Pick, along: 19, rows: 3, pace: 16),
+            (at: 3260, to: (65, 40), does: Feed),
+            (at: 3480, to: (36, 26), does: Eat, left: true),
+            (at: 4500, to: (39, 24), does: Sleep),
+        ]),
+        (id: "tam", who: Some(Tam), bed: (12, 43), day: [
+            (at: 90, to: (6, 54), does: Hoe, along: 29, rows: 3, pace: 10),
+            (at: 1450, to: (13, 45), does: Eat),
+            (at: 1800, to: (6, 58), does: Hoe, along: 29, rows: 3, pace: 10),
+            (at: 3470, to: (45, 26), does: Drink),
+            (at: 5000, to: (12, 43), does: Sleep),
+        ]),
+        (id: "nan", who: Some(Nan), bed: (18, 43), day: [
+            (at: 160, to: (48, 54), does: Scare, along: 37, rows: 3, pace: 3),
+            (at: 1440, to: (15, 45), does: Eat, left: true),
+            (at: 1760, to: (48, 58), does: Scare, along: 37, rows: 3, pace: 3),
+            (at: 2700, to: (58, 40), does: Play, along: 5, rows: 3, pace: 4),
+            (at: 3440, to: (15, 45), does: Eat, left: true),
+            (at: 4100, to: (18, 43), does: Sleep),
+        ]),
+        // The Cobbes have lines and no more: see `people` in the text.
+        (id: "wat", bed: (67, 43), day: [
+            (at: 100, to: (48, 54), does: Hoe, along: 37, rows: 3, pace: 12),
+            (at: 1500, to: (68, 45), does: Eat),
+            (at: 1850, to: (48, 62), does: Hoe, along: 37, pace: 12),
+            (at: 3560, to: (52, 27), does: Drink),
+            (at: 5050, to: (67, 43), does: Sleep),
+        ]),
+        (id: "bet", bed: (73, 43), day: [
+            (at: 180, to: (6, 3), does: Pick, along: 21, rows: 3, pace: 12),
+            (at: 1400, to: (70, 45), does: Eat, left: true),
+            (at: 1900, to: (6, 7), does: Pick, along: 21, rows: 3, pace: 12),
+            (at: 3200, to: (81, 39), does: Pick, along: 6, pace: 12),
+            (at: 3560, to: (70, 45), does: Eat, left: true),
+            (at: 4700, to: (73, 43), does: Sleep),
+        ]),
+    ],
+    // What walks about by itself from morning to evening, on so much
+    // ground: left, top, width, height.
+    fowl: [
+        (kind: Goose, many: 5, ground: (64, 36, 12, 7), out: (90, 3400)),
+        (kind: Hen, many: 4, ground: (13, 20, 13, 3), out: (30, 3500)),
+        (kind: Hen, many: 2, ground: (67, 48, 9, 1), out: (60, 3480)),
+        (kind: Dog, many: 1, ground: (44, 29, 12, 6), out: (0, 8640)),
+    ],
+)

@@ -4517,6 +4517,7 @@
                         "Past the edge lies the next hexagon. A step over it goes there, just where the last one ended.",
                         "Trees, hedges and rock are walked round. Oaks, pines, hedges and rock hide what is behind them. Rivers have fords.",
                         "Deer, rabbits, foxes and boar live in the woods and on the hexagons beside them. See [[hunting]].",
+                        "On the road south of the camp is a village with a smith and an alehouse. See [[ashlode]].",
                         "The chance of a meeting is the same as on the map, once for every hexagon's worth of walking.",
                         "On the moor of Hollowmoor lie lone [[cairns|cairns]], one to three together, 14 to 18 such places in all and in other hexagons every new game. Nobody sells the way to them. Whoever sets foot on such a hexagon marks it on the map.",
                         "A burial field lies in the middle of its hexagon with the moor, the wood or the rock of the map round it. Whoever comes over the edge walks in to the mounds, and whoever walks off it that way has a trip to settle up in camp, as by the signpost.",
@@ -4642,6 +4643,44 @@
                 "The weather of a day is the same in every field of the region.",
             ],
             see_also: ["the_country", "guts", "torch", "rations"],
+        ),
+        (
+            id: "ashlode",
+            kind: Page,
+            title: "[village]",
+            group: "The camp and the road",
+            lead: [
+                "[village] is a village of farmers on the road south of the camp, a few hours' walk down it. It is on the map of [[the_country|the country]] from the start. There is a smith and an alehouse, and nobody there fights.",
+                "The people keep their own hours. They are out on their strips from morning to dusk with a break at midday, and at the alehouse or at home after that. Anyone awake can be talked to.",
+            ],
+            sections: [
+                (
+                    heading: "The smith",
+                    text: ["[farrier] deals while the forge burns, from dawn to dusk except for the midday meal. The stock is plain iron, at 85 in 100 of what the camp asks."],
+                    list: [
+                        "Iron and steel are bought by weight of metal: 60 in 100 of the price of a sound one, rusted or not. Bronze and grave goods are not.",
+                        "Worn or rusted iron in the pack can be mended, one step of wear at a time, up to sound. Each step costs 15 in 100 of the price.",
+                        "A rusted blade or tool can be cut up into [[spikes]] for a silver.",
+                    ],
+                ),
+                (
+                    heading: "The alehouse",
+                    text: ["[alewife] serves over the bar from early morning until late at night. A hot meal and a mug cost less than in camp."],
+                    list: [
+                        "A bed for the night is 1.5 silver, with breakfast.",
+                        "A jug for the tables is 4 silver, once an evening, if at least two are drinking. It makes friends of everyone there. One of them tells what they know: where a lone [[cairns|cairn]] or a lone tomb stands, or a story if there is none left to tell of.",
+                    ],
+                ),
+                (
+                    heading: "The place",
+                    list: [
+                        "No [[boar]] or other wild animal comes in among the houses, and nobody meets trouble inside the hedges.",
+                        "Nothing may be dug up in the village or its fields. The well gives clean water.",
+                        "What is agreed about prices holds until the next dawn.",
+                    ],
+                ),
+            ],
+            see_also: ["the_country", "hunting"],
         ),
         (
             id: "hunting",

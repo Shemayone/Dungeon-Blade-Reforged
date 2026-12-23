@@ -79,6 +79,16 @@
         reply: "What’s the smallest thing you ever bought?",
         follow: "A gold bead with a face carved on it. I needed a lens to see that the little fellow was laughing.",
     ),
+    "farrier": (
+        line: "Other side, if you don't mind. This ear's the anvil's. I'm [farrier]. If you've got a horse with you, it's very quiet.",
+        reply: "No horse. I dig, up on the moor.",
+        follow: "Then you break shovels. Good. I sell them, and I mend them, and I buy them back when you've given up on them. A shovel does me three times.",
+    ),
+    "alewife": (
+        line: "You'll be from the camp. You've all got the same look round the door, to see where the other door is. There isn't one. I'm [alewife].",
+        reply: "Why is it called the Full Bucket?",
+        follow: "Because it was the Empty Bucket when I took it over, and I thought, well, that's one thing I can put right today.",
+    ),
     "retired": (
         line: "I’m {name}. These days the young ones do the digging. I tell them where the old stairs begin.",
         reply: "Do you miss it?",

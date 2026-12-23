@@ -330,6 +330,12 @@ impl World {
         }
     }
 
+    /// Whether an animal would go onto a tile: none comes in among the
+    /// houses and the fields of the village.
+    fn wild_can_enter(&self, at: GridPos) -> bool {
+        self.creature_can_enter(at) && self.village_tile(at).is_none()
+    }
+
     /// Whether an animal could be set down on a tile.
     fn wild_spot(&self, at: GridPos) -> bool {
         ground::inside(at.x, at.y)
@@ -337,7 +343,7 @@ impl World {
             && self.levels[SURFACE]
                 .cell(at.x, at.y)
                 .is_some_and(|c| matches!(c.tile, Tile::Grass { .. }) && !c.has_entities())
-            && self.creature_can_enter(at)
+            && self.wild_can_enter(at)
             && !self.is_visible(at)
             && self.player().pos.distance(at) >= RULES.clear
     }
@@ -563,7 +569,8 @@ impl World {
         match self.actor(id).mind.state {
             State::Fleeing => return Some(self.beast_runs(id, way, events)),
             State::Hunting => {
-                if here.distance(self.actor(id).mind.home) > RULES.boar.chase {
+                let safe = self.village_tile(player).is_some();
+                if safe || here.distance(self.actor(id).mind.home) > RULES.boar.chase {
                     self.settle_down(id);
                     events.push(Event::Lost(id));
                     if self.wild_news(id) {
@@ -581,11 +588,11 @@ impl World {
             // Whatever else it was at, it is at home where it stands.
             _ => self.settle_down(id),
         }
-        if way.kind == ActorKind::Boar {
+        if way.kind == ActorKind::Boar && self.village_tile(player).is_none() {
             if let Some(spent) = self.boar_warns(id, way, events) {
                 return Some(spent);
             }
-        } else if self.beast_notices(id, way, events) {
+        } else if way.kind != ActorKind::Boar && self.beast_notices(id, way, events) {
             self.take_flight(id, player, events);
             return Some(1);
         }
@@ -618,7 +625,7 @@ impl World {
             let to = self.actor(id).pos.offset(dx, dy);
             if to.distance(self.actor(id).mind.home) <= way.stray
                 && ground::inside(to.x, to.y)
-                && self.creature_can_enter(to)
+                && self.wild_can_enter(to)
             {
                 self.move_creature(id, to, events);
             }
@@ -661,7 +668,7 @@ impl World {
         let behind = self.actor(id).mind.route.clone();
         let to = steps
             .into_iter()
-            .filter(|p| self.creature_can_enter(*p) && !behind.contains(p))
+            .filter(|p| self.wild_can_enter(*p) && !behind.contains(p))
             .max_by_key(|p| gap(*p));
         let Some(to) = to else {
             self.actors[id.0 as usize].mind.route.clear();

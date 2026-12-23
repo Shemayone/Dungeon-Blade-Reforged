@@ -36,6 +36,10 @@ fn sheet(plot: &Plot, world: &World, open: bool) -> (&'static str, usize) {
         Wagon => ("camp/wagon", 0),
         Hut => ("camp/hut", 0),
         Post => ("camp/post", 0),
+        // No house of the village stands in the camp.
+        Barn | Longhouse | Cottage | Croft | Forge | Tavern => {
+            crate::village::house(plot).map_or(("", 0), |(path, look)| (path, 2 * look + side))
+        }
     }
 }
 

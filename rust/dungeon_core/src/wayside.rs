@@ -597,7 +597,8 @@ impl World {
             }
             let room = cell.structures.is_empty() && matches!(cell.tile, Tile::Grass { .. });
             let picked = self.wayside.ground.picked.get(&(x, y));
-            if room && !bare && self.still_bare(picked).is_none() && self.on_open_land(at) {
+            let wild = self.on_open_land(at) && self.village_tile(at).is_none();
+            if room && !bare && self.still_bare(picked).is_none() && wild {
                 self.wayside.ground.picked.remove(&(x, y));
                 self.spawn_structure(kind, at);
             }

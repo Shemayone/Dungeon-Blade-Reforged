@@ -25,6 +25,13 @@ pub enum Site {
     Hut,
     Post,
     Lodge,
+    // The village's own, planned in data/village.ron.
+    Barn,
+    Longhouse,
+    Cottage,
+    Croft,
+    Forge,
+    Tavern,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -56,65 +63,75 @@ pub struct Schedule {
     pub lodge: u32,
 }
 
+/// Stamps the floor plans on a map drawn in letters, each on open ground
+/// with its entrance clear: the map with them, and which plot is where.
+pub(crate) fn stamp(
+    file: &str,
+    map: &[String],
+    plans: &std::collections::HashMap<Site, Plan>,
+    plots: &[Plot],
+) -> Result<(Vec<String>, Vec<Option<usize>>), String> {
+    let width = map.first().map_or(0, String::len);
+    let mut tiles: Vec<_> = map.iter().map(|r| r.as_bytes().to_vec()).collect();
+    if width == 0 || tiles.iter().any(|r| r.len() != width || !r.is_ascii()) {
+        return Err(format!("{file} needs a rectangular ASCII map"));
+    }
+    let mut index = vec![None; width * tiles.len()];
+    for (i, p) in plots.iter().enumerate() {
+        let bad = || format!("{file} invalid or overlapping plot {p:?}");
+        let plan = plans.get(&p.site).ok_or_else(bad)?;
+        let w = plan.rows.first().ok_or_else(bad)?.len();
+        if p.x < 0
+            || p.y < 0
+            || p.dye > 7
+            || w == 0
+            || plan.span < 0
+            || plan.door < 0
+            || plan.door as usize + plan.span as usize > w
+        {
+            return Err(bad());
+        }
+        for (dy, row) in plan.rows.iter().enumerate() {
+            if row.len() != w || !row.is_ascii() {
+                return Err(bad());
+            }
+            let y = p.y as usize + dy;
+            for (dx, ch) in row.bytes().enumerate() {
+                let x = p.x as usize + dx;
+                let dest = tiles
+                    .get_mut(y)
+                    .and_then(|r| r.get_mut(x))
+                    .ok_or_else(bad)?;
+                if !matches!(*dest, b'.' | b',') || index[y * width + x].replace(i).is_some() {
+                    return Err(bad());
+                }
+                *dest = ch;
+            }
+        }
+    }
+    for p in plots {
+        let plan = &plans[&p.site];
+        for x in p.x + plan.door..p.x + plan.door + plan.span {
+            let y = p.y as usize + plan.rows.len();
+            if !matches!(tiles.get(y).map(|row| row[x as usize]), Some(b'.' | b','))
+                || tiles[y - 1][x as usize] != b'.'
+                || index[y * width + x as usize].is_some()
+            {
+                return Err(format!("{file}: blocked entrance {p:?}"));
+            }
+        }
+    }
+    let map = tiles
+        .into_iter()
+        .map(|r| String::from_utf8(r).expect("ASCII"))
+        .collect();
+    Ok((map, index))
+}
+
 impl CampData {
     /// Expand the readable floor plans once, before building any worlds.
     pub(crate) fn layout(&mut self) -> Result<(), String> {
-        let width = self.map.first().map_or(0, String::len);
-        let mut tiles: Vec<_> = self.map.iter().map(|r| r.as_bytes().to_vec()).collect();
-        if width == 0 || tiles.iter().any(|r| r.len() != width || !r.is_ascii()) {
-            return Err("camp.ron needs a rectangular ASCII map".into());
-        }
-        self.plot_index = vec![None; width * tiles.len()];
-        for (i, p) in self.plots.iter().enumerate() {
-            let bad = || format!("camp.ron invalid or overlapping plot {p:?}");
-            let plan = self.plans.get(&p.site).ok_or_else(bad)?;
-            let w = plan.rows.first().ok_or_else(bad)?.len();
-            if p.x < 0
-                || p.y < 0
-                || p.dye > 7
-                || w == 0
-                || plan.span < 0
-                || plan.door < 0
-                || plan.door as usize + plan.span as usize > w
-            {
-                return Err(bad());
-            }
-            for (dy, row) in plan.rows.iter().enumerate() {
-                if row.len() != w || !row.is_ascii() {
-                    return Err(bad());
-                }
-                let y = p.y as usize + dy;
-                for (dx, ch) in row.bytes().enumerate() {
-                    let x = p.x as usize + dx;
-                    let dest = tiles
-                        .get_mut(y)
-                        .and_then(|r| r.get_mut(x))
-                        .ok_or_else(bad)?;
-                    if !matches!(*dest, b'.' | b',')
-                        || self.plot_index[y * width + x].replace(i).is_some()
-                    {
-                        return Err(bad());
-                    }
-                    *dest = ch;
-                }
-            }
-        }
-        for p in &self.plots {
-            let plan = &self.plans[&p.site];
-            for x in p.x + plan.door..p.x + plan.door + plan.span {
-                let y = p.y as usize + plan.rows.len();
-                if !matches!(tiles.get(y).map(|row| row[x as usize]), Some(b'.' | b','))
-                    || tiles[y - 1][x as usize] != b'.'
-                    || self.plot_index[y * width + x as usize].is_some()
-                {
-                    return Err(format!("blocked entrance {p:?}"));
-                }
-            }
-        }
-        self.map = tiles
-            .into_iter()
-            .map(|r| String::from_utf8(r).expect("ASCII"))
-            .collect();
+        (self.map, self.plot_index) = stamp("camp.ron", &self.map, &self.plans, &self.plots)?;
         Ok(())
     }
 
@@ -128,7 +145,11 @@ impl CampData {
 }
 impl Plot {
     pub fn plan(&self) -> &'static Plan {
-        &data().camp.plans[&self.site]
+        data()
+            .camp
+            .plans
+            .get(&self.site)
+            .unwrap_or_else(|| &crate::village::book().plans[&self.site])
     }
     pub fn size(&self) -> (i32, i32) {
         let r = &self.plan().rows;
@@ -244,11 +265,17 @@ impl World {
             Post => "Hiring post",
             Lodge if self.construction(Lodge) == 2 => "Bunkhouse",
             Lodge => "Timber yard",
+            Barn | Longhouse | Cottage | Croft | Forge | Tavern => {
+                return crate::village::plot_name(p).into()
+            }
         };
         let (w, h) = p.size();
         format!("{name}  {w} × {h}")
     }
     pub(crate) fn camp_fitting(&self, pos: GridPos) -> Option<String> {
+        if self.on_village_ground(pos) {
+            return self.village_fitting(pos);
+        }
         let i = match self.camp_tile(pos)? {
             '1' if !self.covered(pos) => {
                 if let Some(sleeper) = self.camp_sleepers().find(|w| w.pos == pos) {
@@ -291,6 +318,9 @@ impl World {
             .map(|b| *b as char)
     }
     pub fn camp_plot(&self, pos: GridPos) -> Option<&'static Plot> {
+        if self.on_village_ground(pos) {
+            return crate::village::plot_at(pos);
+        }
         if Some(pos.level) != self.camp.level {
             return None;
         }
@@ -319,13 +349,14 @@ impl World {
         let here = self.player().pos;
         plot.plan().span != 0
             && self.camp_plot(here) != Some(plot)
-            && !(plot.site == Site::Inn && plot.approach(here, 2))
+            && !(matches!(plot.site, Site::Inn | Site::Tavern | Site::Forge)
+                && plot.approach(here, 2))
     }
     pub fn covered(&self, pos: GridPos) -> bool {
         self.camp_plot(pos).is_some_and(|p| self.roof_closed(p))
     }
     pub fn camp_edge(&self, a: GridPos, b: GridPos) -> bool {
-        if Some(a.level) != self.camp.level {
+        if Some(a.level) != self.camp.level && !self.on_village_ground(a) {
             return true;
         }
         Plot::connects(a, b, self.camp_plot(a), self.camp_plot(b))
@@ -339,6 +370,9 @@ impl World {
                 || Some(p) == self.camp.gate)
     }
     pub(crate) fn table_service(&self, pos: GridPos) -> Option<Trader> {
+        if self.on_village_ground(pos) {
+            return self.village_bar(pos);
+        }
         match self.camp_tile(pos)? {
             '=' | '!' => Some(Trader::Keeper),
             '?' | 'R' => Some(Trader::Diggers),

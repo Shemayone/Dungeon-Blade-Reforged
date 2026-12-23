@@ -190,10 +190,11 @@ impl World {
         };
         cell.tile.is_opaque()
             || self.smoky(pos)
-            || cell
-                .structures
-                .iter()
-                .any(|s| self.structure(*s).blocks_sight())
+            || self.village_hides(pos).unwrap_or_else(|| {
+                cell.structures
+                    .iter()
+                    .any(|s| self.structure(*s).blocks_sight())
+            })
     }
 
     /// Brightness of the sky over a level: the sun on the surface, nothing
@@ -288,6 +289,11 @@ impl World {
                     crate::brew::recipes().fire_light,
                     LightKind::Flame,
                 );
+            }
+        }
+        for (pos, radius, kind) in self.village_lights() {
+            if pos.distance(here) as i32 <= SIGHT_RADIUS + radius + DIM_RING {
+                cast(pos, radius, kind);
             }
         }
         // Only nearby braziers and torchbearers can affect sight.

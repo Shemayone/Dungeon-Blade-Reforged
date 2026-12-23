@@ -187,7 +187,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "village", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -218,13 +218,16 @@ func _ready() -> void:
 	if scenario == "wildlife":
 		await _run_wildlife()
 		return
+	if scenario == "village":
+		await _run_village()
+		return
 	if scenario == "shovel":
 		await _run_shovel()
 		return
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "village", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2268,6 +2271,66 @@ func _run_ground() -> void:
 		await _shot("ground_%s_map" % place)
 		await _key(KEY_M)
 		await _up_to_the_map()
+	await _finish()
+
+
+# The village on the Spade Road at every hour, the talk in it and its map.
+func _run_village() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	game.wild_line("at 14,10")
+	await get_tree().create_timer(0.15).timeout
+	await _shot("village_on_the_map")
+	await _key(KEY_ENTER)
+	var line: String = game.village_line("green")
+	print("green: ", line)
+	if not line.begins_with("in true"):
+		return _fail("Enter goes down onto the green: " + line)
+	# In the morning they are out on their strips.
+	for who in ["jenet", "corm", "sele", "tam", "nan"]:
+		line = game.village_line("dawn " + who if who == "jenet" else who)
+		await _shot("village_field_" + who)
+	line = game.village_line("green")
+	await _shot("village_green")
+	await _key(KEY_M)
+	await _shot("village_map")
+	await _keys(KEY_PLUS, 1)
+	await _shot("village_map_near")
+	await _key(KEY_M)
+	await _keys(KEY_MINUS, 4)
+	game.village_line("street")
+	await _shot("village_street")
+	line = game.village_line("farrier")
+	await _shot("village_forge")
+	line = game.village_line("dusk street")
+	await _shot("village_dusk")
+	line = game.village_line("evening street")
+	print("evening: ", line)
+	await _shot("village_evening")
+	await _keys(KEY_PLUS, 4)
+	line = game.village_line("bar")
+	await _shot("village_alehouse")
+	if not game.do_in_reach("Talk to"):
+		return _fail("the alewife serves over the bar: " + line)
+	print("alewife: ", game.dialogue_line())
+	await _shot("village_alewife")
+	await _key(KEY_1)
+	print("counter: ", game.silver_line())
+	await _shot("village_counter")
+	await _key(KEY_ESCAPE)
+	for who in ["farrier", "hob", "jenet", "corm", "tam", "sele"]:
+		if not game.village_talk(who):
+			return _fail(who + " can be talked with of an evening: " + game.village_line(""))
+		print(who, ": ", game.dialogue_line())
+		await _shot("village_talk_" + who)
+		await _key(KEY_ESCAPE)
+	line = game.village_line("night corm")
+	await _shot("village_asleep")
 	await _finish()
 
 

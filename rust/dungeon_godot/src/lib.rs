@@ -38,6 +38,7 @@ mod shadows;
 mod status_ui;
 mod stonework;
 mod trade_ui;
+mod village;
 
 /// The version shown on the menu: the workspace's, without a patch
 /// number of nought ("0.8", "0.8.1").

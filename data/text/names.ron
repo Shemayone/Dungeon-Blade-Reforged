@@ -56,6 +56,16 @@
         "mead": "Southmead",
         "mere": "the Blind Mere",
         "river": "the Ash Water",
+        // The village on the road and its people (village.ron).
+        "village": "Ashlode",
+        "farrier": "Edric Pask",
+        "alewife": "Ibb Wintle",
+        "hob": "Hob Tarrant",
+        "jenet": "Jenet Tarrant",
+        "corm": "Corm Addy",
+        "sele": "Sele Addy",
+        "tam": "Tam Reddle",
+        "nan": "Nan Reddle",
         "beck": "the Cold Beck",
 
         // The barrow builders and their gods

@@ -280,6 +280,8 @@
             buys: [Gem, Ring, GemRing, Necklace, GemNecklace, ArmRing, Torc, Brooch],
             avoids: [Figurine],
         ),
+        (id: Farrier, person: "farrier", bargain: 10),
+        (id: Alewife, person: "alewife", bargain: 10),
     ],
     // The two roadside buyers haggle up by the same steps the shops come down.
     specialist_pays: 75,
@@ -380,6 +382,19 @@
         (trader: Witch, item: BloodSpellbook, stage: Camp),
         (trader: Witch, item: NecromancySpellbook, stage: Camp),
         (trader: Witch, item: SpellScroll, stage: Camp),
+        // What is sold in the village (village.ron), at its own prices:
+        // farm iron, and what an alehouse can spare.
+        (trader: Farrier, item: Knife, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Handaxe, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Axe, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Spear, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Shovel, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Pickaxe, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Crowbar, metal: Iron, stage: Camp),
+        (trader: Farrier, item: Spikes, stage: Camp),
+        (trader: Alewife, item: Rations, stage: Camp),
+        (trader: Alewife, item: Torch, stage: Camp),
+        (trader: Alewife, item: Bandage, stage: Camp),
     ],
 
     // The bonesetter. nights is how long the looter lies up. Each rating
