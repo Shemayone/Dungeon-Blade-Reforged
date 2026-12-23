@@ -1,6 +1,6 @@
 {
     "radnar": (
-        line: "{looter}? A clean pack and no stain on your sleeves...no gloomy face. So this is your first time, right? I’m [guide]. For {fee} silver I’ll walk out there with you and teach you the trade, if you can call it that, so to speak. You keep the finds of course! So what do you say?",
+        line: "{looter}? A clean pack and no stain on your sleeves... no gloomy face. So this is your first time, right? I’m [guide]. For {fee} silver I’ll walk out there with you and teach you the trade, if you can call it that, so to speak. You keep the finds of course! So what do you say?",
         reply: "Why take a stranger down there?",
         follow: "The fee is adequate for the danger and this camp is full of less than honest sort of people, so you’re right to ask. I like the walk, and it’s a poor walk with nobody to point things out to and I am somewhat of a kind soul *chuckles*. Well and after that if you tire of it, we part when we get back here. So what do you say?",
     ),
