@@ -2369,7 +2369,7 @@ func _run_region() -> void:
 	await _decline_guide()
 	var line: String = game.region_line("")
 	print("at the start: ", line)
-	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 300"):
+	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 720"):
 		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
 	# Cross the awning and approach the diggers from the aisle.
 	await _to_lane()
@@ -2453,7 +2453,7 @@ func _run_region() -> void:
 	await _shot("338_the_maze_field")
 	line = game.region_line("")
 	print("walked far: ", line, " / ", game.field_line())
-	if not line.begins_with("here 8 ") or not line.contains("Maze field, middle ring") or not line.contains("files 2 trail 1200"):
+	if not line.begins_with("here 8 ") or not line.contains("Maze field, middle ring") or not line.contains("files 2 trail 2880"):
 		return _fail("the middle ring's maze field, four times the walk: " + line)
 	if not game.field_line().contains("level 360x240"):
 		return _fail("a maze field is 360 by 240: " + game.field_line())
