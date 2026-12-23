@@ -266,10 +266,10 @@ impl World {
         };
         // Out in the country only the country's own actions are taken, and
         // nothing of the camp or the field is settled before they come in.
-        let country = self.abroad().is_some() || World::is_country(action);
+        let country = self.abroad().is_some() || self.road_waits() || World::is_country(action);
         if country {
             self.country_act(action, &mut events);
-            if self.abroad().is_some() || self.over.is_some() {
+            if self.abroad().is_some() || self.road_waits() || self.over.is_some() {
                 self.settle_dread(&mut events);
                 return events;
             }
@@ -366,27 +366,38 @@ impl World {
             }
         }
         self.hire_settle(&mut events);
-        self.vergevil_settle(&mut events);
-        self.elven_settle(&mut events);
+        self.wild_settle(spent, &mut events);
+        // Nothing of the quests or the story lies in the open country.
+        let field = self.in_the_wild().is_none();
+        if field {
+            self.vergevil_settle(&mut events);
+            self.elven_settle(&mut events);
+        }
         self.blade_settle(before_pos, &mut events);
-        self.below_settle(&mut events);
-        self.gate_settle(&mut events);
-        self.deep_talk_settle(&mut events);
+        if field {
+            self.below_settle(&mut events);
+            self.gate_settle(&mut events);
+            self.deep_talk_settle(&mut events);
+        }
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
         self.hand_settle(&mut events);
         self.haunt_settle(&mut events);
         self.settle_dread(&mut events);
-        self.story_settle(&mut events);
-        self.depths_settle(&mut events);
-        self.ending_settle(&mut events);
+        if field {
+            self.story_settle(&mut events);
+            self.depths_settle(&mut events);
+            self.ending_settle(&mut events);
+        }
         self.hints_settle(&mut events);
         self.voice_settle(action, before_turn, &mut events);
         if let Some(topic) = self.silver_question() {
             events.push(Event::Dialogue(topic));
         }
-        self.tutorial_settle(before_pos, action, &mut events);
+        if field {
+            self.tutorial_settle(before_pos, action, &mut events);
+        }
         if self.at_camp()
             && self.turn() > before_turn
             && before_pos.level == self.player().pos.level
@@ -541,6 +552,10 @@ impl World {
         let (dx, dy) = dir.delta();
         let from = self.player().pos;
         let target = from.offset(dx, dy);
+        if self.past_the_edge(target) {
+            events.push(self.edge_step(target));
+            return cost::FREE;
+        }
         if self.forbidden_threshold(target) || !self.camp_edge(from, target) {
             events.push(Event::Blocked);
             return cost::FREE;
@@ -725,6 +740,7 @@ impl World {
         } else {
             step
         };
+        let step = step * self.wild_pace(target) / 100;
         // Every step is heard, mail most of all.
         let (sound, loudness) = match gait {
             Gait::Sneak => (Sound::SneakStep, loud::SNEAK),

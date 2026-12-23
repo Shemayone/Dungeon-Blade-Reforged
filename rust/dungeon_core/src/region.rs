@@ -423,6 +423,9 @@ pub struct Traveller {
     gate: crate::gate::GateCamp,
     drank_day: Option<u64>,
     country: crate::country::Abroad,
+    roam: crate::wild::Roam,
+    /// The ground they left, as [`World::here_slot`] numbers it.
+    slot: u16,
 }
 
 /// Lifts things out of a world into a parcel, each once.
@@ -728,7 +731,7 @@ impl World {
 
     /// Lifts the looter and all that goes with them out of this world,
     /// which is left as the field alone.
-    fn depart(&mut self) -> Traveller {
+    pub(crate) fn depart(&mut self) -> Traveller {
         let necro = self.necro_depart();
         let mut magic = self.depart_magic(necro);
         self.dismiss_called();
@@ -838,7 +841,8 @@ impl World {
         // What was bound in this field stays in it.
         sorcery.bound_dead = None;
         let today = (self.turn() / (crate::light::DAY_TURNS + crate::light::NIGHT_TURNS)) as u32;
-        if let Some(region) = self.region.as_mut() {
+        let wild = self.in_the_wild().is_some();
+        if let Some(region) = self.region.as_mut().filter(|_| !wild) {
             let here = region.here;
             region.slots[here].left_day = today;
         }
@@ -891,12 +895,14 @@ impl World {
             gate: std::mem::take(&mut self.gate.camp),
             drank_day: self.brew.drank_day,
             country: std::mem::take(&mut self.country),
+            roam: std::mem::take(&mut self.wild.roam),
+            slot: self.here_slot(),
         }
     }
 
     /// Sets a traveller down in this world's camp. The field has gone
     /// on without them since it was left.
-    fn set_down(&mut self, t: Traveller, to: usize) -> Vec<Event> {
+    pub(crate) fn set_down(&mut self, t: Traveller, to: usize) -> Vec<Event> {
         let camp = self.camp.level.expect("a camp");
         let first = !t.region.slots[to].visited;
         let away = (t.time
@@ -1021,8 +1027,15 @@ impl World {
         let piece = self.haunt.as_mut().and_then(|h| h.piece.take());
         for (old, mut origin) in t.claims {
             origin.item.0 += item_base;
-            self.voices
-                .move_claim((t.region.here as u16, old), (to as u16, origin.item));
+            self.voices.move_claim(
+                (t.slot, old),
+                (
+                    self.wild
+                        .ground
+                        .map_or(to as u16, |h| crate::wild::SHELF as u16 + h),
+                    origin.item,
+                ),
+            );
             if let Some(h) = self
                 .haunt
                 .as_mut()
@@ -1047,6 +1060,7 @@ impl World {
         self.brew.tipsy_until = t.tipsy_until;
         self.brew.drank_day = t.drank_day;
         self.country = t.country;
+        self.wild.roam = t.roam;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;
@@ -1063,6 +1077,12 @@ impl World {
         region.slots[to].visited = true;
         region.slots[to].known = true;
         self.region = Some(region);
+        // The open country has nobody in it to go on without them.
+        if self.in_the_wild().is_some() {
+            self.necro_arrive(previous_necro);
+            self.refresh_sight();
+            return Vec::new();
+        }
 
         // The field went on while nobody was in it: the spread first, by
         // the days alone, then the restocks.
@@ -1244,7 +1264,7 @@ mod tests {
         let rows = w.field_rows();
         assert_eq!(rows.len(), 1);
         assert!(rows[0].here);
-        assert_eq!(w.trail_turns(), 300);
+        assert_eq!(w.trail_turns(), 720);
         assert!(w.cannot_leave(1).is_some());
     }
 

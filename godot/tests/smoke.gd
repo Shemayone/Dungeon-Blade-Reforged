@@ -187,7 +187,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -206,13 +206,16 @@ func _ready() -> void:
 	if scenario == "country":
 		await _run_country()
 		return
+	if scenario == "ground":
+		await _run_ground()
+		return
 	if scenario == "shovel":
 		await _run_shovel()
 		return
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2177,6 +2180,106 @@ func _stand_still() -> void:
 			return
 
 
+# Down from the map onto the ground of the open country: the moor above the
+# first field, over its edge into the next hexagon, a lone cairn, a wood, the
+# river and a farm, with the map of each, and home.
+func _run_ground() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	await _shot("ground_on_the_map")
+	var turn := _turn()
+	await _key(KEY_ENTER)
+	var line: String = game.wild_line("")
+	print("down: ", line)
+	if line.begins_with("ground -1") or game.region_line("").contains("map open"):
+		return _fail("Enter goes down onto the hexagon: " + line)
+	if _turn() != turn:
+		return _fail("the looter was there already")
+	await _shot("ground_moor")
+	await _key(KEY_RIGHT)
+	await _key(KEY_LEFT)
+	await _key(KEY_M)
+	await _shot("ground_moor_map")
+	await _key(KEY_M)
+	# Over the edge lies the next one.
+	game.wild_line("north")
+	await get_tree().create_timer(0.3).timeout
+	await _shot("ground_edge")
+	line = game.wild_line("")
+	await _key(KEY_UP)
+	await get_tree().create_timer(0.3).timeout
+	print("over: ", line, " / ", game.wild_line(""))
+	if game.wild_line("").get_slice(" at ", 0) == line.get_slice(" at ", 0):
+		return _fail("a step over the edge is a step into the next hexagon: " + line)
+	await _shot("ground_over_the_edge")
+	# To the menu and back.
+	line = game.wild_line("")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	if game.wild_line("") != line:
+		return _fail("continued on the same ground: " + line + " / " + game.wild_line(""))
+	await _up_to_the_map()
+	# A cairn nobody has a name for.
+	game.wild_line("cairn")
+	await _shot("ground_cairn_unseen")
+	await _key(KEY_ENTER)
+	line = game.wild_line("mound")
+	print("cairn: ", line)
+	if line.begins_with("ground -1") or line.contains("cairns 0") or not line.contains("known 1"):
+		return _fail("there is a cairn, and it is noted: " + line)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("ground_cairn")
+	await _key(KEY_M)
+	await _shot("ground_cairn_map")
+	await _key(KEY_M)
+	await _up_to_the_map()
+	await _shot("ground_cairn_marked")
+	for place in GROUNDS:
+		game.wild_line("at " + GROUNDS[place])
+		await _key(KEY_ENTER)
+		await get_tree().create_timer(0.3).timeout
+		if game.wild_line("").begins_with("ground -1"):
+			return _fail("the looter goes down onto the " + place)
+		if place in ["road", "river"]:
+			game.wild_line("path")
+			await get_tree().create_timer(0.3).timeout
+		await _shot("ground_" + place)
+		var since := Time.get_ticks_msec()
+		await _key(KEY_M)
+		print("the map of the %s in %d ms, %d frames a second" % [place, Time.get_ticks_msec() - since, Engine.get_frames_per_second()])
+		await _shot("ground_%s_map" % place)
+		await _key(KEY_M)
+		await _up_to_the_map()
+	await _finish()
+
+
+# A hexagon of each kind, by its place on the map of the country.
+const GROUNDS := {
+	"pines": "1,2", "oaks": "1,8", "marsh": "21,5", "farm": "13,9",
+	"rock": "10,0", "hills": "6,2", "road": "14,8", "river": "20,7",
+}
+
+
+func _turn() -> int:
+	return int(game.state_line().get_slice(" turn ", 1).get_slice(" ", 0))
+
+
+func _up_to_the_map() -> void:
+	await _key(KEY_LESS)
+	await get_tree().create_timer(0.3).timeout
+	if not game.region_line("").contains("map open") or not game.wild_line("").begins_with("ground -1"):
+		_fail("< goes back to the map of the country: " + game.wild_line(""))
+
+
 # Out into the country by the map: a stretch at a time, everything that can
 # be met there, a night in the open, the menu and back, and home.
 func _run_country() -> void:
@@ -2266,7 +2369,7 @@ func _run_region() -> void:
 	await _decline_guide()
 	var line: String = game.region_line("")
 	print("at the start: ", line)
-	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 300"):
+	if not line.begins_with("here 0 ") or not line.contains("Cairn scatter, near ring") or not line.contains("known 1 walked 1 files 0 trail 720"):
 		return _fail("a new looter has one field, a cairn scatter in the near ring: " + line)
 	# Cross the awning and approach the diggers from the aisle.
 	await _to_lane()
@@ -2350,7 +2453,7 @@ func _run_region() -> void:
 	await _shot("338_the_maze_field")
 	line = game.region_line("")
 	print("walked far: ", line, " / ", game.field_line())
-	if not line.begins_with("here 8 ") or not line.contains("Maze field, middle ring") or not line.contains("files 2 trail 1200"):
+	if not line.begins_with("here 8 ") or not line.contains("Maze field, middle ring") or not line.contains("files 2 trail 2880"):
 		return _fail("the middle ring's maze field, four times the walk: " + line)
 	if not game.field_line().contains("level 360x240"):
 		return _fail("a maze field is 360 by 240: " + game.field_line())

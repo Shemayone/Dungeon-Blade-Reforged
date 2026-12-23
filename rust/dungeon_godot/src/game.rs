@@ -189,6 +189,7 @@ MOVING
 Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
 5 or . : wait a turn.   1 and 2: use or draw what hangs at the belt.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
 < or > : take the stair you stand on.   M: the map (in camp, of the country). Click to walk there.   A signpost: the map of the country, to set out.
+Out in the country: Enter on the map walks the ground you stand on, < goes back to the map, and the next hexagon lies past the edge.
 
 FIGHTING
 Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
@@ -713,6 +714,7 @@ impl INode2D for Game {
         use dungeon_core::road::Weather;
         let rain = !camp && self.world.weather_here() == Some(Weather::Rain);
         let here = self.world.player().pos;
+        let open_country = self.world.in_the_wild().is_some() && here.level == 0;
         let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
         for y in y0..y1 {
@@ -947,7 +949,10 @@ impl INode2D for Game {
                 // Keep the memory veil and unlit cells independent of the
                 // shader. Lit sprites already carry their own falloff.
                 let brightness = self.world.sight().brightness(pos);
-                let shade = if !visible {
+                let shade = if !visible && open_country {
+                    // Known like the back of a map, and only out of sight.
+                    Color::from_rgba(0.03, 0.03, 0.07, 0.42)
+                } else if !visible {
                     Color::from_rgba(0.03, 0.03, 0.07, 0.7)
                 } else if self.lighting.is_some() && brightness > sky {
                     Color::TRANSPARENT_BLACK
@@ -985,6 +990,9 @@ impl INode2D for Game {
             }
         }
 
+        if open_country {
+            self.draw_crowns(&mut canvas, (x0, y0, x1, y1));
+        }
         if camp || self.world.player().pos.level == 0 {
             self.art
                 .walkers(&mut canvas, &self.world, beat, (x0, y0, x1, y1));
@@ -1277,12 +1285,18 @@ impl INode2D for Game {
                     _ => paint::shambler(&mut canvas, at, right, frame),
                 }
             }
+            if open_country {
+                self.draw_leaves_over(&mut canvas, figure.tile, at);
+            }
         }
         let player = self.figure(ActorId::PLAYER).unwrap();
         let p = player.tile;
         let at = Vector2::new(p.x as f32, p.y as f32) * TILE + player.offset;
         if !self.world.mistform() {
             self.draw_looter(canvas.clone(), at, player.right, player.pose, beat);
+        }
+        if open_country {
+            self.draw_leaves_over(&mut canvas, p, at);
         }
         crate::magic::spell_caster(&mut canvas, &self.world, at, self.anim_time as f32);
         if self.world.shrouded() {
@@ -2348,6 +2362,27 @@ impl Game {
         GString::from(self.world.country_line().as_str())
     }
 
+    /// The ground of the open country in hand, for the test scripts, which
+    /// can put the looter somewhere on it first (`World::qa_wild`).
+    #[func]
+    fn wild_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_wild(&what.to_string());
+            self.ground_stale = true;
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.wild_line().as_str())
+    }
+
     /// Enter on the map of the country, or its first button: walk to the
     /// chosen hexagon, or go into what lies on it.
     #[func]
@@ -2363,6 +2398,9 @@ impl Game {
             match field {
                 _ if !abroad => self.close_region(),
                 Some(n) if in_hand != Some(n) => self.walk_to_field(n),
+                None if dungeon_core::wild::cannot_enter(&self.world).is_none() => {
+                    self.onto_the_ground();
+                }
                 _ => self.act(Action::ComeIn),
             }
             return;
@@ -5224,6 +5262,7 @@ impl Game {
         match pick {
             Pick::Interact(target, action) => self.perform(target, action),
             Pick::Dig(at) => self.act(Action::Dig(at)),
+            Pick::Country => self.back_to_country(),
             Pick::Act(action) if self.start_aim(action) => {}
             Pick::Act(action) => {
                 if matches!(
@@ -5442,6 +5481,14 @@ impl Game {
                 pick: Pick::Dig(pos),
             }
         }));
+        if pos == self.world.player().pos && pos.level == 0 && self.world.in_the_wild().is_some() {
+            lines.push(Line {
+                label: dungeon_core::country::words().to_map.clone(),
+                note: "<".into(),
+                live: true,
+                pick: Pick::Country,
+            });
+        }
         if lines.is_empty() {
             self.log(&words.nothing);
             return;
@@ -5533,6 +5580,8 @@ impl Game {
                             | dungeon_core::Tile::Bog { .. }
                             | dungeon_core::Tile::Water { .. }
                             | dungeon_core::Tile::Mound(_)
+                            | dungeon_core::Tile::Tree { .. }
+                            | dungeon_core::Tile::Crag { .. }
                     ) || self.world.on_old_road(pos))
                     && self.art.field_tile(
                         canvas,
@@ -5612,6 +5661,84 @@ impl Game {
                     self.art
                         .chamber_cell(canvas, part.art.file(), part.column, part.row, at);
                 }
+            }
+        }
+        if level == 0 && self.world.in_the_wild().is_some() {
+            self.draw_growth(canvas, map, chunk);
+        }
+    }
+
+    /// The trees and the rock of the open country, each chunk its share of
+    /// those that lean into it, and a shade over what lies past the edge.
+    fn draw_growth(&self, canvas: &mut Gd<CanvasItem>, map: &dungeon_core::Level, chunk: Rect2i) {
+        let within = Rect2::new(
+            chunk.position.to_vector2() * TILE,
+            chunk.size.to_vector2() * TILE,
+        );
+        for y in chunk.position.y..chunk.end().y + 2 {
+            for x in chunk.position.x - 1..=chunk.end().x {
+                let at = Vector2i::new(x, y);
+                self.art
+                    .growth(canvas, map.tile(x, y), at, within, Color::WHITE);
+            }
+        }
+        for y in chunk.position.y..chunk.end().y {
+            for x in chunk.position.x..chunk.end().x {
+                if self.world.past_the_edge(GridPos::new(0, x, y)) {
+                    let at = Vector2::new(x as f32, y as f32) * TILE;
+                    canvas.draw_rect(
+                        Rect2::new(at, Vector2::splat(TILE)),
+                        Color::from_rgba(0.03, 0.04, 0.05, 0.4),
+                    );
+                }
+            }
+        }
+    }
+
+    /// A tree in view hides the ground behind it, which the dark of the
+    /// unseen would otherwise cut its crown off with.
+    fn draw_crowns(&self, canvas: &mut Gd<CanvasItem>, view: (i32, i32, i32, i32)) {
+        let (x0, y0, x1, y1) = view;
+        let level = self.world.current_level();
+        for y in y0..(y1 + 2).min(level.height) {
+            for x in x0..x1 {
+                let tile = level.tile(x, y);
+                if crate::art::growth_frame(tile).is_none()
+                    || !self.world.is_visible(GridPos::new(0, x, y))
+                {
+                    continue;
+                }
+                let light = self.world.sight().brightness(GridPos::new(0, x, y));
+                let tone = 1. - (6 - light.min(6)) as f32 * 0.09;
+                for (dx, dy) in [(-1, -2), (0, -2), (1, -2), (-1, -1), (0, -1), (1, -1)] {
+                    if self.world.is_visible(GridPos::new(0, x + dx, y + dy)) {
+                        continue;
+                    }
+                    let cell = Vector2::new((x + dx) as f32, (y + dy) as f32) * TILE;
+                    self.art.growth(
+                        canvas,
+                        tile,
+                        Vector2i::new(x, y),
+                        Rect2::new(cell, Vector2::splat(TILE)),
+                        Color::from_rgb(tone, tone, tone),
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whoever stands behind a tree or a bush is seen through its leaves.
+    fn draw_leaves_over(&self, canvas: &mut Gd<CanvasItem>, tile: GridPos, at: Vector2) {
+        let level = self.world.current_level();
+        for y in tile.y + 1..=tile.y + 2 {
+            for x in tile.x - 1..=tile.x + 1 {
+                self.art.growth(
+                    canvas,
+                    level.tile(x, y),
+                    Vector2i::new(x, y),
+                    Rect2::new(at, Vector2::splat(TILE)),
+                    Color::from_rgba(1., 1., 1., 0.6),
+                );
             }
         }
     }
@@ -6364,6 +6491,7 @@ impl Game {
     /// fields, and the body where it fell.
     fn succeed(&mut self, name: &str, character: Character, background: Option<Background>) {
         let events = self.world.next_looter(name, character, background);
+        self.settle_home();
         self.clear_the_ground();
         self.enter_play();
         self.save_now();
@@ -6688,6 +6816,8 @@ impl Game {
                 || format!("The looters' {}", self.world.camp_stage().name()),
                 |plot| self.world.plot_name(plot),
             )
+        } else if let Some(ground) = self.wild_name().filter(|_| p.level == 0) {
+            ground
         } else if p.level == 0 {
             "Surface".to_string()
         } else if let Some(name) = self.world.burial_label(p) {
@@ -7375,6 +7505,7 @@ impl Game {
         if self.world.forgiving() {
             // The same looter, carried home: play goes straight on.
             let said = self.world.wake_spared();
+            self.settle_home();
             self.clear_the_ground();
             self.enter_play();
             self.save_now();
@@ -7490,7 +7621,15 @@ impl Game {
             && (matches!(key, Key::LESS | Key::GREATER)
                 || (shift && matches!(key, Key::COMMA | Key::PERIOD)))
         {
-            self.act(Action::TakeStair);
+            if key != Key::GREATER
+                && !(shift && key == Key::PERIOD)
+                && self.world.in_the_wild().is_some()
+                && self.world.player().pos.level == 0
+            {
+                self.back_to_country();
+            } else {
+                self.act(Action::TakeStair);
+            }
             return;
         }
         if std::mem::take(&mut self.choosing_dig) {
@@ -7716,6 +7855,7 @@ impl Game {
             >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
         let underground = self.world.player().pos.level > 0 && !self.world.at_camp();
         let mut dialogue_roll = None;
+        let mut over_the_edge = None;
         let crew = events
             .iter()
             .any(|e| matches!(e, Event::Dialogue(dungeon_core::dialogue::Topic::Crew(..))));
@@ -7804,6 +7944,7 @@ impl Game {
                         camera.reset_smoothing();
                     }
                 }
+                Event::Edge(to, place) => over_the_edge = Some((to, place)),
                 Event::Paid => self.audio.play("trade_coins"),
                 Event::Advanced => self.audio.play("check_critical"),
                 Event::Blocked | Event::Cast(_) | Event::Hurled { .. } => {}
@@ -7954,6 +8095,15 @@ impl Game {
             self.close_region();
         }
         self.refresh_country();
+        if let Some((to, place)) = over_the_edge {
+            self.change_ground(|world, shelf| {
+                dungeon_core::wild::cross(world, to, place, shelf, &mut |_| {})
+            });
+        }
+        if self.world.in_the_wild().is_some() && self.world.at_camp() {
+            self.settle_home();
+            self.refresh_ui();
+        }
     }
 
     fn talk_to_ghost(&mut self) {
@@ -8793,6 +8943,13 @@ impl Game {
         }
     }
 
+    /// What the map of the country calls the open ground in hand.
+    fn wild_name(&self) -> Option<String> {
+        let ground = dungeon_core::country::map().ground(self.world.in_the_wild()?);
+        let (name, _) = dungeon_core::country::words().ground.get(&ground.key)?;
+        Some(name.clone())
+    }
+
     fn region_open(&self) -> bool {
         self.region_map.as_ref().is_some_and(|m| m.is_visible())
     }
@@ -8871,6 +9028,8 @@ impl Game {
             },
             seen: m.hexes().map(|h| self.world.country_seen(h)).collect(),
             spots,
+            cairns: self.world.cairns_known().into_iter().collect(),
+            ground: dungeon_core::wild::cannot_enter(&self.world).is_none(),
             held,
             stats: stats.join("    "),
             phase: dungeon_core::light::day_phase(self.world.turn()),
@@ -8989,6 +9148,92 @@ impl Game {
         self.refresh_ui();
     }
 
+    /// Goes down from the map of the country onto the hexagon the looter
+    /// stands on.
+    fn onto_the_ground(&mut self) {
+        self.change_ground(|world, shelf| dungeon_core::wild::enter(world, shelf, &mut |_| {}));
+    }
+
+    /// Back from the open ground to the map of the country.
+    fn back_to_country(&mut self) {
+        self.change_ground(|world, shelf| dungeon_core::wild::to_map(world, shelf));
+    }
+
+    /// Puts the ground in hand away and takes up another, as one of the
+    /// moves of the open country has it.
+    fn change_ground(
+        &mut self,
+        go: impl FnOnce(&mut World, &mut dungeon_core::save::FieldShelf) -> Result<Vec<Event>, String>,
+    ) {
+        let before = self.world.in_the_wild();
+        let mut shelf = dungeon_core::save::FieldShelf::new(self.save_dir());
+        let events = match go(&mut self.world, &mut shelf) {
+            Ok(events) => events,
+            Err(why) => {
+                self.log(&why);
+                self.refresh_ui();
+                return;
+            }
+        };
+        if self.world.in_the_wild() != before {
+            self.new_ground();
+        }
+        let mut talk = None;
+        for event in events {
+            match event {
+                Event::Message(text) => self.log(&text),
+                Event::Dialogue(topic) => talk = Some(topic),
+                Event::Died(cause) => {
+                    if let Err(e) = dungeon_core::save::record_death(self.save_dir(), &self.world) {
+                        self.log(&e.to_string());
+                    }
+                    self.show_death(&cause);
+                }
+                _ => {}
+            }
+        }
+        self.save_now();
+        self.refresh_ui();
+        self.refresh_country();
+        if let Some(topic) = talk {
+            self.open_dialogue(topic, None);
+        }
+    }
+
+    /// The world in hand is another piece of ground: nothing drawn of the
+    /// last one holds, nor anything that pointed into it.
+    fn new_ground(&mut self) {
+        self.close_region();
+        self.close_map();
+        self.clear_the_ground();
+        self.target = None;
+        self.hover = None;
+        self.open_storage = None;
+        self.choices.clear();
+        self.choice_groups.clear();
+        // A record of the session starts again from here.
+        self.replay = cfg!(debug_assertions).then(|| dungeon_core::save::Replay::new(&self.world));
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+    }
+
+    /// Whoever wakes in the camp after the open country is in the camp of
+    /// the field in hand again.
+    fn settle_home(&mut self) {
+        let mut shelf = dungeon_core::save::FieldShelf::new(self.save_dir());
+        match dungeon_core::wild::settle_home(&mut self.world, &mut shelf) {
+            Ok(true) => {
+                self.new_ground();
+                self.save_now();
+            }
+            Ok(false) => {}
+            Err(why) => self.log(&why),
+        }
+    }
+
     fn map_open(&self) -> bool {
         self.map.as_ref().is_some_and(|m| m.is_visible())
     }
@@ -9043,6 +9288,9 @@ impl Game {
             Tile::Wall(_) => [stone[0] / 3, stone[1] / 3, stone[2] / 3],
             Tile::Pillar => [stone[0] / 2, stone[1] / 2, stone[2] / 2],
             Tile::EarthFloor => [96, 78, 58],
+            tree @ (Tile::Tree { .. } | Tile::Crag { .. }) => {
+                crate::hud_ui::growth_colour(tree).unwrap_or_default()
+            }
             Tile::StairsDown | Tile::StairsUp => [226, 190, 96],
             Tile::StoneFloor { .. } | Tile::Doorway => stone,
             Tile::Void => [0, 0, 0],
@@ -9206,7 +9454,7 @@ impl Game {
                 }
             }
             match here.level {
-                0 => "The moor".to_string(),
+                0 => self.wild_name().unwrap_or_else(|| "The moor".to_string()),
                 1 => "Under the mounds".to_string(),
                 _ => "The maze".to_string(),
             }
@@ -9389,7 +9637,8 @@ impl Game {
         level
             .cell(cell.0, cell.1)
             .filter(|c| {
-                self.world.whisperer_in_view() == Some(pos)
+                self.world.in_the_wild().is_some() && pos.level == 0
+                    || self.world.whisperer_in_view() == Some(pos)
                     || !self.world.guide_waiting() && self.world.guide_position() == Some(pos)
                     || [
                         self.world.fighter_position(),
@@ -9609,7 +9858,9 @@ impl Game {
                         action
                     };
                 self.perform(target, action);
-            } else if self.world.at_camp() && self.world.is_passable(pos) {
+            } else if (self.world.at_camp() || self.world.in_the_wild().is_some() && pos.level == 0)
+                && self.world.is_passable(pos)
+            {
                 self.act(Action::Travel(pos.x, pos.y));
             }
         } else if button == MouseButton::RIGHT {

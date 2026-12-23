@@ -55,6 +55,7 @@ At 12 tiles between footprints, 110 mounds use about three quarters of the groun
 | --- | --- |
 | `weight` | How many fields in ten are of this kind |
 | `one_per_region` | The region holds exactly one. It counts as one share in ten |
+| `open_country` | Not a field: it lies on a hexagon of the open moor and is never dealt to a region |
 | `rings` | Rings the kind may lie in |
 | `size` | Width and height in tiles |
 | `margin` | Tiles of bog and reeds round the edge of the surface, kept clear of mounds |

@@ -29,6 +29,30 @@
     not_here: "There is nothing here to go into.",
     home_first: "Not with one field's mud still on you. Go home by the camp first, and set out again from there.",
     found: "There are mounds here that nobody in camp has spoken of: {name}, a {kind}. You mark it on the map.",
+    // The open country: what is seen from a hexagon with one lone cairn,
+    // with two, with more, and how the map notes them.
+    cairns: [
+        "There is a cairn here, by itself, a long way from any field. Nobody in camp has a name for it. You mark it on the map.",
+        "Two cairns stand in the heather here, within sight of each other and of nothing else. You mark them on the map.",
+        "Three cairns stand here in a ragged line, and no crew has cut a trail to them. You mark them on the map.",
+    ],
+    cairns_note: "A lone cairn or two, off every trail. Go down to them from here.",
+    // On coming down onto the ground of a hexagon.
+    down: {
+        "pines": "You put the map away. Trunks on every side, and the needles take the sound of your feet.",
+        "oaks": "You put the map away and go in under the oaks.",
+        "mountains": "You put the map away. It is all rock and slope from here, and most of it is not for walking on.",
+        "hills": "You put the map away. The ground goes up in front of you, and then up again.",
+        "marsh": "You put the map away and look for the first dry tussock, and then for the second.",
+        "moor": "You put the map away. Grass and heather, and a great deal of sky.",
+        "meadow": "You put the map away. The grass is wet, and somebody's sheep look at you.",
+        "farmland": "You put the map away and keep along the hedge. The furrows are deep and the farmers are near.",
+    },
+    look: "Walk this ground",
+    to_map: "Back to the map of the country",
+    // Said on the way back to the map, when there is a way.
+    back: "You make for the middle of it and take the map out again. {duration} on foot.",
+    from_above: "Not from down here. Come up into the open first.",
     camp_made: "You lie down in the lee of a bank and sleep until it is light.",
     camp_broken: "You are woken before it is light.",
     home_again: "You come back in by the gate. {clock}, {duration} on foot.",

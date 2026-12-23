@@ -514,7 +514,7 @@ impl World {
 
     /// Whether this world tells the story.
     pub fn tells_story(&self) -> bool {
-        self.region.is_some()
+        self.region.is_some() && self.in_the_wild().is_none()
     }
 
     /// The summons belongs to the camp. A save with the first errand
@@ -545,6 +545,9 @@ impl World {
     }
 
     pub(crate) fn here_slot(&self) -> u16 {
+        if let Some(h) = self.in_the_wild() {
+            return crate::wild::SHELF as u16 + h;
+        }
         self.region.as_ref().map_or(0, |r| r.here as u16)
     }
 

@@ -444,6 +444,24 @@ fn day(c: &mut Gd<CanvasItem>, world: &World, centre: Vector2) {
     c.draw_circle(body, 4.0, colour);
 }
 
+/// What stands in the open country, for the small maps.
+pub(crate) fn growth_colour(tile: dungeon_core::Tile) -> Option<[u8; 3]> {
+    use dungeon_core::{Growth, Tile};
+    match tile {
+        Tile::Tree { variant } => Some(
+            match Growth::ALL[variant as usize / 8 % Growth::ALL.len()] {
+                Growth::Oak => [44, 64, 28],
+                Growth::Pine => [28, 52, 44],
+                Growth::Thorn => [52, 62, 42],
+                Growth::Dead => [74, 56, 40],
+                Growth::Hedge => [38, 58, 24],
+            },
+        ),
+        Tile::Crag { .. } => Some([124, 118, 104]),
+        _ => None,
+    }
+}
+
 /// Show the common slope under the individual barrows at low zoom.
 pub(crate) fn moor_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
     use dungeon_core::Cover;
@@ -453,6 +471,7 @@ pub(crate) fn moor_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] 
         Some(Cover::Sedge) => return [76, 94, 50],
         Some(Cover::Scree) => return [90, 88, 78],
         Some(Cover::Peat) => return [56, 44, 36],
+        Some(Cover::Plough) => return [98, 76, 48],
         // High turf takes the light of the hill it is on, if any.
         Some(Cover::HighTurf) if world.crown().is_none() => return [92, 104, 58],
         _ => {}
@@ -537,10 +556,19 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
                 } else {
                     Color::from_rgba8(58, 96, 122, 255)
                 }
+            } else if let Some([r, g, b]) = growth_colour(tile) {
+                Color::from_rgba8(r, g, b, 255)
+            } else if world.in_the_wild().is_some() && tile == dungeon_core::Tile::Path {
+                Color::from_rgba8(142, 122, 86, 255)
             } else if tile.is_walkable() {
                 floor
             } else {
                 wall
+            };
+            let colour = if world.past_the_edge(dungeon_core::GridPos::new(here.level, x, y)) {
+                colour.darkened(0.55)
+            } else {
+                colour
             };
             c.draw_rect(Rect2::new(at(x, y), Vector2::splat(MINI_CELL)), colour);
         }

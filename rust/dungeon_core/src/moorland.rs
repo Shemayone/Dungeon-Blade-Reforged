@@ -543,7 +543,7 @@ fn plant(world: &mut World, moor: &Moor, lie: &Lie, ways: &[bool], rng: &mut Rng
                 Some(Cover::Bracken) => (Scenery::Bush, 60, 3),
                 Some(Cover::Heather) => (Scenery::Bush, 25, 3),
                 None if roll.is_multiple_of(5) => (Scenery::CarvedStone, 40, 4),
-                None => (Scenery::Bush, 30, 3),
+                Some(Cover::Plough) | None => (Scenery::Bush, 30, 3),
             }
         };
         if roll < chance && stands(world, moor, x, y, apart) {

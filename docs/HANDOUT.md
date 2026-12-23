@@ -535,6 +535,21 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### A map for every hexagon, part one: the open country, 23 December 2026 (save version 74)
+
+Petr: "I would like to make for every hex a map, that, if not unique like barrows, will be generated through what it represents with rivers going through the map as shown on the map, same with forests and other small landmarks. occasional generated cairn of one or more will be present on some tiles inside location of hollowmoor, every new game different spots." Then: "to simulate properly we would have to make travel from center of one grid to another center of the grid take about 1 hour", and "we only are trying to 1 to 1 travel time on the country map and when focused". Two outlines were shown, and Petr chose the hexagon.
+
+- **Built:** `ground.rs` and `wild.rs`, the painter's export in `data/country_ground.png` and `country_ways.ron`, sprites for trees, thorn, hedge, rock and ploughland, marks for lone cairns, encyclopedia text, scripted run `ground`.
+- **Square tiles in the outline of a hexagon, 480 by 360.** A slanted step costs what a straight one does, so this shape, and not a regular hexagon, is 360 steps from the middle of every neighbour. That is an hour on open ground.
+- **1 to 1.** The turns of `country.ron` went up to match (moor 25 minutes to an hour, the others with it), and a step on the ground costs its share of them. The fields stay where they are. The nearest is now two hours from camp, the near ring two to four hours, the middle seven to eight, the far 15 to 19.
+- **One sheet of tiles for the whole country.** What grows where follows from the place and the seed, so a river leaves one map where it enters the next. Edges are crossed by a step. Loading between two hexagons is the only seam.
+- **A hexagon is not a field.** It is kept in a file of its own beside the fields, and the field in hand stays in hand, so no quest, restock or rumour lands in a wood.
+- **All of its ground is known from the start,** as from the map. Only creatures are hidden.
+- **Lone cairns:** 14 to 18 hexagons of the moor hold one to three, never beside each other or on the road, never told of. Whoever has gone down a lone cairn goes home by the camp before the next field, as from a field.
+- **Meetings** come once for each hexagon's worth of walking, at the odds of the map.
+- **What the longer walk asks for:** a middle field is a trip with a night out. The simulated looter who went in on arrival met dusk and came home with next to nothing. With a camp made on the way it brings home 182 silver from 5.2 mounds a trip, against 193 from 5.2 before, and it dies less often over all trips (53 of 300, before 69). It carries no far field yet, as before.
+- **Next, part two:** the barrow fields set in the same outline with their own surroundings. They keep their rectangle until then, and the last half of the way to one is walked on the map.
+
 ### The country in hexagons, 23 December 2026 (save version 73)
 
 Petr: the map round the camp "needs refreshment", then "what about making hexagon map of the surrounding area, with barrows map being each one hexagon. Player will travel on the hexagon map where random encounter can happen or can zoom in and look around?" Two mockups were made. The first was turned down for its look, the second approved, with "Build only the map and travel first".

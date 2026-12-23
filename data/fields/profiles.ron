@@ -62,6 +62,24 @@ FieldProfiles(
             authored_sockets: (0, 0),
             maze: None,
         ),
+        // No field: what lies on a hexagon of the open moor, off every trail
+        // (wild.rs says how many mounds). Its size is that of a hexagon's
+        // ground, and it is never dealt to a region.
+        FieldProfile(
+            id: "lone_cairns",
+            name: "Lone cairns",
+            summary: "One to three cairns by themselves on the open moor.",
+            weight: 0,
+            open_country: true,
+            rings: ["near", "middle", "far"],
+            size: (508, 388),
+            margin: 12,
+            mounds: (1, 3),
+            mound_spacing: 12,
+            mound_sizes: [("cairn", 80), ("barrow", 20)],
+            authored_sockets: (0, 0),
+            maze: None,
+        ),
         // Three fields in ten. Bigger mounds and richer dead, still with
         // the sky a short climb away.
         FieldProfile(

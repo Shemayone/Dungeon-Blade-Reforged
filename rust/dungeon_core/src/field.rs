@@ -42,6 +42,9 @@ pub struct FieldParams {
     pub hand: Option<crate::hand::HandKind>,
     /// The lie of the land, of `data/fields/lies.ron`.
     pub lie: String,
+    /// Not a field at all, but a few cairns on a hexagon of the open
+    /// country (`wild.rs`).
+    pub lone: Option<crate::wild::Lone>,
 }
 
 impl Default for FieldParams {
@@ -52,6 +55,7 @@ impl Default for FieldParams {
             tombs_taken: Vec::new(),
             hand: None,
             lie: crate::lie::CROWN.to_string(),
+            lone: None,
         }
     }
 }
@@ -190,7 +194,11 @@ pub(super) fn before_secrets(
 
     // The trail comes in over the bog from the south.
     let trail_x = w / 2;
-    let trail_top = h - margin - 2;
+    let trail_top = if params.lone.is_some() {
+        h / 2
+    } else {
+        h - margin - 2
+    };
     let on_trail = |x: i32, y: i32| (x - trail_x).abs() <= 2 && y >= trail_top - 2;
 
     // Grass, going to bog toward the edges.
@@ -211,10 +219,14 @@ pub(super) fn before_secrets(
             world.levels[SURFACE].set_tile(x, y, tile);
         }
     }
-    for y in trail_top..h {
-        world.levels[SURFACE].set_tile(trail_x, y, Tile::Path);
+    if let Some(lone) = params.lone {
+        crate::ground::paint(&mut world, lone.land, lone.hex);
+    } else {
+        for y in trail_top..h {
+            world.levels[SURFACE].set_tile(trail_x, y, Tile::Path);
+        }
     }
-    let trailhead = GridPos::new(SURFACE, trail_x, trail_top - 1);
+    let mut trailhead = GridPos::new(SURFACE, trail_x, trail_top - 1);
 
     // The maze is planned before the mounds, so that those over it can
     // be given their stairs.
@@ -234,6 +246,7 @@ pub(super) fn before_secrets(
     let count = world
         .rng
         .range(profile.mounds.0 as i32, profile.mounds.1 as i32);
+    let count = params.lone.map_or(count, |l| l.mounds as i32);
     let size_table: Vec<(usize, u32)> = profile
         .mound_sizes
         .iter()
@@ -274,7 +287,18 @@ pub(super) fn before_secrets(
             rank: pick(&mut ranks, &c.mounds.sizes[size].ranks),
         });
     }
-    let (mut plans, lay) = crate::lie::layout(&mut world, seed, profile, &params.lie, wanted);
+    let (mut plans, lay) = if params.lone.is_some() {
+        let sizes: Vec<(i32, i32)> = wanted.iter().map(|p| (p.rect.2, p.rect.3)).collect();
+        let mut rng = stage_rng(seed, "seats");
+        let seats = crate::ground::seat(&mut world, &mut rng, &sizes);
+        for (plan, (x, y)) in wanted.iter_mut().zip(seats) {
+            (plan.rect.0, plan.rect.1) = (x, y);
+        }
+        (wanted, None)
+    } else {
+        let (plans, lay) = crate::lie::layout(&mut world, seed, profile, &params.lie, wanted);
+        (plans, Some(lay))
+    };
     // In the order a looter walking in from the trail would number them.
     plans.sort_by_key(|p| {
         let (dx, dy) = (
@@ -490,14 +514,14 @@ pub(super) fn before_secrets(
         crate::burials::prepare(&mut world, start, armed, &mut customs, &mut hazards);
     }
     dress_walls(&mut world, CRYPTS);
-    crate::moorland::paint(
-        &mut world,
-        seed,
-        crate::lie::lie(&params.lie),
-        &lay,
-        &plans,
-        margin,
-    );
+    if let Some(lay) = &lay {
+        let lie = crate::lie::lie(&params.lie);
+        crate::moorland::paint(&mut world, seed, lie, lay, &plans, margin);
+    }
+    if let Some(lone) = params.lone {
+        let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();
+        trailhead = crate::ground::open_ways(&mut world, lone.hex, &mouths);
+    }
     if let Some(plan) = &maze_plan {
         maze::build(&mut world, plan, &stairs, &sockets.in_maze, seed, watch);
     }
@@ -523,9 +547,15 @@ pub(super) fn before_secrets(
     world.chain_the_princess();
     world.rng = after;
 
-    world.build_camp(trailhead);
+    if params.lone.is_some() {
+        world.build_camp_without_post(trailhead);
+    } else {
+        world.build_camp(trailhead);
+    }
     world.player_mut().pos = trailhead;
-    crate::antiquities::place(&mut world, seed);
+    if params.lone.is_none() {
+        crate::antiquities::place(&mut world, seed);
+    }
     crate::burials::conceal(&mut world, seed, &chiefs);
     world
 }

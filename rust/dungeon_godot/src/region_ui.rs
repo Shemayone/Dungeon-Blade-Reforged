@@ -25,6 +25,7 @@ const MARK: Vector2 = Vector2::new(96.0, 90.0);
 const MARKS_ACROSS: usize = 6;
 /// The frame of the town the camp may become.
 const TOWN: usize = 17;
+const LONE: usize = 18;
 const HALF_WIDE: f32 = 48.0;
 const HALF_HIGH: f32 = 41.5;
 
@@ -72,6 +73,10 @@ pub(crate) struct RegionData {
     pub camp: String,
     pub seen: Vec<bool>,
     pub spots: Vec<Spot>,
+    /// Lone cairns seen on the moor, and how many to a hexagon.
+    pub cairns: Vec<(Hex, u8)>,
+    /// The looter can go down onto the ground they stand on.
+    pub ground: bool,
     /// Why nobody can set out now, if they cannot.
     pub held: String,
     /// The day, the purse and how the looter does.
@@ -298,7 +303,9 @@ impl IControl for RegionUi {
             } else {
                 &t.wild
             };
-            (ground, kind.clone(), lie)
+            let lone = data.cairns.iter().any(|(h, _)| *h == pick);
+            let text = if lone { t.cairns_note.clone() } else { lie };
+            (ground, kind.clone(), text)
         };
         self.draw_name(&p, &name);
         p.text(SIDE.position.x, 118.0, &kind, 14, FAINT);
@@ -487,7 +494,15 @@ impl RegionUi {
             let town = data.after == Some("last_of_the_line");
             let camp = (m.camp(), if town { TOWN } else { 0 }, true);
             let fields = data.spots.iter().filter(|s| s.known);
-            for (h, mark, walked) in fields.map(|s| (s.at, s.mark, s.visited)).chain([camp]) {
+            let lone = data
+                .cairns
+                .iter()
+                .map(|(h, n)| (*h, LONE - 1 + *n as usize, true));
+            for (h, mark, walked) in fields
+                .map(|s| (s.at, s.mark, s.visited))
+                .chain(lone)
+                .chain([camp])
+            {
                 let to = Rect2::new(on(middle(h) - Vector2::new(48.0, 48.0)), MARK * z);
                 let shade = if walked { 1.0 } else { 0.72 };
                 p.c.draw_texture_rect_region_ex(&marks, to, frame_of(mark))
@@ -746,6 +761,14 @@ impl RegionUi {
         self.update(data);
     }
 
+    /// Chooses the hexagon the looter stands on.
+    pub(crate) fn choose_here(&mut self) {
+        if let Some(data) = &self.data {
+            self.pick = data.here;
+            self.redraw();
+        }
+    }
+
     /// The country as the rules have it now.
     pub(crate) fn update(&mut self, data: RegionData) {
         let m = country::map();
@@ -836,6 +859,7 @@ impl RegionUi {
                 .iter()
                 .any(|s| s.at == self.pick && s.known)
                 .then(|| t.enter_field.clone())
+                .or_else(|| data.ground.then(|| t.look.clone()))
         }
     }
 
@@ -905,6 +929,10 @@ impl RegionUi {
                 .iter()
                 .find(|s| s.at == self.pick && s.known)
                 .map(|s| s.mark)
+                .or_else(|| {
+                    let (_, n) = data.cairns.iter().find(|(h, _)| *h == self.pick)?;
+                    Some(LONE - 1 + *n as usize)
+                })
         };
         if let (Some(mark), Some(marks)) = (mark, game.art.sheet("country/marks")) {
             // Only what of the mark falls inside the picture.

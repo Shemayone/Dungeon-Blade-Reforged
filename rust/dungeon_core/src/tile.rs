@@ -31,16 +31,19 @@ pub enum Cover {
     HighTurf,
     /// Bare black earth.
     Peat,
+    /// Farmland under the plough.
+    Plough,
 }
 
 impl Cover {
-    pub const ALL: [Cover; 6] = [
+    pub const ALL: [Cover; 7] = [
         Cover::Heather,
         Cover::Bracken,
         Cover::Sedge,
         Cover::Scree,
         Cover::HighTurf,
         Cover::Peat,
+        Cover::Plough,
     ];
 
     /// A grass tile with this growing on it.
@@ -48,6 +51,40 @@ impl Cover {
         Tile::Grass {
             variant: variant % 32 + 32 * (self as u8 + 1),
         }
+    }
+}
+
+/// What stands rooted in the ground of the open country. It is kept in
+/// the variant of a [`Tile::Tree`], eight looks to a kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Growth {
+    Oak,
+    Pine,
+    /// A blackthorn bush.
+    Thorn,
+    Dead,
+    Hedge,
+}
+
+impl Growth {
+    pub const ALL: [Growth; 5] = [
+        Growth::Oak,
+        Growth::Pine,
+        Growth::Thorn,
+        Growth::Dead,
+        Growth::Hedge,
+    ];
+
+    /// The tile of one of these, its look picked by a number.
+    pub fn tile(self, look: u32) -> Tile {
+        Tile::Tree {
+            variant: self as u8 * 8 + (look % 8) as u8,
+        }
+    }
+
+    /// Whether nothing is seen past it.
+    fn hides(self) -> bool {
+        matches!(self, Growth::Oak | Growth::Pine | Growth::Hedge)
     }
 }
 
@@ -97,6 +134,15 @@ pub enum Tile {
     /// Piece of the above-ground barrow mound, index into its 6x6 tileset.
     /// Piece [`MOUND_ENTRANCE`] is the way down.
     Mound(u8),
+    /// A tree, a bush or a length of hedge in the open country, by its
+    /// [`Growth`].
+    Tree {
+        variant: u8,
+    },
+    /// Bare rock standing out of a hillside. Nobody climbs it.
+    Crag {
+        variant: u8,
+    },
 }
 
 impl Tile {
@@ -106,6 +152,14 @@ impl Tile {
             Tile::Grass { variant } => (variant / 32)
                 .checked_sub(1)
                 .and_then(|k| Cover::ALL.get(k as usize).copied()),
+            _ => None,
+        }
+    }
+
+    /// What stands on a tile of the open country.
+    pub fn growth(self) -> Option<Growth> {
+        match self {
+            Tile::Tree { variant } => Growth::ALL.get(variant as usize / 8).copied(),
             _ => None,
         }
     }
@@ -126,13 +180,18 @@ impl Tile {
             | Tile::Wall(_)
             | Tile::Pillar
             | Tile::Bog { .. }
+            | Tile::Tree { .. }
+            | Tile::Crag { .. }
             | Tile::Water { deep: true } => false,
         }
     }
 
     /// Whether the tile itself stops sight.
     pub fn is_opaque(self) -> bool {
-        !self.is_walkable() && !matches!(self, Tile::Bog { .. } | Tile::Water { .. })
+        match self.growth() {
+            Some(growth) => growth.hides(),
+            None => !self.is_walkable() && !matches!(self, Tile::Bog { .. } | Tile::Water { .. }),
+        }
     }
 
     /// Level change caused by stepping onto this tile: `+1` goes down,
@@ -150,7 +209,11 @@ impl Tile {
     pub fn legacy_id(self) -> u32 {
         match self {
             Tile::Void => 0,
-            Tile::Grass { .. } | Tile::Path | Tile::Bog { .. } => 1,
+            Tile::Grass { .. }
+            | Tile::Path
+            | Tile::Bog { .. }
+            | Tile::Tree { .. }
+            | Tile::Crag { .. } => 1,
             Tile::EarthFloor | Tile::Water { .. } => 10,
             Tile::Pillar => 14,
             Tile::StoneFloor { variant } => 10 + variant as u32,
