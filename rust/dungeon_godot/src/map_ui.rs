@@ -214,7 +214,7 @@ impl TerrainStrip {
                 }
             }
         }
-        for (n, p) in px.chunks_exact_mut(4).enumerate() {
+        for (n, p) in px.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (n % across / side, n / across / side);
             if world.past_the_edge(dungeon_core::GridPos::new(0, x as i32, y as i32)) {
                 // Half of the dark of the page comes through.

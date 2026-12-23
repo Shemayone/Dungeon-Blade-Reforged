@@ -547,6 +547,7 @@ Petr: "I would like to make for every hex a map, that, if not unique like barrow
 - **All of its ground is known from the start,** as from the map. Only creatures are hidden.
 - **Lone cairns:** 14 to 18 hexagons of the moor hold one to three, never beside each other or on the road, never told of. Whoever has gone down a lone cairn goes home by the camp before the next field, as from a field.
 - **Meetings** come once for each hexagon's worth of walking, at the odds of the map.
+- **What the longer walk asks for:** a middle field is a trip with a night out. The simulated looter who went in on arrival met dusk and came home with next to nothing. With a camp made on the way it brings home 182 silver from 5.2 mounds a trip, against 193 from 5.2 before, and it dies less often over all trips (53 of 300, before 69). It carries no far field yet, as before.
 - **Next, part two:** the barrow fields set in the same outline with their own surroundings. They keep their rectangle until then, and the last half of the way to one is walked on the map.
 
 ### The country in hexagons, 23 December 2026 (save version 73)
