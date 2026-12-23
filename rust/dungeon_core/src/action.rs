@@ -349,6 +349,7 @@ impl World {
         self.elven_settle(&mut events);
         self.blade_settle(before_pos, &mut events);
         self.below_settle(&mut events);
+        self.gate_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -531,6 +532,9 @@ impl World {
                 return cost::FREE;
             }
             if self.meet_princess(other, events) {
+                return cost::FREE;
+            }
+            if self.meet_at_the_end(other, events) {
                 return cost::FREE;
             }
             if self.necro_bump(other, events) {
@@ -825,6 +829,8 @@ impl World {
             (InteractionTarget::Actor(id), Interaction::Talk) => {
                 if self.can_hail(id) {
                     self.hail(id, events);
+                } else if let Some(Some(who)) = self.at_the_end(id) {
+                    events.push(Event::Dialogue(crate::dialogue::Topic::Below(who)));
                 } else {
                     events.push(Event::Blocked);
                 }
@@ -1065,6 +1071,9 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Reforge) => self.reforge(s, events),
             (InteractionTarget::Structure(s), Interaction::Below(act)) => {
                 self.below_act(s, act, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::SearchFallen) => {
+                self.search_fallen(s, events)
             }
             (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {
                 self.tomb_act(s, act, events)

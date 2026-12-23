@@ -5,7 +5,7 @@
     most_open: 3,
     // How each speaker feels about a new looter, 0 to 10. A node of talk
     // moves it with `feels` and asks for it with `AtLeast` and `Below`.
-    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5, Elder: 4, King: 4, Lighter: 6, Clerk: 5 },
+    regard: { Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5, Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5 },
     // What moves the veiled buyer's regard besides talk, and where her
     // tone changes: cold below the first, playful from the second,
     // flirting from the third.
@@ -123,5 +123,42 @@
         shame: 2,
         // How near one of the great dead has to come to be carved.
         carve: 7,
+    ),
+    // Who opened the gate, and the last of the red tent.
+    gate: (
+        // How far from the looter the dead rider lies, out of sight, and
+        // his horse has come from there.
+        rider: (20, 36),
+        // Silver, for a paper from the castle and for keeping quiet.
+        paper: 90,
+        hush: 1200,
+        // Turns after the Wyrm is dealt with that she comes, and turns
+        // she waits for an answer.
+        comes: 4,
+        waits: 12,
+        // Hits she has for each errand run for her, and for a looter who
+        // faces her with nobody told and nothing said; and one more
+        // blood-bound then.
+        errand_hits: 1,
+        alone_hits: 4,
+        alone_escort: 1,
+        // The thread she throws: cells, turns between throws, and the
+        // Dodge it takes to slip it.
+        cast_reach: 7,
+        cast_every: 6,
+        cast: Hard,
+        // Turns she falters, what that takes off her Defence, and what a
+        // word that reached her takes off her Attack.
+        falters: 3,
+        open_guard: 4,
+        shaken: 3,
+        // The bound sword turned on its owner: turns between, stamina
+        // taken, and Hits given back to her.
+        hunger_every: 8,
+        hunger: 4,
+        hunger_heals: 1,
+        // The chamberlain's men.
+        riders: 3,
+        rider_stats: (tier: 3, attack: 9, defence: 13, damage: 8, armour: 3, threshold: 11, hits: 7, pace_x100: 100, initiative: 9, might: 8, sight: 10, sight_of_light: 20, family: Living, dread: Some(0)),
     ),
 )

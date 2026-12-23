@@ -19,6 +19,10 @@
         "princess_short": "Maelis",
         "sorceress": "Ysveth",
         "sorceress_title": "the Red Princess",
+        "sorceress_caps": "YSVETH",
+        "chamberlain": "Hamon Threlk",
+        "chamberlain_first": "Hamon",
+        "sergeant": "Dunstan Hale",
 
         // The villain
         "wyrm": "the Pale Wyrm",

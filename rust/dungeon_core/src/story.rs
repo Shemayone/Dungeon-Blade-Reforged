@@ -180,6 +180,8 @@ pub struct PatronText {
     pub cold: Vec<String>,
     pub playful: Vec<String>,
     pub flirting: Vec<String>,
+    /// Once the looter has told her that she opened the gate.
+    pub told: Vec<String>,
     pub stranger: Vec<String>,
     pub asking: Vec<String>,
     pub waiting: Vec<String>,
@@ -250,6 +252,7 @@ impl StoryText {
         for list in [
             &mut p.cold,
             &mut p.playful,
+            &mut p.told,
             &mut p.flirting,
             &mut p.stranger,
             &mut p.asking,
@@ -733,7 +736,10 @@ impl World {
         };
         let (cold, playful, flirting) = crate::leads::rules().buyer.tones;
         let regard = self.fondness(crate::talk::Who::Sorceress);
-        let lines: Vec<&String> = if regard < cold {
+        let told = crate::talk::Key::of("gate_you");
+        let lines: Vec<&String> = if self.quests.camp.heard.contains_key(&told) {
+            p.told.iter().collect()
+        } else if regard < cold {
             p.cold.iter().collect()
         } else if regard >= flirting {
             story.iter().chain(&p.flirting).collect()

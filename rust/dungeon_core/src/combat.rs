@@ -193,6 +193,7 @@ impl crate::World {
         stats.defence -= self.necro_defence_penalty(id) + self.blood_defence_penalty(id);
         stats.attack -= self.blood_attack_penalty(id);
         self.necro_gear(id, &mut stats);
+        self.her_guard(id, &mut stats);
         Some(stats)
     }
 }

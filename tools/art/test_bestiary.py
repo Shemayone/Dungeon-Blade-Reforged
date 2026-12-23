@@ -61,6 +61,15 @@ class BestiaryTest(unittest.TestCase):
                 self.assertEqual(len({face.crop((x, 0, x+96, 96)).tobytes()
                                       for x in (0, 96, 192)}), 3)
 
+    def test_people_of_the_plotlines(self):
+        # Drawn whole by their own modules, with what stands round them.
+        for module in ("below", "gate"):
+            sheets = importlib.import_module(module).build()
+            for path, art in sheets.items():
+                with self.subTest(path=path), Image.open(ART / path) as stored:
+                    self.assertEqual(stored.size, art.size)
+                    self.assertEqual(stored.convert("RGBA").tobytes(), art.tobytes())
+
     def test_strips(self):
         sources = {}
         for module in CREATURE_MODULES:
@@ -84,7 +93,9 @@ class BestiaryTest(unittest.TestCase):
                 with self.subTest(path=path), Image.open(ART / path) as sheet:
                     self.assertEqual(sheet.size, (count * 64, 64))
                     self.assertEqual(sheet.convert("RGBA").tobytes(), players[path].tobytes())
-        missing = slugs - sources.keys() - {"risen_looter"}
+        own = {path.split("/")[1][:-4] for module in ("below", "gate")
+               for path in importlib.import_module(module).build() if path.startswith("creatures/")}
+        missing = slugs - sources.keys() - own - {"risen_looter"}
         self.assertFalse(missing, f"Missing figures: {missing}")
 
         for slug, entry in sorted(sources.items()):

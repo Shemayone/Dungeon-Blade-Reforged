@@ -220,7 +220,12 @@ impl World {
         let earned = (k.sealed.len() as i32).min(r.most_sealed as i32)
             + (k.letters.len() as i32).min(r.most_letters as i32)
             - k.broken as i32 * r.broken_cost as i32;
-        self.story.trust = earned.clamp(0, 6) as u8;
+        // Nothing is owed to one who fought them in the last hall.
+        self.story.trust = if self.keepers_fought() {
+            0
+        } else {
+            earned.clamp(0, 6) as u8
+        };
     }
 
     /// Their greeting, by how far they trust the looter.

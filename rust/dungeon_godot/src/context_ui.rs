@@ -243,6 +243,9 @@ impl ContextUi {
         let mut height = HEAD + self.rows.len().min(SHOWN) as f32 * ROW + PAD;
         if self.notes > 0 {
             height += 22.0 + self.notes as f32 * NOTE_LINE;
+        } else {
+            // The last row stays clear of the corner ornaments.
+            height += NOTE_IN;
         }
         let size = Vector2::new(width, height);
         let most = SIZE - size - Vector2::splat(4.0);

@@ -4,7 +4,7 @@
 //! death goes on with it. What the page shows is read from the state of
 //! each quest, so nothing is kept twice. Each quest has a module of its
 //! own ([`crate::vergevil`], [`crate::elven`], [`crate::blade`],
-//! [`crate::below`]); what is said is in [`crate::talk`].
+//! [`crate::below`], [`crate::gate`]); what is said is in [`crate::talk`].
 //!
 //! Numbers are in `data/leads.ron`, words in `data/text/leads.ron`.
 
@@ -130,6 +130,7 @@ pub struct Rules {
     pub elven: crate::elven::ElvenRules,
     pub blade: crate::blade::BladeRules,
     pub below: crate::below::BelowRules,
+    pub gate: crate::gate::GateRules,
 }
 
 /// What moves the veiled buyer's regard besides talk.
@@ -297,6 +298,7 @@ impl World {
             .chain(self.elven_lead())
             .chain(self.blade_lead())
             .chain(self.below_lead())
+            .chain(self.gate_lead())
             .collect();
         all.sort_by_key(|l| !l.open);
         all
@@ -348,7 +350,9 @@ impl World {
 
     /// No more promises can be made now.
     pub(crate) fn leads_full(&self) -> bool {
-        self.leads().iter().filter(|l| l.open).count() >= rules().most_open
+        // Nobody is waiting for an answer about the gate.
+        let own = self.gate_lead().is_some_and(|l| l.open) as usize;
+        self.leads().iter().filter(|l| l.open).count() - own >= rules().most_open
     }
 
     /// Another looter has the tent: what was learned by heart, and what
@@ -358,6 +362,7 @@ impl World {
         self.quests.camp.regard.clear();
         self.vergevil_passes_on();
         self.elven_passes_on();
+        self.gate_passes_on();
         self.hild_at_her_place();
     }
 }

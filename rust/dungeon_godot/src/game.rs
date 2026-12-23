@@ -803,6 +803,19 @@ impl INode2D for Game {
                         }
                         continue;
                     }
+                    // The last of the blood is not any heap of bones.
+                    if st.kind == StructureKind::Remains
+                        && self.world.where_she_fell() == Some(pos)
+                        && self.art.her_body(&mut canvas, at)
+                    {
+                        continue;
+                    }
+                    if let StructureKind::Fallen(who) = st.kind {
+                        if !self.art.fallen(&mut canvas, who, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
                     if let StructureKind::Dweller(who) = st.kind {
                         // Each of them on a beat of their own.
                         let own = beat / 2 + pos.x as u32 * 3 + pos.y as u32;
@@ -1006,11 +1019,15 @@ impl INode2D for Game {
                 .guide_position()
                 .or_else(|| self.world.radnar_at_alehouse())
         };
+        let riders = self.world.riders_in_camp();
         for (pos, sheet) in [
             (guide, "creatures/radnar"),
             (self.world.fighter_position(), "creatures/varashi"),
             (self.world.vergevil_position(), "creatures/vergevil"),
             (self.world.lighter_position(), "creatures/hollow_boy"),
+            (self.world.chamberlain_position(), "creatures/chamberlain"),
+            (riders.first().copied(), "creatures/king's_rider"),
+            (riders.get(1).copied(), "creatures/king's_rider"),
         ] {
             if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
                 let at = Vector2::new(p.x as f32, p.y as f32) * TILE;
@@ -2461,6 +2478,21 @@ impl Game {
         }
         self.refresh_ui();
         GString::from(self.world.elven_line().as_str())
+    }
+
+    /// Who opened the gate: `what` moves it on, as `World::qa_gate`
+    /// tells. For the test scripts.
+    #[func]
+    fn gate_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_gate(&what) else {
+                return GString::from("refused");
+            };
+            self.qa_moved(events);
+        }
+        self.refresh_ui();
+        GString::from(self.world.gate_line().as_str())
     }
 
     /// The people below: `what` moves it on, as `World::qa_below` tells.
@@ -7014,10 +7046,16 @@ impl Game {
         let Some(sheet) = self.world.ending_sheet() else {
             return;
         };
-        let closing = match &sheet.reward {
-            Some(reward) => format!("{} {reward}", sheet.closing),
-            None => sheet.closing.clone(),
-        };
+        let closing = [
+            Some(&sheet.closing),
+            sheet.her.as_ref(),
+            sheet.reward.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
         let text = format!(
             "{}\n\n{}\n\n{}\n\n{}\n\n{}\n{}\n\n{}",
             sheet.title.to_uppercase(),
@@ -9124,6 +9162,7 @@ impl Game {
                         self.world.fighter_position(),
                         self.world.vergevil_position(),
                         self.world.lighter_position(),
+                        self.world.chamberlain_position(),
                     ]
                     .contains(&Some(pos))
                         && self.world.is_visible(pos)
@@ -9468,6 +9507,12 @@ impl Game {
             }
             InteractionTarget::Walker(p) if self.world.lighter_position() == Some(p) => {
                 dungeon_core::text::text().term("hollow_boy")
+            }
+            InteractionTarget::Walker(p) if self.world.chamberlain_position() == Some(p) => {
+                dungeon_core::text::text().term("chamberlain")
+            }
+            InteractionTarget::Walker(p) if self.world.riders_in_camp().contains(&p) => {
+                dungeon_core::ActorKind::KingsRider.name()
             }
             InteractionTarget::Walker(p) if self.world.radnar_at_alehouse() == Some(p) => {
                 dungeon_core::text::text().term("guide")

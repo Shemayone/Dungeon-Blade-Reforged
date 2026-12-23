@@ -70,6 +70,9 @@ pub enum ActorKind {
     WaitingHusband,
     /// The king of the Carrion Court, got up from his table (`below.rs`).
     GhoulKing,
+    /// One of the chamberlain's men, come down behind the looter
+    /// (`gate.rs`).
+    KingsRider,
 }
 
 impl ActorKind {
@@ -145,6 +148,7 @@ impl ActorKind {
             Self::Princess => return &crate::depths::words().princess.name,
             Self::BloodSorceress => return &crate::depths::words().end.sorceress.name,
             Self::Sealkeeper => return &crate::depths::words().end.keeper.name,
+            Self::KingsRider => return crate::gate::rider_words().0,
             _ => {}
         }
         match (crate::data::data().creature(self), self.trade()) {
@@ -159,6 +163,7 @@ impl ActorKind {
             Self::Princess => return &crate::depths::words().princess.examine,
             Self::BloodSorceress => return &crate::depths::words().end.sorceress.examine,
             Self::Sealkeeper => return &crate::depths::words().end.keeper.examine,
+            Self::KingsRider => return crate::gate::rider_words().1,
             _ => {}
         }
         match (crate::data::data().creature(self), self.trade()) {

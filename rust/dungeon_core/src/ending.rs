@@ -5,8 +5,8 @@
 //! she can still be carried out. The ending comes the first time the
 //! looter is in camp once her fate is settled: brought home, lost, or the
 //! clock run out before she left the deep. Two questions choose it:
-//! aided (the blood rite was said, or the Wyrm was bound with blood) or
-//! opposed, and rescued (she left the deep before the clock ran out and
+//! aided (the looter stood beside [sorceress] while she took the Wyrm's
+//! place, `gate.rs`) or opposed, and rescued (she left the deep before the clock ran out and
 //! came home alive) or lost. The four rows are `endings` in
 //! `data/text/lore.ron`; each is closed by a paragraph for the way the
 //! Wyrm was dealt with, in `data/text/story.ron`. The game goes on after.
@@ -63,6 +63,8 @@ pub struct EndingSheet {
     pub aided: bool,
     /// How the Wyrm was dealt with, by its key.
     pub wyrm: String,
+    /// What became of [sorceress], if she has not taken its place.
+    pub her: Option<String>,
     pub numbers: String,
     pub fallen: String,
     /// What the barrow country is like from now on.
@@ -97,9 +99,9 @@ impl World {
         }
     }
 
-    /// Aided: the blood rite was said, or the Wyrm bound with blood.
+    /// Aided: she has taken the Wyrm's place, with the looter beside her.
     pub fn aided(&self) -> bool {
-        self.story.blood_rite || matches!(self.story.wyrm_end, Some(WyrmEnd::Bound | WyrmEnd::Held))
+        self.she_took_it()
     }
 
     /// Rescued: she left the deep before the clock ran out, and came home
@@ -154,7 +156,13 @@ impl World {
             .find(|e| e.id == id)?;
         let w = &words().ending;
         let wyrm = self.story.wyrm_end.map_or("alive", |e| e.key()).to_string();
-        let closing = w.closings.get(&wyrm).cloned().unwrap_or_default();
+        // Bound to her, it waits for one who will not come.
+        let key = match self.story.wyrm_end {
+            Some(WyrmEnd::Bound) if !self.aided() => "masterless",
+            Some(WyrmEnd::Held) if self.aided() => "bound",
+            _ => &wyrm,
+        };
+        let closing = w.closings.get(key).cloned().unwrap_or_default();
         let lost = &self.story.lost_looters;
         let counted =
             |n: u32, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
@@ -182,6 +190,7 @@ impl World {
             rescued: self.rescued(),
             aided: self.aided(),
             wyrm,
+            her: self.her_end().map(str::to_string),
             numbers,
             fallen,
             after,
@@ -223,7 +232,10 @@ impl World {
                 f.out_day.get_or_insert(today);
                 f.home_day.get_or_insert(today);
             }
-            "blood" => self.story.blood_rite = true,
+            "blood" => {
+                self.story.blood_rite = true;
+                self.she_is_crowned();
+            }
             _ => return None,
         }
         Some(events)
@@ -340,9 +352,10 @@ mod tests {
         w.perform(Action::Wait);
         assert_eq!(w.story.ending.as_deref(), Some("lost_opposed"));
 
-        // Rescued, aided: bound by her blood, and she came home.
+        // Rescued, aided: her sister has its place, and she came home.
         let mut w = act_three();
         w.story.wyrm_end = Some(WyrmEnd::Bound);
+        w.she_is_crowned();
         w.qa_ending("home").unwrap();
         w.perform(Action::Wait);
         assert_eq!(w.story.ending.as_deref(), Some("rescued_aided"));
@@ -440,6 +453,11 @@ mod tests {
         w.qa_gathering("begin").unwrap();
         w.qa_gathering("bargain").unwrap();
         assert_eq!(w.story.wyrm_end, Some(WyrmEnd::Bound));
+        assert!(!w.aided(), "she has not asked yet");
+        w.qa_gate("come").unwrap();
+        w.qa_gate("answer").unwrap();
+        w.perform(Action::Say(crate::talk::Key::of("claim_yes")));
+        assert!(w.aided());
         w.qa_the_wyrm("her").unwrap();
         w.qa_steal("chains").unwrap();
         w.qa_steal("carry").unwrap();

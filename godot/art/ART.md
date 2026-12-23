@@ -137,6 +137,12 @@ frames, and the first three have small people low in the cell. The furniture is
 `hollow_boy` and `ghoul_king`, and the item is `wrapped_body`. Rebuild with
 `ONLY=below`.
 
+`tools/art/gate.py` draws who opened the gate. `creatures/chamberlain.png` and
+`king's_rider.png` are strips of four 64×64 frames.
+`structures/dead_rider.png` and `dead_sergeant.png` hold two 64×64 frames, plain
+and lit for when they are pointed at. The portrait is `chamberlain`, and the
+items are `gate_letter` and `castle_key`. Rebuild with `ONLY=gate`.
+
 Drawn ahead for items the design documents propose (name the new
 `ItemKind` so its slug matches, and it picks up its art; grid size in
 brackets):

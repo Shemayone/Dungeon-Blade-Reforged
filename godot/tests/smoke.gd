@@ -29,6 +29,9 @@ extends Node
 ## `--scenario=below` sits down in the lit room, leaves a body at the three
 ## skulls, talks the king of the ghouls into a letter and sees the lamplighter
 ## in camp; then has the king get up from his table, and puts the lamps out.
+## `--scenario=gate` finds the king's dead rider and the sergeant, tells
+## Ysveth to her face and gives her name to the chamberlain all the same,
+## and then has the last fight with her in the Wyrm's hall.
 ## `--scenario=blade` has Hild look at a piece of the Dungeon Blade, takes
 ## her to the forge, and makes both things of the sword that it can be.
 ## `--scenario=status` reads the icons of what helps and ails the looter:
@@ -156,6 +159,9 @@ func _ready() -> void:
 		return
 	if scenario == "below":
 		await preload("res://tests/below.gd").run(self)
+		return
+	if scenario == "gate":
+		await preload("res://tests/gate.gd").run(self)
 		return
 	if scenario == "blade":
 		await preload("res://tests/blade.gd").run(self)

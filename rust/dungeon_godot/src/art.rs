@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use dungeon_core::below::Dweller;
+use dungeon_core::gate::Fallen;
 use dungeon_core::{
     vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
     Tile, Trader, Trap, TrapKind,
@@ -209,6 +210,13 @@ impl Barrow {
                 Some(Self { rect, mouth, style })
             })
             .collect()
+    }
+}
+
+fn fallen_sheet(who: Fallen) -> &'static str {
+    match who {
+        Fallen::Rider => "structures/dead_rider",
+        Fallen::Sergeant => "structures/dead_sergeant",
     }
 }
 
@@ -427,6 +435,22 @@ impl Art {
             false,
             pallid,
         )
+    }
+
+    /// The buyer from the red tent, where she fell.
+    pub fn her_body(&self, c: &mut Gd<CanvasItem>, at: Vector2) -> bool {
+        self.blit_sheet(c, "creatures/blood_sorceress", 3, at, false)
+    }
+
+    /// The two who died over the castle gate, as they were found.
+    pub fn fallen(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        who: Fallen,
+        highlight: bool,
+        at: Vector2,
+    ) -> bool {
+        self.blit_sheet(c, fallen_sheet(who), highlight as u32, at, false)
     }
 
     /// The people below and what stands in their two rooms. `beat` moves
@@ -868,6 +892,7 @@ impl Art {
                     StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
                     | StructureKind::Dweller(_)
+                    | StructureKind::Fallen(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)
@@ -1354,6 +1379,7 @@ mod every_kind_has_a_picture {
     #[test]
     fn everything_in_the_two_rooms_below_has_a_picture() {
         use dungeon_core::below::Dweller;
+        use dungeon_core::gate::Fallen;
         for who in [
             Dweller::Elder,
             Dweller::Lighter,
@@ -1368,7 +1394,11 @@ mod every_kind_has_a_picture {
         ] {
             assert!(has(super::dweller_sheet(who)), "no picture for {who:?}");
         }
-        for face in ["hollow_elder", "hollow_boy", "ghoul_king"] {
+        for who in [Fallen::Rider, Fallen::Sergeant] {
+            assert!(has(super::fallen_sheet(who)), "no picture for {who:?}");
+        }
+        assert!(has("creatures/chamberlain"));
+        for face in ["hollow_elder", "hollow_boy", "ghoul_king", "chamberlain"] {
             assert!(has(&format!("portraits/{face}")));
         }
     }
@@ -1407,6 +1437,7 @@ mod every_kind_has_a_picture {
             ActorKind::Princess,
             ActorKind::BloodSorceress,
             ActorKind::Sealkeeper,
+            ActorKind::KingsRider,
         ]);
         let missing: Vec<String> = kinds
             .iter()

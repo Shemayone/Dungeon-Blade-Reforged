@@ -1,0 +1,107 @@
+// Who opened the castle gate: the proofs, the king's chamberlain, and
+// the last of [sorceress]. The conversations are in leads.ron, the
+// king's own words in story.ron.
+(
+    title: "Who opened the gate",
+    giver: "a dead man on the moor",
+    clues: {
+        Letter: "The gate sergeant of [crown_city] wrote that the small gate was opened with a key, from inside, and that there was red thread in the lock.",
+        Key: "One of [wyrm]'s own dead was carrying the third key to that gate. [sorceress]'s name is cut round the bow of it.",
+        Body: "[sergeant] is dead under these hills. Her blood-bound had him, and he had kept hold of the thread.",
+    },
+    without: "She burnt the letter over her lamp. [chamberlain] won't take a name home without it, unless he had read it first.",
+    all: "I know who it was. I can say it to her face in the red tent, or give her to [chamberlain], or ask what my silence is worth. Or I can go on carrying her parcels.",
+    chamberlain: "[chamberlain] stands by the hiring post and wants one name. He thinks that the dead who command may have the key, and that his sergeant came this way.",
+    settled: {
+        Faced: "I told her that I know, and I told nobody else. She means to come down when [wyrm] is dealt with and take what it promised her.",
+        Given: "I gave [chamberlain] her name. She had left the tent before he got to it, by the hole under the carpet. She will be somewhere below when I come to the end of this.",
+        Silver: "She paid me to forget it. I have the silver, and I have not forgotten it.",
+    },
+    speakers: {
+        Chamberlain: ("[chamberlain]", "The king's chamberlain"),
+        Claimant: ("[sorceress]", "[sorceress_title]"),
+        Doorkeeper: ("Two Sealkeepers", "The mouth of the last hall"),
+    },
+    greetings: {
+        Chamberlain: {
+            "first": "\"You go down further than the others. Four people told me that, separately.\" There is one stool, and he has put it where you would sit. He stays on his feet. \"Answer what you know. Leave out what you think.\"",
+            "again": "\"Eleven came back up today. You were not the first of them.\" [chamberlain] has a list, and he puts a stroke on it. \"Say it if you have it.\"",
+            "given": "\"There is a hole under the carpet, and a passage from it to the nearest mound. It was dug from our side.\" He has started a letter. He has been on the first line of it for some time. \"When you go to the end of this, three of mine go down behind you. They will stand where you stand.\"",
+        },
+        Claimant: {
+            "first": "\"You did it,\" says [sorceress]. She steps over something without looking to see what it was. \"I was going to say well done, and I had the words ready, and now I see that you are bleeding on the place where I meant to stand.\" She holds out her hand. \"There's a chair empty here. I have waited rather a long time for one. Stand beside me while I sit down in it. You won't be sorry, and you won't be old.\"",
+            "faced": "[sorceress] has taken all her rings off and left them somewhere. \"It's empty now,\" she says. \"I am going to have it. You knew, and you kept your mouth shut, and nobody has ever done that for me for nothing. So I am asking you. I don't, as a rule. Stand beside me.\"",
+            "silver": "\"I paid you once,\" says [sorceress], \"so you know that I am good for it.\" She looks at the dark behind you as people look at a house they have already bought. \"It isn't silver this time. Stand beside me, and start counting your years. I'll tell you when to stop.\"",
+            "given": "There is mud on [sorceress] to the elbows, and the red tent is a long way up. \"There are three men on the stair behind you, being quiet,\" she says. \"You gave him my name. I'd have done it sooner, in your place, and got more for it. I am still going to ask you. Stand beside me. I don't know anybody else.\"",
+            "stair": "[sorceress] is standing in your way with her wrist open. The blood runs from it along the floor, back the way you came, and something at the far end pulls on it as a dog pulls on a rope. \"It was coming up after you,\" she says. \"I am holding it. I can hold it until I'm tired, or I can sit down in its place and hold it for good. Stand beside me for that. If you say no, I shall want both my hands.\"",
+        },
+        Doorkeeper: {
+            "first": "They have both turned round. \"Put her down,\" says the man. \"Here will do. The floor is dry.\" The youngest does not say anything. The youngest is looking at [princess_short]'s feet, which are bare.",
+        },
+    },
+    fallen: {
+        Rider: (
+            name: "dead rider",
+            examine: "A man in the king's grey, on his back in the heather, one boot missing. The horse went on without him, and it took the boot. His satchel is buckled, and he is lying on the strap.",
+        ),
+        Sergeant: (
+            name: "dead sergeant",
+            examine: "A big old man in a castle watchman's coat, sitting against the wall. His boots stand next to him, side by side, with the socks folded in them. His right hand is shut.",
+        ),
+    },
+    rider: (
+        name: "king's rider",
+        examine: "One of [chamberlain]'s three. Grey coat, good mail, a long sword with a plain guard. They were told to stand where you stand, and they keep looking down to see where that is.",
+    ),
+    pages: {
+        Letter: (
+            "The gate sergeant's letter",
+            "To the lord chamberlain, by hand. My lord, the small gate was not forced. I have had that lock apart every autumn for eleven years and there is not one new scratch in it. Somebody opened it with a key, from our side, and shut it after. To do that you have to put your arm in behind the bar, which takes the cuff off everybody, and there was a bit of red thread on the bar. I have it in my hand. It's silk. Nobody on my watch owns silk. There are three keys, my lord, and you count them. I've not said that to anyone else. There were wheels on the west road that night, with no hoof marks in front of them. I'm going after those, with two horses. If I am wrong about whose thread it is I'll beg pardon on my knees, and I never wanted to be wrong so much. [sergeant], at the small gate.",
+        ),
+        Key: (
+            "The third key",
+            "An iron key as long as my finger, with a heron worked into the bow. The dead thing had it on a string round its neck, as you'd do for a child who loses things. There's lettering round the heron, worn down on one side by somebody's thumb. FOR [sorceress_caps], SO THAT SHE NEED NOT CLIMB THE WALL.",
+        ),
+        Body: (
+            "The gate sergeant",
+            "[sergeant] got further than anyone gave him credit for. He was sitting against a wall underground with his boots off. There was one cut on him, at the wrist, a small one, and no blood on the floor at all. Her blood-bound do it like that. He had shut his hand on something, and I had to break two fingers to see it. It was a finger's length of red silk. It's the same silk that they wear.",
+        ),
+    },
+    ends: {
+        "beaten": "[sorceress] was carried up out of the ground in her own carpet. Someone had to say something, and none of those present could think of a thing that she would not have corrected.",
+        "beaten_given": "[chamberlain] took [sorceress] home himself, two hundred and eleven miles, at a walk. In the register he wrote her name, the date and the distance.",
+        "loose": "Nobody has found [sorceress]. The red tent stands empty with the kettle still on its hook, and every so often somebody in [camp] is paid far too much for an old letter.",
+        "loose_given": "Nobody has found [sorceress]. [chamberlain] has a man at every inn on the west road. He sleeps badly, and counts the keys twice.",
+    },
+    lines: {
+        "rider_horse": "A saddled horse comes past you at a walk, with the king's grey blanket on it and nobody else. Its hoofprints go back a long way {dir}.",
+        "rider_seen": "There's a horse track in the heather that goes on, and a man in the king's grey who doesn't.",
+        "sergeant_seen": "Somebody is sitting against the wall in there. He doesn't look up at the light.",
+        "letter_found": "You roll him over to get at the satchel. There is one letter in it. The seal is only candle wax with a thumb pressed in it.",
+        "sergeant_found": "You go through the coat and find a watchman's whistle, a heel of cheese and a list of men's names with sums of money, all small, all owed to him. Then you open the hand.",
+        "key_falls": "Something small rings on the stone where it fell. The dead do not carry keys.",
+        "key_taken": "It is a castle key, and there is a name on it. You turn it to the light and read it again.",
+        "chamberlain": "Six riders in the king's grey have come up [trail] and put their horses with the diggers' mules. The man they came with stands by the hiring post. He wears a chain of office, and he is asking everyone the same four questions.",
+        "tent_empty": "The guards of the red tent are sitting on the ground with their hands on their heads. They look relieved. Under the carpet is a hole with a ladder in it.",
+        "comes": "You hear someone humming. Then a red thread comes in along the floor, feeling its way round the stones, and [sorceress] comes in after it with her blood-bound behind her.",
+        "comes_stair": "Behind you the climbing stops. A line of blood runs past your boots, and it is running the wrong way. [sorceress] is somewhere ahead of you, and she is out of breath.",
+        "comes_again": "A red thread lies across your way, pulled tight. [sorceress] has not changed her mind either.",
+        "no_answer": "\"You have to say it,\" says [sorceress]. \"No? Then I'll say it for you.\" She winds the thread once round her hand.",
+        "riders_come": "Three men come down behind you at a run and take their places at your shoulder. \"Where do you want us,\" one says. It is a little late for that.",
+        "rider_falls": "One of the king's riders goes down. The other two close up without a word.",
+        "hunger": "[sorceress] says something to your sword, quite kindly. It was her knot. The grip bites into your palm and drinks, and forty feet away her cuts close.",
+        "thread_slips": "The thread comes at you along the floor. You take your foot off the ground just before it gets there.",
+        "thread_pulls": "The thread goes twice round your ankle and she hauls it in, hand over hand, like somebody who has watched fishermen and never been let near the boat. You arrive at her feet.",
+        "falters": "She has you, and she looks at you, and nothing happens. \"You didn't tell anyone,\" says [sorceress]. The thread has gone slack in her hand.",
+        "shaken": "\"Don't,\" says [sorceress]. You go on. You say [princess_short]'s name, and that there was nothing on her feet. She misses the next word of what she was saying, and the one after it.",
+        "unmoved": "She lets you finish. \"You are good at that,\" she says. \"I'm better at it. I have done it to myself for a year.\"",
+        "rite_backwards": "You say the last line of her rite, and then the line before that. The red thread falls off her wrist in short pieces, and her blood-bound sit down where they are. \"You read all of them,\" says [sorceress]. \"Even the dull one.\"",
+        "thread_takes": "The blow lands on her, and the wound opens on one of her blood-bound.",
+        "beaten": "[sorceress] sits down against the stone. She puts her sleeves straight. \"She would have let me have half,\" she says. \"I never asked.\" After that she doesn't say anything.",
+        "beaten_faced": "[sorceress] sits down against the stone. She looks for the second cup, and there isn't one here. \"You could have told him,\" she says. \"Everyone would have thanked you.\" She is still working that out when she stops.",
+        "beaten_given": "[sorceress] sits down against the stone. One of the riders takes off his helmet, because he used to hold her horse. \"Tell him his heron was a good heron,\" she says. That is all there is.",
+        "they_bar": "The two in the door close the gap between them. \"We are sorry,\" says the youngest, and swings first.",
+        "keeper_down": "The keeper goes down in the door. The grey hood falls back. You had not known they were so young.",
+        "keepers_gone": "There is a square of flat yellow grass where the grey tent stood. In the middle of it lies a seal-stone, broken in two, with your half towards the gate.",
+    },
+)

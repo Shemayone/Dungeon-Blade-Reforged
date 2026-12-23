@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
+use crate::gate::Gate;
 use crate::story::{rules, words, Entry};
 use crate::{check, Action, Difficulty, Event, Modifier, Skill, World};
 
@@ -26,6 +27,8 @@ pub enum Ask {
     Hand,
     /// Lets him ride home. He pays whatever he still owes.
     Leave,
+    /// Tells him which of his daughters opened his gate.
+    Truth,
 }
 
 /// `audience` in `data/story.ron`.
@@ -48,15 +51,21 @@ pub enum Record {
     HandYes,
     HandNo,
     Leave,
+    /// He was told who opened his gate, or the looter let him go home
+    /// without it.
+    Told,
+    Kept,
 }
 
 impl Record {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 7] = [
         Self::Silver,
         Self::Hall,
         Self::HandYes,
         Self::HandNo,
         Self::Leave,
+        Self::Told,
+        Self::Kept,
     ];
 }
 
@@ -66,13 +75,18 @@ impl Record {
 pub struct AudienceText {
     name: String,
     place: String,
-    /// By "opposed" or "aided", as the endings are.
+    /// By "opposed" or "aided", as the endings are; "given" when his
+    /// chamberlain has told him who opened the gate.
     greeting: BTreeMap<String, String>,
     again: String,
     ask_silver: String,
     ask_hall: String,
     ask_hand: String,
     ask_leave: String,
+    ask_truth: String,
+    /// What he says to it, and with her at the same fire.
+    truth: String,
+    truth_beside: String,
     silver: String,
     hall: String,
     hand_yes: String,
@@ -88,7 +102,7 @@ pub struct AudienceText {
 
 impl AudienceText {
     pub(crate) fn validate(&self, others: &[Entry]) -> Result<(), String> {
-        for key in ["opposed", "aided"] {
+        for key in ["opposed", "aided", "given"] {
             if !self.greeting.contains_key(key) {
                 return Err(format!("text/story.ron: the king has no {key} greeting"));
             }
@@ -115,6 +129,9 @@ impl AudienceText {
             &mut self.ask_hall,
             &mut self.ask_hand,
             &mut self.ask_leave,
+            &mut self.ask_truth,
+            &mut self.truth,
+            &mut self.truth_beside,
             &mut self.silver,
             &mut self.hall,
             &mut self.hand_yes,
@@ -167,6 +184,12 @@ impl World {
         self.recorded(Record::HandYes) || self.recorded(Record::HandNo)
     }
 
+    /// The looter knows which daughter opened the gate, and he does not
+    /// know that they do.
+    fn could_tell_him(&self) -> bool {
+        self.knows_who() && self.gate() != Gate::Given && !self.recorded(Record::Told)
+    }
+
     fn hand_modifiers(&self) -> Vec<Modifier> {
         let (r, t) = (&rules().audience, &words().audience);
         let mut all = self.dialogue_modifiers();
@@ -200,7 +223,11 @@ impl World {
             }
             Some(Ask::Leave) => return None,
             None if begun.contains(&true) || self.hand_asked() => &t.again,
-            None => &t.greeting[if self.aided() { "aided" } else { "opposed" }],
+            Some(Ask::Truth) if self.aided() => &t.truth_beside,
+            Some(Ask::Truth) => &t.truth,
+            None if self.aided() => &t.greeting["aided"],
+            None if self.gate() == Gate::Given => &t.greeting["given"],
+            None => &t.greeting["opposed"],
         };
         let say = |words: &str, ask| Reply {
             words: words.into(),
@@ -232,6 +259,9 @@ impl World {
                 ..say(&t.ask_hand, Ask::Hand)
             });
         }
+        if self.could_tell_him() {
+            replies.push(say(&t.ask_truth, Ask::Truth));
+        }
         replies.push(say(&t.ask_leave, Ask::Leave));
         let name = match portrait {
             Portrait::Maelis => crate::text::fill("[princess]"),
@@ -255,6 +285,13 @@ impl World {
         match ask {
             Ask::Silver => self.king_pays(events),
             Ask::Hall => self.record(Record::Hall),
+            Ask::Truth => {
+                if !self.could_tell_him() {
+                    events.push(Event::Blocked);
+                    return;
+                }
+                self.record(Record::Told);
+            }
             Ask::Hand => {
                 if !self.hand_asked() {
                     let character = self.player().character.clone();
@@ -275,6 +312,9 @@ impl World {
                 }
             }
             Ask::Leave => {
+                if self.could_tell_him() {
+                    self.record(Record::Kept);
+                }
                 self.king_pays(events);
                 self.record(Record::Hall);
                 self.record(Record::Leave);
@@ -388,6 +428,42 @@ mod tests {
     }
 
     #[test]
+    fn he_can_be_told_who_opened_his_gate_or_ride_home_without_it() {
+        let knowing = || {
+            let mut w = ended(&["home"]);
+            assert!(!asks(&w.dialogue(&Topic::Audience(None)).unwrap()).contains(&Ask::Truth));
+            assert_eq!(
+                w.perform(Action::Audience(Ask::Truth)),
+                vec![Event::Blocked]
+            );
+            w.qa_gate("known").unwrap();
+            w
+        };
+        let written = |w: &World, r: Record| {
+            let e = &words().audience.entries[&r];
+            w.journal().contains(&(e.title.clone(), e.text.clone()))
+        };
+        let mut w = knowing();
+        let before = w.funds();
+        w.perform(Action::Audience(Ask::Truth));
+        let page = w.dialogue(&Topic::Audience(Some(Ask::Truth))).unwrap();
+        assert_eq!(page.line, words().audience.truth);
+        assert!(!asks(&page).contains(&Ask::Truth), "told once");
+        assert_eq!(w.funds(), before, "it is worth nothing");
+        w.perform(Action::Audience(Ask::Leave));
+        assert!(written(&w, Record::Told) && !written(&w, Record::Kept));
+
+        let mut w = knowing();
+        w.perform(Action::Audience(Ask::Leave));
+        assert!(written(&w, Record::Kept) && !written(&w, Record::Told));
+
+        // His own man has told him already.
+        let mut w = knowing();
+        w.qa_gate("given").unwrap();
+        assert!(!asks(&w.dialogue(&Topic::Audience(None)).unwrap()).contains(&Ask::Truth));
+    }
+
+    #[test]
     fn leaving_at_once_loses_nothing_that_was_promised() {
         let mut w = ended(&["home"]);
         let before = w.funds();
@@ -439,7 +515,7 @@ mod tests {
         let plain = odds(&w);
         w.story.wyrm_end = Some(crate::ways::WyrmEnd::Slain);
         assert_eq!(odds(&w), plain + rules().audience.wyrm_ended);
-        w.story.blood_rite = true;
+        w.qa_ending("blood").unwrap();
         assert_eq!(
             odds(&w),
             plain + rules().audience.wyrm_ended + rules().audience.blood

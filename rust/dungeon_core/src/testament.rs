@@ -811,6 +811,7 @@ impl World {
                     .or_else(|| World::story_entry(id))
                     .or_else(|| crate::threads::entry(id))
                     .or_else(|| crate::talk::entry(id))
+                    .or_else(|| crate::gate::entry(id))
             }))
             .collect()
     }
