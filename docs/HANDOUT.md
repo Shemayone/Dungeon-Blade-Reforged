@@ -547,13 +547,22 @@ Petr's first ask for the hexagon map had "some standalone tombs" and an adjacent
 - **What they make fills gaps:** a salve that closes a light wound in the field, a draught against dread that does not dull the wits, venom without a spider, torches without oil or cloth. Selling herbs pays for bread and no more.
 - **An old save** has the tombs too. A hexagon that was walked before there were any, and has one, is made again.
 
+### New walls and floors below ground, 23 December 2026 (no save change)
+
+Petr on the preview: "walls and floors are good, keep the outdoor tiles as they are".
+
+- **Built:** the eight districts, the deep, the Wyrm's hall and the water in `godot/art/heroic/masonry`, drawn by `stonework.rs`. A wall has a coping, a face and a shadow at its foot, and its top is near black, so rooms read as cut into the rock. War gear, skulls, tablets and idols hang on some of the faces.
+- **Doors, statues, stone coffins and chests** were still the first sprites and have been drawn new. Niches, frescos, pillars and the like keep their drawing in the colours of the stone.
+- **Left as it is:** the moor, woods, camp and mounds (a dusk version was shown and turned down), and the crypts right under the mounds, which were drawn later than the maze.
+- The old look stays behind "Art style".
+
 ### The camp and the creatures in the new style, 23 December 2026 (no save change)
 
 Petr saw ten of them, asked "Refine these first", and chose "Yes, draw them all" for the second drawing.
 
 - **Built:** 25 people of the camp and the world below and 24 creatures, each with two idle beats, a blow and a fall, in `godot/art/heroic/creatures`. The old sheets stay behind "Art style".
 - **Left as they are:** the hired hands and Maelis, which are Petr's own redraws, the Wyrm, redrawn two days ago at its own size, and the Whisperers.
-- **Still owed:** portraits that match, the ground and the walls.
+- **Still owed:** portraits that match.
 
 ### A map for every hexagon, part two: the burial fields, 23 December 2026 (save version 75)
 

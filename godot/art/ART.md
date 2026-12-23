@@ -420,6 +420,19 @@ blood_stain, scorch_mark, collapsed_floor, hole.
 `tiles/special_overlay.png`, transparent decals for any floor: blood,
 scorch, cracks.
 
+### The stone below ground in the new style: `heroic/masonry/`
+
+`python3 tools/art/stonework.py` writes one sheet of 8×15 cells for each
+district, `the_deep.png` for the last level, `old_stone.png` for the Wyrm's
+hall and whatever lies outside a district, and `water.png`. The order of the cells is at the top of the script. The
+front end (`stonework.rs`) lays the floor as one patch of 8×4 tiles and
+builds a wall from its coping, its face and the shadow at its foot, by what
+the looter remembers. The same script turns the grey of what stands in the
+halls to the colour of the stone (`FITTINGS`) and draws the door, the king's
+statue, the stone coffin and the chest in place of the first `spr_` sprites.
+The strips above stay for the old art. The first level under a mound keeps
+its own crypts, below, and everything outdoors keeps its ground.
+
 ### Gates and depth-one crypts
 
 `ONLY=crypts python3 tools/art/build.py --extra` draws three 288×768 sheets.

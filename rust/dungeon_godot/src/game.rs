@@ -5679,6 +5679,24 @@ impl Game {
                         "ossuary_galleries" => "ossuary",
                         other => other,
                     });
+                if level > 1
+                    && !drawn
+                    && crate::stonework::draw(
+                        &self.art,
+                        &self.world,
+                        canvas,
+                        pos,
+                        (look.tile, look.door_closed),
+                        set,
+                        at,
+                    )
+                {
+                    if let Some(part) = overlay {
+                        self.art
+                            .chamber_cell(canvas, part.art.file(), part.column, part.row, at);
+                    }
+                    continue;
+                }
                 if !drawn && !self.art.tile(canvas, look.tile, look.door_closed, set, at) {
                     paint::tile(canvas, look.tile, at);
                 }
