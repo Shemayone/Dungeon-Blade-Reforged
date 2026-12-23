@@ -330,7 +330,7 @@ impl World {
             self.set_on_trail(true);
             self.look_round(h, &mut Vec::new());
         }
-        if self.hexagon().is_none() || self.at_camp() {
+        if self.hexagon().is_none() || self.at_camp() || self.country.at.is_some() {
             return;
         }
         let to = match what {
@@ -369,7 +369,7 @@ impl World {
         format!(
             "ground {} at {},{},{} cairns {} known {} walkers {} beasts {:?}",
             self.hexagon()
-                .filter(|_| !self.at_camp())
+                .filter(|_| !self.at_camp() && self.country.at.is_none())
                 .map_or(-1, i32::from),
             p.level,
             p.x,
