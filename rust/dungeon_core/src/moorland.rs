@@ -542,7 +542,7 @@ fn plant(world: &mut World, moor: &Moor, lie: &Lie, ways: &[bool], rng: &mut Rng
                 Some(Cover::Sedge | Cover::Peat) => (Scenery::DeadTree, 45, 3),
                 Some(Cover::Bracken) => (Scenery::Bush, 60, 3),
                 Some(Cover::Heather) => (Scenery::Bush, 25, 3),
-                None if roll % 5 == 0 => (Scenery::CarvedStone, 40, 4),
+                None if roll.is_multiple_of(5) => (Scenery::CarvedStone, 40, 4),
                 None => (Scenery::Bush, 30, 3),
             }
         };

@@ -41,7 +41,11 @@ A smaller cell cannot hold the rooms the design asks for. A district of 30 to 40
 
 ### Mound packing
 
-Every new field has one circular hill at its center. The largest intact graves with the highest burial ranks take the summit. The surrounding mounds follow concentric circles, with smaller graves toward the edge. The outer circles continue as arcs at the long ends of the moor. Small cairns stand by the trail, including a plundered one when the field rolled any.
+A field is laid out by one of the ten lies of the land in `lies.ron`. A region deals the whole list out before any lie comes round again (`Region::lie`, from the region's seed, so no save keeps it). A field made alone has the first of them, `crown`, unless `FieldParams::lie` says otherwise. The shapes are drawn in `rust/dungeon_core/src/lie.rs`: each gives every tile a rank (the greatest mounds take the lowest), ground it leaves open, ground no mound may have, and the courses of its streams and roads. `moorland.rs` then paints the ground: water, mire, roads, six kinds of cover, groves and stones. In `lies.ron`, `line` is what the map of the country says of the field, and `marsh`, `pools`, `woods` and `heath` are hundredths of an ordinary moor's. Look a change over with `cargo run --release -p dungeon_core --example field_map -- <folder or -> <profile> <lie or all> <seeds>`.
+
+The `crown` lie has one circular hill at its center. The largest intact graves with the highest burial ranks take the summit. The surrounding mounds follow concentric circles, with smaller graves toward the edge. The outer circles continue as arcs at the long ends of the moor. Small cairns stand by the trail, including a plundered one when the field rolled any.
+
+A mound keeps 12 tiles from the next in every lie, and the last few of a crowded field at least 8.
 
 At 12 tiles between footprints, 110 mounds use about three quarters of the ground inside the margin. The checker allows a profile up to four fifths. The generator derives the hill radius and ring spacing from the footprints and `mound_spacing`. It fills opposite sides of each circle in turn, shifting a footprint a few tiles in or out to leave room for nearby crypts. If a crowded roll leaves a few markers or cairns over, it fits them between bands, reducing their spacing to at least two thirds of the usual distance if needed. The hill stays with its field when the looter travels. Fields generated before save version 59 keep their old terrain.
 

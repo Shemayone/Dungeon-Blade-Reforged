@@ -535,6 +535,19 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Fields that lie differently, 23 December 2026 (no save change)
+
+Petr: "Layout of cairns map should look more diverse and detailed." Every field was the same rings round one hill on plain grass.
+
+- **Built:** ten lies of the land (`lie.rs`, `data/fields/lies.ron`): rings, ridge, plots of the kins, a walk of the dead, mere, stream, horseshoe, winding way, two hills, ranks. `moorland.rs` paints streams, meres, mire, roads with causeways, six kinds of cover, groves and stones. New sheet `surface/ground.png`; the travel map and minimap show it all.
+- **A region deals every lie before one comes again,** from its seed. Fields already walked keep their ground. Fields of an old save that nobody has been to are made the new way.
+- **A field made alone keeps the rings,** so that tests and scripted runs bound to a seed kept their crypts. `gen_seeds` and `economy` go through all ten lies.
+- **The cairn scatter grew from 240 by 160 to 288 by 192** with the same count of mounds. At the old size the mounds filled the moor and every shape looked the same.
+- **Shallow water is waded, deep water and mire are not.** Every mouth can be walked to: a cut-off one gets stepping ground, and ground nobody can reach becomes mire.
+- **Cover is for the eye only.** It changes no sight, noise or pace.
+- **The map of the country tells the lie** of a field nobody has walked.
+- **Still owed:** nothing asked for. Cover that muffles or hides would be a natural next step.
+
 ### The Wyrm's hall is the Coil, 23 December 2026 (no save change)
 
 Petr was shown today's hall and three others and picked the Coil. The hall is one passage five wide that winds one and a half times round to the Wyrm in the middle.

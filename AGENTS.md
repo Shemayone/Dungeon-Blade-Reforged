@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 72.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1121 passing core library tests (6 ignored), the integration tests in `rust/dungeon_core/tests`, 35 front-end tests, 82 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1125 passing core library tests (6 ignored), the integration tests in `rust/dungeon_core/tests`, 35 front-end tests, 83 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -80,7 +80,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 | --- | --- |
 | `rust/dungeon_core` | Every rule. Plain Rust, no engine dependency, unit tested. |
 | `rust/dungeon_core/tests` | Integration tests: `gen_seeds`, `economy`, `budgets`, `balance`, `campaign`, `saves` (and the kept saves under `tests/saves/<release>/`) |
-| `rust/dungeon_core/examples` | `maze_map` draws a field's crypts and maze as pictures, or checks many first rolls: `cargo run --release -p dungeon_core --example maze_map -- <folder or -> <near, middle or far> <seeds>` |
+| `rust/dungeon_core/examples` | `field_map` draws the surface of fields by lie (`<folder or -> <profile> <lie or all> <seeds>`). `maze_map` draws a field's crypts and maze as pictures, or checks many first rolls: `cargo run --release -p dungeon_core --example maze_map -- <folder or -> <near, middle or far> <seeds>` |
 | `rust/dungeon_godot` | The GDExtension (godot-rust): drawing, sound, input, screens, test hooks |
 | `godot/` | The Godot project: `main.tscn` with the `Game` node, `project.godot`, `export_presets.cfg`, `dungeon_blade.gdextension`, art in `godot/art`, sound in `godot/audio`, fonts and opening art in `godot/front`, scripted runs in `godot/tests` |
 | `data/` | The numbers, as RON. `data/text` holds the prose. `data/stamps`, `data/districts`, `data/fields` and `data/tombs` feed the generator |
@@ -189,7 +189,9 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `stamp.rs` | Chamber stamps and the field files |
 | `field.rs` (2,000) | Cutting a barrow's crypt from stamps; populating it |
 | `antiquities.rs` | `data/antiquities.ron` places broken stretches of old paving, stone circles, arcs and avenues between mounds. Two tests check gaps, existing scenery, the trail and all mound approaches. The `shovel` run uses `qa_antiquities` to show a road and a stone circle. `tools/art/moor.py` draws `surface/old_road.png`. |
-| `rings.rs` | Circular mound placement, ranking and `World::crown`. Profile tests check spacing and the summit. The field, minimap and map share the center and radius. `tools/art/moor.py` draws `surface/crown.png`. |
+| `lie.rs` | The ten lies of the land (`data/fields/lies.ron`): where the mounds of a field go and what is left open. A region deals them by its seed; `FieldParams::default` is the rings. |
+| `moorland.rs` | Paints the surface from the lie on a stream of its own: streams, meres, mire, old roads and causeways, cover, groves, set stones. Cover is kept in the variant of a grass tile (`Tile::cover`), so saves and rules see grass. Whatever stands there leaves open ground all round it, so nothing can close a way. |
+| `rings.rs` | The `crown` lie: circular mound placement, ranking and `World::crown`. Profile tests check spacing and the summit. The field, minimap and map share the center and radius. `tools/art/moor.py` draws `surface/crown.png`. |
 | `secrets.rs` | Fits four ordinary passages, then rolls for masonry, hidden niches and sealed side chambers from `data/secrets.ron`. Tests check original streams, reachability, both doorways, a guard and a trapped lid. `restock.rs` checks rival digs and the dead in unseen chambers. |
 | Wall finds | `data/text/secrets.ron` supplies names and messages. A wall flagstone holds a removable block. `carry.rs` tests both recesses, access, repeat visits, saves and ordinary floor stones. `haunt.rs` tests hints, `rite.rs` magical discovery. |
 | `dig.rs` | Shovel targeting and real buried entrances, with `data/dig.ron` and `data/text/dig.ron`. Tests exercise every side, gear, range, soil, interruption, saving and a rare drop. The `shovel` smoke run uses W and the context menu and surveys the ring layout. |
