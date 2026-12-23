@@ -772,7 +772,7 @@
             then: ["her_why"]),
         (id: "her_why", who: Sorceress,
             ask: "What do you want it for?",
-            answer: "\"They lived for a very long time. He thinks that the interesting question is where they went. I have never much cared where they went.\""),
+            answer: "\"They lived for a very long time, separated from the rest of us, and looked thirty all the way through it. He thinks that the interesting question is where they went. I have never much cared where they went.\""),
 
         // ---- the Dungeon Blade: the diggers know what it was ------------
         (id: "dig_sword", who: Diggers, root: true, when: [Blade([Unfound, Pieces, Read])],

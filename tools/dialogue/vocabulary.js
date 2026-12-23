@@ -24,6 +24,14 @@ const Vocabulary = (() => {
         Doorkeeper: {name: "The two at the last door", face: "keepers"},
         Wyrm: {name: "The Wyrm", term: "wyrm", face: "wyrm"},
         Maelis: {name: "Maelis", term: "princess_short", face: "maelis"},
+        Farrier: {name: "The farrier", person: "farrier", note: "in the village", face: "farrier"},
+        Alewife: {name: "The alewife", person: "alewife", note: "in the village", face: "alewife"},
+        Hob: {name: "Old Hob Tarrant", term: "hob", note: "in the village", face: "hob"},
+        Jenet: {name: "Jenet Tarrant", term: "jenet", note: "in the village", face: "jenet"},
+        Corm: {name: "Corm Addy", term: "corm", note: "in the village", face: "corm"},
+        Sele: {name: "Sele Addy", term: "sele", note: "in the village", face: "sele"},
+        Tam: {name: "Tam Reddle", term: "tam", note: "in the village", face: "tam"},
+        Nan: {name: "Nan Reddle", term: "nan", note: "in the village", face: "nan"},
     };
 
     const lists = {
@@ -181,6 +189,8 @@ const Vocabulary = (() => {
         Stump: ["A riddle the Wyrm cannot answer", "Wyrm"],
         Begin: ["The Wyrm begins its count", "Wyrm"],
         Steady: ["Maelis steadies the looter", "Maelis"],
+        WeightCheap: ["Buy Tam’s door weight for what he asks", "Tam"],
+        WeightFair: ["Pay Tam what the door weight is worth", "Tam"],
     };
 
     // The rules look these up by name, so they can be rewritten and moved
@@ -192,7 +202,8 @@ const Vocabulary = (() => {
     // What the game puts in, and what the preview shows for it.
     const slots = {price: "40", thing: "bronze cup", left: "two", hand: "one of my own", field: "the near field"};
     const regard = {Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5,
-        Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5, Wyrm: 5, Maelis: 5};
+        Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5, Wyrm: 5, Maelis: 5,
+        Farrier: 5, Alewife: 5, Hob: 5, Jenet: 4, Corm: 7, Sele: 4, Tam: 5, Nan: 5};
     const limits = {ask: 84, answer: 760, then: 7};
     return {who, lists, conditions, deeds, fixed, slots, regard, limits};
 })();

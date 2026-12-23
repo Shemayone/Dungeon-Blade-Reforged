@@ -487,6 +487,7 @@ pub fn enter(
         events.push(Event::Message(line.clone()));
     }
     world.look_for_cairns(h, &mut events);
+    world.wildlife_turn();
     Ok(events)
 }
 
@@ -608,6 +609,7 @@ pub fn cross(
         .seen
         .extend(map().round(to, map().ground(to).sight));
     world.look_for_cairns(to, &mut events);
+    world.wildlife_turn();
     Ok(events)
 }
 
@@ -656,6 +658,7 @@ fn walk_onto(
     }
     let at = world.wild_landing(ground::tile_of(map().field(n), place));
     stand(world, at);
+    world.wildlife_turn();
     Ok(true)
 }
 
@@ -675,7 +678,7 @@ pub fn settle_home(world: &mut World, shelf: &mut dyn Shelf) -> Result<bool, Str
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::action::Action;
     use crate::background::Background;
@@ -683,7 +686,7 @@ mod tests {
     use crate::{Dir8, ItemKind, Tile};
 
     /// A looter out on the map on a hexagon, whatever the way there.
-    fn abroad(seed: u64, h: Hex) -> World {
+    pub(crate) fn abroad(seed: u64, h: Hex) -> World {
         let b = Background::Thief;
         let mut w = World::new_region_game(seed, "Ansa", b.character(), Some(b), &mut |_| {});
         w.no_wandering = true;

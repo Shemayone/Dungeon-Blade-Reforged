@@ -83,6 +83,7 @@ SECOND=(
   "country country country 7"
   "ground ground ground 7"
   "surroundings surroundings surroundings 7"
+  "wildlife wildlife wildlife 7"
   "village village village 7"
   "rumours rumours rumours 7"
   "unique unique unique 6"

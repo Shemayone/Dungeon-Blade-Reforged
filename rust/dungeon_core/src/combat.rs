@@ -87,6 +87,15 @@ pub enum Family {
     Spirit,
     Construct,
     Living,
+    /// An animal of the woods.
+    Beast,
+}
+
+impl Family {
+    /// Whether it breathes and bleeds.
+    pub fn is_flesh(self) -> bool {
+        matches!(self, Self::Living | Self::Vermin | Self::Beast)
+    }
 }
 
 /// The special rules of a creature, each one small rule.

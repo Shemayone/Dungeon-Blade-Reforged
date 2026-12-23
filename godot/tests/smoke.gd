@@ -187,7 +187,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "village", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "village", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -212,6 +212,9 @@ func _ready() -> void:
 	if scenario == "ground":
 		await _run_ground()
 		return
+	if scenario == "wildlife":
+		await _run_wildlife()
+		return
 	if scenario == "village":
 		await _run_village()
 		return
@@ -221,7 +224,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "village", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "village", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2333,6 +2336,71 @@ const GROUNDS := {
 	"pines": "1,2", "oaks": "1,8", "marsh": "21,5", "farm": "13,9",
 	"rock": "10,0", "hills": "6,2", "road": "14,8", "river": "20,7",
 }
+
+
+# The animals of the woods: a wood with its herds, each kind near by, a herd
+# that runs, a dead deer cut up and packed, one of each lying dead, and a
+# boar that gives warning.
+func _run_wildlife() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	game.wild_line("at " + GROUNDS["oaks"])
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.3).timeout
+	var line: String = game.wildlife_line("")
+	print("wood: ", line)
+	if not line.contains("deer") or line.begins_with("deer 0"):
+		return _fail("deer live in the oak wood: " + line)
+	await _shot("wildlife_wood")
+	for kind in ["deer 4 4", "rabbit 3 -3", "fox 1 3"]:
+		if game.wildlife_line(kind) == "no room":
+			return _fail("there is room for " + kind)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("wildlife_near")
+	for step in 3:
+		await _key(KEY_RIGHT)
+	await get_tree().create_timer(0.1).timeout
+	line = game.wildlife_line("")
+	print("fright: ", line)
+	if line.count(" run 0") >= 4:
+		return _fail("the animals run from the looter: " + line)
+	await _shot("wildlife_run")
+	if game.wildlife_line("fell deer") == "no room":
+		return _fail("a dead deer has room to lie")
+	if not game.do_in_reach("Butcher"):
+		return _fail("a dead deer in reach can be cut up")
+	await get_tree().create_timer(0.3).timeout
+	line = game.wildlife_line("")
+	print("cut up: ", line)
+	if not line.ends_with("dead 0"):
+		return _fail("nothing is left of it: " + line)
+	await _key(KEY_I)
+	await _shot("wildlife_pack")
+	await _key(KEY_I)
+	for kind in ["rabbit", "fox", "boar", "deer"]:
+		if game.wildlife_line("fell " + kind) == "no room":
+			return _fail("a dead %s has room to lie" % kind)
+	await get_tree().create_timer(0.3).timeout
+	line = game.wildlife_line("")
+	print("dead: ", line)
+	if not line.ends_with("dead 4"):
+		return _fail("four animals lie dead: " + line)
+	await _shot("wildlife_dead")
+	if game.wildlife_line("boar 1 -6") == "no room":
+		return _fail("there is room for a boar")
+	# On their feet and coming nearer, nobody goes unnoticed.
+	await _key(KEY_DOWN)
+	await _key(KEY_LEFT)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("wildlife_boar")
+	await _finish()
 
 
 # A burial field in its hexagon: its signpost, its surroundings, off it over

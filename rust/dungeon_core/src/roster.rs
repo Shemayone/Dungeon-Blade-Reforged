@@ -614,7 +614,7 @@ mod tests {
                 Family::Risen | Family::Spirit | Family::Construct => {
                     assert!(s.morale.is_none(), "{kind:?} checks morale")
                 }
-                Family::Living | Family::Vermin => {
+                Family::Living | Family::Vermin | Family::Beast => {
                     assert!(
                         s.morale.is_some() || kind == ActorKind::BloodBound,
                         "{kind:?}"

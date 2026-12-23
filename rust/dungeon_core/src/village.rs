@@ -1479,6 +1479,43 @@ mod tests {
     }
 
     #[test]
+    fn no_wild_animal_comes_in_among_the_houses() {
+        let (mut w, _, _) = arrived(7);
+        let wild = |w: &World| -> Vec<(crate::ActorKind, GridPos)> {
+            w.actors()
+                .filter(|(_, a)| a.alive && a.kind.way().is_some())
+                .map(|(_, a)| (a.kind, a.pos))
+                .collect()
+        };
+        assert!(wild(&w).iter().all(|(_, p)| w.village_tile(*p).is_none()));
+        // At the west end of the street, with some of them just outside.
+        let street = at_map((4, 32));
+        w.player_mut().pos = street;
+        for (n, kind) in [
+            crate::ActorKind::Boar,
+            crate::ActorKind::Deer,
+            crate::ActorKind::Rabbit,
+            crate::ActorKind::Fox,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let at = at_map((-1, 30 + n as i32));
+            assert!(w.village_tile(at).is_none());
+            w.spawn_actor(kind, at).unwrap();
+        }
+        w.refresh_sight();
+        for _ in 0..60 {
+            w.perform(Action::Wait);
+            for (kind, p) in wild(&w) {
+                assert!(w.village_tile(p).is_none(), "{kind:?} at {p:?}");
+            }
+        }
+        assert_eq!(w.player().pos, street);
+        assert!(w.player().hits_taken == 0);
+    }
+
+    #[test]
     fn everybody_has_somewhere_to_be_at_every_turn_of_the_day() {
         let (w, _, _) = arrived(7);
         for (n, person) in book().people.iter().enumerate() {

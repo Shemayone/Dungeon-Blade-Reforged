@@ -738,6 +738,7 @@ fn family_name(f: Family) -> &'static str {
         Family::Spirit => "Spirit",
         Family::Construct => "Construct",
         Family::Living => "Living",
+        Family::Beast => "Beast",
     }
 }
 
@@ -1054,6 +1055,12 @@ fn item_group(kind: ItemKind) -> &'static str {
             K::Torch | K::OilLamp | K::OilFlask => "Light",
             K::Bandage
             | K::Rations
+            | K::RawMeat
+            | K::RoastMeat
+            | K::DeerHide
+            | K::BoarHide
+            | K::FoxPelt
+            | K::RabbitSkin
             | K::Waterskin
             | K::WoodenMug
             | K::BeerSkin
@@ -1344,6 +1351,14 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
             "Bought by".to_string(),
             "the witch, at full value".to_string(),
         ));
+    }
+    for (trader, kinds) in &data().camp.game_buys {
+        if kinds.contains(&kind) {
+            rows.push((
+                "Bought by".to_string(),
+                format!("{}, at full value", trader_trade(*trader)),
+            ));
+        }
     }
     rows
 }

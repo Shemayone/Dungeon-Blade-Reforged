@@ -337,6 +337,7 @@ impl World {
             }
             self.pass_time(spent, &mut events);
             self.bogwalkers_turn();
+            self.wildlife_turn();
             self.finish_work(before_day);
             self.interrupt_task(&mut events);
             self.interrupt_travel(&mut events);
@@ -1153,6 +1154,7 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::SearchFallen) => {
                 self.search_fallen(s, events)
             }
+            (InteractionTarget::Structure(s), Interaction::Butcher) => self.butcher(s, events),
             (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {
                 self.tomb_act(s, act, events)
             }

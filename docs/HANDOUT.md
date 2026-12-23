@@ -535,6 +535,34 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The village on the moor, 23 December 2026 (save version 77)
+
+Petr: "make village, where there is another smith, small alehouse, farmers who go tend to fields."
+
+- **Built:** Ashlode, on the hexagon of farmland the Spade Road runs through: nine buildings, six households, seven fields, a pond and a well. A smith, an alehouse and ten people, eight of whom can be talked with. Scripted run `village`.
+- **On the map from the start.** The camp's bread and eggs come from there, so everybody in camp knows the way.
+- **Its people are a timetable.** Where somebody is follows from the turn alone (`data/village.ron`): bed, milking, the strip, dinner, the strip again, the alehouse, home by the lanes. They are neither actors nor structures, so nothing about them is saved, no die is rolled for them and no fight can begin with them.
+- **Its houses use the plans of the tent town.** A roof comes off when the looter walks in. A house with its roof on hides what is behind it.
+- **The second smith is not a cheaper first one.** Edric Pask sells plain iron at 85 in 100, buys iron of any kind by the metal, mends wear up to sound and cuts scrap into spikes. Rare metals, silvering and grave goods stay with Hild and the buyers in camp. A test goes through every thing sold to see that none can be carried to camp at a profit.
+- **The Full Bucket is cheap and tells of cairns.** A jug for the tables, once an evening, gives away one lone cairn while there are any left unknown.
+- **Prices talked down last a day,** as nobody in the village keeps the camp's ledger.
+- **It is safe ground.** No meetings, no digging, no wild animals inside the hedges. The hexagon round it is farmland like any other.
+- **Old games get it too:** the houses are raised when the hexagon is next loaded, with whatever lay there moved to the green.
+- **Weather, seasons and what the looter does to the barrows do not change the village yet.** That would be the next thing to add.
+
+### Wild animals in the woods, 23 December 2026 (save version 76)
+
+Petr: "Add wild animals like deer, rabbits, fox, boar to the forest and adjacent tiles."
+
+- **Built:** herds in every wooded hexagon and in every hexagon that borders on one, burial fields included. Deer, rabbits and foxes run, boar warn and then charge. Dead ones are cut up for meat and hides. Scripted run `wildlife`.
+- **Tiles are read as the hexagons of the map.** A copse on the moor has no herds of its own unless a wooded hexagon lies beside it.
+- **An animal is not a monster.** The three shy kinds stop no walk, no rest and no work, give no dread and carry no mark over their heads. They roll on random streams of their own, so a recorded game plays out as it did.
+- **Coming close is the skill.** Each kind has a distance at which it takes notice. Moving slowly, cover and Stealth shorten it, a fight or a shout empties the wood. The herd runs together.
+- **A boar gives a choice.** It stops and grunts first, and lets go of anyone who backs off. Come near or stand there too long and it charges, with its weight behind the first blow, and it gives up a long chase.
+- **Foxes take rabbits,** so there is something to come upon that has nothing to do with the looter.
+- **Hunting feeds, looting pays.** Two cuts of meat over a fire make two days' food. Raw meat keeps two days and may sicken. The whole of a stag brings less than one good ring, and the keeper and the outfitter are the only ones who buy it.
+- **The woods fill again** in two days for a rabbit, six for a deer or fox and eight for a boar. What ran over the edge is back the next morning, and what was left lying is gone.
+
 ### New walls and floors below ground, 23 December 2026 (no save change)
 
 Petr on the preview: "walls and floors are good, keep the outdoor tiles as they are".
@@ -598,7 +626,7 @@ Petr: the map round the camp "needs refreshment", then "what about making hexago
 - **A field that is walked into is found for nothing.** The old diggers still sell the ways, which saves the search and says what lies there.
 - **One field at a time.** Hands are hired for a trip, partners settle at the camp's post and the field left behind restocks from the looter's coming home, so the way from one field to the next leads by the camp.
 - **Nothing in the pack works out there.** The looter has no place on a level, so eating, dressing wounds and light wait until they go in somewhere. A night in the open costs what a night's sleep does.
-- **Still owed, after Petr has played it:** the village, the lone tombs, the stone circle, the ruin and gathering herbs, all of them in the second mockup.
+- **Still owed, after Petr has played it:** the stone circle and the ruin (the village, the lone tombs and gathering herbs have entries of their own above), all of them in the second mockup.
 
 ### An editor for branches, 23 December 2026 (no save change)
 

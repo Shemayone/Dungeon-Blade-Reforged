@@ -432,6 +432,7 @@ impl World {
             self.camp_table();
         }
         if dawned {
+            self.meat_turns(events);
             self.dawn_weather(events);
         }
     }
@@ -473,6 +474,13 @@ impl World {
                     );
                 }
             }
+        }
+        if self.larder.ate != Some(day) && self.meat_at_dawn(ItemKind::RoastMeat, events) {
+            self.fed(day, r.mood.hot_meal);
+        }
+        let bread = self.carried_count(ItemKind::Rations) > 0;
+        if self.larder.ate != Some(day) && !bread && self.meat_at_dawn(ItemKind::RawMeat, events) {
+            self.fed(day, r.mood.poor_meal);
         }
         if self.larder.ate != Some(day) {
             match self
@@ -575,6 +583,29 @@ impl World {
         }
         let [before, after] = crate::text::text().camp.well.clone();
         (before, after)
+    }
+
+    pub(crate) fn has_eaten(&self) -> bool {
+        self.larder.ate == Some(self.today())
+    }
+
+    /// A meal of what was hunted, raw or roast. Returns the stamina it
+    /// gave back.
+    pub(crate) fn meal_of_meat(&mut self, raw: bool) -> i32 {
+        let r = rules();
+        let grade = if raw {
+            r.mood.poor_meal
+        } else {
+            r.mood.hot_meal
+        };
+        self.fed(self.today(), grade);
+        self.feel_provisions();
+        let p = self.player_mut();
+        let before = p.stamina;
+        if !raw {
+            p.stamina = (p.stamina + r.ration_stamina).min(p.stamina_max());
+        }
+        p.stamina - before
     }
 
     pub(crate) fn at_well(&self) -> bool {

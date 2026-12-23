@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 76;
+pub const VERSION: u32 = 77;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -115,8 +115,16 @@ const MIGRATIONS: &[Migration] = &[
     before_the_country,
     before_the_open_ground,
     before_the_surroundings,
+    before_the_wild_animals,
     before_the_village,
 ];
+
+// Kinds of actor, item, structure, sound, recipe and interaction are
+// appended. restore_world_tail adds ground that has no herds yet: they
+// come with the next step a looter takes on it.
+fn before_the_wild_animals(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Traders, speakers, deals and topics of the village are appended.
 // restore_world_tail adds a looter nobody there has met.
@@ -844,7 +852,7 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     if header.version < 66 {
         world.restore_treatment(header.version);
     }
-    if header.version < 76 {
+    if header.version < 77 {
         build_the_village(&mut world);
     }
     Ok(world)
@@ -1113,6 +1121,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1158,7 +1167,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(73, crate::country::Abroad);
     field!(74, crate::wild::Wild);
     field!(75, crate::wild::Setting);
-    field!(76, crate::village::Village);
+    field!(76, crate::wildlife::Wildlife);
+    field!(77, crate::village::Village);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1176,7 +1186,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     if version < 66 {
         replay.start.restore_treatment(version);
     }
-    if version < 76 {
+    if version < 77 {
         build_the_village(&mut replay.start);
     }
     Ok(replay)
@@ -1376,6 +1386,9 @@ mod tests {
             tail.extend(postcard::to_allocvec(&w.setting).unwrap());
         }
         if version < 76 {
+            tail.extend(postcard::to_allocvec(&w.wildlife).unwrap());
+        }
+        if version < 77 {
             tail.extend(postcard::to_allocvec(&w.village).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
@@ -1516,6 +1529,18 @@ mod tests {
         assert_eq!(w.setting, crate::wild::Setting::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 74, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_75_has_no_herds_until_somebody_walks_there() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 75, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.wildlife, crate::wildlife::Wildlife::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 75, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

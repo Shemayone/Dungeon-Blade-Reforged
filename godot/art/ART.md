@@ -129,6 +129,10 @@ The `burial_cup` is the silver goblet with blood above the rim, and
 becomes that goblet when it is emptied. The `skin_of_blood` has a red
 cloth at the neck, the `foul_skin` is slack and crusted.
 
+`tools/art/items_game.py` draws what a hunter brings home: `raw_meat`,
+`roast_meat` and `rabbit_skin` in one cell, `fox_pelt` in one by two, and
+`deer_hide` and `boar_hide` in two by two.
+
 `tools/art/blade.py` draws everything of the Dungeon Blade: the items
 `piece_of_a_blade`, `dungeon_blade` (three dark seams where the pieces
 met), `hungry_blade` (black, a red channel, a guard of thorns) and
@@ -245,6 +249,28 @@ spectral looter silhouettes in `Background::ALL` order. [Compare the portraits a
 Each matching strip in `portraits/` has three 96-pixel
 faces that emerge from shadow in the same blue, green or violet as the apparition. Run the creature
 build and `ONLY=whisperers python3 tools/art/build.py --extra` to redraw.
+
+The village is drawn by three scripts, all into `village/`.
+`tools/art/village_art.py` reads the plans in `data/village.ron` and paints
+each house twice, 32 pixels a tile: with its roof on and with the roof off and
+the rooms furnished (`barn`, `longhouse`, `croft`, `forge`, `tavern`, and
+`cottage` with a pair for each of three households). It also draws `props.png`
+(64×72 frames like the trees: bench, lantern dark and lit, well, hayrick,
+logs, trough, hive, scarecrow), `cart.png`, `fences.png` (a 32×48 frame for
+each set of neighbours: north 1, east 2, south 4, west 8), `crops.png` (a row
+of four tiles for each crop), `hearth.png`, `forge_fire.png` and `smoke.png`.
+`tools/art/villagers.py` draws the ten people, six 64-pixel frames each (two at
+rest, two at work, two sitting with something in the hand), `asleep.png` (a
+head on a pillow for each, in the order of the list) and `fowl.png` (goose, hen
+and dog, two steps and a rest each). `tools/art/village_portraits.py` draws the
+eight portraits. These sheets serve both art styles.
+
+`tools/art/wildlife.py` draws the animals of the woods: `deer.png` (a
+stag), `deer_hind.png`, `rabbit.png`, `fox.png` and `boar.png`. Each strip
+has five 64-pixel frames: at ease, a breath, running, dead on its side, and
+feeding with the head down. The dead frame also lies on the ground as the
+carcass, and the third is the boar's charge. The game picks stag or hind by the
+animal's number. Run `python3 tools/art/wildlife.py` to redraw them.
 
 Edit the pixel patterns in `tools/art/creatures_*.py`. The common drawing
 helpers in `tools/art/bestiary.py` use the same one-character inks as
@@ -470,7 +496,7 @@ after a change to any of them.
 | Sheet in `country/` | Frames |
 | --- | --- |
 | `land.png` | The country, 1896×1037. The middle of hexagon (q, r) is at x = 48 + 72q, y = 42 + 83r, 41 lower in odd columns. Imported with mipmaps, for the view of the whole map. |
-| `marks.png` | 6×4 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, the town of one ending, and a lone cairn, two and three |
+| `marks.png` | 6×4 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, the town of one ending, a lone cairn, two and three, and the village |
 
 | Sheet in `surface/` | Frames |
 | --- | --- |

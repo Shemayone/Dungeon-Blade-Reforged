@@ -136,6 +136,8 @@ pub enum Interaction {
     Below(crate::below::BelowAct),
     /// Go through the pockets of one who died over the castle gate.
     SearchFallen,
+    /// Take a dead animal apart for its meat and hide.
+    Butcher,
 }
 
 impl Interaction {
@@ -179,6 +181,7 @@ impl Interaction {
             Self::Reforge => "Work the pieces of the Blade at",
             Self::Below(act) => act.label(),
             Self::SearchFallen => "Search",
+            Self::Butcher => "Butcher",
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -324,6 +327,7 @@ pub struct World<
     Country = crate::country::Abroad,
     Open = crate::wild::Wild,
     Setting = crate::wild::Setting,
+    Herds = crate::wildlife::Wildlife,
     Hamlet = crate::village::Village,
 > {
     pub levels: Vec<Level>,
@@ -597,6 +601,9 @@ pub struct World<
     /// The hexagon round a field, and where on it the field's own ground
     /// lies (`wild.rs`). Fields made before there was one have none.
     pub(crate) setting: Setting,
+    /// The wild animals of this ground: when they were last made up, and
+    /// what has been killed of them (`wildlife.rs`).
+    pub(crate) wildlife: Herds,
     /// What the looter has had to do with the village.
     pub(crate) village: Hamlet,
 }
@@ -737,6 +744,7 @@ impl World {
             country: Default::default(),
             wild: Default::default(),
             setting: Default::default(),
+            wildlife: Default::default(),
             village: Default::default(),
         }
     }
@@ -1612,6 +1620,9 @@ impl World {
                 );
                 if self.can_search_fallen(s) {
                     out.push((target, Interaction::SearchFallen));
+                }
+                if self.can_butcher(s) {
+                    out.push((target, Interaction::Butcher));
                 }
             }
             if near && st.kind == StructureKind::Signpost && self.camp.level.is_some() {
