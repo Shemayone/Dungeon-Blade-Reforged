@@ -7,6 +7,7 @@ use godot::classes::{
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
+use crate::art::old_art;
 use crate::front::*;
 use crate::game::Game;
 
@@ -37,8 +38,22 @@ enum Film {
 
 const FILMS: [Film; 2] = [Film::Chronicle, Film::Audience];
 const SCENE_FRAMES: f32 = 4.0;
+/// The painting has more, so that the torch burns smoothly.
+const PAINTING_FRAMES: f32 = 64.0;
+const PAINTING_FPS: f32 = 24.0;
+/// Frames side by side in a sheet; longer ones go on in the next row.
+const SHEET_ACROSS: f32 = 8.0;
 const SPLASH_FPS: f64 = 20.;
 const SPLASH_CELL: i32 = 160;
+
+/// How far the list of films stands from its place in the old menu.
+fn films_moved() -> (f32, f32) {
+    if old_art() {
+        (0., 0.)
+    } else {
+        (-64., 22.)
+    }
+}
 
 enum Screen {
     Splash { sheet: Gd<Texture2D>, elapsed: f64 },
@@ -63,6 +78,10 @@ pub struct MenuUi {
     vault: OnReady<Gd<Texture2D>>,
     moor: OnReady<Gd<Texture2D>>,
     logo: OnReady<Gd<Texture2D>>,
+    /// The painting behind the menu and the words over it; the vault and
+    /// the logo are the old ones, kept for the old art style.
+    painting: OnReady<Gd<Texture2D>>,
+    words: OnReady<Gd<Texture2D>>,
     pointer: OnReady<Gd<Texture2D>>,
 }
 
@@ -81,6 +100,8 @@ impl IControl for MenuUi {
             vault: OnReady::from_loaded("res://front/vault.webp"),
             moor: OnReady::from_loaded("res://front/moor.webp"),
             logo: OnReady::from_loaded("res://front/title.webp"),
+            painting: OnReady::from_loaded("res://front/title_scene.webp"),
+            words: OnReady::from_loaded("res://front/title_words.webp"),
             pointer: OnReady::from_loaded("res://art/ui/pointer.png"),
         }
     }
@@ -107,13 +128,14 @@ impl IControl for MenuUi {
             }
             return;
         }
-        let frame_time = if matches!(self.screen, Screen::Title | Screen::Films) {
-            0.28
-        } else {
-            0.15
+        let at_title = matches!(self.screen, Screen::Title | Screen::Films);
+        let (frame_time, frames) = match (at_title, old_art()) {
+            (true, false) => (1. / PAINTING_FPS, PAINTING_FRAMES),
+            (true, true) => (0.28, SCENE_FRAMES),
+            (false, _) => (0.15, SCENE_FRAMES),
         };
         let old_frame = self.scene_time.floor();
-        self.scene_time = (self.scene_time + delta as f32 / frame_time) % SCENE_FRAMES;
+        self.scene_time = (self.scene_time + delta as f32 / frame_time) % frames;
         if old_frame != self.scene_time.floor() {
             self.base_mut().queue_redraw();
         }
@@ -144,7 +166,7 @@ impl IControl for MenuUi {
                 }
             }
             Screen::Trail(name, stage) => {
-                self.scene(&mut p, &self.moor, rect(0., 0., 1280., 496.));
+                self.scene(&mut p, &self.moor, SCENE_FRAMES, rect(0., 0., 1280., 496.));
                 p.window(rect(16., 496., 1248., 208.));
                 p.center(
                     rect(60., 521., 1160., 46.),
@@ -337,11 +359,20 @@ impl MenuUi {
 
     fn row(&self, i: usize) -> Rect2 {
         if matches!(self.screen, Screen::Films) {
+            let (dx, dy) = films_moved();
             return if i == FILMS.len() {
-                rect(112., 563., 354., 44.)
+                rect(112. + dx, 563. + dy, 354., 44.)
             } else {
-                rect(104., 390. + i as f32 * 68., 370., 64.)
+                rect(104. + dx, 390. + dy + i as f32 * 68., 370., 64.)
             };
+        }
+        if !old_art() {
+            let top = if self.entries().len() == ENTRIES.len() {
+                362.
+            } else {
+                386.
+            };
+            return rect(40., top + i as f32 * 48., 380., 44.);
         }
         let top = if self.entries().len() == ENTRIES.len() {
             322.
@@ -376,21 +407,69 @@ impl MenuUi {
         self.base_mut().queue_redraw();
     }
 
-    // Both scene strips use four frames at 4x on the 1280x720 page.
-    fn scene(&self, p: &mut Page, strip: &Gd<Texture2D>, dest: Rect2) {
-        let width = strip.get_width() as f32 / SCENE_FRAMES;
+    /// One frame of a sheet of `frames`, at 4x on the 1280x720 page.
+    fn scene(&self, p: &mut Page, strip: &Gd<Texture2D>, frames: f32, dest: Rect2) {
+        let across = frames.min(SHEET_ACROSS);
+        let width = strip.get_width() as f32 / across;
+        let height = strip.get_height() as f32 / (frames / across).ceil();
+        // The time may be a longer sheet's until the next step.
+        let frame = self.scene_time.floor() % frames;
         let src = rect(
-            self.scene_time.floor() * width,
-            0.,
+            (frame % across) * width,
+            (frame / across).floor() * height,
             width,
-            strip.get_height() as f32,
+            height,
         );
         p.c.draw_texture_rect_region(strip, dest, src);
     }
 
+    /// The painting fills the page, and the menu stands in its dark side.
     fn title(&self, p: &mut Page) {
+        if old_art() {
+            return self.old_title(p);
+        }
+        self.scene(p, &self.painting, PAINTING_FRAMES, PAGE);
+        self.scene(p, &self.words, PAINTING_FRAMES, rect(32., 20., 608., 304.));
+        p.center(
+            rect(1060., 690., 214., 24.),
+            &crate::version_label(),
+            14,
+            FAINT,
+        );
+        if matches!(self.screen, Screen::Films) {
+            self.films(p);
+            return;
+        }
+        for (i, &(_, label)) in self.entries().iter().enumerate() {
+            let row = self.row(i);
+            let hot = i == self.selected;
+            if hot {
+                p.c.draw_rect(row, SELECTED);
+                p.c.draw_texture_rect(
+                    &*self.pointer,
+                    rect(row.position.x + 14., row.position.y + 13., 58., 18.),
+                    false,
+                );
+            }
+            p.text(
+                row.position.x + 88.,
+                row.position.y + 33.,
+                label,
+                32,
+                if hot { GOLD } else { INK },
+            );
+        }
+        let area = rect(40., 654., 440., 48.);
+        if !self.trouble.is_empty() {
+            p.paragraph(area, &self.trouble, 14, GOLD);
+        } else if let Some(h) = &self.saved {
+            p.paragraph(area, &h.line(), 18, GOLD);
+        }
+    }
+
+    fn old_title(&self, p: &mut Page) {
         p.window(PAGE);
-        self.scene(p, &self.vault, rect(572., 12., 696., 696.));
+        self.scene(p, &self.vault, SCENE_FRAMES, rect(572., 12., 696., 696.));
         p.c.draw_texture_rect(&*self.logo, rect(42., 74., 498., 192.), false);
         p.center(
             rect(42., 268., 498., 28.),
@@ -439,8 +518,9 @@ impl MenuUi {
 
     fn films(&self, p: &mut Page) {
         let words = &dungeon_core::hints::words().prologue;
-        p.center(rect(104., 328., 370., 42.), "Prologue", 32, GOLD);
-        p.rule(158., 376., 264.);
+        let (dx, dy) = films_moved();
+        p.center(rect(104. + dx, 328. + dy, 370., 42.), "Prologue", 32, GOLD);
+        p.rule(158. + dx, 376. + dy, 264.);
         for (i, film) in FILMS.iter().enumerate() {
             let (title, note) = match film {
                 Film::Chronicle => (&words.chronicle, &words.chronicle_note),
@@ -451,29 +531,34 @@ impl MenuUi {
             let hot = self.selected == i;
             if hot {
                 p.c.draw_rect(row, SELECTED);
-                p.c.draw_texture_rect(&*self.pointer, rect(113., y + 13., 46., 14.), false);
+                p.c.draw_texture_rect(&*self.pointer, rect(113. + dx, y + 13., 46., 14.), false);
             }
             p.fit_center(
-                rect(160., y + 1., 258., 36.),
+                rect(160. + dx, y + 1., 258., 36.),
                 &dungeon_core::text::fill(title),
                 25,
                 if hot { GOLD } else { INK },
             );
             p.center(
-                rect(104., y + 35., 370., 24.),
+                rect(104. + dx, y + 35., 370., 24.),
                 note,
                 15,
                 if hot { LIGHT } else { FAINT },
             );
         }
-        p.rule(158., 543., 264.);
+        p.rule(158. + dx, 543. + dy, 264.);
         let back = self.row(FILMS.len());
         let hot = self.selected == FILMS.len();
         if hot {
             p.c.draw_rect(back, SELECTED);
         }
         p.center(back, &words.back, 26, if hot { GOLD } else { INK });
-        p.center(rect(40., 654., 500., 34.), &words.controls, 15, INK);
+        p.center(
+            rect(40. + dx, 654. + dy, 500., 34.),
+            &words.controls,
+            15,
+            INK,
+        );
     }
 
     fn fallen(&self, p: &mut Page) {

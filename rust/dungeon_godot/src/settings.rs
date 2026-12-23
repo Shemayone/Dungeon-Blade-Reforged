@@ -1,6 +1,6 @@
 //! What the player sets for themselves, kept in `user://settings.cfg`:
 //! the keys, the size of the text, the colours, the window, the volume
-//! of each kind of sound and whether hints are shown.
+//! of each kind of sound, whether hints are shown and the art style.
 //!
 //! Keys are rebound by translation. The game reads its default keys, and
 //! a key the player chose for an action is turned into that action's
@@ -108,6 +108,8 @@ pub(crate) struct Settings {
     /// 0 to 10 for each of `VOLUMES`.
     pub volume: [u8; 4],
     pub hints: bool,
+    /// The figures and the title as they were before the new ones.
+    pub old_art: bool,
 }
 
 impl Default for Settings {
@@ -119,6 +121,7 @@ impl Default for Settings {
             display: 0,
             volume: [10; 4],
             hints: true,
+            old_art: false,
         }
     }
 }
@@ -154,6 +157,7 @@ impl Settings {
         s.display =
             (int(&cfg, "show", "display", s.display as i64) as usize).min(DISPLAYS.len() - 1);
         s.hints = int(&cfg, "show", "hints", 1) != 0;
+        s.old_art = int(&cfg, "show", "old_art", 0) != 0;
         for (i, (name, _)) in VOLUMES.iter().enumerate() {
             s.volume[i] = int(&cfg, "sound", name, 10).clamp(0, 10) as u8;
         }
@@ -185,6 +189,7 @@ impl Settings {
         cfg.set_value("show", "contrast", &(self.contrast as i64).to_variant());
         cfg.set_value("show", "display", &(self.display as i64).to_variant());
         cfg.set_value("show", "hints", &(self.hints as i64).to_variant());
+        cfg.set_value("show", "old_art", &(self.old_art as i64).to_variant());
         for (i, (name, _)) in VOLUMES.iter().enumerate() {
             cfg.set_value("sound", *name, &(self.volume[i] as i64).to_variant());
         }

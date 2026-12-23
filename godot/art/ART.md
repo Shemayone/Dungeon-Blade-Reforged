@@ -55,6 +55,15 @@ for the larger silhouettes. The lettering has its own cut outlines.
 | `vault.webp` | 174×174 | 4, sword glint and embers | 4× |
 | `moor.webp` | 320×124 | 4, torch and barrow lights | 4× |
 | `title.webp` | 166×64 | 1, silver and gold title | 3× |
+| `title_scene.webp` | 320×180 | 64 in rows of 8, torch, eyes and the fires in the arches | 4×, the whole page |
+| `title_words.webp` | 152×76 | 64 in rows of 8, the title with the torch playing on it | 4× |
+
+The last two are the title page of the new art style and always play
+together, frame for frame, at 24 a second. Everything that moves goes
+through whole rounds in the 64, so the loop has no seam. `python3 tools/art/title_scene.py` paints both
+(it needs numpy and scipy): `easel.py` holds the brushes, `title_skull.py`
+the skull, `title_letters.py` the letters. `vault.webp` and `title.webp`
+belong to the title page of the old style.
 
 The interface uses [Jacquard 24](https://github.com/google/fonts/tree/main/ofl/jacquard24)
 for headings and [Jersey 10](https://github.com/google/fonts/tree/main/ofl/jersey10)
@@ -471,6 +480,26 @@ after a change to any of them.
 | `surface/features.png` | 32x32: standing_stone, standing_stone_carved, cairn_small, cairn_opened, bog_a, bog_b, reeds, path_a, path_b, bush, dead_tree, signpost, campfire_a, campfire_b, campfire_out, tent_flap |
 | `camp/buildings.png` | 64x64, each covers 2x2 tiles: fence_wagon, smithy, outfitter_stall, alehouse, rumour_table, healer_tent, witch_hut, hiring_post, player_tent, palisade_gate |
 | `camp/props.png` | 32x32: palisade_h, palisade_v, palisade_corner, anvil, barrel, crates, sacks, lantern_post_a, lantern_post_b, bench, well, hitching_post |
+
+## The new figures: `heroic/`
+
+The looters, Radnar and the barrow lord after sword and sorcery painting:
+one warm fire from the front, near black behind, a thin cold edge. While
+"Art style" in the options is New, which is the default, `Art::sheet`
+takes `heroic/<path>.png` before `<path>.png`. Old shows the sheets
+described in the rest of this file, so keep both when a looter changes.
+
+`python3 tools/art/heroes_build.py` writes them all (it needs numpy;
+about a minute and a half), or one looter with the name after it.
+`sculpt.py` models a body four times finer than the sheet and reduces it,
+`heroes.py` holds the figures and their gear.
+
+- Same names, frames and sizes as the old sheets, except that there is no
+  `_a`: the game mirrors `_d`.
+- Armour and helms are cut to each looter:
+  `heroic/player/<slug>_armour_mail_d.png`, and so on.
+- The forward fist is at (44, 32), where everything held is drawn.
+- A sheet that is not in `heroic/` falls back to the old one.
 
 ## Player: `player/`
 
