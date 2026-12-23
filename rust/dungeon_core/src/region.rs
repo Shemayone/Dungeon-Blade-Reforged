@@ -36,8 +36,6 @@ use crate::world::{Event, World};
 #[serde(deny_unknown_fields)]
 pub struct RingRule {
     pub id: String,
-    /// How many times the camp's own trail a walk there is.
-    pub trail: u64,
     /// Silver for the way to a field of this ring.
     pub word: u32,
     /// The profiles of its fields, nearest first.
@@ -72,12 +70,6 @@ impl RegionRules {
             if c.ring(&ring.id).is_none() {
                 return Err(format!(
                     "data/region.ron: no ring \"{}\" in data/fields/profiles.ron",
-                    ring.id
-                ));
-            }
-            if ring.trail == 0 {
-                return Err(format!(
-                    "data/region.ron: ring \"{}\" has no trail",
                     ring.id
                 ));
             }
@@ -430,6 +422,7 @@ pub struct Traveller {
     below: crate::below::BelowCamp,
     gate: crate::gate::GateCamp,
     drank_day: Option<u64>,
+    country: crate::country::Abroad,
 }
 
 /// Lifts things out of a world into a parcel, each once.
@@ -501,20 +494,21 @@ impl World {
 
     /// The camp's trail to the field in hand, in turns.
     pub fn trail_turns(&self) -> u64 {
-        let base = crate::data::data().camp.trail_turns;
         match &self.region {
-            Some(region) => base * rules().rings[region.current().ring as usize].trail,
-            None => base,
+            Some(region) => self.trail_turns_of(region.here),
+            None => crate::data::data().camp.trail_turns,
         }
     }
 
-    /// The walk from the camp to a field of the region, in turns.
+    /// The walk from the camp to a field of the region, in turns, as the
+    /// map of the country has it.
     pub fn trail_turns_of(&self, slot: usize) -> u64 {
-        let base = crate::data::data().camp.trail_turns;
-        match self.region.as_ref().and_then(|r| r.slots.get(slot)) {
-            Some(s) => base * rules().rings[s.ring as usize].trail,
-            None => base,
-        }
+        let m = crate::country::map();
+        self.region
+            .as_ref()
+            .filter(|r| slot < r.slots.len())
+            .and_then(|_| m.from_camp(m.field(slot)))
+            .unwrap_or(crate::data::data().camp.trail_turns)
     }
 
     /// The looter's first field: the nearest of a new region.
@@ -549,7 +543,6 @@ impl World {
         let Some(region) = &self.region else {
             return Vec::new();
         };
-        let base = crate::data::data().camp.trail_turns;
         let can = self.at_camp() && !self.fight_on;
         let mut rows: Vec<FieldRow> = region
             .slots
@@ -557,7 +550,7 @@ impl World {
             .enumerate()
             .filter(|(_, s)| s.known)
             .map(|(n, s)| {
-                let turns = base * rules().rings[s.ring as usize].trail;
+                let turns = self.trail_turns_of(n);
                 FieldRow {
                     slot: n,
                     label: s.name.clone(),
@@ -677,7 +670,15 @@ impl World {
         let Some(region) = &self.region else {
             return Some("There is one trail out of the camp.".into());
         };
-        if !self.at_camp() {
+        // Walking there already, by the map: they stand on its hexagon.
+        if let Some(at) = self.abroad() {
+            if at != crate::country::map().field(to) {
+                return Some(crate::country::words().not_here.clone());
+            }
+            if !self.country.from_camp {
+                return Some(crate::country::words().home_first.clone());
+            }
+        } else if !self.at_camp() {
             return Some("The ways to the other fields start at the camp.".into());
         }
         if self.fight_on {
@@ -889,6 +890,7 @@ impl World {
             below: std::mem::take(&mut self.below.camp),
             gate: std::mem::take(&mut self.gate.camp),
             drank_day: self.brew.drank_day,
+            country: std::mem::take(&mut self.country),
         }
     }
 
@@ -1044,6 +1046,7 @@ impl World {
         self.past_dead = t.past_dead;
         self.brew.tipsy_until = t.tipsy_until;
         self.brew.drank_day = t.drank_day;
+        self.country = t.country;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;
@@ -1124,7 +1127,17 @@ pub fn move_field(
     ))];
     events.extend(told);
     let before = world.player().pos;
-    world.travel(&mut events);
+    match (world.abroad(), world.camp.trailhead) {
+        (Some(_), Some(trailhead)) => {
+            let walked = world.country.walked;
+            world.leave_country();
+            world.player_mut().pos = trailhead;
+            world.arrive_in_field(walked, &mut events);
+        }
+        _ => {
+            world.travel(&mut events);
+        }
+    }
     world.tutorial_settle(before, crate::Action::TakeWay(to as u8), &mut events);
     if world.whisperer().is_some() {
         world.haunt_settle(&mut events);
@@ -1475,7 +1488,7 @@ mod tests {
         assert!(region.slots[2].visited);
         assert_eq!(region.slots[2].profile, "barrow_field");
         assert!(!w.at_camp(), "the trail was walked");
-        assert_eq!(w.turn() - turn, 300);
+        assert_eq!(w.turn() - turn, w.trail_turns_of(2));
         assert_ne!(w.mounds().len(), first_mounds, "another field");
         assert_eq!(w.player().name, name);
         assert_eq!(w.player().character, skills);
@@ -1617,13 +1630,15 @@ mod tests {
         let mut shelf = MemoryShelf::default();
         let turn = w.turn();
         move_field(&mut w, 9, &mut shelf, &mut |_| {}).unwrap();
-        assert_eq!(w.turn() - turn, 3000);
-        assert_eq!(w.trail_turns(), 3000);
+        let far = w.trail_turns_of(9);
+        assert!(far > 2000);
+        assert_eq!(w.turn() - turn, far);
+        assert_eq!(w.trail_turns(), far);
         assert_eq!(w.region().unwrap().slots[9].ring, 2);
         // The signpost of this camp takes the same trail home.
         let turn = w.turn();
         to_camp(&mut w);
-        assert_eq!(w.turn() - turn, 3000);
+        assert_eq!(w.turn() - turn, far);
         let sign = w
             .structures()
             .find(|(_, s)| s.kind == StructureKind::Signpost)

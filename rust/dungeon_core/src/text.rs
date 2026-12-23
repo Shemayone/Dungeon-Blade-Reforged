@@ -240,7 +240,6 @@ pub struct FareText {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct TrailText {
-    pub walk: String,
     pub outward: String,
     pub homeward: String,
     pub arrival: String,
@@ -752,7 +751,6 @@ fn load() -> Result<Text, String> {
     fix(&mut camp.specialist_rate);
     fix(&mut camp.unknown_stone);
     for line in [
-        &mut camp.trail.walk,
         &mut camp.trail.outward,
         &mut camp.trail.homeward,
         &mut camp.trail.arrival,

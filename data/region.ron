@@ -4,19 +4,20 @@
 // scatter. A field is made the first time someone walks to it.
 (
     rings: [
-        // trail: how many times the camp's own trail a walk there is.
+        // How far a field is follows from where it lies in
+        // data/country.ron.
         // word: silver the old diggers ask for the way to a field of the
         // ring.
-        (id: "near", trail: 1, word: 20,
+        (id: "near", word: 20,
          fields: ["cairn_scatter", "cairn_scatter", "barrow_field", "barrow_field"]),
-        (id: "middle", trail: 4, word: 80,
+        (id: "middle", word: 80,
          fields: ["cairn_scatter", "barrow_field", "cairn_scatter", "barrow_field", "maze_field"]),
-        (id: "far", trail: 10, word: 250,
+        (id: "far", word: 250,
          fields: ["barrow_field", "maze_field", "deep_field"]),
         // Past the far ring. No field lies there when the region is made:
         // after the ending the old diggers sell the way to one new field
         // at a time, of a kind drawn by the profiles' weights.
-        (id: "beyond", trail: 14, word: 400, fields: []),
+        (id: "beyond", word: 400, fields: []),
     ],
     // A field nobody is in goes on without them: one restock for every so
     // many days away, and never more than a few at once.

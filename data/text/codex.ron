@@ -4281,6 +4281,48 @@
             see_also: ["the_road"],
         ),
         (
+            id: "the_country",
+            kind: Page,
+            title: "The country",
+            group: "The camp and the road",
+            lead: [
+                "The country round the camp is a map of hexagons. A signpost opens it, in camp or in a field. Choose a hexagon and walk there, a stretch at a time, by the quickest way.",
+                "Each of the region's fields lies in a hexagon of its own. The old diggers sell the way to them, but the way can also be found on foot: whoever walks into a field that nobody in camp has spoken of marks it on the map for nothing.",
+            ],
+            sections: [
+                (
+                    heading: "The ground",
+                    text: ["The time to cross a hexagon, and the chance of meeting something in it by day. By night the chance is doubled."],
+                    list: [
+                        "The road: 17 minutes, 3 in 100.",
+                        "Farmland: 25 minutes, 2 in 100. Meadow: 25 minutes, 4 in 100. Open moor: 25 minutes, 6 in 100.",
+                        "Hills: 38 minutes, 6 in 100.",
+                        "Oak wood: 50 minutes, 8 in 100.",
+                        "Pine forest: 1 hour 23 minutes, 9 in 100. Marsh: the same time, 11 in 100.",
+                        "Mountains: 3 hours 3 minutes, 8 in 100.",
+                        "Open water is walked round.",
+                    ],
+                ),
+                (
+                    heading: "Out there",
+                    list: [
+                        "Every hexagon a looter walks into is seen, with those beside it. From hills and mountains it is every one within three.",
+                        "A key or a click stops the walk at the end of the stretch. The looter can turn, go somewhere else, or make camp until morning, with one more chance of a meeting before they sleep.",
+                        "Nothing in the pack can be used until the looter goes in somewhere: among the mounds, or home by the camp's gate.",
+                        "The way from one field to another leads by the camp. With one field's mud still on them, nobody starts on the next.",
+                    ],
+                ),
+                (
+                    heading: "On the map",
+                    list: [
+                        "The arrows choose a hexagon and Tab the next field. Enter walks there, and goes in on arrival.",
+                        "The wheel, or + and -, looks closer. Dragging moves the map. M shows the whole country while the looter is out in it.",
+                    ],
+                ),
+            ],
+            see_also: ["the_road", "rations"],
+        ),
+        (
             id: "the_road",
             kind: Page,
             title: "The road and the weather",
@@ -4288,7 +4330,7 @@
             lead: [
                 "The day begins at dawn. The clock names the time of day, even underground. The sun and moon trace the hours above the bars. At dusk the light fades, and by evening the moor is dark.",
                 "The weather is rolled at each dawn and holds until the next. It is clear on three days in six, and rain, fog and wind come one day in six each. The first day of a game is always clear. Only the open sky has weather: under the earth only the rain is felt, in the water of the crypts.",
-                "The trail between the camp and a field can bring one meeting each way: on one walk in six by day, and on two in six when the middle of the walk falls after dark.",
+                "Between the camp and the fields a looter walks over [[the_country|the country]], and every hexagon of it can bring a meeting. Whoever or whatever it is waits for an answer. The first answer below is the one most looters give, and there are others.",
             ],
             sections: [
                 (
@@ -4300,21 +4342,21 @@
                     ],
                 ),
                 (
-                    heading: "On the trail by day",
+                    heading: "Met by day",
                     list: [
-                        "Footpads (2 in 6): [[guts|Guts]] at Standard sends them off. Failed, they take a tenth of the coin carried, or give a light wound to the body if there is none.",
-                        "Going astray (1 in 6): [[lore|Lore]] at Standard keeps the way. Failed, the walk takes a quarter as long again.",
-                        "Another traveller (1 in 6): [[empathy|Empathy]] at Standard and they share a [[rations|ration]].",
-                        "Dogs (1 in 6): [[dodge|Dodge]] at Standard. Failed, a light wound to the legs.",
+                        "Footpads (2 in 6): [[guts|Guts]] at Standard sends them off. Failed, they take a tenth of the coin carried, or give a light wound to the body if there is none. Or pay the tenth, or run: [[dodge|Dodge]] at Standard, or the light wound.",
+                        "Going astray (1 in 6): [[lore|Lore]] at Standard keeps the way. Failed, it costs 25 minutes. Going back to the last marker needs no check and costs 13.",
+                        "Another traveller (1 in 6): [[empathy|Empathy]] at Standard and they share a [[rations|ration]]. Or nod, and walk on.",
+                        "Dogs (1 in 6): [[dodge|Dodge]] at Standard. Failed, a light wound to the legs. A [[rations|ration]] thrown to them settles it.",
                         "A dropped purse (1 in 6): 1 to 6 silver, no check.",
                     ],
                 ),
                 (
-                    heading: "On the trail by night",
+                    heading: "Met by night",
                     list: [
-                        "One of the walking dead (2 in 6): [[guts|Guts]] at Hard. Failed, 2 dread, then [[dodge|Dodge]] at Hard or a light wound to the body.",
-                        "Footpads, going astray and dogs (1 in 6 each), at Hard. Lost by night costs half the walk again.",
-                        "A corpse-light (1 in 6): [[guts|Guts]] at Standard or 1 dread.",
+                        "One of the walking dead (2 in 6): [[guts|Guts]] at Hard. Failed, 2 dread, then [[dodge|Dodge]] at Hard or a light wound to the body. Going round it is [[stealth|Stealth]] at Hard, and failing costs the same.",
+                        "Footpads, going astray and dogs (1 in 6 each), at Hard. Lost by night costs 50 minutes, or 25 for going back.",
+                        "A corpse-light (1 in 6): [[guts|Guts]] at Standard or 1 dread. In the marsh it comes by day as well. Following it takes 17 minutes and [[detection|Detection]] at Hard: 4 to 24 silver, or 2 dread.",
                     ],
                 ),
                 (
@@ -4323,10 +4365,10 @@
                 ),
             ],
             notes: [
-                "Wounds count against every check on the trail.",
+                "Wounds count against every check out in the country.",
                 "The weather of a day is the same in every field of the region.",
             ],
-            see_also: ["guts", "torch", "rations"],
+            see_also: ["the_country", "guts", "torch", "rations"],
         ),
         (
             id: "going_down",

@@ -36,6 +36,7 @@ pub mod codex;
 pub mod combat;
 pub mod container;
 pub mod conversations;
+pub mod country;
 pub mod data;
 pub mod deep;
 pub mod deep_talk;

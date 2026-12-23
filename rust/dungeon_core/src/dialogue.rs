@@ -158,6 +158,8 @@ pub enum Topic {
     /// The first page of one of the people below, and of those who come
     /// about the castle gate.
     Below(crate::talk::Who),
+    /// What stands in the way out in the country.
+    Road,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,6 +212,8 @@ pub enum Portrait {
     /// The Wyrm in the dark of its hall, and the slab it speaks through.
     Wyrm,
     Slab,
+    /// Whoever or whatever is met on the way.
+    Road(crate::road::Trouble),
 }
 
 pub struct Dialogue {
@@ -277,6 +281,7 @@ impl World {
             Topic::Talk(key) => return self.talk_page(*key),
             Topic::Lover => return self.lover_page(),
             Topic::Blade => return self.blade_page(),
+            Topic::Road => return self.road_page(),
             Topic::Below(
                 who @ (crate::talk::Who::Chamberlain
                 | crate::talk::Who::Claimant
@@ -316,6 +321,7 @@ impl World {
             | Topic::Talk(_)
             | Topic::Lover
             | Topic::Blade
+            | Topic::Road
             | Topic::Below(_)
             | Topic::Lesson(_)
             | Topic::Fighter => {

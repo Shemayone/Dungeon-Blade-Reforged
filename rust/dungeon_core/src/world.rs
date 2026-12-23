@@ -318,6 +318,7 @@ pub struct World<
     Below = crate::below::Below,
     Gate = crate::gate::GateState,
     DeepTalk = crate::deep_talk::DeepTalk,
+    Country = crate::country::Abroad,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -581,6 +582,9 @@ pub struct World<
     /// What the Wyrm has said in this field, and how long it will wait
     /// for an answer (`deep_talk.rs`).
     pub(crate) deep_talk: DeepTalk,
+    /// Where the looter is in the country, and what they have seen of it
+    /// (`country.rs`).
+    pub(crate) country: Country,
 }
 
 impl World {
@@ -716,6 +720,7 @@ impl World {
             below: Default::default(),
             gate: Default::default(),
             deep_talk: Default::default(),
+            country: Default::default(),
         }
     }
 

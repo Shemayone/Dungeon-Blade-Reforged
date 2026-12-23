@@ -64,6 +64,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::Chamberlain => "portraits/chamberlain".into(),
         Portrait::Wyrm => "portraits/wyrm".into(),
         Portrait::Slab => "portraits/black_slab".into(),
+        Portrait::Road(trouble) => format!("portraits/{}", trouble.picture()),
         Portrait::King => "portraits/taranor".into(),
         Portrait::Maelis => "portraits/maelis".into(),
         Portrait::Ghost(era, _) => format!("portraits/{}", era.sheet()),
@@ -284,7 +285,7 @@ impl IControl for DialogueUi {
             p.text(LEFT + 10., y + 64., note, 16, FAINT);
         }
         p.c.draw_rect(rect(LEFT, 652., WIDTH, 1.), LINE);
-        let controls = if game.world.silver_question().is_some() {
+        let controls = if game.world.silver_question().is_some() || game.world.road_waits() {
             &hints.divide_controls
         } else {
             &hints.dialogue_controls
