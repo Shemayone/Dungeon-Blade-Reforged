@@ -1,0 +1,63 @@
+// The wild animals of the woods and the land beside them.
+//
+// A hexagon of woodland has herds of its own, and so has every hexagon
+// that borders on one, a field's among them. The numbers below are herds
+// to a hexagon; how many go together is the group of data/creatures.ron.
+// Each hexagon has the same herds for as long as the game lasts, and what
+// is hunted there comes back after some days.
+(
+    // By the ground a wooded hexagon has.
+    woods: [
+        ("pines", [(Deer, 6), (Rabbit, 8), (Fox, 4), (Boar, 3)]),
+        ("oaks", [(Deer, 5), (Rabbit, 8), (Fox, 3), (Boar, 6)]),
+    ],
+    // On a hexagon with a wood beside it, and these more for each further one.
+    beside: [(Deer, 2), (Rabbit, 6), (Fox, 1), (Boar, 1)],
+    further: [(Deer, 1), (Rabbit, 1), (Fox, 1)],
+    // They are never set down nearer to a looter than this.
+    clear: 30,
+
+    // Loudness at the ear that sends any of them off, boar too: a walk is
+    // 2 where it is made, a fight or a shout 6.
+    startle: 3,
+    // Tiles within which animals of a kind run together.
+    herd: 9,
+    // Turns out of sight before one stops running.
+    settle: 25,
+
+    // shy       tiles at which it takes notice of a looter
+    // alert     what a looter moving quietly rolls Stealth against
+    // run       tiles it puts behind it before it stops
+    // stray     tiles it grazes from where it settled
+    // back      days before others take the place of one killed
+    // meat      cuts of raw meat; hide, what the skin is worth taking for
+    // turns     to butcher it
+    ways: [
+        (kind: Deer, shy: 12, alert: 10, run: 45, stray: 8, back: 6,
+         meat: 3, hide: DeerHide, turns: 40),
+        (kind: Rabbit, shy: 6, alert: 8, run: 18, stray: 4, back: 2,
+         meat: 1, hide: RabbitSkin, turns: 10),
+        (kind: Fox, shy: 9, alert: 11, run: 40, stray: 14, back: 6,
+         meat: 0, hide: FoxPelt, turns: 15),
+        (kind: Boar, shy: 7, alert: 9, run: 35, stray: 7, back: 8,
+         meat: 4, hide: BoarHide, turns: 50),
+    ],
+
+    // A boar warns first. It charges whoever comes this near, or stays in
+    // sight of it for so many turns, and chases them so far.
+    boar: (near: 3, patience: 12, chase: 26,
+        // A run of this many steps puts its weight behind the first blow.
+        run_up: 2, attack: 2, damage: 2),
+    // A fox goes for a rabbit within this many tiles, a rabbit runs from
+    // a fox within the second, on so many turns in a hundred. Fed, the fox
+    // lets them be for a while.
+    fox: (hunts: 12, feared: 5, wary: 45, fed: 400),
+
+    // Crafting to take one apart, and what a knife made for it adds.
+    butcher: Easy,
+    knife: 1,
+    // Days raw meat keeps, and how often in a hundred it sickens whoever
+    // eats it so.
+    keeps: 2,
+    sickens: 35,
+)

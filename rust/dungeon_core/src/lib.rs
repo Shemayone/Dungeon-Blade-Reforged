@@ -141,6 +141,7 @@ pub mod ways;
 pub mod wayside;
 pub mod wight;
 pub mod wild;
+pub mod wildlife;
 pub(crate) mod works;
 pub mod world;
 pub mod wound;

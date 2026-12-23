@@ -41,7 +41,8 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `cult.ron` | What tomb cultists say when met: the same lists as `parley.ron` in the cult's voice |
 | `bands.ron` | Cult cell names and titles, rites, trade and standing; the whole of the scavenger. Slots `{leader}`, `{name}`, `{item}`, `{price}`, `{mound}`, `{state}`, `{n}` |
 | `signs.ron` | Wandering results that are not creatures, by place, with a flag for signs that raise dread |
-| `creatures.ron` | The 28 bestiary entries including the barrow rat and Bogwalker, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
+| `creatures.ron` | The 32 bestiary entries including the barrow rat, the Bogwalker and the four animals of the woods, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
+| `wildlife.ron` | What is seen and said of the animals of the woods: a herd breaking, a boar's warning and charge, a fox with a rabbit, butchering, and meat raw, roast and turned |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |
 | `places.ron` | Structures and obstacles with their before and after text, mound sizes and states, district themes, and terrain |
 | `camp.ron` | The nine camp folk with greetings, lines for marked customers, idle talk and farewells; carousing nights; epitaphs |

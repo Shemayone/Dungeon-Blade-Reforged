@@ -84,6 +84,7 @@ SECOND=(
   "ground ground ground 7"
   "wayside wayside wayside 7"
   "surroundings surroundings surroundings 7"
+  "wildlife wildlife wildlife 7"
   "rumours rumours rumours 7"
   "unique unique unique 6"
   "unique_deep unique_deep unique_deep 4"

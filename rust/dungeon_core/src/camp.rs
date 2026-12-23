@@ -496,6 +496,8 @@ pub struct CampData {
     pub fence: FenceRow,
     pub smith: SmithRow,
     pub witch_buys: Vec<ItemKind>,
+    /// Who pays full value for what a hunter brings in.
+    pub game_buys: Vec<(Trader, Vec<ItemKind>)>,
     pub stock: Vec<StockRow>,
     pub healing: Vec<HealRow>,
     pub heal_discount: u32,
@@ -1902,6 +1904,12 @@ impl World {
         }
         let d = &data().camp;
         let value = self.true_value(id);
+        if d.game_buys
+            .iter()
+            .any(|(t, kinds)| *t == trader && kinds.contains(&item.kind))
+        {
+            return Some((whole(value), "full value".to_string()));
+        }
         match trader {
             Trader::Fence => {
                 let mut percent = self.haggle(Trader::Fence) as u32;

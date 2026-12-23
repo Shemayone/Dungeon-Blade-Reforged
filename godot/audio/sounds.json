@@ -753,6 +753,85 @@
    "use": "Stone warden wakes as a threshold is crossed"
   },
   {
+   "id": "hooves",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/hooves_1.wav",
+    "res://audio/sfx/hooves_2.wav",
+    "res://audio/sfx/hooves_3.wav"
+   ],
+   "use": "Deer and boar: hooves drumming on turf at a run"
+  },
+  {
+   "id": "deer_bark",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -7,
+   "files": [
+    "res://audio/sfx/deer_bark_1.wav",
+    "res://audio/sfx/deer_bark_2.wav"
+   ],
+   "use": "Deer: the short hoarse bark that sends the herd off"
+  },
+  {
+   "id": "rabbit_thump",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -10,
+   "files": [
+    "res://audio/sfx/rabbit_thump_1.wav",
+    "res://audio/sfx/rabbit_thump_2.wav"
+   ],
+   "use": "Rabbit: a hind foot drummed on the ground, then off"
+  },
+  {
+   "id": "fox_yelp",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -9,
+   "files": [
+    "res://audio/sfx/fox_yelp_1.wav",
+    "res://audio/sfx/fox_yelp_2.wav"
+   ],
+   "use": "Fox: two sharp yelps"
+  },
+  {
+   "id": "boar_grunt",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/boar_grunt_1.wav",
+    "res://audio/sfx/boar_grunt_2.wav"
+   ],
+   "use": "Boar: the low grunt that says no nearer"
+  },
+  {
+   "id": "boar_squeal",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/boar_squeal_1.wav",
+    "res://audio/sfx/boar_squeal_2.wav"
+   ],
+   "use": "Boar: a squeal of rage as it comes, or runs"
+  },
+  {
    "id": "mold_puff",
    "kind": "sfx",
    "bus": "SFX",

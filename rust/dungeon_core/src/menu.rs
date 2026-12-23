@@ -103,6 +103,8 @@ fn taken_on_the_spot(kind: ItemKind) -> bool {
     matches!(
         kind,
         ItemKind::Rations
+            | ItemKind::RawMeat
+            | ItemKind::RoastMeat
             | ItemKind::Waterskin
             | ItemKind::WoodenMug
             | ItemKind::BeerSkin

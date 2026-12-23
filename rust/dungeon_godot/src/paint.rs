@@ -418,6 +418,10 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
         | StructureKind::OldHand(_)
         | StructureKind::Dweller(_)
         | StructureKind::Fallen(_) => player(c, at, true),
+        StructureKind::Carcass(_) => {
+            c.draw_rect(part(at, s, 0.15, 0.55, 0.7, 0.3), rgb(120, 82, 50));
+            c.draw_rect(part(at, s, 0.7, 0.62, 0.2, 0.16), rgb(150, 106, 66));
+        }
         StructureKind::Building(_) | StructureKind::BuildingPart => {
             c.draw_rect(part(at, s, 0.0, 0.0, 1.0, 1.0), rgb(110, 82, 52));
             c.draw_rect(part(at, s, 0.08, 0.08, 0.84, 0.84), rgb(142, 108, 70));
@@ -863,6 +867,12 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::WrappedBody
         | K::GateLetter
         | K::CastleKey
+        | K::RawMeat
+        | K::RoastMeat
+        | K::DeerHide
+        | K::BoarHide
+        | K::FoxPelt
+        | K::RabbitSkin
         | K::BladePiece
         | K::Salt
         | K::Wax

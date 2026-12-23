@@ -76,6 +76,7 @@ pub enum RecipeId {
     TunicBandages,
     AlarmLine,
     ProbingPole,
+    RoastMeat,
     WoundSalve,
     CalmingDraught,
     RootVenom,
@@ -83,7 +84,7 @@ pub enum RecipeId {
 }
 
 impl RecipeId {
-    pub const ALL: [RecipeId; 18] = [
+    pub const ALL: [RecipeId; 19] = [
         Self::HealingDraught,
         Self::Antidote,
         Self::BrightOil,
@@ -98,6 +99,7 @@ impl RecipeId {
         Self::TunicBandages,
         Self::AlarmLine,
         Self::ProbingPole,
+        Self::RoastMeat,
         Self::WoundSalve,
         Self::CalmingDraught,
         Self::RootVenom,
@@ -929,6 +931,7 @@ impl World {
         let health = &self.player().health;
         Some(match self.item(id).kind {
             ItemKind::Rations => self.ration_label(),
+            ItemKind::RawMeat | ItemKind::RoastMeat => self.meat_label(id),
             ItemKind::SealStone => self.seal_label(),
             ItemKind::Letter => (
                 "Break the seal on a folded letter".to_string(),
@@ -1188,6 +1191,7 @@ impl World {
         };
         match self.item(id).kind {
             ItemKind::Rations => return self.eat_ration(id, events),
+            ItemKind::RawMeat | ItemKind::RoastMeat => return self.eat_meat(id, events),
             ItemKind::SealStone => return self.set_seal(id, events),
             ItemKind::Letter => {
                 self.use_up(id);
@@ -1416,9 +1420,9 @@ impl World {
                     && self.is_visible(a.pos)
                     && (a.revealed || a.mind.state != State::Dormant)
                     && self.in_plain_view(here, a.pos)
-                    && a.kind.stats().is_some_and(|s| {
-                        !living || matches!(s.family, Family::Living | Family::Vermin)
-                    })
+                    && a.kind
+                        .stats()
+                        .is_some_and(|s| !living || s.family.is_flesh())
             })
             .min_by_key(|(id, a)| (a.mind.state != State::Hunting, a.pos.distance(here), id.0))
             .map(|(id, _)| id)
@@ -1563,7 +1567,7 @@ impl World {
                 continue;
             };
             let name = self.actor_name(id);
-            if !matches!(stats.family, Family::Living | Family::Vermin) {
+            if !stats.family.is_flesh() {
                 say(
                     events,
                     format!("The {name} has no breath to draw it in with."),
@@ -1727,11 +1731,7 @@ impl World {
     /// Whether the smoke has a creature coughing where it stands.
     pub(crate) fn choking(&self, id: ActorId) -> bool {
         let actor = self.actor(id);
-        self.smoky(actor.pos)
-            && actor
-                .kind
-                .stats()
-                .is_some_and(|s| matches!(s.family, Family::Living | Family::Vermin))
+        self.smoky(actor.pos) && actor.kind.stats().is_some_and(|s| s.family.is_flesh())
     }
 
     /// Something has walked onto a cell: an alarm line there rings.
@@ -1785,7 +1785,7 @@ impl World {
             .actor(target)
             .kind
             .stats()
-            .is_some_and(|s| matches!(s.family, Family::Living | Family::Vermin));
+            .is_some_and(|s| s.family.is_flesh());
         if !living {
             return 0;
         }
@@ -2332,10 +2332,12 @@ mod tests {
             let def = id.def();
             assert!(!def.needs.is_empty(), "{id:?}");
             assert_eq!(RecipeId::from_id(&format!("{id:?}")), Some(id));
-            // Brews and poisons want the fire; work for the hands does not.
+            // Brews, poisons and meat want the fire; other work for the
+            // hands does not.
             assert_eq!(
                 def.fire,
-                def.skill != Skill::Crafting || id == RecipeId::BrightOil
+                def.skill != Skill::Crafting
+                    || matches!(id, RecipeId::BrightOil | RecipeId::RoastMeat)
             );
         }
         assert!(BrewData::parse("(recipes: [])").is_err());

@@ -32,7 +32,7 @@ def item_modules():
     tables = []
     for name, attr in (("items_weapons", "WEAPONS"), ("items_tools", "TOOLS"),
                        ("items_wearables", "WEARABLES"), ("items_loot", "LOOT"),
-                       ("items_extra", "EXTRA")):
+                       ("items_extra", "EXTRA"), ("items_game", "GAME")):
         try:
             table = dict(getattr(importlib.import_module(name), attr))
             table["__module__"] = name

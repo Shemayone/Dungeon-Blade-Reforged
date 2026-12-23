@@ -854,6 +854,8 @@ impl World {
                 // He is not done yet.
             } else if self.risen_falls(target, at, events) {
                 // The looter it was lies there again.
+            } else if kind.way().is_some() {
+                self.beast_falls(target, at);
             } else if !self.necro_servant(target) && !self.gang_drops(target, at) {
                 let remains = self.leave_remains(at, kind);
                 self.necro_record_fall(target, remains);
@@ -1259,6 +1261,12 @@ impl World {
                 crate::hand::COMMAND_ATTACK,
             ));
         }
+        // A boar at a run has its weight behind it.
+        let mut weight = 0;
+        if let Some((charge, damage)) = self.spend_charge(id) {
+            parts.push(charge);
+            weight = damage;
+        }
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
         let slot = self.record_attack(id, ActorId::PLAYER, Blow::Strike, &roll, events);
         if !roll.hit {
@@ -1280,7 +1288,7 @@ impl World {
             return;
         }
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
-        let damage = stats.damage + 2 * roll.degrees as i32;
+        let damage = stats.damage + weight + 2 * roll.degrees as i32;
         let before = self.wound_tally();
         // A spirit's touch is not turned by mail.
         let impact =
