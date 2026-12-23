@@ -70,6 +70,7 @@ FieldProfiles(
             name: "Lone cairns",
             summary: "One to three cairns by themselves on the open moor.",
             weight: 0,
+            open_country: true,
             rings: ["near", "middle", "far"],
             size: (508, 388),
             margin: 12,

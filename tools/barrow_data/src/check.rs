@@ -880,8 +880,8 @@ fn check_fields(content: &Content, report: &mut Report) {
         if p.name.trim().is_empty() || p.summary.trim().is_empty() {
             report.add(at, "missing name or summary");
         }
-        if (p.weight == 0) != p.one_per_region {
-            report.add(at, "a field kind has a weight or is one_per_region, not both and not neither");
+        if [p.weight > 0, p.one_per_region, p.open_country].iter().filter(|x| **x).count() != 1 {
+            report.add(at, "a field kind has a weight, is one_per_region or is open_country: one of the three");
         }
         let (w, h) = p.size;
         if w < 96 || h < 96 || w > 512 || h > 512 {

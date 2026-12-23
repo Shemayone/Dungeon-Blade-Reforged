@@ -189,7 +189,7 @@ mod tests {
     fn every_profile_has_a_round_hill_and_an_outer_cairn_open_by_the_trail() {
         let c = content();
         // Lone cairns lie on the open country, round no hill.
-        for profile in c.fields.profiles.iter().filter(|p| p.id != "lone_cairns") {
+        for profile in c.fields.profiles.iter().filter(|p| !p.open_country) {
             let params = FieldParams {
                 profile: profile.id.clone(),
                 ring: profile.rings[0].clone(),
