@@ -150,7 +150,10 @@
     ),
     "last_tomb": (
         name: "the hall of [wyrm]",
-        enter: "The passage opens and the dark goes up and up. Pillars as thick as old oaks hold a roof you cannot see, and between them, coiled on a floor worn smooth by its own weight, lies something you have heard about all your life and never believed in. Its ribs rise. Its ribs fall. Somewhere far above, a little grey light leaks down a shaft of fallen earth.",
-        lines: {},
+        enter: "The door lets you into a passage five paces wide, and the passage bends away out of your light. Its floor is worn into a trough down the middle, smooth as a doorstep, by one thing going out and coming back. The air moves in past you, slowly. After a while it moves out again.",
+        lines: {
+            // The open cavern of a deep that was cut before the Coil.
+            "open": "The passage opens and the dark goes up and up. Pillars as thick as old oaks hold a roof you cannot see, and between them, coiled on a floor worn smooth by its own weight, lies something you have heard about all your life and never believed in. Its ribs rise. Its ribs fall. Somewhere far above, a little grey light leaks down a shaft of fallen earth.",
+        },
     ),
 }

@@ -1878,8 +1878,19 @@ impl World {
             let Some(def) = tomb(&p.id) else {
                 continue;
             };
+            let old_hall = p.id == "last_tomb" && !self.hall_winds();
             self.tombs.placed[n].entered = true;
-            say(events, def.text().enter.clone());
+            // A deep cut before the Coil was thought of has the cavern it
+            // was cut with.
+            let words = def.text();
+            say(
+                events,
+                if old_hall {
+                    words.line("open").to_string()
+                } else {
+                    words.enter.clone()
+                },
+            );
         }
     }
 

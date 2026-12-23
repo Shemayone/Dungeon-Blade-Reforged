@@ -13,7 +13,7 @@ use godot::classes::{
 use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
-use crate::art::{Art, Pose};
+use crate::art::{Art, Pose, WYRM_TILES};
 use crate::audio::{sound_id, Audio, Place};
 use crate::camp_ui::{self, CampUi};
 use crate::chunk::{self, Chunk};
@@ -1235,7 +1235,12 @@ impl INode2D for Game {
             }
         }
 
-        for (id, actor) in self.world.actors() {
+        // The Wyrm first: it is larger than its tile, and whoever stands
+        // by it stays in view.
+        let huge = |id: ActorId| self.world.actor(id).kind == ActorKind::LichDragon;
+        let wyrms = self.world.actors().filter(|(id, _)| huge(*id));
+        let rest = self.world.actors().filter(|(id, _)| !huge(*id));
+        for (id, actor) in wyrms.chain(rest) {
             if id == ActorId::PLAYER {
                 continue;
             }
@@ -1248,7 +1253,9 @@ impl INode2D for Game {
                 continue;
             }
             let (x, y) = (figure.tile.x, figure.tile.y);
-            if x < x0 || x >= x1 || y < y0 || y >= y1 {
+            // Its wings and head come into the view before its tile does.
+            let over = if huge(id) { WYRM_TILES } else { 0 };
+            if x < x0 - over || x >= x1 + over || y < y0 || y >= y1 + over {
                 continue;
             }
             let tile = Vector2::new(x as f32, y as f32) * TILE;
@@ -5714,6 +5721,15 @@ impl Game {
                 return true;
             }
         }
+        if kind == ActorKind::LichDragon {
+            let actor = self.world.actor(id);
+            let asleep = (actor.alive && actor.mind.state == State::Dormant)
+                .then_some((self.anim_time * 0.6) as u32);
+            let seen = |x: i32, up: i32| self.world.is_visible(figure.tile.offset(x, -up));
+            return self
+                .art
+                .wyrm(canvas, figure.pose, asleep, at, figure.right, seen);
+        }
         let look = match kind {
             ActorKind::Torchbearer => "torchbearer",
             ActorKind::Porter => "porter",
@@ -6611,6 +6627,12 @@ impl Game {
                 Some(days) => fight += &format!("   The rite closes in {days} days"),
                 None => {}
             }
+        }
+        if let Some(turns) = self.world.roof_left() {
+            fight += &match turns {
+                0 | 1 => "   The roof is coming down".to_string(),
+                n => format!("   The roof comes down in {n} turns"),
+            };
         }
         if p.level > 0 && !self.world.at_camp() {
             // The looter has a feel for the place, not a number.

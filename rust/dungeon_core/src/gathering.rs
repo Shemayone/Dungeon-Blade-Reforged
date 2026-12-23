@@ -213,7 +213,7 @@ impl World {
 
     /// The tiles of the hall that open onto the deep outside it, and the
     /// tiles just outside them.
-    fn hall_mouth(&self) -> (Vec<GridPos>, Vec<GridPos>) {
+    pub(crate) fn hall_mouth(&self) -> (Vec<GridPos>, Vec<GridPos>) {
         let Some(d) = self.depths.as_ref() else {
             return (Vec::new(), Vec::new());
         };
@@ -564,7 +564,8 @@ impl World {
         };
         let at = self.actor(wyrm).pos;
         let r = &rules().end;
-        if here.level != at.level || here.distance(at) > r.bargain_reach {
+        // Near it and in its sight: a wall between them will not do.
+        if here.distance(at) > r.bargain_reach || !self.clear_between(here, at) {
             return self.step_toward(id, at, events).unwrap_or(cost::WAIT);
         }
         if g.bargain_at.is_none() {
@@ -684,8 +685,8 @@ impl World {
         if self.the_sorceress() != Some(her)
             || g.turned
             || self.story.wyrm_end.is_some()
-            || self.actor(her).pos.level != self.player().pos.level
             || self.actor(her).pos.distance(self.player().pos) > rules().end.speak_reach
+            || !self.clear_between(self.actor(her).pos, self.player().pos)
         {
             return Vec::new();
         }
@@ -981,9 +982,9 @@ mod tests {
         assert!(log.contains("Stand aside"), "{log}");
         let her = w.the_sorceress().expect("she comes");
         assert_eq!(w.gathering().unwrap().escort.len(), 2);
-        // She walks to the Wyrm and begins.
+        // She walks the whole of the Coil to the Wyrm and begins.
         let mut log = String::new();
-        for _ in 0..80 {
+        for _ in 0..240 {
             log += &said(&w.perform(Action::Wait));
             if w.gathering().unwrap().bargain_at.is_some() {
                 break;
@@ -1005,6 +1006,41 @@ mod tests {
             w.perform(Action::Wait);
         }
         assert_eq!(w.actor(wyrm).pos, before);
+    }
+
+    #[test]
+    fn a_wall_of_the_hall_keeps_her_from_it() {
+        let mut w = in_the_hall(7);
+        w.qa_gathering("strength 5").unwrap();
+        w.qa_gathering("gather").unwrap();
+        let her = w.the_sorceress().unwrap();
+        let wyrm = w.the_wyrm().unwrap();
+        // Two turns of the passage with a wall between them, nearer than
+        // she needs to be.
+        let level = w.actor(wyrm).pos.level;
+        let (x, y, ww, h) = w.depths.as_ref().unwrap().hall;
+        let floor: Vec<_> = (y..y + h)
+            .flat_map(|py| (x..x + ww).map(move |px| crate::geom::GridPos::new(level, px, py)))
+            .filter(|p| w.in_the_hall(*p) && w.is_passable(*p))
+            .collect();
+        let near = rules().end.bargain_reach;
+        let (a, b) = floor
+            .iter()
+            .flat_map(|a| floor.iter().map(move |b| (*a, *b)))
+            .find(|(a, b)| {
+                a.distance(*b) <= near && !w.clear_between(*a, *b) && !w.clear_between(*b, *a)
+            })
+            .expect("the turns lie close");
+        w.actors[wyrm.0 as usize].pos = a;
+        w.actors[her.0 as usize].pos = b;
+        let g = w.gathering().unwrap().clone();
+        let mut events = Vec::new();
+        w.sorceress_turn(her, &g, &mut events);
+        assert!(w.gathering().unwrap().bargain_at.is_none());
+        // Nor can she be spoken to through it.
+        w.player_mut().pos = a;
+        w.actors[her.0 as usize].pos = b;
+        assert!(w.bargain_acts(her).is_empty());
     }
 
     #[test]

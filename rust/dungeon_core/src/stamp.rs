@@ -897,7 +897,13 @@ impl Content {
         for set in &self.sets {
             for stamp in &set.stamps {
                 let grid = stamp.grid();
-                if grid.w < 3 || grid.h < 3 || grid.w > 44 || grid.h > 44 || stamp.weight == 0 {
+                // The last hall has the end of a level to itself.
+                let most = if stamp.id == crate::tomb::SocketSize::Final.stamp_id() {
+                    60
+                } else {
+                    44
+                };
+                if grid.w < 3 || grid.h < 3 || grid.w.max(grid.h) > most || stamp.weight == 0 {
                     return bad("stamps", format!("{}: size or weight", stamp.id));
                 }
             }

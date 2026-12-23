@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 72.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1100 passing core library tests (4 ignored), the integration tests in `rust/dungeon_core/tests`, 35 front-end tests, 82 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1111 passing core library tests (4 ignored), the integration tests in `rust/dungeon_core/tests`, 35 front-end tests, 82 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -292,8 +292,8 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `keepers.rs` | The Sealkeepers, their seals and letters |
 | `spread.rs` | The spread of the dead from act two |
 | `depths.rs` | The deep level and the last tomb |
-| `wyrm.rs` | The Wyrm and its powers; the princess |
-| `ways.rs` | The ways to be done with the Wyrm worked in its hall |
+| `wyrm.rs` | The Wyrm asleep, heard, woken and awake, and its powers; the princess. `steps_to` counts a walk, `clear_between` looks for walls |
+| `ways.rs` | The ways to be done with the Wyrm worked in its hall, and the warning before its roof falls |
 | `steal.rs` | Carrying the princess out |
 | `gathering.rs` | Who comes to the end; the bargain |
 | `ending.rs` | The doom clock, the four endings, the ending sheet |

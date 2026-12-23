@@ -3,7 +3,9 @@
 //! Slain: it falls in the fight like any creature. Buried: the four
 //! marked pillars of the hall are broken with a pickaxe, and some turns
 //! after the last of them the roof comes down on everything left in the
-//! hall. Unbound: the three anchors of its rite, hidden about the hall,
+//! hall, the looter too if they are slow: before the last of them is
+//! struck they are told how long they would have and how far it is.
+//! Unbound: the three anchors of its rite, hidden about the hall,
 //! are found (a search, Lore at Hard) and broken (Witchcraft at Severe),
 //! and the years it held off all come at once. However it ends, the end
 //! is kept with the story (`Story.wyrm_end`) for the ending.
@@ -80,6 +82,16 @@ pub struct WaysText {
     pub pillar_examine: String,
     pub pillar_breaks: String,
     pub pillars_left: Vec<String>,
+    /// Before the last pillar is struck: `{turns}` the roof will hold,
+    /// `{steps}` to the door.
+    pub roof_warn: String,
+    /// After it, by what it would take to get out: a walk, a run, more
+    /// than the looter has.
+    pub roof_walk: String,
+    pub roof_run: String,
+    pub roof_hopeless: String,
+    /// The first time, nothing is struck yet.
+    pub roof_sure: String,
     pub roof_groans: String,
     pub roof_creaks: String,
     pub roof_falls: String,
@@ -100,6 +112,11 @@ impl WaysText {
         for s in [
             &mut self.pillar_examine,
             &mut self.pillar_breaks,
+            &mut self.roof_warn,
+            &mut self.roof_walk,
+            &mut self.roof_run,
+            &mut self.roof_hopeless,
+            &mut self.roof_sure,
             &mut self.roof_groans,
             &mut self.roof_creaks,
             &mut self.roof_falls,
@@ -195,6 +212,7 @@ impl World {
             true,
             events,
         );
+        self.rouse_the_wyrm(at);
         let w = &words().ways;
         events.push(Event::Message(w.pillar_breaks.clone()));
         let left = self.pillars_standing();
@@ -211,6 +229,37 @@ impl World {
         }
         events.push(Event::Message(w.roof_groans.clone()));
         self.refresh_sight();
+    }
+
+    /// Turns until the roof comes down, once it is going, for a looter on
+    /// the level under it.
+    pub fn roof_left(&self) -> Option<u64> {
+        let d = self.depths.as_ref()?;
+        let at = d.wyrm.roof_falls_at?;
+        (self.player().pos.level == d.level as usize).then(|| at.saturating_sub(self.turn()))
+    }
+
+    /// Work begun or taken up on the last marked pillar standing: how
+    /// long the roof would hold, how far it is to the door from here,
+    /// and whether the looter would get there as they are now.
+    pub(crate) fn roof_warning(&self, id: StructureId) -> Option<Vec<Event>> {
+        let st = self.structure(id);
+        if st.kind != StructureKind::MarkedPillar || self.pillars_standing() != 1 {
+            return None;
+        }
+        let w = &words().ways;
+        let turns = rules().ways.roof_turns;
+        let steps = self.steps_to(self.player().pos, Some(st.pos), |p| !self.in_the_hall(p));
+        let line = w.roof_warn.replace("{turns}", &turns.to_string()).replace(
+            "{steps}",
+            &steps.map_or("too many".into(), |s| s.to_string()),
+        );
+        let chance = match steps {
+            Some(s) if self.turns_to_walk(s, false) < turns => &w.roof_walk,
+            Some(s) if self.turns_to_walk(s, true) < turns => &w.roof_run,
+            _ => &w.roof_hopeless,
+        };
+        Some(vec![Event::Message(line), Event::Message(chance.clone())])
     }
 
     /// After every action: the roof, once it is going, comes down.
@@ -323,7 +372,9 @@ impl World {
             .into_iter()
             .filter(|s| {
                 let st = self.structure(*s);
-                st.hidden && st.pos.level == here.level && st.pos.distance(here) <= reach
+                // A wall between one turn of the hall and the next hides
+                // what is beyond it.
+                st.hidden && st.pos.distance(here) <= reach && self.clear_between(here, st.pos)
             })
             .collect();
         let mut found = 0;
@@ -380,6 +431,7 @@ impl World {
     /// One of the anchors broken. The last of them undoes the Wyrm.
     pub(crate) fn anchor_broken(&mut self, id: StructureId, events: &mut Vec<Event>) {
         self.structures[id.0 as usize].state = OpenState::Open;
+        self.rouse_the_wyrm(self.structure(id).pos);
         let w = &words().ways;
         events.push(Event::Message(w.anchor_breaks.clone()));
         let left = self.anchors_holding();
@@ -592,6 +644,192 @@ mod tests {
         assert_eq!(w.pillars_standing(), 3);
         // A stump is no longer in the way.
         assert!(!w.structure(pillar).blocks_movement());
+    }
+
+    /// The hall with nothing left alive in it but the looter, who stands
+    /// beside marked pillar `n`, the last of the four.
+    fn last_pillar(n: usize) -> (World, StructureId) {
+        let mut w = deep_field(7);
+        let level = w.deep_level().unwrap();
+        for a in w.actors.iter_mut().skip(1) {
+            if a.pos.level == level && a.kind != ActorKind::Princess {
+                a.alive = false;
+            }
+        }
+        w.story.wyrm_end = Some(WyrmEnd::Slain);
+        let all = w.in_hall_of_kind(StructureKind::MarkedPillar);
+        for p in all.iter().filter(|p| **p != all[n]) {
+            w.structures[p.0 as usize].state = OpenState::Open;
+        }
+        let at = crate::field::free_beside(&w, w.structure(all[n]).pos).unwrap();
+        w.player_mut().pos = at;
+        w.refresh_sight();
+        (w, all[n])
+    }
+
+    #[test]
+    fn a_looter_who_breaks_any_pillar_last_can_walk_out() {
+        for n in 0..4 {
+            let (mut w, last) = last_pillar(n);
+            w.pillar_broken(last, &mut Vec::new());
+            assert_eq!(w.roof_left(), Some(rules().ways.roof_turns));
+            for _ in 0..rules().ways.roof_turns {
+                let here = w.player().pos;
+                if !w.in_the_hall(here) {
+                    break;
+                }
+                let dir = crate::geom::Dir8::ALL
+                    .into_iter()
+                    .filter(|d| w.is_passable(here.offset(d.delta().0, d.delta().1)))
+                    .min_by_key(|d| {
+                        let p = here.offset(d.delta().0, d.delta().1);
+                        w.steps_to(p, None, |q| !w.in_the_hall(q))
+                    })
+                    .unwrap();
+                w.perform(Action::Move(dir));
+            }
+            assert!(!w.in_the_hall(w.player().pos), "pillar {n}");
+            for _ in 0..rules().ways.roof_turns {
+                w.perform(Action::Wait);
+            }
+            assert_eq!(w.pillars_standing(), 0);
+            assert!(w.over.is_none(), "pillar {n}: {:?}", w.over);
+            assert_eq!(w.roof_left(), None, "it has come down");
+        }
+    }
+
+    #[test]
+    fn each_marked_pillar_stops_a_short_way_through() {
+        let w = deep_field(7);
+        for p in w.in_hall_of_kind(StructureKind::MarkedPillar) {
+            let pos = w.structure(p).pos;
+            let sides: Vec<GridPos> = crate::geom::Dir8::ALL
+                .into_iter()
+                .map(|d| pos.offset(d.delta().0, d.delta().1))
+                .filter(|q| w.is_passable(*q))
+                .collect();
+            let longest = sides
+                .iter()
+                .flat_map(|a| sides.iter().map(move |b| (*a, *b)))
+                .filter_map(|(a, b)| w.steps_to(a, None, |q| q == b))
+                .max()
+                .unwrap();
+            assert!(longest >= 20, "{pos:?}: {longest} steps round");
+        }
+    }
+
+    #[test]
+    fn the_last_pillar_is_not_struck_without_a_warning() {
+        let (mut w, last) = last_pillar(0);
+        in_hand(&mut w, ItemKind::Pickaxe);
+        let target = InteractionTarget::Structure(last);
+        let work = Interaction::Work(Job::BreakPillar);
+        let steps = w
+            .steps_to(w.player().pos, Some(w.structure(last).pos), |p| {
+                !w.in_the_hall(p)
+            })
+            .unwrap();
+        let log = said(&w.perform(Action::Interact(target, work)));
+        assert!(log.contains("some 40 turns"), "{log}");
+        assert!(log.contains(&format!("is {steps} steps")), "{log}");
+        assert!(log.contains("You could walk it"), "{log}");
+        assert!(log.contains("not struck it yet"), "{log}");
+        assert!(w.task().is_none());
+        assert_eq!(w.structure(last).work_total, 0);
+        // Asked again, the looter sets to it.
+        let log = said(&w.perform(Action::Interact(target, work)));
+        assert!(log.contains("some 40 turns"), "{log}");
+        assert!(!log.contains("not struck it yet"), "{log}");
+        assert!(w.structure(last).work_total > 0);
+        // Weighed down, a walk will not do; hurt and winded, nothing will.
+        assert!(w.turns_to_walk(steps, false) < rules().ways.roof_turns);
+        let far = rules().ways.roof_turns as u32 + 5;
+        w.player_mut().stamina = 20;
+        assert!(w.turns_to_walk(far, false) > rules().ways.roof_turns);
+        assert!(w.turns_to_walk(far, true) < rules().ways.roof_turns);
+        w.player_mut().stamina = 0;
+        assert_eq!(w.turns_to_walk(far, true), w.turns_to_walk(far, false));
+        // Three still standing, there is nothing to say.
+        let w = deep_field(7);
+        let one = w.in_hall_of_kind(StructureKind::MarkedPillar)[0];
+        assert!(w.roof_warning(one).is_none());
+    }
+
+    #[test]
+    fn a_shaft_at_the_bottom_of_the_deep_takes_no_rope() {
+        let (mut w, _) = last_pillar(0);
+        let at = w.player().pos;
+        let beside = crate::field::free_beside(&w, at).unwrap();
+        let shaft = w.spawn_structure(StructureKind::Shaft, beside);
+        // Rope is carried, not held: a pack to carry it in.
+        if w.player_bag().is_none() {
+            let pack = w.spawn_item(ItemKind::Pack, ItemLocation::Ground(at));
+            assert!(w.equip(pack.unwrap(), EquipSlot::Bag));
+        }
+        let bag = w.player_bag().unwrap();
+        w.spawn_item(ItemKind::Rope, ItemLocation::Container(bag));
+        assert!(w.best_tool(ItemKind::Rope).is_some());
+        let mut events = Vec::new();
+        w.tie_rope(shaft, &mut events);
+        assert_eq!(said(&events), words().shaft_blind);
+        assert!(w.structure(shaft).rope.is_none());
+        assert!(w.best_tool(ItemKind::Rope).is_some());
+        // Today's hall has no shaft to try, only what is left of one.
+        let w = deep_field(7);
+        let level = w.deep_level().unwrap();
+        assert!(w
+            .structures()
+            .all(|(_, s)| s.pos.level != level || s.kind != StructureKind::Shaft));
+        let old = StructureKind::Dressing(crate::entity::Dressing::OldShaft);
+        assert_eq!(w.in_hall_of_kind(old).len(), 1);
+    }
+
+    #[test]
+    fn a_wall_hides_an_anchor_from_a_search_on_its_other_side() {
+        let mut w = deep_field(7);
+        wyrm_away(&mut w);
+        let level = w.deep_level().unwrap();
+        let (x, y, ww, h) = w.depths.as_ref().unwrap().hall;
+        let reach = rules().ways.anchor_reach;
+        let behind = w
+            .in_hall_of_kind(StructureKind::RiteAnchor)
+            .into_iter()
+            .map(|a| w.structure(a).pos)
+            .flat_map(|a| {
+                (y..y + h)
+                    .flat_map(move |py| (x..x + ww).map(move |px| (a, GridPos::new(level, px, py))))
+            })
+            .find(|(a, p)| {
+                w.in_the_hall(*p)
+                    && w.is_passable(*p)
+                    && p.distance(*a) <= reach
+                    && !w.clear_between(*p, *a)
+            });
+        let Some((_, at)) = behind else {
+            return;
+        };
+        w.player_mut().pos = at;
+        dice(&mut w, (6, 6));
+        assert_eq!(w.anchor_search(&mut Vec::new()), 0);
+    }
+
+    #[test]
+    fn a_cavern_cut_before_the_coil_keeps_its_own_words() {
+        let text = |open: bool| {
+            let mut w = deep_field(7);
+            let door = w.hall_mouth().0[0];
+            let (x, y, _, _) = w.depths.as_ref().unwrap().hall;
+            if open {
+                w.depths.as_mut().unwrap().hall = (x, y, 41, 38);
+            }
+            w.player_mut().pos = door;
+            let mut events = Vec::new();
+            w.tomb_turn(&mut events);
+            w.wyrm_heard(&mut events);
+            said(&events)
+        };
+        assert!(text(false).contains("five paces wide"));
+        assert!(text(true).contains("Pillars as thick as old oaks"));
     }
 
     #[test]

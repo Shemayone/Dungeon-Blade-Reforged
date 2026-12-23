@@ -924,8 +924,8 @@ impl World {
         let mut acts = Vec::new();
         if self.claimant() != Some(her)
             || !f.fighting
-            || at.level != here.level
             || at.distance(here) > crate::depths::rules().end.speak_reach
+            || !self.clear_between(at, here)
         {
             return acts;
         }

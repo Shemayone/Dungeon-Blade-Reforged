@@ -18,7 +18,7 @@ One tile is the space one looter stands in, about five feet. Sizes below are ins
 | Main corridor | 2 wide, so main exits are drawn 2 wide |
 | Side passage | 1 wide |
 
-A stamp may be at most 44 tiles on a side, so that it fits in one 80-tile district cell with corridors around it. Only the reserved final hall comes near that.
+A stamp may be at most 44 tiles on a side, so that it fits in one 80-tile district cell with corridors around it. The reserved final hall lies at the end of the deep level, in no district, and may be up to 60 on a side.
 
 ## A stamp
 

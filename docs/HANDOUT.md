@@ -337,7 +337,7 @@ Merged on 20 December. Two gaps against the list below, both decided rather than
 **Build.**
 
 - **The deep level** under the deep field (slot 11 of the region): a fourth level below the maze, about 120 by 80 tiles **(handout)**, with three tier 5 districts and the final hall in the reserved 41 by 38 socket `common_socket_final`. Its stair stays sealed until "The way down" fires.
-- **The last tomb** is hand-made in `data/tombs/last_tomb.ron`: a pillared cavern with four marked pillars, three rite anchors, the princess chained at the far end, and a second way out (a collapsed shaft to the surface that can be climbed with a rope).
+- **The last tomb** is hand-made in `data/tombs/last_tomb.ron`: a winding passage round the Wyrm's chamber (the Coil, see section 12) with four marked pillars, three rite anchors, the princess chained beside the Wyrm, and an old shaft choked with earth.
 - **The lich-dragon** already has an `ActorKind::LichDragon`, a row in `data/creatures.ron` with the Bestiary's numbers (Attack +14, Defence 18, Damage 14, Armour 6, Threshold 18, Hits 30, dread 6) and a 64-pixel sprite. Build its powers. Grave breath: a cone 6 tiles long every 5 turns, Dodge at Severe or a serious wound and 4 dread. Wingbeat: puts out every flame in the hall. Renewal: while the princess is bound it regains 1 Hit every 10 turns.
 - **The princess** needs an `ActorKind` (the sprite `creatures/princess.png` exists): 4 Hits, no attack **(handout)**. Freed, she follows like a hired hand at half pace and can be carried as 12 stones **(handout)**.
 - **Five ways to win**, each its own path through the fight:
@@ -534,6 +534,24 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### The Wyrm's hall is the Coil, 23 December 2026 (no save change)
+
+Petr was shown today's hall and three others and picked the Coil. The hall is one passage five wide that winds one and a half times round to the Wyrm in the middle.
+
+- **Built:** the map in `data/tombs/last_tomb.ron` (45 by 53) and its empty twin `common_socket_final`. Only that stamp may be over 44 on a side (up to 60). The deep is 137 wide so that it fits.
+- **The marked pillars stop gaps between the turns.** Each one broken opens a short way through, for the looter and for what is after them. The other pillars of the chamber are plain rock.
+- **The Wyrm sleeps** (`State::Dormant`) until the looter is within `wakes_within` tiles with nothing in between, a loud noise reaches it, or harm is done to it or in its hall (`rouse_the_wyrm`). It used to wake the moment the looter came through the door, which in the Coil would be 130 steps away. Only a looter who walks up to it unprovoked is asked to play at riddles.
+- **It is heard first:** four lines at 110, 75, 40 and 18 steps, each once and never a farther one after a nearer. What was told is kept in `Depths.visited` above any zone number (`HEARD_TOLD`, `ROOF_TOLD`), so no save changed.
+- **Hunters in the hall do not give up on the way.** Thirty turns out of sight ends a hunt everywhere else. In the Coil a hunter first goes to where it last knew the looter to be (`still_coming`).
+- **Walls count now** for her binding, for speaking to her, and for a search for the anchors. All three went by distance alone, which did not matter in an open cavern.
+- **Its wings** put out flames within `wing_reach` (16) of it, not in the whole hall.
+- **The roof takes 40 turns, not 25.** From the two far pillars of the old hall a walk to the door was death, and nothing said so. A test walks out from each pillar broken last. Before the last one is struck the looter is told the turns, the steps to the door and whether they would make it. The first time nothing is struck yet, because walking into a pillar with a pickaxe is enough to start on it. The top line counts the turns down.
+- **The old shaft is choked with earth** (`Dressing::OldShaft`). It took a rope and then refused every climb. A shaft at the bottom of a deep that was cut before this takes no rope and says why.
+- **The hoard:** `Dressing::Hoard` round the Wyrm, fused into one crust, and three chests of royal goods.
+- **The Wyrm is drawn three tiles large** from the sheet it had, on the one tile it stands on, and has a sheet of its own for sleep (`tools/art/wyrm_hall.py`). `Art::wyrm` draws it a tile at a time, so what stands over a tile out of sight is a dark shape.
+- **A region whose deep is already dug keeps its cavern,** with its own words (`"open"` under `last_tomb` in `tombs.ron`, chosen by `hall_winds`). The new rules hold there too.
+- **Still owed:** a larger sheet for the Wyrm awake, if Petr likes a preview of it.
 
 ### Dialogue by personality: longer conversations, 22 December 2026 (no save change)
 
@@ -945,7 +963,7 @@ Built: `steal.rs` (`StealRules`, `StealText`, `PrincessFate` {out_day, home_day,
 Built: `ways.rs` (`WyrmEnd` {Slain, Buried, Unbound, Alive, Bound} kept in `Story.wyrm_end`; `pillar_broken`, `roof_settle`, `anchor_search`, `anchors_marked`, `anchor_broken`, `slain_settle`, all run from `depths_settle`), `StructureKind::MarkedPillar` and `RiteAnchor` (glyphs `4` and `5` in `last_tomb.ron`; sprites `structures/marked_pillar.png` and `rite_anchor.png`), `Job::BreakPillar` and `Job::BreakAnchor`, `Job::desperate()` for work that goes on with something hunting the looter. Hooks `game.ways_line(""|"pillars N"|"anchors N"|"roof"|"pillar"|"anchor")`; smoke `ways` (set b, 41 runs).
 
 - Slain is noticed after the action in which the Wyrm fell, whatever killed it.
-- The roof: the four marked pillars stand among the hall's eight; the other four are plain rock. A broken pillar is a stump that no longer blocks. The roof falls `roof_turns` (25) after the last one, with a warning at the half. Everything alive in the hall dies (the princess too, if she is still there), every floor tile of the hall becomes rock, and a looter still in it is killed ("Crushed under the roof of the Wyrm's hall"). The Wyrm is buried only if it was in the hall when the roof fell; a Wyrm that followed the looter out lives on (piece 3b decides what it does then).
+- The roof: the four marked pillars stand among the hall's eight; the other four are plain rock. A broken pillar is a stump that no longer blocks. The roof falls `roof_turns` (40 since the Coil, section 12) after the last one, with a warning at the half. Everything alive in the hall dies (the princess too, if she is still there), every floor tile of the hall becomes rock, and a looter still in it is killed ("Crushed under the roof of the Wyrm's hall"). The Wyrm is buried only if it was in the hall when the roof fell; a Wyrm that followed the looter out lives on (piece 3b decides what it does then).
 - The anchors: hidden by the tomb map, skipped by the ordinary search's reveal, found by `anchor_search` within 4 tiles (Lore at Hard with the old tongue's bonus). The keepers' `keepers_anchors` beat shows all three the first time the looter is in the hall. Breaking: a long task with Witchcraft at Severe; as with every long task, the check sets its length (failure: half again as long), not whether it can be done.
 - Any end but the stolen princess and the bargain also ends the rite on her (`bound` false): no more renewal.
 - Work is broken off by a bleeding wound even when it is desperate; that is the existing rule for long tasks and it stands.
