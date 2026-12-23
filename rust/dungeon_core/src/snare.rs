@@ -1261,6 +1261,7 @@ mod tests {
             ring: "far".to_string(),
             tombs_taken: Vec::new(),
             hand: None,
+            ..Default::default()
         };
         let (mut water, mut levers) = (0, 0);
         for seed in [3, 7, 11, 15] {

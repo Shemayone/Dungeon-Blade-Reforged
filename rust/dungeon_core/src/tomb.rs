@@ -2243,6 +2243,7 @@ mod tests {
                 ring: "near".into(),
                 tombs_taken: taken.iter().map(|t| t.to_string()).collect(),
                 hand: None,
+                ..Default::default()
             },
             &mut |_| {},
         );
@@ -2489,6 +2490,7 @@ mod tests {
                 ring: "middle".into(),
                 tombs_taken: vec!["mothers_ear".into(), "weighing_hall".into()],
                 hand: None,
+                ..Default::default()
             },
             &mut |_| {},
         );

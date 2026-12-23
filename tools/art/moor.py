@@ -444,6 +444,114 @@ def scenery():
     return strip
 
 
+GROUND = ['heather', 'bracken', 'sedge', 'scree', 'high_turf', 'peat',
+          'bog', 'shallow', 'deep']
+WATER = ['#0f1a22', '#152631', '#1b3340', '#24424e', '#31545d', '#456d70', '#6d928c', '#a3bdb0']
+FERN = ['#2a2019', '#3f2b1c', '#5a3a20', '#784d26', '#94652f', '#b0813e']
+
+
+def ground_patch(kind):
+    """Four by four tiles of one kind of ground, joining on every side."""
+    side = 128
+    r = Random(4100+GROUND.index(kind))
+    im = Image.new("RGB", (side*3, side*3))
+    # Drawn nine times over with the same dice, so that what crosses one
+    # edge comes back in at the other.
+    n1, n2 = noise(r, (side, side), 32), noise(r, (side, side), 9)
+    dice = r.randrange(1 << 30)
+    d = ImageDraw.Draw(im)
+    tones = {'heather': TURF[1:6], 'bracken': FERN[:4], 'sedge': TURF[2:8],
+             'scree': STONE[2:4]+TURF[4:6]+STONE[5:6], 'high_turf': TURF[4:9], 'peat': SOIL[:4],
+             'bog': SOIL[:2]+TURF[:3], 'shallow': WATER[2:6], 'deep': WATER[:4]}[kind]
+    q = Random(dice)
+    grit = [[q.uniform(-.7, .7) for _ in range(side)] for _ in range(side)]
+    for y in range(side*3):
+        for x in range(side*3):
+            u, v = x % side, y % side
+            t = len(tones)/2 + 1.1*n1(u, v) + .8*n2(u, v) + grit[v][u]
+            d.point((x, y), tones[max(0, min(len(tones)-1, int(t)))])
+    marks = Random(dice+1)
+    things = []
+    count = {'heather': 95, 'bracken': 120, 'sedge': 150, 'scree': 62, 'high_turf': 210,
+             'peat': 40, 'bog': 70, 'shallow': 60, 'deep': 26}[kind]
+    for _ in range(count):
+        things.append((marks.randrange(side), marks.randrange(side), marks.randrange(1 << 30)))
+    for y, x, die in sorted((y, x, die) for x, y, die in things):
+        for oy in (0, side, 2*side):
+            for ox in (0, side, 2*side):
+                m = Random(die)
+                a, b = x+ox, y+oy
+                if kind == 'heather':
+                    heather(d, m, a, b, m.randint(2, 4))
+                elif kind == 'bracken':
+                    for k in range(-2, 3):
+                        tone = FERN[m.randint(2, 5)]
+                        d.line((a, b, a+k*3, b-4+abs(k)), tone)
+                        d.point((a+k*3, b-3+abs(k)), FERN[5])
+                elif kind == 'sedge':
+                    tuft(d, m, a, b, m.randint(4, 8), 7)
+                elif kind == 'scree':
+                    rock(d, m, a, b, m.randint(4, 11), m.randint(3, 6), m.choice([-1, 0, 0]))
+                elif kind == 'high_turf':
+                    d.line((a, b, a+m.randint(2, 6), b-1), TURF[m.randint(6, 10)])
+                elif kind == 'peat':
+                    d.line((a, b, a+m.randint(3, 9), b), SOIL[m.choice([0, 3, 4])])
+                elif kind == 'bog':
+                    if m.random() < .45:
+                        k = m.randint(3, 7)
+                        d.ellipse((a-k, b-k//2, a+k, b+k//2), WATER[1])
+                        d.line((a-k+2, b-k//2+1, a+k-3, b-k//2+1), WATER[4])
+                    else:
+                        tuft(d, m, a, b, m.randint(2, 6), 6)
+                else:
+                    k = m.randint(3, 8)
+                    d.line((a-k, b, a+k, b), WATER[5 if kind == 'shallow' else 3])
+                    if m.random() < .4:
+                        d.line((a-k//2, b-1, a+k//3, b-1), WATER[6 if kind == 'shallow' else 4])
+    return im.crop((side, side, side*2, side*2))
+
+
+def ground():
+    """What grows and lies between the mounds, nine kinds down the sheet.
+    Each is sixteen patches of four by four tiles, one for every way the
+    same ground goes on: N, E, S, W are bits 0..3, as on the old road. The
+    open sides are ragged and let the moor through."""
+    side = 128
+    sheet = Image.new("RGBA", (side*4, side*4*len(GROUND)))
+    for row, kind in enumerate(GROUND):
+        patch = ground_patch(kind)
+        wet = kind in ('bog', 'shallow', 'deep')
+        for mask in range(16):
+            r = Random(977*row+mask)
+            rag = [noise(r, (side, side), step) for step in (13, 5)]
+            tile = patch.convert("RGBA")
+            px = tile.load()
+            for y in range(side):
+                for x in range(side):
+                    u, v = x % 32, y % 32
+                    away = [v, 31-u, 31-v, u]
+                    left = [away[k] for k in range(4) if not mask >> k & 1]
+                    if not left:
+                        continue
+                    depth = min(left)
+                    # Round the corner between two open sides.
+                    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+                        if not mask >> a & 1 and not mask >> b & 1:
+                            p, q = max(0, 17-away[a]), max(0, 17-away[b])
+                            depth = min(depth, 17-(p*p+q*q)**.5)
+                    reach = (2.4 if wet else 4.2) + 2.2*rag[0](x, y) + 1.8*rag[1](x, y)
+                    if not wet:
+                        reach += r.uniform(-2.2, 2.2)
+                    if depth < reach:
+                        px[x, y] = (0, 0, 0, 0)
+                    elif wet and kind != 'deep' and depth < reach+1.6:
+                        px[x, y] = tuple(bytes.fromhex(SOIL[1 if kind == 'bog' else 0][1:]))+(255,)
+                    elif kind == 'shallow' and depth < reach+2.8:
+                        px[x, y] = tuple(bytes.fromhex(WATER[5][1:]))+(255,)
+            sheet.paste(tile, (mask % 4*side, row*side*4 + mask//4*side))
+    return sheet
+
+
 def pair(w, h, style):
     out = Image.new("RGBA", (w*2, h))
     for variant in (0, 1):
@@ -455,6 +563,7 @@ def build():
     return {'surface/moor.png': meadow(),
             'surface/crown.png': crown(),
             'surface/old_road.png': old_road(),
+            'surface/ground.png': ground(),
             'surface/landmarks.png': scenery(),
             'surface/cairn.png': pair(192, 192, 0),
             'surface/barrow.png': pair(320, 288, 1),

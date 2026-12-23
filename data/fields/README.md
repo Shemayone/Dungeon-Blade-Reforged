@@ -26,7 +26,7 @@ The last two rings hold no field when the region is made. After the ending the o
 
 | Profile | Fields in ten | Size | Mounds | Cairn / barrow / great barrow | Maze |
 | --- | --- | --- | --- | --- | --- |
-| `cairn_scatter` | 4 | 240 by 160 | 40 to 60 | 70 / 30 / 0 | none |
+| `cairn_scatter` | 4 | 288 by 192 | 40 to 60 | 70 / 30 / 0 | none |
 | `barrow_field` | 3 | 360 by 240 | 80 to 100 | 20 / 62 / 18 | none |
 | `maze_field` | 2 | 360 by 240 | 90 to 110 | 20 / 60 / 20 | 11 to 12 districts, 350 to 450 rooms, 250 to 400 side crypts |
 | `deep_field` | one in the region | 360 by 240 | 95 to 110 | 20 / 56 / 24 | 12 districts, 380 to 450 rooms, 280 to 400 side crypts, the deep below |

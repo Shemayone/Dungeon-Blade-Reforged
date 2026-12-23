@@ -358,6 +358,7 @@ mod tests {
             ring: "far".to_string(),
             tombs_taken: vec!["tithe_gate".to_string()],
             hand: None,
+            ..Default::default()
         };
         let mut w = crate::field::roll(seed, &params);
         w.no_wandering = true;
@@ -495,6 +496,7 @@ mod tests {
             ring: "near".to_string(),
             tombs_taken: Vec::new(),
             hand: None,
+            ..Default::default()
         };
         let start = {
             let mut w = crate::field::roll(6, &params);
@@ -558,6 +560,7 @@ mod tests {
                 ring: "far".to_string(),
                 tombs_taken: vec!["tithe_gate".to_string()],
                 hand: Some(kind),
+                ..Default::default()
             };
             let w = crate::field::roll(3, &params);
             assert_eq!(w.hands[0].kind, kind);

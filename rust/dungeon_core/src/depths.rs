@@ -770,6 +770,7 @@ pub(crate) mod tests {
             ring: "far".to_string(),
             tombs_taken: Vec::new(),
             hand: None,
+            ..Default::default()
         };
         let mut w = crate::field::roll(seed, &params);
         w.no_wandering = true;
@@ -838,6 +839,7 @@ pub(crate) mod tests {
                 ring: "far".to_string(),
                 tombs_taken: Vec::new(),
                 hand: None,
+                ..Default::default()
             },
         );
         assert!(far.depths().is_none(), "a maze field has no deep");

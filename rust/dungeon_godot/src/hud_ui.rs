@@ -446,6 +446,17 @@ fn day(c: &mut Gd<CanvasItem>, world: &World, centre: Vector2) {
 
 /// Show the common slope under the individual barrows at low zoom.
 pub(crate) fn moor_colour(world: &World, pos: dungeon_core::GridPos) -> [u8; 3] {
+    use dungeon_core::Cover;
+    match world.levels[pos.level].tile(pos.x, pos.y).cover() {
+        Some(Cover::Heather) => return [74, 72, 62],
+        Some(Cover::Bracken) => return [92, 66, 38],
+        Some(Cover::Sedge) => return [76, 94, 50],
+        Some(Cover::Scree) => return [90, 88, 78],
+        Some(Cover::Peat) => return [56, 44, 36],
+        // High turf takes the light of the hill it is on, if any.
+        Some(Cover::HighTurf) if world.crown().is_none() => return [92, 104, 58],
+        _ => {}
+    }
     let Some((center, radius)) = world.crown().filter(|(p, _)| p.level == pos.level) else {
         return [58, 82, 44];
     };
@@ -518,6 +529,14 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             } else if here.level == 0 && matches!(tile, dungeon_core::Tile::Grass { .. }) {
                 let [r, g, b] = moor_colour(world, dungeon_core::GridPos::new(here.level, x, y));
                 Color::from_rgba8(r, g, b, 255)
+            } else if matches!(tile, dungeon_core::Tile::Bog { .. }) {
+                Color::from_rgba8(30, 40, 38, 255)
+            } else if let dungeon_core::Tile::Water { deep } = tile {
+                if deep {
+                    Color::from_rgba8(34, 60, 96, 255)
+                } else {
+                    Color::from_rgba8(58, 96, 122, 255)
+                }
             } else if tile.is_walkable() {
                 floor
             } else {

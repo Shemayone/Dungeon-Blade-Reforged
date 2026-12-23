@@ -143,6 +143,76 @@ pub(crate) fn old_road_frame(world: &dungeon_core::World, p: dungeon_core::GridP
     mask + 16 * (p.x * 17 + p.y * 11 + p.x * p.y).rem_euclid(3) as u32
 }
 
+/// The kinds of ground lying on a surface tile, the lowest first: the row
+/// of each in `surface/ground.png`, and on which sides it goes on.
+pub(crate) fn ground_layers(level: &dungeon_core::Level, x: i32, y: i32) -> Vec<(i32, i32)> {
+    const BOG: i32 = 6;
+    let kind = |x: i32, y: i32| match level.tile(x, y) {
+        Tile::Bog { .. } => Some(BOG),
+        Tile::Water { deep } => Some(BOG + 1 + i32::from(deep)),
+        tile => tile.cover().map(|c| c as i32),
+    };
+    let sides = |x: i32, y: i32| {
+        dungeon_core::Dir8::ALL[..4].iter().map(move |d| {
+            let (dx, dy) = d.delta();
+            (x + dx, y + dy)
+        })
+    };
+    // What a causeway was carried over shows at its sides.
+    let under = |x: i32, y: i32| {
+        if level.tile(x, y) != Tile::Path {
+            return None;
+        }
+        let wet: Vec<i32> = sides(x, y)
+            .filter_map(|(a, b)| kind(a, b).filter(|&k| k >= BOG))
+            .collect();
+        let most = wet.iter().copied().max()?;
+        (wet.len() > 1).then_some(most.min(BOG + 1))
+    };
+    let around: Vec<Option<i32>> = sides(x, y)
+        .map(|(a, b)| {
+            // The moor goes on past the edge of the field.
+            if level.in_bounds(a, b) {
+                kind(a, b).or_else(|| under(a, b))
+            } else {
+                kind(x, y)
+            }
+        })
+        .collect();
+    let mask = |same: &dyn Fn(i32) -> bool| {
+        around
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| k.is_some_and(same))
+            .fold(0, |m, (i, _)| m | 1 << i)
+    };
+    let wet = |k: i32| k >= BOG;
+    match kind(x, y) {
+        Some(k) if k < BOG => vec![(k, mask(&|o| o == k))],
+        Some(BOG) => vec![(BOG, mask(&wet))],
+        Some(k) => {
+            let mut layers = Vec::new();
+            if around.contains(&Some(BOG)) {
+                layers.push((BOG, mask(&wet)));
+            }
+            layers.push((BOG + 1, mask(&|o| o > BOG)));
+            if k == BOG + 2 {
+                layers.push((k, mask(&|o| o == k)));
+            }
+            layers
+        }
+        None => under(x, y).map(|k| (k, 15)).into_iter().collect(),
+    }
+}
+
+/// Where a layer of a tile lies on the ground sheet, in tiles.
+pub(crate) fn ground_source((row, mask): (i32, i32), x: i32, y: i32) -> (i32, i32) {
+    (
+        mask % 4 * 4 + x.rem_euclid(4),
+        row * 16 + mask / 4 * 4 + y.rem_euclid(4),
+    )
+}
+
 /// The outer few tiles of the painting are the shadow beyond the bank.
 /// Both the map and the field sample the same rectangle, before the mounds.
 pub(crate) fn crown_area(world: &dungeon_core::World) -> Option<Rect2i> {
@@ -268,6 +338,15 @@ impl Art {
                 c.draw_texture_rect_region(&bank, dest, Rect2::new(corner, step));
             }
         }
+        if let Some(ground) = self.sheet("surface/ground") {
+            for layer in ground_layers(&world.levels[0], pos.x, pos.y) {
+                let (u, v) = ground_source(layer, pos.x, pos.y);
+                let source = Vector2::new(u as f32, v as f32) * TILE;
+                c.draw_texture_rect_region(&ground, dest, Self::cell_rect(source));
+            }
+        } else if matches!(tile, Tile::Bog { .. } | Tile::Water { .. }) {
+            return false;
+        }
         if tile == Tile::Path {
             let p = dungeon_core::GridPos::new(0, pos.x, pos.y);
             return self.blit_sheet(c, "surface/old_road", old_road_frame(world, p), at, false);
@@ -309,7 +388,10 @@ impl Art {
                 }
             }
         }
-        matches!(tile, Tile::Grass { .. })
+        matches!(
+            tile,
+            Tile::Grass { .. } | Tile::Bog { .. } | Tile::Water { .. }
+        )
     }
 
     pub fn load() -> Self {
@@ -674,7 +756,7 @@ impl Art {
                 self.blit(c, "spr_grass_new", look, dest);
                 self.blit_sheet(c, "surface/features", 7 + look, at, false)
             }
-            Tile::Grass { variant } => self.blit(c, "spr_grass_new", variant as u32, dest),
+            Tile::Grass { variant } => self.blit(c, "spr_grass_new", variant as u32 % 32, dest),
             Tile::Mound(piece) => {
                 // The corner pieces of the mound are see-through.
                 self.blit(c, "spr_grass_new", piece as u32 % 21, dest);

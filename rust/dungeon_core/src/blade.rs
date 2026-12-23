@@ -1340,6 +1340,7 @@ mod tests {
             ring: "middle".into(),
             tombs_taken: vec!["mothers_ear".into(), "weighing_hall".into()],
             hand: None,
+            ..Default::default()
         };
         let mut w = World::new_game_in(0, "Ansa", b.character(), Some(b), &params, &mut |_| {});
         w.no_wandering = true;
@@ -1355,6 +1356,7 @@ mod tests {
             ring: "far".to_string(),
             tombs_taken: vec!["tithe_gate".to_string()],
             hand: None,
+            ..Default::default()
         };
         let mut w = crate::field::roll(seed, &params);
         w.no_wandering = true;

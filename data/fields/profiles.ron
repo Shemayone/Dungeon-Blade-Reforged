@@ -53,7 +53,8 @@ FieldProfiles(
             summary: "Forty to sixty small cairns on open moor. Crypts of one to three chambers and nothing beneath them.",
             weight: 4,
             rings: ["near", "middle", "far", "beyond", "beyond_dark"],
-            size: (240, 160),
+            // Room between the plots and rows for the moor itself.
+            size: (288, 192),
             margin: 12,
             mounds: (40, 60),
             mound_spacing: 12,

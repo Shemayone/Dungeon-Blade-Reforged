@@ -67,10 +67,13 @@ fn seeds() -> u64 {
 }
 
 fn field(seed: u64, ring: &str) -> World {
+    // Every lie of the land in turn: none may hold more than another.
+    let lies = dungeon_core::lie::lies();
     generate(
         seed,
         &FieldParams {
             ring: ring.to_string(),
+            lie: lies[seed as usize % lies.len()].id.clone(),
             ..FieldParams::default()
         },
     )
