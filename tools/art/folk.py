@@ -12,10 +12,11 @@ def smith():
     leg(f, "farleg", (35.8, 40), (40.6, 48), (41.4, 56), "leather", 1., -.04)
     leg(f, "leg", (26.4, 40), (21.4, 48), (18.4, 56), "leather", 1.1, -.08)
     for p, x, y in (("farboot", 41.8, 57.6), ("boot", 18.4, 57.6)):
-        shoe(f, p, x, y, "black", .06, 6.6)
-        f.limb(p, [(x + .4, y - 7, 3.3), (x, y - 2, 2.6)], "black", (p,), bias=.05)
-        f.stroke([(x - 3, y - 5.6), (x + 3.8, y - 5.6)], .24, .45, p)
-    chest(f, "skin", w=1.12)
+        shoe(f, p, x, y, "leather", -.06, 6.6)
+        f.limb(p, [(x + .4, y - 7, 3.5), (x, y - 2, 2.8)], "leather", (p,), bias=-.08)
+        for k in (6, 3.4):
+            f.stroke([(x - 3, y - k), (x + 3.8, y - k + .6)], -.34, .45, p)
+    chest(f, "skin", w=1.2)
     f.cloth("apron", [(26.6, 23.4), (24, 36), (22.6, 53)], [(36.8, 23.4), (40, 36), (39.6, 52)], "leather", 3.1, .2, deep=.22, bias=-.02, ragged=.05, slope=.34)
     f.stroke([(26.8, 24.4), (36.6, 24.4)], .30, .5, "apron")
     for x, y in ((28, 43), (35, 47), (31, 51), (36, 41)):        # burns
@@ -26,7 +27,7 @@ def smith():
     f.art(30, 36, "bccd\nckkd\nckke\nbcde", {**GOLD, "k": "1f0d0c"})
     neck(f, "skin", w=1.25)
     # The hammer stands on the shoulder of its own light.
-    fore(f, (40.6, 22), (47.4, 27), (45.2, 31.4), "skin", 1.12, cuff="leather", r=2.6)
+    fore(f, (40.6, 22), (47.4, 27), (45.2, 31.4), "skin", 1.2, cuff="leather", r=2.7)
     x, y = fist_at()
     f.limb("haft", [(x, y + 8, .9), (x, y - 13, .9)], "leather", bias=.12)
     f.limb("head", [(x - 2.6, y - 15, 2.9), (x + 7.2, y - 15, 3.1)], "iron", bias=.08)
@@ -34,30 +35,34 @@ def smith():
         f.limb("cap", [(x + d, y - 17.8, 1.1), (x + d, y - 12.2, 1.1)], "steel", (), bias=.06, line=1)
     f.limb("cap", [(x, y - 18.2, 1.2), (x, y - 11.8, 1.2)], "gold", (), bias=-.06, line=1)
     closed(f, "skin")
-    arm(f, "arm", (19.6, 22.4), (13.4, 30.6), (16.4, 38.4), "skin", 1.34)
+    arm(f, "arm", (19.6, 22.4), (13.4, 30.6), (16.4, 38.4), "skin", 1.42)
     bracer(f, "bracer", (14.2, 33.6), (15.9, 38), "leather", 3, ("arm",))
     f.dot(14, 35, HEX["gold"][5]); f.dot(17, 34, HEX["gold"][6])
     hang(f, 17.4, 41, "skin")
     f.limb("tongs", [(15.4, 38.4, .7), (18.4, 43, .8), (17.6, 48.6, .7)], "iron", (), bias=.16)
     f.limb("tongs", [(18.6, 38.2, .7), (18.4, 43, .8), (20.4, 48.4, .7)], "iron", ("tongs",), bias=.2)
+    f.shade(20, 45, 5, 5, .22, 0, "leg"); f.shade(22, 47, 4, 5, .24, 0, "apron")
     f.art(17, 47, "rRr.\nRSYr\nSYWR\nRYWS\n.SYR\n.rRr\n..r.", heroes.FIRES, "hot", True)
     f.art(27, 3, """
-.....hhHHJ....
-...hhHHJJjJ...
-..hHHJHJJjjJ..
-..hHhHHJJHjj..
-..hh1RRRRRSS..
-.hh.22344556..
-.hh.1122k112..
-.h122kk34kk4..
-..h23kw35wk5..
-..h1233455566.
-..hh1234k556..
-..hHhhhkkhJ...
-...HJhHJJJjJ..
-...hHJJHJJj...
-....hHJHJj....
-.....hHJj.....
+.....hhHHJ.....
+...hhHHJJJjJ...
+..hhHJJHJJjjJ..
+.hhHHJHJJJjJjJ.
+.hhRRRRRRRSSSS.
+.hh.1223445566.
+.hh.12hhhh5hHJ.
+.h12.1kkk34kk5.
+.h1231kwk35kw5.
+.hh12334455566.
+.hhH1233445k66.
+..hHHhhHHkkHJ..
+..hHJHhkkkkHJj.
+...hHJHHkkHJJj.
+...hHHJHJHJJj..
+....hHJHJHJj...
+.....hHJHJj....
+......hHJj.....
+.......hJ......
 """, {**keys("skin"), "h": HEX["auburn"][1], "H": HEX["auburn"][3], "J": HEX["auburn"][4], "j": HEX["auburn"][6],
       "R": HEX["leather"][3], "S": HEX["leather"][5], "k": "1a0c10", "w": "e8dcb8"}, "head")
     return f
@@ -107,27 +112,26 @@ eFEFFFEFFFE
     f.stroke([(13.4, 28.6), (18.8, 31.4)], .24, .6, "rolledn")
     f.lump("hand", 22, 37.4, 2.5, 2.2, "skin", .2, joins=("arm",))
     f.stroke([(22, 37), (24.4, 37.4)], -.3, .3, "hand")
-    neck(f, "skin", w=1.05)
     f.limb("shawl2", [(24.4, 21, 2.2), (30, 23.4, 1.6), (36.8, 21, 2)], "moss", (), bias=.08)
-    f.art(24, 0, """
-...............
-......2344555..
-.....223344556.
-.23.2233445556.
-2345k2234454565
-23456k22344aaa.
-223455k344b4556
-.22345k33b45566
-.1223kk1122123.
-..122bkbkkbkkb.
-..122aabkwbkwc.
-..11abbccdccdd.
-...1.abbcddcde.
-.....aabcddkk..
-.....aabRRSSc..
-......aabcdd...
-.......abcd....
-""", {**keys("corpse"), **dict(zip("abcde", HEX["skin"][2:7])), "k": "1a0c10", "w": "cfe0d4", "R": HEX["red"][3], "S": HEX["red"][4]}, "head")
+    f.art(26, 1, """
+.....hhHHHJJ...
+....hhHHHJJJJ..
+.hH.hHHJJJHJJj.
+hHJHhHJJJHJJjj.
+hHJJhHJJHaaabj.
+hhHJhHHaabccdd.
+.hhhhHaakkckkk.
+..hhHHabkwckwc.
+...hHhabbccdde.
+...hHhabbcckdd.
+....hhaabcccdd.
+....h.aabRRSS..
+......aabbccc..
+......aaabbc...
+......aabb.....
+......aabb.....
+.....aabbc.....
+""", {"h": HEX["corpse"][2], "H": HEX["corpse"][3], "J": HEX["corpse"][4], "j": HEX["corpse"][5], **dict(zip("abcde", HEX["skin"][2:7])), "k": "1a0c10", "w": "e6e2d0", "R": HEX["red"][2], "S": HEX["red"][3]}, "head")
     return f
 
 
@@ -140,9 +144,9 @@ def goldsmith():
         shoe(f, p, x, y, "leather", .04, 6.4)
         f.limb(p, [(x + .4, y - 6, 3.1), (x, y - 2, 2.5)], "leather", (p,), bias=.02)
         f.limb(p + "t", [(x - 2.6, y - 7, 1), (x + 3.4, y - 7, 1)], "fur", (), bias=.14)
-    f.limb("body", [(30, 22, 7.6), (30.6, 28, 9.4), (31, 34, 9.8), (31, 39, 8.6)], "leather", (), bias=-.04, gain=.8)
+    f.limb("body", [(30, 22, 7.6), (30.6, 28, 9.8), (31.4, 34, 10.8), (31, 40, 9)], "leather", (), bias=-.04, gain=.8)
     f.swell("body", 33, 33, 7, 6, 0, .04)
-    f.cloth("apron", [(25, 27), (22.4, 39), (22.4, 52)], [(38, 27), (41, 39), (39.6, 51)], "teal", 3.2, .2, deep=.20, bias=-.04, hem="gold", slope=.3)
+    f.cloth("apron", [(24.6, 27), (21.4, 38), (21.6, 53)], [(38.4, 27), (42.6, 38), (40.6, 52)], "teal", 3.2, .2, deep=.24, bias=-.10, hem="gold", slope=.3)
     f.limb("strap", [(25.6, 27, 1), (24.6, 20, 1)], "teal", (), bias=.02)
     f.limb("strap", [(37.6, 27, 1), (37, 20, 1)], "teal", (), bias=.12)
     belt(f, [(21.6, 38, 1.5), (31, 40.2, 1.7), (40.6, 38, 1.4)], bias=.04, studs=((25, 39), (36, 40)))
@@ -154,11 +158,11 @@ def goldsmith():
     fore(f, (39.4, 24), (46.8, 28), (45.2, 31.6), "skin", 1.02, cuff="gold", r=2.3, cbias=-.06)
     f.limb("rolled", [(39.2, 23.6, 4.4), (43.6, 26, 3.5)], "bone", (), bias=-.06, gain=.78)
     # The glass, with a coin of light in it.
-    f.limb("haft", [(44.2, 35.6, .9), (44.2, 25, .8)], "gold", (), bias=.02)
-    f.lump("rim", 44.4, 19, 5.8, 5.8, "gold", bias=-.02)
-    f.lump("glass", 44.4, 19, 4.3, 4.3, "teal", bias=.12)
-    f.stroke([(41.8, 19), (43, 16.6), (45, 15.8)], .5, .6, "glass")
-    f.dot(46, 21, HEX["gold"][7]); f.dot(45, 21, HEX["gold"][6]); f.dot(46, 20, HEX["gold"][6])
+    f.limb("haft", [(43.6, 35.6, .9), (45.4, 25, .8)], "gold", (), bias=.02)
+    f.lump("rim", 46.4, 19, 5.8, 5.8, "gold", bias=-.02)
+    f.lump("glass", 46.4, 19, 4.3, 4.3, "teal", bias=.12)
+    f.stroke([(43.8, 19), (45, 16.6), (47, 15.8)], .5, .6, "glass")
+    f.dot(48, 21, HEX["gold"][7]); f.dot(47, 21, HEX["gold"][6]); f.dot(48, 20, HEX["gold"][6])
     closed(f, "skin")
     arm(f, "arm", (19.6, 24.6), (13.6, 32), (17.6, 38.4), "skin", 1.18)
     f.limb("rolledn", [(20, 24, 5), (15.6, 29.6, 4.1)], "bone", (), bias=-.14, gain=.78)
@@ -166,33 +170,32 @@ def goldsmith():
     bracer(f, "ringn", (15.6, 35), (16.8, 37), "gold", 2.4, ("arm",), bias=-.04)
     hang(f, 18.6, 40.6, "skin")
     f.art(16, 42, ".cd.\nc..e\nb..e\n.de.", GOLD, "bangle")
-    f.art(26, 1, """
-.....45566....
-...23455667...
-..2334556677..
-.12334455667..
-.1233445566k6.
-.122kk34kkk4..
-hh12kkw3kwk4..
-hh1233345666..
-.h12hhhk5566..
-.hHhHHJkkJJJ..
-hhHHJJJHJJJjJ.
-hHHJHJJJJjJjj.
-hhHJJHJJJJjjj.
-.hHHJJHJJJjJj.
-.hhHJJHJJjJj..
-..hHJHJJJjJj..
-..hhHJJHJjj...
-...hHJHJJjj...
-...hhHJJjJ....
-....hHJJjj....
-....ggGGGg....
-....hHJJj.....
-.....hJj......
-......J.......
+    f.art(27, 2, """
+.....34556....
+...234455666..
+..223344556667.
+..223344556667.
+..h22hhh45hhh..
+.hh12kkk34kkk..
+.hH12kwk35kwk..
+.hHh1233445566.
+.hHh1233445566.
+.hHHhhJkkkJJJ..
+hhHJJHJJJJJjJJ.
+hHJJHJJHJJJjJj.
+hHJHJJHJJHJjjJj
+hHJHJHJJHJJjJjj
+hHHJHJJHJJHJjJj
+.hHJHJJHJJHJjj.
+.hhHJHJJhJHJjJ.
+..hHJHJh.hHJjj.
+..hHJHJh.hHJJj.
+...GGGg...GGGe.
+...hHJJ...hHJj.
+....hJj...hJJ..
+....hJ.....Jj..
 """, {**keys("skin"), "h": HEX["auburn"][2], "H": HEX["auburn"][3], "J": HEX["auburn"][4], "j": HEX["auburn"][6],
-      "k": "1a0c10", "w": "e8dcb8", "g": HEX["gold"][3], "G": HEX["gold"][5]}, "head")
+      "k": "1a0c10", "w": "e8dcb8", "g": HEX["gold"][3], "G": HEX["gold"][5], "e": HEX["gold"][6]}, "head")
     return f
 
 

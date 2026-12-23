@@ -36,6 +36,7 @@ RAMPS = {
     "violet": "10071a 220e2c 391843 57265c 7a3a76 a0568c c47e9e e6b2b8",
     "moss": "0a0f0c 141d13 23301c 364827 4f6335 718349 9da769 cfcf98",
     "corpse": "120e18 27202e 41384c 5f5468 81758a a59aa2 cbc2bb eee7d6",
+    "bog": "0b0d0c 191d18 2b3125 434932 5e6345 80805b a8a37b d4cba4",
     "teal": "080f14 11202a 1c3740 2c5557 44796f 6aa089 9cc6a4 d2e8c4",
 }
 
