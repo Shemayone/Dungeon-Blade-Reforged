@@ -323,6 +323,7 @@ pub struct World<
     DeepTalk = crate::deep_talk::DeepTalk,
     Country = crate::country::Abroad,
     Open = crate::wild::Wild,
+    Setting = crate::wild::Setting,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -592,6 +593,9 @@ pub struct World<
     /// The hexagon of open country this world is, if it is no field, and
     /// what the looter has found out there (`wild.rs`).
     pub(crate) wild: Open,
+    /// The hexagon round a field, and where on it the field's own ground
+    /// lies (`wild.rs`). Fields made before there was one have none.
+    pub(crate) setting: Setting,
 }
 
 impl World {
@@ -729,6 +733,7 @@ impl World {
             deep_talk: Default::default(),
             country: Default::default(),
             wild: Default::default(),
+            setting: Default::default(),
         }
     }
 

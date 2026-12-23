@@ -685,7 +685,10 @@ impl World {
 
     /// The ground's one roll for an encounter, at a share of its chance.
     pub(crate) fn risk_here(&mut self, percent: u32, events: &mut Vec<Event>) {
-        let at = self.country.at.or(self.wild.ground);
+        let on_foot = self
+            .hexagon()
+            .filter(|_| self.on_open_land(self.player().pos));
+        let at = self.country.at.or(on_foot);
         let Some(at) = at.filter(|_| !self.no_wandering) else {
             return;
         };
@@ -885,7 +888,7 @@ impl World {
         {
             let night = n > 6;
             let trouble = Trouble::from_d6(if night { n - 6 } else { n }, night);
-            if self.country.at.is_some() || self.wild.ground.is_some() {
+            if self.country.at.is_some() || self.on_open_land(self.player().pos) {
                 self.meet_abroad(trouble, night, &mut events);
             }
         }

@@ -40,6 +40,22 @@ pub struct Wild {
     pub(crate) roam: Roam,
 }
 
+/// The hexagon a field is to be made on, and the seed of the land.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Site {
+    pub hex: Hex,
+    pub seed: u64,
+}
+
+/// What lies round a field: the hexagon it stands on, and the part of the
+/// level that is the field's own: left, top, width, height. Past that it is
+/// open country, up to the edge.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Setting {
+    pub(crate) hex: Option<Hex>,
+    pub(crate) own: (i32, i32, i32, i32),
+}
+
 /// What goes with the looter and the camp.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Roam {
@@ -135,7 +151,7 @@ pub fn generate(seed: u64, h: Hex) -> World {
 /// What is wrong with the ground of a hexagon, if anything: a side that
 /// leads somewhere and cannot be walked to from its middle, or a mound.
 pub fn faults(world: &World) -> Vec<String> {
-    let (Some(h), Some(from)) = (world.wild.ground, world.camp.trailhead) else {
+    let (Some(h), Some(from)) = (world.hexagon(), world.camp.trailhead) else {
         return vec!["it is no open country".into()];
     };
     let mouths: Vec<(i32, i32)> = world.mounds().iter().map(|(p, _)| (p.x, p.y + 1)).collect();
@@ -162,6 +178,23 @@ impl World {
     /// The hexagon of open country the looter is walking, if they are.
     pub fn in_the_wild(&self) -> Option<Hex> {
         self.wild.ground
+    }
+
+    /// The hexagon whose ground this world is: open country, or a field
+    /// with the country round it.
+    pub fn hexagon(&self) -> Option<Hex> {
+        self.wild.ground.or(self.setting.hex)
+    }
+
+    /// Whether a place is open country: any of it on a hexagon without a
+    /// field, and what lies round a field on one with.
+    pub fn on_open_land(&self, at: GridPos) -> bool {
+        if at.level != SURFACE {
+            return false;
+        }
+        let (x, y, w, h) = self.setting.own;
+        let own = (x..x + w).contains(&at.x) && (y..y + h).contains(&at.y);
+        self.wild.ground.is_some() || self.setting.hex.is_some() && !own
     }
 
     /// The hexagons where lone cairns have been seen, and how many each.
@@ -193,7 +226,7 @@ impl World {
     /// What a step on the open country costs, in percent of a step on the
     /// open moor. The whole hexagon goes by what the map says of it.
     pub(crate) fn wild_pace(&self, at: GridPos) -> u32 {
-        let Some(h) = self.wild.ground.filter(|_| at.level == SURFACE) else {
+        let Some(h) = self.hexagon().filter(|_| self.on_open_land(at)) else {
             return 100;
         };
         let m = map();
@@ -208,14 +241,13 @@ impl World {
 
     /// Whether a tile lies past the edge of the ground in hand.
     pub fn past_the_edge(&self, at: GridPos) -> bool {
-        self.wild.ground.is_some() && at.level == SURFACE && !ground::inside(at.x, at.y)
+        at.level == SURFACE && self.hexagon().is_some() && !ground::inside(at.x, at.y)
     }
 
     /// What a step past the edge comes to.
     pub(crate) fn edge_step(&self, target: GridPos) -> Event {
         let place = self
-            .wild
-            .ground
+            .hexagon()
             .map(|h| ground::place_of(h, target.x, target.y));
         match place.and_then(|p| Some((ground::hex_at(p)?, p))) {
             Some((to, place)) if map().turns(to).is_some() => Event::Edge(to, place),
@@ -225,15 +257,15 @@ impl World {
 
     /// After every action on the open country.
     pub(crate) fn wild_settle(&mut self, spent: u32, events: &mut Vec<Event>) {
-        let Some(h) = self.wild.ground.filter(|_| self.over.is_none()) else {
+        let Some(h) = self.hexagon().filter(|_| self.over.is_none()) else {
             return;
         };
         let level = self.player().pos.level;
-        if level == CRYPTS {
+        if level == CRYPTS && self.wild.ground.is_some() {
             // Whoever has dug has a trip to settle up in camp.
             self.country.from_camp = false;
         }
-        if level != SURFACE || self.country.met.is_some() {
+        if !self.on_open_land(self.player().pos) || self.country.met.is_some() {
             return;
         }
         self.wild.roam.trod += spent / crate::action::cost::STEP;
@@ -298,7 +330,7 @@ impl World {
             self.set_on_trail(true);
             self.look_round(h, &mut Vec::new());
         }
-        if self.wild.ground.is_none() {
+        if self.hexagon().is_none() || self.at_camp() || self.country.at.is_some() {
             return;
         }
         let to = match what {
@@ -336,7 +368,9 @@ impl World {
         let p = self.player().pos;
         format!(
             "ground {} at {},{},{} cairns {} known {} walkers {} beasts {:?}",
-            self.wild.ground.map_or(-1, i32::from),
+            self.hexagon()
+                .filter(|_| !self.at_camp() && self.country.at.is_none())
+                .map_or(-1, i32::from),
             p.level,
             p.x,
             p.y,
@@ -451,7 +485,7 @@ fn stand(world: &mut World, at: GridPos) {
 }
 
 /// Sets the looter on the country map, out of the world of the open
-/// country, at a hexagon.
+/// country or off the field in hand, at a hexagon.
 fn onto_the_map(
     world: &mut World,
     h: Hex,
@@ -459,7 +493,9 @@ fn onto_the_map(
     events: &mut Vec<Event>,
 ) -> Result<(), String> {
     let walked = world.turn().saturating_sub(world.wild.roam.since);
-    change_ground(world, None, shelf, &mut |_| {})?;
+    if world.wild.ground.is_some() {
+        change_ground(world, None, shelf, &mut |_| {})?;
+    }
     world.put_out_lights();
     if let Some(gate) = world.camp.gate {
         world.player_mut().pos = gate;
@@ -476,10 +512,10 @@ fn onto_the_map(
 /// country: they are where the map has them once they have walked to the
 /// middle of the hexagon.
 pub fn to_map(world: &mut World, shelf: &mut dyn Shelf) -> Result<Vec<Event>, String> {
+    let at = world.player().pos;
     let h = world
-        .wild
-        .ground
-        .filter(|_| world.player().pos.level == SURFACE && world.over.is_none())
+        .hexagon()
+        .filter(|_| world.on_open_land(at) && world.over.is_none())
         .ok_or_else(|| words().from_above.clone())?;
     if world.road_waits() {
         return Err(words().not_here.clone());
@@ -488,7 +524,7 @@ pub fn to_map(world: &mut World, shelf: &mut dyn Shelf) -> Result<Vec<Event>, St
         return Err(why);
     }
     let mut events = Vec::new();
-    let at = world.player().pos;
+    leave_field(world);
     let steps = at.distance(GridPos::new(SURFACE, ground::WIDTH / 2, ground::HEIGHT / 2));
     let turns = steps as u64 * world.wild_pace(at) as u64 / 100;
     if turns > 0 {
@@ -506,9 +542,22 @@ pub fn to_map(world: &mut World, shelf: &mut dyn Shelf) -> Result<Vec<Event>, St
     Ok(events)
 }
 
+/// Whoever walks off a field instead of leaving by its signpost is out in
+/// the country from here on, with a trip to settle up in camp.
+fn leave_field(world: &mut World) {
+    if world.wild.ground.is_none() {
+        world.country.from_camp = false;
+        world.country.walked = 0;
+        world.wild.roam.since = world.turn();
+    }
+}
+
 /// Over the edge, as [`Event::Edge`] had it: onto the ground of the next
-/// hexagon just where the last one ended, or to the camp or the field that
-/// lies there, for the rest of the way to it.
+/// hexagon just where the last one ended, a field's as well as the open
+/// country's. The camp has no such ground, and nor has a field that was
+/// dug before there was any: there the rest of the way goes by the map. So
+/// it does to a field that the looter may not go to before they have been
+/// home.
 pub fn cross(
     world: &mut World,
     to: Hex,
@@ -516,13 +565,19 @@ pub fn cross(
     shelf: &mut dyn Shelf,
     watch: &mut dyn FnMut(&'static str),
 ) -> Result<Vec<Event>, String> {
-    if world.wild.ground.is_none() || world.over.is_some() || ground::hex_at(place) != Some(to) {
+    if world.hexagon().is_none() || world.over.is_some() || ground::hex_at(place) != Some(to) {
         return Err(words().not_beside.clone());
     }
     if let Some(why) = world.cannot_walk() {
         return Err(why);
     }
     let mut events = Vec::new();
+    leave_field(world);
+    if let Some(n) = world.field_on(to) {
+        if walk_onto(world, n, place, shelf, watch, &mut events)? {
+            return Ok(events);
+        }
+    }
     if to == map().camp() || world.field_on(to).is_some() {
         let turns = map().turns(to).unwrap_or(0) / 2;
         world.skip(turns, &mut events);
@@ -542,6 +597,54 @@ pub fn cross(
         .extend(map().round(to, map().ground(to).sight));
     world.look_for_cairns(to, &mut events);
     Ok(events)
+}
+
+/// Over the edge onto the ground of a field. False if that cannot be, with
+/// nothing changed.
+fn walk_onto(
+    world: &mut World,
+    n: usize,
+    place: Place,
+    shelf: &mut dyn Shelf,
+    watch: &mut dyn FnMut(&'static str),
+    events: &mut Vec<Event>,
+) -> Result<bool, String> {
+    let in_hand = world.region.as_ref().is_some_and(|r| r.here == n);
+    let bare = shelf.take(n)?.is_some_and(|w| w.setting.hex.is_none());
+    let barred = !in_hand
+        && (!world.country.from_camp
+            || world.silver_block().is_some()
+            || world.goods_block().is_some());
+    if bare || barred || world.wild.ground.is_none() {
+        return Ok(false);
+    }
+    if in_hand {
+        let set_out = world.country.from_camp;
+        let since = world.wild.roam.since;
+        let walked = world.country.walked + world.turn().saturating_sub(since);
+        change_ground(world, None, shelf, watch)?;
+        world.leave_country();
+        if let Some(trailhead) = world.camp.trailhead {
+            world.player_mut().pos = trailhead;
+        }
+        if set_out {
+            world.arrive_in_field(walked, events);
+        } else {
+            events.push(Event::Message(world.field_arrival(walked)));
+        }
+    } else {
+        onto_the_map(world, map().field(n), shelf, events)?;
+        match crate::region::move_field(world, n, shelf, watch) {
+            Ok(told) => events.extend(told),
+            Err(why) => {
+                events.push(Event::Message(why));
+                return Ok(true);
+            }
+        }
+    }
+    let at = world.wild_landing(ground::tile_of(map().field(n), place));
+    stand(world, at);
+    Ok(true)
 }
 
 /// Whoever has come to the camp some other way than on foot, by a rite or
@@ -808,6 +911,141 @@ mod tests {
             }
         }
         assert!(kinds.len() >= 7, "{kinds:?}");
+    }
+
+    /// A place just inside the north side of a hexagon.
+    fn doorstep(h: Hex) -> Place {
+        ground::place_of(h, ground::WIDTH / 2, ground::RIM + 3)
+    }
+
+    fn landed_by(w: &World, h: Hex, place: Place) -> bool {
+        let at = w.player().pos;
+        let (x, y) = ground::place_of(h, at.x, at.y);
+        at.level == SURFACE && (x - place.0).abs().max((y - place.1).abs()) <= 12
+    }
+
+    #[test]
+    fn a_field_lies_in_the_country_and_can_be_walked_off_and_onto() {
+        let m = map();
+        let field = m.field(0);
+        let mut w = abroad(7, field);
+        let mut shelf = MemoryShelf::default();
+        w.country.from_camp = true;
+        w.perform(Action::ComeIn);
+        assert!(w.abroad().is_none() && w.in_the_wild().is_none());
+        assert_eq!(w.hexagon(), Some(field));
+        assert!(
+            !w.on_open_land(w.player().pos),
+            "the signpost is the field's"
+        );
+        // Its surroundings are known, the mounds are not.
+        assert!(w.is_remembered(GridPos::new(SURFACE, ground::WIDTH / 2, ground::RIM + 3)));
+        let (far, _) = *w.mounds().last().unwrap();
+        assert!(!w.is_remembered(far));
+        let mounds = w.mounds().to_vec();
+        // Nobody opens the map from among the mounds without the signpost.
+        assert!(to_map(&mut w, &mut shelf).is_err());
+        let next = m
+            .beside(field)
+            .into_iter()
+            .find(|h| m.turns(*h).is_some() && !m.is_place(*h) && *h != m.camp())
+            .unwrap();
+        let steps = w.turn();
+        cross(&mut w, next, doorstep(next), &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.in_the_wild(), Some(next));
+        assert!(landed_by(&w, next, doorstep(next)));
+        assert!(w.turn() - steps <= 8, "one step");
+        assert!(!w.country.from_camp, "there is a trip to settle");
+        cross(&mut w, field, doorstep(field), &mut shelf, &mut |_| {}).unwrap();
+        assert!(w.in_the_wild().is_none() && landed_by(&w, field, doorstep(field)));
+        assert_eq!(w.mounds(), mounds, "as it was left");
+        assert!(w.on_open_land(w.player().pos));
+        // Another field is not to be had before they have been home: the
+        // map says so when they ask to go in.
+        let other = m.field(1);
+        let by = m
+            .beside(other)
+            .into_iter()
+            .find(|h| m.turns(*h).is_some() && !m.is_place(*h) && *h != m.camp())
+            .unwrap();
+        to_map(&mut w, &mut shelf).unwrap();
+        assert_eq!(w.abroad(), Some(field));
+        w.country.at = Some(by);
+        enter(&mut w, &mut shelf, &mut |_| {}).unwrap();
+        let mut barred = w.clone();
+        cross(&mut barred, other, doorstep(other), &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(barred.abroad(), Some(other));
+        assert_eq!(barred.region().unwrap().here, 0);
+        // Straight from camp they walk right onto it.
+        w.country.from_camp = true;
+        cross(&mut w, other, doorstep(other), &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.region().unwrap().here, 1);
+        assert_eq!(w.hexagon(), Some(other));
+        assert!(landed_by(&w, other, doorstep(other)));
+    }
+
+    #[test]
+    fn a_field_from_before_the_country_was_laid_round_it_is_kept_as_it_was() {
+        let m = map();
+        let field = m.field(0);
+        let next = m
+            .beside(field)
+            .into_iter()
+            .find(|h| m.turns(*h).is_some() && !m.is_place(*h) && *h != m.camp())
+            .unwrap();
+        let mut w = abroad(7, next);
+        let mut old = crate::field::generate(3, &FieldParams::default());
+        old.region = w.region.clone();
+        let mut shelf = MemoryShelf::default();
+        enter(&mut w, &mut shelf, &mut |_| {}).unwrap();
+        shelf.put(0, &old).unwrap();
+        assert!(old.hexagon().is_none());
+        let turn = w.turn();
+        cross(&mut w, field, doorstep(field), &mut shelf, &mut |_| {}).unwrap();
+        assert_eq!(w.abroad(), Some(field), "the rest of the way is the map's");
+        assert_eq!(w.turn() - turn, m.turns(field).unwrap() / 2);
+        w.perform(Action::ComeIn);
+        assert_eq!(w.levels[SURFACE].width, 360);
+        assert!(!w.on_open_land(w.player().pos));
+    }
+
+    #[test]
+    fn every_field_of_a_region_can_be_walked_to_from_all_sides() {
+        let region = crate::region::Region::new(23);
+        let mut rivers = 0;
+        for n in 0..region.slots.len() {
+            let w = crate::field::generate(region.slots[n].seed, &region.params(n));
+            assert_eq!(faults(&w), Vec::<String>::new(), "field {n}");
+            let h = map().field(n);
+            let land = ground::Land::new(23, h);
+            let (x, y, fw, fh) = w.setting.own;
+            assert_eq!(
+                (x + fw / 2, y + fh / 2),
+                (ground::WIDTH / 2, ground::HEIGHT / 2)
+            );
+            for i in w.mound_info.iter() {
+                assert!(ground::inside(i.rect.0, i.rect.1), "field {n}");
+            }
+            if ground::river_through(h) {
+                assert_ne!(region.lie(n).id, crate::lie::CROWN);
+            }
+            // The river of the map runs through it, whatever was dug there.
+            for b in 0..ground::HEIGHT {
+                for a in 0..ground::WIDTH {
+                    if land.river(a, b) > 0. && ground::inside(a, b) {
+                        rivers += 1;
+                        assert!(
+                            matches!(
+                                w.levels[SURFACE].tile(a, b),
+                                Tile::Water { .. } | Tile::Path
+                            ),
+                            "field {n} at {a}, {b}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(rivers > 1000, "{rivers}");
     }
 
     #[test]

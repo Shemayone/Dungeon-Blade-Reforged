@@ -685,47 +685,105 @@ fn apart(a: Place, b: Place) -> f32 {
     (((b.0 - a.0).pow(2) + (b.1 - a.1).pow(2)) as f32).sqrt()
 }
 
+/// Whether a river of the map runs through the ground where a hexagon's
+/// field would lie.
+pub fn river_through(h: Hex) -> bool {
+    let (x, y) = middle(h);
+    drawing().ways.rivers.iter().any(|river| {
+        river.line.windows(2).any(|leg| {
+            (0..=8).any(|n| {
+                let at = |a: i32, b: i32| a + (b - a) * n / 8;
+                (at(leg[0].0, leg[1].0) - x).abs() < 175 && (at(leg[0].1, leg[1].1) - y).abs() < 115
+            })
+        })
+    })
+}
+
 /// Whether the ground of a tile can be walked, whatever stands on it.
 fn open(t: Tile) -> bool {
     t.is_walkable() && !matches!(t, Tile::Mound(_))
 }
 
-/// Lays the country's own ground over the surface of a world.
-pub(crate) fn paint(world: &mut World, seed: u64, h: Hex) {
-    let sheet = Sheet::new(seed, corner(h), (WIDTH, HEIGHT));
-    let tiles = sheet.tiles();
-    for y in 0..HEIGHT {
-        for x in 0..WIDTH {
-            world.levels[SURFACE].set_tile(x, y, tiles[sheet.i(x, y)]);
+/// The ground of a hexagon as the country has it, before anybody has dug
+/// or built on it.
+pub(crate) struct Land {
+    seed: u64,
+    from: Place,
+    sheet: Sheet,
+    tiles: Vec<Tile>,
+}
+
+impl Land {
+    pub fn new(seed: u64, h: Hex) -> Self {
+        let sheet = Sheet::new(seed, corner(h), (WIDTH, HEIGHT));
+        let tiles = sheet.tiles();
+        Self {
+            seed,
+            from: corner(h),
+            sheet,
+            tiles,
         }
     }
-    // A stone set up long ago, here and there on the high open ground.
-    const LOT: i32 = 96;
-    let (a, b) = corner(h);
-    for cy in b.div_euclid(LOT)..=(b + HEIGHT).div_euclid(LOT) {
-        for cx in a.div_euclid(LOT)..=(a + WIDTH).div_euclid(LOT) {
-            let n = roll(seed, 50, cx, cy);
-            if n % 100 >= 34 {
-                continue;
-            }
-            let at = (
-                cx * LOT + 8 + (n >> 8) as i32 % (LOT - 16),
-                cy * LOT + 8 + (n >> 20) as i32 % (LOT - 16),
-            );
-            let (x, y) = (at.0 - a, at.1 - b);
-            if !sheet.on(x, y)
-                || !matches!(sheet.letter[sheet.i(x, y)], b'.' | b'H')
-                || !matches!(tiles[sheet.i(x, y)], Tile::Grass { .. })
-            {
-                continue;
-            }
-            let kind = if n.is_multiple_of(5) {
-                Scenery::CarvedStone
-            } else {
-                Scenery::StandingStone
-            };
-            world.spawn_structure(StructureKind::Scenery(kind), GridPos::new(SURFACE, x, y));
+
+    pub fn tile(&self, x: i32, y: i32) -> Tile {
+        self.tiles[self.sheet.i(x, y)]
+    }
+
+    /// How deep the river of the map runs here: nothing off it, 1 where it
+    /// is waded.
+    pub fn river(&self, x: i32, y: i32) -> f32 {
+        let i = self.sheet.i(x, y);
+        match (self.sheet.river[i].off <= 0., self.sheet.deep[i]) {
+            (false, _) => 0.,
+            (_, false) => 1.,
+            (_, true) => 3.,
         }
+    }
+
+    /// The stones set up long ago, here and there on the high open ground.
+    pub fn stones(&self) -> Vec<(i32, i32, Scenery)> {
+        const LOT: i32 = 96;
+        let (a, b) = self.from;
+        let mut out = Vec::new();
+        for cy in b.div_euclid(LOT)..=(b + HEIGHT).div_euclid(LOT) {
+            for cx in a.div_euclid(LOT)..=(a + WIDTH).div_euclid(LOT) {
+                let n = roll(self.seed, 50, cx, cy);
+                if n % 100 >= 34 {
+                    continue;
+                }
+                let at = (
+                    cx * LOT + 8 + (n >> 8) as i32 % (LOT - 16),
+                    cy * LOT + 8 + (n >> 20) as i32 % (LOT - 16),
+                );
+                let (x, y) = (at.0 - a, at.1 - b);
+                if !self.sheet.on(x, y)
+                    || !matches!(self.sheet.letter[self.sheet.i(x, y)], b'.' | b'H')
+                    || !matches!(self.tile(x, y), Tile::Grass { .. })
+                {
+                    continue;
+                }
+                let kind = if n.is_multiple_of(5) {
+                    Scenery::CarvedStone
+                } else {
+                    Scenery::StandingStone
+                };
+                out.push((x, y, kind));
+            }
+        }
+        out
+    }
+}
+
+/// Lays the country's own ground over the surface of a world.
+pub(crate) fn paint(world: &mut World, seed: u64, h: Hex) {
+    let land = Land::new(seed, h);
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            world.levels[SURFACE].set_tile(x, y, land.tile(x, y));
+        }
+    }
+    for (x, y, kind) in land.stones() {
+        world.spawn_structure(StructureKind::Scenery(kind), GridPos::new(SURFACE, x, y));
     }
 }
 
@@ -827,16 +885,26 @@ fn reached(world: &World, from: (i32, i32)) -> Vec<bool> {
 /// out over every side that leads somewhere, and says where its middle is:
 /// the open tile nearest to it.
 pub(crate) fn open_ways(world: &mut World, h: Hex, mouths: &[(i32, i32)]) -> GridPos {
+    open_ways_from(world, h, (WIDTH / 2, HEIGHT / 2), mouths)
+}
+
+/// As [`open_ways`], for whoever sets out from another place.
+pub(crate) fn open_ways_from(
+    world: &mut World,
+    h: Hex,
+    from: (i32, i32),
+    mouths: &[(i32, i32)],
+) -> GridPos {
     let surface = &world.levels[SURFACE];
     let mid = (0..60)
         .flat_map(|r: i32| (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]))
-        .map(|(dx, dy)| (WIDTH / 2 + dx, HEIGHT / 2 + dy))
+        .map(|(dx, dy)| (from.0 + dx, from.1 + dy))
         .find(|&(x, y)| {
             surface.cell(x, y).is_some_and(|c| {
                 matches!(c.tile, Tile::Grass { .. } | Tile::Path) && c.structures.is_empty()
             })
         })
-        .unwrap_or((WIDTH / 2, HEIGHT / 2));
+        .unwrap_or(from);
     if !open(world.levels[SURFACE].tile(mid.0, mid.1)) {
         world.levels[SURFACE].set_tile(mid.0, mid.1, Tile::Path);
     }

@@ -100,6 +100,16 @@ impl Noise {
 
 pub(crate) type Course = Vec<(i32, i32)>;
 
+/// How far a stream runs on past the field.
+const RUN_ON: i32 = 26;
+
+/// The ground of the hexagon a field lies on, and where on it the field's
+/// own begins.
+pub(crate) struct Around {
+    pub land: crate::ground::Land,
+    pub shift: (i32, i32),
+}
+
 /// What a lie makes of a moor, before anything stands on it.
 pub(crate) struct Lay {
     pub size: (i32, i32),
@@ -145,6 +155,81 @@ impl Lay {
             ways: Vec::new(),
             stones: Vec::new(),
         }
+    }
+
+    /// Lets the river of the map through, and keeps the mounds off it and
+    /// out of the corners that belong to the next hexagon.
+    fn set_in(&mut self, around: &Around) {
+        const BANK: i32 = 4;
+        let (w, h) = self.size;
+        let (dx, dy) = around.shift;
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                self.never[i] |= !crate::ground::inside(x + dx, y + dy);
+                let depth = around.land.river(x + dx, y + dy);
+                if depth <= 0. {
+                    continue;
+                }
+                self.water[i] = depth;
+                for b in (y - BANK).max(0)..=(y + BANK).min(h - 1) {
+                    for a in (x - BANK).max(0)..=(x + BANK).min(w - 1) {
+                        self.never[(b * w + a) as usize] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The same lie as a part of the hexagon's whole ground. A stream that
+    /// ran to the edge of the field runs on a way, and sinks into the moor.
+    pub fn embed(&mut self, (dx, dy): (i32, i32), (w, h): (i32, i32)) {
+        let (iw, ih) = self.size;
+        fn wider<T: Copy + Default>(
+            from: &[T],
+            (iw, ih): (i32, i32),
+            (dx, dy): (i32, i32),
+            (w, h): (i32, i32),
+        ) -> Vec<T> {
+            let mut out = vec![T::default(); (w * h) as usize];
+            for y in 0..ih {
+                let (a, b) = ((y * iw) as usize, ((y + dy) * w + dx) as usize);
+                out[b..b + iw as usize].copy_from_slice(&from[a..a + iw as usize]);
+            }
+            out
+        }
+        self.never = wider(&self.never, (iw, ih), (dx, dy), (w, h));
+        self.high = wider(&self.high, (iw, ih), (dx, dy), (w, h));
+        self.low = wider(&self.low, (iw, ih), (dx, dy), (w, h));
+        self.water = wider(&self.water, (iw, ih), (dx, dy), (w, h));
+        for stream in &mut self.streams {
+            let on = |(x, y): (i32, i32)| {
+                let by = |v: i32, n: i32| match v {
+                    v if v <= 4 => -RUN_ON,
+                    v if v >= n - 5 => RUN_ON,
+                    _ => 0,
+                };
+                (x + by(x, iw), y + by(y, ih))
+            };
+            if let Some(head) = stream.first().map(|p| on(*p)).filter(|p| *p != stream[0]) {
+                stream.insert(0, head);
+            }
+            let last = stream.last().copied();
+            if let Some(foot) = last.map(on).filter(|p| Some(*p) != last) {
+                stream.push(foot);
+            }
+        }
+        for course in self
+            .streams
+            .iter_mut()
+            .chain(&mut self.ways)
+            .chain(&mut self.stones)
+        {
+            for p in course {
+                *p = (p.0 + dx, p.1 + dy);
+            }
+        }
+        self.size = (w, h);
     }
 
     /// Fills the shape in, tile by tile.
@@ -582,10 +667,15 @@ pub(crate) fn layout(
     seed: u64,
     profile: &FieldProfile,
     id: &str,
+    land: Option<&Around>,
     mut wanted: Vec<Plan>,
 ) -> (Vec<Plan>, Lay) {
     let id = &lie(id).id;
-    let lay = draw(id, seed, profile, wanted.len());
+    let mut lay = draw(id, seed, profile, wanted.len());
+    if let Some(around) = land {
+        lay.set_in(around);
+    }
+    let lay = lay;
     if id == CROWN {
         return (crate::rings::layout(world, seed, profile, wanted), lay);
     }
@@ -661,6 +751,15 @@ pub(crate) fn layout(
         let (x, y) = seat.unwrap_or((w / 2, h / 2));
         p.rect.0 = (x - p.rect.2 / 2).clamp(margin, w - margin - p.rect.2);
         p.rect.1 = (y - p.rect.3 / 2).clamp(margin, h - margin - p.rect.3 - 1);
+        let (x, y, mw, mh) = p.rect;
+        let washed = land.is_some_and(|around| {
+            let (dx, dy) = around.shift;
+            (y - 4..y + mh + 4)
+                .any(|b| (x - 4..x + mw + 4).any(|a| around.land.river(a + dx, b + dy) > 0.))
+        });
+        if washed {
+            p.rect = best(&plans, &p, None, spacing, false).unwrap_or(p.rect);
+        }
         plans.push(p);
     }
     // A cairn by the trail, robbed already if the field rolled any robbed.

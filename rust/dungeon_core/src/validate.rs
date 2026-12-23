@@ -122,6 +122,12 @@ pub fn validate(world: &World, params: &FieldParams) -> Vec<String> {
     CHECKS
         .iter()
         .flat_map(|check| (check.run)(world, profile))
+        .chain(
+            world
+                .hexagon()
+                .into_iter()
+                .flat_map(|_| crate::wild::faults(world)),
+        )
         .collect()
 }
 

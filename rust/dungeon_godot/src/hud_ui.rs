@@ -558,7 +558,9 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
                 }
             } else if let Some([r, g, b]) = growth_colour(tile) {
                 Color::from_rgba8(r, g, b, 255)
-            } else if world.in_the_wild().is_some() && tile == dungeon_core::Tile::Path {
+            } else if tile == dungeon_core::Tile::Path
+                && world.on_open_land(dungeon_core::GridPos::new(here.level, x, y))
+            {
                 Color::from_rgba8(142, 122, 86, 255)
             } else if tile.is_walkable() {
                 floor
