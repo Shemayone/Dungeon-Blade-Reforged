@@ -1,9 +1,8 @@
-"""What is only in the Wyrm's hall: the Wyrm asleep, the hoard under it,
-and the old shaft that fell in.
+"""What is only in the Wyrm's hall: the hoard under it, and the old shaft
+that fell in. The Wyrm itself is in wyrm_sheet.py.
 
 The hoard has three shapes, so that a few of them side by side do not
-repeat. The Wyrm asleep is two beats of one slow breath, on frames of 64
-pixels like the rest of it (creatures_bosses.py), and drawn as large.
+repeat.
 
     cd tools/art && ONLY=wyrm_hall python3 build.py --extra
 """
@@ -14,8 +13,6 @@ import random
 
 from PIL import Image
 
-from bestiary import CLAW, Creature, tint
-from creatures_bosses import CHEST, CROWN, SKULL
 from pixel import strip
 import structures_obstacles as stones
 from structures_tomb import G, pairs
@@ -122,46 +119,8 @@ def old_shaft() -> list[stones.G]:
     return [out]
 
 
-def asleep(beat: int) -> Creature:
-    """Curled on its bed with its head on its tail and the crown still on.
-    The cold fire is banked, and brightens as it breathes in."""
-    f = Creature()
-    up = 1 - beat
-    # The far wing folded down over the back.
-    f.bone((12, 44), (22, 26 + up), (40, 34 + up), far=True)
-    f.bone((22, 26 + up), (47, 42 + up), far=True)
-    for x in range(20, 45):
-        top = 28 + up + max(0, (x - 24) // 2)
-        for y in range(top, top + 12):
-            f.stamp(x, y, "K" if (x + y) % 7 == 0 else "r" if (x - y) % 5 else "R")
-    f.stroke("kIik", (22, 26 + up), (30, 44))
-    f.stroke("kIik", (22, 26 + up), (39, 45))
-    # The barrel of the ribs, and what is left burning behind them.
-    glow = """
-        ...xx
-        .xxXXxx
-        xXXXXXXx
-        .xXXXXx
-        ...xx
-    """
-    f.stamp(16, 42 + up, glow if beat else tint(glow, "X", "x"))
-    f.stamp(6, 35 + up, tint(CHEST, "4F", "FI"))
-    f.stamp(3, 47, CLAW)
-    # The tail, all the way round in front of it.
-    f.stroke("kIiwk", (6, 42), (3, 48), (4, 55), (10, 59), (24, 60), (42, 60), (54, 59), (59, 55), (58, 49))
-    for x in range(8, 56, 5):
-        f.stamp(x, 57 - (x % 2), ".F\nFIi")
-    # Its head laid down on it, the jaws together and no light in the eye.
-    skull = tint(SKULL, "XY4", "kkF")
-    f.stamp(30, 37 + up, CROWN)
-    f.stamp(33, 53 + up, ".i.Ii.Ii.Ii.Ii.Ii.I\n.iIIiIIIiIIIIiIIIiIi\n..iiiiiiwiiwwwwww")
-    f.stamp(31, 40 + up, skull)
-    return f
-
-
 def build() -> dict[str, Image.Image]:
     return {
-        "creatures/lich_dragon_asleep.png": strip([asleep(0).sprite(), asleep(1).sprite()]),
         "structures/hoard.png": strip(pairs(hoard())),
         "structures/old_shaft.png": strip(stones.pairs(old_shaft())),
     }

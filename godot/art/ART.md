@@ -248,9 +248,10 @@ python3 tools/art/test_bestiary.py
 ```
 
 The Wyrm (`creatures/lich_dragon.png`) is drawn three tiles large (`WYRM_TILES` in
-`art.rs`), feet on its own tile. `creatures/lich_dragon_asleep.png` is two beats of one
-breath, 64×64 each, from `tools/art/wyrm_hall.py`, which draws its hoard and the choked
-shaft as well (`ONLY=wyrm_hall python3 tools/art/build.py --extra`).
+`art.rs`), feet on its own tile, so its frames are 96×96: the usual four, and two beats of
+one breath in `creatures/lich_dragon_asleep.png`. `tools/art/wyrm_sheet.py` draws both, with
+round limbs from `flesh.py` (`ONLY=wyrm_sheet python3 tools/art/build.py --extra`).
+`tools/art/wyrm_hall.py` draws its hoard and the choked shaft (`ONLY=wyrm_hall`).
 
 The [camp folk](../../docs/camp-folk.png) use the looters' 64×64 figure
 and palette. From left to right they are the fence, smith, outfitter,

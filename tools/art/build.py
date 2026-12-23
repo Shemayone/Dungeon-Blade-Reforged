@@ -137,7 +137,7 @@ def write_preview(built) -> None:
 
 CREATURE_MODULES = ("creatures_anchor", "creatures_vermin", "creatures_dead", "creatures_hired",
                     "creatures_spirits", "creatures_living", "creatures_folk",
-                    "creatures_sorceress", "creatures_bosses")
+                    "creatures_sorceress")
 
 
 def build_creatures(only: str | None = None, preview: bool = False) -> None:
@@ -190,7 +190,7 @@ if __name__ == "__main__" and "--creatures" in sys.argv:
 EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "structures_extra", "tiles_districts",
                  "surface_camp", "moor", "crypts", "ui_art", "pack_gear", "petr_barrows", "players", "gear", "portraits", "grubstake",
                  "endings", "magic", "maelis_portrait", "ysveth_portrait", "king_portrait", "camp_portraits", "whisperers",
-                 "camp_guests", "vergevil", "blade", "below", "gate", "wyrm_portrait", "wyrm_hall", "mist", "status")
+                 "camp_guests", "vergevil", "blade", "below", "gate", "wyrm_portrait", "wyrm_sheet", "wyrm_hall", "mist", "status")
 
 
 def build_extra(only: str | None = None) -> list[Path]:
