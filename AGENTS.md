@@ -57,8 +57,8 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
-- **Save version 73.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1151 passing core library tests (6 ignored), the integration tests in `rust/dungeon_core/tests`, 37 front-end tests, 86 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Save version 75.** From 48 on, every release's save must load in every later build (section 13).
+- **Numbers to expect from a clean checkout:** 1151 passing core library tests (6 ignored), the integration tests in `rust/dungeon_core/tests`, 38 front-end tests, 86 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -328,7 +328,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `map_ui.rs` | Level map. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2: the folding index, the search, the article with its picture |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
-| `settings.rs` | The player's settings in `user://settings.cfg` with 35 bindable actions including digging and guide review, text size, contrast, display, volumes and hints. A test restores custom movement on W when the shovel is added. |
+| `settings.rs` | The player's settings in `user://settings.cfg` with 35 bindable actions including digging and guide review, text size, contrast, display, volumes, hints and art style. A test restores custom movement on W when the shovel is added. |
 | `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |
 | `chunk.rs` | The ground drawn a square of tiles at a time |
 | `lighting.rs`, `godot/sprite_light.gdshader` | The two strongest lights per visible cell, tested for overlap and duplicate rays. Game and ground chunks share the sprite material. The `chambers` run checks daylight and samples torchlit floor pixels. |
@@ -477,6 +477,8 @@ Writing a scenario:
 **Sprite refreshes.** When Petr asks for a sprite refresh, first show him a preview of the proposed sprites in chat, before replacing the current art or integrating the new sprites into the game.
 
 **Sprites.** `python3 tools/art/build.py` redraws every generated sheet deterministically into `godot/art/<items|creatures|structures|obstacles|tiles|surface|camp|ui|player|endings>/`; `ONLY=<module> python3 tools/art/build.py --extra` redraws one set. `godot/art/ART.md` lists each sheet's frames. File names are the slug of the kind's name with spaces and dashes as underscores. Creatures have four frames (idle, idle beat, attack, dead) facing right; clickable structures come in (plain, highlighted) pairs per state; inventory art is 16 pixels a cell. Petr's own art lives in `godot/art/chambers` (whole chambers, wall ends, upright and facing stones, from `tools/art/petr_barrows.py`) and in his redraws of portraits and hirelings; leave it as he made it. After adding a PNG, run `godot --headless --import` in `godot/` and commit the `.import` files it writes.
+
+**Two art styles.** "Art style" in the options (`Settings::old_art`, saved as `show/old_art`) picks between the new figures in `godot/art/heroic/` and the old ones. `Art::sheet` looks in `heroic` first unless the old style is on; a sheet not there falls back to the old. `tools/art/heroes_build.py` writes the looters, Radnar and the barrow lord; `tools/art/title_scene.py` writes the new title page. Neither is part of `build.py`. A new held or worn kind needs a sheet in both sets: the test `every_looter_sheet_is_there_in_the_new_style` in `art.rs` says which is missing. Petr asked for both: "make old art switchable in settings".
 
 Use `ONLY=moor` for the continuous grass, paired mound paintings, approaches, landmarks and six entrance states drawn by `tools/art/moor.py`. Use `ONLY=pack_gear` for `tools/art/pack_gear.py` and the compact and tall gear pictures in `ui/kit.png`. Both use the `--extra` command above.
 

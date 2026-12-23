@@ -546,6 +546,17 @@ Append an entry here for each part if you cannot write to the design document's 
 - **A field dug before this keeps its old rectangle,** and the last half of the way to it is walked on the map. Unvisited fields of an old game get the new ground.
 - **The camp has no hexagon of its own ground.** The way to it goes by the map from the edge.
 
+### New figures and a new title page, 23 December 2026 (no save change)
+
+Petr: "the inspiration is 1980s sword and sorcery movies and art of conan the barbarian illustrations, so I would like to tone it in sprite art to that direction". The figures went through three previews before "okay this is fine - make old art switchable in settings", the title page through two before "main title is good".
+
+- **Built:** the ten looters with strikes, falls, gear, seats and camp beds, Radnar and the barrow lord, under `godot/art/heroic`; the title page with the witch king; "Art style" in the options.
+- **New is the default, old stays whole.** The choice changes the picture at once and is a setting, not part of a save.
+- **Figures are mirrored in the game** instead of drawn twice, which halves the sheets. The light then comes from the other side when a looter turns, as if they turned towards it.
+- **Armour is cut to each looter.** One coat for ten bodies of different width would have hidden what tells them apart.
+- **The torch plays on the title.** Petr picked the letters lit by fire and asked to "keep animated torch, lose the coins falling and add effect of reflecting the flame in titles text". The coins were drifting sparks and are gone.
+- **Still owed:** the named people of the camp, the other creatures and the ground in the same style, and portraits that match.
+
 ### A map for every hexagon, part one: the open country, 23 December 2026 (save version 74)
 
 Petr: "I would like to make for every hex a map, that, if not unique like barrows, will be generated through what it represents with rivers going through the map as shown on the map, same with forests and other small landmarks. occasional generated cairn of one or more will be present on some tiles inside location of hollowmoor, every new game different spots." Then: "to simulate properly we would have to make travel from center of one grid to another center of the grid take about 1 hour", and "we only are trying to 1 to 1 travel time on the country map and when focused". Two outlines were shown, and Petr chose the hexagon.
