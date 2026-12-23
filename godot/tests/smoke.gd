@@ -2200,6 +2200,10 @@ func _run_region() -> void:
 	line = game.region_line("")
 	if line.get_slice(" chosen ", 1) == first:
 		return _fail("the arrows choose another field: " + line)
+	# What the map says of ground nobody has walked is how it lies.
+	print("chosen: ", line)
+	if not line.contains("note Nobody you know has been there. ") or line.contains("will be new to you"):
+		return _fail("the map tells how an unwalked field lies: " + line)
 	await _shot("334_second_field_chosen")
 	var before: String = game.field_line().get_slice("mounds ", 1)
 	await _key(KEY_ENTER)

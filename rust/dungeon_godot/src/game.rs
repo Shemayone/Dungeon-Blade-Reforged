@@ -8714,7 +8714,7 @@ impl Game {
                 } else if slot.visited {
                     "You have dug there. The dead and the other gangs have had it to themselves since.".to_string()
                 } else {
-                    "Nobody you know has been there. The ground will be new to you.".to_string()
+                    format!("Nobody you know has been there. {}", region.lie(n).line)
                 },
             });
         }
