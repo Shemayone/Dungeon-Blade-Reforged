@@ -290,12 +290,19 @@ impl Bot {
                 }
             }
         }
-        // Words with a gang: pay what is asked, or go on past.
+        // Words with a gang: pay what is asked, or answer those who hold a
+        // passage and would only ask again, or go on past. Who has nothing
+        // for a toll refuses it.
         if !matches!(action, Action::Parley(_)) && w.parley().is_some() {
             let offers = w.parley_offers();
-            let pick = [Approach::Pay, Approach::Leave]
-                .into_iter()
-                .find(|a| offers.iter().any(|o| o.approach == *a && o.live));
+            let pick = [
+                Approach::Pay,
+                Approach::Talk,
+                Approach::Leave,
+                Approach::Refuse,
+            ]
+            .into_iter()
+            .find(|a| offers.iter().any(|o| o.approach == *a && o.live));
             if let Some(a) = pick {
                 self.act(w, Action::Parley(a));
             }
