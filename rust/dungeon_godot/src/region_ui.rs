@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 
 use dungeon_core::country::{self, Country, Hex, LabelKind};
 use dungeon_core::light::DayPhase;
+use dungeon_core::wayside::Tomb;
 use godot::classes::canvas_item::TextureFilter;
 use godot::classes::{
     CanvasItem, Control, Font, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion,
@@ -26,6 +27,8 @@ const MARKS_ACROSS: usize = 6;
 /// The frame of the town the camp may become.
 const TOWN: usize = 17;
 const LONE: usize = 18;
+/// The lone tombs have a sheet of their own.
+const TOMBS: usize = 100;
 const HALF_WIDE: f32 = 48.0;
 const HALF_HIGH: f32 = 41.5;
 
@@ -34,7 +37,8 @@ const VIEW: Rect2 = rect(24.0, 74.0, 872.0, 568.0);
 const SIDE: Rect2 = rect(914.0, 74.0, 342.0, 568.0);
 const PICTURE: Rect2 = rect(914.0, 128.0, 342.0, 132.0);
 const FIRST_BUTTON: Rect2 = rect(914.0, 440.0, 342.0, 40.0);
-const SECOND_BUTTON: Rect2 = rect(914.0, 486.0, 342.0, 30.0);
+const SECOND_BUTTON: Rect2 = rect(914.0, 486.0, 167.0, 30.0);
+const THIRD_BUTTON: Rect2 = rect(1089.0, 486.0, 167.0, 30.0);
 /// Closer, farther and the whole map, in the corner of the window.
 const ZOOMS: [Rect2; 3] = [
     rect(714.0, 602.0, 34.0, 32.0),
@@ -75,6 +79,11 @@ pub(crate) struct RegionData {
     pub spots: Vec<Spot>,
     /// Lone cairns seen on the moor, and how many to a hexagon.
     pub cairns: Vec<(Hex, u8)>,
+    /// The lone tombs the looter knows of, and whether they were in them.
+    pub tombs: Vec<(Hex, Tomb, bool)>,
+    /// What the button for herbs says, where any grow, and whether they
+    /// can be looked for now.
+    pub herbs: Option<(String, bool)>,
     /// The looter can go down onto the ground they stand on.
     pub ground: bool,
     /// Why nobody can set out now, if they cannot.
@@ -293,6 +302,15 @@ impl IControl for RegionUi {
             (data.camp.clone(), kind.to_string(), t.camp_note.clone())
         } else if let Some(s) = spot {
             (s.name.clone(), s.kind.clone(), s.note.clone())
+        } else if let Some((_, tomb, been)) = data.tombs.iter().find(|(h, ..)| *h == pick) {
+            let (tomb, w) = (tomb.words(), dungeon_core::wayside::words());
+            let been = if *been { &w.been } else { "" };
+            let note = format!("{} {been}", tomb.note);
+            (
+                tomb.name.clone(),
+                format!("{}, {}", w.kind, ground.to_lowercase()),
+                note.trim_end().to_string(),
+            )
         } else if !known {
             (ground, t.unknown.clone(), t.unknown_note.clone())
         } else {
@@ -349,6 +367,12 @@ impl IControl for RegionUi {
             }
             if self.can_rest() {
                 p.button(SECOND_BUTTON, &t.rest, 14, false);
+                if let Some((label, can)) = &data.herbs {
+                    let ink = if *can { INK } else { FAINT };
+                    p.c.draw_rect(THIRD_BUTTON, RAISED);
+                    p.outline(THIRD_BUTTON, LINE);
+                    p.center(THIRD_BUTTON, label, 14, ink);
+                }
             }
         }
         p.rule(SIDE.position.x, 530.0, SIDE.size.x);
@@ -425,6 +449,8 @@ impl IControl for RegionUi {
                     self.ask("region_walk");
                 } else if SECOND_BUTTON.contains_point(at) && self.can_rest() {
                     self.ask("country_rest");
+                } else if THIRD_BUTTON.contains_point(at) && self.can_rest() {
+                    self.ask("country_forage");
                 } else if VIEW.contains_point(at) {
                     if button.is_double_click() {
                         if self.under(at) == Some(self.pick) {
@@ -491,6 +517,7 @@ impl RegionUi {
             trail(&mut p.c, &on, z, way, *walked);
         }
         if let Some(marks) = sheet("country/marks") {
+            let tomb_sheet = sheet("country/tombs");
             let town = data.after == Some("last_of_the_line");
             let camp = (m.camp(), if town { TOWN } else { 0 }, true);
             let fields = data.spots.iter().filter(|s| s.known);
@@ -498,14 +525,27 @@ impl RegionUi {
                 .cairns
                 .iter()
                 .map(|(h, n)| (*h, LONE - 1 + *n as usize, true));
+            let tombs = data
+                .tombs
+                .iter()
+                .map(|(h, tomb, been)| (*h, TOMBS + *tomb as usize, *been));
             for (h, mark, walked) in fields
                 .map(|s| (s.at, s.mark, s.visited))
                 .chain(lone)
+                .chain(tombs)
                 .chain([camp])
             {
                 let to = Rect2::new(on(middle(h) - Vector2::new(48.0, 48.0)), MARK * z);
                 let shade = if walked { 1.0 } else { 0.72 };
-                p.c.draw_texture_rect_region_ex(&marks, to, frame_of(mark))
+                let on_sheet = mark < TOMBS;
+                let Some(marks) = (if on_sheet {
+                    Some(&marks)
+                } else {
+                    tomb_sheet.as_ref()
+                }) else {
+                    continue;
+                };
+                p.c.draw_texture_rect_region_ex(marks, to, frame_of(mark))
                     .modulate(Color::from_rgb(shade, shade, shade))
                     .done();
             }
@@ -572,12 +612,17 @@ impl RegionUi {
         p.c.draw_polyline_ex(&shape, GOLD).width(3.0).done();
 
         // ---- names of the places
-        for s in data.spots.iter().filter(|s| s.known) {
-            if z >= 0.6 || s.at == self.pick || Some(s.at) == self.hover {
+        let tombs = data
+            .tombs
+            .iter()
+            .map(|(h, tomb, _)| (*h, &tomb.words().name));
+        let fields = data.spots.iter().filter(|s| s.known);
+        for (h, name) in fields.map(|s| (s.at, &s.name)).chain(tombs) {
+            if z >= 0.6 || h == self.pick || Some(h) == self.hover {
                 let px = (20.0 * z).clamp(16.0, 25.0) as i32;
-                let at = on(middle(s.at) + Vector2::new(0.0, 40.0)) + Vector2::new(0.0, 8.0);
-                let ink = if s.at == self.pick { GOLD } else { INK };
-                caption(&mut p.c, &p.body, at, &s.name, px, ink);
+                let at = on(middle(h) + Vector2::new(0.0, 40.0)) + Vector2::new(0.0, 8.0);
+                let ink = if h == self.pick { GOLD } else { INK };
+                caption(&mut p.c, &p.body, at, name, px, ink);
             }
         }
         let at = on(middle(m.camp()) + Vector2::new(0.0, 44.0)) + Vector2::new(0.0, 10.0);
@@ -836,7 +881,13 @@ impl RegionUi {
         }
     }
 
-    pub(crate) fn can_rest(&self) -> bool {
+    /// The looter stands still out there: they can sleep, or look for
+    /// herbs, whatever hexagon is chosen.
+    pub(crate) fn stands_still(&self) -> bool {
+        self.data.as_ref().is_some_and(|d| d.abroad) && !self.walking()
+    }
+
+    fn can_rest(&self) -> bool {
         self.data
             .as_ref()
             .is_some_and(|d| d.abroad && self.pick == d.here)
@@ -886,8 +937,9 @@ impl RegionUi {
                 format!("{} note {}", s.name, s.note)
             });
         format!(
-            "known {known} of {} walking {} zoom {:.2} chosen {chosen}",
+            "known {known} of {} tombs {} walking {} zoom {:.2} chosen {chosen}",
             data.spots.len(),
+            data.tombs.len(),
             self.walking(),
             self.look.zoom,
         )
@@ -933,8 +985,16 @@ impl RegionUi {
                     let (_, n) = data.cairns.iter().find(|(h, _)| *h == self.pick)?;
                     Some(LONE - 1 + *n as usize)
                 })
+                .or_else(|| {
+                    let (_, tomb, _) = data.tombs.iter().find(|(h, ..)| *h == self.pick)?;
+                    Some(TOMBS + *tomb as usize)
+                })
         };
-        if let (Some(mark), Some(marks)) = (mark, game.art.sheet("country/marks")) {
+        let sheet = match mark {
+            Some(n) if n >= TOMBS => "country/tombs",
+            _ => "country/marks",
+        };
+        if let (Some(mark), Some(marks)) = (mark, game.art.sheet(sheet)) {
             // Only what of the mark falls inside the picture.
             let from = middle(self.pick) - Vector2::new(48.0, 48.0);
             let frame = Rect2::new(from, MARK);
@@ -1023,7 +1083,11 @@ impl RegionUi {
 }
 
 fn frame_of(mark: usize) -> Rect2 {
-    let (across, down) = (mark % MARKS_ACROSS, mark / MARKS_ACROSS);
+    let (across, down) = if mark < TOMBS {
+        (mark % MARKS_ACROSS, mark / MARKS_ACROSS)
+    } else {
+        (mark - TOMBS, 0)
+    };
     Rect2::new(Vector2::new(across as f32, down as f32) * MARK, MARK)
 }
 

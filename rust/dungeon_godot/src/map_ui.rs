@@ -59,6 +59,9 @@ pub(crate) struct TerrainStrip {
     /// The same picture at half the size, for the map seen whole: at less
     /// than its own size a picture loses every other tree.
     far: Option<Gd<Texture2D>>,
+    /// Drawn no smaller than this many pixels, so that a plant is still
+    /// found on the map of a whole hexagon.
+    least: f32,
 }
 
 impl TerrainStrip {
@@ -151,6 +154,7 @@ impl TerrainStrip {
             .flatten();
         Some(Self {
             far: far.map(|t| t.upcast()),
+            least: 0.,
             texture,
             tiles: Rect2::new(Vector2::ZERO, Vector2::new(w as f32, h as f32)),
             source: Rect2::new(Vector2::ZERO, size),
@@ -283,6 +287,7 @@ impl TerrainStrip {
                     let offset = (pos - area.position).to_vector2() * step;
                     strips.push(Self {
                         far: None,
+                        least: 0.,
                         texture: texture.clone(),
                         tiles: Rect2::new(pos.to_vector2(), size),
                         source: Rect2::new(source.position + offset, size * step),
@@ -308,6 +313,7 @@ impl TerrainStrip {
                         let step = source.size / patch.to_vector2();
                         strips.push(Self {
                             far: None,
+                            least: 0.,
                             texture: grass.clone(),
                             tiles: Rect2::new(tiles.position.to_vector2(), tiles.size.to_vector2()),
                             source: Rect2::new(source.position, tiles.size.to_vector2() * step),
@@ -349,6 +355,7 @@ impl TerrainStrip {
         use dungeon_core::{Scenery, StructureKind};
         let paving = art.sheet("surface/old_road");
         let stones = art.sheet("surface/landmarks");
+        let herbs = art.sheet("surface/herbs");
         for y in 0..level.height {
             for x in 0..level.width {
                 if !level.is_remembered(x, y) {
@@ -356,29 +363,40 @@ impl TerrainStrip {
                 }
                 let p = GridPos::new(0, x, y);
                 let (texture, frame) = if !wild && world.on_old_road(p) {
-                    (&paving, crate::art::old_road_frame(world, p))
+                    (&paving, crate::art::old_road_frame(world, p) as i32)
                 } else {
-                    let Some(frame) = level.cell(x, y).and_then(|cell| {
+                    let Some(found) = level.cell(x, y).and_then(|cell| {
                         cell.structures.iter().find_map(|&id| {
                             let s = world.structure(id);
                             if s.hidden || s.gone {
                                 return None;
                             }
                             match s.kind {
-                                StructureKind::Scenery(Scenery::StandingStone) => Some(4),
-                                StructureKind::Scenery(Scenery::CarvedStone) => Some(5),
+                                StructureKind::Scenery(Scenery::StandingStone) => {
+                                    Some((&stones, 4))
+                                }
+                                StructureKind::Scenery(Scenery::CarvedStone) => Some((&stones, 5)),
+                                StructureKind::Scenery(Scenery::Herb(plant)) => {
+                                    Some((&herbs, plant as i32))
+                                }
                                 _ => None,
                             }
                         })
                     }) else {
                         continue;
                     };
-                    (&stones, frame)
+                    found
+                };
+                let least = if std::ptr::eq(texture, &herbs) {
+                    12.
+                } else {
+                    0.
                 };
                 if let Some(texture) = texture {
                     let side = texture.get_height() as f32;
                     strips.push(Self {
                         far: None,
+                        least,
                         texture: texture.clone(),
                         tiles: Rect2::new(Vector2::new(x as f32, y as f32), Vector2::ONE),
                         source: Rect2::new(
@@ -502,6 +520,7 @@ impl IControl for MapUi {
                     origin + strip.tiles.position * scale,
                     strip.tiles.size * scale,
                 );
+                let dest = dest.grow(((strip.least - dest.size.x) / 2.).max(0.));
                 if view.intersects(dest) {
                     let (texture, source) = match &strip.far {
                         Some(half) if scale < 3. => {

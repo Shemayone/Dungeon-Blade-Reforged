@@ -111,6 +111,7 @@ fn taken_on_the_spot(kind: ItemKind) -> bool {
             | ItemKind::HealingDraught
             | ItemKind::Antidote
             | ItemKind::FlaskOfSpirits
+            | ItemKind::CalmingDraught
     )
 }
 

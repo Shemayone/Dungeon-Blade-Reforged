@@ -535,6 +535,18 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Lone tombs and herbs, 23 December 2026 (save version 77)
+
+Petr's first ask for the hexagon map had "some standalone tombs" and an adjacent forest "to gather some herbs" in it, and the go-ahead for all of it came on 23 December. The village and the wild animals are built beside this, each by itself.
+
+- **Built:** `wayside.rs` with `data/wayside.ron` and `data/text/wayside.ron`; marks for the tombs, sprites for the plants, six items, four recipes, two encyclopedia pages. Scripted run `wayside`.
+- **Four tombs with names, not a scatter of them.** The lone cairns already are the scatter. Each tomb has its own ground, stones, door, floor plan and tier, and one storied piece that belongs to it. They lie on other hexagons every game, so that finding one is always walking.
+- **Found by looking or by asking.** A tomb is marked from the next hexagon, or from a height within three. The digger met on the way tells of one two times in five; `World::hear_of_tomb` is there for whoever else should.
+- **Nobody else digs there.** No gangs, no restock and no walkers, as with the lone cairns: what is left half done is found as it was. The fourth is tier 4 with a barrow lord, so that the hills near camp are not a safe purse.
+- **Herbs two ways.** On the ground a plant is seen and takes ten turns, on the map a hexagon takes two hours and one more chance of a meeting. Both strip the hexagon for the map for a week, so going down is for whoever wants all of it. The map of the hexagon draws its plants larger than life, or nobody would find one in a wood 480 paces wide.
+- **What they make fills gaps:** a salve that closes a light wound in the field, a draught against dread that does not dull the wits, venom without a spider, torches without oil or cloth. Selling herbs pays for bread and no more.
+- **An old save** has the tombs too. A hexagon that was walked before there were any, and has one, is made again.
+
 ### Wild animals in the woods, 23 December 2026 (save version 76)
 
 Petr: "Add wild animals like deer, rabbits, fox, boar to the forest and adjacent tiles."

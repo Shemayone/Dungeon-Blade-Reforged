@@ -138,6 +138,8 @@ pub enum Interaction {
     SearchFallen,
     /// Take a dead animal apart for its meat and hide.
     Butcher,
+    /// Gather what grows there (`wayside.rs`).
+    Pick,
 }
 
 impl Interaction {
@@ -182,6 +184,7 @@ impl Interaction {
             Self::Below(act) => act.label(),
             Self::SearchFallen => "Search",
             Self::Butcher => "Butcher",
+            Self::Pick => &crate::wayside::words().pick,
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -328,6 +331,7 @@ pub struct World<
     Open = crate::wild::Wild,
     Setting = crate::wild::Setting,
     Herds = crate::wildlife::Wildlife,
+    Way = crate::wayside::Wayside,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -603,6 +607,9 @@ pub struct World<
     /// The wild animals of this ground: when they were last made up, and
     /// what has been killed of them (`wildlife.rs`).
     pub(crate) wildlife: Herds,
+    /// What grows on this ground, and the lone tombs and herbs the
+    /// looter knows of (`wayside.rs`).
+    pub(crate) wayside: Way,
 }
 
 impl World {
@@ -742,6 +749,7 @@ impl World {
             wild: Default::default(),
             setting: Default::default(),
             wildlife: Default::default(),
+            wayside: Default::default(),
         }
     }
 
@@ -1611,6 +1619,9 @@ impl World {
                         .into_iter()
                         .map(|act| (target, Interaction::Below(act))),
                 );
+                if self.plant_of(s).is_some() {
+                    out.push((target, Interaction::Pick));
+                }
                 if self.can_search_fallen(s) {
                     out.push((target, Interaction::SearchFallen));
                 }

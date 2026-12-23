@@ -756,6 +756,108 @@ WAX = """
 ....kkkkkkk
 """
 
+WOUNDWORT = """
+................
+................
+......qqq
+.....qQQQq.qq
+...qqQhhQQqQQq
+..qQQhQQhQQhQQq
+..qQhQQhQQhQQhq
+..qQQhQQhQQhQQq
+...qLLLLLLLLLq
+...qQhQQhQQhQq
+....qQhQQhQQq
+.....qQQhQQq
+......qqqqq
+"""
+
+VERVAIN = """
+................
+...V...F...V
+..VUV.VUV.VUV
+...U.V.U.V.U
+...q.U.q.U.q
+....qq.q.qq
+..h..qqqqq..h
+...h.qQqQq.h
+....hqQqQqh
+......LLL
+......LEL
+.....qQqQq
+.....q.q.q
+....q..q..q
+"""
+
+MONKSHOOD = """
+................
+................
+.........BvB
+........bBBBb
+.........bqb
+.........qQ
+......kkkqqk
+.....kKwwwwKk
+....kKwWWwwwKk
+....kwWLWwwwKk
+....kKwWwwwKk
+.....kKwwwKk
+......kKwKk
+.....k.kKk.k
+........kk
+.........k
+"""
+
+PINE_RESIN = """
+................
+................
+................
+......kkkk
+....kkAAAOkk
+...kAAHHAAOOk
+..kAAHHAAAOOok
+.QkAHHAAAAOOok
+..QAAAAAAOOoqk
+..kQAAAAOOoqok
+..koQOOOOoqook
+...kooQooqookQ
+....kkooqokkQ
+.....Qkkkk.Q
+"""
+
+WOUND_SALVE = """
+................
+................
+................
+....kkkkkkkk
+...kHPPPPPPMk
+...kPPhQQhPMk
+...kkkkkkkkkk
+..ksTTTTTTTTtk
+..kTsTTTTTTttk
+..kTsTTTTTTttk
+..kTTsTTTTtttk
+...kTTTTTtttk
+....kkkkkkkk
+"""
+
+CALMING_DRAUGHT = """
+................
+.......kk
+......kmmk
+......kwwk
+......kXyk
+.....kXyXXk
+....kXyXXXxk
+....kGHGGGOk
+....kHGGhGOk
+....kGGhGGOk
+....kGGqGOOk
+....kGGGOOok
+.....kOOook
+......kkkk
+"""
+
 SMALL_POT = """
 ................
 ................
@@ -984,6 +1086,12 @@ EXTRA = {
     "salt": (SALT, ("same",)),
     "wax": (WAX, ("same",)),
     "small_pot": (SMALL_POT, ("same",)),
+    "woundwort": (WOUNDWORT, ("same",)),
+    "vervain": (VERVAIN, ("same",)),
+    "monkshood": (MONKSHOOD, ("same",)),
+    "pine_resin": (PINE_RESIN, ("same",)),
+    "wound_salve": (WOUND_SALVE, ("same",)),
+    "calming_draught": (CALMING_DRAUGHT, ("same",)),
     "bright_oil": (BRIGHT_OIL, ("same",)),
     "weak_venom": (WEAK_VENOM, ("same",)),
     "strong_venom": (STRONG_VENOM, ("same",)),

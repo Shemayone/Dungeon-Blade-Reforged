@@ -2488,10 +2488,43 @@ impl Game {
         if self
             .region_map
             .as_ref()
-            .is_some_and(|m| m.bind().can_rest())
+            .is_some_and(|m| m.bind().stands_still())
         {
             self.act(Action::Bivouac);
         }
+    }
+
+    /// Looks for herbs on the hexagon the looter stands on.
+    #[func]
+    fn country_forage(&mut self) {
+        if self
+            .region_map
+            .as_ref()
+            .is_some_and(|m| m.bind().stands_still())
+        {
+            self.act(Action::Forage);
+        }
+    }
+
+    /// The lone tombs and the herbs, for the test scripts, which can put
+    /// the looter by one of them first (`World::qa_wayside`).
+    #[func]
+    fn wayside_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_wayside(&what.to_string());
+            self.ground_stale = true;
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.wayside_line().as_str())
     }
 
     /// Keeps the map in step with the looter: open while they are out in
@@ -9001,7 +9034,11 @@ impl Game {
 
     /// What the map of the country calls the open ground in hand.
     fn wild_name(&self) -> Option<String> {
-        let ground = dungeon_core::country::map().ground(self.world.in_the_wild()?);
+        let h = self.world.in_the_wild()?;
+        if let Some((_, tomb, _)) = self.world.tombs_known().into_iter().find(|t| t.0 == h) {
+            return Some(tomb.words().name.clone());
+        }
+        let ground = dungeon_core::country::map().ground(h);
         let (name, _) = dungeon_core::country::words().ground.get(&ground.key)?;
         Some(name.clone())
     }
@@ -9085,6 +9122,15 @@ impl Game {
             seen: m.hexes().map(|h| self.world.country_seen(h)).collect(),
             spots,
             cairns: self.world.cairns_known().into_iter().collect(),
+            tombs: self.world.tombs_known(),
+            herbs: (abroad && self.world.herbs_here()).then(|| {
+                let w = dungeon_core::wayside::words();
+                let time = dungeon_core::road::duration(dungeon_core::wayside::forage_turns());
+                (
+                    w.forage.replace("{duration}", &time),
+                    self.world.cannot_forage().is_none(),
+                )
+            }),
             ground: dungeon_core::wild::cannot_enter(&self.world).is_none(),
             held,
             stats: stats.join("    "),
@@ -9145,6 +9191,7 @@ impl Game {
             Key::KP_SUBTRACT | Key::MINUS => map.bind_mut().zoom_by(-1),
             Key::ENTER | Key::KP_ENTER if !echo => self.region_walk(),
             Key::R if !echo => self.country_rest(),
+            Key::G if !echo => self.country_forage(),
             Key::M if !echo && abroad => map.bind_mut().whole_map(),
             Key::ESCAPE | Key::F10 if !echo && abroad => self.open_menu(String::new()),
             Key::M | Key::ESCAPE if !echo => self.close_region(),

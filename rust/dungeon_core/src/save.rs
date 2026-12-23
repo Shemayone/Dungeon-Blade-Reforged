@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 76;
+pub const VERSION: u32 = 77;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -116,6 +116,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_open_ground,
     before_the_surroundings,
     before_the_wild_animals,
+    before_the_wayside,
 ];
 
 // Kinds of actor, item, structure, sound, recipe and interaction are
@@ -133,6 +134,13 @@ fn before_the_open_ground(body: &[u8]) -> Result<Vec<u8>, String> {
 
 // Fields made until now have nothing round them. restore_world_tail says so.
 fn before_the_surroundings(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+// Kinds of scenery, item, recipe and action are appended.
+// restore_world_tail adds ground where nothing has been sown and a looter
+// who knows of no lone tomb.
+fn before_the_wayside(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
 
@@ -1111,6 +1119,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1157,6 +1166,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(74, crate::wild::Wild);
     field!(75, crate::wild::Setting);
     field!(76, crate::wildlife::Wildlife);
+    field!(77, crate::wayside::Wayside);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1365,6 +1375,9 @@ mod tests {
         if version < 76 {
             tail.extend(postcard::to_allocvec(&w.wildlife).unwrap());
         }
+        if version < 77 {
+            tail.extend(postcard::to_allocvec(&w.wayside).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1491,6 +1504,18 @@ mod tests {
         assert_eq!(w.wild, crate::wild::Wild::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 73, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_76_starts_with_nothing_sown_and_no_tomb_known() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 76, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.wayside, crate::wayside::Wayside::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 76, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

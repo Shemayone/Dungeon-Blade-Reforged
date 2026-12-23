@@ -524,6 +524,7 @@ impl World {
                 if self.trail_check(Skill::Empathy, hard, events) {
                     say(events, &t.fellow.pass);
                     self.hand(Find::plain(ItemKind::Rations), events);
+                    self.told_on_the_way(events);
                 } else {
                     say(events, &t.fellow.fail);
                 }

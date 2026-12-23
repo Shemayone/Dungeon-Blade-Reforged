@@ -176,6 +176,11 @@ impl Country {
         named.chain([&self.camp]).any(|p| self.hex(*p) == h)
     }
 
+    /// The ground round the camp that everybody knows.
+    pub fn near_camp(&self) -> BTreeSet<Hex> {
+        self.round(self.camp(), self.camp_sight)
+    }
+
     pub fn on_road(&self, h: Hex) -> bool {
         self.road.iter().any(|p| self.hex(*p) == h)
     }
@@ -396,7 +401,7 @@ fn map_needs(t: &CountryText) -> bool {
 static MAP: OnceLock<Country> = OnceLock::new();
 static WORDS: OnceLock<CountryText> = OnceLock::new();
 
-fn load<T>(name: &str, built_in: &str, parse: fn(&str) -> Result<T, String>) -> T {
+pub(crate) fn load<T>(name: &str, built_in: &str, parse: fn(&str) -> Result<T, String>) -> T {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../")
         .join(name);
@@ -583,6 +588,7 @@ impl World {
         let m = map();
         self.country.seen.extend(m.round(h, m.ground(h).sight));
         self.look_for_cairns(h, events);
+        self.look_for_tombs(h, events);
         if let Some(n) = self.field_on(h) {
             if self.learn_field(n).is_some() {
                 let slot = &self.region.as_ref().expect("a region").slots[n];
@@ -601,7 +607,11 @@ impl World {
     pub(crate) fn is_country(action: Action) -> bool {
         matches!(
             action,
-            Action::Cross(_) | Action::ComeIn | Action::AnswerRoad(_) | Action::Bivouac
+            Action::Cross(_)
+                | Action::ComeIn
+                | Action::AnswerRoad(_)
+                | Action::Bivouac
+                | Action::Forage
         )
     }
 
@@ -619,6 +629,7 @@ impl World {
             Action::Cross(to) => self.cross(to, events),
             Action::ComeIn => self.come_in(events),
             Action::Bivouac if self.country.at.is_some() => self.bivouac(events),
+            Action::Forage if self.country.at.is_some() => self.forage(events),
             _ if self.country.at.is_some() => say(events, &words().abroad),
             _ => events.push(Event::Blocked),
         }

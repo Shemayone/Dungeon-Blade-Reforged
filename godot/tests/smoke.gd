@@ -187,7 +187,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -209,6 +209,9 @@ func _ready() -> void:
 	if scenario == "surroundings":
 		await _run_surroundings()
 		return
+	if scenario == "wayside":
+		await _run_wayside()
+		return
 	if scenario == "ground":
 		await _run_ground()
 		return
@@ -221,7 +224,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2385,6 +2388,78 @@ func _run_surroundings() -> void:
 	if not game.region_line("").contains("map open"):
 		return _fail("from the moor round it < goes up to the map: " + game.region_line(""))
 	await _shot("surroundings_up")
+	await _finish()
+
+
+# The four lone tombs on the map and on their ground, a plant picked where
+# it stands, and herbs looked for from the map.
+func _run_wayside() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	var line := ""
+	for n in 4:
+		line = game.wayside_line("tomb %d" % n)
+		if not line.begins_with("tombs %d " % (n + 1)):
+			return _fail("tomb %d is seen and marked: %s" % [n, line])
+		await _shot("wayside_tomb_%d" % n)
+		await _key(KEY_ENTER)
+		game.wild_line("mound")
+		await get_tree().create_timer(0.3).timeout
+		line = game.wild_line("")
+		print("tomb %d: %s" % [n, line])
+		if line.begins_with("ground -1") or not line.contains("cairns 1"):
+			return _fail("one barrow stands there: " + line)
+		await _shot("wayside_ground_%d" % n)
+		await _key(KEY_M)
+		await _shot("wayside_ground_%d_map" % n)
+		await _key(KEY_M)
+		await _up_to_the_map()
+	# From far off, with all four marked.
+	await _key(KEY_M)
+	await get_tree().create_timer(0.6).timeout
+	await _shot("wayside_whole_map")
+	await _key(KEY_M)
+	for key in ["oaks", "pines", "marsh", "meadow", "hills"]:
+		game.wayside_line("herbs " + key)
+		await _key(KEY_ENTER)
+		line = game.wayside_line("plant")
+		await get_tree().create_timer(0.3).timeout
+		print("%s: %s" % [key, line])
+		if line.contains("plants 0"):
+			return _fail("something grows in the " + key)
+		await _shot("wayside_" + key)
+		await _key(KEY_M)
+		await _shot("wayside_%s_map" % key)
+		await _key(KEY_M)
+		if key == "oaks":
+			var turn := _turn()
+			if not game.do_in_reach("Gather"):
+				return _fail("a plant can be gathered")
+			if _turn() != turn + 10 or not game.wayside_line("").contains("picked 1"):
+				return _fail("and is gone then: " + game.wayside_line(""))
+			await _shot("wayside_picked")
+		await _up_to_the_map()
+	# The oaks were picked, the hills were not.
+	var turn := _turn()
+	await _shot("wayside_herbs_button")
+	await _key(KEY_G)
+	line = game.wayside_line("")
+	print("looked for: ", line)
+	if _turn() != turn + 720 or not line.contains("foraged 1"):
+		return _fail("two hours go by over it: " + line)
+	await _key(KEY_G)
+	if _turn() != turn + 720:
+		return _fail("and once only")
+	await _shot("wayside_foraged")
 	await _finish()
 
 

@@ -297,7 +297,7 @@
     ),
     smith: (pays: 60, repair: 25, pristine: 50),
     // The witch pays full value for these.
-    witch_buys: [OrganJar, BogHerbs, SpiderGland, GraveMold],
+    witch_buys: [OrganJar, BogHerbs, Woundwort, Vervain, Monkshood, PineResin, SpiderGland, GraveMold],
     // And these do for what a hunter brings in.
     game_buys: [
         (Outfitter, [DeerHide, BoarHide, FoxPelt, RabbitSkin]),

@@ -1,0 +1,52 @@
+// What stands by the way in the open country: the four lone tombs, and
+// what grows wild (rust/dungeon_core/src/wayside.rs).
+(
+    // Each of the four lies on another hexagon in every new game.
+    // ground: the kinds of ground of data/country.ron it can stand on.
+    // far: turns on foot from the camp, least and most.
+    // footprint: tiles of the hill. plan: how it is laid out inside
+    // (barrows.rs). state: of data/fields/mounds.ron. lord: whether one
+    // sits at the head of it. stones: how the ground before it is set.
+    // prize: what was laid with whoever it was raised for.
+    tombs: [
+        (tomb: Howe, ground: ["oaks"], far: (1000, 3600), footprint: (20, 12), plan: "Stalls",
+         state: "buried", tier: 2, rank: Warrior, lord: false, wet: false, stones: Avenue,
+         prize: Torc, make: Gold),
+        (tomb: Table, ground: ["meadow", "moor"], far: (1000, 3600), footprint: (14, 12), plan: "Court",
+         state: "sealed", tier: 2, rank: Priest, lord: false, wet: false, stones: Table,
+         prize: GemNecklace, make: Silver),
+        (tomb: Ring, ground: ["marsh"], far: (2000, 7200), footprint: (16, 14), plan: "Ring",
+         state: "sealed", tier: 3, rank: Noble, lord: false, wet: true, stones: Ring,
+         prize: Chalice, make: Gold),
+        (tomb: Door, ground: ["hills"], far: (1800, 7200), footprint: (18, 14), plan: "Coil",
+         state: "sealed", tier: 4, rank: Noble, lord: true, wet: false, stones: Gate,
+         prize: ArmRing, make: Gold),
+    ],
+    // The chance in percent that a digger met on the way, who has been
+    // got to talk, knows of one that is not on the map yet.
+    told: 40,
+
+    // The ground of a hexagon is parted into squares of so many tiles, and
+    // no square has more than one plant. grows: for each kind of ground,
+    // what may stand in a square and its chance in percent.
+    lot: 40,
+    grows: {
+        "oaks": [(Woundwort, 16)],
+        "pines": [(Resin, 16)],
+        "marsh": [(BogHerbs, 18)],
+        "meadow": [(Vervain, 9), (Woundwort, 5)],
+        "moor": [(Vervain, 7)],
+        "hills": [(Monkshood, 12)],
+        "mountains": [(Monkshood, 6)],
+    },
+    // Turns to pick one, and days before there is more in the same place.
+    pick_turns: 10,
+    again_days: 7,
+    // Looking for them from the map: the turns it takes, and what a check
+    // that succeeds brings: a die of so many, and so many besides.
+    forage_turns: 720,
+    forage: (3, 1),
+
+    // What the draught takes off dread, once a day.
+    calm: 3,
+)
