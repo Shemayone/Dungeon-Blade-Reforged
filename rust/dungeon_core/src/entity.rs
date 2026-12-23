@@ -127,6 +127,8 @@ pub enum StructureKind {
     Dweller(crate::below::Dweller),
     /// The two who died over the castle gate (`gate.rs`).
     Fallen(crate::gate::Fallen),
+    /// A dead animal (`wildlife.rs`). base_turns is the day it fell.
+    Carcass(crate::wildlife::Carcass),
 }
 
 /// Small things that dress a chamber.
@@ -222,6 +224,7 @@ impl StructureKind {
             Self::Bridal(crate::vergevil::Bed::Planks) => "plank coffin",
             Self::Dweller(who) => who.name(),
             Self::Fallen(who) => who.name(),
+            Self::Carcass(what) => what.name(),
         }
     }
 
@@ -288,6 +291,7 @@ impl StructureKind {
             Self::Chains => &crate::depths::words().steal.chains_examine,
             Self::Dweller(who) => who.examine(),
             Self::Fallen(who) => who.examine(),
+            Self::Carcass(what) => what.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -692,6 +696,14 @@ pub enum ItemKind {
     /// gate (`gate.rs`).
     GateLetter,
     CastleKey,
+    /// What a hunter brings back (`wildlife.rs`). The fuel of raw meat is
+    /// the day it was cut.
+    RawMeat,
+    RoastMeat,
+    DeerHide,
+    BoarHide,
+    FoxPelt,
+    RabbitSkin,
 }
 
 impl ItemKind {
@@ -803,6 +815,12 @@ impl ItemKind {
         ItemKind::WrappedBody,
         ItemKind::GateLetter,
         ItemKind::CastleKey,
+        ItemKind::RawMeat,
+        ItemKind::RoastMeat,
+        ItemKind::DeerHide,
+        ItemKind::BoarHide,
+        ItemKind::FoxPelt,
+        ItemKind::RabbitSkin,
     ];
 
     /// The kind's row in the item file.
@@ -824,6 +842,10 @@ impl ItemKind {
     /// "some bog herbs" for one of a kind whose name is already plural.
     pub fn counted(self, n: u32) -> String {
         let name = self.name();
+        if matches!(self, Self::RawMeat | Self::RoastMeat) {
+            let cuts = if n == 1 { "cut" } else { "cuts" };
+            return format!("{n} {cuts} of {name}");
+        }
         if name.ends_with('s') {
             return if n == 1 {
                 format!("some {name}")

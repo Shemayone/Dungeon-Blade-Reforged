@@ -555,6 +555,12 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::MetalDrop => "item_drop_metal",
         Sound::NotableFind => "notable_find",
         Sound::SwordShout => "curse_toll",
+        Sound::Hooves => "hooves",
+        Sound::DeerBark => "deer_bark",
+        Sound::RabbitThump => "rabbit_thump",
+        Sound::FoxYelp => "fox_yelp",
+        Sound::BoarGrunt => "boar_grunt",
+        Sound::BoarSqueal => "boar_squeal",
     }
 }
 

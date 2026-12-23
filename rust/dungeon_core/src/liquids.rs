@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use crate::action::{cost, Action};
 use crate::actor::ActorId;
 use crate::brew::{recipes, Patch};
-use crate::combat::Family;
 use crate::entity::{Item, ItemId, ItemKind, ItemLocation, StructureKind};
 use crate::geom::{Dir8, GridPos};
 use crate::noise::Sound;
@@ -404,7 +403,7 @@ impl World {
         let actor = self.actor(id);
         if id != ActorId::PLAYER
             && !actor.kind.stats().is_some_and(|s| {
-                matches!(s.family, Family::Living | Family::Vermin)
+                s.family.is_flesh()
                     && !s.traits.spirit
                     && !s.traits.stone
             })

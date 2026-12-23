@@ -1,0 +1,50 @@
+// What is said of the wild animals. {n} is a number, {what} what was
+// taken.
+(
+    // A herd taking flight, one of them and several.
+    flight: [
+        (Deer, "The deer throws up its head and is gone in great bounds.", "A hoof stamps, and the whole herd is off through the grass."),
+        (Rabbit, "A rabbit goes off from almost under your feet.", "White tails bob in every direction. The rabbits are gone."),
+        (Fox, "The fox looks at you a moment longer than it needs to, and trots off fast.", "The foxes slip away."),
+        (Boar, "The boar wheels round and crashes off.", "The boar break and run, squealing."),
+    ],
+    // A looter moving quietly.
+    unaware: [
+        (Deer, "The deer crops the grass. Its ears turn, and not toward you."),
+        (Rabbit, "The rabbit goes on washing its face."),
+        (Fox, "The fox has its nose in the grass and its mind on mice."),
+        (Boar, "The boar roots on, grunting to itself."),
+    ],
+    warns: "The boar swings round to face you. The bristles stand up along its back, and it grunts, low and short. Come no nearer.",
+    calms: "The boar snorts, turns its rump on you and goes back to its roots.",
+    charges: "The boar puts its head down and comes.",
+    charge: "the charge",
+    fox_kills: "The fox pounces, and comes up with a rabbit hanging from its jaws.",
+
+    no_edge: "It wants a blade to open it: a knife, a dagger, a sword or an axe.",
+    out_of_reach: "You can't reach that.",
+    taken: "You work the hide off, joint what is worth carrying and leave the rest to the crows: {what}.",
+    spoiled: "You make a poor job of it. The hide is cut to rags, and half the good meat with it: {what}.",
+    wasted: "You make a poor job of it, and there is nothing left worth carrying.",
+
+    eat_raw: "Eat raw meat",
+    eat_raw_note: "Keeps hunger off for the day. Raw, it may make you sick; roast it over a flame first (B).",
+    ate_raw: "You cut it small and get it down without chewing much.",
+    sick: "It does not stay quiet. Your belly cramps, and the sweat comes out on you cold.",
+    eat_roast: "Eat roast meat",
+    eat_roast_note: "A hot meal: keeps hunger off for the day, lifts the mood and gives back {n} stamina.",
+    ate_roast: "You eat with both hands and lick the fat off them. It is the best thing you have tasted out here ({n} stamina).",
+    dawn_roast: "You eat the roast meat from the pack as the day turns. Even cold it is better than bread.",
+    dawn_raw: "There is only raw meat in the pack as the day turns, and you eat that.",
+    eaten: "You have eaten today.",
+    turned: "The raw meat in the pack has turned. You throw it out for the crows.",
+
+    // The dead animal on the ground.
+    carcass: [
+        (Stag, "dead stag", "A stag on its side, the antlers dug into the turf. There is a good hide on it, and meat for days."),
+        (Hind, "dead hind", "A hind on her side, the legs stretched out stiff. There is a good hide on her, and meat for days."),
+        (Boar, "dead boar", "A boar, even now a thing to walk round. The tusks are yellow and as long as a finger."),
+        (Fox, "dead fox", "A fox in its winter red. Nobody eats fox, but somebody will wear it."),
+        (Rabbit, "dead rabbit", "A rabbit. One good meal, and a skin the size of a hand."),
+    ],
+)

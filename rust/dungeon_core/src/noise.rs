@@ -128,6 +128,16 @@ pub enum Sound {
     NotableFind,
     /// A sword shouting.
     SwordShout,
+    /// Hooves at a run.
+    Hooves,
+    /// A hind giving the alarm.
+    DeerBark,
+    /// A hind foot drummed on the ground.
+    RabbitThump,
+    FoxYelp,
+    /// A boar's warning, and its squeal as it comes or goes.
+    BoarGrunt,
+    BoarSqueal,
 }
 
 impl Sound {
@@ -184,6 +194,12 @@ impl Sound {
             Self::Coins => "coins",
             Self::MetalDrop => "iron on stone",
             Self::NotableFind => "something being handled",
+            Self::Hooves => "hooves",
+            Self::DeerBark => "a short, hoarse bark",
+            Self::RabbitThump => "a thump on the ground",
+            Self::FoxYelp => "a yelp",
+            Self::BoarGrunt => "a low grunt",
+            Self::BoarSqueal => "a squeal of rage",
         }
     }
 }

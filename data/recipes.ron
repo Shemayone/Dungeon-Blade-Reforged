@@ -89,5 +89,8 @@
          needs: [(BurialCloth, 1)], trinket: true, makes: (AlarmLine, 1), fire: false, turns: 40, fumble: Nothing),
         (id: ProbingPole, name: "a probing pole", skill: Crafting, difficulty: Easy,
          needs: [(Plank, 1)], makes: (ProbingPole, 1), fire: false, turns: 40, fumble: Nothing),
+        // What a hunter brings back, over the fire.
+        (id: RoastMeat, name: "roast meat", skill: Crafting, difficulty: Easy,
+         needs: [(RawMeat, 2)], makes: (RoastMeat, 2), fire: true, turns: 60, fumble: Nothing),
     ],
 )

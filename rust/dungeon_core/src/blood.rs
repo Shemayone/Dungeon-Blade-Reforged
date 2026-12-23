@@ -153,7 +153,7 @@ impl World {
         self.actor_at(at).filter(|id| {
             *id != ActorId::PLAYER
                 && self.combat_stats(*id).is_some_and(|s| {
-                    matches!(s.family, Family::Living | Family::Vermin) && !s.traits.spirit
+                    s.family.is_flesh() && !s.traits.spirit
                 })
         })
     }

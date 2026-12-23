@@ -160,6 +160,8 @@ The country has twelve fields in three rings; the old diggers sell the way to ea
 
 Every hexagon of that map without a burial ground can be walked on foot too, with the woods, rivers, roads and rock the map shows. On the moor lie a few lone cairns that nobody sells the way to, in other places every new game.
 
+Deer, rabbits, foxes and boar live in the woods and on the land beside them. They hear you before you see them, so come slowly and out of sight, or bring a bow. Meat roasted over a fire is a day's food, the outfitter buys hides, and a boar that stops and grunts at you is giving you the chance to leave.
+
 ![In an oak wood of the open country](docs/play/open-country.webp)
 
 ![The map of a meadow with the river through it](docs/play/open-country-map.webp)

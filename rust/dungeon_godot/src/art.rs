@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
 use dungeon_core::gate::Fallen;
+use dungeon_core::wildlife::Carcass;
 use dungeon_core::{
     vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
     Tile, Trader, Trap, TrapKind,
@@ -325,6 +326,17 @@ impl Barrow {
     }
 }
 
+/// The strip of a wild animal: standing twice, at a run, dead, feeding.
+fn carcass_sheet(what: Carcass) -> &'static str {
+    match what {
+        Carcass::Stag => "creatures/deer",
+        Carcass::Hind => "creatures/deer_hind",
+        Carcass::Rabbit => "creatures/rabbit",
+        Carcass::Fox => "creatures/fox",
+        Carcass::Boar => "creatures/boar",
+    }
+}
+
 fn fallen_sheet(who: Fallen) -> &'static str {
     match who {
         Fallen::Rider => "structures/dead_rider",
@@ -631,6 +643,34 @@ impl Art {
     /// The buyer from the red tent, where she fell.
     pub fn her_body(&self, c: &mut Gd<CanvasItem>, at: Vector2) -> bool {
         self.blit_sheet(c, "creatures/blood_sorceress", 3, at, false)
+    }
+
+    /// A dead animal where it fell, brighter under the pointer.
+    pub fn carcass(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        what: Carcass,
+        highlight: bool,
+        at: Vector2,
+        mirrored: bool,
+    ) -> bool {
+        let tint = if highlight {
+            Color::from_rgb(1.35, 1.3, 1.2)
+        } else {
+            Color::WHITE
+        };
+        self.blit_sheet_tinted(c, carcass_sheet(what), 3, at, mirrored, tint)
+    }
+
+    /// A wild animal with its nose in the grass.
+    pub fn feeding(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        name: &str,
+        at: Vector2,
+        facing_right: bool,
+    ) -> bool {
+        self.blit_sheet(c, &format!("creatures/{name}"), 4, at, !facing_right)
     }
 
     /// The two who died over the castle gate, as they were found.
@@ -1137,6 +1177,7 @@ impl Art {
                     | StructureKind::OldHand(_)
                     | StructureKind::Dweller(_)
                     | StructureKind::Fallen(_)
+                    | StructureKind::Carcass(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)
@@ -1795,6 +1836,21 @@ mod every_kind_has_a_picture {
                 let sheet = format!("player/{look}_{end}");
                 assert!(has(&sheet), "no picture for {sheet}");
             }
+        }
+    }
+
+    #[test]
+    fn every_animal_of_the_woods_has_five_frames() {
+        use dungeon_core::wildlife::Carcass;
+        for what in Carcass::ALL {
+            let path = format!(
+                "{}/../../godot/art/{}.png",
+                env!("CARGO_MANIFEST_DIR"),
+                super::carcass_sheet(what)
+            );
+            let head = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+            let size = |at: usize| u32::from_be_bytes(head[at..at + 4].try_into().unwrap());
+            assert_eq!(size(16), 5 * size(20), "{path}");
         }
     }
 }

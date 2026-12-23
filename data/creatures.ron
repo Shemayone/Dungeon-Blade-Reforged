@@ -9,7 +9,7 @@
 // bone halves edges and points. swarm ignores shields and parries. grabs
 // makes its first hit a hold. sight is how far it sees in the dark and
 // sight_of_light how far it sees a carried light. family is Vermin, Risen
-// (the default), Spirit, Construct or Living. dread is what first sight
+// (the default), Spirit, Construct, Living or Beast. dread is what first sight
 // costs where it is not the tier. group is how many are placed together.
 // traits are the special rules, one small rule each: drawn_to_light,
 // shell, chews, numbing, flanks, venom, lurks, water_bound (tiles),
@@ -182,5 +182,30 @@
         name: "risen looter",
         description: "A looter of your own camp who died under the barrows and got up again, in their own coat, with their own steel.",
         stats: (tier: 2, attack: 6, defence: 10, damage: 6, armour: 1, threshold: 7, hits: 5, pace_x100: 110, initiative: 6, might: 7, sight: 8, sight_of_light: 20, dread: 3, traits: (stairs: true, burns: true)),
+    ),
+    // The animals of the woods. How they live is in wildlife.ron.
+    (
+        id: Deer,
+        name: "deer",
+        description: "Red deer, and never one alone for long. One of them always has its head up.",
+        stats: (tier: 1, attack: 0, defence: 11, damage: 0, armour: 0, threshold: 5, hits: 2, pace_x100: 50, morale: 2, initiative: 10, might: 6, sight: 10, sight_of_light: 14, family: Beast, group: (2, 5)),
+    ),
+    (
+        id: Rabbit,
+        name: "rabbit",
+        description: "A brown rabbit, all ears and hindquarters, sitting so still that the eye goes past it.",
+        stats: (tier: 1, attack: 0, defence: 12, damage: 0, armour: 0, threshold: 2, hits: 1, pace_x100: 45, morale: 2, initiative: 10, might: 0, sight: 6, sight_of_light: 8, family: Beast, group: (2, 4)),
+    ),
+    (
+        id: Fox,
+        name: "fox",
+        description: "A lean red fox with black stockings. It has seen people before, and has an opinion of them.",
+        stats: (tier: 1, attack: 0, defence: 12, damage: 0, armour: 0, threshold: 3, hits: 1, pace_x100: 55, morale: 2, initiative: 10, might: 1, sight: 10, sight_of_light: 12, family: Beast),
+    ),
+    (
+        id: Boar,
+        name: "boar",
+        description: "Shoulders, bristles and a short temper on four small feet. The tusks curve up out of the lip and have been whetted on oak.",
+        stats: (tier: 2, attack: 5, defence: 9, damage: 5, armour: 1, threshold: 6, hits: 4, pace_x100: 70, morale: 8, initiative: 8, might: 9, sight: 6, sight_of_light: 9, family: Beast, group: (1, 3)),
     ),
 ]

@@ -811,7 +811,7 @@ impl World {
         {
             say(events, "will_not_close");
         }
-        if kind == ItemKind::HungryBlade && matches!(family, Some(Family::Living | Family::Vermin))
+        if kind == ItemKind::HungryBlade && family.is_some_and(Family::is_flesh)
         {
             self.blade_is_fed("fed", events);
         }
@@ -916,7 +916,7 @@ impl World {
                     && !self.is_visible(k.pos)
             })
             .filter_map(|(_, k)| Some(k.kind.stats()?.family))
-            .map(|f| matches!(f, Family::Living | Family::Vermin))
+            .map(Family::is_flesh)
             .collect();
         self.blade.field.doors.insert(id, now);
         let breathing = behind.iter().filter(|b| **b).count();

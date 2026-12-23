@@ -162,6 +162,7 @@ impl ActorKind {
             Self::GraveBeetle => (Sound::BeetleClick, loud::WALK),
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
+            Self::Deer | Self::Boar => (Sound::Hooves, loud::WALK),
             Self::Ghoul
             | Self::GhoulKing
             | Self::NicheLurker
@@ -189,6 +190,10 @@ impl ActorKind {
             Self::MourningShade | Self::Poltergeist => Sound::ShadeMoan,
             Self::Wraith => Sound::WraithShriek,
             Self::StoneWarden => Sound::WardenWake,
+            Self::Deer => Sound::DeerBark,
+            Self::Rabbit => Sound::RabbitThump,
+            Self::Fox => Sound::FoxYelp,
+            Self::Boar => Sound::BoarSqueal,
             Self::NicheLurker
             | Self::Wight
             | Self::MaskedDead
@@ -447,6 +452,9 @@ impl World {
         if self.necro_servant(id) || self.necro_shrouded(id) {
             return;
         }
+        if self.actor(id).kind.way().is_some() {
+            return self.beast_hears(id, source, left, events);
+        }
         let state = self.actor(id).mind.state;
         // The marked are half the barrow's own: what sleeps there
         // sleeps a little deeper for them.
@@ -659,7 +667,7 @@ impl World {
         let kind = self.actor(id).kind;
         let Some(stats) = kind.stats() else { return };
         let was = self.actor(id).mind.state;
-        if was == State::Hunting || self.actor(id).freed {
+        if was == State::Hunting || self.actor(id).freed || self.spook(id, events) {
             return;
         }
         // A gang hunts when the gang is at war, and not before.
@@ -695,6 +703,7 @@ impl World {
                 (ActorKind::Shambler, _) => {
                     "Something heavy turns toward you. The shambler is coming.".into()
                 }
+                (ActorKind::Boar, _) => Self::boar_line().into(),
                 (ActorKind::Looter, _) => String::new(),
                 (other, _) => format!("The {} has seen you.", other.name()),
             }));
@@ -746,6 +755,10 @@ impl World {
         }
         // One of the risen bound by the looter's rite goes by its leash.
         if let Some(spent) = self.bound_turn(id, events) {
+            return spent;
+        }
+        // The animals of the woods know nothing of all this.
+        if let Some(spent) = self.beast_turn(id, events) {
             return spent;
         }
         // What it guards may decide the turn for it, and spirits go by
@@ -1034,8 +1047,10 @@ impl World {
             from,
             to,
         });
-        let (sound, loudness) = kind.step_sound();
-        self.make_noise(to, loudness, sound, id, false, events);
+        if !self.treads_softly(id) {
+            let (sound, loudness) = kind.step_sound();
+            self.make_noise(to, loudness, sound, id, false, events);
+        }
         self.trip_line(id, to, events);
         self.servant_treads(id, to, events);
         self.creature_treads(id, to, events);
