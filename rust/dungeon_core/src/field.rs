@@ -314,12 +314,29 @@ pub(super) fn before_secrets(
             state,
             rect: (0, 0, mw, mh),
             rank: pick(&mut ranks, &c.mounds.sizes[size].ranks),
+            tomb: None,
         });
+    }
+    let tomb = params.lone.and_then(|l| l.tomb);
+    if let Some(tomb) = tomb {
+        let def = tomb.def();
+        let sizes = &c.mounds.sizes;
+        let states = &c.mounds.states;
+        wanted = vec![Plan {
+            size: sizes
+                .iter()
+                .position(|s| s.id == "great_barrow")
+                .unwrap_or(0),
+            state: states.iter().position(|s| s.id == def.state).unwrap_or(0),
+            rect: (0, 0, def.footprint.0, def.footprint.1),
+            rank: def.rank,
+            tomb: Some(tomb),
+        }];
     }
     let (mut plans, lay) = if params.lone.is_some() {
         let sizes: Vec<(i32, i32)> = wanted.iter().map(|p| (p.rect.2, p.rect.3)).collect();
         let mut rng = stage_rng(seed, "seats");
-        let seats = crate::ground::seat(&mut world, &mut rng, &sizes);
+        let seats = crate::ground::seat(&mut world, &mut rng, &sizes, tomb.is_some());
         for (plan, (x, y)) in wanted.iter_mut().zip(seats) {
             (plan.rect.0, plan.rect.1) = (x, y);
         }
@@ -572,6 +589,10 @@ pub(super) fn before_secrets(
         let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();
         crate::ground::open_ways_from(&mut world, site.hex, (trailhead.x, trailhead.y), &mouths);
     }
+    if let Some(tomb) = tomb {
+        crate::wayside::set_stones(&mut world, tomb, plans[0].rect);
+        crate::wayside::lay_prize(&mut world, tomb, chiefs.first().copied().flatten());
+    }
     if let Some(lone) = params.lone {
         let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();
         trailhead = crate::ground::open_ways(&mut world, lone.hex, &mouths);
@@ -659,6 +680,10 @@ fn raise_mound(
         (world.rng.range(size.tiers.0 as i32, size.tiers.1 as i32) as u8 + ring_bonus).min(5);
     let rank = plan.rank;
     let lair = world.rng.percent(size.lair_chance);
+    let (tier, lair) = match plan.tomb.map(|t| t.def()) {
+        Some(def) => (def.tier, def.lord),
+        None => (tier, lair),
+    };
     let crypt = begin_crypt(world, taken, zone, mouth, plan, tier, lair);
     Raised {
         mouth,
@@ -1138,8 +1163,9 @@ fn begin_crypt(
     let mut wants = wants;
     // Most great barrows were laid out as one thing before the hill was
     // raised over them. Where the roof has come down nobody can tell.
-    if great && !fallen && world.rng.percent(LAID_OUT) {
-        if let Some((laid, ways)) = lay_out(world, taken, site, mouth, lair_owed) {
+    if great && !fallen && (world.rng.percent(LAID_OUT) || plan.tomb.is_some()) {
+        let laid = lay_out(world, taken, site, mouth, lair_owed, plan.tomb);
+        if let Some((laid, ways)) = laid {
             chambers = laid;
             open = ways;
             lair_owed = false;
@@ -1218,10 +1244,12 @@ fn lay_out(
     site: Site,
     mouth: GridPos,
     lord: bool,
+    tomb: Option<crate::wayside::Tomb>,
 ) -> Option<(Vec<Chamber>, Vec<Opening>)> {
+    let tomb = tomb.map(|t| t.def());
     let style = crate::works::Style {
         cells: Vec::new(),
-        wet: false,
+        wet: tomb.is_some_and(|t| t.wet),
         living: false,
         house: true,
     };
@@ -1229,7 +1257,7 @@ fn lay_out(
     let mut kinds: Vec<PlanKind> = Vec::new();
     for _ in 0..PlanKind::ALL.len() * 3 {
         if kinds.is_empty() {
-            kinds = PlanKind::ALL.to_vec();
+            kinds = tomb.map_or(PlanKind::ALL.to_vec(), |t| vec![t.plan()]);
         }
         let i = world.rng.below_incl(kinds.len() as u32 - 1) as usize;
         let work = barrows::draw(&mut world.rng, kinds.swap_remove(i), lord, &style);

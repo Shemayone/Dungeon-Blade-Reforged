@@ -129,6 +129,7 @@
             name: "[jenet]", place: "[village]",
             examine: "[jenet]. She has her sleeves rolled to the shoulder, and she has looked at your boots, your belt and your hands, in that order.",
             first: "If you've come through the gate, shut it. If you've come over the wall, I'll want to know which part.",
+            within: "If you left that door open, shut it. I've shut enough of them today.",
             day: [
                 "Talk if you like. I'll be going down the row while you do it.",
                 "Your lot have eaten every egg between here and the river. I'm not complaining. I'm buying hens.",
@@ -156,6 +157,7 @@
             name: "[sele]", place: "[village]",
             examine: "[sele], with a crook in one hand and a kale knife in the other. Five geese know where she is without looking.",
             first: "Stand still and let them see you. There. Now you've been counted.",
+            within: "Come in where I can see you. There. That's everybody counted.",
             day: [
                 "They don't mind you. They minded the last one, and he turned out to owe money.",
                 "Take a leaf. No, a lower one. That one's still growing.",
@@ -167,7 +169,7 @@
         "tam": (
             name: "[tam]", place: "[village]",
             examine: "[tam]. He is a long man, and he looks at the ground a good way in front of him before he puts a foot on it.",
-            first: "Afternoon.",
+            first: "Good day. If it still is.",
             day: [
                 "Ah. You.",
                 "Turnips. I'd show you another thing if there was one.",
@@ -182,6 +184,7 @@
             name: "[nan]", place: "[village]",
             examine: "[nan], who is eight, with a clapper made of two shingles. She has a digger's glove on one hand and it comes up to the elbow.",
             first: "You've got to stand like a post or run about. If you just walk they think you've brought something.",
+            within: "Mind the glove. It's a digger's. It's older than you.",
             day: [
                 "Forty-one. There were forty-three. Two of them have gone to look at the scarecrow.",
                 "I'm not playing. This is my work. I get an egg.",
@@ -284,6 +287,8 @@
     // {heap} one of `heaps`.
     heaps: ["a heap of stones", "two heaps of stones", "some heaps of stones"],
     cairn: "\"There's {heap} {way} of here,\" somebody says, \"{far} off. We used to lose sheep to it.\" They argue about the way until they agree. You mark it on the map.",
+    // {place} is what is told of one of the lone tombs (wayside.ron).
+    tomb: "They ask where you have dug, and then they all want to tell you where you haven't. {place} You mark it on the map.",
     tales: [
         "Wat Cobbe tells you about a sack. It takes most of the jug.",
         "[hob] says that when he was a boy the hills were lower. Nobody laughs. Somebody asks him by how much.",

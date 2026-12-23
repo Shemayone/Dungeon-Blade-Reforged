@@ -26,6 +26,7 @@ use crate::geom::GridPos;
 use crate::ground::{self, Place};
 use crate::map::Level;
 use crate::region::{rules, Shelf};
+use crate::wayside::{lone_tombs, Tomb};
 use crate::world::{Event, World};
 
 /// Where the open country begins on the shelf: past any field.
@@ -74,6 +75,8 @@ pub struct Lone {
     /// The seed of the land, the same for every hexagon of a game.
     pub land: u64,
     pub mounds: u8,
+    /// It is one of the four lone tombs, and no cairn.
+    pub tomb: Option<Tomb>,
 }
 
 /// The hexagons of the moor with cairns on them, and how many: other ones
@@ -103,7 +106,10 @@ pub fn lone_cairns(seed: u64) -> BTreeMap<Hex, u8> {
 }
 
 /// The ground of a hexagon, new.
-fn make(seed: u64, h: Hex, mounds: u8, watch: &mut dyn FnMut(&'static str)) -> World {
+fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
+    let tomb = lone_tombs(seed).get(&h).copied();
+    let cairns = lone_cairns(seed).get(&h).copied().unwrap_or(0);
+    let mounds = if tomb.is_some() { 1 } else { cairns };
     let own = seed ^ (h as u64 + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93);
     let mut world = if mounds > 0 {
         let params = FieldParams {
@@ -113,6 +119,7 @@ fn make(seed: u64, h: Hex, mounds: u8, watch: &mut dyn FnMut(&'static str)) -> W
                 hex: h,
                 land: seed,
                 mounds,
+                tomb,
             }),
             ..FieldParams::default()
         };
@@ -147,8 +154,7 @@ fn make(seed: u64, h: Hex, mounds: u8, watch: &mut dyn FnMut(&'static str)) -> W
 
 /// The ground of a hexagon as a new game of this seed has it.
 pub fn generate(seed: u64, h: Hex) -> World {
-    let mounds = lone_cairns(seed).get(&h).copied().unwrap_or(0);
-    make(seed, h, mounds, &mut |_| {})
+    make(seed, h, &mut |_| {})
 }
 
 /// What is wrong with the ground of a hexagon, if anything: a side that
@@ -267,6 +273,10 @@ impl World {
         if level == CRYPTS && self.wild.ground.is_some() {
             // Whoever has dug has a trip to settle up in camp.
             self.country.from_camp = false;
+            self.within_tomb(h, events);
+        }
+        if level == SURFACE && !self.at_camp() && self.country.at.is_none() {
+            self.sow();
         }
         if !self.on_open_land(self.player().pos) || self.country.met.is_some() || self.in_village()
         {
@@ -405,16 +415,18 @@ fn change_ground(
     let (here, seed) = (region.here, region.seed);
     let key = |ground: Option<Hex>| ground.map_or(here, |h| SHELF + h as usize);
     let mut next = match (shelf.take(key(to))?, to) {
-        (Some(mut kept), _) => {
-            if to == Some(map().village()) {
-                crate::village::raise(&mut kept);
-            }
+        // Walked before the village was built.
+        (Some(mut kept), Some(h)) if h == map().village() => {
+            crate::village::raise(&mut kept);
             kept
         }
-        (None, Some(h)) => {
-            let mounds = lone_cairns(seed).get(&h).copied().unwrap_or(0);
-            make(seed, h, mounds, watch)
+        // Walked before there were any lone tombs: it is made again, with
+        // the one that has stood there all along.
+        (Some(kept), Some(h)) if kept.mounds.is_empty() && lone_tombs(seed).contains_key(&h) => {
+            make(seed, h, watch)
         }
+        (Some(kept), _) => kept,
+        (None, Some(h)) => make(seed, h, watch),
         (None, None) => return Err("the field in hand is not where it was left".into()),
     };
     let mut left = world.clone();
@@ -488,11 +500,14 @@ pub fn enter(
     }
     world.look_for_cairns(h, &mut events);
     world.wildlife_turn();
+    world.look_for_tombs(h, &mut events);
+    world.come_to_tomb(h, &mut events);
     Ok(events)
 }
 
 fn stand(world: &mut World, at: GridPos) {
     world.player_mut().pos = at;
+    world.sow();
     world.company_closes_up();
     world.refresh_sight();
 }
@@ -610,6 +625,8 @@ pub fn cross(
         .extend(map().round(to, map().ground(to).sight));
     world.look_for_cairns(to, &mut events);
     world.wildlife_turn();
+    world.look_for_tombs(to, &mut events);
+    world.come_to_tomb(to, &mut events);
     Ok(events)
 }
 

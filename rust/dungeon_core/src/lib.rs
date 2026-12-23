@@ -139,6 +139,7 @@ pub mod village;
 pub mod voices;
 mod wander;
 pub mod ways;
+pub mod wayside;
 pub mod wight;
 pub mod wild;
 pub mod wildlife;

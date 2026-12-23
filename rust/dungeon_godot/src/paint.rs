@@ -853,6 +853,12 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::HealingDraught
         | K::Antidote
         | K::BogHerbs
+        | K::Woundwort
+        | K::Vervain
+        | K::Monkshood
+        | K::PineResin
+        | K::WoundSalve
+        | K::CalmingDraught
         | K::SpiderGland
         | K::GraveMold
         | K::Plank

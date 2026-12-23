@@ -23,6 +23,8 @@ marks.png  six by four frames of 96x90, the hexagon's middle at (48, 48):
            kind of field for the lands beyond (cairns, barrows, maze,
            deep), the town the camp may become, a lone cairn, two and
            three, and the village on the road.
+tombs.png  four frames like them: the lone tombs, in the order of `Tomb`
+           in rust/dungeon_core/src/wayside.rs.
 """
 
 from __future__ import annotations
@@ -842,5 +844,88 @@ def draw_marks():
     return Image.fromarray(a.astype("u1"))
 
 
+# ---- the lone tombs
+
+
+def standing(d, x, y, w, h):
+    lit = [(x - w / 2, y), (x - w / 2 + 1, y - h + 2), (x, y - h), (x + w / 2 - 1, y - h + 1)]
+    d.polygon([*lit, (x + w / 2, y)], fill=(124, 120, 112), outline=INK)
+    d.line([(x + w / 2 - 2, y - 1), (x + w / 2 - 2, y - h + 3)], fill=(72, 70, 70))
+
+
+def long_howe():
+    """A barrow like a barn, with two rows of stones to its door."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 57, 41, 7)
+    put(image, mound(76, 25, 5, door=False), 48, 57)
+    d = ImageDraw.Draw(image)
+    d.polygon([(43, 57), (45, 47), (54, 47), (57, 57)], fill=(66, 52, 36), outline=INK)
+    for n in range(3):
+        standing(d, 41 - n * 3, 62 + n * 6, 5, 8 + n)
+        standing(d, 58 + n * 3, 62 + n * 6, 5, 8 + n)
+    return image
+
+
+def leaning_table():
+    """Four stones and a fallen roof before a low rise."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 46, 34, 6)
+    put(image, mound(64, 17, 21, door=False), 48, 46)
+    shade(image, 50, 66, 25, 5)
+    d = ImageDraw.Draw(image)
+    d.rectangle([34, 48, 62, 64], fill=(14, 12, 12))
+    for x, h in ((31, 20), (42, 17), (55, 18), (65, 22)):
+        standing(d, x, 66, 8, h)
+    slab = [(21, 47), (27, 38), (70, 33), (77, 41), (70, 46), (29, 52)]
+    d.polygon(slab, fill=(140, 136, 126), outline=INK)
+    d.line([(29, 50), (70, 44)], fill=(82, 80, 79), width=2)
+    return image
+
+
+def reed_ring():
+    """A round hill in standing water with stones set about it."""
+    image = worn_ground(42, 27, (44, 62, 62), 33, 210)
+    d = ImageDraw.Draw(image)
+    ring = [k / 11 * 2 * math.pi + 0.2 for k in range(11)]
+    for a in (a for a in ring if math.sin(a) < 0):
+        standing(d, 48 + math.cos(a) * 36, 52 + math.sin(a) * 19, 6, 12)
+    shade(image, 50, 57, 24, 6)
+    put(image, mound(44, 26, 8), 48, 58)
+    d = ImageDraw.Draw(image)
+    for a in (a for a in ring if math.sin(a) >= 0):
+        standing(d, 48 + math.cos(a) * 36, 54 + math.sin(a) * 19, 6, 12)
+    return image
+
+
+def shut_door():
+    """A doorway in a hill, walled up twice."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 62, 32, 7)
+    image.alpha_composite(mound(62, 42, 12, door=False), (15, 21))
+    d = ImageDraw.Draw(image)
+    d.rectangle([38, 41, 58, 63], fill=(116, 112, 104), outline=INK)
+    d.rectangle([35, 36, 61, 41], fill=(150, 145, 132), outline=INK)
+    for row in range(5):
+        for x in range(41 + row % 2 * 2, 55, 5):
+            d.rectangle([x, 44 + row * 4, x + 3, 46 + row * 4], fill=(82, 76, 70))
+    standing(d, 28, 68, 7, 16)
+    standing(d, 68, 68, 7, 18)
+    return image
+
+
+def draw_tombs():
+    w, h = FRAME
+    sheet = Image.new("RGBA", (w * 4, h))
+    for i, draw in enumerate((long_howe, leaning_table, reed_ring, shut_door)):
+        sheet.paste(draw(), (i * w, 0))
+    a = np.array(sheet).astype("f4")
+    a[..., :3] *= 0.95
+    return Image.fromarray(a.astype("u1"))
+
+
 def build():
-    return {"country/land.png": draw_land(*read_country()), "country/marks.png": draw_marks()}
+    return {
+        "country/land.png": draw_land(*read_country()),
+        "country/marks.png": draw_marks(),
+        "country/tombs.png": draw_tombs(),
+    }

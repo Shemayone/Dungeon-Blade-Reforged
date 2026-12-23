@@ -161,6 +161,9 @@ pub struct PersonText {
     /// On the first meeting, later by day, and over a mug. Who has no
     /// conversation says these and nothing else.
     pub first: String,
+    /// On a first meeting under a roof, where `first` would not do.
+    #[serde(default)]
+    pub within: String,
     pub day: Vec<String>,
     pub evening: Vec<String>,
 }
@@ -203,7 +206,8 @@ pub struct Words {
     /// One cairn, two, or more: how they are spoken of in `cairn`.
     pub heaps: Vec<String>,
     pub cairn: String,
-    /// What is told over a round when no cairn is left to tell of.
+    pub tomb: String,
+    /// What is told over a round when no cairn and no tomb is left.
     pub tales: Vec<String>,
     pub marked: String,
     pub weight_gone: String,
@@ -1010,7 +1014,8 @@ impl World {
         let t = &words().people[v.id];
         let met = v.who.and_then(|w| self.village.met.get(&w).copied());
         if v.who.is_some() && met.is_none_or(|m| m == self.turn()) {
-            return &t.first;
+            let housed = plot_at(v.pos).is_some() && !t.within.is_empty();
+            return if housed { &t.within } else { &t.first };
         }
         let lines = if matches!(v.does, Doing::Drink) && !t.evening.is_empty() {
             &t.evening
@@ -1247,7 +1252,15 @@ impl World {
     /// One of them knows the moor better than the camp does.
     fn tale_for_a_round(&mut self, events: &mut Vec<Event>) {
         let w = words();
-        if let Some((h, n)) = self.unheard_cairn() {
+        // One evening of a tomb and the next of a cairn, while there are both.
+        let cairn = self.unheard_cairn();
+        if cairn.is_none() || self.day().is_multiple_of(2) {
+            if let Some(place) = self.hear_of_tomb() {
+                events.push(Event::Message(w.tomb.replace("{place}", place)));
+                return;
+            }
+        }
+        if let Some((h, n)) = cairn {
             self.wild.roam.cairns.insert(h);
             let (m, here) = (map(), map().village());
             let ((q, r), (a, b)) = (m.place(h), m.place(here));
@@ -1628,7 +1641,7 @@ mod tests {
         let (mut w, _, _) = arrived(7);
         let d = &crate::data::data().camp;
         for trader in [Trader::Farrier, Trader::Alewife] {
-            w.camp.haggled.push((trader, -(d.buying.most as i32)));
+            w.camp.haggled.push((trader, -d.buying.most));
         }
         for (row, stock) in d.stock.iter().enumerate() {
             if !stock.trader.of_village() {
@@ -1670,12 +1683,19 @@ mod tests {
         assert_eq!(w.fondness(Who::Hob), liked + 1);
         let e = w.perform(order(Service::Round));
         assert_eq!(said(&e), words().round_done);
-        // Told of every cairn there is, they tell stories.
+        // Told of every cairn there is, they tell of the lone tombs.
         let seed = w.region().unwrap().seed;
         w.wild
             .roam
             .cairns
             .extend(crate::wild::lone_cairns(seed).into_keys());
+        for left in (0..4).rev() {
+            let mut events = Vec::new();
+            w.tale_for_a_round(&mut events);
+            assert!(said(&events).starts_with("They ask where you have dug"));
+            assert!(!said(&events).contains('{'), "{left}: {events:?}");
+        }
+        // And after that they tell stories.
         let mut events = Vec::new();
         w.tale_for_a_round(&mut events);
         assert_eq!(said(&events), words().tales[0]);

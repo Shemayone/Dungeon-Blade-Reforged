@@ -77,6 +77,16 @@
         (id: SleepDust, name: "sleep dust", skill: Poisons, difficulty: Hard,
          needs: [(GraveMold, 1), (BogHerbs, 2)], makes: (SleepDust, 1), fire: true, turns: 200, fumble: Asleep),
 
+        // Of what grows in the open country (data/wayside.ron).
+        (id: WoundSalve, name: "wound salve", skill: Healing, difficulty: Standard,
+         needs: [(Woundwort, 2), (Wax, 1)], makes: (WoundSalve, 2), fire: true, turns: 200, fumble: Scalded),
+        (id: CalmingDraught, name: "calming draughts", skill: Witchcraft, difficulty: Easy,
+         needs: [(Vervain, 2)], makes: (CalmingDraught, 2), fire: true, turns: 200, fumble: Asleep),
+        (id: RootVenom, name: "weak venom from monkshood", skill: Poisons, difficulty: Standard,
+         needs: [(Monkshood, 2)], makes: (WeakVenom, 1), fire: true, turns: 200, fumble: Poisoned),
+        (id: ResinTorches, name: "four resin torches", skill: Crafting, difficulty: Easy,
+         needs: [(Plank, 1), (PineResin, 2)], makes: (Torch, 4), fire: false, turns: 40, fumble: Nothing),
+
         // Work for the hands: no fire, and quick enough to do in a
         // dead end with the last torch guttering.
         (id: Torches, name: "six torches", skill: Crafting, difficulty: Easy,
