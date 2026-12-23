@@ -1401,9 +1401,9 @@ impl World {
                     && self.is_visible(a.pos)
                     && (a.revealed || a.mind.state != State::Dormant)
                     && self.in_plain_view(here, a.pos)
-                    && a.kind.stats().is_some_and(|s| {
-                        !living || s.family.is_flesh()
-                    })
+                    && a.kind
+                        .stats()
+                        .is_some_and(|s| !living || s.family.is_flesh())
             })
             .min_by_key(|(id, a)| (a.mind.state != State::Hunting, a.pos.distance(here), id.0))
             .map(|(id, _)| id)
@@ -1712,11 +1712,7 @@ impl World {
     /// Whether the smoke has a creature coughing where it stands.
     pub(crate) fn choking(&self, id: ActorId) -> bool {
         let actor = self.actor(id);
-        self.smoky(actor.pos)
-            && actor
-                .kind
-                .stats()
-                .is_some_and(|s| s.family.is_flesh())
+        self.smoky(actor.pos) && actor.kind.stats().is_some_and(|s| s.family.is_flesh())
     }
 
     /// Something has walked onto a cell: an alarm line there rings.

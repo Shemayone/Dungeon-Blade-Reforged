@@ -2330,10 +2330,11 @@ func _run_wildlife() -> void:
 	if not line.ends_with("dead 4"):
 		return _fail("four animals lie dead: " + line)
 	await _shot("wildlife_dead")
-	if game.wildlife_line("boar 1 6") == "no room":
+	if game.wildlife_line("boar 1 -6") == "no room":
 		return _fail("there is room for a boar")
-	for wait in 3:
-		await _key(KEY_SPACE)
+	# On their feet and coming nearer, nobody goes unnoticed.
+	await _key(KEY_DOWN)
+	await _key(KEY_LEFT)
 	await get_tree().create_timer(0.3).timeout
 	await _shot("wildlife_boar")
 	await _finish()

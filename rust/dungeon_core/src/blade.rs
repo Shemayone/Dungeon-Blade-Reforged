@@ -811,8 +811,7 @@ impl World {
         {
             say(events, "will_not_close");
         }
-        if kind == ItemKind::HungryBlade && family.is_some_and(Family::is_flesh)
-        {
+        if kind == ItemKind::HungryBlade && family.is_some_and(Family::is_flesh) {
             self.blade_is_fed("fed", events);
         }
         if !matches!(who, ActorKind::LichDragon | ActorKind::HandOfTheLich) {

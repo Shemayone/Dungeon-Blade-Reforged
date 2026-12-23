@@ -150,13 +150,7 @@ pub enum Carcass {
 }
 
 impl Carcass {
-    pub const ALL: [Carcass; 5] = [
-        Self::Stag,
-        Self::Hind,
-        Self::Rabbit,
-        Self::Fox,
-        Self::Boar,
-    ];
+    pub const ALL: [Carcass; 5] = [Self::Stag, Self::Hind, Self::Rabbit, Self::Fox, Self::Boar];
 
     fn kind(self) -> ActorKind {
         match self {
@@ -899,7 +893,11 @@ impl World {
     /// What eating a piece of meat would do now.
     pub(crate) fn meat_label(&self, id: ItemId) -> (String, String, bool) {
         let raw = self.item(id).kind == ItemKind::RawMeat;
-        let label = if raw { &WORDS.eat_raw } else { &WORDS.eat_roast };
+        let label = if raw {
+            &WORDS.eat_raw
+        } else {
+            &WORDS.eat_roast
+        };
         if self.has_eaten() {
             return (label.clone(), WORDS.eaten.clone(), false);
         }
@@ -920,10 +918,7 @@ impl World {
             say(events, &WORDS.ate_raw);
             self.raw_meat_tells(events);
         } else {
-            say(
-                events,
-                WORDS.ate_roast.replace("{n}", &gained.to_string()),
-            );
+            say(events, WORDS.ate_roast.replace("{n}", &gained.to_string()));
         }
         crate::provisions::rules().eat_turns * cost::STEP
     }
@@ -995,7 +990,13 @@ impl World {
             let Some(kind) = words.next().and_then(ActorKind::from_id) else {
                 return false;
             };
-            let Some(at) = self.free_near(self.player().pos, 2) else {
+            // Side by side, where all of them can be seen.
+            let bare = |p| {
+                !self.structures().any(|(_, s)| {
+                    s.pos == p && !s.gone && matches!(s.kind, StructureKind::Carcass(_))
+                })
+            };
+            let Some(at) = self.free_near_where(self.player().pos, 1, bare) else {
                 return false;
             };
             let Some(id) = self.spawn_actor(kind, at) else {
@@ -1062,10 +1063,7 @@ mod tests {
 
     fn open(h: Hex) -> bool {
         let m = map();
-        m.turns(h).is_some()
-            && !m.is_place(h)
-            && h != m.camp()
-            && !(0..60).any(|n| m.field(n) == h)
+        m.turns(h).is_some() && !m.is_place(h) && h != m.camp() && !(0..60).any(|n| m.field(n) == h)
     }
 
     fn hexagon(key: &str) -> Hex {
@@ -1145,7 +1143,10 @@ mod tests {
             let here = herds(h);
             if wooded(h) || near {
                 for kind in ActorKind::WILD {
-                    assert!(here.iter().any(|(k, n)| *k == kind && *n > 0), "{h} {kind:?}");
+                    assert!(
+                        here.iter().any(|(k, n)| *k == kind && *n > 0),
+                        "{h} {kind:?}"
+                    );
                 }
                 kinds[usize::from(!wooded(h))] += 1;
             } else {
@@ -1233,12 +1234,18 @@ mod tests {
         let mut w = alone(7);
         let a = put(&mut w, ActorKind::Deer, 10);
         let at = w.actor(a).pos;
-        let b = w.free_near(at, 2).and_then(|p| w.spawn_actor(ActorKind::Deer, p)).unwrap();
+        let b = w
+            .free_near(at, 2)
+            .and_then(|p| w.spawn_actor(ActorKind::Deer, p))
+            .unwrap();
         w.quiet = false;
         let mut events = Vec::new();
         w.creature_turn(a, &mut events);
         let state = |w: &World, id| w.actor(id).mind.state;
-        assert_eq!((state(&w, a), state(&w, b)), (State::Fleeing, State::Fleeing));
+        assert_eq!(
+            (state(&w, a), state(&w, b)),
+            (State::Fleeing, State::Fleeing)
+        );
         assert!(said(&events, &WORDS.flight[0].2), "{events:?}");
         assert!(!events.iter().any(|e| matches!(e, Event::Spotted(_))));
         let from = w.player().pos;
@@ -1310,9 +1317,9 @@ mod tests {
             }
         }
         assert!(said(&events, &WORDS.charges));
-        let charged = events.iter().any(|e| {
-            matches!(e, Event::Attack(a) if a.parts.iter().any(|p| p.label == WORDS.charge))
-        });
+        let charged = events.iter().any(
+            |e| matches!(e, Event::Attack(a) if a.parts.iter().any(|p| p.label == WORDS.charge)),
+        );
         assert!(charged, "it came at a run: {events:?}");
     }
 
@@ -1340,7 +1347,10 @@ mod tests {
         let mut events = Vec::new();
         w.creature_turn(fox, &mut events);
         assert!(!w.actor(rabbit).alive);
-        assert!(w.wildlife.killed.is_empty(), "nature makes that good itself");
+        assert!(
+            w.wildlife.killed.is_empty(),
+            "nature makes that good itself"
+        );
         assert!(w.fox_hunts(fox, &mut events).is_none());
     }
 
