@@ -156,6 +156,7 @@ impl Slot {
             },
             tombs_taken: Vec::new(),
             hand: None,
+            ..FieldParams::default()
         }
     }
 
@@ -229,12 +230,19 @@ impl Region {
         }
     }
 
+    /// How the mounds of a field are laid out. It follows from the
+    /// region's seed, so no save has to keep it.
+    pub fn lie(&self, slot: usize) -> &'static crate::lie::Lie {
+        crate::lie::lie(crate::lie::dealt(self.seed, slot))
+    }
+
     /// What to make a field of the region with: its slot's profile and
     /// ring, and the tombs laid already elsewhere.
     pub fn params(&self, slot: usize) -> FieldParams {
         FieldParams {
             tombs_taken: self.tombs.iter().map(|(id, _)| id.clone()).collect(),
             hand: self.hand_kind(slot),
+            lie: self.lie(slot).id.clone(),
             ..self.slots[slot].params()
         }
     }
@@ -558,12 +566,15 @@ impl World {
                         "{}, in the {}. {}",
                         s.kind(),
                         s.ring_name(),
+                        // Fields laid out before the lies of the land came
+                        // in keep their rings, so what was seen on the
+                        // ground is not told here.
                         if n == region.here {
                             "You came in from there."
                         } else if s.visited {
                             "You have been there."
                         } else {
-                            "Nobody you know has been there."
+                            &region.lie(n).line
                         }
                     ),
                     live: can,

@@ -1405,6 +1405,13 @@
             ],
             sections: [
                 (
+                    heading: "How a field lies",
+                    text: [
+                        "Fields near one camp are seldom laid out alike. In one the mounds go round a hill in rings, in another they follow a ridge or a stream, or stand round black water, or lie in rows. The greatest mounds have the best places: the top of the hill, the back of the ridge, the head of the walk. The map of the country says how a field lies before anyone has walked it.",
+                        "Shallow water can be waded. Deep water and mire cannot, but the old roads were carried over both, and there is always a dry way to every door.",
+                    ],
+                ),
+                (
                     heading: "Three sizes of mound",
                     table: "mound_sizes",
                     after: ["One great barrow in three or so is the lair of something, and what lies in a lair is guarded."],

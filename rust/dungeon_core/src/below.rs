@@ -1318,6 +1318,7 @@ mod tests {
             ring: "middle".into(),
             tombs_taken: vec!["mothers_ear".into(), "weighing_hall".into()],
             hand: None,
+            ..Default::default()
         };
         let mut w = World::new_game_in(seed, "Ansa", b.character(), Some(b), &params, &mut |_| {});
         w.region = Some(crate::region::Region::new(seed));

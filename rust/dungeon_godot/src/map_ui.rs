@@ -59,6 +59,88 @@ pub(crate) struct TerrainStrip {
 }
 
 impl TerrainStrip {
+    /// What grows and lies between the mounds, as one picture over the
+    /// moor: four pixels a tile, from the sheet the field is drawn with.
+    fn ground(world: &dungeon_core::World, art: &crate::art::Art) -> Option<Self> {
+        const SIDE: usize = 4;
+        let mut sheet = art.sheet("surface/ground")?.get_image()?;
+        if sheet.is_compressed() {
+            sheet.decompress();
+        }
+        sheet.convert(godot::classes::image::Format::RGBA8);
+        // Each pixel is the mean of the eight by eight it stands for.
+        for _ in 0..3 {
+            sheet.shrink_x2();
+        }
+        let across = sheet.get_width() as usize;
+        let from = sheet.get_data();
+        let from = from.as_slice();
+        let level = world.current_level();
+        let (w, h) = (level.width as usize, level.height as usize);
+        let mut px = vec![0u8; w * h * SIDE * SIDE * 4];
+        for y in 0..level.height {
+            for x in 0..level.width {
+                if !level.is_remembered(x, y) {
+                    continue;
+                }
+                let lit = world.is_visible(dungeon_core::GridPos::new(0, x, y));
+                let shade = if lit {
+                    [1., 1., 1.]
+                } else {
+                    [0.64, 0.68, 0.76]
+                };
+                // The paving is too fine to see at this size, so the worn
+                // earth under it is drawn whole.
+                if level.tile(x, y) == dungeon_core::Tile::Path {
+                    for i in 0..SIDE * SIDE {
+                        let (dx, dy) = (i % SIDE, i / SIDE);
+                        let to = ((y as usize * SIDE + dy) * w * SIDE + x as usize * SIDE + dx) * 4;
+                        for (k, tone) in [158., 138., 100.].into_iter().enumerate() {
+                            px[to + k] = (tone * shade[k]) as u8;
+                        }
+                        px[to + 3] = 255;
+                    }
+                    continue;
+                }
+                for layer in crate::art::ground_layers(level, x, y) {
+                    let (u, v) = crate::art::ground_source(layer, x, y);
+                    for i in 0..SIDE * SIDE {
+                        let (dx, dy) = (i % SIDE, i / SIDE);
+                        let source =
+                            ((v as usize * SIDE + dy) * across + u as usize * SIDE + dx) * 4;
+                        let to = ((y as usize * SIDE + dy) * w * SIDE + x as usize * SIDE + dx) * 4;
+                        let (over, was) =
+                            (from[source + 3] as f32 / 255., px[to + 3] as f32 / 255.);
+                        let alpha = over + was * (1. - over);
+                        if alpha <= 0. {
+                            continue;
+                        }
+                        for k in 0..3 {
+                            let new = from[source + k] as f32 * shade[k] * over;
+                            let old = px[to + k] as f32 * was * (1. - over);
+                            px[to + k] = ((new + old) / alpha) as u8;
+                        }
+                        px[to + 3] = (alpha * 255.) as u8;
+                    }
+                }
+            }
+        }
+        let size = Vector2::new((w * SIDE) as f32, (h * SIDE) as f32);
+        let image = Image::create_from_data(
+            size.x as i32,
+            size.y as i32,
+            false,
+            godot::classes::image::Format::RGBA8,
+            &PackedByteArray::from(px),
+        )?;
+        Some(Self {
+            texture: ImageTexture::create_from_image(&image)?.upcast(),
+            tiles: Rect2::new(Vector2::ZERO, Vector2::new(w as f32, h as f32)),
+            source: Rect2::new(Vector2::ZERO, size),
+            tint: Color::WHITE,
+        })
+    }
+
     pub fn moor(world: &dungeon_core::World, art: &crate::art::Art) -> Vec<Self> {
         use dungeon_core::{GridPos, Tile};
         let mut strips = Vec::new();
@@ -67,51 +149,57 @@ impl TerrainStrip {
             return strips;
         }
         let bounds = Rect2i::new(Vector2i::ZERO, Vector2i::new(level.width, level.height));
-        let mut sample =
-            |area: Rect2i, texture: &Gd<Texture2D>, source: Rect2, tint: Color, hill: bool| {
-                let step = source.size / area.size.to_vector2();
-                let Some(clipped) = area.intersect(bounds) else {
-                    return;
-                };
-                for y in clipped.position.y..clipped.end().y {
-                    let light = |x| {
-                        let tile = level.tile(x, y);
-                        if level.is_remembered(x, y)
-                            && (matches!(tile, Tile::Mound(_))
-                                || (!hill
-                                    && (matches!(tile, Tile::Grass { .. })
-                                        || world.on_old_road(GridPos::new(0, x, y)))))
-                        {
-                            Some(world.is_visible(GridPos::new(0, x, y)))
-                        } else {
-                            None
-                        }
-                    };
-                    let mut x = clipped.position.x;
-                    while x < clipped.end().x {
-                        let first = x;
-                        let lit = light(x);
-                        x += 1;
-                        while x < clipped.end().x && light(x) == lit {
-                            x += 1;
-                        }
-                        let Some(lit) = lit else { continue };
-                        let pos = Vector2i::new(first, y);
-                        let size = Vector2::new((x - first) as f32, 1.);
-                        let offset = (pos - area.position).to_vector2() * step;
-                        strips.push(Self {
-                            texture: texture.clone(),
-                            tiles: Rect2::new(pos.to_vector2(), size),
-                            source: Rect2::new(source.position + offset, size * step),
-                            tint: if lit {
-                                tint
-                            } else {
-                                tint * Color::from_rgb(0.64, 0.68, 0.76)
-                            },
-                        });
-                    }
-                }
+        let sample = |strips: &mut Vec<Self>,
+                      area: Rect2i,
+                      texture: &Gd<Texture2D>,
+                      source: Rect2,
+                      tint: Color,
+                      hill: bool| {
+            let step = source.size / area.size.to_vector2();
+            let Some(clipped) = area.intersect(bounds) else {
+                return;
             };
+            for y in clipped.position.y..clipped.end().y {
+                let light = |x| {
+                    let tile = level.tile(x, y);
+                    if level.is_remembered(x, y)
+                        && (matches!(tile, Tile::Mound(_))
+                            || (!hill
+                                && (matches!(
+                                    tile,
+                                    Tile::Grass { .. } | Tile::Bog { .. } | Tile::Water { .. }
+                                ) || world.on_old_road(GridPos::new(0, x, y)))))
+                    {
+                        Some(world.is_visible(GridPos::new(0, x, y)))
+                    } else {
+                        None
+                    }
+                };
+                let mut x = clipped.position.x;
+                while x < clipped.end().x {
+                    let first = x;
+                    let lit = light(x);
+                    x += 1;
+                    while x < clipped.end().x && light(x) == lit {
+                        x += 1;
+                    }
+                    let Some(lit) = lit else { continue };
+                    let pos = Vector2i::new(first, y);
+                    let size = Vector2::new((x - first) as f32, 1.);
+                    let offset = (pos - area.position).to_vector2() * step;
+                    strips.push(Self {
+                        texture: texture.clone(),
+                        tiles: Rect2::new(pos.to_vector2(), size),
+                        source: Rect2::new(source.position + offset, size * step),
+                        tint: if lit {
+                            tint
+                        } else {
+                            tint * Color::from_rgb(0.64, 0.68, 0.76)
+                        },
+                    });
+                }
+            }
+        };
         if let Some(grass) = art.sheet("surface/moor") {
             let source = Rect2::new(Vector2::ZERO, grass.get_size());
             let side = crate::paint::TILE as i32;
@@ -119,6 +207,7 @@ impl TerrainStrip {
             for y in (0..level.height).step_by(patch.y as usize) {
                 for x in (0..level.width).step_by(patch.x as usize) {
                     sample(
+                        &mut strips,
                         Rect2i::new(Vector2i::new(x, y), patch),
                         &grass,
                         source,
@@ -132,6 +221,7 @@ impl TerrainStrip {
             (crate::art::crown_area(world), art.sheet("surface/crown"))
         {
             sample(
+                &mut strips,
                 area,
                 &texture,
                 Rect2::new(Vector2::ZERO, texture.get_size()),
@@ -139,9 +229,10 @@ impl TerrainStrip {
                 false,
             );
         }
+        strips.extend(Self::ground(world, art));
         for hill in crate::art::Barrow::in_chunk(world, bounds) {
             if let Some((texture, source, tint)) = hill.painting(art) {
-                sample(hill.rect, &texture, source, tint, true);
+                sample(&mut strips, hill.rect, &texture, source, tint, true);
             }
         }
         // Paving and stones are just terrain. They do not consume cursor

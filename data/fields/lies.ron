@@ -1,0 +1,32 @@
+// The lies of the land: how the old people set their mounds on a moor, and
+// what the ground between them became. A region deals them out so that no
+// kind comes round again until every other has had its turn.
+//
+// id: the shape, drawn in rust/dungeon_core/src/lie.rs.
+// line: what the map of the country says of a field laid out so.
+// marsh, pools, woods, heath: how much of each lies between the mounds, in
+// hundredths of an ordinary moor's.
+Lies(
+    lies: [
+        (id: "crown", name: "rings round a hill", marsh: 100, pools: 100, woods: 100, heath: 100,
+         line: "The mounds go round one hill in rings, the richest at the top."),
+        (id: "ridge", name: "a long ridge", marsh: 150, pools: 110, woods: 80, heath: 140,
+         line: "A ridge crosses the moor with the great barrows along its back. The ground below it is wet."),
+        (id: "kin_plots", name: "plots of the kins", marsh: 80, pools: 80, woods: 130, heath: 130,
+         line: "Each kin kept a plot of its own, with open heath between one family and the next."),
+        (id: "avenue", name: "a walk of the dead", marsh: 90, pools: 70, woods: 70, heath: 90,
+         line: "A paved walk runs straight up the moor between the mounds to the greatest of them."),
+        (id: "mere", name: "mounds round a mere", marsh: 110, pools: 60, woods: 100, heath: 90,
+         line: "The mounds stand round black water. One stands in it."),
+        (id: "stream", name: "a stream through the mounds", marsh: 110, pools: 90, woods: 120, heath: 90,
+         line: "A stream comes down through the mounds, and most of the dead lie within hearing of it."),
+        (id: "horseshoe", name: "a horseshoe", marsh: 90, pools: 80, woods: 90, heath: 110,
+         line: "The mounds stand in a horseshoe about an empty court. Stones are set in the court."),
+        (id: "spiral", name: "a winding way", marsh: 90, pools: 70, woods: 70, heath: 100,
+         line: "One path winds in past every mound on the moor and ends at the oldest."),
+        (id: "twins", name: "two hills", marsh: 110, pools: 100, woods: 110, heath: 120,
+         line: "Two hills face each other over a wet hollow. Two families, by the look of it, and no love lost."),
+        (id: "ranks", name: "mounds in ranks", marsh: 90, pools: 80, woods: 80, heath: 110,
+         line: "The mounds lie in long rows with lanes between, the way a host sleeps in the field."),
+    ],
+)

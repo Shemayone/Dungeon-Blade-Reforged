@@ -16,6 +16,41 @@ pub enum WallPiece {
     BottomRight,
 }
 
+/// What grows on the moor. It is kept in the variant of a grass tile, 32
+/// to a kind, so that every grass tile is still grass to the rules and to
+/// the saves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Cover {
+    Heather,
+    Bracken,
+    /// Rank wet grass by water and mire.
+    Sedge,
+    /// Broken stone through thin turf.
+    Scree,
+    /// The short, wind-cut turf of the high ground.
+    HighTurf,
+    /// Bare black earth.
+    Peat,
+}
+
+impl Cover {
+    pub const ALL: [Cover; 6] = [
+        Cover::Heather,
+        Cover::Bracken,
+        Cover::Sedge,
+        Cover::Scree,
+        Cover::HighTurf,
+        Cover::Peat,
+    ];
+
+    /// A grass tile with this growing on it.
+    pub fn over(self, variant: u8) -> Tile {
+        Tile::Grass {
+            variant: variant % 32 + 32 * (self as u8 + 1),
+        }
+    }
+}
+
 /// Index of the walkable entrance piece inside the barrow mound tileset.
 pub const MOUND_ENTRANCE: u8 = 32;
 
@@ -65,6 +100,16 @@ pub enum Tile {
 }
 
 impl Tile {
+    /// What grows on a grass tile, where it is more than grass.
+    pub fn cover(self) -> Option<Cover> {
+        match self {
+            Tile::Grass { variant } => (variant / 32)
+                .checked_sub(1)
+                .and_then(|k| Cover::ALL.get(k as usize).copied()),
+            _ => None,
+        }
+    }
+
     /// Whether an actor may stand on this tile, ignoring structures.
     pub fn is_walkable(self) -> bool {
         match self {

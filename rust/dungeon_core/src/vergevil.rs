@@ -1239,6 +1239,8 @@ mod tests {
 
     fn home(w: &mut World) -> Vec<Event> {
         w.player_mut().pos = w.camp.trailhead.unwrap();
+        // Whatever else woke in the tomb is left behind in it.
+        w.fight_on = false;
         w.refresh_sight();
         let mut events = Vec::new();
         w.travel(&mut events);

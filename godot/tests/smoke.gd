@@ -209,7 +209,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "camp", "field", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -217,6 +217,9 @@ func _ready() -> void:
 		return
 	if scenario == "field":
 		await _run_field()
+		return
+	if scenario == "lies":
+		await _run_lies()
 		return
 	if scenario == "maze":
 		await _run_maze()
@@ -2197,6 +2200,10 @@ func _run_region() -> void:
 	line = game.region_line("")
 	if line.get_slice(" chosen ", 1) == first:
 		return _fail("the arrows choose another field: " + line)
+	# What the map says of ground nobody has walked is how it lies.
+	print("chosen: ", line)
+	if not line.contains("note Nobody you know has been there. ") or line.contains("will be new to you"):
+		return _fail("the map tells how an unwalked field lies: " + line)
 	await _shot("334_second_field_chosen")
 	var before: String = game.field_line().get_slice("mounds ", 1)
 	await _key(KEY_ENTER)
@@ -2205,7 +2212,7 @@ func _run_region() -> void:
 	print("walked: ", line, " / ", game.field_line())
 	if not line.begins_with("here 1 ") or not line.contains("walked 2 files 1") or line.contains("map open"):
 		return _fail("the looter stands in the second field, and the first is kept: " + line)
-	if not game.silver_line().contains("camp false") or not game.field_line().contains("level 240x160"):
+	if not game.silver_line().contains("camp false") or not game.field_line().contains("level 288x192"):
 		return _fail("the looter stands on another cairn scatter: " + game.field_line())
 	# A few steps into it, then home by its signpost.
 	await _keys(KEY_DOWN, 3)
@@ -2568,6 +2575,26 @@ func _place() -> Vector2i:
 	# Where the looter stands, from "... at level,x,y playing ...".
 	var at: String = game.state_line().get_slice(" at ", 1).get_slice(" ", 0)
 	return Vector2i(int(at.get_slice(",", 1)), int(at.get_slice(",", 2)))
+
+# Every lie of the land on the travel map, and the ground between the
+# mounds as the looter sees it.
+func _run_lies() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 4)
+	await _key(KEY_ENTER)
+	for lie in ["crown", "ridge", "kin_plots", "avenue", "mere", "stream", "horseshoe", "spiral", "twins", "ranks"]:
+		if game.qa_lie(lie) == "":
+			return _fail("there is a lie called " + lie)
+		await _key(KEY_M)
+		if not game.map_line().begins_with("open"):
+			return _fail("M opens the map: " + game.map_line())
+		await _shot("490_map_" + lie)
+		await _key(KEY_ESCAPE)
+		for ground in {"stream": ["water", "heather"], "mere": ["water"], "avenue": ["road"], "ridge": ["bog"]}.get(lie, []):
+			if not game.qa_stand_by_ground(ground):
+				return _fail(lie + " has " + ground)
+			await _shot("491_" + lie + "_" + ground)
+	await _finish()
 
 func _run_map() -> void:
 	await _key(KEY_ENTER)

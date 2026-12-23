@@ -390,7 +390,7 @@ impl RegionUi {
             .data
             .spots
             .get(self.chosen)
-            .map_or(String::new(), |s| s.name.clone());
+            .map_or(String::new(), |s| format!("{} note {}", s.name, s.note));
         format!("known {known} of {} chosen {chosen}", self.data.spots.len())
     }
 }

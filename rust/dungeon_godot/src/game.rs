@@ -1788,6 +1788,53 @@ impl Game {
         self.lone = true;
     }
 
+    /// Puts the looter at the trailhead of a cairn scatter laid out by one
+    /// lie of the land, all of it known. Its line, or nothing if there is
+    /// no such lie. For the test scripts.
+    #[func]
+    fn qa_lie(&mut self, id: GString) -> GString {
+        let id = id.to_string();
+        let Some(lie) = dungeon_core::lie::lies().iter().find(|l| l.id == id) else {
+            return GString::new();
+        };
+        let params = dungeon_core::FieldParams {
+            profile: "cairn_scatter".to_string(),
+            lie: id,
+            ..dungeon_core::FieldParams::default()
+        };
+        let who = Background::Thief;
+        self.world = World::new_game_in(
+            self.seed,
+            "Ansa",
+            who.character(),
+            Some(who),
+            &params,
+            &mut |_| {},
+        );
+        self.world.qa_know_the_surface();
+        self.qa_look_again();
+        GString::from(lie.line.as_str())
+    }
+
+    /// Stands the looter by the nearest ground of a kind on the surface:
+    /// "water", "bog", "heather", "road". For the test scripts.
+    #[func]
+    fn qa_stand_by_ground(&mut self, kind: GString) -> bool {
+        let found = self.world.qa_stand_by_ground(&kind.to_string());
+        self.qa_look_again();
+        found
+    }
+
+    fn qa_look_again(&mut self) {
+        self.ground_stale = true;
+        let target = self.player_pixel_center();
+        if let Some(camera) = &mut self.camera {
+            camera.set_position(target);
+            camera.reset_smoothing();
+        }
+        self.refresh_ui();
+    }
+
     /// The next game is the deep field alone, with the deep under it. For
     /// the test scripts.
     #[func]
@@ -5369,7 +5416,10 @@ impl Game {
                 if level == 0
                     && (matches!(
                         look.tile,
-                        dungeon_core::Tile::Grass { .. } | dungeon_core::Tile::Mound(_)
+                        dungeon_core::Tile::Grass { .. }
+                            | dungeon_core::Tile::Bog { .. }
+                            | dungeon_core::Tile::Water { .. }
+                            | dungeon_core::Tile::Mound(_)
                     ) || self.world.on_old_road(pos))
                     && self.art.field_tile(
                         canvas,
@@ -8664,7 +8714,7 @@ impl Game {
                 } else if slot.visited {
                     "You have dug there. The dead and the other gangs have had it to themselves since.".to_string()
                 } else {
-                    "Nobody you know has been there. The ground will be new to you.".to_string()
+                    format!("Nobody you know has been there. {}", region.lie(n).line)
                 },
             });
         }

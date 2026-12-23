@@ -9,16 +9,14 @@
 use crate::actor::ActorKind;
 use crate::barrows::{self, PlanKind};
 use crate::data::pick;
-use crate::entity::{
-    Dressing, ItemKind, ItemLocation, Make, OpenState, Scenery, StructureKind, Stuck,
-};
+use crate::entity::{Dressing, ItemKind, ItemLocation, Make, OpenState, StructureKind, Stuck};
 use crate::gen::{self, MoundState};
 use crate::geom::GridPos;
 use crate::loot::{self, Burial, Find, Rank, TombState};
 use crate::map::Level;
 use crate::maze;
 use crate::picture::ChamberArt;
-use crate::rings::{gap, Plan};
+use crate::rings::Plan;
 use crate::stamp::{self, content, Class, Exit, Grid, Role, Stamp};
 use crate::tile::{Tile, WallPiece, MOUND_ENTRANCE};
 use crate::trap::TrapKind;
@@ -42,6 +40,8 @@ pub struct FieldParams {
     /// Which of the three hands of the lich this field's is, where the
     /// region has settled it; otherwise the field's own roll.
     pub hand: Option<crate::hand::HandKind>,
+    /// The lie of the land, of `data/fields/lies.ron`.
+    pub lie: String,
 }
 
 impl Default for FieldParams {
@@ -51,6 +51,7 @@ impl Default for FieldParams {
             ring: "near".to_string(),
             tombs_taken: Vec::new(),
             hand: None,
+            lie: crate::lie::CROWN.to_string(),
         }
     }
 }
@@ -273,7 +274,7 @@ pub(super) fn before_secrets(
             rank: pick(&mut ranks, &c.mounds.sizes[size].ranks),
         });
     }
-    let mut plans = crate::rings::layout(&mut world, seed, profile, wanted);
+    let (mut plans, lay) = crate::lie::layout(&mut world, seed, profile, &params.lie, wanted);
     // In the order a looter walking in from the trail would number them.
     plans.sort_by_key(|p| {
         let (dx, dy) = (
@@ -489,11 +490,17 @@ pub(super) fn before_secrets(
         crate::burials::prepare(&mut world, start, armed, &mut customs, &mut hazards);
     }
     dress_walls(&mut world, CRYPTS);
+    crate::moorland::paint(
+        &mut world,
+        seed,
+        crate::lie::lie(&params.lie),
+        &lay,
+        &plans,
+        margin,
+    );
     if let Some(plan) = &maze_plan {
         maze::build(&mut world, plan, &stairs, &sockets.in_maze, seed, watch);
     }
-    world.rng = stage_rng(seed, "scenery");
-    scatter_scenery(&mut world, &plans, margin, on_trail);
     world.rng = stage_rng(seed, "lords");
     world.found_lords();
     world.rng = stage_rng(seed, "hands");
@@ -1603,55 +1610,6 @@ pub(crate) fn dress_walls(world: &mut World, on: usize) {
     }
 }
 
-/// Stones, thorn and dead trees between the mounds, and reeds where the
-/// ground goes soft.
-fn scatter_scenery(
-    world: &mut World,
-    plans: &[Plan],
-    margin: i32,
-    on_trail: impl Fn(i32, i32) -> bool,
-) {
-    let (w, h) = (world.levels[SURFACE].width, world.levels[SURFACE].height);
-    let table = [
-        (Scenery::StandingStone, 28),
-        (Scenery::CarvedStone, 7),
-        (Scenery::Bush, 38),
-        (Scenery::DeadTree, 27),
-    ];
-    let mut stands: Vec<(i32, i32)> = Vec::new();
-    for _ in 0..(w * h / 350) {
-        let (x, y) = (
-            world.rng.range(margin, w - margin - 1),
-            world.rng.range(margin, h - margin - 1),
-        );
-        let clear = !on_trail(x, y)
-            && matches!(world.levels[SURFACE].tile(x, y), Tile::Grass { .. })
-            && plans.iter().all(|p| gap((x, y, 1, 1), p.rect) >= 2)
-            && stands
-                .iter()
-                .all(|(sx, sy)| (sx - x).abs().max((sy - y).abs()) >= 3);
-        if clear {
-            let kind = pick(&mut world.rng, &table);
-            world.spawn_structure(StructureKind::Scenery(kind), GridPos::new(SURFACE, x, y));
-            stands.push((x, y));
-        }
-    }
-    for y in 0..h {
-        for x in 0..w {
-            let grass = matches!(world.levels[SURFACE].tile(x, y), Tile::Grass { .. });
-            let wet_near = stamp::DIR4.iter().any(|(dx, dy)| {
-                matches!(world.levels[SURFACE].tile(x + dx, y + dy), Tile::Bog { .. })
-            });
-            if grass && wet_near && !on_trail(x, y) && world.rng.percent(18) {
-                world.spawn_structure(
-                    StructureKind::Scenery(Scenery::Reeds),
-                    GridPos::new(SURFACE, x, y),
-                );
-            }
-        }
-    }
-}
-
 /// The dead, what was left with them, what guards them and what was set
 /// for whoever came after.
 /// What a set of chambers is filled by: how deep, who lies there, how
@@ -2104,7 +2062,7 @@ mod tests {
         let mut close = 0;
         for (i, a) in w.mound_info.iter().enumerate() {
             for b in &w.mound_info[i + 1..] {
-                let g = gap(a.rect, b.rect);
+                let g = crate::rings::gap(a.rect, b.rect);
                 assert!(g >= spacing * 2 / 3, "{:?} and {:?}", a.rect, b.rect);
                 close += (g < spacing) as usize;
             }

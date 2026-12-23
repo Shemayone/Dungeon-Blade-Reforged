@@ -443,6 +443,7 @@ Its entrance coordinates select one of the two paintings and a tint.
 | `mist.png` | One repeating 768×512 painting in ten colours. The shader drifts two copies at different speeds, with the brightest wisps reaching furthest into view. Rebuild with `ONLY=mist python3 tools/art/build.py --extra` from `tools/art/mist.py`. |
 | `cairn.png` | Two 192×192 hills crowned by loose stone |
 | `crown.png` | A 1536×1536 transparent sheet of wind-cut turf and broken stone courses from `moor.py`. The round hill sits under the richest mounds on a new field. |
+| `ground.png` | Nine kinds of ground down the sheet, 512×512 each, from `moor.py`: heather, bracken, sedge, scree, high turf, peat, bog, shallow and deep water. Each is sixteen patches of 4×4 tiles, one for every set of sides the same ground goes on to (north, east, south, west are bits 0 to 3). Open sides are ragged and transparent. `Art::ground_layers` picks them for the field and the travel map. |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |
 | `great_barrow.png` | Two 512×448 banks with stone circles |

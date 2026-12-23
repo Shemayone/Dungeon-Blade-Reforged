@@ -14,11 +14,20 @@ use std::time::{Duration, Instant};
 /// How long one field may take in a release build.
 const BUDGET: Duration = Duration::from_secs(5);
 
+/// Each seed in turn with another lie of the land, as a region deals them.
+fn laid_out(seed: u64, params: FieldParams) -> FieldParams {
+    let all = dungeon_core::lie::lies();
+    FieldParams {
+        lie: all[seed as usize % all.len()].id.clone(),
+        ..params
+    }
+}
+
 #[test]
 fn fields_from_many_seeds_pass_every_check_inside_the_time_budget() {
     let release = !cfg!(debug_assertions);
     let seeds: u64 = if release { 200 } else { 20 };
-    let params = FieldParams::default();
+    let params = laid_out(0, FieldParams::default());
     let profile = content()
         .profile(&params.profile)
         .expect("the default profile");
@@ -28,6 +37,7 @@ fn fields_from_many_seeds_pass_every_check_inside_the_time_budget() {
     let mut slowest = Duration::ZERO;
     let (mut rooms, mut cells, mut ways) = (Vec::new(), Vec::new(), Vec::new());
     for seed in 1000..1000 + seeds {
+        let params = laid_out(seed, params.clone());
         let first = roll(seed, &params);
         let mut wrong = Vec::new();
         for (n, check) in CHECKS.iter().enumerate() {
@@ -124,8 +134,10 @@ fn every_kind_of_field_in_every_ring_is_sound() {
             ring: ring.to_string(),
             tombs_taken: Vec::new(),
             hand: None,
+            ..Default::default()
         };
         for seed in 1..=seeds {
+            let params = laid_out(seed, params.clone());
             let began = Instant::now();
             let world = generate(seed, &params);
             let took = began.elapsed();
@@ -156,6 +168,7 @@ fn a_field_put_away_is_small_and_quick_to_take_out_again() {
         ring: "middle".to_string(),
         tombs_taken: Vec::new(),
         hand: None,
+        ..Default::default()
     };
     let world = generate(3, &params);
     let mut shelf = dungeon_core::save::FieldShelf::new(&dir);
@@ -188,8 +201,10 @@ fn fields_beyond_the_far_ring_are_sound() {
                 ring: ring.to_string(),
                 tombs_taken: Vec::new(),
                 hand: None,
+                ..Default::default()
             };
             for seed in 3000..3000 + seeds {
+                let params = laid_out(seed, params.clone());
                 let world = generate(seed, &params);
                 assert_eq!(
                     validate(&world, &params),
