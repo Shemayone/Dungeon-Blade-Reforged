@@ -56,6 +56,9 @@ pub(crate) struct TerrainStrip {
     tiles: Rect2,
     source: Rect2,
     tint: Color,
+    /// The same picture at half the size, for the map seen whole: at less
+    /// than its own size a picture loses every other tree.
+    far: Option<Gd<Texture2D>>,
 }
 
 impl TerrainStrip {
@@ -77,13 +80,15 @@ impl TerrainStrip {
         let from = from.as_slice();
         let level = world.current_level();
         let (w, h) = (level.width as usize, level.height as usize);
+        let wild = world.in_the_wild().is_some();
         let mut px = vec![0u8; w * h * SIDE * SIDE * 4];
         for y in 0..level.height {
             for x in 0..level.width {
                 if !level.is_remembered(x, y) {
                     continue;
                 }
-                let lit = world.is_visible(dungeon_core::GridPos::new(0, x, y));
+                // The open country is known whole, and is one picture.
+                let lit = wild || world.is_visible(dungeon_core::GridPos::new(0, x, y));
                 let shade = if lit {
                     [1., 1., 1.]
                 } else {
@@ -125,20 +130,102 @@ impl TerrainStrip {
                 }
             }
         }
+        if wild {
+            Self::growth(world, art, &mut px, SIDE);
+        }
         let size = Vector2::new((w * SIDE) as f32, (h * SIDE) as f32);
-        let image = Image::create_from_data(
+        let mut image = Image::create_from_data(
             size.x as i32,
             size.y as i32,
             false,
             godot::classes::image::Format::RGBA8,
             &PackedByteArray::from(px),
         )?;
+        let texture = ImageTexture::create_from_image(&image)?.upcast();
+        let far = wild
+            .then(|| {
+                image.shrink_x2();
+                ImageTexture::create_from_image(&image)
+            })
+            .flatten();
         Some(Self {
-            texture: ImageTexture::create_from_image(&image)?.upcast(),
+            far: far.map(|t| t.upcast()),
+            texture,
             tiles: Rect2::new(Vector2::ZERO, Vector2::new(w as f32, h as f32)),
             source: Rect2::new(Vector2::ZERO, size),
             tint: Color::WHITE,
         })
+    }
+
+    /// Lays the trees and the rock of the open country over the picture of
+    /// its ground, and a shade over what lies past its edge.
+    fn growth(world: &dungeon_core::World, art: &crate::art::Art, px: &mut [u8], side: usize) {
+        let level = world.current_level();
+        let across = level.width as usize * side;
+        let sheet = art.sheet("surface/growth").and_then(|t| t.get_image());
+        if let Some(mut sheet) = sheet {
+            if sheet.is_compressed() {
+                sheet.decompress();
+            }
+            sheet.convert(godot::classes::image::Format::RGBA8);
+            for _ in 0..3 {
+                sheet.shrink_x2();
+            }
+            let from = sheet.get_data();
+            let from = from.as_slice();
+            let row = sheet.get_width() as usize;
+            let small = crate::paint::TILE / side as f32;
+            for y in 0..level.height {
+                for x in 0..level.width {
+                    let Some(frame) = crate::art::growth_frame(level.tile(x, y)) else {
+                        continue;
+                    };
+                    let tree = matches!(level.tile(x, y), dungeon_core::Tile::Tree { .. });
+                    let tone = if tree { 0.58 } else { 1. };
+                    let corner = crate::art::growth_corner(Vector2i::new(x, y)) / small;
+                    let (u, v) = (frame.position / small).to_tuple();
+                    let (fw, fh) = (frame.size / small).to_tuple();
+                    for dy in 0..fh as i32 {
+                        for dx in 0..fw as i32 {
+                            let (tx, ty) = (corner.x as i32 + dx, corner.y as i32 + dy);
+                            if tx < 0 || ty < 0 || tx >= across as i32 {
+                                continue;
+                            }
+                            let source =
+                                ((v as usize + dy as usize) * row + u as usize + dx as usize) * 4;
+                            let to = (ty as usize * across + tx as usize) * 4;
+                            // Shrunk so far the leaves are half air. They are
+                            // set thicker and darker, or a wood would not
+                            // read as one.
+                            let over = (from[source + 3] as f32 / 90.).min(1.);
+                            let was = px[to + 3] as f32 / 255.;
+                            let alpha = over + was * (1. - over);
+                            if over <= 0. {
+                                continue;
+                            }
+                            for k in 0..3 {
+                                let new = from[source + k] as f32 * tone * over;
+                                let old = px[to + k] as f32 * was * (1. - over);
+                                px[to + k] = ((new + old) / alpha) as u8;
+                            }
+                            px[to + 3] = (alpha * 255.) as u8;
+                        }
+                    }
+                }
+            }
+        }
+        for (n, p) in px.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (n % across / side, n / across / side);
+            if world.past_the_edge(dungeon_core::GridPos::new(0, x as i32, y as i32)) {
+                // Half of the dark of the page comes through.
+                let was = p[3] as f32 / 255.;
+                let alpha = 0.62 + was * 0.38;
+                for (k, dark) in [14., 16., 15.].into_iter().enumerate() {
+                    p[k] = ((dark * 0.62 + p[k] as f32 * was * 0.38) / alpha) as u8;
+                }
+                p[3] = (alpha * 255.) as u8;
+            }
+        }
     }
 
     pub fn moor(world: &dungeon_core::World, art: &crate::art::Art) -> Vec<Self> {
@@ -149,6 +236,7 @@ impl TerrainStrip {
             return strips;
         }
         let bounds = Rect2i::new(Vector2i::ZERO, Vector2i::new(level.width, level.height));
+        let wild = world.in_the_wild().is_some();
         let sample = |strips: &mut Vec<Self>,
                       area: Rect2i,
                       texture: &Gd<Texture2D>,
@@ -188,6 +276,7 @@ impl TerrainStrip {
                     let size = Vector2::new((x - first) as f32, 1.);
                     let offset = (pos - area.position).to_vector2() * step;
                     strips.push(Self {
+                        far: None,
                         texture: texture.clone(),
                         tiles: Rect2::new(pos.to_vector2(), size),
                         source: Rect2::new(source.position + offset, size * step),
@@ -206,6 +295,20 @@ impl TerrainStrip {
             let patch = Vector2i::new(grass.get_width() / side, grass.get_height() / side);
             for y in (0..level.height).step_by(patch.y as usize) {
                 for x in (0..level.width).step_by(patch.x as usize) {
+                    if wild {
+                        let tiles = Rect2i::new(Vector2i::new(x, y), patch)
+                            .intersect(bounds)
+                            .expect("it begins inside");
+                        let step = source.size / patch.to_vector2();
+                        strips.push(Self {
+                            far: None,
+                            texture: grass.clone(),
+                            tiles: Rect2::new(tiles.position.to_vector2(), tiles.size.to_vector2()),
+                            source: Rect2::new(source.position, tiles.size.to_vector2() * step),
+                            tint: Color::from_rgb(0.9, 1., 0.92),
+                        });
+                        continue;
+                    }
                     sample(
                         &mut strips,
                         Rect2i::new(Vector2i::new(x, y), patch),
@@ -246,7 +349,7 @@ impl TerrainStrip {
                     continue;
                 }
                 let p = GridPos::new(0, x, y);
-                let (texture, frame) = if world.on_old_road(p) {
+                let (texture, frame) = if !wild && world.on_old_road(p) {
                     (&paving, crate::art::old_road_frame(world, p))
                 } else {
                     let Some(frame) = level.cell(x, y).and_then(|cell| {
@@ -269,6 +372,7 @@ impl TerrainStrip {
                 if let Some(texture) = texture {
                     let side = texture.get_height() as f32;
                     strips.push(Self {
+                        far: None,
                         texture: texture.clone(),
                         tiles: Rect2::new(Vector2::new(x as f32, y as f32), Vector2::ONE),
                         source: Rect2::new(
@@ -393,7 +497,15 @@ impl IControl for MapUi {
                     strip.tiles.size * scale,
                 );
                 if view.intersects(dest) {
-                    c.draw_texture_rect_region_ex(&strip.texture, dest, strip.source)
+                    let (texture, source) = match &strip.far {
+                        Some(half) if scale < 3. => {
+                            let source =
+                                Rect2::new(strip.source.position / 2., strip.source.size / 2.);
+                            (half, source)
+                        }
+                        _ => (&strip.texture, strip.source),
+                    };
+                    c.draw_texture_rect_region_ex(texture, dest, source)
                         .modulate(strip.tint)
                         .done();
                 }

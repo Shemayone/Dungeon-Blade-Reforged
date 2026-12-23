@@ -102,10 +102,7 @@ impl World {
                 let w = self.walkers().into_iter().find(|w| w.pos == p)?;
                 ("walker", format!("walker/{}/{}", self.camp.visit, w.route))
             }
-            Crew(g) => (
-                "crew",
-                format!("crew/{}/{g}", self.region().map_or(0, |r| r.here)),
-            ),
+            Crew(g) => ("crew", format!("crew/{}/{g}", self.here_slot())),
             Ghost(id) => (
                 match self.whisperer_era()? {
                     crate::voices::Era::Hesk => "hesk",

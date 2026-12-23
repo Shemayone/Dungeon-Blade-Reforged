@@ -8,9 +8,17 @@ that the picture is of the country the rules walk through. Woods, ranges,
 hills and reeds are small drawings seen from the side, set thickly over
 all of their hexagons; nothing of the grid is in the picture. Needs scipy.
 
+The same drawing is the ground that is walked on, hexagon by hexagon
+(rust/dungeon_core/src/ground.rs), so building it also writes
+
+data/country_ground.png  what lies under every other pixel of land.png:
+           the place of its letter in LETTERS, 16 more where a copse
+           stands, 32 more where a pool of the marsh lies.
+data/country_ways.ron    the rivers and the road as lines, in tiles.
+
 land.png   1896x1037: hexagon (q, r) has its middle at x = 48 + 72q,
            y = 42 + 83r, and 41 lower in the odd columns.
-marks.png  six by three frames of 96x90, the hexagon's middle at (48, 48):
+marks.png  six by four frames of 96x90, the hexagon's middle at (48, 48):
            the camp, the fields of the region in their order, one of each
            kind of field for the lands beyond (cairns, barrows, maze,
            deep), and the town the camp may become.
@@ -349,6 +357,41 @@ RIVERS = [
 ]  # fmt: skip
 
 
+# The ground as the game walks it: 360 tiles from one hexagon to the next.
+LETTERS = ".gamFPHML"
+TILES = 360
+
+
+def write_ground(land, copses, pools, rivers, road):
+    kinds = np.zeros_like(land)
+    for i, letter in enumerate(LETTERS):
+        kinds[land == ord(letter)] = i
+    wooded = copses & np.isin(land, [ord(k) for k in ".gHm"])
+    kinds = (kinds + 16 * wooded + 32 * pools).astype("u1")[1::2, 1::2]
+    image = Image.fromarray(kinds)
+    palette = []
+    for i in range(64):
+        colour = GROUND[LETTERS[min(i % 16, len(LETTERS) - 1)]][1]
+        colour = (52, 86, 92) if i >= 32 or i % 16 == 8 else colour
+        palette += [int(v * (0.6 if 16 <= i < 32 else 1)) for v in colour]
+    image.putpalette(palette)
+    image.save(DATA.with_name("country_ground.png"), optimize=True)
+
+    def tiles(line):
+        points = [line[0], *line[2:-1:2], line[-1]]
+        return ", ".join(
+            f"({round((x - LEFT) * TILES / STEP_X)}, {round((y - TOP) * TILES / STEP_Y)})"
+            for x, y in points
+        )
+
+    text = "// Written by tools/art/country.py. Change RIVERS there, or the road in\n"
+    text += "// data/country.ron, and build the map again.\n(\n    rivers: [\n"
+    for head, foot, line in rivers:
+        text += f"        (head: {head}, foot: {foot}, line: [{tiles(line)}]),\n"
+    text += f"    ],\n    road: [{tiles(road)}],\n)\n"
+    DATA.with_name("country_ways.ron").write_text(text)
+
+
 def draw_land(rows, road, camp, fields):
     columns = len(rows[0])
     w, h = columns * STEP_X + 24, len(rows) * STEP_Y + LOWER
@@ -398,11 +441,14 @@ def draw_land(rows, road, camp, fields):
 
     # Rivers, the mere and the pools of the marsh.
     layer = Image.new("L", (w, h))
+    rivers = []
     for points, seed, sway, head, foot in RIVERS:
         line = wander([middle(*p) for p in points], seed, sway)
+        rivers.append((head, foot, line))
         stroke(ImageDraw.Draw(layer), line, head, foot, 255)
     water = (np.array(layer) > 0) | (land == ord("L"))
-    water |= (noise(17, 8, w, h) > 0.80) & (land == ord("m"))
+    pools = (noise(17, 8, w, h) > 0.80) & (land == ord("m"))
+    water |= pools
     deep, shore = distance_transform_edt(water), distance_transform_edt(~water)
     a = np.array(canvas).astype("f4")
     bank = (shore > 0) & (shore < 4.5)
@@ -457,6 +503,7 @@ def draw_land(rows, road, camp, fields):
     copses = noise(48, 77, w, h) * 0.75 + noise(17, 78, w, h) * 0.25
     copses = copses - np.where(land == ord("."), 0.05, 0)
     downs = noise(90, 50, w, h)
+    write_ground(land, copses > 0.70, pools, rivers, road_line)
     standing = []
 
     def scatter(step_x, step_y, kinds, choose, jitter=0.45):
@@ -725,6 +772,20 @@ def field_mark(kind, seed, thin=200):
     return image
 
 
+def lone_mark(count):
+    """A cairn or a few on the open moor, with no camp's trail to them."""
+    image = Image.new("RGBA", FRAME)
+    spots = {
+        1: [(48, 58, 21)],
+        2: [(36, 51, 16), (61, 63, 19)],
+        3: [(31, 48, 14), (48, 58, 18), (69, 67, 15)],
+    }[count]
+    for n, (x, y, w) in enumerate(spots):
+        shade(image, x + 3, y, w / 2 + 3, 4)
+        put(image, cairn(w, int(w * 0.85), 900 + count * 10 + n), x, y)
+    return image
+
+
 # The kinds of the region's twelve fields, as data/region.ron has them.
 KINDS = ["cairns", "cairns", "barrows", "barrows", "cairns", "barrows", "cairns", "barrows",
          "maze", "barrows", "maze", "deep"]  # fmt: skip
@@ -739,8 +800,9 @@ def draw_marks():
         for i, kind in enumerate(["cairns", "barrows", "maze", "deep"])
     ]
     frames.append(town_mark())
+    frames += [lone_mark(count) for count in (1, 2, 3)]
     w, h = FRAME
-    sheet = Image.new("RGBA", (w * 6, h * 3))
+    sheet = Image.new("RGBA", (w * 6, h * 4))
     for i, frame in enumerate(frames):
         sheet.paste(frame, (i % 6 * w, i // 6 * h))
     a = np.array(sheet).astype("f4")

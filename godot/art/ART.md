@@ -457,7 +457,7 @@ after a change to any of them.
 | Sheet in `country/` | Frames |
 | --- | --- |
 | `land.png` | The country, 1896×1037. The middle of hexagon (q, r) is at x = 48 + 72q, y = 42 + 83r, 41 lower in odd columns. Imported with mipmaps, for the view of the whole map. |
-| `marks.png` | 6×3 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, and the town of one ending |
+| `marks.png` | 6×4 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, the town of one ending, and a lone cairn, two and three |
 
 | Sheet in `surface/` | Frames |
 | --- | --- |
@@ -465,7 +465,8 @@ after a change to any of them.
 | `mist.png` | One repeating 768×512 painting in ten colours. The shader drifts two copies at different speeds, with the brightest wisps reaching furthest into view. Rebuild with `ONLY=mist python3 tools/art/build.py --extra` from `tools/art/mist.py`. |
 | `cairn.png` | Two 192×192 hills crowned by loose stone |
 | `crown.png` | A 1536×1536 transparent sheet of wind-cut turf and broken stone courses from `moor.py`. The round hill sits under the richest mounds on a new field. |
-| `ground.png` | Nine kinds of ground down the sheet, 512×512 each, from `moor.py`: heather, bracken, sedge, scree, high turf, peat, bog, shallow and deep water. Each is sixteen patches of 4×4 tiles, one for every set of sides the same ground goes on to (north, east, south, west are bits 0 to 3). Open sides are ragged and transparent. `Art::ground_layers` picks them for the field and the travel map. |
+| `ground.png` | Eleven kinds of ground down the sheet, 512×512 each, from `moor.py`: heather, bracken, sedge, scree, high turf, peat, bog, shallow and deep water, ploughland and bare rock. Each is sixteen patches of 4×4 tiles, one for every set of sides the same ground goes on to (north, east, south, west are bits 0 to 3). Open sides are ragged and transparent. `Art::ground_layers` picks them for the field and the travel map. |
+| `growth.png` | 8×6 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across: oak, pine, thorn, dead tree, hedge, crag. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
 | `barrow.png` | Two 320×288 banks with standing stones |
 | `great_barrow.png` | Two 512×448 banks with stone circles |

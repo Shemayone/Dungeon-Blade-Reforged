@@ -507,6 +507,9 @@ pub struct FieldProfile {
     /// The region holds exactly one field of this kind.
     #[serde(default)]
     pub one_per_region: bool,
+    /// Lies on the open moor and is never dealt to a region as a field.
+    #[serde(default)]
+    pub open_country: bool,
     /// Rings it may lie in, by id.
     pub rings: Vec<String>,
     /// Width and height in tiles.

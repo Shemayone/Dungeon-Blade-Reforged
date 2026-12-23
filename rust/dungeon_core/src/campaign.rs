@@ -662,6 +662,14 @@ impl Bot {
             trip.why = "could not leave";
             return trip;
         }
+        // Where the walk has eaten the day, make camp on the way and be
+        // among the mounds at first light, as a looter on the map would.
+        if w.over.is_none()
+            && w.trail_turns() * 2 >= crate::light::DAY_TURNS
+            && crate::light::daylight_left(w.turn()) < crate::light::DAY_TURNS / 2
+        {
+            w.sleep(1, &mut Vec::new());
+        }
         trip.why = "the field is bare";
         let states: Vec<MoundState> = w.mounds().iter().map(|(_, s)| *s).collect();
         let kit: Vec<ItemKind> = w.carried_items().iter().map(|i| w.item(*i).kind).collect();

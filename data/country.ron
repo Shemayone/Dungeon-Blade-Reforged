@@ -20,25 +20,27 @@
         "FFFFFFFgggggaaaagggFFFFFFF",
     ],
     // key: the name in data/text/country.ron. turns: across it, on foot
-    // (360 to an hour; 0 is not to be crossed). risk: the chance in
-    // percent of meeting something there by day. sight: how many hexagons
-    // round it are seen from it.
+    // (360 to an hour; 0 is not to be crossed). A hexagon's own ground is
+    // 360 tiles across, and a step on it takes its share of these turns, so
+    // walking it tile by tile is as long as walking it on the map. risk:
+    // the chance in percent of meeting something there by day. sight: how
+    // many hexagons round it are seen from it.
     ground: {
-        'P': (key: "pines", turns: 500, risk: 9, sight: 1),
-        'F': (key: "oaks", turns: 300, risk: 8, sight: 1),
-        'M': (key: "mountains", turns: 1100, risk: 8, sight: 3),
-        'H': (key: "hills", turns: 225, risk: 6, sight: 3),
-        'm': (key: "marsh", turns: 500, risk: 11, sight: 1),
-        '.': (key: "moor", turns: 150, risk: 6, sight: 1),
-        'g': (key: "meadow", turns: 150, risk: 4, sight: 1),
-        'a': (key: "farmland", turns: 150, risk: 2, sight: 1),
+        'P': (key: "pines", turns: 1200, risk: 9, sight: 1),
+        'F': (key: "oaks", turns: 720, risk: 8, sight: 1),
+        'M': (key: "mountains", turns: 2640, risk: 8, sight: 3),
+        'H': (key: "hills", turns: 540, risk: 6, sight: 3),
+        'm': (key: "marsh", turns: 1200, risk: 11, sight: 1),
+        '.': (key: "moor", turns: 360, risk: 6, sight: 1),
+        'g': (key: "meadow", turns: 360, risk: 4, sight: 1),
+        'a': (key: "farmland", turns: 360, risk: 2, sight: 1),
         'L': (key: "mere", turns: 0, risk: 0, sight: 1),
     },
     // After dark the risk is this many percent of the day's.
     night: 200,
     // The road south, where the going is quicker and safer.
     road: [(13, 6), (13, 7), (14, 8), (14, 9), (14, 10), (15, 10), (16, 10), (16, 11)],
-    road_turns: 100,
+    road_turns: 240,
     road_risk: 3,
     camp: (13, 5),
     // How far round the camp everybody knows the ground.
@@ -59,6 +61,9 @@
     followed: 100,
     // Silver on the drowned man a light leads to, a d6 times this.
     drowned: 4,
+    // On how many hexagons of the moor a lone cairn or a few of them lie,
+    // least and most: others in every new game (wild.rs).
+    lone_cairns: (14, 18),
     // Names set along the land: which, how large, and three points of the
     // curve they follow, in pixels of the picture.
     labels: [

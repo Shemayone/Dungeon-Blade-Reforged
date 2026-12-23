@@ -445,7 +445,7 @@ def scenery():
 
 
 GROUND = ['heather', 'bracken', 'sedge', 'scree', 'high_turf', 'peat',
-          'bog', 'shallow', 'deep']
+          'bog', 'shallow', 'deep', 'plough', 'rock']
 WATER = ['#0f1a22', '#152631', '#1b3340', '#24424e', '#31545d', '#456d70', '#6d928c', '#a3bdb0']
 FERN = ['#2a2019', '#3f2b1c', '#5a3a20', '#784d26', '#94652f', '#b0813e']
 
@@ -462,18 +462,19 @@ def ground_patch(kind):
     d = ImageDraw.Draw(im)
     tones = {'heather': TURF[1:6], 'bracken': FERN[:4], 'sedge': TURF[2:8],
              'scree': STONE[2:4]+TURF[4:6]+STONE[5:6], 'high_turf': TURF[4:9], 'peat': SOIL[:4],
+             'plough': SOIL[1:5], 'rock': STONE[1:5],
              'bog': SOIL[:2]+TURF[:3], 'shallow': WATER[2:6], 'deep': WATER[:4]}[kind]
     q = Random(dice)
     grit = [[q.uniform(-.7, .7) for _ in range(side)] for _ in range(side)]
     for y in range(side*3):
         for x in range(side*3):
             u, v = x % side, y % side
-            t = len(tones)/2 + 1.1*n1(u, v) + .8*n2(u, v) + grit[v][u]
+            t = len(tones)/2 + (1.5*sin(v*pi/4) if kind == 'plough' else 0) + 1.1*n1(u, v) + .8*n2(u, v) + grit[v][u]
             d.point((x, y), tones[max(0, min(len(tones)-1, int(t)))])
     marks = Random(dice+1)
     things = []
     count = {'heather': 95, 'bracken': 120, 'sedge': 150, 'scree': 62, 'high_turf': 210,
-             'peat': 40, 'bog': 70, 'shallow': 60, 'deep': 26}[kind]
+             'peat': 40, 'plough': 60, 'rock': 90, 'bog': 70, 'shallow': 60, 'deep': 26}[kind]
     for _ in range(count):
         things.append((marks.randrange(side), marks.randrange(side), marks.randrange(1 << 30)))
     for y, x, die in sorted((y, x, die) for x, y, die in things):
@@ -496,6 +497,14 @@ def ground_patch(kind):
                     d.line((a, b, a+m.randint(2, 6), b-1), TURF[m.randint(6, 10)])
                 elif kind == 'peat':
                     d.line((a, b, a+m.randint(3, 9), b), SOIL[m.choice([0, 3, 4])])
+                elif kind == 'plough':
+                    # Clods, and the green of what was sown.
+                    b = b//8*8+2
+                    d.line((a, b, a+m.randint(1, 4), b), SOIL[m.choice([4, 5])])
+                    if m.random() < .4:
+                        d.line((a, b-1, a+1, b-3), TURF[m.randint(5, 8)])
+                elif kind == 'rock':
+                    rock(d, m, a, b, m.randint(9, 24), m.randint(6, 13), m.choice([-2, -1, -1, 0]))
                 elif kind == 'bog':
                     if m.random() < .45:
                         k = m.randint(3, 7)
@@ -512,7 +521,7 @@ def ground_patch(kind):
 
 
 def ground():
-    """What grows and lies between the mounds, nine kinds down the sheet.
+    """What grows and lies between the mounds, eleven kinds down the sheet.
     Each is sixteen patches of four by four tiles, one for every way the
     same ground goes on: N, E, S, W are bits 0..3, as on the old road. The
     open sides are ragged and let the moor through."""

@@ -82,6 +82,8 @@ pub struct Country {
     pub astray: u64,
     pub followed: u64,
     pub drowned: u32,
+    /// How many hexagons of the moor have lone cairns, least and most.
+    pub lone_cairns: (u8, u8),
     pub labels: Vec<Label>,
     /// The turns from the camp to every hexagon by the quickest way.
     #[serde(skip)]
@@ -166,6 +168,12 @@ impl Country {
     pub fn ground(&self, h: Hex) -> &Ground {
         let (q, r) = self.place(h);
         &self.ground[&(self.rows[r as usize].as_bytes()[q as usize] as char)]
+    }
+
+    /// Whether the camp or a field has its place there.
+    pub fn is_place(&self, h: Hex) -> bool {
+        let named = self.fields.iter().chain(&self.beyond);
+        named.chain([&self.camp]).any(|p| self.hex(*p) == h)
     }
 
     pub fn on_road(&self, h: Hex) -> bool {
@@ -321,6 +329,15 @@ pub struct CountryText {
     pub not_here: String,
     pub home_first: String,
     pub found: String,
+    /// One lone cairn, two of them, more.
+    pub cairns: Vec<String>,
+    pub cairns_note: String,
+    /// On coming down onto each kind of ground.
+    pub down: BTreeMap<String, String>,
+    pub look: String,
+    pub from_above: String,
+    pub to_map: String,
+    pub back: String,
     pub camp_made: String,
     pub camp_broken: String,
     pub home_again: String,
@@ -363,8 +380,17 @@ impl CountryText {
                 return Err("data/text/country.ron: a line is empty".into());
             }
         }
+        if t.cairns.is_empty() || map_needs(&t) {
+            return Err("data/text/country.ron: the open country wants a line".into());
+        }
         Ok(t)
     }
+}
+
+fn map_needs(t: &CountryText) -> bool {
+    t.ground
+        .keys()
+        .any(|k| k != "mere" && t.down.get(k).is_none_or(|l| l.is_empty()))
 }
 
 static MAP: OnceLock<Country> = OnceLock::new();
@@ -517,6 +543,9 @@ impl World {
         if let Some(at) = self.country.at {
             return at;
         }
+        if let Some(h) = self.wild.ground.filter(|_| !self.at_camp()) {
+            return h;
+        }
         match &self.region {
             Some(r) if !self.at_camp() => map().field(r.here),
             _ => map().camp(),
@@ -550,9 +579,10 @@ impl World {
         self.country.met.is_some()
     }
 
-    fn look_round(&mut self, h: Hex, events: &mut Vec<Event>) {
+    pub(crate) fn look_round(&mut self, h: Hex, events: &mut Vec<Event>) {
         let m = map();
         self.country.seen.extend(m.round(h, m.ground(h).sight));
+        self.look_for_cairns(h, events);
         if let Some(n) = self.field_on(h) {
             if self.learn_field(n).is_some() {
                 let slot = &self.region.as_ref().expect("a region").slots[n];
@@ -654,8 +684,9 @@ impl World {
     }
 
     /// The ground's one roll for an encounter, at a share of its chance.
-    fn risk_here(&mut self, percent: u32, events: &mut Vec<Event>) {
-        let Some(at) = self.country.at.filter(|_| !self.no_wandering) else {
+    pub(crate) fn risk_here(&mut self, percent: u32, events: &mut Vec<Event>) {
+        let at = self.country.at.or(self.wild.ground);
+        let Some(at) = at.filter(|_| !self.no_wandering) else {
             return;
         };
         let night = self.country_night();
@@ -854,7 +885,7 @@ impl World {
         {
             let night = n > 6;
             let trouble = Trouble::from_d6(if night { n - 6 } else { n }, night);
-            if self.country.at.is_some() {
+            if self.country.at.is_some() || self.wild.ground.is_some() {
                 self.meet_abroad(trouble, night, &mut events);
             }
         }
@@ -936,12 +967,12 @@ mod tests {
         }
         assert_eq!(
             m.from_camp(m.field(0)),
-            Some(300),
-            "the first is the old trail"
+            Some(720),
+            "the first is two hours off"
         );
-        assert!((300..=480).contains(&average[0]), "{average:?}");
-        assert!((1000..=1300).contains(&average[1]), "{average:?}");
-        assert!((2500..=3200).contains(&average[2]), "{average:?}");
+        assert!((720..=1400).contains(&average[0]), "{average:?}");
+        assert!((2400..=3000).contains(&average[1]), "{average:?}");
+        assert!((5400..=7000).contains(&average[2]), "{average:?}");
         // Past the last place beyond, the ground nothing lies on.
         let mut places: Vec<Hex> = (0..60).map(|n| m.field(n)).collect();
         places.sort();
@@ -999,13 +1030,13 @@ mod tests {
         let (turn, visit) = (w.turn(), w.camp.visit);
         let to = map().field(0);
         walk(&mut w, to);
-        assert_eq!(w.turn() - turn, 300);
+        assert_eq!(w.turn() - turn, 720);
         assert_eq!(w.abroad(), Some(to));
         assert!(!w.at_camp());
         // Nothing else can be done out here.
         let events = w.perform(Action::Wait);
         assert_eq!(said(&events), words().abroad);
-        assert_eq!(w.turn() - turn, 300);
+        assert_eq!(w.turn() - turn, 720);
         // It is kept in a save.
         let kept: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
         assert_eq!(kept.country, w.country);
@@ -1020,7 +1051,7 @@ mod tests {
         assert!(events.contains(&Event::Travelled { to_camp: true }));
         assert!(w.at_camp());
         assert_eq!(w.camp.visit, visit + 1);
-        assert_eq!(w.turn() - turn, 600);
+        assert_eq!(w.turn() - turn, 1440);
     }
 
     #[test]

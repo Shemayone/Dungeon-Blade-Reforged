@@ -33,6 +33,8 @@ pub(crate) enum Pick {
     Interact(InteractionTarget, Interaction),
     Act(Action),
     Dig(GridPos),
+    /// Off the open ground, back to the map of the country.
+    Country,
 }
 
 #[derive(Debug, Clone, PartialEq)]

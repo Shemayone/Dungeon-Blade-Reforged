@@ -337,6 +337,10 @@ impl Game {
                     } else {
                         ','
                     }
+                } else if matches!(cell.tile, dungeon_core::Tile::Tree { .. }) {
+                    'T'
+                } else if matches!(cell.tile, dungeon_core::Tile::Crag { .. }) {
+                    '^'
                 } else if cell.tile == dungeon_core::Tile::Void {
                     ' '
                 } else {

@@ -992,9 +992,14 @@ impl World {
     /// Lays the camp out as one more level, and plants the signpost on
     /// the field where the trail meets it.
     pub fn build_camp(&mut self, trailhead: GridPos) {
-        if self.camp.level.is_some() {
-            return;
+        if self.camp.level.is_none() {
+            self.build_camp_without_post(trailhead);
+            self.spawn_structure(StructureKind::Signpost, trailhead);
         }
+    }
+
+    /// The camp of a hexagon of the open country, where no trail leads.
+    pub(crate) fn build_camp_without_post(&mut self, trailhead: GridPos) {
         let rows = &data().camp.map;
         let (w, h) = (rows[0].chars().count() as i32, rows.len() as i32);
         let level = self.levels.len();
@@ -1002,7 +1007,6 @@ impl World {
         self.alarm_x100.push(0);
         self.camp.level = Some(level);
         self.populate_camp(level);
-        self.spawn_structure(StructureKind::Signpost, trailhead);
         self.camp.trailhead = Some(trailhead);
     }
 

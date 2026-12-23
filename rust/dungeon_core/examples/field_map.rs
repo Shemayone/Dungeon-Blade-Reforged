@@ -37,6 +37,7 @@ fn draw(world: &World, file: &std::path::Path) {
                     Some(Cover::Scree) => [140, 140, 128],
                     Some(Cover::HighTurf) => [128, 156, 92],
                     Some(Cover::Peat) => [70, 56, 44],
+                    Some(Cover::Plough) => [150, 116, 76],
                     None => [92, 124, 70],
                 },
             };
