@@ -80,6 +80,7 @@ SECOND=(
   "hand hand hand 7"
   "puzzles puzzles puzzles 7"
   "region region region 7"
+  "country country country 7"
   "rumours rumours rumours 7"
   "unique unique unique 6"
   "unique_deep unique_deep unique_deep 4"

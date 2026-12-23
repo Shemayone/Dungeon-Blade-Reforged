@@ -222,6 +222,8 @@ impl World {
 
     /// The dead looter becomes a body on the floor with what they had.
     fn lay_body(&mut self) -> usize {
+        // One who died out in the country is carried to the camp's gate.
+        self.leave_country();
         let at = self.player().pos;
         // On the cell itself if nothing stands there, else beside it.
         let bare = |w: &World, p: GridPos| {

@@ -29,7 +29,7 @@ use crate::map_ui::{MapData, MapUi, Pin, PinKind};
 use crate::menu_ui::{Entry, MenuUi};
 use crate::options_ui::{OptionsUi, Outcome};
 use crate::paint::{self, TILE};
-use crate::region_ui::{Ground, RegionData, RegionUi, Spot};
+use crate::region_ui::{RegionData, RegionUi, Spot};
 use crate::settings::Settings;
 use crate::status_ui::StatusUi;
 
@@ -84,6 +84,8 @@ pub struct Game {
     map: Option<Gd<MapUi>>,
     /// The map of the barrow country at the camp's signpost.
     region_map: Option<Gd<RegionUi>>,
+    /// The next signpost is taken without the map, for the test scripts.
+    qa_whole_walk: bool,
     /// Words being chosen for a chalk mark.
     chalking: Option<String>,
     /// The list on the screen is what can be told to the hired hands.
@@ -186,7 +188,7 @@ const KEY_HELP: &str = "\
 MOVING
 Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step back with the guard up.
 5 or . : wait a turn.   1 and 2: use or draw what hangs at the belt.   S: sneak, or stop sneaking.   J: run, or stop running.   V: pace (careful, usual, hasty).
-< or > : take the stair you stand on.   M: the map (in camp, of the country). Click to walk there.
+< or > : take the stair you stand on.   M: the map (in camp, of the country). Click to walk there.   A signpost: the map of the country, to set out.
 
 FIGHTING
 Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
@@ -256,6 +258,7 @@ impl INode2D for Game {
             profile: "maze_field".to_string(),
             map: None,
             region_map: None,
+            qa_whole_walk: false,
             chalking: None,
             ordering: false,
             riting: false,
@@ -470,14 +473,6 @@ impl INode2D for Game {
         hud.add_child(&map);
         self.map = Some(map);
 
-        let mut region = RegionUi::new_alloc();
-        region.set_theme(&theme);
-        region.bind_mut().game = Some(self.to_gd());
-        region.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
-        region.set_visible(false);
-        hud.add_child(&region);
-        self.region_map = Some(region);
-
         let mut context = ContextUi::new_alloc();
         context.set_theme(&theme);
         context.bind_mut().game = Some(self.to_gd());
@@ -562,6 +557,14 @@ impl INode2D for Game {
             godot::classes::object::ConnectFlags::DEFERRED,
         );
         self.fit_front();
+
+        // The map of the country lies under the page of whoever is met there.
+        let mut region = RegionUi::new_alloc();
+        region.bind_mut().game = Some(self.to_gd());
+        region.set_anchors_preset(godot::classes::control::LayoutPreset::FULL_RECT);
+        region.set_visible(false);
+        front.add_child(&region);
+        self.region_map = Some(region);
 
         let mut dialogue = DialogueUi::new_alloc();
         dialogue.bind_mut().game = Some(self.to_gd());
@@ -2071,6 +2074,19 @@ impl Game {
         if what == "map" {
             self.open_region();
         }
+        // "meet N": the Nth thing that can happen on the way happens now.
+        // "quiet": nothing more happens there on its own.
+        if what == "quiet" || what.starts_with("meet ") {
+            let events = self.world.qa_country(&what);
+            for event in events {
+                match event {
+                    Event::Message(text) => self.log(&text),
+                    Event::Dialogue(topic) => self.open_dialogue(topic, None),
+                    _ => {}
+                }
+            }
+            self.refresh_country();
+        }
         let Some(region) = self.world.region() else {
             return GString::from("no region");
         };
@@ -2326,31 +2342,120 @@ impl Game {
         GString::from(self.world.legacy_line().as_str())
     }
 
-    /// Enter on the map of the region, or a second click on a field.
+    /// Where the looter is in the country, for the test scripts.
+    #[func]
+    fn country_line(&self) -> GString {
+        GString::from(self.world.country_line().as_str())
+    }
+
+    /// Enter on the map of the country, or its first button: walk to the
+    /// chosen hexagon, or go into what lies on it.
     #[func]
     fn region_walk(&mut self) {
-        let Some((slot, here)) = self.region_map.as_ref().and_then(|m| m.bind().chosen()) else {
+        let Some(pick) = self.region_map.as_ref().map(|m| m.bind().picked()) else {
             return;
         };
-        if !self.world.at_camp() || !self.world.by_signpost() {
-            self.log("The ways start at the signpost on the south side of camp.");
-            self.refresh_ui();
+        let here = self.world.country_here();
+        let abroad = self.world.abroad().is_some();
+        let field = self.world.field_on(pick);
+        if pick == here {
+            let in_hand = self.world.region().map(|r| r.here);
+            match field {
+                _ if !abroad => self.close_region(),
+                Some(n) if in_hand != Some(n) => self.walk_to_field(n),
+                _ => self.act(Action::ComeIn),
+            }
             return;
         }
-        if let Some(topic) = self.world.goods_question() {
-            self.close_region();
-            self.open_dialogue(topic, None);
-            return;
-        }
-        if !here {
-            if let Some(why) = self.world.cannot_leave(slot) {
-                self.log(&why);
+        if !abroad {
+            if !self.world.by_signpost() {
+                self.log("The ways start at the signpost.");
                 self.refresh_ui();
                 return;
             }
+            if let Some(topic) = self.world.goods_question() {
+                self.close_region();
+                self.open_dialogue(topic, None);
+                return;
+            }
         }
-        self.close_region();
-        self.act(Action::TakeWay(slot as u8));
+        let known = field.filter(|n| self.world.region().is_some_and(|r| r.slots[*n].known));
+        let why = self
+            .world
+            .cannot_walk()
+            .or_else(|| known.and_then(|n| self.world.no_way_into(n)));
+        if let Some(why) = why {
+            self.log(&why);
+            self.refresh_ui();
+            return;
+        }
+        let way = dungeon_core::country::map().route(here, pick);
+        match (way, &mut self.region_map) {
+            (Some((way, _)), Some(map)) => map.bind_mut().walk(way),
+            _ => {
+                self.log(&dungeon_core::country::words().no_crossing);
+                self.refresh_ui();
+            }
+        }
+    }
+
+    /// One stretch of the way is walked on the map: the rules say what it
+    /// costs and what comes of it, and the looter goes on if they can.
+    #[func]
+    fn country_step(&mut self, to: i32) {
+        let on_the_way = self.region_map.as_ref().is_some_and(|m| m.bind().walking());
+        if !self.playing || self.dialogue_open() || !on_the_way {
+            return;
+        }
+        let to = to as dungeon_core::country::Hex;
+        self.act(Action::Cross(to));
+        let on = self.world.abroad() == Some(to)
+            && !self.dialogue_open()
+            && self.world.death().is_none();
+        if let Some(map) = &mut self.region_map {
+            if on {
+                map.bind_mut().walked();
+            } else {
+                map.bind_mut().halt();
+            }
+        }
+    }
+
+    /// Sleeps out in the country.
+    #[func]
+    fn country_rest(&mut self) {
+        if self
+            .region_map
+            .as_ref()
+            .is_some_and(|m| m.bind().can_rest())
+        {
+            self.act(Action::Bivouac);
+        }
+    }
+
+    /// Keeps the map in step with the looter: open while they are out in
+    /// the country, shut once they have come in, and up to date.
+    fn refresh_country(&mut self) {
+        let abroad = self.world.abroad().is_some();
+        if !self.playing || self.world.death().is_some() {
+            return;
+        }
+        if abroad && !self.region_open() {
+            self.open_region();
+        } else if self.region_open() {
+            let data = self.region_data();
+            let Some(map) = &mut self.region_map else {
+                return;
+            };
+            let mut map = map.bind_mut();
+            map.update(data);
+            if self.world.road_waits() {
+                map.lift();
+            }
+        }
+        if self.world.road_waits() && !self.dialogue_open() {
+            self.open_dialogue(dungeon_core::dialogue::Topic::Road, None);
+        }
     }
 
     /// How the hand of the lich in this field stands. For the test
@@ -3991,11 +4096,19 @@ impl Game {
             .find(|(_, action)| action.label().starts_with(&label));
         match found {
             Some((target, action)) => {
+                self.qa_whole_walk = action == Interaction::Travel && !self.asks_which_field();
                 self.perform(target, action);
+                self.qa_whole_walk = false;
                 true
             }
             None => false,
         }
+    }
+
+    /// In camp, with more than one field known, the scripts choose on the
+    /// map like anyone else.
+    fn asks_which_field(&self) -> bool {
+        self.world.at_camp() && self.world.field_rows().len() > 1
     }
 
     /// Sets the looter's dread, for the test scripts, and says where it
@@ -6123,6 +6236,9 @@ impl Game {
         if let Some(topic) = self.world.silver_question() {
             self.open_dialogue(topic, None);
         }
+        // One who was out in the country when they left is there still.
+        self.close_region();
+        self.refresh_country();
     }
 
     /// Keys on the creation screen: up and down pick a background, Enter
@@ -6439,6 +6555,9 @@ impl Game {
 
     pub(crate) fn log(&mut self, text: &str) {
         let text = self.name_keys(text);
+        if let Some(map) = self.region_map.as_mut().filter(|m| m.is_visible()) {
+            map.bind_mut().note(&text);
+        }
         self.messages.push(text);
         let start = self.messages.len().saturating_sub(LOG_LINES);
         self.messages.drain(..start);
@@ -7076,6 +7195,7 @@ impl Game {
 
     /// Shows how the expedition ended.
     fn show_death(&mut self, cause: &str) {
+        self.close_region();
         self.close_context();
         let player = self.world.player();
         let mut carried: Vec<String> = self
@@ -7549,11 +7669,11 @@ impl Game {
                 return;
             }
         }
-        // From the camp's signpost a looter who knows of more than one
-        // field is shown the map and asked which.
+        // A signpost is read with the map in hand. The scripted runs that
+        // are about something else walk the whole way at once.
         if matches!(action, Action::Interact(_, Interaction::Travel))
-            && self.world.at_camp()
-            && self.world.field_rows().len() > 1
+            && self.world.region().is_some()
+            && !std::mem::take(&mut self.qa_whole_walk)
         {
             self.open_region();
             return;
@@ -7564,10 +7684,12 @@ impl Game {
                 return;
             }
         }
+        let abroad = self.world.abroad().is_some();
         let events = self.perform_recorded(action);
         if matches!(
             action,
             Action::AnswerGhost(..)
+                | Action::AnswerRoad(_)
                 | Action::AnswerGuide(_)
                 | Action::Audience(_)
                 | Action::AskFighter(_)
@@ -7828,6 +7950,10 @@ impl Game {
             self.set_inventory_visible(false);
         }
         self.refresh_ui();
+        if abroad && self.world.abroad().is_none() {
+            self.close_region();
+        }
+        self.refresh_country();
     }
 
     fn talk_to_ghost(&mut self) {
@@ -7936,7 +8062,7 @@ impl Game {
             Key::UP => ui.bind_mut().cycle(-1),
             Key::DOWN => ui.bind_mut().cycle(1),
             _ if echo => (),
-            Key::ESCAPE if self.world.silver_question().is_some() => (),
+            Key::ESCAPE if self.world.silver_question().is_some() || self.world.road_waits() => (),
             Key::ESCAPE => {
                 let leave = ui.bind().leave_index();
                 if let Some(i) = leave {
@@ -8671,86 +8797,89 @@ impl Game {
         self.region_map.as_ref().is_some_and(|m| m.is_visible())
     }
 
-    /// What the map of the region shows.
+    /// What the map of the country shows.
     fn region_data(&self) -> RegionData {
-        let Some(region) = self.world.region() else {
-            return RegionData::default();
-        };
-        let rules = dungeon_core::region::rules();
+        let m = dungeon_core::country::map();
+        let here = self.world.country_here();
+        let abroad = self.world.abroad().is_some();
         let mut spots = Vec::new();
-        for (n, slot) in region.slots.iter().enumerate() {
-            let ring = slot.ring as usize;
-            let before = region.slots[..n]
-                .iter()
-                .filter(|s| s.ring == slot.ring)
-                .count();
-            let of = region.slots.iter().filter(|s| s.ring == slot.ring).count();
-            let here = n == region.here;
-            let turns = self.world.trail_turns_of(n);
+        for (n, slot) in self
+            .world
+            .region()
+            .iter()
+            .flat_map(|r| r.slots.iter().enumerate())
+        {
+            let region = self.world.region().expect("it has slots");
+            let in_hand = n == region.here;
+            // The first twelve have a drawing each, the lands beyond one
+            // for each kind.
+            let mark = if n < dungeon_core::region::rules().fields() {
+                n + 1
+            } else {
+                match slot.profile.as_str() {
+                    "cairn_scatter" => 13,
+                    "barrow_field" => 14,
+                    "deep_field" => 16,
+                    _ => 15,
+                }
+            };
             spots.push(Spot {
                 slot: n,
                 name: slot.name.clone(),
-                ground: match slot.profile.as_str() {
-                    "cairn_scatter" => Ground::Cairns,
-                    "barrow_field" => Ground::Barrows,
-                    "deep_field" => Ground::Deep,
-                    _ => Ground::Maze,
-                },
-                ring,
-                nth: before,
-                of,
+                at: m.field(n),
+                mark,
+                deep: slot.profile == "deep_field",
                 known: slot.known,
                 visited: slot.visited,
-                here,
-                walk: dungeon_core::text::text()
-                    .camp
-                    .trail
-                    .walk
-                    .replace("{kind}", slot.kind())
-                    .replace("{ring}", slot.ring_name())
-                    .replace("{duration}", &dungeon_core::road::duration(turns)),
-                note: if here {
-                    "The camp's trail leads there now, and what you left there is as you left it.".to_string()
+                here: in_hand,
+                kind: format!("{}, {}", slot.kind(), slot.ring_name()),
+                note: if in_hand {
+                    "The camp's trail leads there now, and what you left there is as you left it."
+                        .to_string()
                 } else if slot.visited {
-                    "You have dug there. The dead and the other gangs have had it to themselves since.".to_string()
+                    "You have dug there. The dead and the other gangs have had it to themselves since."
+                        .to_string()
                 } else {
                     format!("Nobody you know has been there. {}", region.lie(n).line)
                 },
             });
         }
-        let held = if !self.world.at_camp() {
-            "The ways start at the camp.".to_string()
-        } else if !self.world.by_signpost() {
-            "Set out from the signpost on the south side of camp.".to_string()
-        } else {
+        let held = if abroad || self.world.by_signpost() {
             String::new()
+        } else {
+            "Set out from the signpost on the south side of camp.".to_string()
         };
+        let looter = self.world.player();
+        let mut stats = vec![
+            dungeon_core::road::clock(self.world.turn()),
+            format!("{} silver", dungeon_core::camp::silver(self.world.purse())),
+        ];
+        if looter.health.penalty() > 0 {
+            stats.push("wounded".to_string());
+        }
         RegionData {
-            seed: region.seed,
-            // Only the rings that have a field: the lands beyond appear
-            // once the old diggers sell a way there.
-            rings: rules
-                .rings
-                .iter()
-                .take(
-                    region
-                        .slots
-                        .iter()
-                        .map(|s| s.ring as usize + 1)
-                        .max()
-                        .unwrap_or(1),
-                )
-                .enumerate()
-                .map(|(r, _)| {
-                    region
-                        .slots
-                        .iter()
-                        .find(|s| s.ring as usize == r)
-                        .map_or(String::new(), |s| s.ring_name().to_string())
-                })
-                .collect(),
+            here,
+            abroad,
+            camp: if self
+                .world
+                .after()
+                .is_some_and(|a| a.key() == "last_of_the_line")
+            {
+                "The town".to_string()
+            } else {
+                "The camp".to_string()
+            },
+            seen: m.hexes().map(|h| self.world.country_seen(h)).collect(),
             spots,
             held,
+            stats: stats.join("    "),
+            phase: dungeon_core::light::day_phase(self.world.turn()),
+            face: format!(
+                "player/{}_portrait",
+                self.world
+                    .background()
+                    .map_or_else(|| "wanderer".into(), crate::art::background_slug)
+            ),
             after: self.world.after().map(|a| a.key()),
             after_title: self.world.ending_sheet().map_or(String::new(), |s| s.title),
         }
@@ -8785,10 +8914,24 @@ impl Game {
         let Some(mut map) = self.region_map.clone() else {
             return;
         };
+        let abroad = self.world.abroad().is_some();
+        if map.bind().walking() {
+            if !echo {
+                map.bind_mut().stop();
+            }
+            return;
+        }
         match key {
-            Key::RIGHT | Key::DOWN | Key::KP_6 | Key::KP_2 | Key::TAB => map.bind_mut().cycle(1),
-            Key::LEFT | Key::UP | Key::KP_4 | Key::KP_8 => map.bind_mut().cycle(-1),
+            Key::TAB => map.bind_mut().cycle(1),
+            Key::BACKTAB => map.bind_mut().cycle(-1),
+            Key::RIGHT | Key::DOWN | Key::LEFT | Key::UP => map.bind_mut().step(key),
+            Key::KP_6 | Key::KP_2 | Key::KP_4 | Key::KP_8 => map.bind_mut().step(key),
+            Key::KP_ADD | Key::EQUAL | Key::PLUS => map.bind_mut().zoom_by(1),
+            Key::KP_SUBTRACT | Key::MINUS => map.bind_mut().zoom_by(-1),
             Key::ENTER | Key::KP_ENTER if !echo => self.region_walk(),
+            Key::R if !echo => self.country_rest(),
+            Key::M if !echo && abroad => map.bind_mut().whole_map(),
+            Key::ESCAPE | Key::F10 if !echo && abroad => self.open_menu(String::new()),
             Key::M | Key::ESCAPE if !echo => self.close_region(),
             _ => {}
         }
@@ -8798,8 +8941,10 @@ impl Game {
     /// left goes into a file of its own, the next is read from its file
     /// or made, and the looter is set down at its trailhead.
     fn walk_to_field(&mut self, to: usize) {
+        let abroad = self.world.abroad().is_some();
         let why = self.world.cannot_leave(to).or_else(|| {
-            (!self.world.by_signpost()).then(|| "The ways start at the signpost.".to_string())
+            (!abroad && !self.world.by_signpost())
+                .then(|| "The ways start at the signpost.".to_string())
         });
         if let Some(why) = why {
             self.log(&why);
@@ -8818,6 +8963,7 @@ impl Game {
                 return;
             }
         };
+        self.close_region();
         self.clear_the_ground();
         self.target = None;
         self.open_storage = None;

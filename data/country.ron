@@ -1,0 +1,80 @@
+// The country round the camp as hexagons (rust/dungeon_core/src/country.rs).
+// The same file is read by the painter of the map, tools/art/country.py:
+// change a row, a place or a road here, then run
+// `ONLY=country python3 tools/art/build.py --extra`.
+(
+    // One letter a hexagon, twelve rows of twenty-six. The hexagons stand
+    // on flat sides, and every odd column hangs half a hexagon lower.
+    rows: [
+        "PPPHMMMMMMMMMHHMMMMMMMMMMM",
+        "PPPPHHMMMMMHHH..HHMMMMMMMM",
+        "PPPP..HHMHH.......HHMMmmMM",
+        "PPP.....H............mmmmH",
+        "PPP.................mmmmmm",
+        "FPP..................mmLLm",
+        "FFF.......FF.........mmmLm",
+        "FFFF.....FFFF.......gmmmmm",
+        "FFFFF....gFFgg....ggggmmFF",
+        "FFFFFF.ggggggaaa.gggggFFFF",
+        "FFFFFFggggggaaaaagggFFFFFF",
+        "FFFFFFFgggggaaaagggFFFFFFF",
+    ],
+    // key: the name in data/text/country.ron. turns: across it, on foot
+    // (360 to an hour; 0 is not to be crossed). risk: the chance in
+    // percent of meeting something there by day. sight: how many hexagons
+    // round it are seen from it.
+    ground: {
+        'P': (key: "pines", turns: 500, risk: 9, sight: 1),
+        'F': (key: "oaks", turns: 300, risk: 8, sight: 1),
+        'M': (key: "mountains", turns: 1100, risk: 8, sight: 3),
+        'H': (key: "hills", turns: 225, risk: 6, sight: 3),
+        'm': (key: "marsh", turns: 500, risk: 11, sight: 1),
+        '.': (key: "moor", turns: 150, risk: 6, sight: 1),
+        'g': (key: "meadow", turns: 150, risk: 4, sight: 1),
+        'a': (key: "farmland", turns: 150, risk: 2, sight: 1),
+        'L': (key: "mere", turns: 0, risk: 0, sight: 1),
+    },
+    // After dark the risk is this many percent of the day's.
+    night: 200,
+    // The road south, where the going is quicker and safer.
+    road: [(13, 6), (13, 7), (14, 8), (14, 9), (14, 10), (15, 10), (16, 10), (16, 11)],
+    road_turns: 100,
+    road_risk: 3,
+    camp: (13, 5),
+    // How far round the camp everybody knows the ground.
+    camp_sight: 2,
+    // Where the twelve fields of the region lie, in the order of
+    // data/region.ron. Near ones a short walk, far ones a day's.
+    fields: [
+        (11, 5), (14, 3), (16, 5), (16, 8),
+        (6, 3), (20, 6), (5, 6), (20, 3), (7, 8),
+        (1, 3), (20, 1), (24, 3),
+    ],
+    // Where the fields past the far ring lie, in the order they are found
+    // after the ending. Past the last, the farthest ground still free.
+    beyond: [(25, 1), (0, 0), (25, 5), (25, 10), (0, 11), (0, 6), (22, 11), (8, 0)],
+    // An encounter where the way is lost costs a share of this many turns,
+    // and following a light in the bog costs this many.
+    astray: 600,
+    followed: 100,
+    // Silver on the drowned man a light leads to, a d6 times this.
+    drowned: 4,
+    // Names set along the land: which, how large, and three points of the
+    // curve they follow, in pixels of the picture.
+    labels: [
+        (key: "moor", size: 58, at: ((640, 372), (900, 336), (1130, 384)), kind: Region),
+        (key: "pines", size: 40, at: ((62, 452), (96, 300), (186, 120)), kind: Land),
+        (key: "oaks", size: 44, at: ((62, 930), (210, 800), (400, 800)), kind: Land),
+        (key: "copse", size: 28, at: ((684, 640), (786, 610), (890, 630)), kind: Land),
+        (key: "shaw", size: 38, at: ((1500, 960), (1690, 870), (1880, 880)), kind: Land),
+        (key: "teeth", size: 42, at: ((330, 96), (560, 52), (800, 96)), kind: Land),
+        (key: "comb", size: 46, at: ((1130, 84), (1420, 40), (1850, 130)), kind: Land),
+        (key: "mire", size: 36, at: ((1530, 360), (1640, 300), (1730, 226)), kind: Land),
+        (key: "mead", size: 30, at: ((600, 890), (720, 930), (850, 905)), kind: Land),
+        (key: "mere", size: 24, at: ((1714, 470), (1760, 500), (1806, 560)), kind: Water),
+        (key: "river", size: 24, at: ((1226, 682), (1340, 652), (1440, 664)), kind: Water),
+        (key: "beck", size: 22, at: ((398, 920), (404, 800), (478, 680)), kind: Water),
+        (key: "road", size: 22, at: ((1012, 585), (1010, 690), (1082, 770)), kind: Road),
+        (key: "south", size: 22, at: ((1196, 892), (1220, 960), (1224, 1022)), kind: Road),
+    ],
+)

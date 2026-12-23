@@ -286,7 +286,7 @@ pub fn duration(turns: u64) -> String {
 const LONE_SEED: u64 = 0x5EA5_0115;
 
 /// One of the trail's encounters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Trouble {
     Footpads,
     Lost,
@@ -311,6 +311,20 @@ impl Trouble {
             (true, 4) => Self::Lost,
             (true, 5) => Self::Dogs,
             (true, _) => Self::CorpseLight,
+        }
+    }
+
+    /// The line it starts with.
+    pub(crate) fn meeting(self) -> &'static str {
+        let t = &words().trail;
+        match self {
+            Self::Footpads => &t.footpads.meet,
+            Self::Lost => &t.lost.meet,
+            Self::Fellow => &t.fellow.meet,
+            Self::Dogs => &t.dogs.meet,
+            Self::Dropped => &t.dropped.meet,
+            Self::Dead => &t.dead.meet,
+            Self::CorpseLight => &t.light.meet,
         }
     }
 }
@@ -410,7 +424,8 @@ impl World {
         self.meet_on_trail(Trouble::from_d6(roll, night), night, turns, events);
     }
 
-    /// One encounter on the trail, told and settled.
+    /// One encounter on a walk taken whole, told and settled by the first
+    /// of its answers.
     pub(crate) fn meet_on_trail(
         &mut self,
         trouble: Trouble,
@@ -418,54 +433,112 @@ impl World {
         turns: &mut u64,
         events: &mut Vec<Event>,
     ) {
+        if trouble == Trouble::Dropped {
+            let silver = self.play_rng.range(1, 6) as u32 * rules().dropped_coins / 10;
+            events.push(Event::Message(
+                trouble.meeting().replace("{silver}", &silver.to_string()),
+            ));
+            self.earn(silver * 10, events);
+            return;
+        }
+        events.push(Event::Message(trouble.meeting().into()));
+        self.settle_trouble(trouble, "", night, turns, events);
+    }
+
+    /// What footpads would take now, in tenths of silver.
+    pub(crate) fn road_toll(&self) -> u32 {
+        self.purse() * rules().toll / 100
+    }
+
+    fn pay_toll(&mut self, events: &mut Vec<Event>) -> bool {
+        let toll = self.road_toll();
+        if toll == 0 || !self.pay(toll, events) {
+            return false;
+        }
+        events.push(Event::Message(
+            words()
+                .trail
+                .footpads
+                .toll
+                .replace("{silver}", &crate::camp::silver(toll)),
+        ));
+        true
+    }
+
+    /// How an encounter goes by the answer given to it. `turns` is the
+    /// walk, made longer by what holds the looter up. An answer that is
+    /// not named is the first one.
+    pub(crate) fn settle_trouble(
+        &mut self,
+        trouble: Trouble,
+        answer: &str,
+        night: bool,
+        turns: &mut u64,
+        events: &mut Vec<Event>,
+    ) {
         let r = rules();
         let t = &words().trail;
+        let ends = &crate::country::words().ends;
+        let hard = trouble.difficulty(answer, night);
         let say = |events: &mut Vec<Event>, line: &str| events.push(Event::Message(line.into()));
-        let hard = if night {
-            Difficulty::Hard
-        } else {
-            Difficulty::Standard
-        };
-        match trouble {
-            Trouble::Footpads => {
-                say(events, &t.footpads.meet);
+        match (trouble, answer) {
+            (Trouble::Dropped, _) => {}
+            (Trouble::Footpads, "pay") => {
+                self.pay_toll(events);
+            }
+            (Trouble::Footpads, "run") => {
+                if self.trail_check(Skill::Dodge, hard, events) {
+                    say(events, &ends["ran"]);
+                } else {
+                    say(events, &ends["caught"]);
+                    self.last_harm = "footpads on the trail".into();
+                    self.add_wound(Location::Body, Severity::Light, events);
+                }
+            }
+            (Trouble::Footpads, _) => {
                 if self.trail_check(Skill::Guts, hard, events) {
                     say(events, &t.footpads.pass);
-                    return;
-                }
-                let toll = self.purse() * r.toll / 100;
-                if toll > 0 && self.pay(toll, events) {
-                    let silver = format!("{:.1}", toll as f64 / 10.0);
-                    let silver = silver.trim_end_matches(".0");
-                    say(events, &t.footpads.toll.replace("{silver}", silver));
-                } else {
+                } else if !self.pay_toll(events) {
                     say(events, &t.footpads.beaten);
                     self.last_harm = "footpads on the trail".into();
                     self.add_wound(Location::Body, Severity::Light, events);
                 }
             }
-            Trouble::Lost => {
-                say(events, &t.lost.meet);
-                if self.trail_check(Skill::Lore, hard, events) {
+            (Trouble::Lost, back) => {
+                let share = if night { r.lost_night } else { r.lost_day };
+                let mut more = (*turns * share as u64 / 100).max(1);
+                let line = if back == "back" {
+                    more = (more / 2).max(1);
+                    &ends["back"]
+                } else if self.trail_check(Skill::Lore, hard, events) {
                     say(events, &t.lost.pass);
                     return;
-                }
-                let share = if night { r.lost_night } else { r.lost_day };
-                let more = (*turns * share as u64 / 100).max(1);
+                } else {
+                    &t.lost.fail
+                };
                 *turns += more;
-                say(events, &t.lost.fail.replace("{duration}", &duration(more)));
+                say(events, &line.replace("{duration}", &duration(more)));
             }
-            Trouble::Fellow => {
-                say(events, &t.fellow.meet);
-                if self.trail_check(Skill::Empathy, Difficulty::Standard, events) {
+            (Trouble::Fellow, "pass") => say(events, &ends["pass"]),
+            (Trouble::Fellow, _) => {
+                if self.trail_check(Skill::Empathy, hard, events) {
                     say(events, &t.fellow.pass);
                     self.hand(Find::plain(ItemKind::Rations), events);
                 } else {
                     say(events, &t.fellow.fail);
                 }
             }
-            Trouble::Dogs => {
-                say(events, &t.dogs.meet);
+            (Trouble::Dogs, "ration") => {
+                let ration = self
+                    .carried_items()
+                    .into_iter()
+                    .find(|i| self.item(*i).kind == ItemKind::Rations);
+                if let Some(ration) = ration {
+                    self.use_up(ration);
+                    say(events, &ends["ration"]);
+                }
+            }
+            (Trouble::Dogs, _) => {
                 if self.trail_check(Skill::Dodge, hard, events) {
                     say(events, &t.dogs.pass);
                 } else {
@@ -474,18 +547,14 @@ impl World {
                     self.add_wound(Location::Legs, Severity::Light, events);
                 }
             }
-            Trouble::Dropped => {
-                let silver = self.play_rng.range(1, 6) as u32 * r.dropped_coins / 10;
-                say(
-                    events,
-                    &t.dropped.meet.replace("{silver}", &silver.to_string()),
-                );
-                self.earn(silver * 10, events);
-            }
-            Trouble::Dead => {
-                say(events, &t.dead.meet);
-                if self.trail_check(Skill::Guts, hard, events) {
-                    say(events, &t.dead.pass);
+            (Trouble::Dead, how) => {
+                let (skill, line) = if how == "round" {
+                    (Skill::Stealth, &ends["round"])
+                } else {
+                    (Skill::Guts, &t.dead.pass)
+                };
+                if self.trail_check(skill, hard, events) {
+                    say(events, line);
                     return;
                 }
                 self.add_dread(r.dead_dread, events);
@@ -497,9 +566,23 @@ impl World {
                     self.add_wound(Location::Body, Severity::Light, events);
                 }
             }
-            Trouble::CorpseLight => {
-                say(events, &t.light.meet);
-                if self.trail_check(Skill::Guts, Difficulty::Standard, events) {
+            (Trouble::CorpseLight, "follow") => {
+                let m = crate::country::map();
+                *turns += m.followed;
+                if self.trail_check(Skill::Detection, hard, events) {
+                    let silver = self.play_rng.range(1, 6) as u32 * m.drowned;
+                    say(
+                        events,
+                        &ends["drowned"].replace("{silver}", &silver.to_string()),
+                    );
+                    self.earn(silver * 10, events);
+                } else {
+                    say(events, &ends["sunk"]);
+                    self.add_dread(r.light_dread + 1, events);
+                }
+            }
+            (Trouble::CorpseLight, _) => {
+                if self.trail_check(Skill::Guts, hard, events) {
                     say(events, &t.light.pass);
                 } else {
                     say(events, &t.light.fail);
@@ -507,6 +590,19 @@ impl World {
                 }
             }
         }
+    }
+
+    /// What weighs on a check on the way: wounds, and fog.
+    pub(crate) fn trail_modifiers(&self) -> Vec<Modifier> {
+        let mut modifiers = Vec::new();
+        let hurt = self.player().health.penalty();
+        if hurt > 0 {
+            modifiers.push(Modifier::new("wounds", -hurt));
+        }
+        if self.weather() == Weather::Fog {
+            modifiers.push(Modifier::new("fog", rules().fog_trail));
+        }
+        modifiers
     }
 
     /// A check on the trail: the looter's wounds count, and so does fog.
@@ -517,14 +613,7 @@ impl World {
         events: &mut Vec<Event>,
     ) -> bool {
         let character = self.player().character.clone();
-        let mut modifiers = Vec::new();
-        let hurt = self.player().health.penalty();
-        if hurt > 0 {
-            modifiers.push(Modifier::new("wounds", -hurt));
-        }
-        if self.weather() == Weather::Fog {
-            modifiers.push(Modifier::new("fog", rules().fog_trail));
-        }
+        let modifiers = self.trail_modifiers();
         let result = check::check(&mut self.play_rng, &character, skill, difficulty, modifiers);
         let ok = result.success;
         events.push(Event::Check(result));

@@ -45,6 +45,18 @@
         "bride": "Sunniva",
         "trail": "the Spade Road",
         "deep": "the Undermoor",
+        // The country on the map (country.ron).
+        "pines": "the Harrowood",
+        "oaks": "Grimble Wood",
+        "copse": "Crow Hanger",
+        "shaw": "the Long Shaw",
+        "teeth": "the Old Teeth",
+        "comb": "the Widow's Comb",
+        "mire": "the Sallow Mire",
+        "mead": "Southmead",
+        "mere": "the Blind Mere",
+        "river": "the Ash Water",
+        "beck": "the Cold Beck",
 
         // The barrow builders and their gods
         "reed_child": "Reed Child",

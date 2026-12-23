@@ -911,7 +911,8 @@ impl World {
     }
 
     pub fn at_camp(&self) -> bool {
-        self.camp.level == Some(self.player().pos.level)
+        // Out in the country the looter is only set down by the gate.
+        self.camp.level == Some(self.player().pos.level) && self.abroad().is_none()
     }
 
     /// Whether a level lies under the sky: the field, and the camp.
@@ -1468,21 +1469,32 @@ impl World {
             .collect()
     }
 
-    /// Walks the trail between the field and the camp.
+    pub(crate) fn put_out_lights(&mut self) {
+        self.task = None;
+        for light in self.lit_carried() {
+            self.items[light.0 as usize].lit = false;
+        }
+    }
+
+    /// Why the looter cannot take to the road, if they cannot.
+    pub fn cannot_walk(&self) -> Option<String> {
+        if self.fight_on {
+            Some("Not with something at your heels.".into())
+        } else if self.burden() >= crate::carry::Burden::Pinned {
+            Some("You cannot move under this load, let alone walk the trail.".into())
+        } else {
+            None
+        }
+    }
+
+    /// Walks the whole trail between the field and the camp at once. The
+    /// player goes by the map, a hexagon at a time (`country.rs`).
     pub(crate) fn travel(&mut self, events: &mut Vec<Event>) -> u32 {
         let (Some(gate), Some(trailhead)) = (self.camp.gate, self.camp.trailhead) else {
             return 0;
         };
-        let say = |events: &mut Vec<Event>, text: String| events.push(Event::Message(text));
-        if self.fight_on {
-            say(events, "Not with something at your heels.".into());
-            return 0;
-        }
-        if self.burden() >= crate::carry::Burden::Pinned {
-            say(
-                events,
-                "You cannot move under this load, let alone walk the trail.".into(),
-            );
+        if let Some(why) = self.cannot_walk() {
+            events.push(Event::Message(why));
             return 0;
         }
         if let Some(topic) = self.goods_question() {
@@ -1491,10 +1503,7 @@ impl World {
         }
         let to_camp = !self.at_camp();
         let mut turns = self.trail_turns();
-        self.task = None;
-        for light in self.lit_carried() {
-            self.items[light.0 as usize].lit = false;
-        }
+        self.put_out_lights();
         self.player_mut().pos = if to_camp { gate } else { trailhead };
         self.set_on_trail(true);
         self.trail_trouble(&mut turns, events);
@@ -1503,50 +1512,74 @@ impl World {
         if self.over.is_some() {
             return 0;
         }
-        let trail = &text().camp.trail;
-        let arrival = trail
+        if to_camp {
+            self.arrive_at_camp(turns, events);
+        } else {
+            self.arrive_in_field(turns, events);
+        }
+        0
+    }
+
+    fn arrival(&self, turns: u64, scene: &str) -> String {
+        text()
+            .camp
+            .trail
             .arrival
             .replace("{period}", crate::road::time_of_day(self.turn()))
-            .replace("{duration}", &crate::road::duration(turns));
-        if to_camp {
-            self.end_pact_in_camp(events);
-            self.magic.arcane.shield = 0;
-            let voices = self.company_voices();
-            self.camp.visit += 1;
-            self.dealings.street.clear();
-            self.camp.haggled.clear();
-            self.camp.sold.clear();
-            self.camp.told = 0;
-            self.camp.bought.clear();
-            self.kept.0.clear();
-            self.lore_home();
-            self.camp.raised_skill = false;
-            self.camp.raised_attribute = false;
-            if self.camp.debt > 0 {
-                self.camp.debt_visits += 1;
-            }
-            let lines = &text().camp.arrival;
-            let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
-            say(events, arrival.replace("{scene}", line));
-            self.hired_travel(true, &voices, events);
-            self.restock(events);
-            self.camp_stirs(events);
-        } else {
-            self.camp.feast = false;
-            let scene = if light::daylight_left(self.turn()) > 0 {
-                &trail.daylight
-            } else {
-                &trail.dark
-            };
-            say(events, arrival.replace("{scene}", scene));
-            self.hired_travel(false, &[], events);
-            self.plan_raids(events);
-            self.start_expeditions(events);
-            self.bogwalkers_turn();
+            .replace("{duration}", &crate::road::duration(turns))
+            .replace("{scene}", scene)
+    }
+
+    /// Home from a field: what was brought, what was owed, and what went
+    /// on meanwhile.
+    pub(crate) fn arrive_at_camp(&mut self, turns: u64, events: &mut Vec<Event>) {
+        self.end_pact_in_camp(events);
+        self.magic.arcane.shield = 0;
+        let voices = self.company_voices();
+        self.camp.visit += 1;
+        self.dealings.street.clear();
+        self.camp.haggled.clear();
+        self.camp.sold.clear();
+        self.camp.told = 0;
+        self.camp.bought.clear();
+        self.kept.0.clear();
+        self.lore_home();
+        self.camp.raised_skill = false;
+        self.camp.raised_attribute = false;
+        if self.camp.debt > 0 {
+            self.camp.debt_visits += 1;
         }
-        events.push(Event::Travelled { to_camp });
+        let lines = &text().camp.arrival;
+        let line = &lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize];
+        events.push(Event::Message(self.arrival(turns, line)));
+        self.hired_travel(true, &voices, events);
+        self.restock(events);
+        self.camp_stirs(events);
+        events.push(Event::Travelled { to_camp: true });
         self.refresh_sight();
-        0
+    }
+
+    /// The line on coming among the mounds.
+    pub(crate) fn field_arrival(&self, turns: u64) -> String {
+        let trail = &text().camp.trail;
+        let scene = if light::daylight_left(self.turn()) > 0 {
+            &trail.daylight
+        } else {
+            &trail.dark
+        };
+        self.arrival(turns, scene)
+    }
+
+    /// Out from the camp to the field in hand.
+    pub(crate) fn arrive_in_field(&mut self, turns: u64, events: &mut Vec<Event>) {
+        self.camp.feast = false;
+        events.push(Event::Message(self.field_arrival(turns)));
+        self.hired_travel(false, &[], events);
+        self.plan_raids(events);
+        self.start_expeditions(events);
+        self.bogwalkers_turn();
+        events.push(Event::Travelled { to_camp: false });
+        self.refresh_sight();
     }
 
     // ---- haggling --------------------------------------------------------
@@ -5036,10 +5069,7 @@ mod tests {
         assert_eq!(w.camp.visit, 2);
         assert_eq!(w.turn(), turn + 601);
         let home = messages(&events);
-        assert!(home.contains(&format!(
-            "Early morning · 50 min on {}.",
-            text().term("trail")
-        )));
+        assert!(home.contains("Early morning · 50 min on foot."));
         assert!(text().camp.arrival.iter().any(|scene| home.contains(scene)));
 
         // Not with something at your heels.

@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 72;
+pub const VERSION: u32 = 73;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -112,7 +112,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_people_below,
     before_the_gate,
     before_the_riddles,
+    before_the_country,
 ];
+
+// Topics, portraits and actions are appended. restore_world_tail adds a
+// looter who is not out in the country and has seen none of it.
+fn before_the_country(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Speakers, topics and portraits are appended. restore_world_tail adds a
 // Wyrm that nobody has spoken with.
@@ -1073,6 +1080,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1115,6 +1123,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(70, crate::below::Below);
     field!(71, crate::gate::GateState);
     field!(72, crate::deep_talk::DeepTalk);
+    field!(73, crate::country::Abroad);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1311,6 +1320,9 @@ mod tests {
         if version < 72 {
             tail.extend(postcard::to_allocvec(&w.deep_talk).unwrap());
         }
+        if version < 73 {
+            tail.extend(postcard::to_allocvec(&w.country).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1425,6 +1437,19 @@ mod tests {
         assert_eq!(w.deep_talk, crate::deep_talk::DeepTalk::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 71, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_72_starts_with_a_country_nobody_has_walked() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 72, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.country, crate::country::Abroad::default());
+        assert!(w.at_camp() && w.abroad().is_none());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 72, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 
