@@ -850,6 +850,11 @@ impl Art {
             Tile::Path => {
                 // Trodden earth over the grass, two looks in a checker.
                 let cell = at / TILE;
+                if let Some(earth) = self.new_sheet("surface/path") {
+                    let part = Vector2::new(cell.x.rem_euclid(4.), cell.y.rem_euclid(2.));
+                    c.draw_texture_rect_region(&earth, dest, Rect2::new(part * TILE, dest.size));
+                    return true;
+                }
                 let look = (cell.x as i32 + cell.y as i32).rem_euclid(2) as u32;
                 self.blit(c, "spr_grass_new", look, dest);
                 self.blit_sheet(c, "surface/features", 7 + look, at, false)
