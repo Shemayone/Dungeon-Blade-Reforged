@@ -38,7 +38,7 @@ What it cannot do, because it takes a change to the rules: add a person, a new k
 
 Choose a file, then a speaker or section. These lines have a fixed place in the game, so only their words change. The preview follows your edits. Keep the slots in braces, such as `{fee}`, which the game fills in. An asterisk marks a file with unsaved edits, and **Revert** restores one field.
 
-`meetings.ron` has the first words with each speaker: aim for 156 characters a line and 70 for the reply. Passing burglars and crews use `{greet}` and `{named}`, which come from `temperaments.ron`. `raids.ron` and `restock.ron` tell of rival crews: `{gang}`, `{leader}`, `{place}` and `{mound}` are filled in, and chalk marks stay under 40 characters. `leads.ron` has the clues of the quests and the greetings here, and its talk under **Branches**.
+`meetings.ron` has the first words with each speaker: up to 400 characters a line and 70 for the reply, which has one row. The game’s window grows with the line, also at the largest text size. Passing burglars and crews use `{greet}` and `{named}`, which come from `temperaments.ron`. `raids.ron` and `restock.ron` tell of rival crews: `{gang}`, `{leader}`, `{place}` and `{mound}` are filled in, and chalk marks stay under 40 characters. `leads.ron` has the clues of the quests and the greetings here, and its talk under **Branches**.
 
 The editor replaces only what you change. Comments, order, line endings and every other line of a file stay as they were.
 

@@ -111,7 +111,7 @@ function refresh() {
     for (const f of group.fields) {
         const problem = inspect(book, f, names);
         const length = Array.from(f.value).length;
-        const max = meeting ? (f.path[1] === "reply" ? 70 : 156) : 0;
+        const max = meeting ? (f.path[1] === "reply" ? 70 : 400) : 0;
         f.note.textContent = problem || (max && length > max ? "Long for the dialogue window. Try a shorter line." : "");
         f.note.classList.toggle("error", !!problem);
         f.input.setAttribute("aria-invalid", String(!!problem));
@@ -151,7 +151,7 @@ function selectGroup(g) {
         const label = node("label", meeting ? meetingLabels[f.path[1]] : f.label);
         const input = f.input = document.createElement("textarea");
         input.value = f.value;
-        input.rows = meeting ? (f.path[1] === "reply" ? 2 : 4) : Math.min(7, Math.ceil(f.value.length / 45) + 1);
+        input.rows = meeting ? (f.path[1] === "reply" ? 2 : Math.min(8, Math.max(4, Math.ceil(f.value.length / 60) + 1))) : Math.min(7, Math.ceil(f.value.length / 45) + 1);
         label.htmlFor = input.id = "field-" + i;
         f.count = node("span", "", "count");
         f.undo = node("button", "Revert");
