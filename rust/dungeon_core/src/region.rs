@@ -225,7 +225,19 @@ impl Region {
     /// How the mounds of a field are laid out. It follows from the
     /// region's seed, so no save has to keep it.
     pub fn lie(&self, slot: usize) -> &'static crate::lie::Lie {
-        crate::lie::lie(crate::lie::dealt(self.seed, slot))
+        let dealt = |n: usize| crate::lie::dealt(self.seed, n);
+        // Rings round one hill leave a river no way through.
+        let mut id = dealt(slot);
+        if id == crate::lie::CROWN
+            && crate::ground::river_through(crate::country::map().field(slot))
+        {
+            id = [slot + 1, slot + 2]
+                .map(dealt)
+                .into_iter()
+                .find(|other| *other != crate::lie::CROWN)
+                .unwrap_or(id);
+        }
+        crate::lie::lie(id)
     }
 
     /// What to make a field of the region with: its slot's profile and
@@ -235,6 +247,10 @@ impl Region {
             tombs_taken: self.tombs.iter().map(|(id, _)| id.clone()).collect(),
             hand: self.hand_kind(slot),
             lie: self.lie(slot).id.clone(),
+            land: Some(crate::wild::Site {
+                hex: crate::country::map().field(slot),
+                seed: self.seed,
+            }),
             ..self.slots[slot].params()
         }
     }

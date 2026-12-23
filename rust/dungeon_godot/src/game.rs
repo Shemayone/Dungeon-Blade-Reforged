@@ -714,7 +714,7 @@ impl INode2D for Game {
         use dungeon_core::road::Weather;
         let rain = !camp && self.world.weather_here() == Some(Weather::Rain);
         let here = self.world.player().pos;
-        let open_country = self.world.in_the_wild().is_some() && here.level == 0;
+        let open_country = self.world.hexagon().is_some() && here.level == 0;
         let sky = self.world.ambient_light(here.level);
         let turn = self.world.turn();
         for y in y0..y1 {
@@ -5482,7 +5482,7 @@ impl Game {
                 pick: Pick::Dig(pos),
             }
         }));
-        if pos == self.world.player().pos && pos.level == 0 && self.world.in_the_wild().is_some() {
+        if pos == self.world.player().pos && self.world.on_open_land(pos) {
             lines.push(Line {
                 label: dungeon_core::country::words().to_map.clone(),
                 note: "<".into(),
@@ -5664,7 +5664,7 @@ impl Game {
                 }
             }
         }
-        if level == 0 && self.world.in_the_wild().is_some() {
+        if level == 0 && self.world.hexagon().is_some() {
             self.draw_growth(canvas, map, chunk);
         }
     }
@@ -7629,8 +7629,7 @@ impl Game {
         {
             if key != Key::GREATER
                 && !(shift && key == Key::PERIOD)
-                && self.world.in_the_wild().is_some()
-                && self.world.player().pos.level == 0
+                && self.world.on_open_land(self.world.player().pos)
             {
                 self.back_to_country();
             } else {
@@ -9643,7 +9642,7 @@ impl Game {
         level
             .cell(cell.0, cell.1)
             .filter(|c| {
-                self.world.in_the_wild().is_some() && pos.level == 0
+                self.world.on_open_land(pos)
                     || self.world.whisperer_in_view() == Some(pos)
                     || !self.world.guide_waiting() && self.world.guide_position() == Some(pos)
                     || [
@@ -9864,7 +9863,7 @@ impl Game {
                         action
                     };
                 self.perform(target, action);
-            } else if (self.world.at_camp() || self.world.in_the_wild().is_some() && pos.level == 0)
+            } else if (self.world.at_camp() || self.world.on_open_land(pos))
                 && self.world.is_passable(pos)
             {
                 self.act(Action::Travel(pos.x, pos.y));

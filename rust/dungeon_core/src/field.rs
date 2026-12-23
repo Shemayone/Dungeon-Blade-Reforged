@@ -45,6 +45,9 @@ pub struct FieldParams {
     /// Not a field at all, but a few cairns on a hexagon of the open
     /// country (`wild.rs`).
     pub lone: Option<crate::wild::Lone>,
+    /// The hexagon the field lies on, where it is one of a country: its
+    /// ground is laid round the field. A field made alone has none.
+    pub land: Option<crate::wild::Site>,
 }
 
 impl Default for FieldParams {
@@ -56,6 +59,7 @@ impl Default for FieldParams {
             hand: None,
             lie: crate::lie::CROWN.to_string(),
             lone: None,
+            land: None,
         }
     }
 }
@@ -180,8 +184,18 @@ pub(super) fn before_secrets(
     let c = content();
     let profile = c.profile(&params.profile).unwrap_or(&c.fields.profiles[0]);
     let ring_bonus = c.ring(&params.ring).map_or(0, |r| r.crypt_tier_bonus);
-    let (w, h) = (profile.size.0 as i32, profile.size.1 as i32);
+    // The field's own ground, and what it is a part of.
+    let (iw, ih) = (profile.size.0 as i32, profile.size.1 as i32);
     let margin = profile.margin as i32;
+    let around = params.land.map(|site| crate::lie::Around {
+        land: crate::ground::Land::new(site.seed, site.hex),
+        shift: (
+            (crate::ground::WIDTH - iw) / 2,
+            (crate::ground::HEIGHT - ih) / 2,
+        ),
+    });
+    let (dx, dy) = around.as_ref().map_or((0, 0), |a| a.shift);
+    let (w, h) = (iw + 2 * dx, ih + 2 * dy);
 
     watch("Laying out the moor");
     let mut world = World::empty(seed);
@@ -197,14 +211,18 @@ pub(super) fn before_secrets(
     let trail_top = if params.lone.is_some() {
         h / 2
     } else {
-        h - margin - 2
+        dy + ih - margin - 2
     };
     let on_trail = |x: i32, y: i32| (x - trail_x).abs() <= 2 && y >= trail_top - 2;
 
     // Grass, going to bog toward the edges.
     for y in 0..h {
         for x in 0..w {
-            let edge = x.min(y).min(w - 1 - x).min(h - 1 - y);
+            let edge = if around.is_some() {
+                margin
+            } else {
+                x.min(y).min(w - 1 - x).min(h - 1 - y)
+            };
             let wet = edge < 3
                 || (edge < margin - 2 && world.rng.percent((60 * (margin - edge) / margin) as u32));
             let tile = if wet && !on_trail(x, y) {
@@ -222,7 +240,12 @@ pub(super) fn before_secrets(
     if let Some(lone) = params.lone {
         crate::ground::paint(&mut world, lone.land, lone.hex);
     } else {
+        // On the way to camp it is trodden less and less.
+        let far = |y: i32| ((y - trail_top - 14) * 2).clamp(0, 100) as u32;
         for y in trail_top..h {
+            if around.is_some() && world.rng.percent(far(y)) {
+                continue;
+            }
             world.levels[SURFACE].set_tile(trail_x, y, Tile::Path);
         }
     }
@@ -235,7 +258,13 @@ pub(super) fn before_secrets(
     let maze_plan = profile
         .maze
         .as_ref()
-        .map(|m| maze::plan(&mut world.rng, m, (w, h), ring_tiers, w / 2));
+        .map(|m| maze::plan(&mut world.rng, m, (iw, ih), ring_tiers, iw / 2))
+        .map(|mut plan| {
+            if around.is_some() {
+                plan.embed((dx, dy), (w, h));
+            }
+            plan
+        });
 
     // The sockets kept for tombs made by hand, before anything is cut.
     let mut sockets = crate::tomb::SocketPlan::new(seed, params, profile, maze_plan.as_ref());
@@ -296,7 +325,24 @@ pub(super) fn before_secrets(
         }
         (wanted, None)
     } else {
-        let (plans, lay) = crate::lie::layout(&mut world, seed, profile, &params.lie, wanted);
+        let (mut plans, mut lay) = crate::lie::layout(
+            &mut world,
+            seed,
+            profile,
+            &params.lie,
+            around.as_ref(),
+            wanted,
+        );
+        if around.is_some() {
+            for plan in &mut plans {
+                plan.rect.0 += dx;
+                plan.rect.1 += dy;
+            }
+            if let Some((at, _)) = &mut world.crown {
+                *at = at.offset(dx, dy);
+            }
+            lay.embed((dx, dy), (w, h));
+        }
         (plans, Some(lay))
     };
     // In the order a looter walking in from the trail would number them.
@@ -516,7 +562,15 @@ pub(super) fn before_secrets(
     dress_walls(&mut world, CRYPTS);
     if let Some(lay) = &lay {
         let lie = crate::lie::lie(&params.lie);
-        crate::moorland::paint(&mut world, seed, lie, lay, &plans, margin);
+        crate::moorland::paint(&mut world, seed, lie, lay, &plans, margin, around.as_ref());
+    }
+    if let Some(site) = params.land {
+        world.setting = crate::wild::Setting {
+            hex: Some(site.hex),
+            own: (dx, dy, iw, ih),
+        };
+        let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();
+        crate::ground::open_ways_from(&mut world, site.hex, (trailhead.x, trailhead.y), &mouths);
     }
     if let Some(lone) = params.lone {
         let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();

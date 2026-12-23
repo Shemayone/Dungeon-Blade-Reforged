@@ -80,7 +80,7 @@ impl TerrainStrip {
         let from = from.as_slice();
         let level = world.current_level();
         let (w, h) = (level.width as usize, level.height as usize);
-        let wild = world.in_the_wild().is_some();
+        let land = world.hexagon().is_some();
         let mut px = vec![0u8; w * h * SIDE * SIDE * 4];
         for y in 0..level.height {
             for x in 0..level.width {
@@ -88,7 +88,8 @@ impl TerrainStrip {
                     continue;
                 }
                 // The open country is known whole, and is one picture.
-                let lit = wild || world.is_visible(dungeon_core::GridPos::new(0, x, y));
+                let at = dungeon_core::GridPos::new(0, x, y);
+                let lit = land || world.is_visible(at);
                 let shade = if lit {
                     [1., 1., 1.]
                 } else {
@@ -130,7 +131,7 @@ impl TerrainStrip {
                 }
             }
         }
-        if wild {
+        if land {
             Self::growth(world, art, &mut px, SIDE);
         }
         let size = Vector2::new((w * SIDE) as f32, (h * SIDE) as f32);
@@ -142,7 +143,7 @@ impl TerrainStrip {
             &PackedByteArray::from(px),
         )?;
         let texture = ImageTexture::create_from_image(&image)?.upcast();
-        let far = wild
+        let far = land
             .then(|| {
                 image.shrink_x2();
                 ImageTexture::create_from_image(&image)
@@ -255,10 +256,15 @@ impl TerrainStrip {
                             || (!hill
                                 && (matches!(
                                     tile,
-                                    Tile::Grass { .. } | Tile::Bog { .. } | Tile::Water { .. }
+                                    Tile::Grass { .. }
+                                        | Tile::Bog { .. }
+                                        | Tile::Water { .. }
+                                        | Tile::Tree { .. }
+                                        | Tile::Crag { .. }
                                 ) || world.on_old_road(GridPos::new(0, x, y)))))
                     {
-                        Some(world.is_visible(GridPos::new(0, x, y)))
+                        let at = GridPos::new(0, x, y);
+                        Some(world.is_visible(at) || world.hexagon().is_some())
                     } else {
                         None
                     }
