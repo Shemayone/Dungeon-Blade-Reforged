@@ -2,6 +2,7 @@
 // change. Each retains its original source span, so no RON formatter is needed.
 "use strict";
 const DialogueBook = (() => {
+    const Tree = typeof module !== "undefined" ? require("./tree.js") : DialogueTree;
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
         "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads",
         "elven", "blade", "below", "gate", "deep_talk"];
@@ -60,19 +61,29 @@ const DialogueBook = (() => {
         const fields = [];
         const speakers = new Map();
         const close = {"(": ")", "[": "]", "{": "}"};
+        const talk = {nodes: []};
+        // Returns the value as well: strings, numbers and booleans as they
+        // are, a bare name as {is}, a name with contents as {is, of}, a
+        // record as an object and anything else as an array.
         function read(path, first) {
             let v = first ?? take();
             if (v.original !== undefined) {
                 fields.push({...v, path});
-                return;
+                return v.value;
             }
+            let is;
             if (!Object.hasOwn(close, v.text)) {
                 if (!/^-?\w+$/.test(v.text)) error("Expected a text value or group.");
                 if (path.at(-1) === "who") speakers.set(path.slice(0, -1).join("/"), v.text);
-                if (current.text !== "(") return; // Skill enum, number, etc.
+                if (current.text !== "(") { // Skill enum, number, etc.
+                    if (/^-?\d+$/.test(v.text)) return Number(v.text);
+                    return ["true", "false"].includes(v.text) ? v.text === "true" : {is: v.text};
+                }
+                is = v.text;
                 v = take(); // An enum with contents: Some(..), Stage([..]).
             }
             const seen = new Set();
+            const items = [], record = {};
             let index = 0;
             while (current.text !== close[v.text]) {
                 // A quoted map key is data, never an editable field. Tuples
@@ -99,18 +110,28 @@ const DialogueBook = (() => {
                         error("A meeting needs line, reply and follow as quoted strings.");
                     }
                 }
-                read([...path, key], value);
+                const inner = read([...path, key], value);
+                if (seen.has(key)) record[key] = inner;
+                else items.push(inner);
                 if (current.text === ",") take();
                 else if (current.text !== close[v.text]) error("Expected a comma or " + close[v.text]);
             }
             if (type === "meetings" && path.length && meetings.some(f => !seen.has(f))) {
                 error("Missing line, reply or follow for " + path[0] + ".");
             }
-            take();
+            const end = take().start + 1;
+            const result = seen.size ? record : items;
+            if (path[0] === "talk" && path.length === 1) Object.assign(talk, {start: v.start + 1, end: end - 1});
+            if (path[0] === "talk" && path.length === 2) talk.nodes.push({value: result, start: v.start, end});
+            return is ? {is, of: result} : result;
         }
         if (current.text !== (type === "meetings" ? "{" : "(")) error("Unexpected document structure.");
         read([]);
         if (current.text || !fields.length) error("Expected one nonempty dialogue book.");
+
+        // Talk with branches is edited as a whole (tree.js), not line by line.
+        const tree = type === "leads" && talk.nodes.length ? Tree.open(source, talk) : null;
+        if (tree) fields.splice(0, fields.length, ...fields.filter(f => f.path[0] !== "talk"));
 
         const ids = new Map(fields.filter(f => f.path.at(-1) === "id")
             .map(f => [f.path.slice(0, -1).join("/"), f.value]));
@@ -118,11 +139,9 @@ const DialogueBook = (() => {
         for (const field of fields) {
             const path = field.path;
             if (path.at(-1) === "id") continue;
-            // The links between nodes of talk are IDs too.
-            if (path[0] === "talk" && ["when", "check", "then"].includes(path[2])) continue;
             if (type === "tutorial" && path.includes("controls") && path.at(-1) === 0) continue;
             let depth = path.length === 1 ? 0 : 1;
-            if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron", "basic", "quests", "talk"].includes(path[0])) {
+            if (path.length > 2 && ["visits", "passers", "people", "lessons", "entries", "eras", "patron", "basic", "quests", "greetings"].includes(path[0])) {
                 depth = 2;
             }
             if (type === "restock" && path.length > 2) depth = 2;
@@ -140,7 +159,7 @@ const DialogueBook = (() => {
             }
         }
         if (!groups.size) error("This file has no editable text.");
-        return {source, name, type, groups: [...groups.values()], fields};
+        return {source, name, type, groups: [...groups.values()], fields, tree};
     }
 
     function termsOf(names) {
@@ -177,18 +196,23 @@ const DialogueBook = (() => {
     }
 
     function write(book, terms) {
-        let out = "", start = 0;
+        const edits = [];
         for (const f of book.fields) {
             const problem = inspect(book, f, terms);
             if (problem) throw Error(f.path.join(" / ") + " · " + problem);
-            if (f.value !== f.original) {
-                out += book.source.slice(start, f.start) + JSON.stringify(f.value);
-                start = f.end;
-            }
+            if (f.value !== f.original) edits.push({start: f.start, end: f.end, text: JSON.stringify(f.value)});
+        }
+        if (book.tree && Tree.changed(book.tree)) edits.push(Tree.splice(book.tree));
+        let out = "", start = 0;
+        for (const e of edits.sort((a, b) => a.start - b.start)) {
+            out += book.source.slice(start, e.start) + e.text;
+            start = e.end;
         }
         return out + book.source.slice(start);
     }
 
-    return {parse, write, inspect, kind, books, termsOf};
+    const changed = book => book.fields.some(f => f.value !== f.original) || !!book.tree && Tree.changed(book.tree);
+
+    return {parse, write, changed, inspect, kind, books, termsOf};
 })();
 if (typeof module !== "undefined") module.exports = DialogueBook;

@@ -18,6 +18,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Rules tests
         run: cargo test -p dungeon_core
+      - name: The dialogue editor knows the rules
+        run: node --test tools/dialogue/test.js
       - name: Two hundred fields, what they hold, the time budgets and whole campaigns
         run: cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets --test campaign -- --nocapture
       - name: Build everything

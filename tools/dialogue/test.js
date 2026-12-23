@@ -99,15 +99,163 @@ test("ordinary dialogue keeps map keys, skill names, journal IDs and key binding
     assert.equal(parse(write(trainer), "varashi.ron").fields.find(f => f.path[0] === "hire").value, hire.value);
 });
 
-test("the talk of the leads shows its words and speakers and hides its links", () => {
+// ---- conversations with branches ---------------------------------------------
+
+const Tree = require("./tree.js");
+const Vocabulary = require("./vocabulary.js");
+const context = () => ({terms: names, beats: new Map(load("story").fields.filter(f => f.path[0] === "beats").map(f => [f.path[1], f.value]))});
+const stops = tree => Tree.problems(tree, context()).filter(p => p.stops).map(p => p.text);
+const reopened = b => parse(write(b, names), b.name).tree;
+const plain = n => { const {raw, fresh, ...rest} = n; return rest; };
+
+test("the talk of the leads opens as a tree the game would take", () => {
     const b = load("leads");
-    const talk = b.groups.filter(g => g.key.startsWith("talk/"));
-    assert.ok(talk.length > 20);
-    assert.ok(talk.every(g => g.who));
-    const parts = new Set(talk.flatMap(g => g.fields.map(f => f.path[2])));
-    assert.deepEqual([...parts].sort(), ["answer", "ask", "page"]);
-    const node = talk[0].fields.find(f => f.path[2] === "answer");
-    node.value = "Ask [lover].";
+    const nodes = Tree.nodesOf(b.tree.items);
+    assert.ok(nodes.length > 300);
+    assert.ok(b.groups.every(g => !g.key.startsWith("talk")), "it is not listed line by line as well");
+    assert.deepEqual(Tree.problems(b.tree, context()), []);
+    assert.deepEqual(new Set(nodes.map(n => n.who)), new Set(Object.keys(Vocabulary.who)));
+});
+
+test("every node means the same after it is written again", () => {
+    const b = load("leads");
+    b.tree.items = b.tree.items.map(n => Tree.isNode(n) ? {...n, raw: undefined} : n);
+    const again = reopened(b);
+    assert.deepEqual(Tree.nodesOf(again.items).map(plain), Tree.nodesOf(b.tree.items).map(plain));
+});
+
+test("a changed line touches no other line of the file", () => {
+    const b = load("leads");
+    const answer = "\"Ask [lover].\" She shrugs.\nTwice.";
+    b.tree.items = Tree.update(b.tree.items, "fire_ducks", {answer});
     const saved = write(b, names);
-    assert.equal(saved, b.source.slice(0, node.start) + '"Ask [lover]."' + b.source.slice(node.end));
+    const was = b.source.split("\n"), is = saved.split("\n");
+    assert.equal(was.length, is.length);
+    assert.equal(was.filter((l, i) => l !== is[i]).length, 1);
+    assert.equal(Tree.find(parse(saved, b.name).tree.items, "fire_ducks").answer, answer);
+    // And putting it back leaves nothing to save.
+    b.tree.items = Tree.update(b.tree.items, "fire_ducks", {answer: Tree.find(b.tree.first, "fire_ducks").answer});
+    assert.equal(Tree.changed(b.tree), false);
+    assert.equal(write(b, names), b.source);
+});
+
+test("a branch can be added, linked, moved and cut", () => {
+    const b = load("leads"), tree = b.tree;
+    const made = Tree.add(tree.items, {parent: "fire_shaman"});
+    tree.items = made.items;
+    assert.deepEqual(stops(tree), ["What the looter says is empty.", "The answer is empty."]);
+    tree.items = Tree.update(tree.items, made.id, {ask: "Where is the hat?", answer: "On the goat.",
+        when: [{is: "Any", of: [{is: "Heard", of: "fire_drum"}, {is: "AtLeast", of: 6}]}, {is: "Stage", of: ["Unasked", "Cured"]}, {is: "Before", of: "act_two"}],
+        page: {title: "The hat", text: "It has teeth."}, needs: {skill: "Lore", least: 2}});
+    tree.items = Tree.rename(tree.items, made.id, "fire_hat");
+    tree.items = Tree.link(tree.items, "fire_hat", "fire_drum");
+    tree.items = Tree.reorder(tree.items, "fire_shaman", "fire_hat", -1);
+    assert.deepEqual(stops(tree), []);
+    const again = reopened(b);
+    assert.deepEqual(plain(Tree.find(again.items, "fire_hat")), plain(Tree.find(tree.items, "fire_hat")));
+    assert.equal(Tree.find(again.items, "fire_shaman").then.at(-2), "fire_hat");
+    assert.equal(Tree.nodesOf(again.items).length, Tree.nodesOf(tree.first).length + 1);
+
+    // Cutting the only way to a line leaves it hanging, which the game refuses.
+    tree.items = Tree.unlink(tree.items, "fire_shaman", "fire_hat");
+    assert.match(stops(tree).join(), /Nothing leads here/);
+    tree.items = Tree.remove(tree.items, "fire_hat");
+    assert.equal(write(b, names), b.source.replace(/(id: "fire_shaman")/, "$1"));
+});
+
+test("the first page keeps the order it is given, with CRLF and notes kept", () => {
+    const source = load("leads").source.replaceAll("\n", "\r\n");
+    const b = parse(source, "leads.ron");
+    assert.equal(write(b, names), source);
+    const first = tree => Tree.nodesOf(tree.items).filter(n => n.root && n.who === "Witch" || n.root && n.who === "Fighter").map(n => n.id);
+    const [one, two] = first(b.tree);
+    b.tree.items = Tree.moveRoot(b.tree.items, one, 1);
+    const extra = Tree.add(b.tree.items, {who: "Witch"});
+    b.tree.items = Tree.update(extra.items, extra.id, {ask: "Hello.", answer: "No."});
+    const saved = write(b, names);
+    assert.deepEqual(first(parse(saved, b.name).tree).slice(0, 2), [two, one]);
+    assert.ok(!/[^\r]\n/.test(saved));
+    const comments = s => s.match(/^\s*\/\/.*$/gm).map(l => l.trim());
+    assert.deepEqual(comments(saved), comments(source));
+});
+
+test("what the game would refuse is found before it is saved", () => {
+    const attempt = change => { const {tree} = load("leads"); tree.items = change(tree.items); return stops(tree).join(" "); };
+    assert.match(attempt(i => Tree.remove(i, "wy_owe")), /by name/);
+    assert.match(attempt(i => Tree.update(i, "fire_drum", {marks: false})), /not remembered/);
+    assert.match(attempt(i => Tree.update(i, "fire_drum", {then: ["him_name"]})), /another person/);
+    assert.match(attempt(i => Tree.update(i, "fire_drum", {then: ["nowhere"]})), /not there/);
+    assert.match(attempt(i => Tree.update(i, "fire_drum", {answer: "[nobody_known]"})), /names\.ron/);
+    assert.match(attempt(i => Tree.update(i, "fire_drum", {answer: "{gold}"})), /does not fill in/);
+    assert.match(attempt(i => Tree.update(i, "fire_drum", {when: [{is: "After", of: "never"}]})), /story beat/);
+    const {tree} = load("leads");
+    tree.items = Tree.remove(tree.items, "hills_take");
+    assert.ok(Tree.problems(tree, context()).some(p => !p.stops && /Accept the search/.test(p.text)));
+});
+
+test("every line is on its speaker’s map", () => {
+    const {tree} = load("leads");
+    for (const who of Object.keys(Vocabulary.who)) {
+        const mine = Tree.nodesOf(tree.items).filter(n => n.who === who);
+        const map = Tree.layout(tree.items, mine.filter(n => n.root).map(n => n.id));
+        assert.deepEqual(new Set(map.cards.map(c => c.id)), new Set(mine.map(n => n.id)));
+        const spots = map.cards.map(c => c.col + "/" + c.row);
+        assert.equal(new Set(spots).size, spots.length, who + " has two lines in one place");
+        assert.ok(map.cards.every(c => Number.isFinite(c.row)));
+    }
+});
+
+test("a trial offers what the rules would", () => {
+    const {items} = load("leads").tree;
+    const s = Tree.start(), offered = id => Tree.offers(items, s, Tree.find(items, id));
+    assert.ok(offered("fire") && !offered("fire_again") && !offered("fire_name"));
+    Tree.hear(s, Tree.find(items, "fire_gristle"));
+    assert.equal(s.regard.Fighter, 5);
+    assert.ok(!offered("fire") && offered("fire_again"));
+    Tree.hear(s, Tree.find(items, "fire_gristle"));
+    assert.equal(s.regard.Fighter, 5, "a kindness counts once");
+    s.regard.Fighter = 6;
+    assert.ok(offered("fire_name"));
+    // Any line can be set up to be played from.
+    for (const n of Tree.nodesOf(items)) {
+        const t = Tree.start();
+        n.when.forEach(c => Tree.arrange(items, t, n.who, c));
+        assert.ok(n.when.every(c => Tree.holds(items, t, n.who, c)), n.id);
+    }
+});
+
+// The words for the rules are written by hand, so they are held against the
+// rules themselves.
+const rust = file => fs.readFileSync(path.resolve(__dirname, "../../rust/dungeon_core/src", file), "utf8");
+function variants(file, name) {
+    const source = rust(file), start = source.indexOf("pub enum " + name + " {");
+    assert.ok(start > 0, name);
+    return source.slice(source.indexOf("{", start) + 1, source.indexOf("\n}", start))
+        .replace(/\/\/.*|#\[.*\]/g, "").split(",").map(v => /\w+/.exec(v)?.[0]).filter(Boolean);
+}
+
+test("the desk knows every speaker, condition and deed of the rules, and no others", () => {
+    const same = (known, file, name) => assert.deepEqual(Object.keys(known).sort(), variants(file, name).sort(), name);
+    same(Vocabulary.who, "talk.rs", "Who");
+    same(Vocabulary.conditions, "talk.rs", "If");
+    same(Vocabulary.deeds, "talk.rs", "Does");
+    for (const [name, file] of Object.entries({Stage: "leads.rs", Known: "leads.rs", Background: "background.rs", Elven: "elven.rs",
+        Blood: "elven.rs", Steel: "blade.rs", People: "below.rs", Gate: "gate.rs", Clue: "gate.rs", Place: "deep_talk.rs",
+        Skill: "rules.rs", Difficulty: "check.rs"})) same(Vocabulary.lists[name], file, name);
+    const items = variants("entity.rs", "ItemKind");
+    assert.ok(Object.keys(Vocabulary.lists.ItemKind).every(k => items.includes(k)));
+    const regard = /regard: \{([^}]*)\}/.exec(fs.readFileSync(path.resolve(__dirname, "../../data/leads.ron"), "utf8"))[1];
+    assert.deepEqual(Object.fromEntries([...regard.matchAll(/(\w+): (\d+)/g)].map(m => [m[1], Number(m[2])])), Vocabulary.regard);
+});
+
+test("lines that the rules look up by name cannot be deleted", () => {
+    const ids = new Set(Tree.nodesOf(load("leads").tree.items).map(n => n.id));
+    const named = new Set();
+    for (const file of fs.readdirSync(path.resolve(__dirname, "../../rust/dungeon_core/src")).filter(f => f.endsWith(".rs"))) {
+        const source = rust(file).split(/#\[cfg\(test\)\]\s*(?:pub\(crate\) )?mod /)[0];
+        for (const m of source.matchAll(/(?:Key::of|has_heard|heard_node|riddle_answered)\(\s*"(\w+)"|\bid [!=]= "(\w+)"/g)) {
+            if (ids.has(m[1] ?? m[2])) named.add(m[1] ?? m[2]);
+        }
+    }
+    assert.deepEqual([...named].sort(), [...Vocabulary.fixed].sort());
 });

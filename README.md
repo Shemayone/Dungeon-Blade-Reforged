@@ -275,7 +275,7 @@ How the code is laid out, how to work on it and what each part does: [the handou
 | `rust/dungeon_godot` | GDExtension (godot-rust) that draws the world and handles input. |
 | `godot/` | The Godot project: one scene with a `Game` node. |
 | `data/` | The game's numbers and text as RON files. See `data/README.md`. |
-| [Dialogue desk](tools/dialogue/README.md) | Open `tools/dialogue/index.html` in a browser to write and preview conversations offline. |
+| [Dialogue desk](tools/dialogue/README.md) | The dialogue editor. Open `tools/dialogue/index.html` in Edge or Chrome to read conversations as a map, change lines and branches, and play them, all offline. |
 
 Rules go in `dungeon_core` and get a test; the Godot crate only shows state and forwards input.
 
