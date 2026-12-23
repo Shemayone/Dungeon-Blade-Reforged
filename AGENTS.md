@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 76.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1162 passing core library tests (6 ignored), the integration tests in `rust/dungeon_core/tests`, 39 front-end tests, 87 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1162 passing core library tests (6 ignored), the integration tests in `rust/dungeon_core/tests`, 40 front-end tests, 87 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
