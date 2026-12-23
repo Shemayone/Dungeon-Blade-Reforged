@@ -1075,18 +1075,18 @@ func _run_opening() -> void:
 	if title == null:
 		return
 	await _snap("title")
-	await _click(260, 448) # Prologue
+	await _click(260, 504) # Prologue
 	var movies := game.find_children("*", "VideoStreamPlayer", true, false)
 	if _midi_playback("mus_title.mid") != title or not movies.is_empty():
 		return _fail("opening the prologue list interrupted the title or started a film")
 	await _snap("prologues")
-	await _click(260, 420) # Hollowmoor
+	await _click(230, 442) # Hollowmoor
 	if title.is_playing():
 		return _fail("Hollowmoor did not stop the title theme")
 	title = await _skip_prologue("hollowmoor", "res://front/hollowmoor.ogv", Rect2(0, 0, 1280, 720))
 	if title == null:
 		return
-	await _click(260, 448)
+	await _click(260, 504)
 	await _key(KEY_DOWN) # The King's Audience
 	await _key(KEY_ENTER)
 	if title.is_playing():
@@ -1094,12 +1094,12 @@ func _run_opening() -> void:
 	title = await _skip_prologue()
 	if title == null:
 		return
-	await _click(260, 448)
+	await _click(260, 504)
 	await _key(KEY_ESCAPE) # Cancel the list and choose New looter from the title.
 	if _midi_playback("mus_title.mid") != title:
 		return _fail("cancelling the prologue list interrupted the title theme")
 	title = null
-	await _click(260, 360) # New looter
+	await _click(260, 408) # New looter
 	await _click(180, 277) # Barbarian
 	await _snap("creation")
 	await _click(286, 339) # Necromancer
@@ -5410,10 +5410,22 @@ func _run_options() -> void:
 	game.options_line("select 3")
 	var line: String = game.options_line("key Left")
 	print("changed: ", line)
-	if not line.begins_with("text 2 contrast true display 0 volume [9, 10, 10, 10] hints true moved 0 font 22"):
+	if not line.begins_with("text 2 contrast true display 0 volume [9, 10, 10, 10] hints true moved 0 font 22 art new"):
 		return _fail("text, colours and volume change at once")
+	# The old art is a step away, on the menu and on the looter.
+	game.options_line("select 8")
+	line = game.options_line("key Right")
+	if not line.contains("art old"):
+		return _fail("the old art can be chosen: " + line)
+	game.options_line("close")
+	await _shot("o2b_old_menu")
+	game.options_line("open")
+	game.options_line("select 8")
+	line = game.options_line("key Right")
+	if not line.contains("art new"):
+		return _fail("and the new art again: " + line)
 	# Step south on S: sneak takes the old key.
-	game.options_line("select 9")
+	game.options_line("select 10")
 	line = game.options_line("key Enter")
 	if not line.contains("waiting true"):
 		return _fail("Enter waits for the key to bind")
@@ -5788,7 +5800,7 @@ func _run_tutorial() -> void:
 	game.options_line("open")
 	game.options_line("select 0")
 	game.options_line("key Right")
-	game.options_line("select 42") # Review guide lessons
+	game.options_line("select 43") # Review guide lessons
 	game.options_line("key Enter")
 	game.options_line("key F5")
 	game.options_line("key Escape")

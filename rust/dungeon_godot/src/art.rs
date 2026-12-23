@@ -7,6 +7,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
 use dungeon_core::gate::Fallen;
@@ -309,6 +310,28 @@ fn dweller_sheet(who: Dweller) -> &'static str {
     }
 }
 
+/// Whether the options ask for the art as it was before the new figures.
+/// One switch for every `Art` there is; each looks when it draws.
+static OLD_ART: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn old_art() -> bool {
+    OLD_ART.load(Ordering::Relaxed)
+}
+
+/// True if that changed anything.
+pub(crate) fn set_old_art(old: bool) -> bool {
+    OLD_ART.swap(old, Ordering::Relaxed) != old
+}
+
+/// Where the picture of this name is, for text that shows it by its path.
+pub(crate) fn res_path(name: &str) -> String {
+    let new = format!("res://art/heroic/{name}.png");
+    if !old_art() && ResourceLoader::singleton().exists(&new) {
+        return new;
+    }
+    format!("res://art/{name}.png")
+}
+
 impl Art {
     /// Turf is continuous across the field. The entrance never stretches
     /// with the mound, so the open passage is exactly one tile wide.
@@ -427,19 +450,44 @@ impl Art {
         self.sheet(&format!("endings/{key}"))
     }
 
+    /// A sheet by its name: the one in the new style, where there is one
+    /// and the options do not ask for the old art.
     pub(crate) fn sheet(&self, path: &str) -> Option<Gd<Texture2D>> {
-        if let Some(known) = self.sheets.borrow().get(path) {
+        self.new_sheet(path)
+            .or_else(|| self.stored(&format!("res://art/{path}.png")))
+    }
+
+    fn new_sheet(&self, path: &str) -> Option<Gd<Texture2D>> {
+        if old_art() {
+            return None;
+        }
+        self.stored(&format!("res://art/heroic/{path}.png"))
+    }
+
+    /// The sheet of a looter or of something they wear that looks to
+    /// this side, and whether to mirror it. The new sheets have only the
+    /// figure that looks right.
+    fn sided(&self, sheet: &str, facing_right: bool) -> (String, bool) {
+        let right = format!("{sheet}_d");
+        if self.new_sheet(&right).is_some() {
+            return (right, !facing_right);
+        }
+        let side = if facing_right { "d" } else { "a" };
+        (format!("{sheet}_{side}"), false)
+    }
+
+    fn stored(&self, full: &str) -> Option<Gd<Texture2D>> {
+        if let Some(known) = self.sheets.borrow().get(full) {
             return known.clone();
         }
-        let full = format!("res://art/{path}.png");
-        let texture = if ResourceLoader::singleton().exists(&full) {
-            try_load::<Texture2D>(&full).ok()
+        let texture = if ResourceLoader::singleton().exists(full) {
+            try_load::<Texture2D>(full).ok()
         } else {
             None
         };
         self.sheets
             .borrow_mut()
-            .insert(path.to_string(), texture.clone());
+            .insert(full.to_string(), texture.clone());
         texture
     }
 
@@ -511,16 +559,9 @@ impl Art {
                 pallid,
             );
         }
-        let side = if facing_right { "d" } else { "a" };
+        let (sheet, mirrored) = self.sided(&format!("player/{look}"), facing_right);
         // The dead move at half the pace of the living.
-        self.blit_sheet_tinted(
-            c,
-            &format!("player/{look}_{side}"),
-            (frame / 2) % 6,
-            at,
-            false,
-            pallid,
-        )
+        self.blit_sheet_tinted(c, &sheet, (frame / 2) % 6, at, mirrored, pallid)
     }
 
     /// The buyer from the red tent, where she fell.
@@ -649,18 +690,11 @@ impl Art {
         let tint = Color::from_rgba(0.96, 1., 1., alpha);
         if let Some(bg) = ghost.background.filter(|_| ghost.pose == 0) {
             let shade = Color::from_rgba(0.47, 0.59, 1., alpha * 0.76);
-            let side = if mirror { "a" } else { "d" };
             let bare =
                 self.blit_sheet_tinted(c, "player/whisperer_fallen", bg as u32, at, mirror, tint);
             if let Some(layer) = ghost.weapon.and_then(|k| crate::game::held_sheet(k, false)) {
-                self.blit_sheet_tinted(
-                    c,
-                    &format!("player/held_{layer}_{side}"),
-                    0,
-                    at,
-                    false,
-                    shade,
-                );
+                let (sheet, mirrored) = self.sided(&format!("player/held_{layer}"), !mirror);
+                self.blit_sheet_tinted(c, &sheet, 0, at, mirrored, shade);
             }
             return bare;
         }
@@ -1312,8 +1346,8 @@ impl Art {
             Pose::Strike => self.blit_sheet(c, &format!("player/{look}_act"), 0, at, !facing_right),
             Pose::Fallen => self.blit_sheet(c, &format!("player/{look}_act"), 1, at, false),
             _ => {
-                let side = if facing_right { "d" } else { "a" };
-                self.blit_sheet(c, &format!("player/{look}_{side}"), frame % 6, at, false)
+                let (sheet, mirrored) = self.sided(&format!("player/{look}"), facing_right);
+                self.blit_sheet(c, &sheet, frame % 6, at, mirrored)
             }
         };
         if drawn {
@@ -1346,8 +1380,8 @@ impl Art {
                 self.blit_sheet(c, &format!("player/{sheet}_act"), 0, at, !facing_right)
             }
             _ => {
-                let side = if facing_right { "d" } else { "a" };
-                self.blit_sheet(c, &format!("player/{sheet}_{side}"), frame % 6, at, false)
+                let (sheet, mirrored) = self.sided(&format!("player/{sheet}"), facing_right);
+                self.blit_sheet(c, &sheet, frame % 6, at, mirrored)
             }
         };
         let Some((figure, layers)) = sheets.split_first() else {
@@ -1356,8 +1390,15 @@ impl Art {
         if matches!(pose, Pose::Fallen) || !draw(c, figure) {
             return false;
         }
+        let look = figure.strip_suffix("_bare").unwrap_or(figure);
         for layer in layers {
-            draw(c, layer);
+            // The new armour and helms are cut to each looter.
+            let own = format!("{look}_{layer}");
+            if self.new_sheet(&format!("player/{own}_d")).is_some() {
+                draw(c, &own);
+            } else {
+                draw(c, layer);
+            }
         }
         true
     }
@@ -1461,6 +1502,77 @@ mod every_kind_has_a_picture {
         assert!(named > 40, "only {named} sheets found: the scan is broken");
         assert!(missing.is_empty(), "no picture for {missing:?}");
     }
+
+    /// Width and height out of a PNG's header.
+    fn size(path: &str) -> Option<(u32, u32)> {
+        let bytes = std::fs::read(art().join(format!("{path}.png"))).ok()?;
+        let at = |i: usize| Some(u32::from_be_bytes(bytes.get(i..i + 4)?.try_into().ok()?));
+        Some((at(16)?, at(20)?))
+    }
+
+    /// The new figures stand in for the old ones sheet by sheet, so one
+    /// that is missing would show an old looter in the middle of a blow.
+    #[test]
+    fn every_looter_sheet_is_there_in_the_new_style() {
+        let mut names: Vec<String> = Vec::new();
+        for folder in ["player", "camp"] {
+            for file in std::fs::read_dir(art().join(folder)).expect("no folder") {
+                let file = file.expect("unreadable").file_name();
+                let Some(name) = file.to_str().and_then(|f| f.strip_suffix(".png")) else {
+                    continue;
+                };
+                // Portraits are Petr's own; the game mirrors the new
+                // figures instead of keeping a sheet for each side.
+                let figure = match folder {
+                    "player" => !name.ends_with("_portrait") && !name.ends_with("_a"),
+                    // Hired hands sit there too, and keep their old look.
+                    _ => {
+                        name == "customers"
+                            || name
+                                .strip_prefix("seated_")
+                                .is_some_and(|n| LOOKS.contains(&n))
+                    }
+                };
+                if figure {
+                    names.push(format!("{folder}/{name}"));
+                }
+            }
+        }
+        assert!(names.len() > 90, "only {} sheets found", names.len());
+        let mut wrong = Vec::new();
+        for name in names {
+            let old = size(&name);
+            let worn = name.starts_with("player/armour_") || name.starts_with("player/helm_");
+            let new = if worn {
+                // Cut to each looter's own figure.
+                let kind = &name["player/".len()..];
+                LOOKS
+                    .iter()
+                    .map(|look| format!("heroic/player/{look}_{kind}"))
+                    .collect()
+            } else {
+                vec![format!("heroic/{name}")]
+            };
+            wrong.extend(
+                new.into_iter()
+                    .filter(|n| size(n).is_none() || size(n) != old),
+            );
+        }
+        assert!(wrong.is_empty(), "missing or of another size: {wrong:?}");
+    }
+
+    const LOOKS: [&str; 10] = [
+        "thief",
+        "ranger",
+        "warrior",
+        "knight",
+        "barbarian",
+        "mage",
+        "sorcerer",
+        "gravedigger",
+        "necromancer",
+        "wanderer",
+    ];
 
     #[test]
     fn every_item_and_gem_has_a_picture() {

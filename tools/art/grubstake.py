@@ -579,8 +579,9 @@ def patron(name, pose):
     return p.image
 
 
-def customer(name, activity, beat):
-    """Unarmed looters at the counter, by the well and under blankets."""
+def customer(name, activity, beat, figure=None):
+    """Unarmed looters at the counter, by the well and under blankets.
+    `figure` is a bare looter, or the head on its pillow, drawn elsewhere."""
     import players
     p = Paint(64, 64)
     if activity == "sleep":
@@ -589,7 +590,7 @@ def customer(name, activity, beat):
         # Helmets and the sorcerer's circlet stay by the bed.
         hair = {"knight": "mage", "warrior": "gravedigger", "sorcerer": "barbarian"}
         players.head(f, hair.get(name, name), 0, 5)
-        p.image.alpha_composite(f.sprite().image)
+        p.image.alpha_composite(figure or f.sprite().image)
         p.line([(33, 17), (37, 17)], INK, 2)
         y = 25 - 2*beat
         edge, wool, fold = (("#183946", "#246274", "#68b3b0") if name == "barbarian"
@@ -607,7 +608,7 @@ def customer(name, activity, beat):
         p.box(19, y-1, 6, 2, "#dfa265")
         return p.image
 
-    p.image.alpha_composite(players.frame(name, 2*beat, bare=True).sprite().image)
+    p.image.alpha_composite(figure or players.frame(name, 2*beat, bare=True).sprite().image)
     if activity == "mug":
         # Staves, iron bands, froth. Raise the mug from waist to lip.
         x, y = 47 - 4*beat, 27 - 10*beat

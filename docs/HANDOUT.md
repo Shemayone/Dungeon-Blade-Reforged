@@ -535,6 +535,17 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### New figures and a new title page, 23 December 2026 (no save change)
+
+Petr: "the inspiration is 1980s sword and sorcery movies and art of conan the barbarian illustrations, so I would like to tone it in sprite art to that direction". The figures went through three previews before "okay this is fine - make old art switchable in settings", the title page through two before "main title is good".
+
+- **Built:** the ten looters with strikes, falls, gear, seats and camp beds, Radnar and the barrow lord, under `godot/art/heroic`; the title page with the witch king; "Art style" in the options.
+- **New is the default, old stays whole.** The choice changes the picture at once and is a setting, not part of a save.
+- **Figures are mirrored in the game** instead of drawn twice, which halves the sheets. The light then comes from the other side when a looter turns, as if they turned towards it.
+- **Armour is cut to each looter.** One coat for ten bodies of different width would have hidden what tells them apart.
+- **The torch plays on the title.** Petr picked the letters lit by fire and asked to "keep animated torch, lose the coins falling and add effect of reflecting the flame in titles text". The coins were drifting sparks and are gone.
+- **Still owed:** the named people of the camp, the other creatures and the ground in the same style, and portraits that match.
+
 ### The country in hexagons, 23 December 2026 (save version 73)
 
 Petr: the map round the camp "needs refreshment", then "what about making hexagon map of the surrounding area, with barrows map being each one hexagon. Player will travel on the hexagon map where random encounter can happen or can zoom in and look around?" Two mockups were made. The first was turned down for its look, the second approved, with "Build only the map and travel first".

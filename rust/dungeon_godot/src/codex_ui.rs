@@ -614,7 +614,7 @@ fn picture(a: &Article) -> Option<String> {
                 "grave_mold_patch" => "grave_mold",
                 id => id,
             };
-            let path = format!("res://art/creatures/{file}.png");
+            let path = crate::art::res_path(&format!("creatures/{file}"));
             if !there(&path) {
                 return None;
             }

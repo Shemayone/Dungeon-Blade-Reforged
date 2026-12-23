@@ -1,5 +1,5 @@
-//! The options screen: text size, colours, the window, volumes, hints and
-//! the keys, from the main menu. Changes take effect at once and are
+//! The options screen: text size, colours, the window, volumes, hints,
+//! the art style and the keys, from the main menu. Changes take effect at once and are
 //! saved when the screen is left.
 
 use godot::classes::{Control, IControl, InputEvent, InputEventMouseButton, InputEventMouseMotion};
@@ -11,7 +11,7 @@ use crate::game::Game;
 use crate::settings::{self, Settings, BINDINGS, DISPLAYS, TEXT_SIZES, VOLUMES};
 
 /// Rows of the left column before the keys.
-const GENERAL: usize = 8;
+const GENERAL: usize = 9;
 /// Key rows in each of the two key columns.
 const PER_COLUMN: usize = BINDINGS.len().div_ceil(2);
 const ROWS: usize = GENERAL + BINDINGS.len() + 1;
@@ -184,14 +184,14 @@ impl OptionsUi {
 
     fn row_rect(&self, row: usize) -> Rect2 {
         if row < GENERAL {
-            return rect(56., 112. + row as f32 * 52., 468., 46.);
+            return rect(56., 108. + row as f32 * 49., 468., 45.);
         }
         if row == RESET {
             return rect(56., 560., 468., 40.);
         }
         let n = row - GENERAL;
         let (col, i) = (n / PER_COLUMN, n % PER_COLUMN);
-        rect(580. + col as f32 * 330., 136. + i as f32 * 30., 316., 29.)
+        rect(580. + col as f32 * 330., 134. + i as f32 * 28.5, 316., 28.)
     }
 
     fn row_at(&self, at: Vector2) -> Option<usize> {
@@ -209,7 +209,11 @@ impl OptionsUi {
             ),
             2 => ("Display", DISPLAYS[s.display].0.to_string()),
             3..=6 => (VOLUMES[row - 3].0, format!("{}", s.volume[row - 3])),
-            _ => ("Hints", if s.hints { "On" } else { "Off" }.to_string()),
+            7 => ("Hints", if s.hints { "On" } else { "Off" }.to_string()),
+            _ => (
+                "Art style",
+                if s.old_art { "Old" } else { "New" }.to_string(),
+            ),
         }
     }
 
@@ -225,6 +229,7 @@ impl OptionsUi {
                 *v = (*v as i32 + step).clamp(0, 10) as u8;
             }
             7 => s.hints = !s.hints,
+            8 => s.old_art = !s.old_art,
             _ => return Outcome::Nothing,
         }
         Outcome::Changed

@@ -2173,7 +2173,7 @@ impl Game {
             .map_or("closed".to_string(), |o| o.bind().line());
         GString::from(
             format!(
-                "text {} contrast {} display {} volume {:?} hints {} moved {} font {} | {}",
+                "text {} contrast {} display {} volume {:?} hints {} moved {} font {} art {} | {}",
                 s.text,
                 s.contrast,
                 s.display,
@@ -2181,6 +2181,7 @@ impl Game {
                 s.hints,
                 moved,
                 s.font_size(),
+                if s.old_art { "old" } else { "new" },
                 screen
             )
             .as_str(),
@@ -6144,6 +6145,11 @@ impl Game {
     /// Sets the window, the sound, the text size and the colours.
     fn apply_settings(&mut self) {
         self.settings.apply(&self.base_db);
+        if crate::art::set_old_art(self.settings.old_art) {
+            if let Some(menu) = &mut self.main_menu {
+                menu.queue_redraw();
+            }
+        }
         let size = self.settings.font_size();
         if let Some(theme) = &mut self.theme {
             theme.set_default_font_size(size);
