@@ -180,6 +180,8 @@ impl TerrainStrip {
                     let Some(frame) = crate::art::growth_frame(level.tile(x, y)) else {
                         continue;
                     };
+                    let tree = matches!(level.tile(x, y), dungeon_core::Tile::Tree { .. });
+                    let tone = if tree { 0.58 } else { 1. };
                     let corner = crate::art::growth_corner(Vector2i::new(x, y)) / small;
                     let (u, v) = (frame.position / small).to_tuple();
                     let (fw, fh) = (frame.size / small).to_tuple();
@@ -193,15 +195,16 @@ impl TerrainStrip {
                                 ((v as usize + dy as usize) * row + u as usize + dx as usize) * 4;
                             let to = (ty as usize * across + tx as usize) * 4;
                             // Shrunk so far the leaves are half air. They are
-                            // set thicker, or a wood would not read as one.
-                            let over = (from[source + 3] as f32 / 140.).min(1.);
+                            // set thicker and darker, or a wood would not
+                            // read as one.
+                            let over = (from[source + 3] as f32 / 90.).min(1.);
                             let was = px[to + 3] as f32 / 255.;
                             let alpha = over + was * (1. - over);
                             if over <= 0. {
                                 continue;
                             }
                             for k in 0..3 {
-                                let new = from[source + k] as f32 * over;
+                                let new = from[source + k] as f32 * tone * over;
                                 let old = px[to + k] as f32 * was * (1. - over);
                                 px[to + k] = ((new + old) / alpha) as u8;
                             }

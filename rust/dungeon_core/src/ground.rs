@@ -645,7 +645,7 @@ impl Sheet {
                 if let Some((hedge, kind)) = plot {
                     out.push(if hedge {
                         // An oak left standing in it, now and then.
-                        let tree = if look % 23 == 0 {
+                        let tree = if look.is_multiple_of(23) {
                             Growth::Oak
                         } else {
                             Growth::Hedge
@@ -719,7 +719,7 @@ pub(crate) fn paint(world: &mut World, seed: u64, h: Hex) {
             {
                 continue;
             }
-            let kind = if n % 5 == 0 {
+            let kind = if n.is_multiple_of(5) {
                 Scenery::CarvedStone
             } else {
                 Scenery::StandingStone
