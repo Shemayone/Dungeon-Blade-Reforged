@@ -2759,7 +2759,8 @@ impl Game {
     }
 
     /// Teaches the looter a rite by its id ("corpse_light", ...), or
-    /// sets their marks with "marks N". For the test scripts.
+    /// sets their marks with "marks N" or their Witchcraft with
+    /// "witchcraft N". For the test scripts.
     #[func]
     fn teach_rite(&mut self, what: GString) -> bool {
         let what = what.to_string();
@@ -2767,6 +2768,11 @@ impl Game {
             self.world.set_marks(n.parse().unwrap_or(0));
             self.refresh_ui();
             return true;
+        }
+        if let Some(n) = what.strip_prefix("witchcraft ") {
+            let rating = n.parse().unwrap_or(0);
+            let looter = &mut self.world.player_mut().character;
+            return looter.set_skill(dungeon_core::Skill::Witchcraft, rating, i32::MAX);
         }
         match dungeon_core::rite::RiteId::from_id(&what) {
             Some(rite) => {

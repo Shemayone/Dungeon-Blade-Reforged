@@ -3729,8 +3729,12 @@ func _run_remains() -> void:
 	if not game.do_in_reach("Examine"):
 		return _fail("which can be looked at")
 
-	# One question, whoever hears it.
+	# One question, whoever hears it. A hard rite: somebody who has only
+	# read of it fails six times in a row once in seven runs, and bleeds
+	# for each.
 	game.teach_rite("speak_with_the_dead")
+	if not game.teach_rite("witchcraft 5"):
+		return _fail("a looter can be a practised witch")
 	game.qa_legacy_rites(true)
 	for i in 6:
 		game.dread_line(0)
