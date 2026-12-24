@@ -1,0 +1,75 @@
+#![enable(implicit_some)]
+// The attacks that belong to each kind of weapon. The words are in
+// data/text/weapon_moves.ron, the rules in weapon_moves.rs.
+(
+    // The rating that opens a weapon's first move, and its second.
+    ratings: (1, 3),
+    // How far a thrown blade flies, in tiles.
+    flight: 5,
+    // Damage in Hits for being driven into a wall.
+    slam: 1,
+
+    // of:     the weapons.
+    // by:     the skills that open the moves. The best of them counts.
+    // moves:  the first and the second.
+    weapons: [
+        (of: [Sword, DungeonBlade, HungryBlade, SpeakingBlade], by: [Melee], moves: [Lunge, PartingCut]),
+        (of: [Dagger, Knife], by: [Melee, Stealth], moves: [SlipPast, Throw]),
+        (of: [Spear], by: [Melee], moves: [DriveBack, RunThrough]),
+        (of: [Axe, Handaxe], by: [Melee], moves: [Hook, Split]),
+        (of: [Mace], by: [Melee], moves: [RingingBlow, BoneBreaker]),
+        (of: [TwoHandedSword], by: [Melee, Might], moves: [FullCircle, HalfSword]),
+        (of: [TwoHandedAxe], by: [Melee, Might], moves: [WideCut, Fell]),
+        (of: [TwoHandedMace], by: [Melee, Might], moves: [GroundShaker, SendFlying]),
+        (of: [Bow], by: [Marksmanship], moves: [FullDraw, TwoArrows]),
+        // Digging tools answer to whoever works with them.
+        (of: [Pickaxe], by: [Melee, Toil], moves: [BoneBreaker]),
+        (of: [Shovel], by: [Melee, Toil], moves: [DriveBack]),
+        (of: [Crowbar], by: [Melee, Toil], moves: [RingingBlow]),
+    ],
+
+    // stamina, time: what it costs. Time is in hundredths of a turn and
+    //         stands in place of the weapon's own.
+    // attack, damage, pierce: added to the weapon's.
+    // needs:  Reach (whatever the weapon reaches), Gap (two tiles off with
+    //         room to step in), Side (room on its far side), Room (a tile
+    //         to step back to), Flight (two tiles off or more, in a clear
+    //         line), Shot (as for any shot), Opening (wide open, unaware,
+    //         or with its hands full).
+    // takes:  One, Line (and what stands behind it), Arc (and what stands
+    //         to each side of it), Around (everything beside the looter),
+    //         Pair (and the next nearest).
+    // edge:   what it counts as, if not the weapon's own.
+    // at:     where it always lands.
+    // maims:  any wound from it maims the part.
+    // gap:    a short blade's extra damage is always had.
+    // commits: leaves the looter off balance, as a heavy blow does.
+    // On what it hits, unless that has a Might of 10 or more, no body or
+    // too many of them:
+    // push:   tiles it goes back.
+    // opens:  it is left wide open.
+    // On what it wounds, the same:
+    // stagger: hundredths of a turn it loses.
+    // breaks: a heavy move is broken off, whatever its size.
+    // fells:  if this maims its legs it goes down and loses a turn.
+    moves: [
+        (id: Lunge, stamina: 2, time: 100, damage: 1, needs: Gap, edge: Pointed),
+        (id: PartingCut, stamina: 3, time: 150, damage: -1, needs: Room),
+        (id: SlipPast, stamina: 3, time: 100, needs: Side, gap: true),
+        (id: Throw, stamina: 1, time: 50, damage: 1, needs: Flight),
+        (id: DriveBack, stamina: 3, time: 100, damage: -2, needs: Reach, push: 1),
+        (id: RunThrough, stamina: 3, time: 100, pierce: 2, needs: Reach, takes: Line),
+        (id: Hook, stamina: 2, time: 100, attack: -1, damage: -3, needs: Reach, opens: true),
+        (id: Split, stamina: 3, time: 100, damage: 5, pierce: 2, needs: Opening, commits: true),
+        (id: RingingBlow, stamina: 3, time: 100, attack: -1, needs: Reach, at: Head, stagger: 50, breaks: true),
+        (id: BoneBreaker, stamina: 3, time: 100, damage: 1, needs: Reach, maims: true),
+        (id: FullCircle, stamina: 4, time: 150, attack: -1, needs: Reach, takes: Around),
+        (id: HalfSword, stamina: 2, time: 100, damage: -1, pierce: 2, needs: Reach, edge: Pointed),
+        (id: WideCut, stamina: 3, time: 125, needs: Reach, takes: Arc),
+        (id: Fell, stamina: 3, time: 100, needs: Reach, at: Legs, maims: true, fells: true),
+        (id: GroundShaker, stamina: 4, time: 150, damage: -3, needs: Reach, takes: Around, stagger: 50, breaks: true),
+        (id: SendFlying, stamina: 4, time: 150, needs: Reach, push: 2),
+        (id: FullDraw, stamina: 3, time: 200, attack: 1, damage: 3, pierce: 2, needs: Shot),
+        (id: TwoArrows, stamina: 3, time: 100, attack: -2, needs: Shot, takes: Pair),
+    ],
+)

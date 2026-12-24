@@ -165,6 +165,7 @@ impl Interaction {
             Self::Attack(Blow::Aimed(Location::Legs)) => "Aim for the legs",
             Self::Attack(Blow::Aimed(Location::Arms)) => "Aim for the arms",
             Self::Attack(Blow::Shot) => "Shoot",
+            Self::Attack(Blow::Move(m)) => m.name(),
             Self::Shove => "Shove",
             Self::Break => "Break open",
             Self::Work(job) => job.label(),
@@ -1862,6 +1863,9 @@ impl World {
                 }
                 if self.can_shoot(a) {
                     out.push((target, Interaction::Attack(Blow::Shot)));
+                }
+                for m in self.moves_against(a) {
+                    out.push((target, Interaction::Attack(Blow::Move(m))));
                 }
                 if near {
                     out.push((target, Interaction::Shove));

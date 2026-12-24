@@ -27,6 +27,13 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
         // A thief has the eye to read both of these the first time.
         "answer" => (Thief, &[(BoneWalker, 1, 0)]),
         "sweep" => (Thief, &[(Wight, 1, 0)]),
+        // Moves of a weapon: through two at once, across three, thrown.
+        "spear" => (Warrior, &[(BoneWalker, 1, 0), (BoneWalker, 2, 0)]),
+        "axe" => (
+            Barbarian,
+            &[(BoneWalker, 1, -1), (BoneWalker, 1, 0), (BoneWalker, 1, 1)],
+        ),
+        "thrown" => (Thief, &[(Shambler, 4, 0)]),
         // A gang stands between the looter and these.
         "strife" => (Warrior, &[(Ghoul, 5, -1), (Ghoul, 5, 1)]),
         _ => return None,

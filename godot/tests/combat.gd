@@ -19,6 +19,12 @@ const CASES := [
 	  "hint": "The marks cover its whole side. Step straight back.", "keys": [] },
 	{ "id": "strife", "title": "Three diggers against two ghouls",
 	  "hint": "Press . to watch, or strike a ghoul down beside them.", "keys": [] },
+	{ "id": "spear", "title": "Warrior against two walkers in line",
+	  "hint": "4 runs both through. 3 drives the first back.", "keys": [KEY_4, KEY_3] },
+	{ "id": "axe", "title": "Barbarian against three abreast",
+	  "hint": "3 cuts across all three. 4 goes for the legs.", "keys": [KEY_3, KEY_4] },
+	{ "id": "thrown", "title": "Thief against a shambler four tiles off",
+	  "hint": "4 throws the dagger. Walk over it and press , to have it back.", "keys": [KEY_4] },
 ]
 
 func _init() -> void:
@@ -63,10 +69,18 @@ func _capture_all() -> void:
 			return
 		var fight: Dictionary = CASES[n]
 		await _key(KEY_TAB)
-		if game.in_view("") != { "flanks": 3, "strife": 5 }.get(fight.id, 1):
+		if game.in_view("") != { "flanks": 3, "strife": 5, "spear": 2, "axe": 3 }.get(fight.id, 1):
 			return _fail("Wrong opponents for " + fight.id)
+		if fight.id in ["spear", "axe", "thrown"] and not ": ready" in game.moves_line():
+			return _fail("No move is ready in " + fight.id + ": " + game.moves_line())
 		var initial: String = game.qa_combat_state()
 		await _snap(fight.id + "_00_target")
+		if fight.id == "spear":
+			# What the second move does, as if its line were pointed at.
+			game.note_move(1)
+			await get_tree().process_frame
+			await _snap("spear_00_note")
+			game.note_move(-1)
 		if fight.id == "duel":
 			# One complete idle cycle. Never send Wait, which spends a turn.
 			for i in 4:
@@ -97,6 +111,16 @@ func _capture_all() -> void:
 				return _fail("Expected a roll for " + label)
 			if step == 0:
 				opening = game.qa_probe_events()
+				# How many the first move has to have rolled against, and its line.
+				var words: Array = {
+					"spear": ["You drive your point through the", 2],
+					"axe": ["Your axe goes on into the", 3],
+					"thrown": ["You throw at the", 1],
+				}.get(fight.id, ["", 0])
+				if words[1] > 0 and opening.count(words[0]) < words[1]:
+					return _fail("The move missed somebody in " + label + ": " + opening)
+				if fight.id == "thrown" and game.moves_line() != "":
+					return _fail("The dagger should have left the hand: " + game.moves_line())
 				if fight.id == "flanks" and game.qa_combat_rolls() < 3:
 					return _fail("Guard should face all three attackers")
 			await _exchange(label)
