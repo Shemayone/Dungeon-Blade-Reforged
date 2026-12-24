@@ -39,6 +39,8 @@ extends Node
 ## `--scenario=status` reads the icons of what helps and ails the looter:
 ## the card under the pointer, the list on A, and their place beside the
 ## pack, the sheet and work in hand.
+## `--scenario=display` looks at the camp's small map, and at the figures
+## in windows of four sizes and at every step of the zoom.
 ## `--scenario=schools` fills and throws an amphora, then ignites the
 ## oil by aiming a spell scroll with the keyboard.
 ## `--scenario=rituals` checks the kit, permanent sacrifices, stopping a
@@ -231,7 +233,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "village", "camp", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "village", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -368,6 +370,8 @@ func _ready() -> void:
 		await _run_later()
 	elif scenario == "hud":
 		await _run_hud()
+	elif scenario == "display":
+		await preload("res://tests/display.gd").run(self)
 	elif scenario == "story":
 		await _run_story()
 	elif scenario == "threads":
