@@ -3777,6 +3777,8 @@ func _run_shovel() -> void:
 	if not field.contains("level 360x240") or _number(field, "mounds") < 80:
 		return _fail("the shovel test needs a generated field " + field)
 	_alone()
+	# So much digging in the open is long enough for one to pass by.
+	game.deep_line("bogwalker", true)
 	var before: String = game.shovel_line("side")
 	if not before.begins_with("ground true side true"):
 		return _fail("need grass against the north face of a buried barrow " + before)
