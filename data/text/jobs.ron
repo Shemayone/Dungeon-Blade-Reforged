@@ -221,6 +221,5 @@
     worse: "[village] thinks worse of you than it did.",
     lines: {
         "dark": "His candles will be gone by now.",
-        "points": "You come away knowing a little more than you did: one development point.",
     },
 )

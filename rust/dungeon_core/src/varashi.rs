@@ -2,13 +2,14 @@
 //! translated name or a field-local actor number, identifies her on a trip.
 use crate::dialogue::{Dialogue, Next, Portrait, Reply, Topic};
 use crate::talk::Who;
-use crate::{Action, ActorId, Event, GridPos, Lot, Rating, Skill, Trade, Trader, World};
+use crate::{Action, ActorId, Event, GridPos, Lot, Trade, Trader, World};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Choice {
     Hire,
+    /// Only in replays from before lessons were `trainer.rs`.
     Train,
 }
 
@@ -19,16 +20,11 @@ struct Book {
     title: String,
     greeting: String,
     hire: String,
-    train: String,
-    mastered: String,
-    spent: String,
     combat: String,
     skills: String,
     contract: String,
-    points: String,
     short: String,
     joined: String,
-    trained: String,
     crowded: String,
     leave: String,
 }
@@ -50,7 +46,6 @@ pub(crate) fn introduction() -> &'static str {
 }
 
 const TRADE: Trade = Trade::ManAtArms;
-const MELEE: Rating = Rating::Skill(Skill::Melee);
 
 pub(crate) fn stats() -> crate::combat::CreatureStats {
     crate::combat::CreatureStats {
@@ -167,56 +162,33 @@ impl World {
             .or_else(|| (self.funds() < self.fighter_wage()).then(|| book().short.clone()))
     }
 
-    fn training_available(&self) -> bool {
-        !self.camp.raised_skill
-            && self
-                .raise_cost(MELEE)
-                .is_some_and(|cost| cost <= self.camp.points)
-    }
-
     pub(crate) fn fighter_page(&self) -> Option<Dialogue> {
         if !self.fighter_near() {
             return None;
         }
         let t = book();
-        let now = self.player().character.skill(Skill::Melee);
         let hire = t
             .hire
             .replace("{wage}", &crate::camp::silver(self.fighter_wage()))
             .replace("{share}", &TRADE.def().share.to_string());
         let refusal = self.fighter_refusal();
-        let train = match self.raise_cost(MELEE) {
-            None => t.mastered.clone(),
-            Some(_) if self.camp.raised_skill => t.spent.clone(),
-            Some(cost) => t
-                .train
-                .replace("{now}", &now.to_string())
-                .replace("{next}", &(now + 1).to_string())
-                .replace("{cost}", &cost.to_string()),
-        };
         let row = |words, next| Reply {
             words,
             next,
             check: None,
         };
-        let choice = |choice, live| {
-            if live {
-                Next::Act(Action::AskFighter(choice))
-            } else {
-                Next::Unavailable
-            }
-        };
         let [combat, skills] = self.fighter_stats(None);
-        let points = t.points.replace("{points}", &self.camp.points.to_string());
-        let mut detail = format!("{combat}  ·  {skills}\n{points}");
+        let mut detail = format!("{combat}  ·  {skills}");
         if let Some(reason) = &refusal {
-            detail.push(' ');
+            detail.push('\n');
             detail.push_str(reason);
         }
-        let mut replies = vec![
-            row(hire, choice(Choice::Hire, refusal.is_none())),
-            row(train, choice(Choice::Train, self.training_available())),
-        ];
+        let next = if refusal.is_none() {
+            Next::Act(Action::AskFighter(Choice::Hire))
+        } else {
+            Next::Unavailable
+        };
+        let mut replies = vec![row(hire, next)];
         replies.extend(self.talk_roots(Who::Fighter));
         replies.push(row(t.leave.clone(), Next::Leave));
         Some(Dialogue {
@@ -244,12 +216,6 @@ impl World {
                 }
                 events.push(Event::Message(t.joined.clone()));
             }
-            Choice::Train if self.training_available() => {
-                let (_, now) = self.advance_rating(MELEE);
-                self.fighter_knows();
-                events.push(Event::Advanced);
-                events.push(Event::Message(t.trained.replace("{now}", &now.to_string())));
-            }
             _ => {
                 events.push(Event::Dialogue(Topic::Fighter));
                 return 0;
@@ -262,7 +228,7 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Background, Interaction, InteractionTarget};
+    use crate::Background;
 
     #[test]
     fn the_first_meeting_keeps_the_stats_and_the_reason_for_refusal() {
@@ -276,7 +242,6 @@ mod tests {
         assert!(matches!(page.replies[0].next, Next::Unavailable));
         assert!(page.replies[0].words.contains("25 silver a day and 10%"));
         assert!(page.detail.contains(&book().short));
-        assert!(page.detail.contains("development points"));
         assert_eq!(page.detail.lines().count(), 2);
         for stat in [
             "Hits 3/3",
@@ -352,32 +317,6 @@ mod tests {
         assert!(events
             .iter()
             .any(|e| matches!(e, Event::Attack(roll) if roll.defence == 15)));
-    }
-
-    #[test]
-    fn training_is_local_and_spends_one_discounted_skill_raise() {
-        let b = Background::Thief;
-        let mut w = World::new_practice(7, "Ansa", b.character(), Some(b));
-        w.start_at_camp(30);
-        let train = Action::AskFighter(Choice::Train);
-        w.camp.lessons.push(Skill::Melee);
-        let cost = w.raise_cost(MELEE).unwrap();
-        let before = w.player().character.skill(Skill::Melee);
-        w.camp.points = 100;
-        assert!(w.perform(train).is_empty());
-        let p = w.fighter_position().unwrap();
-        w.player_mut().pos = p.offset(0, 1);
-        w.refresh_sight();
-        assert_eq!(
-            w.default_interaction(p),
-            Some((InteractionTarget::Walker(p), Interaction::Talk))
-        );
-        assert!(w.fighter_page().is_some());
-        assert!(w.perform(train).contains(&Event::Advanced));
-        assert!(!w.perform(train).contains(&Event::Advanced));
-        assert_eq!(w.camp.points, 100 - cost);
-        assert_eq!(w.player().character.skill(Skill::Melee), before + 1);
-        assert!(w.camp.raised_skill && !w.camp.lessons.contains(&Skill::Melee));
     }
 
     #[test]

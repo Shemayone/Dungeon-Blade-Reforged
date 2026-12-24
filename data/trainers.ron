@@ -1,0 +1,99 @@
+// Who teaches what, how far, and for how much. The rules are in
+// `trainer.rs`; what each of them says is in `text/trainers.ron`, under
+// the same id.
+//
+// A trainer's `lessons` are lists of what they teach. An ordinary list
+// goes to `ordinary`, one marked `master: true` to the top. Whoever
+// teaches a skill or a school of magic also teaches the attribute it
+// rests on. A list with a `when` is taught only while that holds: any
+// condition of the talk in `text/leads.ron`, under `Is`, or `Visits(n)`,
+// how often looters have come into camp, or `SeenTheMaze`.
+(
+    // Silver for the step up to 2, 3, 4, 5 and 6. A school of magic
+    // costs what a skill does.
+    skill: (100, 250, 600, 1500, 3000),
+    attribute: (100, 200, 500, 1200, 2500),
+    // How far an ordinary trainer goes. A master goes to 6 in both.
+    ordinary: (skill: 3, attribute: 4),
+    // Taken off, in the hundred: by a critical success in the field, for
+    // the next lesson in that skill, and by a night that became a legend,
+    // for the next lesson in anything.
+    field_lesson: 25,
+    legend: 50,
+
+    trainers: [
+        (id: "varashi", who: People(Fighter), lessons: [
+            (teaches: [Skill(Melee), Skill(Dodge)]),
+        ]),
+        (id: "farrier", who: People(Farrier), lessons: [
+            (teaches: [Skill(Might), Skill(Crafting)]),
+        ]),
+        (id: "smith", who: People(Smith), lessons: [
+            (teaches: [Skill(Might), Skill(Crafting)], master: true,
+                when: Some(Is(Any([Hammer, Blade([Nordic, Blood, Elven, Broken])])))),
+        ]),
+        (id: "hob", who: People(Hob), lessons: [
+            (teaches: [Skill(Toil)]),
+        ]),
+        (id: "corm", who: People(Corm), lessons: [
+            (teaches: [Skill(Brawn)]),
+        ]),
+        (id: "sele", who: People(Sele), lessons: [
+            (teaches: [Skill(Stamina)]),
+        ]),
+        (id: "vergevil", who: People(Lover), lessons: [
+            (teaches: [Skill(Brawn), Skill(Stamina)], master: true),
+        ]),
+        (id: "outfitter", who: Stall(Outfitter), lessons: [
+            (teaches: [Skill(Packing), Skill(Marksmanship)]),
+        ]),
+        (id: "hiring", who: People(Clerk), lessons: [
+            (teaches: [Skill(Packing)], master: true, when: Some(Visits(8))),
+        ]),
+        (id: "diggers", who: People(Diggers), lessons: [
+            (teaches: [Skill(Stealth), Skill(Detection)]),
+            (teaches: [Skill(Toil)], master: true, when: Some(SeenTheMaze)),
+        ]),
+        (id: "snuff", who: People(Lighter), lessons: [
+            (teaches: [Skill(Stealth), Skill(Detection)], master: true),
+        ]),
+        (id: "radnar", who: People(Guide), lessons: [
+            (teaches: [Skill(Lore), School(Arcane)]),
+            (teaches: [Skill(Marksmanship)], master: true,
+                when: Some(Is(Any([AtLeast(7), Elven([Told, Last])])))),
+        ]),
+        (id: "keepers", who: People(Keepers), lessons: [
+            (teaches: [Skill(Lore), School(Arcane)], master: true, when: Some(Is(Trusted(2)))),
+        ]),
+        (id: "witch", who: People(Witch), lessons: [
+            (teaches: [Skill(Witchcraft), Skill(Poisons), School(Blood), School(Necromancy)]),
+        ]),
+        (id: "ysveth", who: People(Sorceress), lessons: [
+            (teaches: [Skill(Witchcraft), Skill(Poisons), School(Blood)], master: true,
+                when: Some(Is(Any([Unveiled, AtLeast(6)])))),
+        ]),
+        (id: "bonesetter", who: Stall(Bonesetter), lessons: [
+            (teaches: [Skill(Healing)]),
+        ]),
+        (id: "ermund", who: People(King), lessons: [
+            (teaches: [Skill(Healing), School(Necromancy)], master: true,
+                when: Some(Is(People([Bargain, Peace])))),
+        ]),
+        (id: "fence", who: Stall(Fence), lessons: [
+            (teaches: [Skill(Bargain)]),
+        ]),
+        (id: "chamberlain", who: People(Chamberlain), lessons: [
+            (teaches: [Skill(Bargain)], master: true),
+        ]),
+        (id: "keeper", who: Stall(Keeper), lessons: [
+            (teaches: [Skill(Guts)]),
+        ]),
+        (id: "alewife", who: People(Alewife), lessons: [
+            (teaches: [Skill(Empathy)]),
+        ]),
+        (id: "taper", who: People(Elder), lessons: [
+            (teaches: [Skill(Guts), Skill(Empathy)], master: true,
+                when: Some(Is(People([Met, Hunted, Bargain, Peace, Slain])))),
+        ]),
+    ],
+)

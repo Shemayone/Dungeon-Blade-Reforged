@@ -344,21 +344,8 @@ impl World {
             self.magic.learned.push(s);
         }
     }
-    fn training_cost(&self, s: School) -> u32 {
-        let r = self.school_rating(s);
-        (crate::rules::skill_total_cost(r + 1) - crate::rules::skill_total_cost(r)) as u32
-    }
-    pub(crate) fn train_school(&mut self, s: School, e: &mut Vec<Event>) -> u32 {
-        let r = self.school_rating(s);
-        let cost = self.training_cost(s);
-        if !self.at_camp() || r >= crate::rules::MAX_RATING || self.camp.points < cost {
-            say(e, named("training", cost));
-            return 0;
-        }
-        self.camp.points -= cost;
-        self.magic.ratings[s as usize] = r + 1;
-        say(e, named("trained", s.name()));
-        0
+    pub(crate) fn raise_school(&mut self, s: School) {
+        self.magic.ratings[s as usize] = self.school_rating(s) + 1;
     }
     fn required_rank(&self, s: Spell) -> Option<String> {
         (s.def().advanced && self.school_rating(s.def().school) < RULES.advanced)
@@ -797,22 +784,6 @@ impl World {
                 });
             }
         }
-        if self.at_camp() {
-            for s in School::ALL {
-                let rank = self.school_rating(s);
-                if rank >= crate::rules::MAX_RATING {
-                    continue;
-                }
-                let cost = self.training_cost(s);
-                rows.push(RiteRow {
-                    label: format!("{} {rank} → {}", named("train", s.name()), rank + 1),
-                    price: cost.to_string(),
-                    note: named("training", cost),
-                    live: cost <= self.camp.points,
-                    act: Action::TrainSchool(s),
-                });
-            }
-        }
         rows
     }
 }
@@ -940,19 +911,12 @@ mod tests {
         assert_eq!(w.arcane().orb_until, 0);
     }
     #[test]
-    fn school_training_costs_points_and_unlocks_only_that_schools_advanced_book() {
+    fn a_trained_school_opens_only_its_own_advanced_book() {
         let mut w = world(Background::Thief);
-        let train = Action::TrainSchool(School::Blood);
-        w.camp.points = 6;
-        w.perform(train);
         assert_eq!(w.school_rating(School::Blood), 1);
-        w.build_camp(w.player().pos);
-        w.start_at_camp(0);
-        w.camp.points = 6;
-        for _ in 0..3 {
-            w.perform(train);
+        for _ in 0..2 {
+            w.raise_school(School::Blood);
         }
-        assert_eq!(w.camp.points, 0);
         assert_eq!(w.school_rating(School::Blood), 3);
         assert_eq!(w.school_rating(School::Arcane), 1);
         let id = give(&mut w, School::Blood.book());

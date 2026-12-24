@@ -432,7 +432,7 @@ Work through section 8. The "must" rows are systems a player can see are missing
 
 #### Part 14f: balance with a whole campaign, and saves that last
 
-- A scripted greedy looter in the core (no Godot) plays a whole campaign on a fixed seed: picks the nearest unopened mound by rumour, breaks in, loots until the pack is full or the light is low, goes home, sells, buys points and kit, and moves to the next ring when the haul flattens. Run it over many seeds in release and compare with the targets:
+- (Since save version 82 there are no development points: silver goes to trainers, see section 12. The first four columns still hold.) A scripted greedy looter in the core (no Godot) plays a whole campaign on a fixed seed: picks the nearest unopened mound by rumour, breaks in, loots until the pack is full or the light is low, goes home, sells, buys points and kit, and moves to the next ring when the haul flattens. Run it over many seeds in release and compare with the targets:
 
 | Tier | Haul per expedition (silver) | Running costs | Left over | Development points if half goes on entertainment | Expeditions spent in the tier |
 | --- | --- | --- | --- | --- | --- |
@@ -546,10 +546,28 @@ Petr: "I would like for jewelry and artistic object to have same system of gener
 - **Each tomb rolls its budget** from where the tombs of the field lie: 20% poor (45% of the usual), 60% ordinary (95%), 15% rich (150%), 4.2% hoard (300%), 0.8% ransom (1,000%). A tomb is a mound with all under it, or a room of the maze. Nothing is saved for it, and gangs do not know.
 - **Windfalls:** one roll in 250, in any grave, is worth 20 times as much and is always a treasure.
 - **Coin does not grow with the budget** beyond 115% of the usual. A rich tomb shows it in its goods.
-- **Measured** in `tests/economy.rs`, which now holds the spread as well as the middle: a field is worth 58,147 at the median (59,400 before), one barrow in a hundred over 946 against a median of 118, the richest of 1,908 was 6,946, and the dearest single thing in forty fields fetched 1,800. The most one piece can fetch at the fence, a peerless gold mask, is 4,800. The near haul of the simulated campaigns is 165 (155 before).
+- **Measured** in `tests/economy.rs`, which now holds the spread as well as the middle: a field is worth 58,147 at the median (59,400 before), one barrow in a hundred over 946 against a median of 118, the richest of 1,908 was 6,946, and the dearest single thing in forty fields fetched 1,800. The most one piece can fetch at the fence, a peerless gold mask, is 4,800. The near haul of the simulated campaigns is 160 (155 before), and the scripted looter gets 196 lessons in 300 expeditions (198 before).
 - **The second tier pays 1.3 times the first** instead of 1.4, to keep a field under 60,000.
 - **The simulated looter dodges.** One saved from dying cannot strike, and stood still for ever before a barrow lord in the only doorway. It now draws the foe off (`campaign.rs`, `dodge`).
 - **Older saves:** what was already found has no description. Graves not yet opened follow the new rules.
+
+### Trainers, and no more development points, 24 December 2026 (save version 82)
+
+Petr: "silver only, but through trainers some trainers will teach only up to certain degree. For example Varashi will teach up to three meele. Best trainer for meele will have to be ressurected." Then "Build it as listed" to the list of trainers and prices.
+
+- **Built:** `trainer.rs` with `data/trainers.ron` and `data/text/trainers.ron`: 22 people who teach, a page of lessons in the talk with each, the encyclopedia page `lessons` with its two tables made from the data, scripted run `trainer`.
+- **Development points are gone.** Silver goes to whoever teaches. A skill or a school of magic costs 100, 250, 600, 1,500 and 3,000 silver for the steps to 2, 3, 4, 5 and 6, an attribute 100, 200, 500, 1,200 and 2,500. The figures are to be measured again once tombs roll their own riches.
+- **Ordinary trainers go to 3, masters to 6.** Whoever teaches a skill teaches the attribute under it too, to 4 and to 6. Somebody above an ordinary trainer's limit has to go to the master.
+- **One skill and one attribute a visit to camp.** The village and the people below count toward the same visit, and a school of magic is the skill. Schools had no limit before.
+- **Masters want something first:** the smith the Smith-King's hammer or the sword it made, the clerk eight visits, the old diggers a look at the maze, Radnar his regard at 7 or his search told, the Sealkeepers trust 2, the buyer her veil off or her regard at 6, the king of the ghouls a settled quarrel. Until then most of them say what they are waiting for.
+- **Nobody living teaches Melee or Dodge past 3.** The dead master is the next part.
+- **A critical success in the field takes a quarter off** the next step in that skill, and a night that becomes a legend halves the next lesson of any kind. The rest of what a night at the alehouse does is as it was; a sorcerer's third mark no longer makes it cost double, as that only ever counted toward points.
+- **A village job that does not end badly** gave a development point. It teaches something of a skill instead, a different one for each job, exactly as a critical success in the field does.
+- **Below ground only the purse pays.** The fence's book is good at camp alone, as in the village.
+- **Radnar in the sword teaches nothing.** Whoever puts him there gives up the best teacher of the bow.
+- **Points in older saves become 100 silver each,** and silver on the way to a point comes back as it is, both held by the fence.
+- **Measured:** the scripted looter, six seeds as warrior and as knight, 25 expeditions each and only the trainers in camp: 198 lessons in 300 expeditions, 134 of them without one. Before, it had 0.9 points an expedition, half of all expeditions gave none, and the best tenth of them gave 46 points in 100.
+- **Still owed:** the master of melee.
 
 ### Jobs from the villagers, 24 December 2026 (save version 81)
 

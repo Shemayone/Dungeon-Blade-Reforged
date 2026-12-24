@@ -35,7 +35,7 @@ function face(g) {
     const key = speaker(g);
     if (g.key === "outer_guard" || g.key === "inner_guard") return art + "player/knight_portrait.png";
     if (portraits.includes(key)) return art + "portraits/" + key + ".png";
-    if (key === "patron") return art + "portraits/ysveth_veiled.png";
+    if (key === "patron" || key === "ysveth") return art + "portraits/ysveth_veiled.png";
     if (["hesk", "bronze", "lost"].includes(key)) {
         return art + "portraits/whisperer" + (key === "hesk" ? "" : "_" + key) + ".png";
     }

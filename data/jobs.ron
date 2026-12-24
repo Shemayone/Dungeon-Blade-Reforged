@@ -18,8 +18,16 @@
         Corm: (well: 3, other: 1, ill: -1),
         Hallams: (well: 2, other: 1, ill: 0),
     },
-    // Points to spend on ratings for a job that did not end badly.
-    points: 1,
+    // A job that did not end badly teaches something of a skill, as a critical
+    // success does: the next step in it costs less (field_lesson, trainers.ron).
+    teaches: {
+        Glove: Detection,
+        Hand: Toil,
+        Water: Empathy,
+        Ham: Bargain,
+        Corm: Guts,
+        Hallams: Lore,
+    },
     // What is heard down the road, by what it moves, and how often.
     news: {
         Hand: (word: 2, most: 3),
