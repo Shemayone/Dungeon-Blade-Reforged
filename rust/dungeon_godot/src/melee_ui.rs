@@ -21,6 +21,14 @@ const WHOLE: Color = Color::from_rgba8(110, 130, 120, 255);
 const BACKING: Color = Color::from_rgba8(10, 10, 10, 216);
 const EMPTY: Color = Color::from_rgba8(40, 10, 10, 220);
 
+fn capital(s: &str) -> String {
+    let mut s = s.to_string();
+    if let Some(first) = s.get_mut(0..1) {
+        first.make_ascii_uppercase();
+    }
+    s
+}
+
 fn faded(c: Color, a: f32) -> Color {
     Color::from_rgba(c.r, c.g, c.b, a)
 }
@@ -120,10 +128,7 @@ pub(crate) fn target(
     };
     let at = area.position;
     page.c.draw_rect(area, BACKING);
-    let mut name = world.actor_name(id).to_string();
-    if let Some(first) = name.get_mut(0..1) {
-        first.make_ascii_uppercase();
-    }
+    let name = capital(world.actor_name(id));
     let parts = world.creature_parts(id);
     let left = if parts.is_empty() { 10.0 } else { 40.0 };
     if !parts.is_empty() {
@@ -162,7 +167,7 @@ pub(crate) fn target(
     page.fit_left(row(34.0), &state, 13, front::FAINT);
     let (words, colour) = if let Some(m) = coming.iter().find(|m| m.by == id) {
         match (m.name, m.answer) {
-            (Some(name), Some(answer)) => (format!("{name}: {answer}"), DANGER),
+            (Some(name), Some(answer)) => (capital(&format!("{name}: {answer}")), DANGER),
             _ => ("Something heavy is coming".to_string(), DANGER),
         }
     } else if world.is_open(id) {
