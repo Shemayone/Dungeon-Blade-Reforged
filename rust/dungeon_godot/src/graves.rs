@@ -63,23 +63,31 @@ mod tests {
 
     #[test]
     fn every_open_grave_of_a_field_has_its_picture_with_and_without_bones() {
-        let mut w = generate(7, &FieldParams::default());
-        let graves: Vec<_> = w
-            .structures()
-            .filter(|(_, s)| {
-                s.pos.level == CRYPTS
-                    && matches!(
-                        s.kind,
-                        StructureKind::Sarcophagus | StructureKind::Niche | StructureKind::PitGrave
-                    )
-            })
-            .map(|(id, _)| id)
-            .collect();
-        assert!(graves.len() > 20);
         let mut seen = std::collections::BTreeSet::new();
-        for id in graves {
-            w.open_grave_for_test(id);
-            seen.extend(frame(&w, id));
+        // Not every field has a pit grave in it.
+        for seed in 1..=8 {
+            let mut w = generate(seed, &FieldParams::default());
+            let graves: Vec<_> = w
+                .structures()
+                .filter(|(_, s)| {
+                    s.pos.level == CRYPTS
+                        && matches!(
+                            s.kind,
+                            StructureKind::Sarcophagus
+                                | StructureKind::Niche
+                                | StructureKind::PitGrave
+                        )
+                })
+                .map(|(id, _)| id)
+                .collect();
+            assert!(graves.len() > 20);
+            for id in graves {
+                w.open_grave_for_test(id);
+                seen.extend(frame(&w, id));
+            }
+            if seen.contains(&14) {
+                break;
+            }
         }
         assert!(seen.iter().all(|n| *n < 16));
         assert!(seen.contains(&0) && seen.contains(&14), "{seen:?}");
