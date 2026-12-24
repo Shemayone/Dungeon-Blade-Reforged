@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdvaf2s65l3r0"
-path="res://.godot/imported/king's_rider.png-8f0ede2717a3e21846c5a41d2a23a5d5.ctex"
+uid="uid://cmfr16sbloomn"
+path="res://.godot/imported/kings_rider.png-bd4207f533768adf61588ad4961cc12f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/heroic/creatures/king's_rider.png"
-dest_files=["res://.godot/imported/king's_rider.png-8f0ede2717a3e21846c5a41d2a23a5d5.ctex"]
+source_file="res://art/creatures/kings_rider.png"
+dest_files=["res://.godot/imported/kings_rider.png-bd4207f533768adf61588ad4961cc12f.ctex"]
 
 [params]
 

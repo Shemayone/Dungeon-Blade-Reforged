@@ -1088,8 +1088,8 @@ impl INode2D for Game {
             (self.world.lighter_position(), "creatures/hollow_boy"),
             (self.world.chamberlain_position(), "creatures/chamberlain"),
             (self.world.odrun_position(), "creatures/odrun"),
-            (riders.first().copied(), "creatures/king's_rider"),
-            (riders.get(1).copied(), "creatures/king's_rider"),
+            (riders.first().copied(), "creatures/kings_rider"),
+            (riders.get(1).copied(), "creatures/kings_rider"),
         ] {
             if let Some(p) = pos.filter(|p| self.world.is_visible(*p)) {
                 let at = Vector2::new(p.x as f32, p.y as f32) * TILE;

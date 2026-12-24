@@ -389,7 +389,7 @@ def portrait():
 
 def build():
     out = {"portraits/chamberlain.png": portrait()}
-    for name, draw in (("chamberlain", chamberlain), ("king's_rider", rider)):
+    for name, draw in (("chamberlain", chamberlain), ("kings_rider", rider)):
         poses = strip_poses(draw)
         out[f"creatures/{name}.png"] = strip(
             [poses[k] for k in ("idle", "idle2", "attack", "dead")])
