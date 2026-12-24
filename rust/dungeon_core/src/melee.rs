@@ -1497,8 +1497,8 @@ mod tests {
             (Background::Warrior, vec![ActorKind::Wight]),
             (Background::Knight, vec![ActorKind::Wight]),
         ] {
-            let trade = bouts(b, &kinds, false, 60);
-            let answer = bouts(b, &kinds, true, 60);
+            let trade = bouts(b, &kinds, 0, false, 60);
+            let answer = bouts(b, &kinds, 0, true, 60);
             assert!(
                 answer.0 > trade.0 || (answer.0 == trade.0 && answer.1 < trade.1),
                 "{b:?} against {kinds:?}: {trade:?} trading, {answer:?} answering"
@@ -1529,8 +1529,8 @@ mod tests {
                 &[Ghoul, Ghoul],
                 &[Wight],
             ] {
-                let (won, hurt) = bouts(b, kinds, false, n);
-                let (won2, hurt2) = bouts(b, kinds, true, n);
+                let (won, hurt) = bouts(b, kinds, 0, false, n);
+                let (won2, hurt2) = bouts(b, kinds, 0, true, n);
                 println!(
                     "{:<12} {:<26} trading {won:>3}% {:.1}   answering {won2:>3}% {:.1}",
                     format!("{b:?}"),
@@ -1542,11 +1542,40 @@ mod tests {
         }
     }
 
+    /// She is met by somebody who has learned all that Varashi teaches.
+    #[test]
+    #[ignore = "prints a table"]
+    fn the_table_of_the_master() {
+        let n = 60;
+        for b in [
+            Background::Warrior,
+            Background::Knight,
+            Background::Barbarian,
+            Background::Thief,
+            Background::Gravedigger,
+        ] {
+            for kind in [ActorKind::Wight, ActorKind::HalfHand] {
+                let (won, hurt) = bouts(b, &[kind], 3, false, n);
+                let (won2, hurt2) = bouts(b, &[kind], 3, true, n);
+                println!(
+                    "{:<12} {:<12} trading {won:>2} of {n} {:.1}   answering {won2:>2} of {n} {:.1}",
+                    format!("{b:?}"),
+                    format!("{kind:?}"),
+                    f64::from(hurt) / n as f64,
+                    f64::from(hurt2) / n as f64,
+                );
+            }
+        }
+    }
+
     /// Fights won and wound points taken.
-    fn bouts(b: Background, kinds: &[ActorKind], answers: bool, n: u64) -> (u32, u32) {
+    fn bouts(b: Background, kinds: &[ActorKind], melee: u8, answers: bool, n: u64) -> (u32, u32) {
         let mut out = (0, 0);
         for seed in 0..n {
             let mut w = arena(b, seed);
+            if melee > 0 {
+                w.player_mut().character.set_skill(Skill::Melee, melee, 99);
+            }
             for m in &RULES.moves {
                 w.melee.seen.insert(m.id.clone(), 9);
             }

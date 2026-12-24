@@ -344,6 +344,10 @@ pub struct Health {
     /// A dawn came without food: the stamina pool is halved until the
     /// looter eats.
     pub hungry: bool,
+    /// Stamina given away for good. It is not saved here: the camp knows
+    /// who gave it (`odrun.rs`).
+    #[serde(skip)]
+    pub breath_given: i32,
 }
 
 impl Health {

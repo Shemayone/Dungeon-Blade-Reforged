@@ -183,6 +183,7 @@ fn name(who: Teacher) -> String {
             Who::King => "court_king",
             Who::Lighter => "hollow_boy",
             Who::Chamberlain => "chamberlain",
+            Who::Master => "master",
             Who::Hob => "hob",
             Who::Corm => "corm",
             Who::Sele => "sele",
@@ -615,14 +616,7 @@ mod tests {
         for r in skills.chain(schools) {
             let who = who_teaches(r);
             assert_eq!(who[0].1, 3, "{}", r.name());
-            // The master of these two is dead.
-            let dead = matches!(r, Rating::Skill(Skill::Melee | Skill::Dodge));
-            assert_eq!(
-                who.last().unwrap().1,
-                if dead { 3 } else { 6 },
-                "{}",
-                r.name()
-            );
+            assert_eq!(who.last().unwrap().1, 6, "{}", r.name());
         }
         for a in Attribute::ALL {
             let who = who_teaches(Rating::Attribute(a));

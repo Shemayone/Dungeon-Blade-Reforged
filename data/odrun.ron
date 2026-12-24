@@ -1,0 +1,15 @@
+// The dead master of melee (`odrun.rs`). Her figures as a creature are in
+// `creatures.ron`, what she teaches in `trainers.ron`.
+(
+    // Silver for the old diggers, who know the hill as well.
+    hill: 40,
+    // Silver for the witch, and stamina that never comes back.
+    raise: 250,
+    breath: 1,
+    // The tier of the mound she went into: the nearest one to this.
+    tier: 2,
+    // Good spirits for laying her in a grave.
+    buried: 1,
+    // Her own sword.
+    sword: (material: Steel, condition: Good),
+)

@@ -32,6 +32,7 @@ const Vocabulary = (() => {
         Sele: {name: "Sele Addy", term: "sele", note: "in the village", face: "sele"},
         Tam: {name: "Tam Reddle", term: "tam", note: "in the village", face: "tam"},
         Nan: {name: "Nan Reddle", term: "nan", note: "in the village", face: "nan"},
+        Master: {name: "Odrun Half-Hand", term: "master", face: "odrun"},
     };
 
     const lists = {
@@ -75,6 +76,10 @@ const Vocabulary = (() => {
             Unasked: "not asked for yet", Gone: "Corm has left, nobody has asked", Asked: "asked for",
             Marked: "the mound is known", Found: "found", Well: "ended as it was asked",
             Other: "ended another way", Ill: "ended badly",
+        },
+        Master: {
+            Unasked: "nobody has spoken of her", Asked: "Varashi has named her", Marked: "her mound is known",
+            Down: "she has fallen", Rite: "the witch is at work", Home: "she lives in camp", Buried: "she lies in a grave",
         },
         Regard: {Shunned: "shunned", Stranger: "a stranger", Known: "known and liked", Own: "one of theirs"},
         Skill: Object.fromEntries(["Might", "Melee", "Toil", "Stealth", "Marksmanship", "Dodge", "Packing",
@@ -149,6 +154,13 @@ const Vocabulary = (() => {
         Corm: {label: "The search for Corm (Sele) is", takes: "many", of: "Step", group: "The village"},
         Hallams: {label: "The Hallams (Hob) are", takes: "many", of: "Step", group: "The village"},
         Regarded: {label: "To the village the looter is", takes: "many", of: "Regard", group: "The village"},
+        Master: {label: "The master of melee:", takes: "many", of: "Master", group: "The master of melee"},
+        HerBones: {label: "Her bones are in the pack", group: "The master of melee"},
+        HerSword: {label: "Her sword is in the pack", group: "The master of melee"},
+        NoHerSword: {label: "Her sword is not in the pack", group: "The master of melee", not: "HerSword"},
+        HerBreath: {label: "This looter gave her the breath", group: "The master of melee"},
+        FighterLost: {label: "Varashi is dead or gone", group: "The master of melee"},
+        FighterLives: {label: "Varashi is alive", group: "The master of melee", not: "FighterLost"},
     };
 
     const deeds = {
@@ -230,11 +242,15 @@ const Vocabulary = (() => {
         HallamTrue: ["Read Sele the letter, and get the key", "Sele"],
         HallamHope: ["Let Sele hope for the Hallams", "Sele"],
         CroftBed: ["Sleep at the croft until morning", "Sele"],
+        OdrunAsk: ["Name the master of melee", "Fighter"],
+        OdrunHill: ["Vergevil marks her mound", "Lover"],
+        OdrunHillPaid: ["Pay the diggers to mark her mound", "Diggers"],
+        OdrunRaise: ["Have her brought back, for silver and a breath", "Witch"],
     };
 
     // The rules look these up by name, so they can be rewritten and moved
     // but not removed.
-    const fixed = ["corm_lie", "corm_missed", "gate_you", "mae_never", "mae_slept", "mae_what", "mae_written", "rad_ask", "snuff_peg",
+    const fixed = ["corm_lie", "corm_missed", "gate_you", "ma_met", "mae_never", "mae_slept", "mae_what", "mae_written", "rad_ask", "snuff_peg",
         "threlk_letter", "threlk_night", "wy_h2", "wy_open", "wy_owe", "wy_s1", "wy_s3", "wy_t_breath",
         "wy_t_hands", "wy_t_her", "wy_t_holds"];
 
@@ -242,7 +258,7 @@ const Vocabulary = (() => {
     const slots = {price: "40", thing: "bronze cup", left: "two", hand: "one of my own", field: "the near field"};
     const regard = {Fighter: 4, Lover: 6, Diggers: 5, Witch: 4, Sorceress: 3, Guide: 5, Smith: 5, Blade: 5,
         Elder: 4, King: 4, Lighter: 6, Clerk: 5, Keepers: 5, Chamberlain: 4, Claimant: 3, Doorkeeper: 5, Wyrm: 5, Maelis: 5,
-        Farrier: 5, Alewife: 5, Hob: 5, Jenet: 4, Corm: 7, Sele: 4, Tam: 5, Nan: 5};
+        Farrier: 5, Alewife: 5, Hob: 5, Jenet: 4, Corm: 7, Sele: 4, Tam: 5, Nan: 5, Master: 5};
     const limits = {ask: 84, answer: 760, then: 7};
     return {who, lists, conditions, deeds, fixed, slots, regard, limits};
 })();

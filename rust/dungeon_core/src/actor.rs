@@ -78,11 +78,13 @@ pub enum ActorKind {
     Rabbit,
     Fox,
     Boar,
+    /// The dead master of melee, still on guard (`odrun.rs`).
+    HalfHand,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 32] = [
+    pub const CREATURES: [ActorKind; 33] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -115,6 +117,7 @@ impl ActorKind {
         Self::Rabbit,
         Self::Fox,
         Self::Boar,
+        Self::HalfHand,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -152,6 +155,7 @@ impl ActorKind {
             "rabbit" => Self::Rabbit,
             "fox" => Self::Fox,
             "boar" => Self::Boar,
+            "half_hand" => Self::HalfHand,
             _ => return None,
         })
     }
@@ -309,6 +313,7 @@ impl Actor {
         };
         let pool = self.character.stamina_pool()
             - self.health.pool_lost
+            - self.health.breath_given
             - self.health.drained
             - 2 * self.health.chilled as i32
             - spores;

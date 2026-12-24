@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The dead master of melee, 24 December 2026 (save version 85)
+
+Petr: "Best trainer for meele will have to be ressurected." This is the second half of the trainers plan, approved with "Build it as listed".
+
+- **Built:** `odrun.rs` with `data/odrun.ron` and `data/text/odrun.ron`, 38 pieces of talk in `leads.ron`, a creature with its article, two figures and a portrait (`tools/art/odrun.py`), a state icon, scripted run `odrun`.
+- **Odrun Half-Hand** (working name) taught Vergevil's spear company, and Vergevil taught Varashi. She went into a barrow alone to see how one of the dead held his sword. A looter with Melee 3 can ask Varashi about her.
+- **Vergevil marks the hill for nothing, the old diggers for 40 silver.** He is not always in camp, so the way to her never depends on him. With Varashi dead or gone the diggers name her too.
+- **She is set in her mound when the hill is marked.** The mound is in the field in hand, of the second tier if there is one, and holds nothing else that the looter was told of.
+- **She fights as she did.** Defence 14 is the best of any dead of her size, so plain blows seldom land. Her sweep is seen a turn ahead like every heavy move, and a looter who steps out of it finds her open. She cannot be bound by a rite.
+- **Raising her takes all of her bones, her sword, 250 silver and one point of the stamina pool for good.** The point is the looter's own: the next looter has all of theirs, and she stays in camp for them.
+- **Measured with 60 fights each at Melee 3:** a Warrior who answers her moves wins 55 and leaves with two wound points, one who only trades blows wins 8. A Barbarian without armour hardly ever wins alone and needs a hired hand or a better plan.
+- **She can be buried instead,** in any empty grave. That gives a little good spirits, and nobody teaches Melee past 3. Taking the bones up again undoes it, because a looter who did it by mistake should not lose the best trainer for good.
+- **It does not count among the three open promises,** since nobody waits for it.
+
 ### What is to be seen on a ring, and what each tomb was given, 24 December 2026 (no save change)
 
 Petr: "I would like for jewelry and artistic object to have same system of generated detail as item in dwarf fortress. Material, what is it encrusted with how shaped are gems on it and if there are any depictions of art, what it is. Be extensive", with "some jewelry of course will be quite simple", "commoner copper rings can be no word at all", "we will allow for rare chance of finding loot way above budget" and "make random roll on how budget for each tomb look like".
@@ -578,7 +592,6 @@ Petr: "Tombs and cairns will hold skeletons in sarcophagus or in other burial ve
 - **Taking bones costs a point of dread and disturbs the mound.** Laying them in an empty grave gives the point back. Laid on the ground they can be raised or cut up like any remains. The witch pays two silver, which is less than nearly anything else of that weight.
 - **Ash speaks and does not get up.** It leaves its grave in its urn, with the lifting that was there already.
 - **Those with a name** cannot be sold, raised, cut up or burst, so that nobody loses bones that something else needs. The four lone tombs have one each.
-- **Owed:** the dead master of the trainers plan, which adds a name to `Named` and brings the body back.
 
 ### Trainers, and no more development points, 24 December 2026 (save version 82)
 
@@ -589,7 +602,7 @@ Petr: "silver only, but through trainers some trainers will teach only up to cer
 - **Ordinary trainers go to 3, masters to 6.** Whoever teaches a skill teaches the attribute under it too, to 4 and to 6. Somebody above an ordinary trainer's limit has to go to the master.
 - **One skill and one attribute a visit to camp.** The village and the people below count toward the same visit, and a school of magic is the skill. Schools had no limit before.
 - **Masters want something first:** the smith the Smith-King's hammer or the sword it made, the clerk eight visits, the old diggers a look at the maze, Radnar his regard at 7 or his search told, the Sealkeepers trust 2, the buyer her veil off or her regard at 6, the king of the ghouls a settled quarrel. Until then most of them say what they are waiting for.
-- **Nobody living teaches Melee or Dodge past 3.** The dead master is the next part.
+- **Nobody living teaches Melee or Dodge past 3.** The dead master does (the entry above).
 - **A critical success in the field takes a quarter off** the next step in that skill, and a night that becomes a legend halves the next lesson of any kind. The rest of what a night at the alehouse does is as it was; a sorcerer's third mark no longer makes it cost double, as that only ever counted toward points.
 - **A village job that does not end badly** gave a development point. It teaches something of a skill instead, a different one for each job, exactly as a critical success in the field does.
 - **Below ground only the purse pays.** The fence's book is good at camp alone, as in the village.

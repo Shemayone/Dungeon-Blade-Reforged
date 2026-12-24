@@ -107,6 +107,8 @@ fn item_detail(world: &World, item: ItemId) -> String {
     let it = world.item(item);
     let worth = if it.gem.is_some() && !it.identified {
         "Unknown value".to_string()
+    } else if world.bones_not_sold(item).is_some() {
+        "Nobody buys it".to_string()
     } else {
         let n = it.value();
         if n.is_multiple_of(10) {

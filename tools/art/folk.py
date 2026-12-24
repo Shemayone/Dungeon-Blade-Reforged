@@ -1084,8 +1084,40 @@ def vergevil():
     return f
 
 
+def odrun():
+    """Seven fingers, fifty-eight years, and some of those dead."""
+    f = Fig(149)
+    legs(f, "leather", "leather", cuff="fur", bias=-.02)
+    coat(f, "bone", .94, -.16, long=48)
+    for a, b in (((26, 21), (24.6, 46)), ((28.6, 21), (28, 47)), ((31.4, 22), (31.6, 47)), ((34.2, 21), (35.4, 46)), ((36.8, 21), (39, 45))):
+        f.stroke([a, b], -.26, .45, "body"); f.stroke([a, b], -.26, .45, "skirt")
+    belt(f, [(25, 35.4, 1.4), (31, 37, 1.6), (37.6, 35.4, 1.4)], studs=((28, 36), (35, 36))); f.art(30, 35, ".cd.\nbkke\n.de.", {**GOLD, "k": "1f0d0c"})
+    fore(f, (39, 21.4), (46, 26.4), (45.2, 31), "bone", .84, cuff="red", r=2, bias=-.10)
+    held(f, "sword")
+    closed(f, "skin")
+    arm(f, "arm", (21.2, 22), (15.6, 29.8), (18.6, 36.8), "bone", .92, bias=-.18)
+    bracer(f, "cuffn", (17.6, 34.6), (18.8, 37), "red", 2, ("arm",))
+    f.art(17, 37, "3455.\n34556\n34.5.\n.3.45\n.3..4", keys("skin"), "hand")
+    f.limb("collar", [(26.4, 19.8, 1.9), (31.4, 21.6, 1.8), (36.4, 19.6, 1.8)], "bone", (), bias=-.04); f.stroke([(26, 20), (31.4, 22), (37, 19.8)], -.4, .4, "collar")
+    neck(f, "skin", w=.88)
+    face(f, 29, 6, "skin")
+    f.art(26, 1, """
+....34455...
+..334455666.
+.23344556667
+.2334455.566
+.2334.....56
+.233........
+.23.........
+.233........
+..23........
+""", {**keys("iron")}, "hair")
+    f.art(38, 14, "56...7\n..5667\n....56", keys("bone"), "pipe"); f.dot(43, 13, "ee7034")
+    return f
+
+
 ALL = {f.__name__: f for f in (
     smith, alehouse_keeper, goldsmith, hedge_witch, blood_sorceress, veiled_buyer, unveiled_buyer, bonesetter, chamberlain, digger,
     fence, figurine_collector, gang_leader, hollow_boy, hollow_child, hollow_elder, lore_reader, old_digger, outfitter, rival_looter,
-    scavenger, sealkeeper, varashi, vergevil)}
+    scavenger, sealkeeper, varashi, vergevil, odrun)}
 ALL["king's_rider"] = kings_rider

@@ -317,7 +317,8 @@ const DialogueTree = (() => {
     // which a node was heard.
     const start = () => ({said: new Map(), visit: 1, regard: {...V.regard}, facts: {}, skilled: true});
     const listed = {Stage: "Unasked", Elven: "Unseen", Blade: "Unfound", People: "Unmet", Gate: "Open", At: "Hall", Class: "Warrior", Sister: "SisterLoose",
-        Glove: "Unasked", Hand: "Unasked", Water: "Unasked", Ham: "Unasked", Corm: "Unasked", Hallams: "Unasked", Regarded: "Stranger"};
+        Glove: "Unasked", Hand: "Unasked", Water: "Unasked", Ham: "Unasked", Corm: "Unasked", Hallams: "Unasked", Regarded: "Stranger",
+        Master: "Unasked"};
     const fact = (s, name) => s.facts[name] ?? listed[name];
     const beatKey = c => "After:" + c.of;
 

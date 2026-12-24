@@ -623,18 +623,24 @@ impl World {
 
     // ---- what the deeds do -------------------------------------------------
 
-    /// A mound that something of a job can lie in: one that has been open
-    /// before, if there is one, and nothing else of the looter's is in.
-    fn job_mound(&self) -> Option<(usize, usize)> {
+    /// The mounds of this field that something the looter was told of lies
+    /// in.
+    pub(crate) fn sought_mounds(&self) -> Vec<u16> {
         let slot = self.here_slot();
-        let taken: Vec<u16> = self
-            .vergevil_places()
+        self.vergevil_places()
             .into_iter()
             .map(|(_, p)| p)
             .chain(self.jobs.errands.values().filter_map(|e| e.place))
+            .chain(self.odrun_place())
             .filter(|p| p.slot == slot)
             .map(|p| p.mound)
-            .collect();
+            .collect()
+    }
+
+    /// A mound that something of a job can lie in: one that has been open
+    /// before, if there is one, and nothing else of the looter's is in.
+    fn job_mound(&self) -> Option<(usize, usize)> {
+        let taken = self.sought_mounds();
         self.mound_for(1, |m| {
             let info = self.mound_info.get(m);
             let tier = info.map_or(1, |i| u32::from(i.tier));

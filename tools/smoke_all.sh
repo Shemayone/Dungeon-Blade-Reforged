@@ -91,6 +91,7 @@ SECOND=(
   "wildlife wildlife wildlife 7"
   "village village village 7"
   "jobs jobs jobs 7"
+  "odrun odrun odrun 7"
   "rumours rumours rumours 7"
   "unique unique unique 6"
   "unique_deep unique_deep unique_deep 4"

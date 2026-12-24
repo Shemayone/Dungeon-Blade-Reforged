@@ -315,6 +315,7 @@ impl World {
             .chain(self.blade_lead())
             .chain(self.below_lead())
             .chain(self.gate_lead())
+            .chain(self.odrun_lead())
             .chain(self.job_leads())
             .collect();
         all.sort_by_key(|l| !l.open);
@@ -363,13 +364,16 @@ impl World {
                 })
             })
             .chain(self.job_pins())
+            .chain(self.odrun_pin())
             .collect()
     }
 
     /// No more promises can be made now.
     pub(crate) fn leads_full(&self) -> bool {
         // Nobody is waiting for an answer about the gate.
-        let own = self.gate_lead().is_some_and(|l| l.open) as usize;
+        let own = self.gate_lead().is_some_and(|l| l.open) as usize
+            // [master] is not waiting either.
+            + self.odrun_lead().is_some_and(|l| l.open) as usize;
         // What the village asks for is small, and counts for itself.
         let small = self.job_leads().iter().filter(|l| l.open).count();
         self.leads().iter().filter(|l| l.open).count() - own - small >= rules().most_open
@@ -384,6 +388,7 @@ impl World {
         self.elven_passes_on();
         self.gate_passes_on();
         self.jobs_pass_on();
+        self.odrun_passes_on();
         self.hild_at_her_place();
     }
 }
