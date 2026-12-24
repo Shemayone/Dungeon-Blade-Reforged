@@ -12,7 +12,7 @@
     bronze: 70,
     pits: 85,
     // Turns, stamina and the check to dig a pit grave out with a shovel.
-    dig: (base_turns: 60, skill: Toil, difficulty: Standard, stamina: 4),
+    dig: (base_turns: 30, skill: Toil, difficulty: Standard, stamina: 3),
     // Turns to gather a skeleton into a bundle, and to lay one out again.
     gather: 4,
     lay_out: 4,
