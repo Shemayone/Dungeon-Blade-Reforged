@@ -218,6 +218,8 @@ pub enum Portrait {
     Road(crate::road::Trouble),
     /// One of the village who has nothing to sell.
     Villager(crate::talk::Who),
+    /// The master of melee, back from the dead.
+    Master,
 }
 
 pub struct Dialogue {
@@ -292,6 +294,7 @@ impl World {
                 | crate::talk::Who::Claimant
                 | crate::talk::Who::Doorkeeper),
             ) => return self.gate_page(*who),
+            Topic::Below(crate::talk::Who::Master) => return self.odrun_page(),
             Topic::Below(who @ (crate::talk::Who::Wyrm | crate::talk::Who::Maelis)) => {
                 return self.deep_page(*who)
             }

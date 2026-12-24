@@ -151,7 +151,7 @@ impl World {
         )
     }
 
-    fn fighter_dead(&self) -> bool {
+    pub(crate) fn fighter_dead(&self) -> bool {
         self.guests
             .fighter
             .is_some_and(|h| matches!(self.hire.hands[h].lot, Lot::Dead | Lot::Gone | Lot::Lost))
@@ -335,8 +335,12 @@ impl World {
     fn grave_mound(&self) -> Option<(usize, usize)> {
         let slot = self.here_slot();
         let couple = self.quests.camp.vergevil.places[0].filter(|p| p.slot == slot);
+        let hers = self.odrun_place().filter(|p| p.slot == slot);
         self.mound_for(1, |m| {
-            let taken = couple.is_some_and(|p| p.mound as usize == m);
+            let taken = [couple, hers]
+                .into_iter()
+                .flatten()
+                .any(|p| p.mound as usize == m);
             let tier = self.mound_info.get(m).map_or(1, |i| u32::from(i.tier));
             (!taken && matches!(self.mounds[m].1, MoundState::Open | MoundState::Plundered))
                 .then_some(tier)
@@ -394,7 +398,10 @@ impl World {
         match does {
             Does::Salve => Some(r.salve * 10),
             Does::Pair => Some(self.fighter_wage() * r.pair / 100),
-            _ => self.village_price(does).or_else(|| self.below_price(does)),
+            _ => self
+                .village_price(does)
+                .or_else(|| self.odrun_price(does))
+                .or_else(|| self.below_price(does)),
         }
     }
 
@@ -411,7 +418,10 @@ impl World {
             Does::Take | Does::TeachPour => self.leads_full().then(|| t.full.clone()),
             Does::SetOut | Does::Pair => self.contract_refusal(Trade::ManAtArms, false),
             Does::HearGrave => self.grave_mound().is_none().then(|| t.no_grave.clone()),
-            _ => self.blade_refusal(does).or_else(|| self.jobs_refusal(does)),
+            _ => self
+                .blade_refusal(does)
+                .or_else(|| self.odrun_refusal(does))
+                .or_else(|| self.jobs_refusal(does)),
         }
     }
 
@@ -503,6 +513,9 @@ impl World {
             | Does::Stump
             | Does::Begin
             | Does::Steady => return self.deep_deed(does, events),
+            Does::OdrunAsk | Does::OdrunHill | Does::OdrunHillPaid | Does::OdrunRaise => {
+                self.odrun_deed(does, events)
+            }
             Does::WeightCheap | Does::WeightFair => {
                 self.village_deed(does, events);
                 return false;

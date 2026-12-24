@@ -40,6 +40,10 @@
         "guide_title": "the Redhair",
         "fighter": "Varashi",
         "lover": "Vergevil",
+        // Who taught him the sword (odrun.ron).
+        "master": "Odrun Half-Hand",
+        "master_short": "Odrun",
+        "witch": "Nan Sedge",
         // The couple whose tomb he was lost in (leads.ron).
         "groom": "Wulmar",
         "bride": "Sunniva",

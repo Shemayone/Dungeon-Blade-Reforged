@@ -88,6 +88,7 @@
         (id: "sick", see: "rat_pack", text: "A smaller stamina pool, and worse each dawn if left. The bonesetter cures it."),
         (id: "spore_lung", see: "grave_mold_patch", text: "A smaller stamina pool and a cough that carries. The bonesetter clears it."),
         (id: "drained", see: "wight", text: "A smaller stamina pool until a night's sleep in camp."),
+        (id: "breath_given", see: "half_hand", text: "A stamina pool one smaller, for good. It is what bringing [master] back costs."),
         (id: "chilled", see: "wraith", text: "A smaller stamina pool and wound threshold until a night's sleep in camp."),
         (id: "weakened", see: "testament", text: "A testament's harm. A smaller stamina pool for a while."),
         (id: "strength_owed", see: "borrowed_strength", text: "The price of the rite. Strength is lower until a night's sleep."),
@@ -2310,6 +2311,41 @@
             notes: ["Cracked bones with the marrow sucked out are the sign of a ghoul lair."],
         ),
         (
+            id: "half_hand",
+            kind: Creature,
+            lead: [
+                "[master] taught the sword to a spear company, and one of her pupils taught [fighter]. She went into a barrow alone and has been on guard in it since. There is one of her, and she is under one hill only once somebody in [camp] has said which.",
+                "She can be brought back to life. Then she lives in [camp] and is the only one who teaches [[melee|Melee]] and [[dodge|Dodge]] past 3.",
+            ],
+            sections: [
+                (
+                    heading: "Finding her",
+                    list: [
+                        "A looter with Melee 3 can ask [fighter] who taught [lover].",
+                        "[lover] knows the hill. The old diggers know it too, and ask for silver.",
+                        "She stands in the chamber furthest from the door.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Her guard is the best of any of the dead of her size. A plain blow seldom gets past it.",
+                        "She sweeps, and a sweep goes through a guard. Step out of the marked tiles: a [[combat|heavy move]] that misses leaves her open for a turn, and that is the time to hit her.",
+                        "She is bone, and blunt weapons do more to her than edges.",
+                    ],
+                ),
+                (
+                    heading: "Afterwards",
+                    list: [
+                        "Her bones and her sword stay where she falls. Nobody buys either.",
+                        "The hedge witch can raise her from both of them, for silver and a breath of the looter's. The breath is one point of stamina, and it does not come back. She is in [camp] by the next morning, and stays for the looters who come after.",
+                        "Laid in an empty grave, she rests. The looter's spirits rise a little, and nobody will teach Melee or Dodge past 3 unless her bones are taken up again.",
+                    ],
+                ),
+            ],
+            see_also: ["lessons", "melee", "bones"],
+        ),
+        (
             id: "ghoul_king",
             kind: Creature,
             lead: [
@@ -2844,7 +2880,7 @@
                 ),
                 (
                     heading: "Who teaches",
-                    text: ["Whoever teaches a skill also teaches the attribute it belongs to: ordinary trainers to 4, masters to 6. Some masters want to be found, freed or won over first, and a trainer who dies or leaves teaches nobody."],
+                    text: ["Whoever teaches a skill also teaches the attribute it belongs to: ordinary trainers to 4, masters to 6. Some masters want to be found, freed or won over first, one of them is [[half_hand|dead]], and a trainer who dies or leaves teaches nobody."],
                     table: "trainers",
                 ),
                 (

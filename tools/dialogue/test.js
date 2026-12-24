@@ -241,7 +241,7 @@ test("the desk knows every speaker, condition and deed of the rules, and no othe
     same(Vocabulary.deeds, "talk.rs", "Does");
     for (const [name, file] of Object.entries({Stage: "leads.rs", Known: "leads.rs", Background: "background.rs", Elven: "elven.rs",
         Blood: "elven.rs", Steel: "blade.rs", People: "below.rs", Gate: "gate.rs", Clue: "gate.rs", Place: "deep_talk.rs",
-        Step: "jobs.rs", Regard: "jobs.rs", Skill: "rules.rs", Difficulty: "check.rs"})) same(Vocabulary.lists[name], file, name);
+        Step: "jobs.rs", Regard: "jobs.rs", Master: "odrun.rs", Skill: "rules.rs", Difficulty: "check.rs"})) same(Vocabulary.lists[name], file, name);
     const items = variants("entity.rs", "ItemKind");
     assert.ok(Object.keys(Vocabulary.lists.ItemKind).every(k => items.includes(k)));
     const regard = /regard: \{([^}]*)\}/.exec(fs.readFileSync(path.resolve(__dirname, "../../data/leads.ron"), "utf8"))[1];

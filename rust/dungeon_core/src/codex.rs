@@ -1616,7 +1616,7 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                                 .map(|(name, _)| name.as_str())
                                 .collect();
                             if names.is_empty() {
-                                s("nobody living")
+                                s("nobody")
                             } else {
                                 names.join(", ")
                             }

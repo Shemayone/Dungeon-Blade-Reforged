@@ -966,6 +966,7 @@ impl World {
                 ActorKind::Shambler => "The shambler sags, splits and lies still.".into(),
                 ActorKind::WaitingHusband => crate::leads::line("groom_falls").into(),
                 ActorKind::GhoulKing => crate::below::text().king_falls.clone(),
+                ActorKind::HalfHand => crate::odrun::falls().into(),
                 _ => format!("The {name} falls."),
             };
             if looters || self.is_visible(at) {
@@ -982,6 +983,8 @@ impl World {
             }
             if self.groom_falls(target) {
                 // He is not done yet.
+            } else if kind == ActorKind::HalfHand {
+                self.odrun_falls(at);
             } else if self.risen_falls(target, at, events) {
                 // The looter it was lies there again.
             } else if kind.way().is_some() {

@@ -4,6 +4,7 @@ import math
 import random
 
 import heroes
+from folk import legs
 from heroes import (FIRE, GHOST, Fig, GOLD, HEX, arm, belt, chest, closed, fist_at, fore, hang, held, keys, leg, neck, shoe,
                     sleeve)
 
@@ -985,6 +986,34 @@ def waiting_husband():
     return f
 
 
+def half_hand():
+    """Nobody has told her she can stand down."""
+    f = Fig(143)
+    legs(f, "leather", "leather", cuff="fur", bias=-.10)
+    ribcage(f, 31.4, 20.6, 5, 6.6)
+    f.cloth("coat", [(22.8, 20), (22.4, 31), (22, 40), (20.6, 47)], [(30, 21), (29, 31), (29, 40), (28, 46)], "umber", 2, .1, bias=.02, ragged=.18)
+    f.cloth("coatf", [(34, 21), (34.6, 31), (34.4, 40), (35, 46)], [(40, 20.4), (39.4, 31), (40, 40), (41.4, 46)], "umber", 1.8, .3, bias=.10, ragged=.18)
+    for pts in (((25, 23), (24.6, 45)), ((27.4, 23), (27, 45)), ((36.4, 23), (37, 44)), ((38.4, 23), (39, 44))):
+        f.stroke(pts, -.30, .4, "coat" if pts[0][0] < 31 else "coatf")
+    belt(f, [(24, 35, 1.4), (31, 37, 1.5), (38.4, 35, 1.4)], studs=((28, 36), (35, 36)))
+    f.limb("ruff", [(26, 19.6, 1.6), (31.6, 21, 1.6), (37, 19.4, 1.5)], "red", (), bias=.0)
+    if heroes.KIT.strike:
+        bones(f, "far", ((39.4, 21.4), (45, 24), (51, 27)), .12)
+    else:
+        bones(f, "far", ((39.4, 21.4), (46, 26.4), (45.4, 32)), .12)
+    f.limb("sleeve", [(39, 21, 3.2), (44, 24.6 if not heroes.KIT.strike else 23, 2.6)], "umber", (), bias=.10)
+    heroes.held(f, "sword")
+    heroes.closed(f, "bone")
+    # The hand that is short of three.
+    bones(f, "arm", ((21.8, 22), (15.6, 30.4), (18.6, 38.6)), .0)
+    f.limb("sleeven", [(21.6, 21.8, 3.6), (17, 28.4, 2.9)], "umber", (), bias=-.02)
+    f.art(17, 38, "2345.\n3456.\n34.5.\n.3.45\n.3..4", keys("bone"), "hand")
+    f.limb("neck", [(32.8, 15.8, 1.2), (31.8, 20, 1.3)], "bone", (), bias=-.12)
+    f.art(27, 2, SKULL, {**keys("bone"), "k": "0c070b", "g": "3f7f78", "G": "b8f0e2"}, "head")
+    f.art(26, 1, "...hHJ.k...\n..hHHJ.kk..\n.hHHJ...k..\n.hHJ....k..\nhHJ........\nhH.........\nhH.........\n.h", {"h": HEX["iron"][2], "H": HEX["iron"][4], "J": HEX["iron"][6], "k": "0c070b"}, "hair")
+    return f
+
+
 def wraith():
     """An empty hood, and the cold that fills it."""
     f = Fig(87)
@@ -1222,5 +1251,5 @@ FALLEN = {
 
 ALL = {f.__name__: f for f in (
     bone_walker, ghoul, wight, shambler, crypt_spider, tomb_cultist, blood_bound, bog_dead, bogwalker, bone_heap, ghoul_guest,
-    ghoul_king, hand_of_the_lich, masked_dead, mourning_shade, niche_lurker, poltergeist, stone_warden, waiting_husband, wraith,
+    ghoul_king, hand_of_the_lich, masked_dead, mourning_shade, niche_lurker, poltergeist, stone_warden, waiting_husband, half_hand, wraith,
     grave_beetle, grave_mold, rat_pack, urn_swarm)}

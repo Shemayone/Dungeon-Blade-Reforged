@@ -389,6 +389,7 @@ impl World {
             self.deep_talk_settle(&mut events);
         }
         self.jobs_settle();
+        self.odrun_settle(&mut events);
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);

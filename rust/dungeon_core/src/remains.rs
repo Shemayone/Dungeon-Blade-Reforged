@@ -47,10 +47,18 @@ pub enum Named {
     SedgeMother,
     /// Walled up behind the Shut Door.
     Hedda,
+    /// The master of melee (`odrun.rs`).
+    Odrun,
 }
 
 impl Named {
-    pub const ALL: [Named; 4] = [Self::Averil, Self::Brand, Self::SedgeMother, Self::Hedda];
+    pub const ALL: [Named; 5] = [
+        Self::Averil,
+        Self::Brand,
+        Self::SedgeMother,
+        Self::Hedda,
+        Self::Odrun,
+    ];
 
     fn words(self) -> &'static NamedWords {
         &words().named[&self]
@@ -630,11 +638,12 @@ impl World {
             .find(|&i| self.dead_of_item(i).and_then(Dead::who) == Some(who))
     }
 
-    /// Bones with a name are not for sale.
-    pub(crate) fn bones_not_sold(&self, id: ItemId) -> Option<&'static str> {
+    /// Bones with a name are not for sale, nor is the sword of one of them.
+    pub fn bones_not_sold(&self, id: ItemId) -> Option<&'static str> {
         self.dead_of_item(id)
             .and_then(Dead::who)
             .map(|_| words().not_sold.as_str())
+            .or_else(|| self.odrun_not_sold(id))
     }
 
     /// Whether a skeleton is to be seen in an open grave, for the
@@ -775,6 +784,7 @@ impl World {
         };
         events.push(Event::Message(line));
         self.remains.lain.insert(id, Dead::GONE);
+        self.odrun_taken_up(dead.who());
         if kind == StructureKind::Remains {
             if let Some(c) = self.structure(id).container {
                 events.push(Event::ContainerClosed(c));
@@ -869,6 +879,7 @@ impl World {
         });
         let here = self.player().pos;
         let t = words();
+        let buried = matches!(rest, Rest::Grave(_));
         let (body, line) = match rest {
             Rest::Grave(id) => {
                 let line = t.buried_again.replace("{grave}", self.structure_name(id));
@@ -888,6 +899,9 @@ impl World {
             self.magic.necro.silence(body);
         }
         events.push(Event::Message(line));
+        if buried {
+            self.odrun_laid(dead.who(), events);
+        }
         self.make_noise(
             here,
             loud::HANDLE,

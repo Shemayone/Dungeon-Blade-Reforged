@@ -91,6 +91,7 @@ pub mod names;
 pub mod necro;
 pub mod noise;
 pub mod oddments;
+pub mod odrun;
 pub mod pages;
 pub(crate) mod passages;
 pub mod path;

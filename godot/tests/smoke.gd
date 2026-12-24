@@ -192,7 +192,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "delves", "village", "jobs", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -242,6 +242,10 @@ func _ready() -> void:
 		return
 	if scenario == "jobs":
 		await preload("res://tests/jobs.gd").run(self)
+		return
+	if scenario == "odrun":
+		await preload("res://tests/odrun.gd").run(self)
+		return
 	if scenario == "remains":
 		await _run_remains()
 		return
@@ -251,7 +255,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "delves", "village", "jobs", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "delves", "village", "jobs", "odrun", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()

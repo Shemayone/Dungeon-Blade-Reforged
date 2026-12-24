@@ -1087,6 +1087,7 @@ impl INode2D for Game {
             (self.world.vergevil_position(), "creatures/vergevil"),
             (self.world.lighter_position(), "creatures/hollow_boy"),
             (self.world.chamberlain_position(), "creatures/chamberlain"),
+            (self.world.odrun_position(), "creatures/odrun"),
             (riders.first().copied(), "creatures/king's_rider"),
             (riders.get(1).copied(), "creatures/king's_rider"),
         ] {
@@ -4704,6 +4705,21 @@ impl Game {
         }
         self.refresh_ui();
         GString::from(self.world.jobs_line().as_str())
+    }
+
+    /// The dead master of melee: `what` moves it on, as `World::qa_odrun`
+    /// tells. For the test scripts.
+    #[func]
+    fn odrun_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_odrun(&what) else {
+                return GString::from("refused");
+            };
+            self.qa_moved(events);
+        }
+        self.refresh_ui();
+        GString::from(self.world.odrun_line().as_str())
     }
 
     /// Goes up to somebody of the village and speaks to them.
@@ -10098,6 +10114,7 @@ impl Game {
                         self.world.vergevil_position(),
                         self.world.lighter_position(),
                         self.world.chamberlain_position(),
+                        self.world.odrun_position(),
                     ]
                     .contains(&Some(pos))
                         && self.world.is_visible(pos)
@@ -10466,6 +10483,9 @@ impl Game {
             }
             InteractionTarget::Walker(p) if self.world.chamberlain_position() == Some(p) => {
                 dungeon_core::text::text().term("chamberlain")
+            }
+            InteractionTarget::Walker(p) if self.world.odrun_position() == Some(p) => {
+                dungeon_core::text::text().term("master")
             }
             InteractionTarget::Walker(p) if self.world.riders_in_camp().contains(&p) => {
                 dungeon_core::ActorKind::KingsRider.name()

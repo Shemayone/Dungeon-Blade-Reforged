@@ -184,6 +184,14 @@
             fears: "Somebody walling it up a third time.",
             bones: "The finger bones are worn down at the tips.",
         ),
+        Odrun: (
+            name: "[master]",
+            was: "[master], of the river company. I had the teaching of them. Is somebody going to take over here or not?",
+            died: "A piece of the roof. I had him.",
+            buried: "Nobody. I have been on watch.",
+            fears: "Being asked what I learned.",
+            bones: "The skull is broken from above and not from in front. The left hand has two fingers, and the ends of the others healed long ago.",
+        ),
     },
 
     // Bones and hands.

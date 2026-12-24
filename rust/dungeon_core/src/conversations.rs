@@ -204,6 +204,8 @@ impl World {
             events.push(Event::Dialogue(Topic::Lover));
         } else if self.lighter_position() == Some(p) && self.beside(p) {
             events.push(Event::Dialogue(Topic::Below(crate::talk::Who::Lighter)));
+        } else if self.odrun_position() == Some(p) && self.beside(p) {
+            events.push(Event::Dialogue(Topic::Below(crate::talk::Who::Master)));
         } else if (self.chamberlain_position() == Some(p) || self.riders_in_camp().contains(&p))
             && self.beside(p)
         {

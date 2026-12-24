@@ -496,7 +496,7 @@ const WINDFALL: u64 = 0x03A1_1F0B_7002;
 const ODD: u64 = 0x0B0D_D1CE_9003;
 
 /// The part of a roll that goes into a comb or a bell, one in so many.
-const DAILY: i32 = 4;
+const DAILY: i32 = 3;
 /// The part of any other roll in a hundred that a rarer thing may cost. A
 /// single dear thing leaves less over than the common ones do.
 const RARER: i32 = 85;

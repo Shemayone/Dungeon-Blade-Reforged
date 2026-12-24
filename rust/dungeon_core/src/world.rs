@@ -347,6 +347,7 @@ pub struct World<
     Lessons = crate::trainer::Training,
     Bones = crate::remains::Remains,
     Houses = crate::delves::Delves,
+    Teacher = crate::odrun::Odrun,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -645,6 +646,8 @@ pub struct World<
     /// The kept house under the ground in hand, and what the looter knows
     /// of all twelve (`delves.rs`).
     pub(crate) delves: Houses,
+    /// The dead master of melee (`odrun.rs`).
+    pub(crate) odrun: Teacher,
 }
 
 impl World {
@@ -792,6 +795,7 @@ impl World {
             training: Default::default(),
             remains: Default::default(),
             delves: Default::default(),
+            odrun: Default::default(),
         }
     }
 
@@ -1630,6 +1634,7 @@ impl World {
                 || self.vergevil_position() == Some(pos)
                 || self.lighter_position() == Some(pos)
                 || self.chamberlain_position() == Some(pos)
+                || self.odrun_position() == Some(pos)
                 || self.riders_in_camp().contains(&pos)
                 || self.pavilion_guard_at(pos).is_some()
                 || self.radnar_at_alehouse() == Some(pos))
@@ -2015,6 +2020,8 @@ impl World {
             .into_iter()
             .any(|c| self.move_to_container(id, c, None))
         {
+            // Some pieces of note have the article in their name.
+            let name = name.strip_prefix("the ").unwrap_or(&name);
             (Event::Message(format!("You take the {name}.")), true)
         } else {
             fail(format!("The {name} does not fit in what you carry."))

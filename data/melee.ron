@@ -77,7 +77,7 @@
         (id: "drop", by: [CryptSpider], shape: Leap, attack: 2, damage: 2, guard: Turns),
         (id: "carve", by: [GhoulKing, TombCultist, Sealkeeper], shape: Tile, attack: 2, damage: 5, guard: Turns, arms: true),
         (id: "feint", by: [RivalLooter, GangLeader, Scavenger], shape: Tile, attack: 2, damage: 4, guard: Breaks, arms: true, fragile: true),
-        (id: "sweep", by: [Wight, MaskedDead, BarrowLord, KingsRider, HandOfTheLich], shape: Arc, attack: 2, damage: 5, guard: Breaks, arms: true),
+        (id: "sweep", by: [Wight, MaskedDead, BarrowLord, KingsRider, HandOfTheLich, HalfHand], shape: Arc, attack: 2, damage: 5, guard: Breaks, arms: true),
         (id: "stamp", by: [StoneWarden], shape: Around, attack: 3, damage: 5, guard: Breaks),
         (id: "slump", by: [BoneHeap], shape: Arc, attack: 3, damage: 5, guard: Breaks),
     ],
@@ -92,5 +92,6 @@
         (TombCultist, Head), (BarrowLord, Head), (BloodBound, Arms), (HandOfTheLich, Arms),
         (LichDragon, Head), (RisenLooter, Legs), (Boar, Legs), (Deer, Legs),
         (BloodSorceress, Head), (Sealkeeper, Legs), (KingsRider, Legs),
+        (HalfHand, Head),
     ],
 )

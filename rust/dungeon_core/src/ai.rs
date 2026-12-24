@@ -165,6 +165,7 @@ impl ActorKind {
             Self::Deer | Self::Boar => (Sound::Hooves, loud::WALK),
             Self::Ghoul
             | Self::GhoulKing
+            | Self::HalfHand
             | Self::NicheLurker
             | Self::Wight
             | Self::MaskedDead
@@ -195,6 +196,7 @@ impl ActorKind {
             Self::Fox => Sound::FoxYelp,
             Self::Boar => Sound::BoarSqueal,
             Self::NicheLurker
+            | Self::HalfHand
             | Self::Wight
             | Self::MaskedDead
             | Self::BarrowLord
@@ -705,6 +707,7 @@ impl World {
                     "Something heavy turns toward you. The shambler is coming.".into()
                 }
                 (ActorKind::Boar, _) => Self::boar_line().into(),
+                (ActorKind::HalfHand, _) => crate::odrun::stirs().into(),
                 (ActorKind::Looter, _) => String::new(),
                 (other, _) => format!("The {} has seen you.", other.name()),
             }));

@@ -559,6 +559,7 @@ impl World {
             self.fighter_position(),
             self.vergevil_position(),
             self.lighter_position(),
+            self.odrun_position(),
         ];
         let walkers = self.camp_walkers();
         [(-1, 1), (1, 1), (-1, 0), (0, 1), (-2, 1)]
