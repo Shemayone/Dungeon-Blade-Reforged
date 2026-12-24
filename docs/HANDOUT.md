@@ -549,6 +549,14 @@ Petr took "Moves for each weapon: a spear, an axe and a mace would each get atta
 - **Fists, torches and the probing pole have none.**
 - **What they are worth,** in 40 fights each by a looter who reads heavy moves and answers them, without and with the moves: axe against a wight 27% and 80%, two-handed axe 17% and 50%, dagger 80% and 95%, sword against two ghouls 47% and 97%. They are no cure for bad timing: a spear that pushes a wight off every time, where a step aside would do, falls from 92% to 75%. `the_worth_of_the_moves` prints the whole table.
 
+### The hired hands, Maelis and the Whisperers in the new style, 24 December 2026 (no save change)
+
+Petr saw them beside the figures of the time and chose "Use all ten".
+
+- **Built:** the man at the hiring post, the man-at-arms, torchbearer and porter, Maelis chained, asleep and awake, and the three Whisperers, in `tools/art/company.py` and `godot/art/heroic/creatures`.
+- **Petr's own drawings** of the hired hands and Maelis stay under "Art style: Old", with the first Whisperers.
+- **Left as it is:** the Wyrm. Portraits are not redrawn.
+
 ### The dead against the living, 24 December 2026 (no save change)
 
 Petr: "Also hostile monsters should attack npc adventurers too."

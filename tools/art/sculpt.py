@@ -40,6 +40,13 @@ RAMPS = {
     "stone": "0e0d12 1f1e26 35343e 4f4e59 6c6a74 8c8990 b0aca9 d8d2c6",
     "ghost": "06141a 0c2a32 155058 24807f 45b0a2 7ed8c2 bcf2dc f4fff6",
     "teal": "080f14 11202a 1c3740 2c5557 44796f 6aa089 9cc6a4 d2e8c4",
+    "blue": "0a0c18 141a30 202c4e 30457a 47659c 6b8dba 9dbad6 d8e6f0",
+    "umber": "140809 26110f 40201a 5e3324 804a30 a56a44 ca9264 eec493",
+    "blond": "24100c 4a2412 7c4518 b0742a d6a040 efc767 fbe59a fff9d8",
+    "ivory": "1e1418 40302f 6b5449 977a63 bfa384 dfc8a6 f4e6c8 fffbea",
+    "hesk": "0b1224 14263f 1f3f63 375e82 508aab 74b9d1 a8e4ee f5ffff",
+    "bronzed": "08181f 0f2a32 17404b 256069 438c8a 64bdaf 9debcf f4fffb",
+    "lost": "101225 1a223b 2d3a5c 465780 677fae 919ed9 c2c6f6 fbfbff",
 }
 
 
