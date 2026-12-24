@@ -187,6 +187,7 @@ impl World {
                 && self.wake_defender(zone, events)
             {
                 self.cairns.zones.entry(zone).or_default().level = level.saturating_sub(r.relief);
+                self.village_hears(crate::jobs::News::Cairns, events);
             }
         }
     }

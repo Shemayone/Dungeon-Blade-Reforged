@@ -315,6 +315,7 @@ impl World {
             .chain(self.blade_lead())
             .chain(self.below_lead())
             .chain(self.gate_lead())
+            .chain(self.job_leads())
             .collect();
         all.sort_by_key(|l| !l.open);
         all
@@ -361,6 +362,7 @@ impl World {
                     text: [&q.places.0, &q.places.1][what].clone(),
                 })
             })
+            .chain(self.job_pins())
             .collect()
     }
 
@@ -368,7 +370,9 @@ impl World {
     pub(crate) fn leads_full(&self) -> bool {
         // Nobody is waiting for an answer about the gate.
         let own = self.gate_lead().is_some_and(|l| l.open) as usize;
-        self.leads().iter().filter(|l| l.open).count() - own >= rules().most_open
+        // What the village asks for is small, and counts for itself.
+        let small = self.job_leads().iter().filter(|l| l.open).count();
+        self.leads().iter().filter(|l| l.open).count() - own - small >= rules().most_open
     }
 
     /// Another looter has the tent: what was learned by heart, and what
@@ -379,6 +383,7 @@ impl World {
         self.vergevil_passes_on();
         self.elven_passes_on();
         self.gate_passes_on();
+        self.jobs_pass_on();
         self.hild_at_her_place();
     }
 }

@@ -970,7 +970,7 @@ impl World {
     }
 
     /// The cheapest thing in the pack that was somebody's grave good.
-    fn grave_good(&self) -> Option<ItemId> {
+    pub(crate) fn grave_good(&self) -> Option<ItemId> {
         self.carried_items()
             .into_iter()
             .filter(|i| {
@@ -1035,6 +1035,7 @@ impl World {
                     self.origins.retain(|o| o.item != id);
                     self.destroy_item(id);
                     self.warm(Who::Elder, r.given, events);
+                    self.village_hears(crate::jobs::News::Given, events);
                 }
             }
             Does::KingAgrees => {

@@ -340,6 +340,7 @@ pub struct World<
     Hamlet = crate::village::Village,
     Fray = crate::melee::Melee,
     Marks = crate::landmarks::Landmarks,
+    Errands = crate::jobs::Jobs,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -626,6 +627,9 @@ pub struct World<
     /// The stone circle or the tower on the ground in hand, and what the
     /// looter knows of both (`landmarks.rs`).
     pub(crate) landmarks: Marks,
+    /// What the village has asked for, and what it thinks of the looter
+    /// (`jobs.rs`).
+    pub(crate) jobs: Errands,
 }
 
 impl World {
@@ -769,6 +773,7 @@ impl World {
             village: Default::default(),
             melee: Default::default(),
             landmarks: Default::default(),
+            jobs: Default::default(),
         }
     }
 
@@ -1631,6 +1636,7 @@ impl World {
                         StructureKind::CampFolk(_) | StructureKind::OldHand(_)
                     )
                     || matches!(st.kind, StructureKind::Dweller(d) if d.talks() && !st.gone)
+                    || (matches!(st.kind, StructureKind::Sought(_)) && self.boy_near())
                     || self.slab_talks(s))
             {
                 out.push((target, Interaction::Talk));
@@ -1649,7 +1655,7 @@ impl World {
                 if self.plant_of(s).is_some() {
                     out.push((target, Interaction::Pick));
                 }
-                if self.can_search_fallen(s) {
+                if self.can_search_fallen(s) || self.can_search_sought(s) {
                     out.push((target, Interaction::SearchFallen));
                 }
                 if self.can_butcher(s) {
