@@ -448,6 +448,9 @@ pub(crate) fn is_crafted(kind: ItemKind) -> bool {
 
 /// An amphora's liquid takes the first two bits, below the grade.
 const LIQUID_BITS: u32 = 2;
+/// The first bit of an urn's number says that somebody is in it. One with
+/// nobody in it leaves it clear.
+const URN_BITS: u32 = 1;
 const GRADE_BITS: u32 = 3;
 /// The bits of the seed: with the liquid under it an amphora's still lies
 /// below the marks of an eternal flame (`arcane_rites.rs`).
@@ -479,10 +482,22 @@ impl Item {
         if !is_crafted(self.kind) || self.eternal() || self.piece.is_some() {
             return None;
         }
-        let bits = if self.kind == ItemKind::Amphora {
-            self.fuel >> LIQUID_BITS
-        } else {
-            self.fuel
+        // An urn lifted from its grave keeps the number of whoever is in it
+        // (`remains.rs`), and was painted for them.
+        if let (ItemKind::Urn, Some(dead)) = (self.kind, self.dead()) {
+            let mut dice = Rng::new(u64::from(dead.lasting()));
+            // All urns are of clay, which comes first.
+            let grade = if dice.percent(rules().bare[0]) {
+                Grade::Bare
+            } else {
+                Grade::Simple
+            };
+            return Some((grade, dice.next_u64() as u32 & SEED_MASK));
+        }
+        let bits = match self.kind {
+            ItemKind::Amphora => self.fuel >> LIQUID_BITS,
+            ItemKind::Urn => self.fuel >> URN_BITS,
+            _ => self.fuel,
         };
         let grade = (bits & ((1 << GRADE_BITS) - 1)).checked_sub(1)?;
         Some((*Grade::ALL.get(grade as usize)?, bits >> GRADE_BITS))
@@ -498,10 +513,10 @@ impl Item {
             return;
         }
         let bits = (seed & SEED_MASK) << GRADE_BITS | (grade as u32 + 1);
-        self.fuel = if self.kind == ItemKind::Amphora {
-            bits << LIQUID_BITS | self.liquid_tag()
-        } else {
-            bits
+        self.fuel = match self.kind {
+            ItemKind::Amphora => bits << LIQUID_BITS | self.liquid_tag(),
+            ItemKind::Urn => bits << URN_BITS,
+            _ => bits,
         };
     }
 
@@ -867,6 +882,25 @@ mod tests {
         storied.notable = true;
         assert_eq!(storied.value(), plain * 3);
         assert_eq!(storied.display_name(), "storied gold torc");
+    }
+
+    #[test]
+    fn an_urn_is_painted_for_whoever_is_in_it_and_an_empty_one_holds_nobody() {
+        let mut empty = Item::blank(ItemKind::Urn);
+        for grade in Grade::ALL {
+            for seed in 0..50 {
+                empty.set_craft(grade, seed);
+                assert_eq!(empty.craft(), Some((grade, seed)));
+                assert_eq!(empty.dead(), None, "nobody was ever in it");
+            }
+        }
+        let mut full = Item::blank(ItemKind::Urn);
+        full.fuel = crate::remains::Dead::named(crate::remains::Named::Hedda).code();
+        let painted = full.craft();
+        assert!(painted.is_some() && full.dead().is_some());
+        // Saying who they were does not repaint it.
+        full.fuel |= 1 << 3;
+        assert_eq!(full.craft(), painted);
     }
 
     #[test]

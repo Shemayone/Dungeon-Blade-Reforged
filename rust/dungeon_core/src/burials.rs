@@ -300,6 +300,7 @@ pub(crate) fn conceal(w: &mut World, seed: u64, chiefs: &[Option<StructureId>]) 
         );
         w.structures[coffin.0 as usize].hidden = true;
         w.bury(coffin, burial);
+        w.move_dead(id, coffin);
         w.burial_profiles[n].decoy = Some(Decoy {
             false_grave: id,
             coffin,
@@ -381,13 +382,17 @@ impl World {
     pub(crate) fn burial_signs(&self, pos: GridPos) -> Option<String> {
         let profile = self.burial_profile_at(pos)?;
         let t = words();
-        Some(format!(
+        let mut signs = format!(
             "{}. {} {} {}",
             self.burial_label(pos)?,
             t.signs[profile.kind as usize],
             t.wealth[profile.wealth as usize],
             t.hazards[profile.hazards as usize]
-        ))
+        );
+        if self.is_first_cairn(pos) {
+            signs = format!("{signs} {}", crate::remains::words().cairn);
+        }
+        Some(signs)
     }
 
     pub(crate) fn is_false_grave(&self, id: StructureId) -> bool {

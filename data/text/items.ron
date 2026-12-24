@@ -138,6 +138,8 @@
          examine: "A clay pot the size of a walnut, sealed with its own wax. The salve in it is green and smells of the woods after rain, and of something less pleasant under that."),
         (id: "calming_draught", name: "calming draught", plural: "calming draughts", noun: "Draught",
          examine: "A small bottle of something yellow and cloudy, with a bit of stalk in it. The witch gives it to widows."),
+        (id: "bones", name: "bundle of bones", plural: "bundles of bones", noun: "Bones",
+         examine: "Somebody's bones, tied up in what is left of a shroud, with the skull on top so that it does not roll."),
         (id: "woundwort", name: "woundwort", plural: "woundwort", noun: "Herb",
          examine: "Hairy leaves rolled up in one of the big ones. They stink when you rub them, and they stop blood."),
         (id: "vervain", name: "vervain", plural: "vervain", noun: "Herb",

@@ -1269,8 +1269,10 @@
             brief: "One question to a body.",
             lead: [
                 "The caster asks a body beside them one question from a list of twelve. Each body answers once. The dead know how they died, what they guarded, what lies nearby and sometimes a good deal more.",
+                "The dead of a grave answer as the people they were. They have a name, a trade, a death of their own, somebody who buried them and something they are afraid of. The grave need not be open. The ash in an [[urn]] answers as well as [[bones]] do.",
+                "A bundle of bones or an urn can be spoken to where it lies, or while the caster carries it. Whoever has answered in the grave does not answer again out of it.",
             ],
-            see_also: ["empathy", "blood_memory"],
+            see_also: ["bones", "burials", "blood_memory"],
         ),
         (
             id: "borrowed_eyes",
@@ -1504,6 +1506,13 @@
                     ],
                 ),
                 (
+                    heading: "The first cairns",
+                    text: [
+                        "Some of the small cairns are older than the kingdom. They are from the Bronze Age, and Examine says so of the door and of the graves inside. The people who built them burned nobody, so there are no urns in them, and nothing in them is made of iron.",
+                        "In some of them the grave is a pit in the floor, ringed with stones and packed with earth. It is dug out with a [[shovel]], [[toil|Toil]] at Standard, in 60 turns. The dead lie on one side in it with the knees drawn up.",
+                    ],
+                ),
+                (
                     heading: "The crown of a field",
                     text: ["The richest mounds of a field stand together away from the trail. The [[bogwalker|bogwalkers]] keep to the outer rings around them."],
                 ),
@@ -1536,6 +1545,7 @@
                         "Rubble: 240 turns with a shovel, at Hard. Smaller falls take half that.",
                         "A portcullis: 20 turns, Might at Hard. [[mistform|Mistform]] goes through it.",
                         "A sarcophagus lid: 20 turns, Might at Standard.",
+                        "A pit grave in a [[cairns|Bronze Age cairn]]: 30 turns with a shovel, Toil at Standard. Nothing else will do.",
                         "A stuck door: forced with Might, or opened by someone with more patience and a crowbar.",
                         "A locked door or chest: [[lockpicks]], a [[key]] or an axe.",
                         "[[unseal|Unseal]] opens all of it at once.",
@@ -1628,6 +1638,13 @@
                         "7 have a trap in the lid. These always hold something.",
                         "5 have a false bottom, with goods a rank better under it. A search finds it.",
                         "3 hold something odd.",
+                    ],
+                ),
+                (
+                    heading: "The dead themselves",
+                    text: [
+                        "Coffins, sarcophagi, niches and pits hold a skeleton, and an [[urn]] holds ash. Examine on an open grave tells what the bones show: the work somebody did, and often what killed them. A grave whose dead have got up, or have been raised or carried off, is empty.",
+                        "The [[bones]] can be taken out and carried away. Anybody who lies in a grave can be spoken to with [[speak_with_the_dead]], bones and ash alike.",
                     ],
                 ),
                 (
@@ -4204,6 +4221,25 @@
             ],
         ),
         (
+            id: "bones",
+            kind: Item,
+            lead: [
+                "The bones of one person, gathered out of an open grave in 4 turns. It costs 1 dread, and the mound is [[disturbance|disturbed]] by it. Once the dead one has said their name the bundle is called by it.",
+            ],
+            sections: [
+                (
+                    heading: "What they are for",
+                    list: [
+                        "Laid out on the ground, they are remains like any others. They can be raised, taken apart for a [[assemble_undead|companion]], or spoken to with [[speak_with_the_dead]].",
+                        "Laid in an empty grave, they give back the dread that taking them cost.",
+                        "The witch buys them for a little silver.",
+                    ],
+                ),
+            ],
+            notes: ["A few of the dead have a name that people still tell. Their bones cannot be sold, raised or cut up."],
+            see_also: ["burials", "speak_with_the_dead", "urn"],
+        ),
+        (
             id: "spider_gland",
             kind: Item,
             lead: [
@@ -4284,8 +4320,14 @@
             lead: [
                 "Urns stand in tomb niches and hold grave goods in 2 by 2 cells, and can be opened and looked into or carried away whole.",
             ],
+            sections: [
+                (
+                    heading: "The ash",
+                    text: ["The people of the old kingdom burned some of their dead, and the ash is in the urn under the goods. It can be asked a question with [[speak_with_the_dead]], also after the urn has been carried off. Ash cannot be raised. The first [[cairns]] have no urns, for the people of the Bronze Age burned nobody."],
+                ),
+            ],
             notes: ["An urn smashed open is quick and loud. A dropped one breaks."],
-            see_also: ["organ_jar"],
+            see_also: ["organ_jar", "burials"],
         ),
         (
             id: "coins",

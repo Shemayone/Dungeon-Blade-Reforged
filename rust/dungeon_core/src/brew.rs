@@ -469,9 +469,9 @@ impl World {
                     && !st.hidden
                     && !self.is_false_grave(*id)
                     && match st.kind {
-                        StructureKind::Sarcophagus | StructureKind::Coffin => {
-                            st.state == OpenState::Open
-                        }
+                        StructureKind::Sarcophagus
+                        | StructureKind::Coffin
+                        | StructureKind::PitGrave => st.state == OpenState::Open,
                         StructureKind::Remains | StructureKind::DeadLooter => true,
                         _ => false,
                     }
@@ -933,6 +933,7 @@ impl World {
             ItemKind::Rations => self.ration_label(),
             ItemKind::RawMeat | ItemKind::RoastMeat => self.meat_label(id),
             ItemKind::SealStone => self.seal_label(),
+            ItemKind::Bones => self.bones_label(),
             ItemKind::Letter => (
                 "Break the seal on a folded letter".to_string(),
                 "It goes in your journal.".to_string(),
@@ -1193,6 +1194,7 @@ impl World {
             ItemKind::Rations => return self.eat_ration(id, events),
             ItemKind::RawMeat | ItemKind::RoastMeat => return self.eat_meat(id, events),
             ItemKind::SealStone => return self.set_seal(id, events),
+            ItemKind::Bones => return self.lay_bones(id, events),
             ItemKind::Letter => {
                 self.use_up(id);
                 self.read_letter(events);

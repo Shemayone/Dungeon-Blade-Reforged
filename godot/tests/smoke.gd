@@ -18,6 +18,9 @@ extends Node
 ## where there is a pit in the floor.
 ## `--scenario=shovel` digs underfoot and through a buried mound's north
 ## side, visits the open entrance and takes a map of the whole field.
+## `--scenario=remains` digs up a Bronze Age grave, asks the dead one a
+## question, carries the bones off and lays them out, and looks into a
+## coffin, a niche, a sarcophagus and an urn.
 ## `--scenario=discoveries` searches a generated crypt wall for a loose
 ## stone, a plastered niche and the door to a sealed burial chamber.
 ## It also walks into passive range and checks the gold brackets and disturbance.
@@ -232,6 +235,8 @@ func _ready() -> void:
 		return
 	if scenario == "jobs":
 		await preload("res://tests/jobs.gd").run(self)
+	if scenario == "remains":
+		await _run_remains()
 		return
 	if scenario == "shovel":
 		await _run_shovel()
@@ -3622,6 +3627,79 @@ func _gold_corners(tile: Vector2i) -> bool:
 			if color.r < 0.9 or color.g < 0.65 or color.b > 0.55:
 				return false
 	return true
+
+func _run_remains() -> void:
+	await _key(KEY_ENTER)
+	await _keys(KEY_DOWN, 7)
+	await _key(KEY_ENTER)
+	game.restock_line("post")
+	if not game.do_in_reach("Take the trail"):
+		return _fail("the gravedigger should leave camp along the trail")
+	# A Bronze Age grave, shut, half dug and open.
+	var line: String = game.remains_line("pit")
+	print("pit: ", line)
+	if not line.contains("pit grave open false") or not line.contains("first true"):
+		return _fail("a field has its pit graves: " + line)
+	game.dread_line(0)
+	await get_tree().create_timer(0.3).timeout
+	await _shot("remains_pit_shut")
+	if not game.do_in_reach("Dig up"):
+		return _fail("it can be dug up with a shovel")
+	for frame in 400:
+		line = game.remains_line("")
+		if line.contains("open true"):
+			break
+		if frame == 6:
+			await _snap("remains_pit_half_dug")
+		if game.shovel_line("").contains("task None") and not game.do_in_reach("Dig up"):
+			break
+		await get_tree().process_frame
+	if not line.contains("open true bones true"):
+		return _fail("with somebody in it: " + line)
+	await _key(KEY_ESCAPE)
+	await _shot("remains_pit_open")
+	if not game.do_in_reach("Examine"):
+		return _fail("which can be looked at")
+
+	# One question, whoever hears it.
+	game.teach_rite("speak_with_the_dead")
+	game.qa_legacy_rites(true)
+	for i in 6:
+		game.dread_line(0)
+		if not game.do_rite("What killed you"):
+			return _fail("the dead one can be asked")
+		await get_tree().process_frame
+		if game.log_markup().contains("not yours"):
+			break
+	if not game.log_markup().contains("not yours"):
+		return _fail("and answers within six tries")
+	await _shot("remains_the_dead_answer")
+	game.qa_legacy_rites(false)
+
+	if not game.do_in_reach("Gather the bones"):
+		return _fail("the bones can be taken")
+	line = game.remains_line("")
+	if not line.contains("bones false") or line.contains("carried nobody"):
+		return _fail("and are in the pack: " + line)
+	await _shot("remains_pit_empty")
+	await _key(KEY_I)
+	await _shot("remains_in_the_pack")
+	await _key(KEY_I)
+	for what in ["coffin", "niche", "tomb", "chief", "urn"]:
+		line = game.remains_line(what)
+		if line == "none" and what in ["coffin", "niche"]:
+			continue
+		line = game.remains_line("open")
+		print(what, ": ", line)
+		if not line.contains("open true") or line.ends_with("who nobody"):
+			return _fail("somebody lies in every one: " + line)
+		if what == "urn" and not line.contains("bones false"):
+			return _fail("an urn has ash in it: " + line)
+		game.do_in_reach("Examine")
+		await get_tree().create_timer(0.3).timeout
+		await _shot("remains_" + what)
+	await _finish()
+
 
 func _run_shovel() -> void:
 	await _key(KEY_ENTER)

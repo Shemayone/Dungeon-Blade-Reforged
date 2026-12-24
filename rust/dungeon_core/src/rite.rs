@@ -17,6 +17,7 @@ use crate::entity::{ItemCategory, ItemId, ItemKind, OpenState, StructureId, Stru
 use crate::geom::{Dir8, GridPos};
 use crate::maze::MAZE;
 use crate::noise::Sound;
+use crate::remains::{self, Speaker};
 use crate::rules::{Attribute, Skill};
 use crate::world::{Event, World};
 use crate::wound::{self, Hurt, Location, Severity};
@@ -1036,7 +1037,9 @@ impl World {
                                 | StructureKind::Coffin
                                 | StructureKind::Niche
                                 | StructureKind::Urn
+                                | StructureKind::PitGrave
                         )
+                        && (!s.kind.is_burial() || self.dead_in(*id).is_some())
                 })
                 .min_by_key(|(id, s)| {
                     (
@@ -1863,7 +1866,9 @@ impl World {
                     RiteChoice::Ask(q) => q,
                     _ => Question::WhereIsTheWay,
                 };
-                self.the_dead_answer(body, question, events);
+                let who = Speaker::Body(body);
+                self.the_dead_answer(who, question, events);
+                self.has_answered(who, false);
                 let at = self.structure(body).pos;
                 self.name_from_the_dead(at, events);
             }
@@ -1971,20 +1976,24 @@ impl World {
 
     pub(crate) fn the_dead_answer(
         &mut self,
-        body: StructureId,
+        who: Speaker,
         question: Question,
         events: &mut Vec<Event>,
     ) {
         let d = rites();
-        let at = self.structure(body).pos;
+        let at = self.speaker_pos(who);
+        let dead = self.dead_of(who);
         let here = self.player().pos;
         let knows = d.body_knows;
         say(
             events,
-            format!(
-                "You ask: \"{}\" The jaw does not move. The answer is in your own mouth, in a voice that is not yours.",
-                question.words()
-            ),
+            match dead {
+                Some(dead) => dead.asked(question.words()),
+                None => format!(
+                    "You ask: \"{}\" The jaw does not move. The answer is in your own mouth, in a voice that is not yours.",
+                    question.words()
+                ),
+            },
         );
         let (spoken, told): (String, String) = match question {
             Question::WhatKilledYou => {
@@ -2015,22 +2024,40 @@ impl World {
                     for t in traps {
                         self.traps[t].found = true;
                     }
-                    (
-                        "The place itself. I did not see it.".to_string(),
-                        format!(
-                            "You know, as it knew too late, where {} near here: {}.",
-                            if n == 1 {
-                                "the trap lies"
-                            } else {
-                                "the traps lie"
-                            },
-                            if n == 1 {
-                                "it is marked for you now".to_string()
-                            } else {
-                                format!("all {n} are marked for you now")
-                            }
-                        ),
-                    )
+                    if let Some(dead) = dead {
+                        let t = remains::words();
+                        let line = if n == 1 { &t.traps_one } else { &t.traps };
+                        (
+                            dead.tells_death().to_string(),
+                            line.replace("{n}", &n.to_string()),
+                        )
+                    } else {
+                        (
+                            "The place itself. I did not see it.".to_string(),
+                            format!(
+                                "You know, as it knew too late, where {} near here: {}.",
+                                if n == 1 {
+                                    "the trap lies"
+                                } else {
+                                    "the traps lie"
+                                },
+                                if n == 1 {
+                                    "it is marked for you now".to_string()
+                                } else {
+                                    format!("all {n} are marked for you now")
+                                }
+                            ),
+                        )
+                    }
+                } else if let Some(dead) = dead {
+                    let near = worst.map_or(String::new(), |(name, dir)| {
+                        let way = dir.map_or(String::new(), |d| format!(", to the {}", d.name()));
+                        remains::words()
+                            .near
+                            .replace("{name}", name)
+                            .replace("{dir}", &way)
+                    });
+                    (dead.tells_death().to_string(), near)
                 } else if let Some((name, dir)) = worst {
                     (
                         format!(

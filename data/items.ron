@@ -143,6 +143,7 @@
     (id: NecromancySpellbook, name: "necromancy spellbook", category: Tool, size: (1, 2), weight: 12, price: 180),
     (id: SpellScroll, name: "spell scroll", category: Tool, size: (1, 1), weight: 0, price: 100),
     // Containers
+    (id: Bones, name: "bundle of bones", category: Tool, size: (2, 2), weight: 25, price: 2),
     (id: Bag, name: "bag", category: Container, size: (1, 1), slots: [Bag], weight: 10, price: 10, storage: (6, 5)),
     (id: Sack, name: "sack", category: Container, size: (1, 2), slots: [OffHand], weight: 5, price: 3, storage: (4, 4)),
     (id: Pack, name: "pack", category: Container, size: (2, 2), slots: [Bag], weight: 20, price: 40, storage: (7, 6)),

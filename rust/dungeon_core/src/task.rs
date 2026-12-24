@@ -63,6 +63,8 @@ pub enum Job {
         attribute: Option<crate::rules::Attribute>,
         done: u32,
     },
+    /// Dig out one of the pits the Bronze Age dead lie in.
+    DigGrave,
 }
 
 /// What a job asks, before the looter's skill and tools come into it.
@@ -94,6 +96,7 @@ impl Job {
             Self::BreakPillar => "Break the pillar",
             Self::BreakAnchor => "Break the rite",
             Self::StrikeChains => "Strike off the chains",
+            Self::DigGrave => &crate::remains::words().dig,
         }
     }
 
@@ -132,6 +135,7 @@ impl Job {
             Self::BreakPillar => "breaking the pillar",
             Self::BreakAnchor => "unpicking the rite",
             Self::StrikeChains => "striking at her chains",
+            Self::DigGrave => &crate::remains::words().digging,
         }
     }
 
@@ -154,6 +158,7 @@ impl Job {
             Self::ClearRubble => row(240, Skill::Toil, Difficulty::Hard, 16),
             Self::DigOut => row(900, Skill::Toil, Difficulty::Standard, 36),
             Self::DigGround { .. } => crate::dig::rules().job,
+            Self::DigGrave => crate::remains::dig_spec(),
             Self::Ritual { rite, .. } => row(rite.turns(), Skill::Witchcraft, rite.difficulty(), 0),
             Self::Rest | Self::Make => row(0, Skill::Stamina, Difficulty::Easy, 0),
             Self::BreakProp => row(20, Skill::Toil, Difficulty::Standard, 3),
@@ -212,6 +217,7 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
         StructureKind::MarkedPillar => &[Job::BreakPillar],
         StructureKind::RiteAnchor => &[Job::BreakAnchor],
         StructureKind::Chains => &[Job::StrikeChains],
+        StructureKind::PitGrave => &[Job::DigGrave],
         _ => &[],
     }
 }
@@ -219,7 +225,9 @@ pub fn answers(kind: StructureKind) -> &'static [Job] {
 /// How loud a digger's own work at a job is, and what it sounds like.
 pub(crate) fn din_of(job: Job) -> (i32, Sound) {
     match job {
-        Job::ClearRubble | Job::DigOut | Job::DigGround { .. } => (din::SHOVEL, Sound::ShovelDig),
+        Job::ClearRubble | Job::DigOut | Job::DigGrave | Job::DigGround { .. } => {
+            (din::SHOVEL, Sound::ShovelDig)
+        }
         _ => (din::PICKAXE, Sound::PickStrike),
     }
 }
@@ -441,6 +449,7 @@ impl World {
                 .or_else(pickaxe)
                 .ok_or_else(|| "That is work for a shovel or a pickaxe.".to_string()),
             Job::DigOut => shovel().ok_or_else(|| "That is work for a shovel.".to_string()),
+            Job::DigGrave => shovel().ok_or_else(|| crate::remains::words().no_shovel.clone()),
             Job::DigGround { .. } => shovel().ok_or_else(|| crate::dig::words().shovel.clone()),
             Job::Rest | Job::Make | Job::Ritual { .. } => Ok(bare(0)),
             Job::SetSeal => Ok(bare(din::CROWBAR / 2)),
@@ -1104,6 +1113,11 @@ impl World {
                 din::SHOVEL,
                 "Your shovel rings on stone: the lintel. The way in is open.",
             ),
+            Job::DigGrave => (
+                Sound::ShovelDig,
+                din::SHOVEL,
+                crate::remains::words().dug.as_str(),
+            ),
             Job::Rest
             | Job::DigGround { .. }
             | Job::BreakProp
@@ -1130,7 +1144,7 @@ impl World {
         }
         self.spring_attached(id, events);
         self.vault_forced(id);
-        if job == Job::PryLid {
+        if matches!(job, Job::PryLid | Job::DigGrave) {
             self.story.opened += 1;
             self.unseal(id, events, true);
             if let Some(storage) = self.structure(id).container {

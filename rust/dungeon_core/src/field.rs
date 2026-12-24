@@ -591,7 +591,9 @@ pub(super) fn before_secrets(
     }
     if let Some(tomb) = tomb {
         crate::wayside::set_stones(&mut world, tomb, plans[0].rect);
-        crate::wayside::lay_prize(&mut world, tomb, chiefs.first().copied().flatten());
+        let chief = chiefs.first().copied().flatten();
+        crate::wayside::lay_prize(&mut world, tomb, chief);
+        crate::remains::name_the_chief(&mut world, tomb, chief);
     }
     if let Some(lone) = params.lone {
         let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();
@@ -632,6 +634,9 @@ pub(super) fn before_secrets(
         crate::antiquities::place(&mut world, seed);
     }
     crate::burials::conceal(&mut world, seed, &chiefs);
+    if tomb.is_none() {
+        crate::remains::choose_first_cairns(&mut world, seed, &chiefs);
+    }
     world
 }
 

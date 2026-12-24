@@ -381,6 +381,7 @@ she wakes. Her shadow uses the same pose and sheet.
 | sarcophagus_open | open (pairs with `spr_sarcophagus` closed) |
 | sarcophagus_lid_trap | closed (identical to the plain sarcophagus), triggered |
 | niche_wall | intact, searched (full wall-face tile) |
+| graves | from `remains.py`, 16 pairs: open cist, tomb and great tomb with a skeleton; the same emptied; coffin and maze sarcophagus emptied; searched niche of a cairn, barrow and great barrow with its bones; maze niche emptied; pit grave shut, half dug, open, emptied |
 | remains | plain, looted |
 | dead_looter | body with pack |
 | altar | bare, with offerings |
