@@ -536,7 +536,7 @@ impl World {
                         }));
                         events.push(Event::ActorDied(under));
                         self.guardian_falls(under, events);
-                        self.gang_morale(under, true, events);
+                        self.gang_morale(under, true, true, events);
                     }
                 }
             }

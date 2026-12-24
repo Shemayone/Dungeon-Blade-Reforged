@@ -171,6 +171,18 @@ impl World {
         events: &mut Vec<Event>,
     ) -> StrikeSlot {
         events.push(Event::Attack(roll.clone()));
+        self.record_strike(from, to, blow, roll, events)
+    }
+
+    /// The blow alone, for the picture, without its roll in the log.
+    pub(crate) fn record_strike(
+        &self,
+        from: ActorId,
+        to: ActorId,
+        blow: Blow,
+        roll: &AttackRoll,
+        events: &mut Vec<Event>,
+    ) -> StrikeSlot {
         let slot = StrikeSlot(events.len());
         events.push(Event::Strike(Strike {
             attacker: self.combatant(from),
@@ -604,6 +616,7 @@ impl World {
         events: &mut Vec<Event>,
     ) {
         let alive = self.actor(target).alive;
+        self.came_to_help(target, events);
         if blow == Blow::Shot && alive && roll.degrees >= 1 && self.perk(Perk::Pin) {
             let name = self.actor(target).kind.name();
             self.actors[target.0 as usize].next_time += TURN;
@@ -847,17 +860,29 @@ impl World {
 
     /// Takes Hits off a creature, and ends it or tests its nerve.
     pub(crate) fn hurt_creature(&mut self, target: ActorId, hits: u32, events: &mut Vec<Event>) {
+        self.hurt_by(target, hits, true, events);
+    }
+
+    /// The same, by the looter's doing or by somebody else's: what others
+    /// do is not held against the looter, and is told only where it is seen.
+    pub(crate) fn hurt_by(
+        &mut self,
+        target: ActorId,
+        hits: u32,
+        looters: bool,
+        events: &mut Vec<Event>,
+    ) {
         if hits == 0 {
             return;
         }
         if let Some(other) = self.thread_takes(target, events) {
-            return self.hurt_creature(other, hits, events);
+            return self.hurt_by(other, hits, looters, events);
         }
         self.necro_hurt(target, hits, events);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;
         let name = kind.name();
-        if self.actor(target).mind.state.is_unaware() {
+        if looters && self.actor(target).mind.state.is_unaware() {
             self.start_hunting(target, false, events);
         }
         let deeper = self.out_of_tier(target) as u32;
@@ -876,10 +901,11 @@ impl World {
                 _ => Sound::BodyFall,
             };
             self.make_noise(at, 0, fall, ActorId::PLAYER, false, events);
-            if self.is_visible(at) {
+            // How people are put down is learnt by doing it.
+            if self.is_visible(at) && (looters || self.gang_of(target).is_none()) {
                 self.page_fallen(kind, events);
             }
-            events.push(Event::Message(match kind {
+            let told = match kind {
                 ActorKind::RatPack => "The last of the rats scatter into the cracks.".into(),
                 ActorKind::BoneWalker => {
                     "The bone-walker falls apart in a clatter of bones.".into()
@@ -888,7 +914,10 @@ impl World {
                 ActorKind::WaitingHusband => crate::leads::line("groom_falls").into(),
                 ActorKind::GhoulKing => crate::below::text().king_falls.clone(),
                 _ => format!("The {name} falls."),
-            }));
+            };
+            if looters || self.is_visible(at) {
+                events.push(Event::Message(told));
+            }
             events.push(Event::ActorDied(target));
             self.guardian_falls(target, events);
             self.lord_falls(target, events);
@@ -905,7 +934,7 @@ impl World {
                 let remains = self.leave_remains(at, kind);
                 self.necro_record_fall(target, remains);
             }
-            self.gang_morale(target, true, events);
+            self.gang_morale(target, true, looters, events);
             return;
         }
         // A wraith that is hurt goes back into the stone.
@@ -915,15 +944,15 @@ impl World {
         }
         // A serious wound tests the nerve of anything that has one.
         if let (true, Some(morale)) = (hits >= 2, stats.morale) {
-            self.morale_check(target, morale, events);
+            if !self.gang_morale(target, false, looters, events) {
+                self.morale_check(target, morale, events);
+            }
         }
     }
 
+    /// The nerve of anything that is not one of a gang, which holds or
+    /// breaks as one.
     pub(crate) fn morale_check(&mut self, id: ActorId, morale: i32, events: &mut Vec<Event>) {
-        // A gang holds or breaks as one.
-        if self.gang_morale(id, false, events) {
-            return;
-        }
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6);
         if roll > morale {
             let seen = self.is_visible(self.actor(id).pos);

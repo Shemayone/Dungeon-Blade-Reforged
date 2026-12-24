@@ -13,7 +13,7 @@ use crate::game::Game;
 /// Open ground from the core fight tests. Keep the looter facing east
 /// even with a foe to the west so a strike by key can be compared to a bump.
 pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
-    use ActorKind::{BoneWalker, Shambler, StoneWarden, Wight};
+    use ActorKind::{BoneWalker, Ghoul, Shambler, StoneWarden, Wight};
     use Background::{Barbarian, Mage, Ranger, Thief, Warrior};
     let (kit, foes): (_, &[(ActorKind, i32, i32)]) = match case {
         "duel" => (Thief, &[(BoneWalker, -1, 0)]),
@@ -27,6 +27,8 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
         // A thief has the eye to read both of these the first time.
         "answer" => (Thief, &[(BoneWalker, 1, 0)]),
         "sweep" => (Thief, &[(Wight, 1, 0)]),
+        // A gang stands between the looter and these.
+        "strife" => (Warrior, &[(Ghoul, 5, -1), (Ghoul, 5, 1)]),
         _ => return None,
     };
     let mut world = World::new_practice(seed, kit.name(), kit.character(), Some(kit));
@@ -44,11 +46,16 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
         foe.facing_right = dx < 0;
         if case == "bow" {
             foe.mind.state = State::Dormant;
+        } else if case == "strife" {
+            foe.mind.state = State::Idle;
         } else {
             foe.mind.state = State::Hunting;
             foe.mind.seen_at = now;
             foe.mind.last_known = Some(here);
         }
+    }
+    if case == "strife" {
+        world.spawn_gang(here.offset(2, 0), 3)?;
     }
     world.refresh_sight();
     Some(world)

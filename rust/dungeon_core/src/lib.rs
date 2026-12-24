@@ -119,6 +119,7 @@ pub mod stamp;
 pub mod status;
 pub mod steal;
 pub mod story;
+pub mod strife;
 mod summons;
 pub mod talk;
 pub mod task;

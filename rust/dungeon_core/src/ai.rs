@@ -830,6 +830,10 @@ impl World {
                 return 1;
             }
         }
+        // The nearest of the living will do, whoever it is.
+        if let Some(spent) = self.strife_turn(id, sees, events) {
+            return spent;
+        }
         // Noticing may have changed its mind.
         let state = self.actor(id).mind.state;
         match state {

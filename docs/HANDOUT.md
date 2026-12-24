@@ -484,7 +484,7 @@ Smaller rules that earlier milestones left for later. "Must" means a player can 
 | The dead | ~~The out-of-tier bonus: +1 Attack, Defence and Hit per tier above the creature's own, at most 2~~ Done in PR 99 | 10e | Must |
 | The dead | Jars breaking in a fall; burning oil underfoot | 10b | Should |
 | The living | ~~Looters, whisperers, cultists and scavengers on the wandering table; ambush by creatures~~ Done in PR 100 | 10 | Must |
-| The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; gangs and the dead fighting each other; tracking a gang by its marks | 10d | Should |
+| The living | A gang that follows the player; trading or splitting a tomb with a friendly gang; surrender; ~~gangs and the dead fighting each other~~ (done, 24 December, `strife.rs`); tracking a gang by its marks | 10d | Should |
 | The living | A gang waiting outside a fresh dig; gangs selling rumours; a dead hired hand raised by the cult; cult cells raising what they kill; the bone heap striking gangs | 10d, 10e | Should |
 | Hired help | ~~Hands harmed by gas and traps~~ Done in PR 100 | 10d | Must |
 | Tools | ~~Rope splice; spikes from broken iron at the smithy; block and tackle, grapnel and plank; free climbing outside pits~~ Done in PR 101 (the plank as a bridge is not built: no map has a gap to cross) | 6, 11 | Should |
@@ -534,6 +534,21 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### The dead against the living, 24 December 2026 (no save change)
+
+Petr: "Also hostile monsters should attack npc adventurers too."
+
+- **Built:** `strife.rs`, `data/text/strife.ron`. What is awake in the barrows goes for the nearest of the living it can see: the looter, one of a rival gang, one of an expedition or a scavenger. They fight back. An eighth case, `strife`, in the scripted run `combat`.
+- **The nearest has it on them, and the looter comes first when it is even.** So one can be led into the other, and nobody can stand safely behind a gang by a tile's breadth.
+- **A creature busy with a gang has not noticed the looter.** It can be passed, or struck from behind.
+- **Who does it:** rats, beetles, bone-walkers, shamblers, ghouls, bog-dead, spiders, niche lurkers, wights, bone heaps and risen looters. Not spirits, lords, the hands, wardens or anything set to guard a door, which have their own rules about the looter. The dead at rest stay at rest until a noise wakes them, and gangs are noisy. The cult's people are let alone, as they always were.
+- **What a gang does:** members strike at what is beside them and go to what comes within five tiles. A crew on the march mostly halts and lets it come. A lone scavenger only strikes back. A gang in talk with the looter fights only what is beside it.
+- **It is not the looter's doing.** A gang broken by the dead does not think worse of the looter, and has lines of its own for it.
+- **Help is remembered.** Striking down what is beside a gang not yet dealt with makes a truce and adds 1 to the looter's name among gangs.
+- **The log is the looter's.** Blows between others are shown on the map and heard, but their dice are not written down. Bad wounds, falls and a broken gang are, where they are seen.
+- **No dice moved** except for morale and what a fallen digger carried.
+- **Three diggers against three of the dead,** in 12 test fights, bone-walkers and ghouls by turns: 26 of 36 dead and 18 of 36 diggers fell.
 
 ### Hand to hand, 24 December 2026 (save version 79)
 

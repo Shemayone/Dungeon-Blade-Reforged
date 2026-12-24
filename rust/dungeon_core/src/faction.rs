@@ -678,8 +678,15 @@ impl World {
     }
 
     /// The nerve of a gang as one body: tried when one of them falls or
-    /// takes a bad wound. True when it was the gang's to settle.
-    pub(crate) fn gang_morale(&mut self, id: ActorId, fell: bool, events: &mut Vec<Event>) -> bool {
+    /// takes a bad wound, by the looter's doing or not. True when it was
+    /// the gang's to settle.
+    pub(crate) fn gang_morale(
+        &mut self,
+        id: ActorId,
+        fell: bool,
+        looters: bool,
+        events: &mut Vec<Event>,
+    ) -> bool {
         let Some(g) = self.gang_of(id) else {
             return false;
         };
@@ -694,8 +701,15 @@ impl World {
             return true;
         }
         let leader_down = !self.actor(self.gangs[g].leader).alive;
-        if fell && id == self.gangs[g].leader {
-            self.say(g, &self.voice(g).leader_falls, events);
+        // Whoever takes the lantern up after them is not mourned by name.
+        let known =
+            self.gangs[g].band != Band::Looters || self.actor(id).name == self.gangs[g].leader_name;
+        if fell && id == self.gangs[g].leader && known {
+            if looters {
+                self.say(g, &self.voice(g).leader_falls, events);
+            } else {
+                self.leader_lost(id, events);
+            }
         }
         let morale = match self.gangs[g].band {
             Band::Scavenger => SCAVENGER_MORALE,
@@ -709,13 +723,19 @@ impl World {
         } else if roll > morale {
             let seen = alive.iter().any(|m| self.is_visible(self.actor(*m).pos));
             if seen {
-                self.say(g, &self.voice(g).routed, events);
+                if looters {
+                    self.say(g, &self.voice(g).routed, events);
+                } else {
+                    self.gang_breaks(alive[0], events);
+                }
                 events.push(Event::Message(format!(
                     "(Morale: rolled {roll} over {morale}.)"
                 )));
             }
             // They remember who did it.
-            self.shift_regard(g, -1);
+            if looters {
+                self.shift_regard(g, -1);
+            }
             self.send_off(g);
         } else if leader_down {
             // Somebody takes the lantern up.
@@ -781,6 +801,9 @@ impl World {
         let same = here.level == player.level;
         let far = here.distance(player);
         let leads = id == self.gangs[g].leader;
+        if let Some(spent) = self.stands_its_ground(id, g, events) {
+            return Some(spent);
+        }
         match (self.gangs[g].band, self.standing(g)) {
             (Band::Scavenger, Standing::Unmet) => {
                 return Some(self.scavenger_prowls(id, g, events));
@@ -1557,7 +1580,7 @@ impl World {
     // ---- yielding, and the fallen --------------------------------------
 
     /// The gang lets the looter be, and goes back to what it came for.
-    fn make_truce(&mut self, g: usize) {
+    pub(crate) fn make_truce(&mut self, g: usize) {
         self.gangs[g].standing = Standing::Truce;
         if self.talking == Some(g) {
             self.talking = None;
@@ -2120,7 +2143,7 @@ mod tests {
             w.perform(Action::Wait);
             w.perform(Action::Parley(Approach::Refuse));
             let victim = w.gang_alive(g)[1];
-            w.gang_morale(victim, false, &mut Vec::new());
+            w.gang_morale(victim, false, true, &mut Vec::new());
             if w.gangs[g].standing == Standing::Routed {
                 broke += 1;
                 assert!(w

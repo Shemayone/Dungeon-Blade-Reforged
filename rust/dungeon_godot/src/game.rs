@@ -2421,6 +2421,13 @@ impl Game {
         GString::from(self.world.wild_line().as_str())
     }
 
+    /// Which creatures are after which of the living besides the looter,
+    /// for the test scripts (`World::strife_line`).
+    #[func]
+    fn strife_line(&self) -> GString {
+        GString::from(self.world.strife_line().as_str())
+    }
+
     /// Heavy moves on their way, openings and maimed parts, for the test
     /// scripts (`World::melee_line`).
     #[func]
