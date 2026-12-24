@@ -4,6 +4,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 
 | File | What |
 | --- | --- |
+| `craft.ron` | How well grave goods are made, what that does to the price, and the budget each tomb was given |
 | `items.ron` | Every kind of item: size, weight, price, and what it does as a weapon, armour or container |
 | `materials.ron` | Metals, conditions, gems and coins, with what each does to a check and to a price |
 | `creatures.ron` | Stat blocks |

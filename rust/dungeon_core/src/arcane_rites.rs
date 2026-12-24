@@ -103,7 +103,8 @@ impl World {
         let suitable = |&id: &ItemId| {
             let it = self.item(id);
             !it.eternal()
-                && (it.kind == ItemKind::OilLamp || it.kind == ItemKind::Amphora && it.fuel == 0)
+                && (it.kind == ItemKind::OilLamp
+                    || it.kind == ItemKind::Amphora && it.liquid_tag() == 0)
         };
         let cell = self.levels[here.level].cell(here.x, here.y)?;
         if let Some(id) = cell.items.iter().copied().find(suitable) {

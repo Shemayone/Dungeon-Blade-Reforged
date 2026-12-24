@@ -105,7 +105,11 @@ impl Liquid {
 
     pub fn in_amphora(item: &Item) -> Option<Self> {
         (item.kind == ItemKind::Amphora)
-            .then(|| Self::ALL.into_iter().find(|l| *l as u32 == item.fuel))
+            .then(|| {
+                Self::ALL
+                    .into_iter()
+                    .find(|l| *l as u32 == item.liquid_tag())
+            })
             .flatten()
     }
 
@@ -668,7 +672,7 @@ impl World {
             Liquid::in_amphora(item)
         };
         let name = item.display_name();
-        self.items[id.0 as usize].fuel = 0;
+        self.items[id.0 as usize].set_liquid_tag(0);
         self.destroy_item(id);
         events.push(Event::Message(words().broken.replace("{vessel}", &name)));
         self.make_noise(
@@ -821,7 +825,7 @@ impl World {
                     Supply::Flask(i) => self.use_up(i),
                     Supply::Pool(p) => self.consume_blood(p),
                 }
-                self.items[id.0 as usize].fuel = liquid as u32;
+                self.items[id.0 as usize].set_liquid_tag(liquid as u32);
                 events.push(Event::Message(
                     t.filled.replace("{vessel}", &liquid.amphora_name()),
                 ));
@@ -831,7 +835,7 @@ impl World {
                     events.push(Event::Message(t.empty.clone()));
                     return cost::FREE;
                 };
-                self.items[id.0 as usize].fuel = 0;
+                self.items[id.0 as usize].set_liquid_tag(0);
                 events.push(Event::Message(
                     t.poured.replace("{vessel}", &liquid.amphora_name()),
                 ));

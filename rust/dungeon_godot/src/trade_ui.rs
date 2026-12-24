@@ -469,6 +469,21 @@ impl IControl for TradeUi {
                 Thing::Mine(id) => draw_item(&mut c, art, world.item(id), at),
                 Thing::Line(_) => {}
             }
+        } else if self.pressed.is_none() {
+            let shown = match self.thing_at(self.mouse) {
+                Some(Thing::Ware(n)) => wares.get(n).map(|w| &w.item).zip(self.ware_rect(n)),
+                Some(Thing::Mine(id)) => {
+                    let mut mine = self.mine(world).into_iter();
+                    mine.find(|(i, _)| *i == id)
+                        .map(|(_, area)| (world.item(id), area))
+                }
+                _ => None,
+            };
+            if let Some((item, area)) = shown {
+                let mut page = crate::front::Page::overlay(self.to_gd().upcast());
+                let corner = self.base().get_position();
+                crate::craft_ui::card(&mut page, item, area, corner);
+            }
         }
     }
 
@@ -625,6 +640,15 @@ impl TradeUi {
 
     /// The looter's things and where each is drawn: in the bag and belt
     /// as they lie, and what is worn or held in a row under them.
+    /// The middle of a carried thing of a kind, on the page.
+    pub(crate) fn point_of(&self, world: &World, name: &str) -> Option<Vector2> {
+        let (_, area) = self
+            .mine(world)
+            .into_iter()
+            .find(|(id, _)| world.item(*id).kind.name() == name)?;
+        Some(area.center() + self.base().get_position())
+    }
+
     fn mine(&self, world: &World) -> Vec<(ItemId, Rect2)> {
         let mut out = Vec::new();
         for (id, origin) in self.pack_grids(world) {

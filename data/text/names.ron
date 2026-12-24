@@ -83,6 +83,19 @@
         "realm_god_cap": "The Sunwright",
         "long_sleep": "the Long Sleep",
 
+        // Kings and queens of the builders, as their goldsmiths showed
+        // them (craft.ron), oldest first.
+        "river_king": "Orrun",
+        "wall_king": "Garrun",
+        "barley_queen": "Ondrith",
+        "deer_king": "Tolvane",
+        "lamp_queen": "Luneth",
+        "salt_king": "Maddrel",
+        "ford_queen": "Wenna",
+        "boy_king": "Corl",
+        "song_queen": "Ismere",
+        "bell_king": "Ansgrim",
+
         // Money. Values in the rules stay counted in silver; one silver
         // coin of the realm is a stag, for the beast on its face.
         "coin": "stag",

@@ -1145,7 +1145,7 @@ impl World {
                     && item.piece.is_none()
                     && item.opens.is_none()
                     && item.kind != ItemKind::BlackJar
-                    && (item.kind != ItemKind::Amphora || item.fuel == 0)
+                    && (item.kind != ItemKind::Amphora || item.liquid_tag() == 0)
                     && !self.player().equipment.contains(&Some(*i))
             })
             .map(|i| (self.true_value(i), i))

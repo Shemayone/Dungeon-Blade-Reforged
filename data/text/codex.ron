@@ -1442,6 +1442,13 @@
                     after: ["One great barrow in three or so is the lair of something, and what lies in a lair is guarded."],
                 ),
                 (
+                    heading: "What was spent on them",
+                    text: [
+                        "Each tomb was filled by whoever was left to pay for it, and nothing outside says how much that was. A quarter of them hold about half of what their size and rank promise, and most hold what they should. One in twenty is several times richer, and about one in a hundred holds ten times as much.",
+                        "A rich tomb shows it in the work on its goods more than in coin; see [[grave_goods]]. Once in a long while a single treasure lies where nobody could have afforded it, even in a pauper's niche.",
+                    ],
+                ),
+                (
                     heading: "The states they are found in",
                     table: "mound_states",
                     after: ["[[ways_in|Ways in]] says what each takes to open. Plundered and fallen-in mounds have had their traps sprung or crushed. Sealed and buried ones still have theirs."],
@@ -3364,10 +3371,25 @@
             ],
             sections: [
                 (heading: "Every good", table: "goods", after: ["Pieces with only a first value are not graded by metal."]),
+                (
+                    heading: "Workmanship",
+                    text: [
+                        "Jewelry, vessels, jars, figurines and masks are made well or badly, and no two are alike. The pack shows what is to be seen on the one under the pointer: its shape, the stones set in it and how they are cut, the pictures on it and what they recall.",
+                        "Good work raises the price of the metal. A stone keeps its own price whatever it is set in.",
+                    ],
+                    list: [
+                        "Bare: nothing on it worth a word. Four copper rings in five are bare.",
+                        "Simple: a line or two, and no change in price.",
+                        "Fine: half as much again.",
+                        "Masterly: three times the price.",
+                        "Peerless: eight times the price. Few looters ever see one.",
+                    ],
+                    after: ["The pictures show the kings and queens of [builders] and what was told of them, and also hares, bells and other things that recall nothing in particular."],
+                ),
                 (heading: "Coins", table: "coins"),
                 (heading: "Gems", table: "gems"),
             ],
-            see_also: ["metals_and_condition"],
+            see_also: ["metals_and_condition", "cairns"],
         ),
         (
             id: "metals_and_condition",

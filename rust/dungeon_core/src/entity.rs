@@ -1117,6 +1117,8 @@ pub struct Item {
     pub lit: bool,
     /// Remaining light or drinks. For sealed items this stores the
     /// contents tag (amphora) or the fixed spell index (spell scroll).
+    /// Jewelry and the art of the graves keep how well they are made here,
+    /// and the seed of how they look (`craft.rs`).
     pub fuel: u32,
     /// How many there are, for things carried in bundles.
     pub count: u32,
@@ -1198,6 +1200,8 @@ impl Item {
             "testament, read".to_string()
         } else if self.notable {
             format!("storied {}", self.plain_name())
+        } else if let Some(work) = self.craft_name() {
+            format!("{work} {}", self.plain_name())
         } else {
             self.plain_name()
         }
@@ -1334,7 +1338,7 @@ impl Item {
                     .max(10),
                     None => base * 10,
                 };
-                tenths + gem * 10
+                tenths * self.craft_price_x10() / 10 + gem * 10
             }
         };
         let all = match kind {

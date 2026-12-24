@@ -10,6 +10,7 @@
 
 use crate::actor::{ActorId, ActorKind};
 use crate::ai::State;
+use crate::craft::{self, Fortune, Grade};
 use crate::entity::{
     Condition, GemKind, ItemId, ItemKind, ItemLocation, Make, Material, Quality, StructureId,
     StructureKind,
@@ -245,6 +246,8 @@ pub struct Find {
     pub count: u32,
     /// A piece with a history, worth several times its like.
     pub notable: bool,
+    /// How well it is made, where that was paid for (`craft.rs`).
+    pub work: Option<Grade>,
 }
 
 /// Coin of one make laid together lies in as few full stacks as it
@@ -286,6 +289,7 @@ impl Find {
             gem: None,
             count: kind.bundle(),
             notable: false,
+            work: None,
         }
     }
 
@@ -304,6 +308,9 @@ impl Find {
         item.gem = self.gem;
         item.count = self.count;
         item.identified = true;
+        if let Some(work) = self.work {
+            item.set_craft(work, 0);
+        }
         (item.value() / 10) as i32
     }
 }
@@ -370,6 +377,23 @@ fn best_make(kind: ItemKind, budget: i32) -> Option<Make> {
         .find(|m| Find::made(kind, *m).value() <= budget)
 }
 
+/// The dearest of a kind that a budget buys, as well made as was wished for
+/// or as near to it as the budget reaches.
+fn best_work(kind: ItemKind, budget: i32, wish: Grade) -> Option<Find> {
+    let mut work = wish;
+    while work > Grade::Simple && craft::is_crafted(kind) {
+        let paid = Make::ALL.into_iter().rev().map(|make| Find {
+            work: Some(work),
+            ..Find::made(kind, make)
+        });
+        if let Some(find) = paid.into_iter().find(|f| f.value() <= budget) {
+            return Some(find);
+        }
+        work = work.plainer();
+    }
+    best_make(kind, budget).map(|make| Find::made(kind, make))
+}
+
 /// The dearest stone a budget buys, or one a step or two under it.
 fn stone(rng: &mut Rng, budget: i32) -> Option<GemKind> {
     let affordable: Vec<GemKind> = GemKind::ALL
@@ -386,9 +410,26 @@ fn stone(rng: &mut Rng, budget: i32) -> Option<GemKind> {
 /// leaves of the roll's worth buys a lesser thing or two beside it, and
 /// the last of it lies about as coin, in part.
 pub fn good(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Vec<Find> {
+    good_from(rng, good, budget, budget, burial, Fortune::Ordinary)
+}
+
+/// As [`good`], in a tomb with a budget of its own. `coined` is as much of
+/// this one as may lie there in coin: a rich tomb shows it in its goods.
+fn good_from(
+    rng: &mut Rng,
+    good: Good,
+    budget: i32,
+    coined: i32,
+    burial: Burial,
+    fortune: Fortune,
+) -> Vec<Find> {
     let coin = &crate::data::data().loot.coin;
-    let Some(mut out) = pieces(rng, good, budget, burial) else {
-        return share(budget, coin.pays);
+    let pieces = |rng: &mut Rng, good, budget| {
+        let wish = craft::wish(&mut craft::beside(rng, WISH), burial.rank, fortune);
+        pieces(rng, good, budget, burial, wish)
+    };
+    let Some(mut out) = pieces(rng, good, budget) else {
+        return share(budget.min(coined), coin.pays);
     };
     let spent = |finds: &[Find]| finds.iter().map(Find::value).sum::<i32>();
     let mut left = budget - spent(&out);
@@ -397,30 +438,41 @@ pub fn good(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Vec<Find>
             break;
         }
         let kind = Good::roll(rng);
-        if let Some(more) = pieces(rng, kind, left, burial) {
+        if let Some(more) = pieces(rng, kind, left) {
             left -= spent(&more);
             out.extend(more);
         }
     }
     if left >= CHANGE {
         let (least, most) = coin.change;
-        out.extend(share(left, rng.range(least as i32, most as i32) as u32));
+        let percent = rng.range(least as i32, most as i32) as u32;
+        out.extend(share(left.min(coined), percent));
     }
     out
 }
+
+/// Marks the stream of what goods were wished for, and of windfalls.
+const WISH: u64 = 0x00C4_AF7E_D001;
+const WINDFALL: u64 = 0x03A1_1F0B_7002;
 
 /// The least a roll must have left, in silver, for it to show.
 const CHANGE: i32 = 5;
 
 /// The good itself, if the budget buys one. `None` for coin, and for
 /// what the budget does not reach.
-fn pieces(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Option<Vec<Find>> {
+fn pieces(
+    rng: &mut Rng,
+    good: Good,
+    budget: i32,
+    burial: Burial,
+    wish: Grade,
+) -> Option<Vec<Find>> {
     let piece = |rng: &mut Rng, kinds: &[ItemKind]| -> Option<Find> {
         // Try the kinds in a random order from a random start.
         let start = rng.below_incl(kinds.len() as u32 - 1) as usize;
         (0..kinds.len())
             .map(|i| kinds[(start + i) % kinds.len()])
-            .find_map(|k| best_make(k, budget).map(|m| Find::made(k, m)))
+            .find_map(|k| best_work(k, budget, wish))
     };
     let geared = |rng: &mut Rng, kinds: &[ItemKind]| -> Option<Find> {
         let material = metal(rng, burial.tier);
@@ -445,8 +497,9 @@ fn pieces(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Option<Vec<
         Good::Pottery => {
             let kinds = [ItemKind::Amphora, ItemKind::Bowl, ItemKind::Urn];
             let kind = rng.choose(&kinds);
-            let find = Find::plain(kind);
-            (find.value() <= budget).then(|| vec![find])
+            // All of clay, so only the work on it is better or worse.
+            let find = best_work(kind, budget, wish)?;
+            Some(vec![find])
         }
         Good::Vessel => piece(
             rng,
@@ -463,12 +516,14 @@ fn pieces(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Option<Vec<
             let kind = rng.choose(&[ItemKind::GemRing, ItemKind::GemNecklace]);
             let gem = stone(rng, budget * 2 / 3).filter(|_| set);
             match gem {
-                Some(gem) => best_make(kind, budget - gem.price() as i32).map(|make| {
-                    vec![Find {
+                Some(gem) => {
+                    // The metal is bought with what the stone leaves.
+                    let find = best_work(kind, budget - gem.price() as i32, wish)?;
+                    Some(vec![Find {
                         gem: Some(gem),
-                        ..Find::made(kind, make)
-                    }]
-                }),
+                        ..find
+                    }])
+                }
                 None => piece(
                     rng,
                     &[
@@ -528,16 +583,14 @@ fn pieces(rng: &mut Rng, good: Good, budget: i32, burial: Burial) -> Option<Vec<
             ],
         )
         .map(|f| vec![f]),
-        Good::Figurine => best_make(ItemKind::Figurine, budget).map(|make| {
+        Good::Figurine => best_work(ItemKind::Figurine, budget, wish).map(|one| {
             // Servants for the afterlife come in companies.
-            let one = Find::made(ItemKind::Figurine, make);
             let most = (budget / one.value().max(1)).clamp(1, 4);
             vec![one; rng.range(1, most) as usize]
         }),
-        Good::Mask => best_make(ItemKind::BurialMask, budget)
-            .map(|make| vec![Find::made(ItemKind::BurialMask, make)]),
+        Good::Mask => best_work(ItemKind::BurialMask, budget, wish).map(|f| vec![f]),
         Good::OrganJar => {
-            let jar = Find::plain(ItemKind::OrganJar);
+            let jar = best_work(ItemKind::OrganJar, budget, wish)?;
             let most = (budget / jar.value().max(1)).clamp(0, 4);
             (most > 0).then(|| vec![jar; rng.range(1, most) as usize])
         }
@@ -613,6 +666,7 @@ pub(crate) struct GoodsTable<'a> {
     bias: &'a [(String, u32)],
     presence: u32,
     extra: u32,
+    fortune: Fortune,
 }
 
 impl<'a> GoodsTable<'a> {
@@ -621,6 +675,7 @@ impl<'a> GoodsTable<'a> {
             bias,
             presence: 100,
             extra: 0,
+            fortune: Fortune::Ordinary,
         }
     }
 
@@ -638,7 +693,9 @@ impl<'a> GoodsTable<'a> {
         let (low, high) = burial.rank.value();
         let mut out = Vec::new();
         for roll in 0..rolls {
-            let budget = rng.range(low, high) * burial.multiplier() / 10;
+            let usual = rng.range(low, high) * burial.multiplier() / 10;
+            let times = craft::windfall(&mut craft::beside(rng, WINDFALL));
+            let budget = usual * times * self.fortune.percent() as i32 / 100;
             let kind = match (burial.rank, roll) {
                 (Rank::Warrior, 0) => {
                     if rng.percent(70) {
@@ -650,7 +707,17 @@ impl<'a> GoodsTable<'a> {
                 (Rank::Priest, 0) => Good::Writing,
                 _ => Good::roll_in(rng, self.bias),
             };
-            out.extend(good(rng, kind, budget, burial));
+            // One thing that nobody can account for is a treasure, and a
+            // well made one, not a hundred feet of rope.
+            let (kind, fortune) = if times > 1 {
+                let treasures = [Good::Jewellery, Good::Vessel, Good::Figurine, Good::Mask];
+                let one = craft::beside(rng, WINDFALL).choose(&treasures);
+                (one, Fortune::Ransom)
+            } else {
+                (kind, self.fortune)
+            };
+            let coined = usual * craft::coin_most() / 100;
+            out.extend(good_from(rng, kind, budget, coined, burial, fortune));
         }
         if rng.percent(burial.rank.notable()) {
             out.push(notable(rng, burial));
@@ -700,17 +767,20 @@ impl World {
     /// Mound wealth changes the number of offerings. Both mounds and
     /// districts favour goods of their own kind.
     pub(crate) fn goods_table_at(&self, at: crate::GridPos) -> GoodsTable<'static> {
+        let fortune = self.fortune_at(at);
         if let Some(profile) = self.burial_profile_at(at) {
             return GoodsTable {
                 bias: profile.bias(),
                 presence: profile.presence(),
                 extra: profile.extra(),
+                fortune,
             };
         }
-        GoodsTable::ordinary(
-            self.district_at(at)
-                .map_or(&[], |d| d.theme().loot_bias.as_slice()),
-        )
+        let theme = self.district_at(at).map(|d| d.theme());
+        GoodsTable {
+            fortune,
+            ..GoodsTable::ordinary(theme.map_or(&[], |t| t.loot_bias.as_slice()))
+        }
     }
 
     fn grave_goods(&mut self, burial: Burial, id: StructureId) -> Vec<Find> {
@@ -743,6 +813,7 @@ impl World {
         item.notable = find.notable;
         // A stone is a stone until someone who knows them looks.
         item.identified = find.gem.is_none();
+        self.settle_craft(id, find.work);
         Some(id)
     }
 

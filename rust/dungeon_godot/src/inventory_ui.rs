@@ -483,6 +483,11 @@ impl IControl for InventoryUi {
             let corner = self.mouse
                 - (Vector2::new(h.grab.0 as f32, h.grab.1 as f32) + Vector2::splat(0.5)) * CELL;
             draw_item(&mut p.c, art, it, Rect2::new(corner, size));
+        } else if let Some(id) = under {
+            if let Some(area) = self.rect_of(world, storage, id) {
+                let corner = self.base().get_position();
+                crate::craft_ui::card(&mut p, world.item(id), area, corner);
+            }
         }
     }
 
