@@ -2064,7 +2064,8 @@ func _alone_deep() -> void:
 
 
 func _alone() -> void:
-	for what in ["rat_pack", "bone_walker", "shambler", "grave_beetle", "ghoul"]:
+	for what in ["rat_pack", "bone_walker", "shambler", "grave_beetle", "ghoul",
+			"barrow_hound", "barrow_bowman", "cairn_walker", "keener", "pyre_dead", "oathman"]:
 		game.deep_line(what, true)
 
 
@@ -3907,6 +3908,9 @@ func _run_restock() -> void:
 	game.restock_line("post")
 	if not game.do_in_reach("Take the trail"):
 		return _fail("the trail leads out again")
+	# Nor is it about a gang met on the way, and the toll it asks.
+	for what in ["rival_looter", "gang_leader"]:
+		game.deep_line(what, true)
 	var robbed: Vector2i = game.robbed_mound()
 	if robbed.x < 0:
 		return _fail("a mound has a gang's mark on it")
