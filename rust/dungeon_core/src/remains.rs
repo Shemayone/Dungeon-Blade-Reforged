@@ -17,7 +17,7 @@
 //! become somebody's with [`World::name_remains`].
 //!
 //! Some of the cairns are older than the rest ([`choose_first_cairns`]).
-//! Nobody in them was burned, and in half of them the grave is a pit that
+//! Nobody in them was burned, and in a quarter of them the grave is a pit that
 //! has to be dug out ([`StructureKind::PitGrave`]).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -1369,6 +1369,6 @@ mod tests {
             "{cairns} cairns, {first} of the Bronze Age, {pits} pits, {urns} mounds with urns"
         );
         assert!(first * 5 >= cairns, "{first} of {cairns}");
-        assert!(pits * 4 >= first, "{pits} of {first}");
+        assert!(pits * 8 >= first, "{pits} of {first}");
     }
 }

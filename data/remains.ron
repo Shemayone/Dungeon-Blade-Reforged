@@ -8,9 +8,11 @@
 (
     // Of the cairns with no urn in them, in the hundred, how many are of
     // the Bronze Age, and in how many of those the grave is a pit. Robbed
-    // and trapped graves stay as they are, so about half end up as pits.
+    // and trapped graves stay as they are, so about one in four or five ends
+    // up a pit. Much above that, a looter without a shovel gets too poor
+    // (tests/campaign.rs).
     bronze: 70,
-    pits: 85,
+    pits: 45,
     // Turns, stamina and the check to dig a pit grave out with a shovel.
     dig: (base_turns: 30, skill: Toil, difficulty: Standard, stamina: 3),
     // Turns to gather a skeleton into a bundle, and to lay one out again.
