@@ -302,17 +302,17 @@ impl IControl for HudUi {
                     front::FAINT,
                 );
             }
-            // What the one under the pointer does, to the left of the list.
+            // What the one under the pointer does, under the hand bar, clear of the
+            // fight.
             let under = self.noted.or_else(|| move_at(&game, pointer));
             if let Some(n) = under.filter(|n| *n < rows && !game.context_open()) {
                 let m = world.weapon_moves()[n];
-                let row = move_row(n, rows);
                 let bar = game
                     .live_target()
                     .and_then(|t| world.move_barred(t, m.id))
                     .or_else(|| (!world.player().character.can_make(&m)).then(|| m.need()))
                     .unwrap_or_else(|| m.id.price());
-                let area = front::rect(row.position.x - 566.0, row.position.y - 12.0, 560.0, 47.0);
+                let area = front::rect(706.0, HAND_ORIGIN.y + HAND_CELL + 16.0, 566.0, 47.0);
                 page.c.draw_rect(area, BACKING);
                 page.outline(area, front::LINE);
                 let line =
