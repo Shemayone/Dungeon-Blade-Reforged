@@ -143,7 +143,10 @@ pub struct Game {
     seed: u64,
     messages: Vec<String>,
     hover: Option<(i32, i32)>,
+    /// How close the map is seen, and what was asked for: the nearest
+    /// step that shows figures even (`zoom.rs`) depends on the window.
     zoom: f32,
+    zoom_wish: f32,
     /// The creature the attack keys go for.
     target: Option<ActorId>,
     death_panel: Option<Gd<godot::classes::PanelContainer>>,
@@ -283,6 +286,7 @@ impl INode2D for Game {
             messages: Vec::new(),
             hover: None,
             zoom: 2.0,
+            zoom_wish: 2.0,
             target: None,
             death_panel: None,
             help_panel: None,
@@ -1697,6 +1701,7 @@ impl Game {
         if let Some(creation) = &mut self.creation {
             creation.queue_redraw();
         }
+        self.set_zoom(self.zoom_wish);
     }
 
     /// The scripted drivers start at the title, even on a fresh save.
@@ -1774,7 +1779,7 @@ impl Game {
         self.anim_time = 0.0;
         self.clear_the_ground();
         self.enter_play();
-        self.set_zoom(3.0);
+        self.set_zoom(4.0);
         self.show_log();
         self.refresh_ui();
     }
@@ -7406,10 +7411,18 @@ impl Game {
         };
         // Frame both sides of the conversation above the reply panel.
         let offset = if self.dialogue_open() {
-            crate::dialogue_ui::CAMERA_OFFSET / self.zoom
+            crate::dialogue_ui::CAMERA_OFFSET
         } else {
-            Vector2::new(-shift / self.zoom, 0.0)
+            Vector2::new(-shift, 0.0)
         };
+        // At rest the map lies on whole pixels of the screen.
+        let stretch = self.stretch();
+        let centre = self.base().get_viewport_rect().size / 2.0 * stretch;
+        let slide = offset * stretch;
+        let offset = Vector2::new(
+            crate::zoom::whole(centre.x, slide.x),
+            crate::zoom::whole(centre.y, slide.y),
+        ) / (self.zoom * stretch.x).round();
         if let Some(camera) = &mut self.camera {
             if camera.get_offset() != offset {
                 camera.set_offset(offset);
@@ -7981,17 +7994,38 @@ impl Game {
             Key::Y => self.act(Action::Parley(dungeon_core::faction::Approach::Yield)),
             Key::ESCAPE if self.inventory_visible() => self.set_inventory_visible(false),
             Key::ESCAPE | Key::F10 => self.open_menu(String::new()),
-            Key::KP_ADD | Key::EQUAL | Key::PLUS => self.set_zoom(self.zoom + 0.25),
-            Key::KP_SUBTRACT | Key::MINUS => self.set_zoom(self.zoom - 0.25),
+            Key::KP_ADD | Key::EQUAL | Key::PLUS => self.step_zoom(true),
+            Key::KP_SUBTRACT | Key::MINUS => self.step_zoom(false),
             _ => {}
         }
     }
 
+    /// What the window scales the game's 1280 by 720 by. The two ways
+    /// may differ by a hair, where the window is not a whole 16 to 9.
+    fn stretch(&self) -> Vector2 {
+        self.base()
+            .get_viewport()
+            .map(|v| v.get_stretch_transform().scale())
+            .filter(|s| s.x > 0.0 && s.y > 0.0)
+            .unwrap_or(Vector2::ONE)
+    }
+
+    /// Shows the map as close as asked, or at the step nearest to it.
     fn set_zoom(&mut self, zoom: f32) {
-        self.zoom = zoom.clamp(0.5, 4.0);
+        let stretch = self.stretch();
+        let step = crate::zoom::nearest(stretch.x, zoom);
+        self.zoom_wish = zoom;
+        self.zoom = step as f32 / stretch.x;
         if let Some(camera) = &mut self.camera {
-            camera.set_zoom(Vector2::splat(self.zoom));
+            camera.set_zoom(Vector2::splat(step as f32) / stretch);
         }
+    }
+
+    /// One step closer or farther.
+    fn step_zoom(&mut self, closer: bool) {
+        let stretch = self.stretch().x;
+        let now = crate::zoom::nearest(stretch, self.zoom);
+        self.set_zoom(crate::zoom::next(stretch, now, closer) as f32 / stretch);
     }
 
     /// Sends one player action to the world and plays back what happened.

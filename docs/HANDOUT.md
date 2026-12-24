@@ -1621,3 +1621,14 @@ Petr asked for more variety in the maps of the bigger tombs. Drawn as pictures, 
 - **`maze_map`, an example of the core,** draws a field's crypts and maze as pictures and checks first rolls by the hundred. Use it after any change to the generator.
 
 Saves are not changed: a field already visited stays as it was, and the new shapes are met in fields not yet made. A seed now gives another field than before.
+
+### Even figures and the camp's small map, 24 December 2026 (save version 79, unchanged)
+
+Two faults from the art direction review. At 1920 by 1080 every dot of a figure fell on one and a half screen pixels, so some came out twice as wide as others, and the camp's small map was a grey box.
+
+- **The zoom goes in even steps (`zoom.rs`).** A step is a whole number of screen pixels to a dot of the ground: 1, 2, 4, 6 and so on, between half and four times. The old quarter steps were uneven at nearly every size of window. At 1, the farthest, every second dot of a figure is left out, which is even too.
+- **The usual view at 1920 by 1080 shows more of the field.** Twice was even at 1280 by 720, 2560 by 1440 and 3840 by 2160 and is unchanged there. At 1920 by 1080 it lay between two steps. The farther was taken: 30 tiles by 17, where the closer has 15 by 8 with the log over the lowest three, too few to see an attack coming from the south. + goes to the closer one.
+- **The map rests on whole pixels**, also when the view slides aside for the pack or a talk.
+- **The camp's small map** has green ground, earth lanes, brown tents, the red alehouse, and the signpost in the blue of the ways out.
+
+The zoom is not kept from one game to the next.
