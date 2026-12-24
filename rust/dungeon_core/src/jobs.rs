@@ -749,6 +749,10 @@ impl World {
         if self.death().is_none() {
             let p = self.player_mut();
             p.stamina = p.stamina_max();
+            if let Some(at) = self.village_croft() {
+                self.player_mut().pos = at;
+                self.refresh_sight();
+            }
             events.push(Event::Message(text().croft.clone()));
         }
     }
@@ -1032,6 +1036,20 @@ mod tests {
         assert!(w.leads().iter().all(|l| !l.open));
         let e = w.perform(Action::Say(Key::of("nan_liked")));
         assert!(e.contains(&Event::Blocked));
+    }
+
+    #[test]
+    fn whoever_has_the_key_wakes_in_the_croft() {
+        let (mut w, mut shelf) = (camp(7), MemoryShelf::default());
+        down(&mut w, &mut shelf);
+        w.qa_jobs("Hallams Well").unwrap();
+        w.qa_village("evening");
+        w.qa_village("sele");
+        let day = w.day();
+        say(&mut w, "sele_croft");
+        assert_eq!(w.day(), day + 1);
+        let place = w.village_place().unwrap();
+        assert!(place.starts_with("The Hallams' croft"), "{place}");
     }
 
     #[test]

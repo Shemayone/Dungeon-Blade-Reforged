@@ -1760,7 +1760,7 @@
             then: []),
         (id: "far_true", who: Farrier, root: true, when: [Water([Found])], does: Some(WaterTrue), feels: 2,
             ask: "I found the hill. It's the one with the wet side.",
-            answer: "He looks at the fire. It has not been out since his father lit it. He asks if you would mind it until dark, and you do. When he comes back there is clay on him to the knee, and nothing in his hands. \"I'd worked out what to say to him. All the way up,\" says [farrier]. \"Then I got there, and I said, it's [farrier].\" He turns his good ear to you, and you haven't said anything. \"Mending's half, for you. I don't want to talk about it.\"",
+            answer: "He looks at the fire. It has not been out since his father lit it. He asks you to keep it in while he's gone, and you do. When he comes back there is clay on him to the knee, and nothing in his hands. \"I'd worked out what to say to him. All the way up,\" says [farrier]. \"Then I got there, and I said, it's [farrier].\" He turns his good ear to you, and you haven't said anything. \"Mending's half, for you. I don't want to talk about it.\"",
             then: []),
         (id: "far_stay", who: Farrier, root: true, when: [Water([Found])], does: Some(WaterStay), feels: 2,
             ask: "Its own jars are full. It goes home when it has done yours. I'd leave it be.",

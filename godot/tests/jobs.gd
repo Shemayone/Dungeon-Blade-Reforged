@@ -97,6 +97,9 @@ static func run(test: Node) -> void:
 		return test._fail("It is one of theirs who has done all that. " + line)
 
 	# How it takes one it shuns, and one of its own.
+	game.village_line("evening bar")
+	game.do_in_reach("Talk to")
+	await test._key(KEY_ESCAPE)
 	for word in ["-8", "9"]:
 		game.jobs_line("word " + word)
 		line = game.village_line("evening bar")
@@ -108,12 +111,15 @@ static func run(test: Node) -> void:
 		await test._shot("%02d_the_alewife_at_%s" % [n + 2, "shunned" if word == "-8" else "home"])
 		n += 1
 		await test._key(KEY_1)
+		await test._key(KEY_TAB)
 		await test._shot("%02d_the_counter_at_%s" % [n + 2, "shunned" if word == "-8" else "home"])
 		n += 1
 		await test._key(KEY_ESCAPE)
 	if not game.village_talk("sele") or not await _say(test, "sleep at the croft"):
 		return test._fail("The croft is open. " + game.dialogue_line())
 	await _settle(test)
+	if test.game.dialogue_line() != "":
+		await test._key(KEY_ESCAPE)
 	await test._shot("16_a_night_at_the_croft")
 	await test._finish()
 

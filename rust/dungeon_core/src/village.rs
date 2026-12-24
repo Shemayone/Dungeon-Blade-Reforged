@@ -759,6 +759,15 @@ impl World {
             .expect("the green is open")
     }
 
+    /// A place to stand inside the Hallams' croft.
+    pub(crate) fn village_croft(&self) -> Option<GridPos> {
+        let p = placed().iter().find(|p| p.site == Site::Croft)?;
+        let (x, y) = p.outside();
+        (2..p.size().1)
+            .map(|up| GridPos::new(SURFACE, x, y - up))
+            .find(|at| self.is_passable(*at) && self.actor_at(*at).is_none())
+    }
+
     /// The name of the ground the looter stands on.
     pub fn village_place(&self) -> Option<String> {
         let here = self.player().pos;
