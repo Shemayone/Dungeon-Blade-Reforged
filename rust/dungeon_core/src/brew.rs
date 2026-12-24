@@ -1126,6 +1126,7 @@ impl World {
                     free,
                 )
             }
+            kind if kind.is_artifact() => return self.artifact_label(id),
             _ => return self.oddment_label(id),
         })
     }
@@ -1150,7 +1151,7 @@ impl World {
     /// How far a flame lights: its kind's reach, and more on bright oil.
     pub fn flame_radius(&self, id: ItemId) -> Option<i32> {
         let item = self.item(id);
-        if let Some(radius) = item.eternal_radius() {
+        if let Some(radius) = item.shine() {
             return Some(radius);
         }
         let radius = (item.kind.light_radius()? - self.maze_gloom()).max(1);
@@ -1197,6 +1198,9 @@ impl World {
         } else {
             cost::MOVE_ITEM_IN_A_FIGHT
         };
+        if let Some(spent) = self.use_artifact(id, events) {
+            return spent;
+        }
         if let Some(spent) = self.use_oddment(id, events) {
             return spent;
         }

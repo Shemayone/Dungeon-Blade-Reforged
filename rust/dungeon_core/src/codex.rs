@@ -1076,6 +1076,7 @@ fn rite_facts(r: Ritual) -> Vec<(String, String)> {
 fn item_group(kind: ItemKind) -> &'static str {
     use ItemKind as K;
     match kind.def().category {
+        _ if kind.is_artifact() => "Artifacts",
         ItemCategory::Weapon => "Weapons",
         ItemCategory::Wearable => "Armour and clothing",
         ItemCategory::Container => "Containers",
@@ -1243,6 +1244,7 @@ fn item_price(kind: ItemKind) -> String {
     let order = match kind {
         ItemKind::WoodenMug => Fare::Mug,
         ItemKind::BeerSkin => Fare::Beer,
+        _ if kind.is_artifact() => return crate::artifacts::words().price.clone(),
         _ => return kind.def().price.to_string(),
     };
     silver(data().camp.fare[order as usize].tenths)
@@ -1264,6 +1266,7 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
     ];
     if let Some(type_row) = rows.first_mut() {
         type_row.1 = match item_group(kind) {
+            "Artifacts" => "Artifact".into(),
             "Weapons" => "Weapon".into(),
             "Armour and clothing" => "Armour and clothing".into(),
             "Containers" => "Container".into(),
@@ -1290,6 +1293,7 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
         None if kind == ItemKind::Gem => {
             rows.push(("Value".to_string(), "by the stone: see [[gem]]".to_string()))
         }
+        None if kind.is_artifact() => rows.push(("Price".to_string(), item_price(kind))),
         None => rows.push(("Price".to_string(), format!("{} silver", item_price(kind)))),
     }
     if d.bundle > 1 {

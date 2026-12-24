@@ -651,6 +651,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         }
         // Hafted things: a shaft with a head whose shape tells them apart.
         K::Spear
+        | K::OldStandfast
         | K::Axe
         | K::Handaxe
         | K::TwoHandedAxe
@@ -662,7 +663,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
                 .width(thick)
                 .done();
             match kind {
-                K::Spear => c
+                K::Spear | K::OldStandfast => c
                     .draw_line_ex(p(0.5, 0.02), p(0.5, 0.2), steel)
                     .width(thick * 1.6)
                     .done(),
@@ -860,7 +861,9 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::CollarPlate
         | K::ScabbardFittings
         | K::AmberBeads
-        | K::GlassBeads => {
+        | K::GlassBeads
+        | K::OtterClasp
+        | K::HearthRing => {
             c.draw_arc_ex(p(0.5, 0.5), unit * 0.24, 0.6, 5.7, 16, gold)
                 .width(thick)
                 .done();
@@ -874,7 +877,13 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::CandleHolder
         | K::IncenseBurner
         | K::HandBell
-        | K::BronzeMirror => {
+        | K::BronzeMirror
+        | K::LampbearersHelm
+        | K::MournersHood
+        | K::CrownOfTheLowDoor
+        | K::TitheScales
+        | K::GravewifesThimble
+        | K::QuietHand => {
             c.draw_rect(boxed(0.3, 0.16, 0.4, 0.5), gold);
             c.draw_rect(boxed(0.44, 0.66, 0.12, 0.2), gold);
         }
@@ -888,6 +897,9 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::FamilyPapers
         | K::GraveCloth
         | K::IvoryBox
+        | K::ReedWhistle
+        | K::SmithKingsNail
+        | K::ReckonersTally
         | K::ArcaneSpellbook
         | K::BloodSpellbook
         | K::NecromancySpellbook => {

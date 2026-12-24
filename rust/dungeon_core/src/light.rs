@@ -215,7 +215,7 @@ impl World {
         self.items
             .iter()
             .enumerate()
-            .filter(|(_, item)| item.lit || item.eternal())
+            .filter(|(_, item)| item.lit || item.shines())
             .filter_map(|(i, item)| {
                 let pos = match item.location {
                     ItemLocation::Ground(pos) => pos,
@@ -234,7 +234,7 @@ impl World {
             .iter()
             .flatten()
             .copied()
-            .filter(|i| self.item(*i).lit || self.item(*i).eternal())
+            .filter(|i| self.item(*i).lit || self.item(*i).shines())
             .max_by_key(|i| self.item(*i).fuel)
     }
 
@@ -270,7 +270,9 @@ impl World {
                 continue;
             }
             if let Some(radius) = self.flame_radius(item) {
-                let kind = if crate::oddments::is_lamp(self.item(item).kind) {
+                let kind = if crate::oddments::is_lamp(self.item(item).kind)
+                    || self.item(item).kind == ItemKind::LampbearersHelm
+                {
                     LightKind::Lamp
                 } else {
                     LightKind::Flame
@@ -478,7 +480,7 @@ impl World {
         let windy = self.weather_at(self.player().pos, crate::road::Weather::Wind);
         let gust = crate::road::rules().wind_torch_percent;
         for (i, item) in self.items.iter_mut().enumerate() {
-            if !item.lit || item.eternal() {
+            if !item.lit || item.shines() {
                 continue;
             }
             let burnt = if windy && item.kind == ItemKind::Torch {

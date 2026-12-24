@@ -149,8 +149,9 @@ pub fn check(
     difficulty: Difficulty,
     modifiers: Vec<Modifier>,
 ) -> CheckResult {
-    let dice = (rng.range(1, 6) as u8, rng.range(1, 6) as u8);
-    resolve(character, skill, difficulty, modifiers, dice)
+    let mut roll = || (rng.range(1, 6) as u8, rng.range(1, 6) as u8);
+    let first = resolve(character, skill, difficulty, modifiers, roll());
+    character.recount(first, roll)
 }
 
 /// A check with the dice given, for tests and for replaying a roll.
@@ -181,9 +182,10 @@ pub fn check_against(
     target: i32,
     mut modifiers: Vec<Modifier>,
 ) -> CheckResult {
-    let dice = (rng.range(1, 6) as u8, rng.range(1, 6) as u8);
+    let mut roll = || (rng.range(1, 6) as u8, rng.range(1, 6) as u8);
     modifiers.extend(standing_modifiers(character, skill));
-    resolve_against(character, skill, target, None, modifiers, dice)
+    let first = resolve_against(character, skill, target, None, modifiers, roll());
+    character.recount(first, roll)
 }
 
 /// A check against a plain target with the dice and the full list of

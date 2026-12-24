@@ -244,6 +244,9 @@ pub struct Character {
     /// Derived, as the mood is.
     #[serde(skip)]
     blade_hunger: bool,
+    /// The reckoner's tally, while the looter is doing something.
+    #[serde(skip)]
+    pub(crate) tally: crate::artifacts::Tally,
 }
 
 impl Default for Character {
@@ -257,6 +260,7 @@ impl Default for Character {
             thirst: 0,
             mood_check: 0,
             blade_hunger: false,
+            tally: Default::default(),
         }
     }
 }

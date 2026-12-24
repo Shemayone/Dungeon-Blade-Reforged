@@ -4,7 +4,7 @@
 // size:    cells in a pack, (width, height).
 // slots:   where it can be worn or held.
 // weight:  of one, in tenths of a stone.
-// price:   in silver. For gear it is the price in iron, in average
+// price:   in silver, and 0 for the twelve artifacts only. For gear it is the price in iron, in average
 //          condition. Grave goods with `makes` are priced by what they are
 //          made of instead: copper (or clay), bronze, silver, gold.
 // storage: cells inside it, for things that hold other things.
@@ -180,4 +180,17 @@
     (id: Sack, name: "sack", category: Container, size: (1, 2), slots: [OffHand], weight: 5, price: 3, storage: (4, 4)),
     (id: Pack, name: "pack", category: Container, size: (2, 2), slots: [Bag], weight: 20, price: 40, storage: (7, 6)),
     (id: Urn, name: "urn", category: Container, size: (2, 2), slots: [MainHand, OffHand], weight: 50, price: 3, storage: (2, 2), fragile: true),
+    // The twelve artifacts. They have no price: nobody buys one.
+    (id: TitheScales, name: "tithe scales", category: Tool, size: (1, 1), weight: 5, price: 0),
+    (id: OtterClasp, name: "otter clasp", category: Tool, size: (1, 1), slots: [Trinket], weight: 2, price: 0),
+    (id: HearthRing, name: "hearth ring", category: Tool, size: (1, 1), slots: [Trinket], weight: 0, price: 0),
+    (id: LampbearersHelm, name: "lampbearer's helm", category: Wearable, size: (2, 2), slots: [Head], weight: 25, price: 0, armour: (Head, 3)),
+    (id: ReedWhistle, name: "reed whistle", category: Tool, size: (1, 1), weight: 0, price: 0),
+    (id: SmithKingsNail, name: "smith-king's nail", category: Tool, size: (1, 1), weight: 5, price: 0),
+    (id: ReckonersTally, name: "reckoner's tally", category: Tool, size: (1, 1), weight: 2, price: 0),
+    (id: QuietHand, name: "quiet hand", category: Tool, size: (1, 1), slots: [Trinket], weight: 2, price: 0),
+    (id: OldStandfast, name: "old standfast", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 0, weapon: (damage: 5, edge: Pointed, to_hit: 2, reach: true, light: true)),
+    (id: GravewifesThimble, name: "gravewife's thimble", category: Tool, size: (1, 1), weight: 0, price: 0),
+    (id: MournersHood, name: "mourner's hood", category: Wearable, size: (1, 1), slots: [Head], weight: 5, price: 0),
+    (id: CrownOfTheLowDoor, name: "crown of the low door", category: Wearable, size: (2, 1), slots: [Head], weight: 10, price: 0, armour: (Head, 1)),
 ]

@@ -32,8 +32,8 @@
     ],
     fortunes: [
         (id: Poor, share: 200, percent: 45, lift: 0),
-        (id: Ordinary, share: 600, percent: 95, lift: 0),
-        (id: Rich, share: 150, percent: 150, lift: 0),
+        (id: Ordinary, share: 600, percent: 99, lift: 0),
+        (id: Rich, share: 150, percent: 130, lift: 0),
         (id: Hoard, share: 42, percent: 300, lift: 1),
         (id: Ransom, share: 8, percent: 1000, lift: 2),
     ],

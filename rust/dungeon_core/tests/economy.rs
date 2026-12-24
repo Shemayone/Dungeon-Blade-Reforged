@@ -538,8 +538,8 @@ fn nothing_sells_for_more_than_it_costs() {
     // in every make.
     let mut walked = 0;
     for &kind in ItemKind::ALL {
-        // Coin is not sold. It is money.
-        if kind == ItemKind::Coins {
+        // Coin is not sold, it is money, and nobody trades in artifacts.
+        if kind == ItemKind::Coins || kind.is_artifact() {
             continue;
         }
         for make in Make::ALL {

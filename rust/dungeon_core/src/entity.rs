@@ -771,6 +771,19 @@ pub enum ItemKind {
     SmallGod,
     IvoryBox,
     LiddedJar,
+    // The twelve artifacts
+    TitheScales,
+    OtterClasp,
+    HearthRing,
+    LampbearersHelm,
+    ReedWhistle,
+    SmithKingsNail,
+    ReckonersTally,
+    QuietHand,
+    OldStandfast,
+    GravewifesThimble,
+    MournersHood,
+    CrownOfTheLowDoor,
 }
 
 impl ItemKind {
@@ -926,6 +939,18 @@ impl ItemKind {
         ItemKind::SmallGod,
         ItemKind::IvoryBox,
         ItemKind::LiddedJar,
+        ItemKind::TitheScales,
+        ItemKind::OtterClasp,
+        ItemKind::HearthRing,
+        ItemKind::LampbearersHelm,
+        ItemKind::ReedWhistle,
+        ItemKind::SmithKingsNail,
+        ItemKind::ReckonersTally,
+        ItemKind::QuietHand,
+        ItemKind::OldStandfast,
+        ItemKind::GravewifesThimble,
+        ItemKind::MournersHood,
+        ItemKind::CrownOfTheLowDoor,
     ];
 
     /// The kind's row in the item file.
@@ -1591,7 +1616,7 @@ mod tests {
             let def = kind.def();
             assert!(!def.name.is_empty());
             assert!(def.weight <= 120, "{kind:?}");
-            assert!(def.price > 0, "{kind:?}");
+            assert_eq!(def.price == 0, kind.is_artifact(), "{kind:?}");
         }
         assert_eq!(ItemKind::ChainmailCoat.weight(), 120);
         assert!(ItemKind::Urn.is_fragile() && !ItemKind::Sword.is_fragile());

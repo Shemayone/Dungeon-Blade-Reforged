@@ -553,6 +553,9 @@ impl World {
         {
             return true;
         }
+        if self.mourned_by(id) && actor.hits_taken == 0 && actor.mind.state != State::Hunting {
+            return true;
+        }
         let Some(rung) = self.mark_rung() else {
             return false;
         };

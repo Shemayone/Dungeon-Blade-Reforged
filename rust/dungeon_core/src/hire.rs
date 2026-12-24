@@ -1153,7 +1153,7 @@ impl World {
     pub(crate) fn hand_nerve(&mut self, h: usize, events: &mut Vec<Event>) -> bool {
         // He has lain next to worse, and would not leave anybody; and she
         // would have to go up by herself.
-        if self.is_own_hand(h) {
+        if self.is_own_hand(h) || self.has_on(crate::ItemKind::HearthRing) {
             return true;
         }
         let hand = &self.hire.hands[h];
@@ -2652,6 +2652,13 @@ mod tests {
         assert_eq!(held.hire().hands[h].lot, Lot::Out);
         let events = wait(&mut held, 5);
         assert!(!messages(&events).contains("morale"));
+        // By the hearth ring there is nothing to hold against.
+        let mut warm = w.clone();
+        let ring = crate::entity::ItemLocation::Equipped(crate::EquipSlot::Trinket);
+        warm.spawn_item(crate::ItemKind::HearthRing, ring);
+        for _ in 0..40 {
+            assert!(warm.hand_nerve(h, &mut Vec::new()));
+        }
         // Bad dice: they run, and are soon gone, to the camp or for good.
         let mut ran = with_luck(&w, |w| {
             let events = w.perform(Action::Wait);

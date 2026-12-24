@@ -68,7 +68,7 @@ pub struct Art {
 }
 
 /// The file name the art set uses for a thing: its name with spaces and
-/// dashes turned into underscores.
+/// dashes turned into underscores, and apostrophes left out.
 /// The file an item's picture is in: by its kind, or by the stone for a
 /// gem someone has named.
 fn item_slug(item: &Item) -> String {
@@ -130,6 +130,7 @@ pub(crate) fn princess_look(wyrm: &dungeon_core::wyrm::WyrmState) -> &'static st
 
 fn slug(name: &str) -> String {
     name.chars()
+        .filter(|c| *c != '\'')
         .map(|c| if c == ' ' || c == '-' { '_' } else { c })
         .collect()
 }
