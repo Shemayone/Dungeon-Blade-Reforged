@@ -129,6 +129,8 @@ pub enum StructureKind {
     Fallen(crate::gate::Fallen),
     /// A dead animal (`wildlife.rs`). base_turns is the day it fell.
     Carcass(crate::wildlife::Carcass),
+    /// A piece of the stone circle or the ruined tower (`landmarks.rs`).
+    Landmark(crate::landmarks::Fixture),
 }
 
 /// Small things that dress a chamber.
@@ -228,6 +230,7 @@ impl StructureKind {
             Self::Dweller(who) => who.name(),
             Self::Fallen(who) => who.name(),
             Self::Carcass(what) => what.name(),
+            Self::Landmark(piece) => piece.name(),
         }
     }
 
@@ -296,6 +299,7 @@ impl StructureKind {
             Self::Dweller(who) => who.examine(),
             Self::Fallen(who) => who.examine(),
             Self::Carcass(what) => what.examine(),
+            Self::Landmark(piece) => piece.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -459,12 +463,16 @@ impl Structure {
             | StructureKind::BuildingPart
             | StructureKind::Prop(_)
             | StructureKind::Signpost => true,
+            StructureKind::Landmark(_) => !self.gone,
             _ => false,
         }
     }
 
     /// Whether it hides what is behind it. A grate and a hole do not.
     pub fn blocks_sight(&self) -> bool {
+        if let StructureKind::Landmark(piece) = self.kind {
+            return piece.hides() && !self.gone;
+        }
         self.blocks_movement()
             && !matches!(
                 self.kind,

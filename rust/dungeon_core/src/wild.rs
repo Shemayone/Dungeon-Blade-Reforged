@@ -136,7 +136,8 @@ fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
         if h == map().village() {
             crate::village::raise(&mut world);
         }
-        let middle = ground::open_ways(&mut world, h, &[]);
+        let mouth = crate::landmarks::raise(&mut world, seed, h);
+        let middle = ground::open_ways(&mut world, h, mouth.as_slice());
         world.build_camp_without_post(middle);
         world.player_mut().pos = middle;
         world
@@ -277,6 +278,7 @@ impl World {
         }
         if level == SURFACE && !self.at_camp() && self.country.at.is_none() {
             self.sow();
+            self.landmark_turn(events);
         }
         if !self.on_open_land(self.player().pos) || self.country.met.is_some() || self.in_village()
         {
@@ -425,7 +427,14 @@ fn change_ground(
         (Some(kept), Some(h)) if kept.mounds.is_empty() && lone_tombs(seed).contains_key(&h) => {
             make(seed, h, watch)
         }
-        (Some(kept), _) => kept,
+        (Some(mut kept), Some(h)) => {
+            // Walked before anything stood there.
+            if let Some(mouth) = crate::landmarks::raise(&mut kept, seed, h) {
+                ground::open_ways(&mut kept, h, &[mouth]);
+            }
+            kept
+        }
+        (Some(kept), None) => kept,
         (None, Some(h)) => make(seed, h, watch),
         (None, None) => return Err("the field in hand is not where it was left".into()),
     };
@@ -502,6 +511,8 @@ pub fn enter(
     world.wildlife_turn();
     world.look_for_tombs(h, &mut events);
     world.come_to_tomb(h, &mut events);
+    world.look_for_landmarks(h, &mut events);
+    world.come_to_landmark(&mut events);
     Ok(events)
 }
 
@@ -627,6 +638,8 @@ pub fn cross(
     world.wildlife_turn();
     world.look_for_tombs(to, &mut events);
     world.come_to_tomb(to, &mut events);
+    world.look_for_landmarks(to, &mut events);
+    world.come_to_landmark(&mut events);
     Ok(events)
 }
 

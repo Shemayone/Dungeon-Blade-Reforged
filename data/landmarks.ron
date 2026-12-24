@@ -1,0 +1,54 @@
+// The two places to visit in the open country that are no graves: the
+// stone circle and the ruined tower (rust/dungeon_core/src/landmarks.rs).
+(
+    // ground: the kinds of ground of data/country.ron each can stand on.
+    // far: turns on foot from the camp, least and most. seen: how many
+    // hexagons off it is seen from at the least.
+    places: [
+        (place: Stones, ground: ["moor", "meadow"], far: (700, 3600), seen: 1),
+        (place: Tower, ground: ["hills", "moor"], far: (1000, 5400), seen: 2),
+    ],
+
+    // ---- the Counting Stones
+    // Tiles from the middle to each of the twelve.
+    ring: 7,
+    // Turns to count them, once a day.
+    count_turns: 30,
+    // What the count comes to on a day, and its chance in the sum of all.
+    counts: [(Eleven, 25), (Twelve, 20), (Thirteen, 25), (Fourteen, 20), (Fifteen, 10)],
+    // Dread that eleven brings and thirteen takes away.
+    uneasy: 2,
+    calm: 3,
+    // Silver laid down to have the true count, what of it is lost, and the
+    // turns it takes.
+    coins: (12, 1),
+    coin_turns: 40,
+    // What lies at the foot of the one that is no stone, beside coin.
+    grave: (item: Necklace, make: Gold, silver: 60),
+
+    // ---- the Toll Tower
+    // 1 to 5: wall, and how high it still stands. r: a low heap of it.
+    // S: the stair, which can be climbed. h: the hearth. .: floor.
+    tower: [
+        "443345532",
+        "4SS.....2",
+        "5.......1",
+        "5...h...r",
+        "4........",
+        "3.......r",
+        "2r....r..",
+        "r..r.....",
+    ],
+    // Turns to climb it, and the hexagons that are seen from the top.
+    climb_turns: 20,
+    view: 3,
+    // Turns to go over the hearth, once a day, and the silver in the box
+    // under it.
+    look_turns: 10,
+    toll: 55,
+    // Who has the fire tonight: chances in the sum of all.
+    guests: [(Nobody, 5), (Crew, 3), (Scavenger, 2)],
+    // Turns after dark until they come, when somebody is there already.
+    late: 360,
+    fire_light: 5,
+)

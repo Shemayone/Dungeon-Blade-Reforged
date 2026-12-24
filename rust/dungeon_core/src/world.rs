@@ -140,6 +140,8 @@ pub enum Interaction {
     Butcher,
     /// Gather what grows there (`wayside.rs`).
     Pick,
+    /// Count the stones, climb the tower and so on (`landmarks.rs`).
+    Landmark(crate::landmarks::LandmarkAct),
 }
 
 impl Interaction {
@@ -161,6 +163,7 @@ impl Interaction {
             Self::Attack(Blow::Aimed(Location::Legs)) => "Aim for the legs",
             Self::Attack(Blow::Aimed(Location::Arms)) => "Aim for the arms",
             Self::Attack(Blow::Shot) => "Shoot",
+            Self::Attack(Blow::Move(m)) => m.name(),
             Self::Shove => "Shove",
             Self::Break => "Break open",
             Self::Work(job) => job.label(),
@@ -186,6 +189,7 @@ impl Interaction {
             Self::SearchFallen => "Search",
             Self::Butcher => "Butcher",
             Self::Pick => &crate::wayside::words().pick,
+            Self::Landmark(act) => act.label(),
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -335,6 +339,7 @@ pub struct World<
     Way = crate::wayside::Wayside,
     Hamlet = crate::village::Village,
     Fray = crate::melee::Melee,
+    Marks = crate::landmarks::Landmarks,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -618,6 +623,9 @@ pub struct World<
     /// What the creatures here have taken and what they are about to do,
     /// and the moves the looter knows by sight (`melee.rs`).
     pub(crate) melee: Fray,
+    /// The stone circle or the tower on the ground in hand, and what the
+    /// looter knows of both (`landmarks.rs`).
+    pub(crate) landmarks: Marks,
 }
 
 impl World {
@@ -760,6 +768,7 @@ impl World {
             wayside: Default::default(),
             village: Default::default(),
             melee: Default::default(),
+            landmarks: Default::default(),
         }
     }
 
@@ -1632,6 +1641,11 @@ impl World {
                         .into_iter()
                         .map(|act| (target, Interaction::Below(act))),
                 );
+                out.extend(
+                    self.landmark_acts(s)
+                        .into_iter()
+                        .map(|act| (target, Interaction::Landmark(act))),
+                );
                 if self.plant_of(s).is_some() {
                     out.push((target, Interaction::Pick));
                 }
@@ -1831,6 +1845,9 @@ impl World {
                 }
                 if self.can_shoot(a) {
                     out.push((target, Interaction::Attack(Blow::Shot)));
+                }
+                for m in self.moves_against(a) {
+                    out.push((target, Interaction::Attack(Blow::Move(m))));
                 }
                 if near {
                     out.push((target, Interaction::Shove));

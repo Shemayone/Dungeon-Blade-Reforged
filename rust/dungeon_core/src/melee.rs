@@ -512,12 +512,13 @@ impl World {
     }
 
     /// What a blow that took `hits` does to the part it landed on. Called
-    /// once the Hits are off and the creature still stands.
+    /// once the Hits are off and the creature still stands. A blow that
+    /// `maims` ruins the part with any wound at all.
     pub(crate) fn wound_part(
         &mut self,
         id: ActorId,
         part: Option<Location>,
-        blow: Blow,
+        maims: bool,
         edge: Edge,
         hits: u32,
         events: &mut Vec<Event>,
@@ -536,7 +537,7 @@ impl World {
             if !h.maimed.contains(&at) {
                 let marks = h.marks.entry(at).or_default();
                 *marks += 1;
-                if serious || matches!(blow, Blow::Aimed(_)) || *marks >= 2 {
+                if serious || maims || *marks >= 2 {
                     h.marks.remove(&at);
                     h.maimed.push(at);
                     maimed = Some(at);
@@ -716,6 +717,21 @@ impl World {
     /// Whether the last blow, now pushed, was at something wide open.
     pub(crate) fn caught_open(&self, id: ActorId) -> bool {
         self.melee.caught == Some(id)
+    }
+
+    /// Left open by the looter's own doing, for the turn after this one.
+    pub(crate) fn lay_open(&mut self, id: ActorId, events: &mut Vec<Event>) {
+        if self.melee.tells.contains_key(&id) {
+            return self.shove_breaks(id, events);
+        }
+        self.melee.open.insert(id, self.melee.acts + 1);
+    }
+
+    /// Too big to be pulled, pushed or staggered, or with no body or too
+    /// many of them.
+    pub(crate) fn stands_firm(&self, id: ActorId) -> bool {
+        let kind = self.actor(id).kind;
+        odds(kind).is_empty() || kind.stats().is_none_or(|s| s.might >= RULES.blunt.steady)
     }
 
     fn leave_open(&mut self, id: ActorId) {
@@ -1148,26 +1164,12 @@ mod tests {
         w.actors[id.0 as usize].grabbing = true;
         w.actors[id.0 as usize].hits_taken = 1;
         let mut events = Vec::new();
-        w.wound_part(
-            id,
-            Some(Location::Arms),
-            Blow::Aimed(Location::Arms),
-            Edge::Edged,
-            1,
-            &mut events,
-        );
+        w.wound_part(id, Some(Location::Arms), true, Edge::Edged, 1, &mut events);
         assert!(!w.actor(id).grabbing && !w.combat_stats(id).unwrap().grabs);
         assert!(said(&events, "arm hangs"));
         assert_eq!(w.limping(id, HERE, 100), 100, "not on its legs yet");
         w.actors[id.0 as usize].hits_taken = 3;
-        w.wound_part(
-            id,
-            Some(Location::Legs),
-            Blow::Strike,
-            Edge::Edged,
-            2,
-            &mut events,
-        );
+        w.wound_part(id, Some(Location::Legs), false, Edge::Edged, 2, &mut events);
         assert_eq!(w.limping(id, HERE, 100), 200);
         assert_eq!(w.limping(id, HERE.offset(1, 0), 100), 100, "it stood still");
     }
@@ -1182,7 +1184,7 @@ mod tests {
             w.wound_part(
                 id,
                 Some(Location::Body),
-                Blow::Strike,
+                false,
                 Edge::Pointed,
                 1,
                 &mut events,
@@ -1203,14 +1205,7 @@ mod tests {
             let id = foe(&mut w, kind, 1, 0);
             w.actors[id.0 as usize].hits_taken = 2;
             let mut events = Vec::new();
-            w.wound_part(
-                id,
-                Some(Location::Body),
-                Blow::Strike,
-                Edge::Edged,
-                2,
-                &mut events,
-            );
+            w.wound_part(id, Some(Location::Body), false, Edge::Edged, 2, &mut events);
             assert_eq!(w.is_bleeding(id), bleeds, "{kind:?}");
             w.bleed_turn(RULES.bleed.every - 1, &mut events);
             assert_eq!(w.actor(id).hits_taken, 2);

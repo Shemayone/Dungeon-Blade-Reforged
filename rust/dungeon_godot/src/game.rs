@@ -195,7 +195,7 @@ Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step b
 Out in the country: Enter on the map walks the ground you stand on, < goes back to the map, and the next hexagon lies past the edge.
 
 FIGHTING
-Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
+Tab: choose a target.   F: strike or shoot.   H: heavy blow.   3 and 4: the moves of the weapon in hand.   G: guard.   Y: yield to a gang.
 P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 
 THINGS
@@ -766,6 +766,9 @@ impl INode2D for Game {
                         self.anim_time as f32,
                     );
                 }
+                if open_country {
+                    self.landmark_ground(&mut canvas, pos);
+                }
                 let drawn =
                     self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
                 for s in &cell.structures {
@@ -829,6 +832,12 @@ impl INode2D for Game {
                     }
                     if let StructureKind::Fallen(who) = st.kind {
                         if !self.art.fallen(&mut canvas, who, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Landmark(_) = st.kind {
+                        if !self.landmark_piece(&mut canvas, pos, hovered, beat) {
                             paint::structure(&mut canvas, st, at);
                         }
                         continue;
@@ -1011,6 +1020,7 @@ impl INode2D for Game {
 
         if open_country {
             self.draw_crowns(&mut canvas, (x0, y0, x1, y1));
+            self.landmark_crowns(&mut canvas);
         }
         if camp || self.world.player().pos.level == 0 {
             self.art
@@ -2440,6 +2450,34 @@ impl Game {
         GString::from(self.world.melee_line().as_str())
     }
 
+    /// Shows the note of a move as if the pointer were on its line, for the
+    /// test scripts. Anything below 0 takes it away.
+    #[func]
+    fn note_move(&mut self, n: i32) {
+        if let Some(hud) = &mut self.hud {
+            hud.bind_mut().noted = usize::try_from(n).ok();
+        }
+    }
+
+    /// The moves of the weapon in hand against the marked creature, for the
+    /// test scripts: "Lunge: ready; Parting cut: You can't reach that."
+    #[func]
+    fn moves_line(&self) -> GString {
+        let line: Vec<String> = self
+            .world
+            .weapon_moves()
+            .into_iter()
+            .map(|m| {
+                let why = match self.live_target() {
+                    Some(t) => self.world.move_barred(t, m.id),
+                    None => Some("nothing is marked".into()),
+                };
+                format!("{}: {}", m.id.name(), why.unwrap_or("ready".into()))
+            })
+            .collect();
+        GString::from(line.join("; ").as_str())
+    }
+
     /// The animals of the woods here, for the test scripts, which can set
     /// some down or drop one dead first (`World::qa_wildlife`).
     #[func]
@@ -2572,6 +2610,26 @@ impl Game {
             }
         }
         GString::from(self.world.wayside_line().as_str())
+    }
+
+    /// The stone circle and the tower, for the test scripts, which can put
+    /// the looter by one of them first (`World::qa_landmark`).
+    #[func]
+    fn landmark_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_landmark(&what.to_string());
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.landmark_line().as_str())
     }
 
     /// Keeps the map in step with the looter: open while they are out in
@@ -5930,6 +5988,7 @@ impl Game {
             let over = Rect2::new(at, Vector2::splat(TILE));
             self.art.village_front(canvas, tile, over);
         }
+        self.landmark_over(canvas, tile, Rect2::new(at, Vector2::splat(TILE)));
         let level = self.world.current_level();
         for y in tile.y + 1..=tile.y + 2 {
             for x in tile.x - 1..=tile.x + 1 {
@@ -7550,6 +7609,23 @@ impl Game {
         }
     }
 
+    /// Keys 3 and 4: a move of the weapon in hand, at the marked creature
+    /// or the nearest it can be made against.
+    fn weapon_move(&mut self, n: usize) {
+        match self.world.nth_move(n) {
+            Ok(m) => {
+                if self.live_target().is_none() {
+                    self.target = self
+                        .creatures_in_view()
+                        .into_iter()
+                        .find(|id| self.world.move_barred(*id, m).is_none());
+                }
+                self.attack(Blow::Move(m));
+            }
+            Err(why) => self.log(&why),
+        }
+    }
+
     /// Shows how the expedition ended.
     fn show_death(&mut self, cause: &str) {
         self.close_region();
@@ -7831,6 +7907,10 @@ impl Game {
         }
         if !echo && !self.choosing_dig && matches!(key, Key::KEY_1 | Key::KEY_2) {
             self.belt_key(if key == Key::KEY_1 { 0 } else { 1 });
+            return;
+        }
+        if !echo && !self.choosing_dig && matches!(key, Key::KEY_3 | Key::KEY_4) {
+            self.weapon_move(if key == Key::KEY_3 { 0 } else { 1 });
             return;
         }
         if !echo
@@ -9196,6 +9276,10 @@ impl Game {
         if let Some((_, tomb, _)) = self.world.tombs_known().into_iter().find(|t| t.0 == h) {
             return Some(tomb.words().name.clone());
         }
+        let marks = self.world.landmarks_known();
+        if let Some((_, place, _)) = marks.into_iter().find(|t| t.0 == h) {
+            return Some(place.words().name.clone());
+        }
         let ground = dungeon_core::country::map().ground(h);
         let (name, _) = dungeon_core::country::words().ground.get(&ground.key)?;
         Some(name.clone())
@@ -9281,6 +9365,7 @@ impl Game {
             spots,
             cairns: self.world.cairns_known().into_iter().collect(),
             tombs: self.world.tombs_known(),
+            landmarks: self.world.landmarks_known(),
             herbs: (abroad && self.world.herbs_here()).then(|| {
                 let w = dungeon_core::wayside::words();
                 let time = dungeon_core::road::duration(dungeon_core::wayside::forage_turns());
@@ -9672,6 +9757,13 @@ impl Game {
             }
         }
         if here.level == 0 {
+            if let Some((place, at)) = self.world.landmark_middle() {
+                pins.push(Pin {
+                    cell: (at.x, at.y),
+                    kind: PinKind::Place,
+                    text: place.words().name.clone(),
+                });
+            }
             for pin in self.world.lead_pins() {
                 pins.push(Pin {
                     cell: (pin.at.x, pin.at.y),
@@ -10057,6 +10149,12 @@ impl Game {
         if std::mem::take(&mut self.choosing_dig) {
             if button == MouseButton::LEFT {
                 self.act(Action::Dig(tile));
+            }
+            return;
+        }
+        if let Some(n) = crate::hud_ui::move_at(self, point) {
+            if button == MouseButton::LEFT {
+                self.weapon_move(n);
             }
             return;
         }
@@ -10478,6 +10576,13 @@ impl Game {
             InteractionTarget::Actor(a) => {
                 let name = self.world.actor_name(a);
                 match action {
+                    Interaction::Attack(Blow::Move(m)) => format!(
+                        "{}: {name} ({}% to hit, {}. {})",
+                        m.name(),
+                        self.world.attack_chance(a, Blow::Move(m)),
+                        m.price(),
+                        m.words().note.trim_end_matches('.')
+                    ),
                     Interaction::Attack(blow) => format!(
                         "{} ({}%)",
                         match blow {

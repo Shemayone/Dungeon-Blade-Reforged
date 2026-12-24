@@ -549,6 +549,34 @@ Petr: "I would like for jewelry and artistic object to have same system of gener
 - **Measured** in `tests/economy.rs`, which now holds the spread as well as the middle: a field is worth 59,750 at the median (59,400 before), one barrow in a hundred over 875 against a median of 120, the richest of 1,908 was 5,881, and the dearest single thing in forty fields fetched 4,800.
 - **Older saves:** what was already found has no description. Graves not yet opened follow the new rules.
 
+### Moves of a weapon, 24 December 2026 (no save change)
+
+Petr took "Moves for each weapon: a spear, an axe and a mace would each get attacks of their own", direction C of the melee probe.
+
+- **Built:** eighteen moves, two for every kind of weapon and one for each digging tool. `weapon_moves.rs`, `data/weapon_moves.ron`, `data/text/weapon_moves.ron`. A page in the encyclopedia and three more cases in the scripted run `combat`.
+- **On keys 3 and 4, always in that order.** The list over the hands shows their price and lights up when one can be made. They are in the right-click menu as well, with the chance and what they do.
+- **Opened by rating, not bought.** The first at 1, the second at 3, in Melee. Daggers also answer to Stealth, two-handed weapons to Might, tools to Toil, and bows to Marksmanship alone. So every background has moves from its first day with its own weapon, and no perk had to be taken away or added.
+- **A move does something a strike cannot,** and costs breath for it. Stamina hardly comes back in a fight, so it is what limits them. None is simply a harder blow, except where it needs an opening.
+- **They answer heavy moves.** Parting cut and Slip past leave the marked tile and strike on the way. Drive back, Hook, Ringing blow, Ground-shaker and Send flying break the move off, each on its own terms.
+- **Big things hold their ground.** A Might of 10 or more, a swarm or a spirit cannot be pushed, pulled round or staggered.
+- **Wide moves pass by friends.** Hired hands, and anybody not fighting the looter, are never struck by one.
+- **Fists, torches and the probing pole have none.**
+- **What they are worth,** in 40 fights each by a looter who reads heavy moves and answers them, without and with the moves: axe against a wight 27% and 80%, two-handed axe 17% and 50%, dagger 80% and 95%, sword against two ghouls 47% and 97%. They are no cure for bad timing: a spear that pushes a wight off every time, where a step aside would do, falls from 92% to 75%. `the_worth_of_the_moves` prints the whole table.
+
+### The stone circle and the ruin, 24 December 2026 (save version 80)
+
+Petr's "All five." to a list of what was left, of which the fifth: "the stone circle and the ruin from the map mockup aren't built."
+
+- **Built:** `landmarks.rs` with `data/landmarks.ron` and `data/text/landmarks.ron`, sprites for both from `tools/art/landmarks.py`, marks on the map, encyclopedia pages `counting_stones` and `toll_tower`, scripted run `landmarks`.
+- **One of each in a game, on another hexagon every time,** as with the lone tombs. The draw is made after the cairns' and the tombs' and from a stream of its own, so those stay where they were in games begun before.
+- **They are places to visit and not places to dig.** The circle gives a small effect a day, good or bad by the day and never by a roll, and has one secret. The tower gives a view, a one-time find and a night's shelter at a risk.
+- **The circle's secret ends it.** Whoever opens the grave under the odd stone has the gold and has to fight for it, and loses the daily count for good. That is the choice.
+- **The count is the day's.** Going back to an earlier save or trying again changes nothing.
+- **The tower's guests are ordinary gangs,** with the talk, trade, truce and fight those already have. The ash tells beforehand whether they come, so the night is a choice too.
+- **No meeting is rolled for a night at the hearth.** The guests are its risk, on half of all nights, where camp on the map has the risk of its ground.
+- **Whoever tells of lone tombs tells of these,** the nearest first.
+- **Nothing owed.** All of the second mockup is built.
+
 ### The hired hands, Maelis and the Whisperers in the new style, 24 December 2026 (no save change)
 
 Petr saw them beside the figures of the time and chose "Use all ten".
@@ -589,7 +617,7 @@ The probe (100 fights a cell on main 04dc190) found one good button. A plain str
 - **Faults of the probe put right:** Initiative does something (how soon a creature moves once it has seen the looter), a kill on a pushed roll cleaves, and `tests/balance.rs` counts a graze as the Hit it is. Its thief and warrior are compared by the wounds a win costs them, since by the live rule a thief does kill a bone-walker about as fast.
 - **What it comes to,** win rate and wounds taken, trading blows against answering (100 fights): warrior against a wight 38% and 96%, knight against two ghouls 79% and 97%, gravedigger against two bone-walkers 29% and 86%. The thief still loses to two ghouls either way (0% and 11%), and should not be fighting them.
 - **No dice moved.** Where a blow lands and when a move comes are worked out from the moment, not rolled, so replays and other tests keep theirs.
-- **Still owed:** moves that belong to a weapon (direction C of the probe).
+- ~~Still owed: moves that belong to a weapon (direction C of the probe).~~ Done, see above.
 
 ### The village on the moor, 23 December 2026 (save version 78)
 
@@ -694,7 +722,7 @@ Petr: the map round the camp "needs refreshment", then "what about making hexago
 - **A field that is walked into is found for nothing.** The old diggers still sell the ways, which saves the search and says what lies there.
 - **One field at a time.** Hands are hired for a trip, partners settle at the camp's post and the field left behind restocks from the looter's coming home, so the way from one field to the next leads by the camp.
 - **Nothing in the pack works out there.** The looter has no place on a level, so eating, dressing wounds and light wait until they go in somewhere. A night in the open costs what a night's sleep does.
-- **Still owed, after Petr has played it:** the stone circle and the ruin (the village, the lone tombs and gathering herbs have entries of their own above), all of them in the second mockup.
+- **What was still owed is built:** the village, the lone tombs, gathering herbs, the stone circle and the ruin have entries of their own above.
 
 ### An editor for branches, 23 December 2026 (no save change)
 
