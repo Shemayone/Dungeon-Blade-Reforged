@@ -1,0 +1,34 @@
+// The last chamber of the Long Tally: a bowl that wants a tenth of all
+// the looter carries, and a grate that goes by it.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_tally",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (3, 3),
+    under: House,
+    rows: [
+        "#################",
+        "####....4....####",
+        "####.5.....5.####",
+        "########9########",
+        "#...............#",
+        "#.o..7.....7..o.#",
+        "#...............#",
+        "#.o.....1.....o.#",
+        "#...............#",
+        "3.o...........o.#",
+        "#...............#",
+        "#######XXX#######",
+    ],
+    places: [
+        ('1', Bowl),
+        ('3', Verse),
+        ('4', Prize(Plinth)),
+        ('5', Structure(Dressing(Candles))),
+        ('7', Waker),
+        ('9', Gate),
+    ],
+    pieces: [],
+    puzzle: Tithe,
+)

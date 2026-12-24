@@ -962,6 +962,7 @@ impl World {
             .as_ref()
             .is_some_and(|r| r.current().profile == "deep_field")
             && self.player().pos.level == MAZE
+            && self.delve_here().is_none()
     }
 
     /// The buyer's row for the errand she has open.

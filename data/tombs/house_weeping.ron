@@ -1,0 +1,31 @@
+// The last chamber of the Weeping Walk: a walk bent round a wall that
+// runs with water, with a mourner at every turn of it.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_weeping",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (5, 5),
+    under: House,
+    rows: [
+        "#######################",
+        "#####.............#####",
+        "###........4........###",
+        "##....6.........6....##",
+        "#....~~~.......~~~....#",
+        "#...~~~~~.....~~~~~...#",
+        "#...~~###########~~...#",
+        "#..6~#############~6..#",
+        "#...~#############~...#",
+        "##...#############...##",
+        "##....###########....##",
+        "###.................###",
+        "#####.............#####",
+        "##########XXX##########",
+    ],
+    places: [
+        ('4', Prize(Altar)),
+        ('6', Sleeper(MourningShade)),
+    ],
+    pieces: [],
+)

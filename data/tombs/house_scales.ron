@@ -1,0 +1,38 @@
+// The last chamber of the Reckoning House: two pans to be brought level,
+// and a grate behind whoever goes in to what is on the plinth.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_scales",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (2, 2),
+    under: House,
+    rows: [
+        "#######################",
+        "#######....4....#######",
+        "#######.6.....6.#######",
+        "#######.........#######",
+        "###########9###########",
+        "#.2......o...o......2.#",
+        "#..1...............1..#",
+        "#.2......o...o......2.#",
+        "#........7...7........#",
+        "###########8###########",
+        "########.......########",
+        "########5.....5########",
+        "########.......########",
+        "##########XXX##########",
+    ],
+    places: [
+        ('1', Scale),
+        ('2', Goods),
+        ('4', Prize(Plinth)),
+        ('5', Structure(Dressing(Candles))),
+        ('6', Sleeper(BoneWalker)),
+        ('7', Waker),
+        ('8', Fall),
+        ('9', Gate),
+    ],
+    pieces: [],
+    puzzle: Scales(goods: [Amphora, Bowl, Plate, Goblet, Chalice, DrinkingHorn]),
+)
