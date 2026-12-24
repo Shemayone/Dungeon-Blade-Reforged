@@ -8059,7 +8059,16 @@ impl Game {
             }
         }
         let abroad = self.world.abroad().is_some();
+        let stood = self.world.player().pos;
         let events = self.perform_recorded(action);
+        // A bed somebody offers may be at the other end of the village.
+        if matches!(action, Action::Say(_)) && self.world.player().pos != stood {
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+        }
         if matches!(
             action,
             Action::AnswerGhost(..)

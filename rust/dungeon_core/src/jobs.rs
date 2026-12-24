@@ -1050,6 +1050,7 @@ mod tests {
         assert_eq!(w.day(), day + 1);
         let place = w.village_place().unwrap();
         assert!(place.starts_with("The Hallams' croft"), "{place}");
+        assert!(w.is_visible(w.player().pos), "somewhere with a view");
     }
 
     #[test]
@@ -1227,12 +1228,10 @@ mod tests {
                 .find(|o| o.label.starts_with("The bed"))
                 .unwrap()
         };
-        let row = crate::data::data()
-            .camp
-            .stock
-            .iter()
-            .position(|s| s.trader == Trader::Farrier)
-            .unwrap();
+        let stock = &crate::data::data().camp.stock;
+        let rows: Vec<usize> = (0..stock.len())
+            .filter(|i| stock[*i].trader.of_village())
+            .collect();
         let mut asked = Vec::new();
         for (word, regard, tenths) in [
             (-4, Regard::Shunned, 21),
@@ -1246,11 +1245,15 @@ mod tests {
             assert_eq!(bed(&w).note == text().no_bed, regard == Regard::Shunned);
             let nan = w.villagers().iter().any(|v| v.id == "nan");
             assert_eq!(nan, regard != Regard::Shunned);
-            asked.push(w.buy_price(row).unwrap());
+            let prices = rows.iter().map(|r| w.buy_price(*r).unwrap());
+            asked.push(prices.collect::<Vec<_>>());
         }
         // Goods cost a friend what they cost a stranger.
-        assert!(asked[0] > asked[1]);
-        assert_eq!(asked[1..], [asked[1]; 3]);
+        assert!(asked[0]
+            .iter()
+            .zip(&asked[1])
+            .all(|(cold, usual)| cold > usual));
+        assert!(asked[2] == asked[1] && asked[3] == asked[1]);
     }
 
     #[test]

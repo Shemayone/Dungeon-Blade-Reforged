@@ -1777,13 +1777,19 @@ impl World {
         } else {
             100
         };
-        Some(whole(
-            list * percent / 100 * (100 + self.mark_surcharge()) / 100
-                * (100 + self.scarcity(row)) as u32
-                / 100
-                * calm
-                / 100,
-        ))
+        let price = list * percent / 100 * (100 + self.mark_surcharge()) / 100
+            * (100 + self.scarcity(row)) as u32
+            / 100
+            * calm
+            / 100;
+        // Nobody there finds change for a looter the village shuns.
+        let grudging =
+            stock.trader.of_village() && self.village_regard() == crate::jobs::Regard::Shunned;
+        Some(whole(if grudging {
+            price.div_ceil(10) * 10
+        } else {
+            price
+        }))
     }
 
     /// The item's worth with its stone named, in tenths.
