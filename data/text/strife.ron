@@ -1,0 +1,42 @@
+// The dead and the vermin against the living who are not the looter.
+//
+// Slots: {beast} the creature, {who} the person ("Marta Pell", "one of the
+// Salt Crew"), {gang} the band's own name.
+(
+    // A creature leaves what it was doing for them.
+    turns_on: [
+        "The {beast} has seen {gang}. It goes for {who}.",
+        "The {beast} turns its head towards {gang}, and then the rest of it follows.",
+    ],
+    // One lone person, a scavenger.
+    turns_on_one: [
+        "The {beast} has seen {who}, and goes after them.",
+    ],
+    // They stand and fight.
+    stands: [
+        "\"Here! Here, on me!\" {gang} close up against the {beast}.",
+        "{gang} put down what they were carrying and pick up steel.",
+    ],
+    // A bad wound on one of them.
+    hurt: [
+        "The {beast} catches {who} badly.",
+        "{who} goes to one knee under the {beast}, and gets up again.",
+    ],
+    // The one they followed goes down, and then the rest have had enough.
+    leader_falls: [
+        "{who} is down. For a moment nobody has the lantern, and then somebody does.",
+        "{who} goes down under it. \"Close up,\" says one of the others. \"Close up!\"",
+    ],
+    breaks: [
+        "That is enough for {gang}. They run for it, the hurt between the whole.",
+        "{gang} break. A lantern goes bobbing away between the stones.",
+    ],
+    // The looter struck down what was at them.
+    helped: [
+        "{who} looks at the {beast} on the floor, and then at you. \"That one was ours. Thank you for it.\"",
+        "\"You could have let it eat us,\" says {who}. \"We will remember that you did not.\"",
+    ],
+    helped_one: [
+        "{who} looks at the {beast} on the floor, and then at you, and takes a hand off the knife.",
+    ],
+)

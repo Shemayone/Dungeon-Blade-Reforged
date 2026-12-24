@@ -412,7 +412,7 @@ pub(crate) struct Heavy {
 
 impl World {
     /// A stream of its own for one question about one creature now.
-    fn lot(&self, id: ActorId, about: u64) -> Rng {
+    pub(crate) fn lot(&self, id: ActorId, about: u64) -> Rng {
         Rng::new(
             self.time.wrapping_mul(0x9E37_79B9)
                 ^ (u64::from(id.0) << 40)

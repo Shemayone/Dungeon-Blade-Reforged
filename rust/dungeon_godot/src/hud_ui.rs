@@ -24,8 +24,8 @@ const MINI_CELL: f32 = 4.0;
 const HAND_CELL: f32 = 44.0;
 const HAND_ORIGIN: Vector2 = Vector2::new(1280.0 - 6.0 - 4.0 * 52.0, 720.0 - 236.0 - 70.0);
 
-/// The card of the marked target, over the hand bar.
-const TARGET_W: f32 = 280.0;
+/// The card of the marked target, under the minimap.
+const TARGET_W: f32 = 270.0;
 const TARGET_H: f32 = 76.0;
 
 const STAMINA: Color = Color::from_rgba8(96, 170, 86, 255);
@@ -228,11 +228,11 @@ impl IControl for HudUi {
         }
 
         // ---- the marked target -------------------------------------------
-        if let Some(target) = game.live_target().filter(|_| !game.inventory_visible()) {
-            let area = Rect2::new(
-                Vector2::new(1280.0 - 8.0 - TARGET_W, HAND_ORIGIN.y - 24.0 - TARGET_H),
-                Vector2::new(TARGET_W, TARGET_H),
-            );
+        // Under the minimap, clear of the figures round the looter.
+        let shown = !game.inventory_visible() && game.sister_portrait().is_none();
+        if let Some(target) = game.live_target().filter(|_| shown) {
+            let corner = MINI.end();
+            let area = front::rect(corner.x - TARGET_W, corner.y + 6.0, TARGET_W, TARGET_H);
             let mut page = front::Page::overlay(self.to_gd().upcast());
             crate::melee_ui::target(&mut page, world, &world.coming(), target, area);
         }

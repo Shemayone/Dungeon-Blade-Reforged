@@ -1,6 +1,6 @@
 # Combat probe
 
-**Answer a heavy move.** Two fights were added on 24 December 2026. In the sixth, a thief faces a bone-walker: guard until the tile underfoot is marked, step up, and strike while it is in blue brackets. In the seventh a wight sweeps three tiles at once. The rules are in [melee.rs](../../rust/dungeon_core/src/melee.rs) and [melee.ron](../../data/melee.ron). The rolls quoted below were taken before that, and seed 7 now runs differently: creatures wind up in some of the turns in which they struck.
+**Answer a heavy move.** Three fights were added on 24 December 2026. In the sixth, a thief faces a bone-walker: guard until the tile underfoot is marked, step up, and strike while it is in blue brackets. In the seventh a wight sweeps three tiles at once. An eighth sets two ghouls on three diggers beside you: press . to watch, or strike one down and be thanked. The rules are in [melee.rs](../../rust/dungeon_core/src/melee.rs) and [melee.ron](../../data/melee.ron). The rolls quoted below were taken before that, and seed 7 now runs differently: creatures wind up in some of the turns in which they struck.
 
 **Try the warrior fight.** Run `build.bat --combat`, press F6 three times, then Tab, G, F, F. On the last F, watch the gold chevron move between attackers while the red square stays west. The eastern walker grazes the warrior for three stamina. The northern walker fumbles, and the warrior turns the spear north for a free blow. A new action skips the remaining pictures. The log already has all five rolls.
 
@@ -80,6 +80,7 @@ From the repository root on Windows, run `build.bat --combat`. With a built, imp
 | Mage | Period | Wound and body diagram |
 | Thief, to be answered | G until the marks, Up, F | Marked tile, the miss, blue brackets |
 | Thief against a wight | G until the marks, Left, Right | Three marked tiles |
+| Diggers and ghouls | Period | Blows between others, no dice in the log |
 
 **F5** restarts the same seed. **F4 / F6** step back or forward through fights. **F7** hides or restores the guide. **F9** saves a PNG and a matching text file. **Esc** quits. The probe uses default combat bindings in memory and its own save folder under `user://combat-probe`.
 

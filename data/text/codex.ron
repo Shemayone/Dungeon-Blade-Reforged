@@ -400,6 +400,7 @@
                         "The dead never break. The living and vermin roll 2d6 against their morale after a serious wound, and run on a higher roll. A gang rolls together when one of them falls.",
                         "Vermin that close with a looter holding a light must check morale before they bite.",
                         "A looter who walks at a turn a step outpaces anything with a pace above 1. J runs, at a point of stamina a step.",
+                        "Rival looters and scavengers are hunted too. Whoever stands nearer to a creature has it on them.",
                         "Creatures give up about 30 turns after losing sight of the looter. Most of the dead will not leave their district, but those that take stairs will follow up them.",
                         "Y yields to a gang that has the upper hand.",
                     ],
@@ -2368,6 +2369,15 @@
                 (
                     heading: "Meeting a gang",
                     text: ["A gang's mood is rolled when it first sees the looter, and shifted by how earlier gangs were treated. A gang may be wary, greedy, friendly, hostile or desperate. It can be talked to with [[empathy|Empathy]], paid or haggled with by [[bargain|Bargain]], threatened, helped, fought or left alone. Y yields to a gang that has the upper hand."],
+                ),
+                (
+                    heading: "Gangs and the dead",
+                    text: ["What is awake in the barrows goes for the nearest of the living, and that need not be the looter. Gangs, expeditions and scavengers are hunted like anybody else. A gang puts its work down and fights, and may break and run. The [[tomb_cultist|cult's people]] are let alone."],
+                    list: [
+                        "A creature busy with a gang has not noticed the looter: walk past, or strike it from behind.",
+                        "Striking down what is at a gang the looter has not dealt with yet makes peace with it, and is spoken of by the others.",
+                        "Those who fall leave what they carried.",
+                    ],
                 ),
                 (
                     heading: "Between expeditions",

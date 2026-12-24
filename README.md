@@ -172,7 +172,9 @@ Deer, rabbits, foxes and boar live in the woods and on the land beside them. The
 
 In a fight, the red square marks your chosen foe. A gold chevron at someone's feet shows who is striking. Watch for the arrow, the flash where a blow lands and the word beside the target. A wound names the part struck. Replies play in order. You can act again at once to skip the rest of the exchange. The log keeps the rolls.
 
-Watch what your foe is about to do. Most creatures now and then put their whole weight into one blow, and the tiles it will land on glow red a turn ahead. You always have one turn to answer: step off the marks, guard, or shove, and the words over its head say which will serve. A heavy blow that lands on nothing leaves the creature wide open, in blue brackets, for your next one. The card at the bottom right shows your foe's head, arms, body and legs. Maim an arm and it strikes weakly, maim a leg and it falls behind you. **Aimed blows** on the right-click menu choose the place. Edges make flesh bleed, points slip past armour and blunt weapons stagger; the log adds up the damage of every blow.
+Watch what your foe is about to do. Most creatures now and then put their whole weight into one blow, and the tiles it will land on glow red a turn ahead. You always have one turn to answer: step off the marks, guard, or shove, and the words over its head say which will serve. A heavy blow that lands on nothing leaves the creature wide open, in blue brackets, for your next one. The card under the map shows your foe's head, arms, body and legs. Maim an arm and it strikes weakly, maim a leg and it falls behind you. **Aimed blows** on the right-click menu choose the place. Edges make flesh bleed, points slip past armour and blunt weapons stagger; the log adds up the damage of every blow.
+
+You are not the only thing worth eating down there. The dead go for rival gangs, expeditions and scavengers too, whoever is nearest. Slip past while they are busy, lead one into the other, or strike a ghoul down beside a gang and be thanked for it.
 
 ## Magic and spilled liquids
 
@@ -273,7 +275,7 @@ cargo test -p dungeon_core
 cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets --test campaign
 ```
 
-To try seven repeatable fights, run `build.bat --combat` on Windows or `godot --path godot res://tests/combat.tscn` after building and importing. F5 restarts a fight, F6 changes opponents and F9 captures the screen and rolls. The [combat probe](docs/combat/README.md) shows what to look for.
+To try eight repeatable fights, run `build.bat --combat` on Windows or `godot --path godot res://tests/combat.tscn` after building and importing. F5 restarts a fight, F6 changes opponents and F9 captures the screen and rolls. The [combat probe](docs/combat/README.md) shows what to look for.
 
 To try magic, run `build.bat --magic` or `godot --path godot res://tests/magic.tscn`. Press Z and Enter to cast, then F6 to try the next case. The [magic probe](docs/magic/README.md) replays the original casting examples from version 0.8. For the current rules see the [ritual guide](docs/magic/rites.md). The price appears beside the caster and the result at the target. A new action interrupts the animation. Green chevrons mark magical allies and the strip below the bars counts remaining turns.
 

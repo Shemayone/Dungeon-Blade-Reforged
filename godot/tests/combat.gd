@@ -17,6 +17,8 @@ const CASES := [
 	  "hint": "When the tile under you is marked, step off it. Then strike.", "keys": [] },
 	{ "id": "sweep", "title": "Thief against wight",
 	  "hint": "The marks cover its whole side. Step straight back.", "keys": [] },
+	{ "id": "strife", "title": "Three diggers against two ghouls",
+	  "hint": "Press . to watch, or strike a ghoul down beside them.", "keys": [] },
 ]
 
 func _init() -> void:
@@ -61,7 +63,7 @@ func _capture_all() -> void:
 			return
 		var fight: Dictionary = CASES[n]
 		await _key(KEY_TAB)
-		if game.in_view("") != (3 if fight.id == "flanks" else 1):
+		if game.in_view("") != { "flanks": 3, "strife": 5 }.get(fight.id, 1):
 			return _fail("Wrong opponents for " + fight.id)
 		var initial: String = game.qa_combat_state()
 		await _snap(fight.id + "_00_target")
@@ -74,6 +76,11 @@ func _capture_all() -> void:
 					return _fail("Time passed with no input")
 		if fight.id in ["answer", "sweep"]:
 			await _answer(fight.id)
+			if failed:
+				return
+			continue
+		if fight.id == "strife":
+			await _watch()
 			if failed:
 				return
 			continue
@@ -149,3 +156,19 @@ func _answer(id: String) -> void:
 	else:
 		await _key(KEY_RIGHT)
 	await _snap(id + "_after")
+
+# Stand by while the dead and the living settle it between them.
+func _watch() -> void:
+	if not "ghoul" in game.strife_line():
+		return _fail("The ghouls should be after the gang: " + game.strife_line())
+	var shown := false
+	for turn in 12:
+		await _key(KEY_PERIOD)
+		if game.qa_combat_frame() != "":
+			shown = true
+			await _snap("strife_%02d_blow" % (turn + 1))
+		if game.strife_line() == "":
+			break
+	await _snap("strife_after")
+	if not shown:
+		return _fail("Nobody struck a blow in twelve turns")
