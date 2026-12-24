@@ -18,13 +18,15 @@ import numpy as np
 from PIL import Image
 
 import beasts
+import company
 import folk
 import heroes
 from heroes import FIST, Kit
 from players import NAMES
 from sculpt import Fig
 
-ALL = {**heroes.ALL, **folk.ALL, **beasts.ALL}
+ALL = {**heroes.ALL, **folk.ALL, **beasts.ALL, **company.ALL}
+FALLEN = {**beasts.FALLEN, **company.FALLEN}
 ART = Path(__file__).resolve().parents[2] / "godot" / "art"
 OUT = ART / "heroic"
 HELD = ["sword", "blade", "hungry", "speaking", "greatsword", "dagger", "spear", "pole", "axe", "greataxe",
@@ -166,8 +168,13 @@ def shared():
 def creature(name):
     """Two beats at rest, a blow and the fallen."""
     f = model(name)
-    down = beasts.FALLEN.get(name, Fig.lie)(f)
+    down = FALLEN.get(name, Fig.lie)(f)
     return {f"creatures/{name}": strip([f.done(0), f.done(3), model(name, strike=True).done(), down.done()])}
+
+
+def spirit(name):
+    """A Whisperer: still, speaking, kneeling and watching."""
+    return {f"creatures/{name}": strip(company.POSED[name]())}
 
 
 def work(job):
@@ -184,6 +191,7 @@ def save(sheets):
 
 def main(only):
     jobs = [("looter", n) for n in NAMES] + [("tool", k) for k in HELD + OFF] + [("creature", n) for n in ALL if n not in NAMES]
+    jobs += [("spirit", n) for n in company.POSED]
     jobs += [("seated", n) for n in NAMES]
     jobs = [j for j in jobs if not only or j[1] in only]
     with ProcessPoolExecutor() as pool:
