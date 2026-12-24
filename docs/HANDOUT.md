@@ -549,6 +549,14 @@ Petr's "All five." to a list of what was left, of which the fifth: "the stone ci
 - **Whoever tells of lone tombs tells of these,** the nearest first.
 - **Nothing owed.** All of the second mockup is built.
 
+### The hired hands, Maelis and the Whisperers in the new style, 24 December 2026 (no save change)
+
+Petr saw them beside the figures of the time and chose "Use all ten".
+
+- **Built:** the man at the hiring post, the man-at-arms, torchbearer and porter, Maelis chained, asleep and awake, and the three Whisperers, in `tools/art/company.py` and `godot/art/heroic/creatures`.
+- **Petr's own drawings** of the hired hands and Maelis stay under "Art style: Old", with the first Whisperers.
+- **Left as it is:** the Wyrm. Portraits are not redrawn.
+
 ### The dead against the living, 24 December 2026 (no save change)
 
 Petr: "Also hostile monsters should attack npc adventurers too."

@@ -1692,7 +1692,7 @@ mod every_kind_has_a_picture {
                 "{name}"
             );
         }
-        assert!(found >= 51, "only {found} drawn");
+        assert!(found >= 61, "only {found} drawn");
     }
 
     const LOOKS: [&str; 10] = [
