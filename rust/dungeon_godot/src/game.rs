@@ -192,7 +192,7 @@ Numpad or arrows: step. Into a creature: strike.   Shift and a direction: step b
 Out in the country: Enter on the map walks the ground you stand on, < goes back to the map, and the next hexagon lies past the edge.
 
 FIGHTING
-Tab: choose a target.   F: strike or shoot.   H: heavy blow.   G: guard.   Y: yield to a gang.
+Tab: choose a target.   F: strike or shoot.   H: heavy blow.   3 and 4: the moves of the weapon in hand.   G: guard.   Y: yield to a gang.
 P: push a failed roll for 3 stamina.   T: treat a wound, or take an antidote.
 
 THINGS
@@ -2433,6 +2433,34 @@ impl Game {
     #[func]
     fn melee_line(&self) -> GString {
         GString::from(self.world.melee_line().as_str())
+    }
+
+    /// Shows the note of a move as if the pointer were on its line, for the
+    /// test scripts. Anything below 0 takes it away.
+    #[func]
+    fn note_move(&mut self, n: i32) {
+        if let Some(hud) = &mut self.hud {
+            hud.bind_mut().noted = usize::try_from(n).ok();
+        }
+    }
+
+    /// The moves of the weapon in hand against the marked creature, for the
+    /// test scripts: "Lunge: ready; Parting cut: You can't reach that."
+    #[func]
+    fn moves_line(&self) -> GString {
+        let line: Vec<String> = self
+            .world
+            .weapon_moves()
+            .into_iter()
+            .map(|m| {
+                let why = match self.live_target() {
+                    Some(t) => self.world.move_barred(t, m.id),
+                    None => Some("nothing is marked".into()),
+                };
+                format!("{}: {}", m.id.name(), why.unwrap_or("ready".into()))
+            })
+            .collect();
+        GString::from(line.join("; ").as_str())
     }
 
     /// The animals of the woods here, for the test scripts, which can set
@@ -7502,6 +7530,23 @@ impl Game {
         }
     }
 
+    /// Keys 3 and 4: a move of the weapon in hand, at the marked creature
+    /// or the nearest it can be made against.
+    fn weapon_move(&mut self, n: usize) {
+        match self.world.nth_move(n) {
+            Ok(m) => {
+                if self.live_target().is_none() {
+                    self.target = self
+                        .creatures_in_view()
+                        .into_iter()
+                        .find(|id| self.world.move_barred(*id, m).is_none());
+                }
+                self.attack(Blow::Move(m));
+            }
+            Err(why) => self.log(&why),
+        }
+    }
+
     /// Shows how the expedition ended.
     fn show_death(&mut self, cause: &str) {
         self.close_region();
@@ -7783,6 +7828,10 @@ impl Game {
         }
         if !echo && !self.choosing_dig && matches!(key, Key::KEY_1 | Key::KEY_2) {
             self.belt_key(if key == Key::KEY_1 { 0 } else { 1 });
+            return;
+        }
+        if !echo && !self.choosing_dig && matches!(key, Key::KEY_3 | Key::KEY_4) {
+            self.weapon_move(if key == Key::KEY_3 { 0 } else { 1 });
             return;
         }
         if !echo
@@ -9991,6 +10040,12 @@ impl Game {
             }
             return;
         }
+        if let Some(n) = crate::hud_ui::move_at(self, point) {
+            if button == MouseButton::LEFT {
+                self.weapon_move(n);
+            }
+            return;
+        }
         let dig = (button == MouseButton::RIGHT)
             .then(|| self.world.dig_label(tile))
             .flatten();
@@ -10409,6 +10464,13 @@ impl Game {
             InteractionTarget::Actor(a) => {
                 let name = self.world.actor_name(a);
                 match action {
+                    Interaction::Attack(Blow::Move(m)) => format!(
+                        "{}: {name} ({}% to hit, {}. {})",
+                        m.name(),
+                        self.world.attack_chance(a, Blow::Move(m)),
+                        m.price(),
+                        m.words().note.trim_end_matches('.')
+                    ),
                     Interaction::Attack(blow) => format!(
                         "{} ({}%)",
                         match blow {

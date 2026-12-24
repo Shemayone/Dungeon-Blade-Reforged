@@ -679,6 +679,26 @@ fn make(w: Written, quotes: &BTreeMap<String, String>, known: &Known) -> Result<
         }
         blocks.extend(s.after.iter().map(|p| Block::Para(fill(p))));
     }
+    if let Subject::Item(k) = &subject {
+        let moves = crate::weapon_moves::moves_of(*k);
+        if !moves.is_empty() {
+            blocks.push(Block::Heading("Moves of its own".into()));
+            blocks.push(Block::List(
+                moves
+                    .iter()
+                    .map(|m| {
+                        format!(
+                            "[[weapon_moves|{}]] ({}; {}): {}",
+                            m.id.name(),
+                            m.need(),
+                            m.id.price(),
+                            lower_first(&m.id.words().note)
+                        )
+                    })
+                    .collect(),
+            ));
+        }
+    }
     if let Subject::Skill(s) = &subject {
         blocks.push(Block::Heading("Perks".into()));
         blocks.push(Block::List(
@@ -1648,6 +1668,32 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                     .collect(),
             )
         }
+        "weapon_moves" => (
+            vec![
+                s("Weapon"),
+                s("Move"),
+                s("Opened by"),
+                s("Stamina"),
+                s("Time"),
+            ],
+            ItemKind::ALL
+                .iter()
+                .flat_map(|k| {
+                    crate::weapon_moves::moves_of(*k)
+                        .into_iter()
+                        .map(|m| (*k, m))
+                })
+                .map(|(k, m)| {
+                    row(&[
+                        link(&item_id(k), &capital(k.name())),
+                        s(m.id.name()),
+                        m.need(),
+                        m.id.rule().stamina.to_string(),
+                        turns(m.id.rule().time),
+                    ])
+                })
+                .collect(),
+        ),
         "goods" => (
             vec![
                 s("Good"),

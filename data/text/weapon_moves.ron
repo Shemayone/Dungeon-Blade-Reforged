@@ -1,0 +1,126 @@
+// The words of data/weapon_moves.ron. {name} is the creature.
+(
+    // Why a move cannot be made now.
+    no_moves: "What you have in hand has no moves of its own.",
+    other_weapon: "That is not a move for what you have in hand.",
+    not_yet: "You have not the skill for that yet: {need}.",
+    spent: "You are too spent for that. It takes {n} stamina.",
+    held: "Not while something has hold of you.",
+    pit: "Not from the bottom of a pit.",
+    reach: "You can't reach that.",
+    gap: "That needs the {name} two tiles off, and room to step in.",
+    side: "There is no room to get round the {name}.",
+    room: "There is nowhere to step back to.",
+    flight: "That needs a clear line, between two and {n} tiles.",
+    shot: "You have no clear shot.",
+    arrows: "You have not the arrows for that.",
+    opening: "The {name} is too well covered. Catch it open, unaware or with its hands full.",
+
+    // What a move did beside the blow.
+    pushed: "The {name} goes back before it.",
+    slammed: "The {name} is driven against what is behind it.",
+    opened: "It drags the {name} round, wide open.",
+    too_big: "The {name} is too heavy to be moved by that.",
+    staggers: "The {name} sways where it stands.",
+    felled: "The {name} goes down.",
+    lies: "Your {item} lies where the {name} stood.",
+    steps_back: "You step back out of it.",
+    steps_in: "You go in under its reach.",
+    slips: "You go round the {name}, close enough to touch it.",
+
+    // name:  as the menu has it.
+    // label: the line of the roll.
+    // note:  what it does, for the menu and the encyclopedia. No "you".
+    moves: {
+        Lunge: (
+            name: "Lunge",
+            label: "You lunge at the {name}",
+            note: "A step in and a thrust in one, at something two tiles off. It counts as a point.",
+        ),
+        PartingCut: (
+            name: "Parting cut",
+            label: "You cut at the {name} on the way out",
+            note: "A cut and a step back, off any marked tile, with no free strike given.",
+        ),
+        SlipPast: (
+            name: "Slip past",
+            label: "You stab the {name} from behind",
+            note: "Round to its far side, off any marked tile, and in at the back.",
+        ),
+        Throw: (
+            name: "Throw",
+            label: "You throw at the {name}",
+            note: "The blade itself, up to five tiles. It lies where it falls.",
+        ),
+        DriveBack: (
+            name: "Drive back",
+            label: "You thrust the {name} away",
+            note: "A light blow that sends it back a tile and breaks off a heavy move.",
+        ),
+        RunThrough: (
+            name: "Run through",
+            label: "You drive your point through the {name}",
+            note: "Deep enough for whatever stands behind it as well.",
+        ),
+        Hook: (
+            name: "Hook",
+            label: "You hook at the {name}",
+            note: "Little harm, but it is pulled round and left wide open for the next blow.",
+        ),
+        Split: (
+            name: "Split",
+            label: "You bring the axe down on the {name}",
+            note: "The hardest blow an axe has, for what is wide open, unaware or holding on. It leaves the looter off balance.",
+        ),
+        RingingBlow: (
+            name: "Ringing blow",
+            label: "You swing for the {name}'s head",
+            note: "Always at the head. A wound staggers it and breaks off a heavy move.",
+        ),
+        BoneBreaker: (
+            name: "Bone-breaker",
+            label: "You swing to break the {name}",
+            note: "Any wound maims the part it lands on.",
+        ),
+        FullCircle: (
+            name: "Full circle",
+            label: "Your swing comes round on the {name}",
+            note: "One swing all the way round, at everything beside the looter.",
+        ),
+        HalfSword: (
+            name: "Half-sword",
+            label: "You shorten your grip and thrust at the {name}",
+            note: "A hand on the blade: quicker than a swing, and it goes past armour.",
+        ),
+        WideCut: (
+            name: "Wide cut",
+            label: "Your axe goes on into the {name}",
+            note: "Three tiles in one swing: the target and what stands to each side of it.",
+        ),
+        Fell: (
+            name: "Fell",
+            label: "You swing at the {name}'s legs",
+            note: "Always at the legs. Any wound maims them, and it goes down for a turn.",
+        ),
+        GroundShaker: (
+            name: "Ground-shaker",
+            label: "The ground jumps under the {name}",
+            note: "Everything beside the looter is hit, lightly. A wound staggers, and breaks off a heavy move.",
+        ),
+        SendFlying: (
+            name: "Send flying",
+            label: "You swing right through the {name}",
+            note: "Back two tiles, and a Hit more if something solid stops it.",
+        ),
+        FullDraw: (
+            name: "Full draw",
+            label: "You draw to the ear and loose at the {name}",
+            note: "Two turns for one arrow that hits harder and goes past armour.",
+        ),
+        TwoArrows: (
+            name: "Two arrows",
+            label: "You loose at the {name}",
+            note: "One for the target and one for the next nearest, or both for one alone.",
+        ),
+    },
+)
