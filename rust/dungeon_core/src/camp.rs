@@ -1859,6 +1859,9 @@ impl World {
                 item.gem = find.gem;
                 item.count = find.count;
                 item.identified = true;
+                if let Some(work) = find.work {
+                    item.set_craft(work, 0);
+                }
                 out.push(piece(s.pos, &item));
             }
         }

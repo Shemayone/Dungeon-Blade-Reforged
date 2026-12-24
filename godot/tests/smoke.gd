@@ -201,6 +201,10 @@ func _ready() -> void:
 		game.use_practice_field()
 		await _run_settlement()
 		return
+	if scenario == "craft":
+		game.use_practice_field()
+		await preload("res://tests/craft.gd").run(self)
+		return
 	if scenario == "market":
 		game.use_practice_field()
 		await _run_market()
@@ -3626,6 +3630,8 @@ func _run_discoveries() -> void:
 		var stone: Vector2i = game.stand_by_discovery("glance")
 		if stone.x < 0:
 			break
+		# A lord in the same chamber would end the look round early.
+		_alone_deep()
 		game.dread_line(0)
 		if game.discovery_line(stone) != "hidden":
 			return _fail("the new wall should still be hidden three tiles away")

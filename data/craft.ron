@@ -1,0 +1,42 @@
+// How well a grave good was made, and what that does to its worth. The
+// words are in data/text/craft.ron, the code in dungeon_core/src/craft.rs.
+//
+// price_x10:  what the work does to the price of the metal, in tenths:
+//             bare, simple, fine, masterly, peerless. A stone keeps its own
+//             price whatever it is set in.
+// bare:       chance in a hundred that a thing nobody paid extra for has
+//             nothing on it worth a word, by make: copper or clay, bronze,
+//             silver, gold.
+// wishes:     by who was laid here, the chance in a thousand that a good was
+//             ordered fine, masterly or peerless. The roll that buys it has
+//             to pay for it: what it cannot pay for is made a step plainer.
+// fortunes:   what each tomb was given to be filled with. share in a
+//             thousand tombs, percent of the usual worth of a roll, and
+//             lift, how many steps better than usual its goods were ordered.
+// windfall:   the chance in a thousand that one roll in any grave at all,
+//             a pauper's too, is worth `times` as much. Nobody knows why it
+//             was put there.
+// coin_most:  a rich tomb shows it in its goods and not in heaps of coin:
+//             coin is never counted from more than this percent of a roll's
+//             usual worth.
+(
+    price_x10: (10, 10, 15, 30, 80),
+    bare: (80, 45, 15, 0),
+    wishes: [
+        (Commoner, (60, 5, 0)),
+        (Freeholder, (150, 20, 1)),
+        (Warrior, (200, 40, 2)),
+        (Priest, (300, 60, 4)),
+        (Noble, (450, 150, 12)),
+        (Royal, (450, 350, 80)),
+    ],
+    fortunes: [
+        (id: Poor, share: 200, percent: 45, lift: 0),
+        (id: Ordinary, share: 600, percent: 95, lift: 0),
+        (id: Rich, share: 150, percent: 150, lift: 0),
+        (id: Hoard, share: 42, percent: 300, lift: 1),
+        (id: Ransom, share: 8, percent: 1000, lift: 2),
+    ],
+    windfall: (per_mille: 4, times: 20),
+    coin_most: 115,
+)

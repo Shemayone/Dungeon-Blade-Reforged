@@ -185,6 +185,11 @@ impl Dead {
             .then(|| Named::ALL[self.part(DEATH)])
     }
 
+    /// As [`Self::code`], without what they have said since.
+    pub(crate) fn lasting(self) -> u32 {
+        self.0 & !(SPOKEN | KNOWN)
+    }
+
     /// Burned, and kept in an urn: there is nothing to raise.
     pub fn is_ash(self) -> bool {
         self.0 & ASH != 0
@@ -211,9 +216,8 @@ impl Dead {
         }
         // All of the life goes into the name, so that two people of one
         // trade seldom share it.
-        let mixed = (u64::from(self.0 & !(SPOKEN | KNOWN)) ^ 0x51_7CC1)
-            .wrapping_mul(0x2545_F491_4F6C_DD1D)
-            >> 24;
+        let mixed =
+            (u64::from(self.lasting()) ^ 0x51_7CC1).wrapping_mul(0x2545_F491_4F6C_DD1D) >> 24;
         let one = |list: &'static [String], n: u64| list[(n % list.len() as u64) as usize].as_str();
         if self.is_first() {
             return one(&words().first_names, mixed).to_string();

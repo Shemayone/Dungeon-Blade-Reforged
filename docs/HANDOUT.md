@@ -535,6 +535,22 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### What is to be seen on a ring, and what each tomb was given, 24 December 2026 (no save change)
+
+Petr: "I would like for jewelry and artistic object to have same system of generated detail as item in dwarf fortress. Material, what is it encrusted with how shaped are gems on it and if there are any depictions of art, what it is. Be extensive", with "some jewelry of course will be quite simple", "commoner copper rings can be no word at all", "we will allow for rare chance of finding loot way above budget" and "make random roll on how budget for each tomb look like".
+
+- **Built:** `craft.rs`, `data/craft.ron`, `data/text/craft.ron`, `craft_ui.rs`, the scripted run `craft`. Rings, necklaces, torcs, brooches, arm rings, cups, horns, plates, bowls, amphoras, urns, organ jars, figurines and masks each get a shape, stones and how they are cut and set, inlay, a pattern, pictures, letters and wear. The card stands beside the piece in the pack and at a counter, and a close look puts it in the log.
+- **Five grades.** Bare has no words (four copper rings in five), simple a line or two, then fine, masterly and peerless. The last three multiply the price of the metal by 1.5, 3 and 8. A set stone keeps its own price.
+- **Good work is paid for.** A roll wishes for a grade by the rank of the dead and makes it plainer until its budget reaches. So the middle of the loot tables stays where it was, and only a rich roll holds a peerless thing.
+- **The pictures are the builders' own.** Ten kings and queens in `names.ron`, 44 scenes from what was told of them, and chance scenes of two figures, several million of them. Scenes near the secrets of the story show and do not explain.
+- **Each tomb rolls its budget** from where the tombs of the field lie: 20% poor (45% of the usual), 60% ordinary (95%), 15% rich (150%), 4.2% hoard (300%), 0.8% ransom (1,000%). A tomb is a mound with all under it, or a room of the maze. Nothing is saved for it, and gangs do not know.
+- **Windfalls:** one roll in 250, in any grave, is worth 20 times as much and is always a treasure.
+- **Coin does not grow with the budget** beyond 115% of the usual. A rich tomb shows it in its goods.
+- **Measured** in `tests/economy.rs`, which now holds the spread as well as the middle: a field is worth 58,147 at the median (59,400 before), one barrow in a hundred over 946 against a median of 118, the richest of 1,908 was 6,946, and the dearest single thing in forty fields fetched 1,800. The most one piece can fetch at the fence, a peerless gold mask, is 4,800. The near haul of the simulated campaigns is 160 (155 before), and the scripted looter gets 196 lessons in 300 expeditions (198 before).
+- **The second tier pays 1.3 times the first** instead of 1.4, to keep a field under 60,000.
+- **The simulated looter dodges.** One saved from dying cannot strike, and stood still for ever before a barrow lord in the only doorway. It now draws the foe off (`campaign.rs`, `dodge`).
+- **Older saves:** what was already found has no description. Graves not yet opened follow the new rules.
+
 ### The twelve kept houses, 24 December 2026 (save version 84)
 
 Petr, on the twelve artifacts: "they will be in special locations, new dungeon mazes across the map".

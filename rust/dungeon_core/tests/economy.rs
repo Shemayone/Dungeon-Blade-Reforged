@@ -52,6 +52,15 @@ const PACK_CELLS: u32 = 30;
 /// The dearest thing the camp sells on the first day.
 const DEAREST: u32 = 400;
 
+/// Each tomb was given its own budget, so that some hold far more than
+/// their like: of the barrows with anything in them, the share in a
+/// thousand worth more than five times the middle one, least and most.
+const FAR_ABOVE: (usize, usize) = (15, 120);
+/// The dearest single thing lying in a near field, at the fence: the
+/// middle field's, least and most, and the most any field may hold.
+const TREASURE: (u32, u32) = (700, 3_000);
+const TOP: u32 = 6_000;
+
 /// How many fields are measured. Four were too few for a debug run: their
 /// middle expedition swung by a tenth with every change to the maps.
 fn seeds() -> u64 {
@@ -150,12 +159,16 @@ fn deeper_districts_are_richer_and_deadlier_and_worth_is_in_band() {
     // as well: between them they deal every tier.
     let mut all: Vec<Tally> = Vec::new();
     let mut fields = Vec::new();
+    let mut dearest = Vec::new();
     for (ring, from) in [("near", 2000), ("middle", 3000), ("far", 4000)] {
         for seed in from..from + seeds() {
-            let (t, field) = tallies(&field(seed, ring));
+            let w = field(seed, ring);
+            let (t, field) = tallies(&w);
             all.extend(t);
             if ring == "near" {
                 fields.push(field);
+                let piece = w.loot_pieces().iter().map(|p| p.paid).max();
+                dearest.push(piece.unwrap_or(0) / 10);
             }
         }
     }
@@ -221,6 +234,16 @@ fn deeper_districts_are_richer_and_deadlier_and_worth_is_in_band() {
     eprintln!("a whole field: {lowest} to {highest} silver (median {field})");
     if !(FIELD.0..=FIELD.1).contains(&field) {
         wrong.push(format!("a field is worth {field}, outside {FIELD:?}"));
+    }
+    // One thing in each field that is worth telling of, and never one
+    // that is worth a tenth of all the rest.
+    let top = dearest.iter().max().copied().unwrap_or(0);
+    let treasure = median(dearest);
+    eprintln!("the dearest thing in a field: {treasure} silver, and {top} in the luckiest");
+    if !(TREASURE.0..=TREASURE.1).contains(&treasure) || top > TOP {
+        wrong.push(format!(
+            "the dearest thing in a field is worth {treasure}, and up to {top}"
+        ));
     }
     assert!(wrong.is_empty(), "{}", wrong.join("; "));
 }
@@ -329,6 +352,28 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
             hauls.push(haul(lying));
         }
     }
+    // The spread, before the middle: a few barrows are far richer than
+    // anything about them says, and most are not.
+    barrows.sort_unstable();
+    let middle = barrows[barrows.len() / 2];
+    let far = barrows.iter().filter(|w| **w > middle * 5).count() * 1_000 / barrows.len();
+    let at = |per_mille: usize| barrows[(barrows.len() - 1) * per_mille / 1_000];
+    eprintln!(
+        "{} barrows: one in ten under {}, one in ten over {}, one in a hundred over {}, the richest {}; {far} in a thousand hold over five times the middle",
+        barrows.len(),
+        at(100),
+        at(900),
+        at(990),
+        at(1_000),
+    );
+    assert!(
+        at(100) * 2 < middle,
+        "the poorest tenth of barrows is as good as any"
+    );
+    assert!(
+        (FAR_ABOVE.0..=FAR_ABOVE.1).contains(&far),
+        "{far} barrows in a thousand are far above their like, outside {FAR_ABOVE:?}"
+    );
     let (cairns, barrows, hauls) = (median(cairns), median(barrows), median(hauls));
     eprintln!("a cairn {cairns}, a barrow {barrows}, an expedition of two small mounds {hauls}");
     assert!(

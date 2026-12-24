@@ -235,7 +235,7 @@ impl Item {
             (ItemKind::BeerSkin, Drink::Beer) => full.saturating_sub(self.fuel),
             (ItemKind::WoodenMug, Drink::Water | Drink::Beer) if self.fuel == 0 => 1,
             (ItemKind::Amphora, Drink::Water | Drink::Oil | Drink::Blood(_))
-                if self.fuel == 0 && !self.eternal() =>
+                if self.liquid_tag() == 0 && !self.eternal() =>
             {
                 1
             }
@@ -436,7 +436,7 @@ impl World {
     /// left of any other vessel.
     pub(crate) fn empty_vessel(&mut self, id: ItemId) {
         let it = &mut self.items[id.0 as usize];
-        it.fuel = 0;
+        it.set_liquid_tag(0);
         it.identified = true;
         it.kind = match it.kind {
             ItemKind::BurialCup => ItemKind::Goblet,
@@ -562,11 +562,11 @@ impl World {
                 say(events, "poured_blood");
             }
             (Drink::Blood(_), _) => {
-                into.fuel = Liquid::Blood as u32;
+                into.set_liquid_tag(Liquid::Blood as u32);
                 say(events, "poured_jar");
             }
             (Drink::Oil, _) => {
-                into.fuel = Liquid::Oil as u32;
+                into.set_liquid_tag(Liquid::Oil as u32);
                 say(events, "poured");
             }
             (Drink::Beer, ItemKind::Waterskin) => {
@@ -579,7 +579,7 @@ impl World {
                 say(events, "poured");
             }
             (Drink::Water, ItemKind::Amphora) => {
-                into.fuel = Liquid::Water as u32;
+                into.set_liquid_tag(Liquid::Water as u32);
                 say(events, "poured");
             }
             _ => {

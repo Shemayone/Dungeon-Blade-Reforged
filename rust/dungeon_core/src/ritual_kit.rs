@@ -332,7 +332,7 @@ impl World {
                     Source::Drain(
                         i,
                         if item.kind == ItemKind::Amphora {
-                            item.fuel
+                            item.liquid_tag()
                         } else {
                             used
                         },

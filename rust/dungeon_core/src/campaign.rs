@@ -1262,6 +1262,13 @@ impl Bot {
                         return goal(w.player().pos);
                     }
                     if w.actor_at(next).is_some() {
+                        // One fresh from death's door cannot strike back,
+                        // so whatever holds the way is drawn off it.
+                        for _ in 0..4 {
+                            if !w.player().health.stabilised || !self.dodge(w) {
+                                break;
+                            }
+                        }
                         // Somebody with no quarrel stands in the way: give
                         // them time to move on.
                         for _ in 0..10 {
@@ -1285,6 +1292,37 @@ impl Bot {
             }
         }
         goal(w.player().pos)
+    }
+
+    /// A step away from whatever is hunting at the looter's side. With no
+    /// room to step, it waits. False if nothing is hunting there.
+    fn dodge(&mut self, w: &mut World) -> bool {
+        let here = w.player().pos;
+        let Some(foe) = w
+            .actors()
+            .find(|(id, a)| {
+                id.0 != 0
+                    && a.alive
+                    && a.pos.is_adjacent(here)
+                    && a.mind.state == crate::ai::State::Hunting
+                    && w.hand_of(*id).is_none()
+            })
+            .map(|(_, a)| a.pos)
+        else {
+            return false;
+        };
+        if self.spent() || w.over.is_some() {
+            return false;
+        }
+        let away = Dir8::ALL
+            .into_iter()
+            .filter(|d| {
+                let p = here.offset(d.delta().0, d.delta().1);
+                w.is_passable(p) && w.actor_at(p).is_none()
+            })
+            .max_by_key(|d| here.offset(d.delta().0, d.delta().1).distance(foe));
+        self.act(w, away.map_or(Action::Wait, Action::Move));
+        true
     }
 
     /// Opens a door in the way, by hand, by force or by breaking it.
@@ -1791,6 +1829,32 @@ mod tests {
         Bot::new(&w, b).go_home(&mut w);
         assert!(!w.actor(hunter).alive);
         assert!(w.at_camp());
+    }
+
+    #[test]
+    fn a_looter_who_cannot_strike_draws_the_foe_out_of_the_doorway() {
+        let b = Background::Warrior;
+        let mut w = World::from_rows(
+            &[
+                "###########",
+                "#....#....#",
+                "#...@.....#",
+                "#....#....#",
+                "###########",
+            ],
+            b,
+            7,
+        );
+        w.player_mut().health.stabilised = true;
+        let door = w.player().pos.offset(1, 0);
+        let hunter = w.spawn_actor(crate::ActorKind::BoneWalker, door).unwrap();
+        w.refresh_sight();
+        w.start_hunting(hunter, false, &mut Vec::new());
+        let before = w.turn();
+        let beyond = door.offset(3, 0);
+        let there = Bot::new(&w, b).walk(&mut w, |p| p == beyond);
+        assert!(w.turn() > before, "the looter stood still");
+        assert!(there || w.over.is_some() || w.player().health.is_down());
     }
 
     #[test]
