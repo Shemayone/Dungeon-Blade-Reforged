@@ -4586,7 +4586,7 @@
                     ],
                 ),
             ],
-            see_also: ["the_road", "lone_tombs", "herbs", "rations"],
+            see_also: ["the_road", "counting_stones", "toll_tower", "lone_tombs", "herbs", "rations"],
         ),
         (
             id: "lone_tombs",
@@ -4614,6 +4614,64 @@
             ],
             notes: ["No crew digs there and nobody walks past, so a tomb left half done is found as it was."],
             see_also: ["the_country", "cairns"],
+        ),
+        (
+            id: "counting_stones",
+            kind: Page,
+            title: "The Counting Stones",
+            group: "The camp and the road",
+            lead: [
+                "A ring of twelve tall stones with a thirteenth in the middle, on open moor or meadow. There is one in every game, each time on another hexagon.",
+                "It goes on the map when it comes in sight, from a hexagon beside it or from any hill or mountain within three, or when somebody tells of it: a digger met on the way, or the tables of the alehouse in [[ashlode]].",
+            ],
+            sections: [
+                (
+                    heading: "Counting them",
+                    text: ["Any of the stones can be counted from, once a day and in daylight. It takes 30 turns. The number is the day's and not the looter's skill."],
+                    list: [
+                        "Eleven, 25 in 100: [[dread|Dread]] rises by 2.",
+                        "Twelve, 20 in 100: nothing.",
+                        "Thirteen, 25 in 100: Dread falls by 3.",
+                        "Fourteen, 20 in 100: mood goes up a step.",
+                        "Fifteen, 10 in 100: a place in the country that is not yet on the map is marked.",
+                    ],
+                ),
+                (
+                    heading: "The one that is no stone",
+                    text: ["With 12 silver in the purse, a coin can be laid before each. It takes 40 turns, one coin is not got back, and the earth before one stone is soft from then on. A [[shovel]] at that spot opens a grave with a gold necklace and 60 silver in it, and the stone behind it turns out to be a [[wight]]. Digging there works without the coins, for whoever guesses which of the twelve it is."],
+                ),
+            ],
+            notes: ["Once the grave is open the stones always come to the same number, and counting them does nothing any more."],
+            see_also: ["the_country", "toll_tower", "lone_tombs"],
+        ),
+        (
+            id: "toll_tower",
+            kind: Page,
+            title: "The Toll Tower",
+            group: "The camp and the road",
+            lead: [
+                "Three walls of a watchtower, in the hills or on the open moor, with a stair, a floor of flags and a hearth that is in use. There is one in every game, each time on another hexagon.",
+                "It is seen from two hexagons off, or from farther on high ground, and those who tell of the [[counting_stones|Counting Stones]] may tell of it as well.",
+            ],
+            sections: [
+                (
+                    heading: "The stair",
+                    text: ["By day it can be climbed in 20 turns with a [[dodge|Dodge]] check at Standard, by anybody who is not overloaded. The top shows the country for three hexagons round, with every lone cairn, lone tomb and stone circle in it. On a failure a step gives way and the climber tries again. On a fumble it is a light wound to the legs."],
+                ),
+                (
+                    heading: "The hearth",
+                    list: [
+                        "It can be gone over once a day, in 10 turns. The ash tells whether anybody will come to the fire that night.",
+                        "A [[detection|Detection]] check at Standard finds the toll box under the hearthstone, once: 55 silver, and the way to a place in the country.",
+                        "It is a place to sleep until dawn without the chance of a meeting that making camp on the map has.",
+                    ],
+                ),
+                (
+                    heading: "Its other guests",
+                    text: ["On half of all nights somebody comes to the fire: a crew of two or three looters on three nights in ten, a lone scavenger on two. Whoever is at the tower already hears them come an hour after dark, and whoever is asleep there is woken. They are dealt with as anywhere else, by talk or otherwise, and nobody lies down beside them before a truce. In the morning they are gone."],
+                ),
+            ],
+            see_also: ["the_country", "counting_stones", "rival_looter"],
         ),
         (
             id: "herbs",

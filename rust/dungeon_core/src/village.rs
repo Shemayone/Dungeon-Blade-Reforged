@@ -1255,7 +1255,7 @@ impl World {
         // One evening of a tomb and the next of a cairn, while there are both.
         let cairn = self.unheard_cairn();
         if cairn.is_none() || self.day().is_multiple_of(2) {
-            if let Some(place) = self.hear_of_tomb() {
+            if let Some(place) = self.hear_of_place() {
                 events.push(Event::Message(w.tomb.replace("{place}", place)));
                 return;
             }
@@ -1285,7 +1285,7 @@ impl World {
     }
 
     /// The nearest lone cairn that the looter does not know of.
-    fn unheard_cairn(&self) -> Option<(Hex, u8)> {
+    pub(crate) fn unheard_cairn(&self) -> Option<(Hex, u8)> {
         let seed = self.region().map(|r| r.seed)?;
         let m = map();
         crate::wild::lone_cairns(seed)
@@ -1673,7 +1673,10 @@ mod tests {
             assert_eq!(w.purse(), before - book().prices.fare[&fare]);
         }
         // A jug for the tables, once an evening.
-        let places = |w: &World| w.wild.roam.cairns.len() + w.wayside.rambles.tombs.len();
+        let places = |w: &World| {
+            let told = w.wayside.rambles.tombs.len() + w.landmarks.lore.known.len();
+            w.wild.roam.cairns.len() + told
+        };
         let known = places(&w);
         let liked = w.fondness(Who::Hob);
         let e = w.perform(order(Service::Round));

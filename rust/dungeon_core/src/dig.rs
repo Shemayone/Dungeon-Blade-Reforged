@@ -190,6 +190,9 @@ impl World {
 
     pub(crate) fn finish_dig(&mut self, at: GridPos, events: &mut Vec<Event>) {
         self.dug.push(at);
+        if self.open_odd_grave(at, events) {
+            return;
+        }
         let r = rules();
         let text = if self.play_rng.percent(r.chance) {
             let (kind, metal) = crate::data::pick(&mut self.play_rng, &r.finds);

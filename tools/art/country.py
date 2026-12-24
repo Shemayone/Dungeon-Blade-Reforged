@@ -25,6 +25,8 @@ marks.png  six by four frames of 96x90, the hexagon's middle at (48, 48):
            three, and the village on the road.
 tombs.png  four frames like them: the lone tombs, in the order of `Tomb`
            in rust/dungeon_core/src/wayside.rs.
+landmarks.png  two frames like them: the stone circle and the tower, in the
+           order of `Landmark` in rust/dungeon_core/src/landmarks.rs.
 """
 
 from __future__ import annotations
@@ -923,8 +925,55 @@ def draw_tombs():
     return Image.fromarray(a.astype("u1"))
 
 
+def counting_stones():
+    """Twelve in a ring and a taller one in the middle."""
+    image = worn_ground(32, 18, (84, 86, 48), 9)
+    at = [(48 + np.cos(k / 6 * np.pi + 0.1) * 33, 52 + np.sin(k / 6 * np.pi + 0.1) * 18, 13 + k % 3 * 2) for k in range(12)]
+    for x, y, high in sorted([*at, (48, 54, 23)], key=lambda p: p[1]):
+        shade(image, x + 3, y, 5, 2)
+        standing(ImageDraw.Draw(image), x, y, 6, high)
+    return image
+
+
+def toll_tower():
+    """Three walls, broken off at the top, and the fourth in the grass."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 52, 65, 27, 6)
+    d = ImageDraw.Draw(image)
+    # The inside of the back wall, between the two that stand.
+    back = [(36, 58), (36, 27), (41, 22), (45, 29), (49, 26), (53, 33), (60, 31), (60, 58)]
+    d.polygon(back, fill=(70, 69, 72), outline=INK)
+    for y in range(34, 58, 5):
+        d.line([(37, y), (59, y)], fill=(56, 55, 59))
+    d.rectangle([45, 36, 48, 42], fill=(18, 18, 18))
+    d.polygon([(30, 64), (30, 25), (36, 22), (37, 58), (36, 64)], fill=(126, 122, 114), outline=INK)
+    d.polygon([(60, 58), (60, 32), (66, 38), (67, 64), (61, 64)], fill=(104, 101, 97), outline=INK)
+    for y in range(31, 62, 5):
+        d.line([(31, y), (35, y)], fill=(94, 91, 86))
+        if y > 40:
+            d.line([(62, y), (65, y)], fill=(78, 76, 74))
+    for x, y in ((40, 65), (46, 68), (53, 66), (71, 66), (75, 63), (25, 66)):
+        d.polygon([(x - 3, y), (x - 2, y - 4), (x + 2, y - 5), (x + 4, y)], fill=(124, 120, 112), outline=INK)
+    # Somebody has had a fire there.
+    d.line([(48, 58), (47, 52), (49, 45), (47, 38), (50, 30), (49, 21), (52, 13)], fill=(150, 148, 144, 130), width=2)
+    d.polygon([(45, 60), (47, 55), (48, 57), (50, 53), (52, 60)], fill=(226, 120, 40))
+    d.line([(48, 59), (49, 57)], fill=(250, 210, 110))
+    return image
+
+
+def draw_landmarks():
+    w, h = FRAME
+    sheet = Image.new("RGBA", (w * 2, h))
+    for i, draw in enumerate((counting_stones, toll_tower)):
+        sheet.paste(draw(), (i * w, 0))
+    a = np.array(sheet).astype("f4")
+    a[..., :3] *= 0.95
+    return Image.fromarray(a.astype("u1"))
+
+
 def build():
     return {
+        "country/landmarks.png": draw_landmarks(),
         "country/land.png": draw_land(*read_country()),
         "country/marks.png": draw_marks(),
         "country/tombs.png": draw_tombs(),

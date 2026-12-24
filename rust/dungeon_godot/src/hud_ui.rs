@@ -557,6 +557,12 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             let spot = dungeon_core::GridPos::new(here.level, x, y);
             let colour = if tile.level_change().is_some() {
                 stair
+            } else if let Some(stands) = crate::landmarks::on_the_minimap(world, spot) {
+                if stands {
+                    wall
+                } else {
+                    floor
+                }
             } else if world.village_ground() && world.camp_plot(spot).is_some() {
                 Color::from_rgba8(150, 98, 52, 255)
             } else if matches!(tile, dungeon_core::Tile::Mound(_)) {

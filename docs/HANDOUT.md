@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The stone circle and the ruin, 24 December 2026 (save version 80)
+
+Petr's "All five." to a list of what was left, of which the fifth: "the stone circle and the ruin from the map mockup aren't built."
+
+- **Built:** `landmarks.rs` with `data/landmarks.ron` and `data/text/landmarks.ron`, sprites for both from `tools/art/landmarks.py`, marks on the map, encyclopedia pages `counting_stones` and `toll_tower`, scripted run `landmarks`.
+- **One of each in a game, on another hexagon every time,** as with the lone tombs. The draw is made after the cairns' and the tombs' and from a stream of its own, so those stay where they were in games begun before.
+- **They are places to visit and not places to dig.** The circle gives a small effect a day, good or bad by the day and never by a roll, and has one secret. The tower gives a view, a one-time find and a night's shelter at a risk.
+- **The circle's secret ends it.** Whoever opens the grave under the odd stone has the gold and has to fight for it, and loses the daily count for good. That is the choice.
+- **The count is the day's.** Going back to an earlier save or trying again changes nothing.
+- **The tower's guests are ordinary gangs,** with the talk, trade, truce and fight those already have. The ash tells beforehand whether they come, so the night is a choice too.
+- **No meeting is rolled for a night at the hearth.** The guests are its risk, on half of all nights, where camp on the map has the risk of its ground.
+- **Whoever tells of lone tombs tells of these,** the nearest first.
+- **Nothing owed.** All of the second mockup is built.
+
 ### The dead against the living, 24 December 2026 (no save change)
 
 Petr: "Also hostile monsters should attack npc adventurers too."
@@ -672,7 +686,7 @@ Petr: the map round the camp "needs refreshment", then "what about making hexago
 - **A field that is walked into is found for nothing.** The old diggers still sell the ways, which saves the search and says what lies there.
 - **One field at a time.** Hands are hired for a trip, partners settle at the camp's post and the field left behind restocks from the looter's coming home, so the way from one field to the next leads by the camp.
 - **Nothing in the pack works out there.** The looter has no place on a level, so eating, dressing wounds and light wait until they go in somewhere. A night in the open costs what a night's sleep does.
-- **Still owed, after Petr has played it:** the stone circle and the ruin (the village, the lone tombs and gathering herbs have entries of their own above), all of them in the second mockup.
+- **What was still owed is built:** the village, the lone tombs, gathering herbs, the stone circle and the ruin have entries of their own above.
 
 ### An editor for branches, 23 December 2026 (no save change)
 
