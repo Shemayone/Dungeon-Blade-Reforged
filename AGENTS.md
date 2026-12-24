@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 79.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1227 passing core library tests (8 ignored), the integration tests in `rust/dungeon_core/tests`, 43 front-end tests, 89 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1227 passing core library tests (8 ignored), the integration tests in `rust/dungeon_core/tests`, 47 front-end tests, 90 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -322,7 +322,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `audio.rs` | Effects through a pool of positional players, ambient beds with crossfade, the torch, heartbeat and chant loops, `sound_id` for every `Sound`. Test `every_sound_is_heard` |
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
 | `stonework.rs` | Floors, walls, water and ways of the maze and the deep in the new art style, from `heroic/masonry` (`tools/art/stonework.py`). Chooses only by what is remembered. With the old art on, `Art::tile` draws the old strips. |
-| `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap, dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
+| `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap (every kind of outdoor ground needs a colour there, the camp's too), dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
 | `context_ui.rs` | The right-click window: title, numbered lines, and a note for the chosen one. `game.rs` fills it in `item_menu` and `tile_menu`; `context_pick` carries a line out, and an action that needs a tile goes to aiming by `start_aim`. |
 | `status_ui.rs` | The state icons beside the bars, the card under the pointer and the whole list on A. The first row stays over the pack. Tests cover the layout and compare the sheet with `Status::ALL`. |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
@@ -334,6 +334,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `region_ui.rs` | The map of the country: the drawn land in a window of its own (`draw_land`), the net of hexagons, the panel, the walk one stretch at a time (`country_step` in `game.rs` asks the rules), zoom and drag. It stays open while `World::abroad` is some, and the page of an encounter lies over it. Tests check the hexagon under the pointer and the edges of the window. |
 | `map_ui.rs` | Level map. The close field map clips `TerrainStrip` rows to remembered cells and shares `art.rs::Barrow` with the field. |
 | `codex_ui.rs` | The encyclopedia on F2: the folding index, the search, the article with its picture |
+| `zoom.rs` | The steps of the field's zoom. Figures have 64 dots to a tile and the ground 32, so only an even number of screen pixels to a dot of the ground shows them even: the steps are counted in screen pixels, and `set_zoom` in `game.rs` takes the one nearest to what was asked for at the window's size. It also keeps the map on whole pixels at rest. The `display` run checks four window sizes. Draw no figure at a scale of its own. |
 | `menu_ui.rs`, `creation_ui.rs`, `options_ui.rs`, `front.rs` | Title and menu, character creation, options, shared drawing for them |
 | `settings.rs` | The player's settings in `user://settings.cfg` with 35 bindable actions including digging and guide review, text size, contrast, display, volumes, hints and art style. A test restores custom movement on W when the shovel is added. |
 | `settlement.rs` | Drawing the tent town and its passing burglars. The `market` smoke run uses `market_line` to check movement, both buyers’ refusals, sales and buybacks. |

@@ -27,7 +27,7 @@ OUT=${OUT:-/tmp/smoke}
 LIMIT=${LIMIT:-400}
 RUNNER=()
 if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
-  RUNNER=(xvfb-run -a)
+  RUNNER=(xvfb-run -a -s "-screen 0 1920x1080x24")
 fi
 
 # name, scenario, folder, seed
@@ -96,6 +96,7 @@ SECOND=(
   "gear gear gear 7"
   "later later later 7"
   "hud hud hud 7"
+  "display display display 7"
   "options options options 7"
   "hints hints hints 7"
   "tutorial tutorial tutorial 7"

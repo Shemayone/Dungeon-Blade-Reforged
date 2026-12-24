@@ -652,12 +652,20 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             let spot = dungeon_core::GridPos::new(here.level, x, y);
             let colour = if tile.level_change().is_some() {
                 stair
-            } else if world.village_ground() && world.camp_plot(spot).is_some() {
-                Color::from_rgba8(150, 98, 52, 255)
+            } else if world.at_camp() && world.camp_tile(spot) == Some('>') {
+                // The signpost is the way out of the camp.
+                stair
+            } else if let Some(plot) = world.camp_plot(spot) {
+                // The alehouse is the landmark, as red as its roof.
+                if plot.site == dungeon_core::settlement::Site::Inn {
+                    Color::from_rgba8(168, 58, 44, 255)
+                } else {
+                    Color::from_rgba8(150, 98, 52, 255)
+                }
             } else if matches!(tile, dungeon_core::Tile::Mound(_)) {
                 let [r, g, b] = hill_colour(world, dungeon_core::GridPos::new(here.level, x, y));
                 Color::from_rgba8(r, g, b, 255)
-            } else if here.level == 0 && matches!(tile, dungeon_core::Tile::Grass { .. }) {
+            } else if matches!(tile, dungeon_core::Tile::Grass { .. }) {
                 let [r, g, b] = moor_colour(world, dungeon_core::GridPos::new(here.level, x, y));
                 Color::from_rgba8(r, g, b, 255)
             } else if matches!(tile, dungeon_core::Tile::Bog { .. }) {
@@ -671,7 +679,7 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             } else if let Some([r, g, b]) = growth_colour(tile) {
                 Color::from_rgba8(r, g, b, 255)
             } else if tile == dungeon_core::Tile::Path
-                && world.on_open_land(dungeon_core::GridPos::new(here.level, x, y))
+                && (world.at_camp() || world.on_open_land(spot))
             {
                 Color::from_rgba8(142, 122, 86, 255)
             } else if tile.is_walkable() {
