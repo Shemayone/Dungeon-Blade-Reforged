@@ -129,6 +129,8 @@ pub enum StructureKind {
     Fallen(crate::gate::Fallen),
     /// A dead animal (`wildlife.rs`). base_turns is the day it fell.
     Carcass(crate::wildlife::Carcass),
+    /// Whoever a job of the village leads to (`jobs.rs`).
+    Sought(crate::jobs::Sought),
 }
 
 /// Small things that dress a chamber.
@@ -228,6 +230,7 @@ impl StructureKind {
             Self::Dweller(who) => who.name(),
             Self::Fallen(who) => who.name(),
             Self::Carcass(what) => what.name(),
+            Self::Sought(what) => what.name(),
         }
     }
 
@@ -296,6 +299,7 @@ impl StructureKind {
             Self::Dweller(who) => who.examine(),
             Self::Fallen(who) => who.examine(),
             Self::Carcass(what) => what.examine(),
+            Self::Sought(what) => what.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -453,6 +457,7 @@ impl Structure {
             // Nobody walks onto a hole, or through what filled one.
             StructureKind::Shaft | StructureKind::Dressing(Dressing::OldShaft) => true,
             StructureKind::Dweller(who) => !self.gone && who.stands_in_the_way(),
+            StructureKind::Sought(crate::jobs::Sought::Boy) => !self.gone,
             StructureKind::CampFolk(_)
             | StructureKind::OldHand(_)
             | StructureKind::Building(_)
@@ -485,6 +490,7 @@ impl Structure {
                     | StructureKind::Throne
                     | StructureKind::Bridal(_)
                     | StructureKind::Dweller(_)
+                    | StructureKind::Sought(_)
             )
     }
 

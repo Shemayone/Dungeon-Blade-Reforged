@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use dungeon_core::below::Dweller;
 use dungeon_core::gate::Fallen;
+use dungeon_core::jobs::Sought;
 use dungeon_core::wildlife::Carcass;
 use dungeon_core::{
     vergevil::Bed, Dressing, Item, ItemKind, OpenState, Prop, Scenery, Structure, StructureKind,
@@ -341,6 +342,17 @@ fn fallen_sheet(who: Fallen) -> &'static str {
     match who {
         Fallen::Rider => "structures/dead_rider",
         Fallen::Sergeant => "structures/dead_sergeant",
+    }
+}
+
+/// Whoever a job of the village leads to.
+fn sought_sheet(who: Sought) -> &'static str {
+    match who {
+        Sought::Digger => "structures/sought_digger",
+        Sought::Carrier => "structures/sought_carrier",
+        Sought::Hallam => "structures/sought_hallam",
+        Sought::Boy => "structures/sought_boy",
+        Sought::DeadBoy => "structures/sought_dead_boy",
     }
 }
 
@@ -682,6 +694,17 @@ impl Art {
         at: Vector2,
     ) -> bool {
         self.blit_sheet(c, fallen_sheet(who), highlight as u32, at, false)
+    }
+
+    /// Whoever a job of the village leads to, as they are found.
+    pub fn sought(
+        &self,
+        c: &mut Gd<CanvasItem>,
+        who: Sought,
+        highlight: bool,
+        at: Vector2,
+    ) -> bool {
+        self.blit_sheet(c, sought_sheet(who), highlight as u32, at, false)
     }
 
     /// The people below and what stands in their two rooms. `beat` moves
@@ -1180,6 +1203,7 @@ impl Art {
                     | StructureKind::OldHand(_)
                     | StructureKind::Dweller(_)
                     | StructureKind::Fallen(_)
+                    | StructureKind::Sought(_)
                     | StructureKind::Carcass(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
@@ -1786,6 +1810,9 @@ mod every_kind_has_a_picture {
         }
         for who in [Fallen::Rider, Fallen::Sergeant] {
             assert!(has(super::fallen_sheet(who)), "no picture for {who:?}");
+        }
+        for who in dungeon_core::jobs::Sought::ALL {
+            assert!(has(super::sought_sheet(who)), "no picture for {who:?}");
         }
         assert!(has("creatures/chamberlain"));
         for face in ["hollow_elder", "hollow_boy", "ghoul_king", "chamberlain"] {

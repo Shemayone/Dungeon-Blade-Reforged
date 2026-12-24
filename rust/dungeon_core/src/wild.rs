@@ -493,8 +493,7 @@ pub fn enter(
     stand(world, middle);
     let ground = &map().ground(h).key;
     if h == map().village() {
-        let line = crate::village::arrival(world.turn());
-        events.push(Event::Message(line.into()));
+        world.come_to_village(&mut events);
     } else if let Some(line) = words().down.get(ground) {
         events.push(Event::Message(line.clone()));
     }

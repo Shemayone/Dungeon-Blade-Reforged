@@ -1624,6 +1624,8 @@ impl World {
             self.patron_greeting()
         } else if trader == Trader::Keepers {
             self.keepers_greeting()
+        } else if let Some(line) = self.village_greets(trader) {
+            line.to_string()
         } else {
             lines[self.play_rng.below_incl(lines.len() as u32 - 1) as usize].clone()
         };
@@ -1765,7 +1767,8 @@ impl World {
     /// What a row of stock costs this looter today, in tenths.
     pub fn buy_price(&self, row: usize) -> Option<u32> {
         let stock = data().camp.stock.get(row)?;
-        let list = Self::stock_find(stock).value() as u32 * 10 * stock.trader.list() / 100;
+        let list =
+            Self::stock_find(stock).value() as u32 * 10 * self.trader_list(stock.trader) / 100;
         let percent = (100 + self.haggle(stock.trader)) as u32;
         // The marked pay more for the same thing.
         // After the quiet moor, everything is a little cheaper.

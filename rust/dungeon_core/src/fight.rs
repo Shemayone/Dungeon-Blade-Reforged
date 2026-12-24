@@ -882,6 +882,8 @@ impl World {
         let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;
         let name = kind.name();
+        let state = self.actor(target).mind.state;
+        let easy = state.is_unaware() || state == State::Fleeing;
         if looters && self.actor(target).mind.state.is_unaware() {
             self.start_hunting(target, false, events);
         }
@@ -924,6 +926,9 @@ impl World {
             self.hand_falls(target, events);
             self.king_falls(target);
             self.key_falls(target, events);
+            if looters && !self.necro_servant(target) {
+                self.village_hears_of_a_death(kind, easy, events);
+            }
             if self.groom_falls(target) {
                 // He is not done yet.
             } else if self.risen_falls(target, at, events) {

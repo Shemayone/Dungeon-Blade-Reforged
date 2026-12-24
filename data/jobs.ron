@@ -1,0 +1,44 @@
+// What the people of the village ask of the looter, and what the village
+// makes of what it hears (rust/dungeon_core/src/jobs.rs). Words are in
+// text/jobs.ron, and the talk in `talk` of text/leads.ron.
+(
+    // What the village thinks of the looter runs from -10 to 10. At the
+    // first of these or below the doors are shut; from the second they are
+    // known there, and from the third they are one of theirs.
+    bands: (-4, 3, 7),
+    // What smith and alehouse charge in each of the four, in the hundred.
+    prices: { Shunned: 140, Stranger: 100, Known: 80, Own: 50 },
+    // How a job can end, by what each ending is worth to the village: done
+    // as it was asked, done some other way, and done badly.
+    ends: {
+        Glove: (well: 2, other: 1, ill: -1),
+        Hand: (well: 2, other: 1, ill: 0),
+        Water: (well: 2, other: 2, ill: 0),
+        Ham: (well: 2, other: 1, ill: -2),
+        Corm: (well: 3, other: 1, ill: -1),
+        Hallams: (well: 2, other: 1, ill: 0),
+    },
+    // Points to spend on ratings for a job that did not end badly.
+    points: 1,
+    // What is heard down the road, by what it moves, and how often.
+    news: {
+        Hand: (word: 2, most: 3),
+        Wyrm: (word: 4, most: 1),
+        Quiet: (word: 1, most: 3),
+        Given: (word: 1, most: 3),
+        Runner: (word: -2, most: 9),
+        Cairns: (word: -1, most: 2),
+        Raised: (word: -2, most: 4),
+        Heir: (word: 0, most: 9),
+    },
+    // The walking dead put down for one piece of good news.
+    quiet: 20,
+    // Corm Addy: days from a lie about the barrows until he goes up, and
+    // days from his mother asking until his candles are gone.
+    leaves: 3,
+    candles: 12,
+    // Off the price of mending, once the smith has been up to the hill.
+    grateful: 50,
+    // Days' food that comes out of a yard and a half of barley.
+    barley: 3,
+)
