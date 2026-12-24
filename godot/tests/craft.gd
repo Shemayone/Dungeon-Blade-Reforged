@@ -41,7 +41,7 @@ static func run(test: Node) -> void:
 	var hover := InputEventMouseMotion.new()
 	hover.position = test._viewport_point(at)
 	hover.global_position = hover.position
-	Input.parse_input_event(hover)
+	test.SHIELD.send(hover)
 	await test._shot("06_over_the_counter")
 	await test._key(KEY_ESCAPE)
 	await test._finish()

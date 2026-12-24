@@ -316,7 +316,8 @@ const DialogueTree = (() => {
     // What a trial conversation takes for granted. `said` holds the visit on
     // which a node was heard.
     const start = () => ({said: new Map(), visit: 1, regard: {...V.regard}, facts: {}, skilled: true});
-    const listed = {Stage: "Unasked", Elven: "Unseen", Blade: "Unfound", People: "Unmet", Gate: "Open", At: "Hall", Class: "Warrior", Sister: "SisterLoose"};
+    const listed = {Stage: "Unasked", Elven: "Unseen", Blade: "Unfound", People: "Unmet", Gate: "Open", At: "Hall", Class: "Warrior", Sister: "SisterLoose",
+        Glove: "Unasked", Hand: "Unasked", Water: "Unasked", Ham: "Unasked", Corm: "Unasked", Hallams: "Unasked", Regarded: "Stranger"};
     const fact = (s, name) => s.facts[name] ?? listed[name];
     const beatKey = c => "After:" + c.of;
 

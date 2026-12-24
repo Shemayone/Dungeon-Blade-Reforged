@@ -1426,11 +1426,11 @@ mod tests {
 
     #[test]
     fn a_tomb_is_reckoned_at_the_middle_of_its_rolls() {
-        // Two and a half rolls of forty-five, fourteen tenths of that at
+        // Two and a half rolls of forty-five, thirteen tenths of that at
         // the second tier, at the fence's half.
         assert_eq!(
             Burial::new(Rank::Warrior, 2, TombState::Damp).reckoned(),
-            78
+            73
         );
         assert!(Burial::new(Rank::Commoner, 1, TombState::Damp).reckoned() >= 1);
         let mut last = 0;

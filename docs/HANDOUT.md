@@ -546,8 +546,26 @@ Petr: "I would like for jewelry and artistic object to have same system of gener
 - **Each tomb rolls its budget** from where the tombs of the field lie: 20% poor (45% of the usual), 60% ordinary (95%), 15% rich (150%), 4.2% hoard (300%), 0.8% ransom (1,000%). A tomb is a mound with all under it, or a room of the maze. Nothing is saved for it, and gangs do not know.
 - **Windfalls:** one roll in 250, in any grave, is worth 20 times as much and is always a treasure.
 - **Coin does not grow with the budget** beyond 115% of the usual. A rich tomb shows it in its goods.
-- **Measured** in `tests/economy.rs`, which now holds the spread as well as the middle: a field is worth 59,750 at the median (59,400 before), one barrow in a hundred over 875 against a median of 120, the richest of 1,908 was 5,881, and the dearest single thing in forty fields fetched 4,800.
+- **Measured** in `tests/economy.rs`, which now holds the spread as well as the middle: a field is worth 58,147 at the median (59,400 before), one barrow in a hundred over 946 against a median of 118, the richest of 1,908 was 6,946, and the dearest single thing in forty fields fetched 1,800. The most one piece can fetch at the fence, a peerless gold mask, is 4,800. The near haul of the simulated campaigns is 165 (155 before).
+- **The second tier pays 1.3 times the first** instead of 1.4, to keep a field under 60,000.
+- **The simulated looter dodges.** One saved from dying cannot strike, and stood still for ever before a barrow lord in the only doorway. It now draws the foe off (`campaign.rs`, `dodge`).
 - **Older saves:** what was already found has no description. Graves not yet opened follow the new rules.
+
+### Jobs from the villagers, 24 December 2026 (save version 81)
+
+Petr was offered "Village jobs: the villagers have no quests yet, and nothing you do in the barrows changes how they treat you", with four other things, and answered "All five."
+
+- **Built:** six jobs, each grown out of something the villagers already said, and a village that hears what is done in the barrows. `jobs.rs`, scripted run `jobs`.
+- **The jobs:** the other glove (Nan), the hand they plough round (Hob), whoever carries the water (Edric), a ham for a husband (Ibb), twelve candles (Sele and Corm) and a lot of Hallams (Hob, the clerk and Sele).
+- **Nobody hands out quests.** A job is taken on by going on with a conversation. There are no marks over heads and no reward is named beforehand.
+- **Every job has two or three endings, and the kind one is not always the true one.** The village's opinion follows, and so do lasting things: mending at half price, pottage that is not chalked up, a house to sleep in, a boy who is home or is not.
+- **A village job leads through the camp.** The mound is chosen when the diggers or the clerk are asked, in the field in hand. So it is always in reach, whichever field that is, and nothing is laid in fields nobody asked about.
+- **They do not count among the three promises.** Those are large, and these are not.
+- **A lie has a price.** Corm goes up to dig three days after a looter tells him that it is as he thinks, or tells it badly. From his mother's asking there are twelve days. It is the only job with a clock, and the Leads page shows it.
+- **The village's opinion** runs from -10 to 10 in four bands: shunned, a stranger, known, one of theirs. It moves for each ending and for news: a hand of the lich down, twenty of the walking dead put down (three times at most), a grave good given back, the Wyrm's end; and against the looter for killing people who ran or had seen nothing, waking a cairn, or walking in with a raised servant. Killing a gang that attacks costs nothing.
+- **It is shown before it is counted.** One villager brings each piece of news up in their own words, the greeting on the road changes, prices change, and Nan is kept indoors from a looter they shun.
+- **Goods are never cheaper for a friend,** only food, beds and mending, so that nothing can be carried up to camp at a profit.
+- **The next looter** inherits half of the opinion and all of the errands.
 
 ### Moves of a weapon, 24 December 2026 (no save change)
 
@@ -632,7 +650,7 @@ Petr: "make village, where there is another smith, small alehouse, farmers who g
 - **Prices talked down last a day,** as nobody in the village keeps the camp's ledger.
 - **It is safe ground.** No meetings, no digging, no wild animals inside the hedges. The hexagon round it is farmland like any other.
 - **Old games get it too:** the houses are raised when the hexagon is next loaded, with whatever lay there moved to the green.
-- **Weather, seasons and what the looter does to the barrows do not change the village yet.** That would be the next thing to add.
+- **Weather and seasons do not change the village yet.** What the looter does in the barrows does, since save version 81 (above).
 
 ### Lone tombs and herbs, 23 December 2026 (save version 77)
 

@@ -298,7 +298,11 @@ impl World {
         })
     }
 
-    fn mound_for(&self, n: i32, wanted: impl Fn(usize) -> Option<u32>) -> Option<(usize, usize)> {
+    pub(crate) fn mound_for(
+        &self,
+        n: i32,
+        wanted: impl Fn(usize) -> Option<u32>,
+    ) -> Option<(usize, usize)> {
         let trail = self.camp.trailhead;
         let mut mounds: Vec<(u32, u32, usize)> = (0..self.mounds.len())
             .filter(|m| !self.keeper_sealed(*m))
@@ -407,7 +411,7 @@ impl World {
             Does::Take | Does::TeachPour => self.leads_full().then(|| t.full.clone()),
             Does::SetOut | Does::Pair => self.contract_refusal(Trade::ManAtArms, false),
             Does::HearGrave => self.grave_mound().is_none().then(|| t.no_grave.clone()),
-            _ => self.blade_refusal(does),
+            _ => self.blade_refusal(does).or_else(|| self.jobs_refusal(does)),
         }
     }
 
@@ -503,7 +507,12 @@ impl World {
                 self.village_deed(does, events);
                 return false;
             }
-            _ => return self.below_deed(does, events),
+            _ => {
+                return match self.jobs_deed(does, events) {
+                    Some(away) => away,
+                    None => self.below_deed(does, events),
+                }
+            }
         }
         false
     }

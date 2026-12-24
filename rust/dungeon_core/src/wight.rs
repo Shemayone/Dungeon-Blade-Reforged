@@ -186,6 +186,7 @@ impl World {
             Approach::GiveBack => {
                 say(events, &t.gave_back);
                 self.hand_back(id, &goods);
+                self.village_hears(crate::jobs::News::Given, events);
                 cost::STEP
             }
             Approach::KeepOne => {

@@ -190,7 +190,7 @@ if __name__ == "__main__" and "--creatures" in sys.argv:
 EXTRA_MODULES = ("structures_tomb", "structures_obstacles", "structures_extra", "tiles_districts",
                  "surface_camp", "moor", "growth", "herbs", "landmarks", "crypts", "ui_art", "pack_gear", "petr_barrows", "players", "gear", "portraits", "grubstake",
                  "endings", "magic", "maelis_portrait", "ysveth_portrait", "king_portrait", "camp_portraits", "whisperers",
-                 "camp_guests", "vergevil", "blade", "below", "gate", "country", "road_portraits", "wyrm_portrait", "wyrm_sheet", "wyrm_hall", "mist", "status")
+                 "camp_guests", "vergevil", "blade", "below", "gate", "sought", "country", "road_portraits", "wyrm_portrait", "wyrm_sheet", "wyrm_hall", "mist", "status")
 
 
 def build_extra(only: str | None = None) -> list[Path]:
