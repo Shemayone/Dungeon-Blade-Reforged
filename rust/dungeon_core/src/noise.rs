@@ -140,6 +140,12 @@ pub enum Sound {
     BoarSqueal,
     /// A hand bell, rung on purpose.
     Bell,
+    /// The barrow hound giving tongue.
+    HoundHowl,
+    /// The keener.
+    Keening,
+    /// Fire in something that moves, and water on it.
+    EmberHiss,
 }
 
 impl Sound {
@@ -203,6 +209,9 @@ impl Sound {
             Self::BoarGrunt => "a low grunt",
             Self::BoarSqueal => "a squeal of rage",
             Self::Bell => "a small bell",
+            Self::HoundHowl => "a hound howling",
+            Self::Keening => "a woman crying for the dead",
+            Self::EmberHiss => "a hiss of embers",
         }
     }
 }

@@ -135,6 +135,17 @@ pub enum Shape {
     Around,
     /// Where the looter stands, from two or three tiles off.
     Leap,
+    /// The whole line through the looter, as far as an arrow goes.
+    Shot,
+    /// No tile at all: whoever is in hearing.
+    Cry,
+}
+
+impl Shape {
+    /// Made from a distance, and not in place of a blow.
+    fn is_far(self) -> bool {
+        matches!(self, Shape::Leap | Shape::Shot | Shape::Cry)
+    }
 }
 
 /// What a raised guard does against a heavy move.
@@ -216,8 +227,8 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
             m.id
         );
         for kind in &m.by {
-            let leap = m.shape == Shape::Leap;
-            let alike = |o: &&Move| o.by.contains(kind) && (o.shape == Shape::Leap) == leap;
+            let far = m.shape.is_far();
+            let alike = |o: &&Move| o.by.contains(kind) && o.shape.is_far() == far;
             let n = r.moves.iter().filter(alike).count();
             assert_eq!(n, 1, "data/melee.ron: {kind:?} has two moves for one place");
         }
@@ -230,7 +241,7 @@ static WORDS: LazyLock<Words> = LazyLock::new(|| {
 });
 
 /// The heavy moves of a creature and their words: one for whoever stands
-/// beside it, one to leap with, or neither.
+/// beside it, one to make from a distance, or neither.
 pub fn moves_of(kind: ActorKind) -> impl Iterator<Item = (&'static Move, &'static MoveText)> {
     RULES
         .moves
@@ -239,10 +250,10 @@ pub fn moves_of(kind: ActorKind) -> impl Iterator<Item = (&'static Move, &'stati
         .map(|m| (m, &WORDS.moves[&m.id]))
 }
 
-fn own_move(kind: ActorKind, leap: bool) -> Option<&'static Move> {
+fn own_move(kind: ActorKind, far: bool) -> Option<&'static Move> {
     moves_of(kind)
         .map(|(m, _)| m)
-        .find(|m| (m.shape == Shape::Leap) == leap)
+        .find(|m| m.shape.is_far() == far)
 }
 
 /// The part of a creature that an aimed blow finds most easily.
@@ -420,7 +431,7 @@ impl World {
         )
     }
 
-    fn telling(&self, id: ActorId, line: &str) -> String {
+    pub(crate) fn telling(&self, id: ActorId, line: &str) -> String {
         line.replace("{name}", self.actor(id).kind.name())
     }
 
@@ -818,7 +829,8 @@ impl World {
 
     /// From two or three tiles off, a creature that leaps may get ready to.
     pub(crate) fn readies_leap(&mut self, id: ActorId, events: &mut Vec<Event>) -> bool {
-        let Some(m) = own_move(self.actor(id).kind, true) else {
+        let own = own_move(self.actor(id).kind, true);
+        let Some(m) = own.filter(|m| m.shape == Shape::Leap) else {
             return false;
         };
         let (here, there) = (self.actor(id).pos, self.player().pos);
@@ -832,6 +844,30 @@ impl World {
             || self.is_maimed(id, Location::Legs)
             || self.leap_path(here, there).is_none()
             || !self.lot(id, 3).percent(RULES.often.chance)
+        {
+            return false;
+        }
+        self.show(id, m, events);
+        true
+    }
+
+    /// An arrow or a cry, `again` turns of the looter's after the last. The
+    /// caller has seen to the distance and the line.
+    pub(crate) fn readies_from_afar(
+        &mut self,
+        id: ActorId,
+        again: u64,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let own = own_move(self.actor(id).kind, true);
+        let Some(m) = own.filter(|m| m.shape != Shape::Leap) else {
+            return false;
+        };
+        let last = self.melee.rhythm.get(&id).and_then(|r| r.last);
+        if last.is_some_and(|l| self.melee.acts < l + again)
+            || !self.can_answer()
+            || !self.is_visible(self.actor(id).pos)
+            || (m.arms && self.is_maimed(id, Location::Arms))
         {
             return false;
         }
@@ -861,6 +897,8 @@ impl World {
         let tiles: Vec<GridPos> = match m.shape {
             Shape::Tile | Shape::Leap => vec![there],
             Shape::Around => ring,
+            Shape::Shot => self.line_of_flight(here, there),
+            Shape::Cry => vec![here],
             // The two tiles beside the creature nearest the looter's own.
             Shape::Arc => {
                 let near = |p: &GridPos| {
@@ -931,6 +969,18 @@ impl World {
                 events.push(Event::Message(WORDS.learnt.clone()));
             }
         }
+        let heavy = Heavy { rule, text };
+        match rule.shape {
+            Shape::Shot => {
+                self.arrow_flies(id, &tell.tiles, heavy, events);
+                return Some(cost::STEP);
+            }
+            Shape::Cry => {
+                self.cries_out(id, heavy, events);
+                return Some(cost::STEP);
+            }
+            _ => {}
+        }
         for h in self.hands_out() {
             if self.hand_pos(h).is_some_and(|p| tell.tiles.contains(&p)) {
                 self.creature_strikes_hand(id, h, events);
@@ -949,7 +999,7 @@ impl World {
             events.push(Event::Message(self.telling(id, &WORDS.turned)));
             false
         } else {
-            let landed = self.creature_blow(id, false, Some(Heavy { rule, text }), events);
+            let landed = self.creature_blow(id, false, Some(heavy), events);
             if !landed && seen && self.over.is_none() {
                 events.push(Event::Message(self.telling(id, &WORDS.slipped)));
             }

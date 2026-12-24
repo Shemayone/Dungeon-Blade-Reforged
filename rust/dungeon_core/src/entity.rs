@@ -531,7 +531,7 @@ impl Structure {
     /// How far along the work on it is, from 0 to 1, once begun.
     pub fn progress(&self) -> Option<f32> {
         (self.work_total > 0 && self.state == OpenState::Closed)
-            .then(|| self.work_done as f32 / self.work_total as f32)
+            .then_some(self.work_done as f32 / self.work_total as f32)
     }
 }
 

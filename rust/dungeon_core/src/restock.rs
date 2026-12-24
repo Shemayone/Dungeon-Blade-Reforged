@@ -349,7 +349,10 @@ impl World {
                 break;
             }
             let at = floor[self.play_rng.below_incl(floor.len() as u32 - 1) as usize];
-            any |= self.spawn_actor(kind, at).is_some();
+            if let Some(id) = self.spawn_actor(kind, at) {
+                self.another_of_the_dead(id);
+                any = true;
+            }
         }
         any
     }
@@ -659,7 +662,8 @@ impl World {
             let kind = pick(&mut self.play_rng, table);
             let at = self.structure(tomb).pos;
             if let Some(post) = crate::field::free_beside(self, at) {
-                if self.spawn_actor(kind, post).is_some() {
+                if let Some(id) = self.spawn_actor(kind, post) {
+                    self.another_of_the_dead(id);
                     risen += 1;
                 }
             }

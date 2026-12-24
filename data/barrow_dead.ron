@@ -1,0 +1,43 @@
+#![enable(implicit_some)]
+// The six dead with ways of their own: the barrow hound, the barrow
+// bowman, the cairn walker, the keener, the pyre-dead and the oathman.
+// Their stat blocks are in data/creatures.ron, the moves they show in
+// data/melee.ron, the words in data/text/barrow_dead.ron and the rules in
+// barrow_dead.rs.
+(
+    // Which of the dead that a tomb is dealt are one of these instead.
+    // was: whose place it takes. tiers: of the place, least and most.
+    // cairns: only under a mound, never in the maze. share: of a hundred.
+    // most: in one mound or one district, when a field is laid out.
+    places: [
+        (kind: BarrowHound, was: BoneWalker, tiers: (1, 2), share: 18, most: 3),
+        (kind: BarrowBowman, was: BoneWalker, tiers: (2, 5), share: 20, most: 5),
+        (kind: CairnWalker, was: BoneWalker, tiers: (2, 5), cairns: true, share: 14, most: 2),
+        (kind: Oathman, was: BoneWalker, tiers: (3, 5), share: 30, most: 4),
+        (kind: CairnWalker, was: Shambler, tiers: (2, 5), cairns: true, share: 12, most: 2),
+        (kind: Keener, was: Shambler, tiers: (2, 5), share: 18, most: 2),
+        (kind: PyreDead, was: Shambler, tiers: (3, 5), share: 30, most: 3),
+    ],
+    // Of a hundred bone-walkers that a robbed mound of the second tier or
+    // deeper sends up, how many come up with the cairn still on them.
+    roused: 35,
+
+    // howl: how loud it is when it finds somebody. smells: tiles to a piece
+    // of meat it can walk to. gnaws: turns it is busy with one.
+    hound: (howl: 8, smells: 5, gnaws: 6),
+    // near, far: the tiles it shoots from. again: turns of the looter's
+    // between two arrows. leaves: arrows left in the quiver, least and most.
+    bowman: (near: 2, far: 8, again: 3, leaves: (2, 5)),
+    // Armour that goes with each Hit it has taken.
+    cairn: (sheds: 1),
+    // keeps: tiles she likes between herself and the looter. again: turns
+    // of the looter's between two cries. carries: how far one is felt.
+    // dread: what it costs. loud: how far it wakes the dead.
+    keener: (keeps: 4, again: 4, carries: 8, dread: 1, loud: 9),
+    // light: tiles its own fire lights. leaves: turns the floor burns where
+    // it falls. out: what it loses when water puts it out.
+    pyre: (light: 3, leaves: 12, out: (attack: 2, defence: 1, damage: 3)),
+    // splits: damage before armour that breaks the shield. open: Defence
+    // lost with it.
+    oathman: (splits: 9, open: 1),
+)

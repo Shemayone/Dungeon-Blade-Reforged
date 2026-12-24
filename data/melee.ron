@@ -9,7 +9,7 @@
     beast: [(Head, 2), (Body, 5), (Legs, 3)],
     // Creatures that go on more than two legs. The animals of the woods are
     // all taken for beasts without being listed.
-    beasts: [GraveBeetle, CryptSpider, LichDragon],
+    beasts: [GraveBeetle, CryptSpider, LichDragon, BarrowHound],
     // Many small bodies, or one with no shape: no part of it to ruin.
     // Spirits have none either.
     masses: [RatPack, UrnSwarm, BoneHeap],
@@ -57,9 +57,12 @@
     // Turns between two leaps of one creature.
     leap_again: 5,
 
-    // by:     who makes it. A creature has one leap at most, and one other.
+    // by:     who makes it. A creature has one at most to make from a distance
+    //         (Leap, Shot, Cry), and one other.
     // shape:  Tile (where the looter stands), Arc (that and the tile to each
-    //         side), Around (everything beside it), Leap (from 2 or 3 tiles off).
+    //         side), Around (everything beside it), Leap (from 2 or 3 tiles off),
+    //         Shot (the whole line through the looter), Cry (no tile: whoever is
+    //         in hearing).
     // attack, damage: added to the creature's own.
     // guard:  Holds (counts as it always does), Turns (the guard stops it dead),
     //         Breaks (the guard is no use against it).
@@ -79,6 +82,12 @@
         (id: "feint", by: [RivalLooter, GangLeader, Scavenger], shape: Tile, attack: 2, damage: 4, guard: Breaks, arms: true, fragile: true),
         (id: "sweep", by: [Wight, MaskedDead, BarrowLord, KingsRider, HandOfTheLich, HalfHand], shape: Arc, attack: 2, damage: 5, guard: Breaks, arms: true),
         (id: "stamp", by: [StoneWarden], shape: Around, attack: 3, damage: 5, guard: Breaks),
+        (id: "pounce", by: [BarrowHound], shape: Leap, attack: 2, damage: 2, guard: Turns),
+        (id: "draw", by: [BarrowBowman], shape: Shot, attack: 3, damage: 2, guard: Holds, arms: true),
+        (id: "burst", by: [CairnWalker], shape: Around, attack: 2, damage: 4, guard: Breaks),
+        (id: "keening", by: [Keener], shape: Cry, attack: 0, damage: 0, guard: Breaks, fragile: true),
+        (id: "embrace", by: [PyreDead], shape: Tile, attack: 2, damage: 5, guard: Breaks, arms: true),
+        (id: "ram", by: [Oathman], shape: Tile, attack: 3, damage: 4, guard: Breaks),
         (id: "slump", by: [BoneHeap], shape: Arc, attack: 3, damage: 5, guard: Breaks),
     ],
 
@@ -92,6 +101,7 @@
         (TombCultist, Head), (BarrowLord, Head), (BloodBound, Arms), (HandOfTheLich, Arms),
         (LichDragon, Head), (RisenLooter, Legs), (Boar, Legs), (Deer, Legs),
         (BloodSorceress, Head), (Sealkeeper, Legs), (KingsRider, Legs),
-        (HalfHand, Head),
+        (HalfHand, Head), (BarrowHound, Legs), (BarrowBowman, Arms), (CairnWalker, Head),
+        (Keener, Head), (PyreDead, Body), (Oathman, Legs),
     ],
 )

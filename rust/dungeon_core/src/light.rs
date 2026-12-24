@@ -310,6 +310,11 @@ impl World {
                 && (pos.x - here.x).abs() <= limit
                 && (pos.y - here.y).abs() <= limit
         };
+        for (pos, radius) in self.walking_fires() {
+            if nearby(pos, radius) {
+                cast(pos, radius, LightKind::Flame);
+            }
+        }
         for (index, st) in self.structures.iter().enumerate() {
             if let Some(radius) = self.dweller_light(st.kind).filter(|_| !st.gone) {
                 if nearby(st.pos, radius) {

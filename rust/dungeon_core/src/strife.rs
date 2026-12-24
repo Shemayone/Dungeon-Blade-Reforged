@@ -70,6 +70,11 @@ fn preys(kind: ActorKind) -> bool {
             | Wight
             | BoneHeap
             | RisenLooter
+            | BarrowHound
+            | BarrowBowman
+            | CairnWalker
+            | PyreDead
+            | Oathman
     )
 }
 

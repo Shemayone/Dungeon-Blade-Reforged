@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import barrow_dead
 import beasts
 import company
 import folk
@@ -25,8 +26,8 @@ from heroes import FIST, Kit
 from players import NAMES
 from sculpt import Fig
 
-ALL = {**heroes.ALL, **folk.ALL, **beasts.ALL, **company.ALL}
-FALLEN = {**beasts.FALLEN, **company.FALLEN}
+ALL = {**heroes.ALL, **folk.ALL, **beasts.ALL, **barrow_dead.ALL, **company.ALL}
+FALLEN = {**beasts.FALLEN, **barrow_dead.FALLEN, **company.FALLEN}
 ART = Path(__file__).resolve().parents[2] / "godot" / "art"
 OUT = ART / "heroic"
 HELD = ["sword", "blade", "hungry", "speaking", "greatsword", "dagger", "spear", "pole", "axe", "greataxe",

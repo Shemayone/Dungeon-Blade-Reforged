@@ -234,6 +234,7 @@ impl crate::World {
         stats.attack -= self.blood_attack_penalty(id);
         self.necro_gear(id, &mut stats);
         self.her_guard(id, &mut stats);
+        self.barrow_dead_stats(id, &mut stats);
         self.maimed_stats(id, &mut stats);
         Some(stats)
     }

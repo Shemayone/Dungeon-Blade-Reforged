@@ -1861,6 +1861,9 @@ impl World {
                 let Some(stats) = self.actor(id).kind.stats() else {
                     continue;
                 };
+                if self.is_alight(id) {
+                    continue;
+                }
                 let name = self.actor_name(id);
                 let spirit = stats.family == Family::Spirit || stats.traits.spirit;
                 let each = if spirit {

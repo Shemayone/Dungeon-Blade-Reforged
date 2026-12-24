@@ -142,7 +142,7 @@ impl World {
         self.stir_cairn(at, rules().damage, events);
     }
 
-    fn cairn_tier(&self, zone: u16) -> u8 {
+    pub(crate) fn cairn_tier(&self, zone: u16) -> u8 {
         self.mound_info(zone as usize - 1)
             .map_or(1, |m| m.tier.clamp(1, 5))
     }
@@ -237,6 +237,10 @@ impl World {
             }
         } else {
             (ActorKind::BoneWalker, &words().bones)
+        };
+        let (kind, message) = match self.comes_with_its_cairn(kind, zone) {
+            Some(with) => with,
+            None => (kind, message),
         };
         let Some(id) = self.spawn_actor(kind, pos) else {
             return false;

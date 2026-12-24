@@ -314,8 +314,8 @@ impl Barrow {
                 if !rect.grow(2).intersects(chunk) {
                     return None;
                 }
-                let style = world.mound_info(i).map_or_else(
-                    || match w {
+                let style = world.mound_info(i).map_or(
+                    match w {
                         ..=7 => Style::Cairn,
                         8..=13 => Style::Barrow,
                         _ => Style::Great,

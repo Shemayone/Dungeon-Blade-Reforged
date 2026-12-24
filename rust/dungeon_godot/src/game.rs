@@ -2460,6 +2460,21 @@ impl Game {
         GString::from(self.world.strife_line().as_str())
     }
 
+    /// The barrow hound and the others of `barrow_dead.rs` that are about,
+    /// for the test scripts. "soak" pours water where the first pyre-dead
+    /// stands. "marked" tells how many creatures Tab would go through.
+    #[func]
+    fn barrow_dead_line(&mut self, what: GString) -> GString {
+        if what == "marked" {
+            return GString::from(self.creatures_in_view().len().to_string().as_str());
+        }
+        if what == "soak" {
+            self.world.qa_soak_the_fire();
+            self.refresh_ui();
+        }
+        GString::from(self.world.barrow_dead_line().as_str())
+    }
+
     /// Heavy moves on their way, openings and maimed parts, for the test
     /// scripts (`World::melee_line`).
     #[func]
@@ -6388,6 +6403,16 @@ impl Game {
                 .wyrm(canvas, figure.pose, asleep, at, figure.right, seen);
         }
         let look = match kind {
+            // What each of these had on it is gone (`barrow_dead.rs`).
+            ActorKind::CairnWalker | ActorKind::PyreDead | ActorKind::Oathman
+                if self.world.stripped(id) =>
+            {
+                match kind {
+                    ActorKind::CairnWalker => "cairn_walker_bare",
+                    ActorKind::PyreDead => "pyre_dead_out",
+                    _ => "oathman_bare",
+                }
+            }
             ActorKind::Torchbearer => "torchbearer",
             ActorKind::Porter => "porter",
             ActorKind::Digger => "digger",
@@ -7657,8 +7682,8 @@ impl Game {
                     && a.alive
                     && a.kind.stats().is_some()
                     && self.world.hand_of(*id).is_none()
-                    // What looks like a heap of bones is not marked.
-                    && (a.revealed || a.kind != ActorKind::BoneWalker)
+                    // What looks like a heap of bones or stones is not marked.
+                    && (a.revealed || a.kind.lies_as().is_none())
                     && self.world.is_visible(a.pos)
             })
             .map(|(id, a)| ((a.pos.x - here.x).pow(2) + (a.pos.y - here.y).pow(2), id))

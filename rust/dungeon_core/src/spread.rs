@@ -232,7 +232,8 @@ impl World {
                 ActorKind::Shambler
             };
             if let Some(post) = crate::field::free_beside(self, at) {
-                if self.spawn_actor(kind, post).is_some() {
+                if let Some(id) = self.spawn_actor(kind, post) {
+                    self.another_of_the_dead(id);
                     risen += 1;
                 }
             }

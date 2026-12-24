@@ -750,6 +750,8 @@ impl World {
             | ActorKind::Bogwalker
             | ActorKind::NicheLurker
             | ActorKind::MaskedDead
+            | ActorKind::CairnWalker
+            | ActorKind::Keener
             | ActorKind::RisenLooter => Some(WALKED),
             k if k.stats().is_some_and(|s| s.family == Family::Living) => Some(OURS),
             ActorKind::ManAtArms | ActorKind::Porter => Some(OURS),

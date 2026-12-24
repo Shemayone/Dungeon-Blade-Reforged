@@ -139,7 +139,7 @@ def write_preview(built) -> None:
 
 
 
-CREATURE_MODULES = ("creatures_anchor", "creatures_vermin", "creatures_dead", "creatures_hired",
+CREATURE_MODULES = ("creatures_anchor", "creatures_vermin", "creatures_dead", "creatures_barrow", "creatures_hired",
                     "creatures_spirits", "creatures_living", "creatures_folk",
                     "creatures_sorceress")
 
