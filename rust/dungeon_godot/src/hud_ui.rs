@@ -49,6 +49,36 @@ fn hand_cell(n: usize) -> Rect2 {
     )
 }
 
+/// A row of the list of moves, over the hand bar.
+fn move_row(n: usize, rows: usize) -> Rect2 {
+    front::rect(
+        HAND_ORIGIN.x - 6.0,
+        HAND_ORIGIN.y - 22.0 - (rows - n) as f32 * 24.0,
+        4.0 * 52.0 + 4.0,
+        23.0,
+    )
+}
+
+/// Whether the moves of the weapon in hand are listed: not in camp, nor
+/// where something else has that part of the screen.
+fn moves_shown(game: &Game) -> usize {
+    let hidden = game.world.at_camp()
+        || game.inventory_visible()
+        || game.sister_portrait().is_some()
+        || game.world.player().health.is_down();
+    if hidden {
+        0
+    } else {
+        game.world.weapon_moves().len()
+    }
+}
+
+/// The move under a point of the screen.
+pub(crate) fn move_at(game: &Game, point: Vector2) -> Option<usize> {
+    let rows = moves_shown(game);
+    (0..rows).find(|n| move_row(*n, rows).contains_point(point))
+}
+
 /// The cell of the hand bar under a point of the screen.
 pub(crate) fn hand_at(point: Vector2) -> Option<usize> {
     (0..4).find(|&n| hand_cell(n).contains_point(point))
@@ -70,6 +100,8 @@ pub struct HudUi {
     pub(crate) game: Option<Gd<Game>>,
     /// Whether the minimap is drawn (not under the sheet or a panel).
     pub(crate) mini: bool,
+    /// A move whose note is shown without a pointer, for the test scripts.
+    pub(crate) noted: Option<usize>,
 }
 
 #[godot_api]
@@ -79,6 +111,7 @@ impl IControl for HudUi {
             base,
             game: None,
             mini: true,
+            noted: None,
         }
     }
 
@@ -224,6 +257,68 @@ impl IControl for HudUi {
                         c.draw_circle(at + Vector2::new(HAND_CELL - 6.0, 6.0), 3.0, FLAME);
                     }
                 }
+            }
+        }
+
+        // ---- the moves of the weapon in hand -----------------------------
+        let rows = moves_shown(&game);
+        if rows > 0 {
+            let mut page = front::Page::overlay(self.to_gd().upcast());
+            let pointer = self.base().get_local_mouse_position();
+            for (n, m) in world.weapon_moves().into_iter().enumerate() {
+                let area = move_row(n, rows);
+                let known = world.player().character.can_make(&m);
+                let ready = game
+                    .live_target()
+                    .is_some_and(|t| world.move_barred(t, m.id).is_none());
+                page.c.draw_rect(area, BACKING);
+                if ready {
+                    page.outline(area, front::GOLD);
+                }
+                let ink = if ready { front::INK } else { front::FAINT };
+                let at = area.position;
+                page.text(
+                    at.x + 7.0,
+                    at.y + 17.0,
+                    &(n + 3).to_string(),
+                    12,
+                    front::GOLD,
+                );
+                page.fit_left(
+                    front::rect(at.x + 24.0, at.y + 5.0, 98.0, 18.0),
+                    m.id.name(),
+                    12,
+                    ink,
+                );
+                let right = if known {
+                    format!("{} stamina", m.id.rule().stamina)
+                } else {
+                    format!("opens at {}", m.rating)
+                };
+                page.fit_left(
+                    front::rect(at.x + 124.0, at.y + 5.0, 88.0, 18.0),
+                    &right,
+                    12,
+                    front::FAINT,
+                );
+            }
+            // What the one under the pointer does, under the hand bar, clear of the
+            // fight.
+            let under = self.noted.or_else(|| move_at(&game, pointer));
+            if let Some(n) = under.filter(|n| *n < rows && !game.context_open()) {
+                let m = world.weapon_moves()[n];
+                let bar = game
+                    .live_target()
+                    .and_then(|t| world.move_barred(t, m.id))
+                    .or_else(|| (!world.player().character.can_make(&m)).then(|| m.need()))
+                    .unwrap_or_else(|| m.id.price());
+                let area = front::rect(706.0, HAND_ORIGIN.y + HAND_CELL + 16.0, 566.0, 47.0);
+                page.c.draw_rect(area, BACKING);
+                page.outline(area, front::LINE);
+                let line =
+                    |y: f32| front::rect(area.position.x + 10.0, area.position.y + y, 540.0, 18.0);
+                page.fit_left(line(6.0), &m.id.words().note, 12, front::INK);
+                page.fit_left(line(26.0), &bar, 12, front::FAINT);
             }
         }
 

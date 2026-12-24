@@ -317,6 +317,7 @@
                     list: [
                         "Strike (F): 1 stamina.",
                         "Heavy blow (H): 3 more damage for 3 stamina, or for 2 with a two-handed weapon. The looter has -2 Defence until their next turn.",
+                        "The moves of the weapon in hand (3 and 4): each kind has two of its own. See [[weapon_moves]].",
                         "Aimed blow, from the right-click menu: 2 stamina and -2 to hit, for a chosen part of the body. If it wounds at all, that part is maimed. An aimed edge at the wrist frees one of the [[blood_bound|blood-bound]].",
                         "Shove: 2 stamina, Might against Might. It sends the target back a tile, or knocks it down if there is a wall behind it, and it breaks off any heavy move.",
                         "Guard (G): +2 Defence until the next action.",
@@ -406,7 +407,46 @@
                     ],
                 ),
             ],
-            see_also: ["wounds", "weapons", "bestiary"],
+            see_also: ["weapon_moves", "wounds", "weapons", "bestiary"],
+        ),
+        (
+            id: "weapon_moves",
+            kind: Page,
+            title: "Weapon moves",
+            group: "Fighting",
+            lead: [
+                "Every kind of weapon has two attacks that no other kind has, on keys 3 and 4. They are listed above the hand bar, and in the right-click menu of a creature when they can be made against it.",
+                "A move costs more [[stamina|breath]] than a strike and does something besides harm. Stamina hardly comes back during a fight, so a looter has three or four of them in one.",
+            ],
+            sections: [
+                (
+                    heading: "Opening them",
+                    text: ["The first move of a weapon opens at a rating of 1 and the second at 3, in [[melee|Melee]] for most. Some weapons answer to a second skill as well, and the better rating counts."],
+                    list: [
+                        "Daggers and knives: Melee or [[stealth|Stealth]].",
+                        "Two-handed weapons: Melee or [[might|Might]].",
+                        "Pickaxes, shovels and crowbars: Melee or [[toil|Toil]]. They have one move each.",
+                        "Bows: [[marksmanship|Marksmanship]].",
+                    ],
+                ),
+                (
+                    heading: "Every weapon",
+                    table: "weapon_moves",
+                    after: ["What each move does is told in the article of its weapon."],
+                ),
+                (
+                    heading: "Using them",
+                    list: [
+                        "Parting cut and Slip past leave a tile marked by a heavy move, and strike on the way. Neither gives a free strike.",
+                        "Drive back, Send flying and Hook break off a heavy move when they hit. Ringing blow and Ground-shaker do when they wound. The creature is left wide open.",
+                        "Hook also opens a creature that had nothing coming. Split is made for that opening.",
+                        "Full circle, Wide cut, Ground-shaker and Run through roll against each creature separately. They pass by hired hands and anybody who is not fighting the looter.",
+                        "A creature with a Might of 10 or more cannot be pushed, pulled round or staggered, and neither can a swarm or a spirit.",
+                        "A thrown blade has to be picked up again, and a failed throw cannot be pushed.",
+                    ],
+                ),
+            ],
+            see_also: ["combat", "weapons", "stamina"],
         ),
         (
             id: "shooting",
@@ -2911,6 +2951,7 @@
                     list: [
                         "Attack: 2d6, plus Strength or Agility, plus Melee, plus the weapon's quality, against the target's Defence.",
                         "Parry: a looter holding a weapon or shield defends with 6 plus the same attribute, plus Melee, plus the weapon's parry bonus, where that beats their dodge. A shield adds its bonus on top.",
+                        "Opens the moves of most hand weapons, the first at 1 and the second at 3; see [[weapon_moves]].",
                     ],
                 ),
             ],
@@ -3280,6 +3321,7 @@
                     list: [
                         "F strikes, for 1 stamina.",
                         "H is a heavy blow: 3 more damage, for 3 stamina with a one-handed weapon or 2 with a two-handed one. It leaves the looter off balance.",
+                        "3 and 4 are the two moves of the weapon in hand; see [[weapon_moves]].",
                         "A dagger or knife does 2 more damage to a target that never saw the looter coming, is wide open after a heavy move, or has hold of the looter.",
                         "Fighting bare-handed uses [[might|Might]] in place of [[melee|Melee]], for 1 damage.",
                     ],
