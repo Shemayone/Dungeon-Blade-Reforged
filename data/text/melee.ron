@@ -1,0 +1,111 @@
+// The words of data/melee.ron. {name} is the creature, {part} the part of
+// it, {its} its or their.
+(
+    // How a hurt part reads when the creature is examined.
+    hurt: "hurt",
+    maimed: "maimed",
+    state: "The {part}: {how}.",
+    bleeding: "It is bleeding.",
+    open: "It is off its balance and wide open.",
+    weak: "You know where to put a blow in one of these: the {part}.",
+
+    // A part ruined.
+    maims: {
+        Head: "The blow to the head has the {name} reeling. It loses its turn, and strikes wide after that.",
+        Arms: "The {name}'s arm hangs. It strikes wild now, with half the weight behind it, and can hold nothing.",
+        Body: "The {name} folds round the blow, and cannot cover itself as it did.",
+        Legs: "The {name}'s leg goes from under it. It drags itself on at half the pace.",
+    },
+    bleeds: "The cut opens the {name}, and it bleeds.",
+    bled: "The {name} is losing blood.",
+    staggers: "The weight of it sends the {name} staggering.",
+
+    // Heavy moves in general.
+    unread: "The {name} draws itself together. Something heavy is coming.",
+    learnt: "You have seen that twice now. You will know it when it comes.",
+    broken: "That breaks off what the {name} was about to do.",
+    shoved: "The shove takes the {name} in the middle of its move, and leaves it wide open.",
+    turned: "It breaks on your guard, and the {name} is left wide open.",
+    slipped: "It does not land. The {name} is left wide open.",
+    at_open: "reeling {name}",
+
+    moves: {
+        "chop": (
+            name: "overhead chop",
+            sign: "The {name} lifts both arms over its head. The blow is coming down where you stand.",
+            blow: "brings both arms down on you",
+            miss: "The {name}'s blow comes down on the bare floor.",
+            answer: "step off the tile",
+        ),
+        "topple": (
+            name: "falling grab",
+            sign: "The {name} tips forward with both arms out. It means to fall on you.",
+            blow: "falls on you",
+            miss: "The {name} goes down full length where you were.",
+            answer: "shove it, or step off the tile",
+        ),
+        "drag": (
+            name: "drag",
+            sign: "The {name} opens both its hands and gathers itself to pull you down.",
+            blow: "drags at you with both hands",
+            miss: "The {name}'s hands close on nothing.",
+            answer: "shove it, or step off the tile",
+        ),
+        "spring": (
+            name: "spring",
+            sign: "The {name} drops low with its weight on its toes. It is going to spring.",
+            blow: "springs at you",
+            miss: "The {name} lands where you stood, and skids.",
+            answer: "guard, or step out of its line",
+        ),
+        "rake": (
+            name: "rake",
+            sign: "The {name} rears back with both hands up and hooked. It means to open you from the shoulder down.",
+            blow: "rakes at you with both hands",
+            miss: "The {name}'s nails go through the air where you were.",
+            answer: "guard, or step off the tile",
+        ),
+        "drop": (
+            name: "leap",
+            sign: "The {name} draws its legs in under it. It is going to leap.",
+            blow: "leaps at you",
+            miss: "The {name} lands where you stood, with its legs in a tangle.",
+            answer: "guard, or step out of its line",
+        ),
+        "carve": (
+            name: "long cut",
+            sign: "The {name} draws its arm right back for a long cut.",
+            blow: "cuts at you with its whole arm",
+            miss: "The {name}'s cut goes through the air where you were.",
+            answer: "guard, or step off the tile",
+        ),
+        "feint": (
+            name: "feint",
+            sign: "The {name} shows you a high cut and watches your guard. The real one will come under it.",
+            blow: "goes under your guard",
+            miss: "The {name} commits to the cut, and you are not there.",
+            answer: "hit first: any wound breaks it off",
+        ),
+        "sweep": (
+            name: "sweep",
+            sign: "The {name} swings its arm back, wide and level. It is going to clear the whole of this side.",
+            blow: "sweeps at you",
+            miss: "The {name}'s sweep passes in front of you.",
+            answer: "step back out of its reach",
+        ),
+        "stamp": (
+            name: "stamp",
+            sign: "The {name} lifts one foot. Dust runs off it. Nothing beside it will be standing.",
+            blow: "brings its foot down",
+            miss: "The {name}'s foot comes down, and the floor jumps under you.",
+            answer: "step back out of its reach",
+        ),
+        "slump": (
+            name: "slump",
+            sign: "The {name} leans out over you, and goes on leaning.",
+            blow: "comes down on you",
+            miss: "Bones run across the floor where you were, and the {name} is slow to gather them.",
+            answer: "step back out of its reach",
+        ),
+    },
+)

@@ -122,7 +122,14 @@ fn item_detail(world: &World, item: ItemId) -> String {
         format!("{w} x {h}"),
     ];
     if let Some(weapon) = it.kind.weapon() {
-        parts.push(format!("Base damage {}", weapon.damage));
+        parts.push(format!(
+            "Base damage {}, {}",
+            weapon.damage,
+            weapon.edge.name()
+        ));
+        if weapon.light {
+            parts.push("Light".into());
+        }
         if weapon.two_handed {
             parts.push("Two hands".into());
         }

@@ -631,10 +631,13 @@ mod tests {
     }
 
     fn said(events: &[Event], key: &str) -> bool {
-        let line = words().said[key].split('{').next().unwrap().to_string();
+        // Both ends of it: more than one line begins with "The {name}".
+        let line = &words().said[key];
+        let start = line.split('{').next().unwrap();
+        let end = line.rsplit('}').next().unwrap();
         events
             .iter()
-            .any(|e| matches!(e, Event::Message(m) if m.starts_with(&line)))
+            .any(|e| matches!(e, Event::Message(m) if m.starts_with(start) && m.ends_with(end)))
     }
 
     fn arm(w: &mut World, kind: ItemKind) -> ItemId {

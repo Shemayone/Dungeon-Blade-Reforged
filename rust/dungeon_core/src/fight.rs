@@ -9,6 +9,7 @@ use crate::combat::{self, AttackRoll, Edge, WeaponStats, UNARMED};
 use crate::entity::{Condition, EquipSlot, ItemId, ItemKind, ItemLocation, StructureId};
 use crate::geom::GridPos;
 use crate::light::DIM_LIGHT;
+use crate::melee::{Against, Heavy};
 use crate::noise::{loud, Sound};
 use crate::path;
 use crate::perk::{self, Perk};
@@ -116,6 +117,15 @@ pub enum Pending {
     },
 }
 
+/// What made a blow easy to place.
+#[derive(Debug, Clone, Copy)]
+struct Caught {
+    /// It had not noticed the looter.
+    unaware: bool,
+    /// It was wide open after a heavy move.
+    open: bool,
+}
+
 /// How an expedition ended.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DeathReport {
@@ -123,6 +133,8 @@ pub struct DeathReport {
     pub turn: u64,
 }
 
+/// What picking the place of a blow takes off the attack.
+pub const AIMED: i32 = -2;
 /// Stamina a pushed roll costs.
 pub const PUSH_STAMINA: i32 = 3;
 /// Turns to bandage a light wound, treat a serious one, and stop a death.
@@ -254,8 +266,9 @@ impl World {
             .map(|i| self.item(i).kind.shield_bonus())
             .sum();
         let can_parry = !dodge_only && (weapon_item.is_some() || shield > 0);
-        let parry =
-            ch.attribute(Attribute::Strength) as i32 + ch.skill(Skill::Melee) as i32 + weapon.parry;
+        let parry = ch.attribute(ch.weapon_attribute(&weapon)) as i32
+            + ch.skill(Skill::Melee) as i32
+            + weapon.parry;
         if can_parry && parry > dodge {
             parts.push(Modifier::new("parry", parry));
         } else {
@@ -288,6 +301,7 @@ impl World {
         if hurt > 0 {
             parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
+        parts.extend(self.grit_modifier());
         if self.blinded() {
             parts.push(Modifier::new("blinded", -3));
         } else if self.sight().brightness(p.pos) == 0 {
@@ -308,7 +322,11 @@ impl World {
         } else {
             Skill::Melee
         };
-        let attribute = skill.attribute();
+        let attribute = if skill == Skill::Melee {
+            ch.weapon_attribute(&weapon)
+        } else {
+            skill.attribute()
+        };
         let mut parts = vec![
             Modifier::new(attribute.name(), ch.attribute(attribute) as i32),
             Modifier::new(skill.name(), ch.skill(skill) as i32),
@@ -330,8 +348,12 @@ impl World {
         if ch.fear() >= 2 {
             parts.push(Modifier::new("haunted by dread", -1));
         }
-        if matches!(blow, Blow::Aimed(_)) {
-            parts.push(Modifier::new("aimed", -2));
+        if let Blow::Aimed(at) = blow {
+            if self.known_weak_part(target) == Some(at) {
+                parts.push(Modifier::new("aimed at its weak part", weapon.aim));
+            } else {
+                parts.push(Modifier::new("aimed", AIMED + weapon.aim));
+            }
         }
         if self.in_pit() && blow != Blow::Shot {
             parts.push(Modifier::new("striking up from a pit", -2));
@@ -340,6 +362,7 @@ impl World {
         if hurt > 0 {
             parts.push(Modifier::new(self.player().health.penalty_label(), -hurt));
         }
+        parts.extend(self.grit_modifier());
         // A lord met with the thing it cannot bear.
         if let Some(bane) = self.bane_in_hand(target) {
             parts.push(Modifier::new(bane, 3));
@@ -375,8 +398,7 @@ impl World {
             .iter()
             .map(|m| m.value)
             .sum();
-        let defence = self.combat_stats(target).map_or(6, |s| s.defence) + self.out_of_tier(target);
-        combat::hit_chance(bonus, defence)
+        combat::hit_chance(bonus, self.defence_of(target))
     }
 
     fn stamina_for(&self, blow: Blow) -> i32 {
@@ -472,23 +494,22 @@ impl World {
         // An exhausted looter can still strike, for nothing.
         self.player_mut().stamina = (have - need).max(0);
 
-        let stats = self.combat_stats(target).expect("creatures have stats");
         let name = self.actor_name(target);
         // Something that has not noticed the looter has a flat Defence
         // of 6 and takes the blow a degree harder.
         let state = self.actor(target).mind.state;
         let unaware = state.is_unaware() && !matches!(blow, Blow::Reach | Blow::Opening);
-        let defence = if unaware {
-            6
-        } else {
-            stats.defence + self.out_of_tier(target)
-        };
+        let defence = if unaware { 6 } else { self.defence_of(target) };
+        // Wide open after a heavy move that did not land: it is had once.
+        let open = self.spend_opening(target);
         // A blow at one of a gang is a blow at all of them.
         self.gang_struck(target, events);
         self.court_struck(target, events);
         self.gate_struck(target, events);
         let name = if unaware && self.actor(target).revealed {
             format!("unsuspecting {name}")
+        } else if open {
+            self.open_name(name)
         } else {
             name.to_string()
         };
@@ -535,7 +556,8 @@ impl World {
             }
         }
         if roll.hit {
-            self.land_blow(target, blow, &roll, unaware, slot, events);
+            let caught = Caught { unaware, open };
+            self.land_blow(target, blow, &roll, caught, slot, events);
             self.after_the_blow(target, blow, &roll, events);
         } else {
             let at = self.actor(target).pos;
@@ -661,7 +683,7 @@ impl World {
         target: ActorId,
         blow: Blow,
         roll: &AttackRoll,
-        unaware: bool,
+        caught: Caught,
         slot: StrikeSlot,
         events: &mut Vec<Event>,
     ) {
@@ -674,17 +696,24 @@ impl World {
             return;
         }
         let strength = self.player().character.attribute(Attribute::Strength) as i32;
-        let degrees = roll.degrees as i32 + unaware as i32;
-        let mut damage = weapon.damage + strength + 2 * degrees;
-        if blow == Blow::Heavy {
-            damage += 3;
-        }
-        // A dagger in the back of something that never saw it coming.
-        let knife =
-            item.is_some_and(|i| matches!(self.item(i).kind, ItemKind::Dagger | ItemKind::Knife));
-        if unaware && knife {
-            damage += 2;
-        }
+        let degrees = roll.degrees as i32 + caught.unaware as i32;
+        let part = self.lands_on(target, blow, roll.dice);
+        // What makes up the damage, for the log to add up again.
+        let mut sum = vec![
+            (
+                item.map_or("fist", |i| self.item(i).kind.name()),
+                weapon.damage,
+            ),
+            ("Strength", strength),
+            ("a clean hit", 2 * degrees),
+            ("the heavy swing", if blow == Blow::Heavy { 3 } else { 0 }),
+            ("hewing at a limb", crate::melee::hewn(&weapon, part)),
+        ];
+        // A short blade in the back of something that never saw it coming,
+        // or in the side of what has left itself open or has its hands full.
+        let gap = caught.unaware || caught.open || self.actor(target).grabbing;
+        sum.push(("a short blade in the gap", if gap { weapon.gap } else { 0 }));
+        let damage: i32 = sum.iter().map(|(_, n)| n).sum();
         let at = self.actor(target).pos;
         let thud = match (blow, stats.bone) {
             (Blow::Shot, _) => Sound::ArrowHit,
@@ -692,8 +721,9 @@ impl World {
             _ => Sound::HitFlesh,
         };
         self.make_noise(at, 0, thud, ActorId::PLAYER, false, events);
-        // Blunt weapons ignore a point of armour.
-        let armour = (stats.armour - (weapon.edge == Edge::Blunt) as i32).max(0);
+        // What the kind of weapon goes past, and what is left to stop it.
+        let past = crate::melee::past_armour(&weapon, &stats, degrees);
+        let armour = (stats.armour - past).max(0);
         let mut through = damage - armour;
         // Stone turns an edge or a point further; a pickaxe bites.
         let pick = item.is_some_and(|i| self.item(i).kind == ItemKind::Pickaxe);
@@ -735,6 +765,16 @@ impl World {
             format!("Your {}", self.item(i).kind.name())
         });
         let mut line = format!("{with} does {}", dealt.max(0));
+        if let Some(part) = part {
+            line += &format!(" to the {}", part.name());
+        }
+        let sum: Vec<String> = sum
+            .iter()
+            .filter(|(_, n)| *n != 0)
+            .map(|(what, n)| format!("{what} {n}"))
+            .chain((armour > 0).then(|| format!("less {armour} armour")))
+            .collect();
+        line += &format!(" [{}]", sum.join(", "));
         if stats.traits.spirit && alloy {
             line += " (the old alloy bites what steel cannot)";
         } else if stats.traits.spirit && burning {
@@ -796,8 +836,13 @@ impl World {
             hits
         };
         let hits = self.blade_wounds(target, item, hits, events);
+        let before = self.actor(target).hits_taken;
         self.hurt_creature(target, hits, events);
         slot.creature(self, events);
+        let after = self.actor(target);
+        if after.alive && after.hits_taken > before {
+            self.wound_part(target, part, blow, weapon.edge, hits, events);
+        }
     }
 
     /// Takes Hits off a creature, and ends it or tests its nerve.
@@ -955,6 +1000,7 @@ impl World {
         let beyond = there.offset(there.x - here.x, there.y - here.y);
         let was_held = self.actor(target).grabbing;
         self.actors[target.0 as usize].grabbing = false;
+        self.shove_breaks(target, events);
         let open = |w: &Self, c: GridPos| w.is_passable(c) && w.actor_at(c).is_none();
         if self.perk(Perk::Heave) && open(self, beyond) && !was_held {
             // Two paces back if the ground allows, and down either way.
@@ -1042,7 +1088,10 @@ impl World {
                 let roll = combat::resolve_attack(roll.label, roll.parts, roll.defence, dice);
                 let slot = self.record_attack(ActorId::PLAYER, target, blow, &roll, events);
                 if roll.hit {
-                    self.land_blow(target, blow, &roll, unaware, slot, events);
+                    let open = self.caught_open(target);
+                    let caught = Caught { unaware, open };
+                    self.land_blow(target, blow, &roll, caught, slot, events);
+                    self.after_the_blow(target, blow, &roll, events);
                 } else if roll.fumble {
                     self.player_mut().fumbled = true;
                     events.push(Event::Message(
@@ -1176,23 +1225,38 @@ impl World {
     /// A creature's attack on the looter. A free strike is one made out
     /// of turn, when the looter turns their back.
     pub(crate) fn creature_attack(&mut self, id: ActorId, free: bool, events: &mut Vec<Event>) {
+        self.creature_blow(id, free, None, events);
+    }
+
+    /// The same, or a heavy move coming down. True if it landed.
+    pub(crate) fn creature_blow(
+        &mut self,
+        id: ActorId,
+        free: bool,
+        heavy: Option<Heavy>,
+        events: &mut Vec<Event>,
+    ) -> bool {
         // Even a free strike needs a hand. A poltergeist only throws.
         if self.over.is_some()
             || !self.actor(id).alive
             || self.actor(id).kind == ActorKind::Poltergeist
         {
-            return;
+            return false;
         }
         // Looters do not hack at a body: they go through its pack.
         if self.player().health.is_down() && self.rob_the_fallen(id, events) {
-            return;
+            return false;
         }
         let kind = self.actor(id).kind;
         let stats = self.combat_stats(id).expect("creatures have stats");
         if (self.mistform() && !stats.traits.spirit)
             || self.barrier_between(self.actor(id).pos, self.player().pos)
         {
-            return;
+            return false;
+        }
+        // Now and then it puts its whole weight into one, and shows it.
+        if !free && heavy.is_none() && !self.actor(id).grabbing && self.winds_up(id, events) {
+            return false;
         }
         let name = kind.name();
         let seen = self.is_visible(self.actor(id).pos);
@@ -1230,9 +1294,17 @@ impl World {
                 critical: false,
                 impact,
             }));
-            return;
+            return true;
         }
-        let (defence, _) = self.defence(stats.swarm);
+        let (mut defence, parts) = self.defence(stats.swarm);
+        // There are blows no guard is any use against.
+        if heavy.is_some_and(|h| h.rule.guard == Against::Breaks) {
+            defence -= parts
+                .iter()
+                .filter(|m| m.label == "guarding")
+                .map(|m| m.value)
+                .sum::<i32>();
+        }
         let defence = if ambush {
             defence.min(AMBUSH_DEFENCE)
         } else {
@@ -1242,6 +1314,8 @@ impl World {
             format!("{who} strikes as you turn away")
         } else if ambush {
             format!("{who} falls on you unawares")
+        } else if let Some(h) = heavy {
+            format!("{who} {}", h.text.blow)
         } else {
             format!("{who} strikes at you")
         };
@@ -1267,25 +1341,29 @@ impl World {
             parts.push(charge);
             weight = damage;
         }
+        if let Some(h) = heavy {
+            parts.push(Modifier::new(h.text.name.as_str(), h.rule.attack));
+            weight += h.rule.damage;
+        }
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
         let slot = self.record_attack(id, ActorId::PLAYER, Blow::Strike, &roll, events);
         if !roll.hit {
             if roll.fumble {
                 self.riposte(id, events);
             }
-            return;
+            return false;
         }
         if self.arcane_deflect(events) {
             slot.finish(events, Impact::Deflected);
-            return;
+            return false;
         }
-        if stats.grabs {
+        if stats.grabs && heavy.is_none() {
             slot.finish(events, Impact::Held);
             self.actors[id.0 as usize].grabbing = true;
             events.push(Event::Message(format!(
                 "{who} gets its hands on you. You are held: shove it off or kill it."
             )));
-            return;
+            return true;
         }
         let location = Location::from_d6(self.play_rng.range(1, 6) as u32);
         let damage = stats.damage + weight + 2 * roll.degrees as i32;
@@ -1294,6 +1372,12 @@ impl World {
         let impact =
             self.hurt_player_with(damage, location, kind, !stats.traits.ignores_armour, events);
         slot.finish(events, impact);
+        if stats.grabs && heavy.is_some_and(|h| h.rule.holds) && self.over.is_none() {
+            self.actors[id.0 as usize].grabbing = true;
+            events.push(Event::Message(format!(
+                "{who} has hold of you. Shove it off or kill it."
+            )));
+        }
         if self.over.is_none() {
             self.deep_touch(id, before, events);
         }
@@ -1303,6 +1387,7 @@ impl World {
             ));
             self.add_dread(crate::spirit::SHADE_DREAD, events);
         }
+        true
     }
 
     /// Applies damage to the looter at a location: armour, then the
@@ -1392,7 +1477,7 @@ impl World {
             Hurt::Serious => {
                 let effect = match location {
                     Location::Head => "You are stunned and lose a turn.",
-                    Location::Body => "You are bleeding.",
+                    Location::Body | Location::Arms => "You are bleeding.",
                     Location::Legs => "You can barely walk: every step costs double.",
                 };
                 events.push(Event::Message(format!(
@@ -1568,6 +1653,8 @@ impl World {
         let health = &self.player().health;
         let healing = self.player().character.skill(Skill::Healing);
         let mut modifiers = Vec::new();
+        // One bandage a wound, light or serious: what a serious one costs
+        // more of is time and skill.
         let (job, difficulty, turns, bandages) = if health.is_down() {
             // Stitch the dying (Healing 6): Hard, and no penalty on oneself.
             if healing < 6 {
@@ -1587,9 +1674,9 @@ impl World {
                     "Treat a serious wound",
                     Difficulty::Standard,
                     TREAT_TURNS,
-                    2,
+                    1,
                 ),
-                Severity::Serious => ("Treat a serious wound", Difficulty::Hard, TREAT_TURNS, 2),
+                Severity::Serious => ("Treat a serious wound", Difficulty::Hard, TREAT_TURNS, 1),
                 Severity::Light => (
                     "Bandage a light wound",
                     Difficulty::Standard,
@@ -1777,7 +1864,7 @@ mod tests {
 
     #[test]
     fn feedback_follows_the_rolls_including_the_riposte() {
-        let mut w = arena(Background::Warrior, 7);
+        let mut w = arena(Background::Warrior, 165);
         let west = foe(&mut w, ActorKind::BoneWalker, -1, 0);
         let east = foe(&mut w, ActorKind::BoneWalker, 1, 0);
         let north = foe(&mut w, ActorKind::BoneWalker, 0, -1);
@@ -1793,15 +1880,16 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 (p, west, Impact::Hit(1)),
-                (west, p, Impact::Miss),
-                (east, p, Impact::Graze(3)),
+                (east, p, Impact::Graze(4)),
                 (north, p, Impact::Fumble),
                 (p, north, Impact::Hit(1)),
             ]
         );
         assert_eq!(blows[0].defender.hits_taken, 1);
-        assert_eq!(blows[1].attacker.hits_taken, 2);
-        assert_eq!((w.time(), w.player().stamina), (300, 10));
+        // West was drawing back for a heavy blow, and rolls nothing.
+        assert_eq!(w.actor(west).hits_taken, 2);
+        assert!(w.is_winding_up(west));
+        assert_eq!((w.time(), w.player().stamina), (300, 12));
         assert!(blows
             .iter()
             .all(|s| s.attacker.visible && s.defender.visible));
@@ -2157,16 +2245,16 @@ mod tests {
             w.perform(Action::Wait);
         }
         assert_eq!(w.player().stamina, stamina - 2);
-        // Treat until it holds; give back the bandages each failure costs.
+        // Treat until it holds; give back the bandage each failure costs.
         let mut bound = false;
         for _ in 0..20 {
-            if w.bandages().len() < 2 {
+            if w.bandages().is_empty() {
                 let bag = w.player_bag().unwrap();
                 w.spawn_item(ItemKind::Bandage, ItemLocation::Container(bag));
-                w.spawn_item(ItemKind::Bandage, ItemLocation::Container(bag));
             }
-            let time = w.time();
+            let (time, had) = (w.time(), w.bandages().len());
             let events = w.perform(Action::Treat);
+            assert_eq!(w.bandages().len(), had - 1, "one bandage, serious or not");
             assert!(events.iter().any(|e| matches!(e, Event::Check(_))));
             if !w.player().health.is_bleeding() {
                 assert_eq!(w.time() - time, TREAT_TURNS as u64 * TURN);

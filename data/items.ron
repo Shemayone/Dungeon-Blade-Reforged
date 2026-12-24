@@ -12,29 +12,34 @@
 // stack:   how many share one cell.
 // wears:   made of a metal that has a quality and a condition.
 // weapon:  damage, edge, and where they differ from a plain one-handed
-//          weapon: turns_x100 (100), two_handed, parry, to_hit, reach, ranged.
+//          weapon: turns_x100 (100), two_handed, parry, to_hit, reach, ranged;
+//          light (Agility serves as well as Strength), aim (added to an
+//          aimed blow), pierce (armour ignored beside what its edge does),
+//          hews (more damage to arms and legs), gap (damage against what is
+//          unaware, wide open or has hold of the looter).
+//          data/melee.ron has what edges, points and blunt weapons do.
 // armour:  the body part it covers and the damage it stops.
 // shield:  added to Defence when held.
 [
     // Weapons
-    (id: Sword, name: "sword", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 30, price: 80, wears: true, weapon: (damage: 3, edge: Edged, parry: 1)),
-    (id: DungeonBlade, name: "dungeon blade", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 900, weapon: (damage: 6, edge: Edged, parry: 1, to_hit: 1)),
-    (id: HungryBlade, name: "hungry blade", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 900, weapon: (damage: 10, edge: Edged, parry: 1, to_hit: 2)),
-    (id: SpeakingBlade, name: "speaking blade", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 900, weapon: (damage: 7, edge: Edged, parry: 2, to_hit: 2)),
-    (id: Dagger, name: "dagger", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 10, price: 15, wears: true, weapon: (damage: 2, edge: Pointed, turns_x100: 50)),
-    (id: Knife, name: "knife", category: Weapon, size: (1, 1), slots: [MainHand, OffHand], weight: 5, price: 5, wears: true, weapon: (damage: 1, edge: Edged, turns_x100: 50)),
-    (id: Spear, name: "spear", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 20, wears: true, weapon: (damage: 3, edge: Pointed, reach: true)),
-    (id: Axe, name: "axe", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 30, price: 30, wears: true, weapon: (damage: 3, edge: Edged)),
-    (id: TwoHandedSword, name: "two-handed sword", category: Weapon, size: (1, 4), slots: [MainHand], weight: 60, price: 160, wears: true, weapon: (damage: 5, edge: Edged, turns_x100: 150, two_handed: true)),
-    (id: TwoHandedAxe, name: "two-handed axe", category: Weapon, size: (2, 4), slots: [MainHand], weight: 70, price: 100, wears: true, weapon: (damage: 6, edge: Edged, turns_x100: 150, two_handed: true)),
+    (id: Sword, name: "sword", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 30, price: 80, wears: true, weapon: (damage: 3, edge: Edged, parry: 1, light: true, aim: 1)),
+    (id: DungeonBlade, name: "dungeon blade", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 900, weapon: (damage: 6, edge: Edged, parry: 1, to_hit: 1, light: true, aim: 1, pierce: 1)),
+    (id: HungryBlade, name: "hungry blade", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 900, weapon: (damage: 10, edge: Edged, parry: 1, to_hit: 2, light: true, aim: 1, pierce: 1)),
+    (id: SpeakingBlade, name: "speaking blade", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 35, price: 900, weapon: (damage: 7, edge: Edged, parry: 2, to_hit: 2, light: true, aim: 2, pierce: 1)),
+    (id: Dagger, name: "dagger", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 10, price: 15, wears: true, weapon: (damage: 2, edge: Pointed, turns_x100: 50, light: true, aim: 1, gap: 2)),
+    (id: Knife, name: "knife", category: Weapon, size: (1, 1), slots: [MainHand, OffHand], weight: 5, price: 5, wears: true, weapon: (damage: 1, edge: Edged, turns_x100: 50, light: true, aim: 1, gap: 2)),
+    (id: Spear, name: "spear", category: Weapon, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 20, wears: true, weapon: (damage: 3, edge: Pointed, reach: true, light: true)),
+    (id: Axe, name: "axe", category: Weapon, size: (1, 2), slots: [MainHand, OffHand], weight: 30, price: 30, wears: true, weapon: (damage: 3, edge: Edged, hews: true)),
+    (id: TwoHandedSword, name: "two-handed sword", category: Weapon, size: (1, 4), slots: [MainHand], weight: 60, price: 160, wears: true, weapon: (damage: 5, edge: Edged, turns_x100: 150, two_handed: true, hews: true)),
+    (id: TwoHandedAxe, name: "two-handed axe", category: Weapon, size: (2, 4), slots: [MainHand], weight: 70, price: 100, wears: true, weapon: (damage: 6, edge: Edged, turns_x100: 150, two_handed: true, hews: true, pierce: 1)),
     (id: Mace, name: "mace", category: Weapon, size: (1, 3), slots: [MainHand, OffHand], weight: 40, price: 40, wears: true, weapon: (damage: 3, edge: Blunt)),
-    (id: TwoHandedMace, name: "two-handed mace", category: Weapon, size: (2, 4), slots: [MainHand], weight: 80, price: 90, wears: true, weapon: (damage: 5, edge: Blunt, turns_x100: 150, two_handed: true)),
+    (id: TwoHandedMace, name: "two-handed mace", category: Weapon, size: (2, 4), slots: [MainHand], weight: 80, price: 90, wears: true, weapon: (damage: 5, edge: Blunt, turns_x100: 150, two_handed: true, pierce: 1)),
     (id: Bow, name: "bow", category: Weapon, size: (1, 3), slots: [MainHand], weight: 20, price: 50, weapon: (damage: 3, edge: Pointed, two_handed: true, ranged: true)),
     (id: Shield, name: "shield", category: Weapon, size: (2, 3), slots: [OffHand], weight: 40, price: 20, wears: true, shield: 2),
     // Tools
     (id: Torch, name: "torch", category: Tool, size: (1, 2), slots: [MainHand, OffHand], weight: 10, price: 1, weapon: (damage: 1, edge: Blunt, to_hit: -1)),
-    (id: Handaxe, name: "handaxe", category: Tool, size: (1, 2), slots: [MainHand, OffHand], weight: 20, price: 15, wears: true, weapon: (damage: 3, edge: Edged)),
-    (id: Pickaxe, name: "pickaxe", category: Tool, size: (1, 3), slots: [MainHand, OffHand], weight: 50, price: 25, wears: true, weapon: (damage: 3, edge: Blunt, to_hit: -1)),
+    (id: Handaxe, name: "handaxe", category: Tool, size: (1, 2), slots: [MainHand, OffHand], weight: 20, price: 15, wears: true, weapon: (damage: 3, edge: Edged, hews: true)),
+    (id: Pickaxe, name: "pickaxe", category: Tool, size: (1, 3), slots: [MainHand, OffHand], weight: 50, price: 25, wears: true, weapon: (damage: 3, edge: Blunt, to_hit: -1, pierce: 1)),
     (id: Shovel, name: "shovel", category: Tool, size: (1, 4), slots: [MainHand, OffHand], weight: 40, price: 15, wears: true, weapon: (damage: 2, edge: Blunt, to_hit: -1)),
     (id: Scroll, name: "scroll", category: Tool, size: (1, 1), weight: 0, price: 100),
     (id: OilLamp, name: "oil lamp", category: Tool, size: (1, 1), slots: [MainHand, OffHand], weight: 10, price: 15),

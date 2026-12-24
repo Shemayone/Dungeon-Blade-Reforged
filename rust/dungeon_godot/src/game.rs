@@ -1364,6 +1364,10 @@ impl Game {
             }
         }
 
+        let coming = self.world.coming();
+        crate::melee_ui::ground(&mut canvas, &self.world, &coming, self.anim_time);
+        let words = self.theme.as_ref().and_then(|t| t.get_default_font());
+
         // Animate a figure and its marks from the same pose, including
         // strikes playing back after the actor has already moved.
         for (id, actor) in self.world.actors() {
@@ -1393,8 +1397,19 @@ impl Game {
                 continue;
             }
             crate::magic::ally_mark(&mut canvas, &self.world, id, at);
+            // What it is about to do, over what it is about.
+            let busy = crate::melee_ui::over(
+                &mut canvas,
+                words.as_ref(),
+                &self.world,
+                &coming,
+                id,
+                at,
+                self.anim_time,
+            );
             // What it is about: after the looter, or looking for them.
             let mark = match actor.mind.state {
+                _ if busy => None,
                 State::Hunting => Some(("!", Color::from_rgba8(235, 80, 60, 255))),
                 State::Investigating => Some(("?", Color::from_rgba8(240, 210, 90, 255))),
                 // They always run, and their legs say so.
@@ -2404,6 +2419,13 @@ impl Game {
             }
         }
         GString::from(self.world.wild_line().as_str())
+    }
+
+    /// Heavy moves on their way, openings and maimed parts, for the test
+    /// scripts (`World::melee_line`).
+    #[func]
+    fn melee_line(&self) -> GString {
+        GString::from(self.world.melee_line().as_str())
     }
 
     /// The animals of the woods here, for the test scripts, which can set
@@ -7401,7 +7423,7 @@ impl Game {
     }
 
     /// The chosen target if it is still alive and in view.
-    fn live_target(&self) -> Option<ActorId> {
+    pub(crate) fn live_target(&self) -> Option<ActorId> {
         self.target.filter(|t| {
             let actor = self.world.actor(*t);
             actor.alive && self.world.is_visible(actor.pos)
@@ -10389,6 +10411,9 @@ impl Game {
                                     && !self.world.actor(a).freed =>
                             {
                                 format!("{}: {name} (an edge cuts the thread)", action.label())
+                            }
+                            Blow::Aimed(at) if self.world.known_weak_part(a) == Some(at) => {
+                                format!("{}: {name}, weak there", action.label())
                             }
                             Blow::Aimed(_) => format!("{}: {name}", action.label()),
                             _ => format!("{} {name}", action.label()),

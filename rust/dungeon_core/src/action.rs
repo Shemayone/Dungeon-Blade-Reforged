@@ -337,6 +337,7 @@ impl World {
             if !health.is_down() && !health.is_bleeding() && !self.toiling && !hauling {
                 self.player_mut().recover(spent.div_ceil(100), resting);
             }
+            self.count_act();
             self.pass_time(spent, &mut events);
             self.bogwalkers_turn();
             self.wildlife_turn();
@@ -726,7 +727,9 @@ impl World {
         // strike.
         if !careful {
             for enemy in threats {
-                if !self.actor(enemy).pos.is_adjacent(target) {
+                // One in the middle of a heavy move has no hand free.
+                let busy = self.is_winding_up(enemy) || self.is_open(enemy);
+                if !busy && !self.actor(enemy).pos.is_adjacent(target) {
                     self.creature_attack(enemy, true, events);
                 }
             }
@@ -1027,6 +1030,7 @@ impl World {
                 events.push(Event::Message(self.actor(a).kind.description().to_string()));
                 events.extend(self.lord_known(a).map(Event::Message));
                 events.extend(self.hand_known(a).map(Event::Message));
+                events.extend(self.wounds_told(a).map(Event::Message));
                 self.page_examined(a, events);
                 cost::FREE
             }
@@ -1687,7 +1691,9 @@ impl World {
             }
             self.time = self.actor(id).next_time;
             self.recover_wounds(events);
+            let from = self.actor(id).pos;
             let spent = self.creature_turn(id, events);
+            let spent = self.limping(id, from, spent);
             let actor = &mut self.actors[id.0 as usize];
             actor.next_time += schedule::ticks(spent, actor.speed());
         }
@@ -1743,6 +1749,7 @@ impl World {
         self.arcane_turn(events);
         self.necro_turn(events);
         self.blood_turn(turns, events);
+        self.bleed_turn(turns, events);
         self.brew_turn(turns, events);
         self.liquid_turn(events);
         self.puzzle_turn(turns, events);

@@ -15,6 +15,16 @@ pub enum Edge {
     Blunt,
 }
 
+impl Edge {
+    pub fn name(self) -> &'static str {
+        match self {
+            Edge::Edged => "edged",
+            Edge::Pointed => "pointed",
+            Edge::Blunt => "blunt",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WeaponStats {
     pub damage: i32,
@@ -36,6 +46,22 @@ pub struct WeaponStats {
     /// Shoots: uses Marksmanship and needs arrows.
     #[serde(default)]
     pub ranged: bool,
+    /// Quick in the hand: Agility serves as well as Strength, to hit and
+    /// to parry.
+    #[serde(default)]
+    pub light: bool,
+    /// Added to an aimed blow.
+    #[serde(default)]
+    pub aim: i32,
+    /// Armour it goes past, beside what its edge does.
+    #[serde(default)]
+    pub pierce: i32,
+    /// Does more to an arm or a leg.
+    #[serde(default)]
+    pub hews: bool,
+    /// Damage it adds against what is unaware, wide open or has hold.
+    #[serde(default)]
+    pub gap: i32,
 }
 
 fn a_turn() -> u32 {
@@ -52,6 +78,11 @@ const fn weapon(damage: i32, edge: Edge) -> WeaponStats {
         to_hit: 0,
         reach: false,
         ranged: false,
+        light: false,
+        aim: 0,
+        pierce: 0,
+        hews: false,
+        gap: 0,
     }
 }
 
@@ -203,6 +234,7 @@ impl crate::World {
         stats.attack -= self.blood_attack_penalty(id);
         self.necro_gear(id, &mut stats);
         self.her_guard(id, &mut stats);
+        self.maimed_stats(id, &mut stats);
         Some(stats)
     }
 }

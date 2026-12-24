@@ -442,6 +442,7 @@ pub struct Traveller {
     roam: crate::wild::Roam,
     rambles: crate::wayside::Rambles,
     village: crate::village::Village,
+    moves_seen: crate::melee::Seen,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -916,6 +917,7 @@ impl World {
             roam: std::mem::take(&mut self.wild.roam),
             rambles: std::mem::take(&mut self.wayside.rambles),
             village: std::mem::take(&mut self.village),
+            moves_seen: std::mem::take(&mut self.melee.seen),
             slot: self.here_slot(),
         }
     }
@@ -1083,6 +1085,7 @@ impl World {
         self.wild.roam = t.roam;
         self.wayside.rambles = t.rambles;
         self.village = t.village;
+        self.melee.seen = t.moves_seen;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;

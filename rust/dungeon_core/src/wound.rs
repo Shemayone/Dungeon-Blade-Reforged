@@ -18,14 +18,20 @@ pub(crate) static RECOVERY: LazyLock<RecoveryText> = LazyLock::new(|| {
 });
 
 /// Where a blow lands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Location {
     Head,
     Body,
     Legs,
+    /// Only on creatures (`melee.rs`): a looter's arms are not told apart
+    /// from their body.
+    Arms,
 }
 
 impl Location {
+    /// Where a looter can be wounded.
     pub const ALL: [Location; 3] = [Self::Head, Self::Body, Self::Legs];
 
     /// From a d6: head on 1, body on 2 to 4, legs on 5 and 6.
@@ -42,6 +48,7 @@ impl Location {
             Self::Head => "head",
             Self::Body => "body",
             Self::Legs => "legs",
+            Self::Arms => "arms",
         }
     }
 }

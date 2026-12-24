@@ -25,6 +25,7 @@ mod leads_ui;
 mod lighting;
 mod magic;
 mod map_ui;
+mod melee_ui;
 mod menu_ui;
 mod midi;
 mod mist;

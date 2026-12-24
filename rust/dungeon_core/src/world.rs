@@ -159,6 +159,7 @@ impl Interaction {
             Self::Attack(Blow::Aimed(Location::Head)) => "Aim for the head",
             Self::Attack(Blow::Aimed(Location::Body)) => "Aim for the body",
             Self::Attack(Blow::Aimed(Location::Legs)) => "Aim for the legs",
+            Self::Attack(Blow::Aimed(Location::Arms)) => "Aim for the arms",
             Self::Attack(Blow::Shot) => "Shoot",
             Self::Shove => "Shove",
             Self::Break => "Break open",
@@ -333,6 +334,7 @@ pub struct World<
     Herds = crate::wildlife::Wildlife,
     Way = crate::wayside::Wayside,
     Hamlet = crate::village::Village,
+    Fray = crate::melee::Melee,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -613,6 +615,9 @@ pub struct World<
     pub(crate) wayside: Way,
     /// What the looter has had to do with the village.
     pub(crate) village: Hamlet,
+    /// What the creatures here have taken and what they are about to do,
+    /// and the moves the looter knows by sight (`melee.rs`).
+    pub(crate) melee: Fray,
 }
 
 impl World {
@@ -754,6 +759,7 @@ impl World {
             wildlife: Default::default(),
             wayside: Default::default(),
             village: Default::default(),
+            melee: Default::default(),
         }
     }
 
@@ -1819,7 +1825,7 @@ impl World {
                 if !bow && self.in_melee_reach(a) {
                     out.push((target, Interaction::Attack(Blow::Strike)));
                     out.push((target, Interaction::Attack(Blow::Heavy)));
-                    for location in Location::ALL {
+                    for location in self.parts_to_aim_at(a) {
                         out.push((target, Interaction::Attack(Blow::Aimed(location))));
                     }
                 }

@@ -476,6 +476,7 @@ impl World {
         self.silver = Default::default();
         self.end_guided_trip();
         self.meetings = Default::default();
+        self.melee.seen.clear();
         self.refresh_mood();
         // The camp table should not reward a successor for the dead
         // looter's hunger or thirst.

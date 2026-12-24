@@ -304,7 +304,7 @@
                 (
                     heading: "The attack roll",
                     list: [
-                        "With a weapon in hand: 2d6 + [[strength|Strength]] + [[melee|Melee]] + the weapon's metal and condition.",
+                        "With a weapon in hand: 2d6 + [[strength|Strength]] + [[melee|Melee]] + the weapon's metal and condition. A light weapon goes by [[agility|Agility]] where that is higher. Swords, daggers, knives and spears are light.",
                         "Bare-handed: 2d6 + Strength + [[might|Might]], for 1 damage before Strength.",
                         "With a bow: 2d6 + [[agility|Agility]] + [[marksmanship|Marksmanship]]. See [[shooting]].",
                         "Double six always hits, and counts one degree higher. Double one is a fumble: the looter is off balance until their next turn, and a rusted weapon snaps.",
@@ -317,8 +317,8 @@
                     list: [
                         "Strike (F): 1 stamina.",
                         "Heavy blow (H): 3 more damage for 3 stamina, or for 2 with a two-handed weapon. The looter has -2 Defence until their next turn.",
-                        "Aimed blow, from the right-click menu: 2 stamina and -2 to hit, for a chosen part of the body. An aimed edge at the wrist frees one of the [[blood_bound|blood-bound]].",
-                        "Shove: 2 stamina, Might against Might. It sends the target back a tile, or knocks it down if there is a wall behind it.",
+                        "Aimed blow, from the right-click menu: 2 stamina and -2 to hit, for a chosen part of the body. If it wounds at all, that part is maimed. An aimed edge at the wrist frees one of the [[blood_bound|blood-bound]].",
+                        "Shove: 2 stamina, Might against Might. It sends the target back a tile, or knocks it down if there is a wall behind it, and it breaks off any heavy move.",
                         "Guard (G): +2 Defence until the next action.",
                         "Step back (Shift and a direction): moves a tile away with the guard up.",
                     ],
@@ -327,7 +327,7 @@
                 (
                     heading: "Defence",
                     list: [
-                        "Parry: 6 + Strength + Melee + the weapon's parry, with a weapon or shield in hand.",
+                        "Parry: 6 + Strength + Melee + the weapon's parry, with a weapon or shield in hand. Agility stands in for Strength with a light weapon.",
                         "Dodge: 6 + Agility + [[dodge|Dodge]], less any penalty for a heavy load.",
                         "The better of the two is used. Arrows, traps and swarms can only be dodged.",
                         "A [[shield]] adds 2 to either.",
@@ -337,7 +337,7 @@
                 ),
                 (
                     heading: "Damage and Hits",
-                    text: ["A blow does the weapon's damage, plus Strength, plus 2 for each degree, less the target's armour. Blunt weapons ignore 1 point of armour. What is left is compared with the creature's wound threshold."],
+                    text: ["A blow does the weapon's damage, plus Strength, plus 2 for each degree, less the target's armour. What is left is compared with the creature's wound threshold. The log gives the sum in brackets after each blow."],
                     list: [
                         "Nothing left after armour: no harm.",
                         "Up to the threshold: 1 Hit.",
@@ -345,6 +345,29 @@
                         "Twice the threshold or more: it falls at once, whatever Hits it had left.",
                     ],
                     after: ["The last line is why heavy blows and surprise matter. A [[rat_pack]] with a threshold of 3 falls to any blow of 6. The same blow only scratches a [[stone_warden]]. What a blow does to a looter is told under [[wounds|Wounds and healing]]."],
+                ),
+                (
+                    heading: "Heavy moves",
+                    text: ["Most creatures now and then put their whole weight into one blow, and it shows a turn before it lands. Red marks on the floor are where it will come down. There is always one turn to answer it."],
+                    list: [
+                        "Step off the marked tiles and it hits nothing. A sweep covers three tiles on one side of the creature, and a stamp every tile around it.",
+                        "Guard stops some of them dead: long cuts, rakes and leaps. A sweep, a stamp or a creature falling on the looter goes through a guard.",
+                        "Shove breaks off any of them.",
+                        "A serious wound breaks it off, and so does a maimed arm if it needs arms. A feint ends with any wound.",
+                    ],
+                    after: ["A move that is dodged, stopped, shoved or simply misses leaves the creature wide open. For the looter's next turn its Defence is 6 at most, and a [[dagger]] or [[knife]] does 2 more damage. Telling what a move will be takes [[wits|Wits]] and [[detection|Detection]]. A looter without them sees only that something is coming, until they have seen that move twice."],
+                ),
+                (
+                    heading: "Wounds on creatures",
+                    text: ["A blow lands on the head, arms, body or legs. A serious wound maims the part, and so does an aimed blow that wounds, or a second wound of any kind in the same place. The card of the marked target shows each part: amber is hurt, red is maimed."],
+                    list: [
+                        "Head: it loses its turn, and has -1 to attack.",
+                        "Arms: -1 to attack and 2 less damage. It lets go of what it holds and cannot grab again.",
+                        "Body: -1 Defence.",
+                        "Legs: each step takes twice as long, and it cannot leap.",
+                        "A serious wound from an edge makes flesh bleed: 1 Hit after 8 turns, and 1 more after another 8.",
+                    ],
+                    after: ["Most creatures have a weak part, given in their articles. A looter with the [[lore|Lore]] to know it aims there without the -2. Swarms, spirits and the [[bone_heap]] have no parts to maim."],
                 ),
                 (
                     heading: "Striking first",
@@ -455,9 +478,9 @@
                     text: ["T treats the worst wound, with [[healing|Healing]]."],
                     list: [
                         "Light wound: Standard, 1 [[bandage]], 20 turns. The penalty goes at once.",
-                        "Serious wound: Hard, 2 bandages, 60 turns. The bleeding stops.",
+                        "Serious wound: Hard, 1 bandage, 60 turns. The bleeding stops.",
                         "Dying: Severe, 5 turns, and -2 on oneself.",
-                        "A failed dressing takes a third of the time and can be tried again.",
+                        "A failed dressing uses up its bandage and a third of the time, and can be tried again.",
                     ],
                 ),
                 (
@@ -469,6 +492,7 @@
                     ],
                 ),
             ],
+            notes: ["In a fight a looter with enough [[willpower|Willpower]] and [[guts|Guts]] shrugs off part of the penalty for wounds. Wounds on creatures are described under [[combat|Combat]]."],
             see_also: ["healing", "combat", "ailments"],
         ),
         (
@@ -2744,7 +2768,7 @@
                     list: [
                         "Added to the damage of every blow the looter lands, with any weapon or none.",
                         "Raises the carry limit by 4 stones a point. The limit is 16 stones, plus 4 for each point of Strength and of [[packing|Packing]].",
-                        "Part of the parry: a looter holding a weapon or shield defends with Strength plus [[melee|Melee]] plus the weapon's parry bonus, where that beats their dodge.",
+                        "Part of the attack and the parry with a hand weapon, beside [[melee|Melee]]. With a light weapon the higher of Strength and [[agility|Agility]] counts.",
                     ],
                 ),
             ],
@@ -2761,7 +2785,8 @@
                     heading: "Effects",
                     list: [
                         "Part of the dodge: a looter defends with Agility plus [[dodge|Dodge]] when that beats their parry, or when they have nothing to parry with.",
-                        "Added to [[wits|Wits]] for initiative, which decides who acts first when a fight starts.",
+                        "Attack and parry with a light weapon, such as a [[sword]], [[dagger]] or [[spear]], where it is higher than [[strength|Strength]]. Damage still goes by Strength.",
+                        "Added to [[wits|Wits]] for initiative. The higher it is, the longer a creature takes to get moving once it has noticed the looter.",
                         "Agility checks take -2 when the looter is burdened and -4 when overloaded.",
                     ],
                 ),
@@ -2798,6 +2823,7 @@
                     heading: "Effects",
                     list: [
                         "The number of rites a looter can hold at once is Wisdom plus [[witchcraft|Witchcraft]].",
+                        "Added to [[lore|Lore]] for knowing the weak part of a creature. The two together have to reach 3 plus its tier.",
                     ],
                 ),
             ],
@@ -2814,6 +2840,7 @@
                     heading: "Effects",
                     list: [
                         "Added to [[agility|Agility]] for initiative.",
+                        "Added to [[detection|Detection]] for telling which heavy move a creature is about to make. The two together have to reach 3 plus its tier, or 5 plus its tier in darkness.",
                     ],
                 ),
             ],
@@ -2830,6 +2857,7 @@
                     heading: "Effects",
                     list: [
                         "Nerve: 6, plus 2 for each point of Willpower and of [[guts|Guts]].",
+                        "In a fight, Willpower and Guts of 5 together take 1 off the penalty for wounds, and each 3 more take off another.",
                         "At half of Nerve a looter is shaken, which is -1 to Willpower checks. At three quarters they are haunted, -1 to every check. At full Nerve they panic, drop what they hold and run.",
                     ],
                 ),
@@ -2865,14 +2893,14 @@
             kind: Skill,
             brief: "Attacking and parrying with hand weapons.",
             lead: [
-                "Melee is fighting with hand weapons, including tools swung as weapons. It is added to [[strength|Strength]] for every attack made with a held weapon.",
+                "Melee is fighting with hand weapons, including tools swung as weapons. It is added to [[strength|Strength]] for every attack made with a held weapon, or to [[agility|Agility]] with a light one.",
             ],
             sections: [
                 (
                     heading: "Uses",
                     list: [
-                        "Attack: 2d6, plus Strength, plus Melee, plus the weapon's quality, against the target's Defence.",
-                        "Parry: a looter holding a weapon or shield defends with 6 plus Strength, plus Melee, plus the weapon's parry bonus, where that beats their dodge. A shield adds its bonus on top.",
+                        "Attack: 2d6, plus Strength or Agility, plus Melee, plus the weapon's quality, against the target's Defence.",
+                        "Parry: a looter holding a weapon or shield defends with 6 plus the same attribute, plus Melee, plus the weapon's parry bonus, where that beats their dodge. A shield adds its bonus on top.",
                     ],
                 ),
             ],
@@ -3030,6 +3058,7 @@
                         "Reading inscriptions, frescoes and testament stones.",
                         "Judging a [[testament|sealed testament]] before breaking the seal (Hard), which shows whether the omen is good or bad.",
                         "Learning a rite from a [[scroll]].",
+                        "Knowing where a creature is weak, with [[wisdom|Wisdom]]. An aimed blow there has no penalty.",
                         "Telling a true whisper from a false one, if Lore is the better of Lore and [[empathy|Empathy]].",
                         "Picking [[herbs|herbs]] where they stand (Easy), and looking for them from the map (Standard).",
                     ],
@@ -3099,6 +3128,7 @@
                         "Spotting a lurker, such as a [[crypt_spider]] or [[niche_lurker]], at Hard as the looter comes beside it.",
                         "Noticing a [[scavenger]] before it reaches the pack.",
                         "Not being caught unawares by a creature that strikes first from the dark.",
+                        "Reading a creature's heavy move before it lands, with [[wits|Wits]].",
                     ],
                 ),
             ],
@@ -3118,7 +3148,7 @@
                     heading: "Uses",
                     list: [
                         "Bandaging a light wound: Standard, one bandage.",
-                        "Treating a serious wound: Hard, two bandages.",
+                        "Treating a serious wound: Hard, one bandage.",
                         "Stopping the dying: Severe, and -2 when treating oneself.",
                         "Each point above 1 takes 5% off the bonesetter's fees at [camp], to at most 25%.",
                     ],
@@ -3187,6 +3217,7 @@
                         "Resisting dread on the first sight of each group of the dead. The difficulty grows with the creature's tier.",
                         "Resisting panic gas and wards (Hard).",
                         "Nerve: 6, plus 2 for each point of [[willpower|Willpower]] and of Guts.",
+                        "Fighting on when hurt: with Willpower it takes 1 or more off the penalty for wounds.",
                     ],
                 ),
             ],
@@ -3227,7 +3258,9 @@
                 (
                     heading: "Edged, pointed and blunt",
                     list: [
-                        "Blunt weapons ignore 1 point of armour, and break bone at full damage.",
+                        "Blunt weapons ignore 1 point of armour, and break bone at full damage. A serious wound from one staggers anything with Might under 10, for half a turn.",
+                        "Edges open flesh. A serious wound from one bleeds for 2 more Hits over 16 turns.",
+                        "Points find the gaps: they ignore 1 point of armour, and 1 more for each degree. Stone has no gaps.",
                         "Edged and pointed weapons do half damage to anything made of bone, such as the [[bone_walker]] and the [[bone_heap]].",
                         "Against stone, as with the [[stone_warden]], edges and points lose 3 more damage. A [[pickaxe]] does not.",
                     ],
@@ -3237,8 +3270,18 @@
                     list: [
                         "F strikes, for 1 stamina.",
                         "H is a heavy blow: 3 more damage, for 3 stamina with a one-handed weapon or 2 with a two-handed one. It leaves the looter off balance.",
-                        "A dagger or knife does 2 more damage to a target that never saw the looter coming.",
+                        "A dagger or knife does 2 more damage to a target that never saw the looter coming, is wide open after a heavy move, or has hold of the looter.",
                         "Fighting bare-handed uses [[might|Might]] in place of [[melee|Melee]], for 1 damage.",
+                    ],
+                ),
+                (
+                    heading: "What each is good for",
+                    list: [
+                        "Swords, daggers, knives and spears are light: [[agility|Agility]] serves as well as Strength to hit and to parry with them.",
+                        "Swords, daggers and knives are easy to place, for 1 less off an aimed blow.",
+                        "Axes and the [[two_handed_sword]] hew: 2 more damage to arms and legs.",
+                        "The [[two_handed_axe]] and the [[two_handed_mace]] go through 1 more point of armour.",
+                        "A [[spear]] reaches 2 tiles.",
                     ],
                 ),
                 (
