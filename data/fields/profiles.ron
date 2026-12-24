@@ -80,6 +80,35 @@ FieldProfiles(
             authored_sockets: (0, 0),
             maze: None,
         ),
+        // The ground of a hexagon with a kept house under it (delves.rs): one
+        // hill, and a maze that is drawn in data/delves.ron, so that most of
+        // what is said of a maze here is not asked. Never dealt to a region.
+        FieldProfile(
+            id: "kept_house",
+            name: "Kept house",
+            summary: "One hill by itself in the open country, with a maze of two to four districts under it.",
+            weight: 0,
+            open_country: true,
+            rings: ["near", "middle", "far"],
+            size: (508, 388),
+            margin: 12,
+            mounds: (1, 1),
+            mound_spacing: 12,
+            mound_sizes: [("great_barrow", 100)],
+            authored_sockets: (0, 0),
+            maze: Some(Maze(
+                entrances: (1, 1),
+                district_cell: 80,
+                districts: (2, 4),
+                extra_links: (0, 100),
+                secret_links: (0, 100),
+                rooms: (20, 200),
+                side_crypts: (10, 200),
+                min_loops: 6,
+                safe_radius: 0,
+                deep: false,
+            )),
+        ),
         // Three fields in ten. Bigger mounds and richer dead, still with
         // the sky a short climb away.
         FieldProfile(

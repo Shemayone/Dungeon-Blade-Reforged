@@ -89,6 +89,25 @@ impl Plant {
     }
 }
 
+/// A hill by itself in the open country, a lone tomb's or a kept house's
+/// (`delves.rs`): what the generator is to know to raise it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hill {
+    pub footprint: (i32, i32),
+    pub(crate) plan: PlanKind,
+    pub state: &'static str,
+    pub tier: u8,
+    pub rank: Rank,
+    pub lord: bool,
+    pub wet: bool,
+    pub(crate) stones: Stones,
+}
+
+/// The floor plan of a name, if there is one.
+pub(crate) fn plan_named(name: &str) -> Option<PlanKind> {
+    PlanKind::ALL.into_iter().find(|k| format!("{k:?}") == name)
+}
+
 /// How the ground before a tomb is set with stones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub(crate) enum Stones {
@@ -121,11 +140,17 @@ pub(crate) struct TombDef {
 }
 
 impl TombDef {
-    pub fn plan(&self) -> PlanKind {
-        let named = PlanKind::ALL
-            .into_iter()
-            .find(|k| format!("{k:?}") == self.plan);
-        named.expect("checked as it loads")
+    pub fn hill(&'static self) -> Hill {
+        Hill {
+            footprint: self.footprint,
+            plan: plan_named(&self.plan).expect("checked as it loads"),
+            state: &self.state,
+            tier: self.tier,
+            rank: self.rank,
+            lord: self.lord,
+            wet: self.wet,
+            stones: self.stones,
+        }
     }
 }
 
@@ -157,7 +182,7 @@ impl WaysideData {
             let [row] = rows[..] else {
                 return bad(&format!("{tomb:?} wants exactly one row"));
             };
-            if !PlanKind::ALL.iter().any(|k| format!("{k:?}") == row.plan) {
+            if plan_named(&row.plan).is_none() {
                 return bad(&format!("no floor plan is called {}", row.plan));
             }
             if row.footprint.0 < 8 || row.footprint.1 < 8 {
@@ -337,11 +362,11 @@ pub fn lone_tombs(seed: u64) -> BTreeMap<Hex, Tomb> {
 }
 
 /// Sets the stones about a tomb, whose hill is `(x, y, w, h)`.
-pub(crate) fn set_stones(world: &mut World, tomb: Tomb, (x, y, w, h): (i32, i32, i32, i32)) {
+pub(crate) fn set_stones(world: &mut World, stones: Stones, (x, y, w, h): (i32, i32, i32, i32)) {
     let door = x + w / 2 - 1;
     let foot = y + h - 1;
     let mut at: Vec<(i32, i32, bool)> = Vec::new();
-    match tomb.def().stones {
+    match stones {
         Stones::Avenue => {
             for n in 0..5 {
                 at.push((door - 3, foot + 3 + 4 * n, n == 0));
@@ -540,7 +565,9 @@ impl World {
 
     /// A digger who has been got to talk may know of one.
     pub(crate) fn told_on_the_way(&mut self, events: &mut Vec<Event>) {
-        let more = self.unheard_tomb().is_some() || self.unheard_landmark().is_some();
+        let more = self.unheard_tomb().is_some()
+            || self.unheard_landmark().is_some()
+            || self.unheard_delve().is_some();
         if more && self.play_rng.percent(data().told) {
             if let Some(line) = self.hear_of_place() {
                 say(events, &words().on_the_way.replace("{place}", line));

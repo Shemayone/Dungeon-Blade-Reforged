@@ -512,6 +512,7 @@ after a change to any of them.
 | `marks.png` | 6×4 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, the town of one ending, a lone cairn, two and three, and the village |
 | `tombs.png` | Four frames of 96×90 like them, a lone tomb each, in the order of `Tomb` in `wayside.rs` |
 | `landmarks.png` | Two frames like them, the stone circle and the ruined tower, in the order of `Landmark` in `landmarks.rs` |
+| `houses.png` | 6×2 frames like them, a kept house each, in the order of `Delve` in `delves.rs` |
 
 | Sheet in `surface/` | Frames |
 | --- | --- |

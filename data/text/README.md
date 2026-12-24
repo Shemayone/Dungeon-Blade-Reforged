@@ -22,6 +22,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `odrun.ron` | The dead master of melee: the Leads page, what the log says of her, her sword and her greetings. What is said about her and by her is in `leads.ron`, her lines as a trainer in `trainers.ron` |
 | `jobs.ron` | The jobs of the village: their clues on the Leads page, what lies in the barrows for them, and what the villagers say first about news, to a looter they shun and to one they like. The conversations are in `leads.ron` |
 | `trainers.ron` | What every trainer says when asked for a lesson, after one, when there is no more to teach and while they will not teach yet |
+| `delves.ron` | The twelve kept houses: their names, what the map says of each, the lines on seeing, hearing of, reaching and entering one and on lifting what is kept there |
 | `wayside.ron` | The lone tombs (their names, what the map says of each, and the lines on seeing, hearing of and entering one) and the herbs, with what is said on picking and using them |
 | `status.ron` | One row per state of the looter, keyed by `Status::id`: name, what it is, what it does, how it ends. The rules fill the slots, so write no number here. A line that begins `{?flag}` shows only when that flag is set, and an empty `name` takes the name of the spell or rite. |
 | `recovery.ron` | Natural healing, serious wound improvement and healing draught messages use `{place}` for the wound location. |

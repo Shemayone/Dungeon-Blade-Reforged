@@ -29,6 +29,7 @@ The last two rings hold no field when the region is made. After the ending the o
 | `cairn_scatter` | 4 | 288 by 192 | 40 to 60 | 70 / 30 / 0 | none |
 | `barrow_field` | 3 | 360 by 240 | 80 to 100 | 20 / 62 / 18 | none |
 | `maze_field` | 2 | 360 by 240 | 90 to 110 | 20 / 60 / 20 | 11 to 12 districts, 350 to 450 rooms, 250 to 400 side crypts |
+| `kept_house` | none: a hexagon of the open country with a kept house under it | 508 by 388 | 1 | 0 / 0 / 100 | 2 to 4 districts, drawn in `data/delves.ron` |
 | `deep_field` | one in the region | 360 by 240 | 95 to 110 | 20 / 56 / 24 | 12 districts, 380 to 450 rooms, 280 to 400 side crypts, the deep below |
 
 A cairn has one chamber, a barrow two or three, and a great barrow four to eight, most of them laid out to one of the floor plans in `rust/dungeon_core/src/barrows.rs`. So a fifth of the crypts in a full field are a single chamber, and a cairn scatter has none above three.

@@ -346,6 +346,7 @@ pub struct World<
     Errands = crate::jobs::Jobs,
     Lessons = crate::trainer::Training,
     Bones = crate::remains::Remains,
+    Houses = crate::delves::Delves,
     Teacher = crate::odrun::Odrun,
 > {
     pub levels: Vec<Level>,
@@ -642,6 +643,9 @@ pub struct World<
     /// Whose bones lie where in this field, and which of its cairns are
     /// of the Bronze Age (`remains.rs`).
     pub(crate) remains: Bones,
+    /// The kept house under the ground in hand, and what the looter knows
+    /// of all twelve (`delves.rs`).
+    pub(crate) delves: Houses,
     /// The dead master of melee (`odrun.rs`).
     pub(crate) odrun: Teacher,
 }
@@ -790,6 +794,7 @@ impl World {
             jobs: Default::default(),
             training: Default::default(),
             remains: Default::default(),
+            delves: Default::default(),
             odrun: Default::default(),
         }
     }

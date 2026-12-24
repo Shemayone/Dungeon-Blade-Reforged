@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 84;
+pub const VERSION: u32 = 85;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -123,6 +123,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_jobs,
     before_the_trainers,
     before_the_remains,
+    before_the_kept_houses,
     before_the_master,
 ];
 
@@ -147,6 +148,12 @@ fn before_the_jobs(body: &[u8]) -> Result<Vec<u8>, String> {
 // What a looter's lessons depend on is appended. Unspent development
 // points are turned into silver once the world is read.
 fn before_the_trainers(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+// What the looter knows of the kept houses is appended: nothing yet. The
+// ground of one is made when somebody next walks there.
+fn before_the_kept_houses(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
 
@@ -1183,6 +1190,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1236,7 +1244,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(81, crate::jobs::Jobs);
     field!(82, crate::trainer::Training);
     field!(83, crate::remains::Remains);
-    field!(84, crate::odrun::Odrun);
+    field!(84, crate::delves::Delves);
+    field!(85, crate::odrun::Odrun);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1483,6 +1492,9 @@ mod tests {
             tail.extend(postcard::to_allocvec(&w.remains).unwrap());
         }
         if version < 84 {
+            tail.extend(postcard::to_allocvec(&w.delves).unwrap());
+        }
+        if version < 85 {
             tail.extend(postcard::to_allocvec(&w.odrun).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
@@ -1663,6 +1675,18 @@ mod tests {
     }
 
     #[test]
+    fn version_83_starts_with_no_kept_house_on_the_map() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 83, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.delves, crate::delves::Delves::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 83, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
     fn version_79_starts_with_neither_landmark_on_the_map() {
         let (mut old, _) = played(7, 0);
         old.start_at_camp(30);
@@ -1689,14 +1713,14 @@ mod tests {
     }
 
     #[test]
-    fn version_83_has_a_camp_where_nobody_spoke_of_the_master() {
+    fn version_84_has_a_camp_where_nobody_spoke_of_the_master() {
         let (mut old, _) = played(7, 0);
         old.start_at_camp(30);
-        let w = decode_world(&old_visit(&old, 83, None)).unwrap();
+        let w = decode_world(&old_visit(&old, 84, None)).unwrap();
         assert_eq!(w, old);
         assert_eq!(w.master(), crate::odrun::Master::Unasked);
         let actions = [Action::Wait, Action::Search];
-        let replay = decode_replay(&old_visit(&old, 83, Some(&actions))).unwrap();
+        let replay = decode_replay(&old_visit(&old, 84, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

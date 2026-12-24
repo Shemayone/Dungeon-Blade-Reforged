@@ -2665,6 +2665,38 @@ impl Game {
         GString::from(self.world.landmark_line().as_str())
     }
 
+    /// The kept houses, for the test scripts, which can put the looter by
+    /// one of them or inside it first (`World::qa_delve`).
+    #[func]
+    fn delve_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            let what = what.to_string();
+            self.world.qa_delve(&what);
+            self.ground_stale = true;
+            // The game speaks of it in its own time, after a turn.
+            match what.as_str() {
+                "below" | "heart" => self.act(Action::Wait),
+                "lift" => {
+                    if let Some(lift) = self.world.qa_lift() {
+                        self.act(lift);
+                    }
+                }
+                _ => {}
+            }
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.delve_line().as_str())
+    }
+
     /// Keeps the map in step with the looter: open while they are out in
     /// the country, shut once they have come in, and up to date.
     fn refresh_country(&mut self) {
@@ -9309,6 +9341,9 @@ impl Game {
         if let Some((_, place, _)) = marks.into_iter().find(|t| t.0 == h) {
             return Some(place.words().name.clone());
         }
+        if let Some(house) = self.world.delve_here() {
+            return Some(house.words().name.clone());
+        }
         let ground = dungeon_core::country::map().ground(h);
         let (name, _) = dungeon_core::country::words().ground.get(&ground.key)?;
         Some(name.clone())
@@ -9395,6 +9430,7 @@ impl Game {
             cairns: self.world.cairns_known().into_iter().collect(),
             tombs: self.world.tombs_known(),
             landmarks: self.world.landmarks_known(),
+            houses: self.world.delves_known(),
             herbs: (abroad && self.world.herbs_here()).then(|| {
                 let w = dungeon_core::wayside::words();
                 let time = dungeon_core::road::duration(dungeon_core::wayside::forage_turns());

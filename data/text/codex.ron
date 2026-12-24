@@ -4735,7 +4735,7 @@
                     ],
                 ),
             ],
-            see_also: ["the_road", "counting_stones", "toll_tower", "lone_tombs", "herbs", "rations"],
+            see_also: ["the_road", "counting_stones", "toll_tower", "lone_tombs", "kept_houses", "herbs", "rations"],
         ),
         (
             id: "lone_tombs",
@@ -4762,7 +4762,54 @@
                 ),
             ],
             notes: ["No crew digs there and nobody walks past, so a tomb left half done is found as it was."],
-            see_also: ["the_country", "cairns"],
+            see_also: ["the_country", "kept_houses", "cairns"],
+        ),
+        (
+            id: "kept_houses",
+            kind: Page,
+            title: "The kept houses",
+            group: "The camp and the road",
+            lead: [
+                "Twelve mazes lie by themselves in the open country, one under one hill each. They are the same twelve in every game, and each lies on another hexagon every time.",
+                "In the last chamber of each one thing is kept, and it was kept there on purpose. No crew works these places, and none of them has a second way out.",
+            ],
+            sections: [
+                (
+                    heading: "Finding them",
+                    text: ["A kept house goes on the map when it comes in sight: from a hexagon beside it, or from any hill or mountain within three. Whoever tells of [[lone_tombs|lone tombs]] tells of these as well, the nearest first, and the top of the [[toll_tower|Toll Tower]] shows those within three hexagons. The easy ones lie nearer to the camp."],
+                ),
+                (
+                    heading: "The twelve",
+                    list: [
+                        "The Reckoning House, in farmland, meadow or moor. Tiers 1 and 2: two wings that balance.",
+                        "The Otter Weirs, in the marsh. Tier 2, and wet: flames gutter and burn down faster.",
+                        "The Round Hearth, in oak wood or meadow, buried. Tiers 1 and 2: some lamps are lit, and dread comes more slowly.",
+                        "The Blind Workings, in the hills, behind a fall of stone. Tier 2: no light but the looter's own, and that burns down fast.",
+                        "The Nine Pipes, in marsh or meadow. Tiers 2 and 3: every sound carries twice as far.",
+                        "The Nine Doors, in hills or pines. Tiers 2 and 3: three forts in a row, and a roof that cannot be trusted.",
+                        "The Long Tally, on moor, meadow or hills. Tiers 2 and 3, in one straight line.",
+                        "The Hushed House, under the pines, buried. Tier 3: little walks there, and sound carries farther than anywhere else.",
+                        "The Long Muster, on moor or hills. Tiers 3 and 4: a company of the dead under arms.",
+                        "The Linen House, in the woods, buried. Tiers 3 and 4: it winds in on itself, and dread comes faster.",
+                        "The Weeping Walk, in marsh, hills or mountains. Tiers 4 and 5: dread comes fastest here, and the dead walk most.",
+                        "The Low Court, far out in the hills, the pines or the mountains. Tiers 4 and 5, with a [[barrow_lord]] at home.",
+                    ],
+                ),
+                (
+                    heading: "Taking it",
+                    text: ["Nothing happens until what is kept is lifted from its place. Then each house answers in its own way, with one or two of these."],
+                    list: [
+                        "Some of the statues in the last chamber get up. They look like the others until they do.",
+                        "A grate falls in the doorway. It can be lifted or forced like any other.",
+                        "Every flame goes out, the looter's own among them.",
+                        "The floor floods.",
+                        "A great note goes through the whole house, and whatever has ears comes to it.",
+                        "Dread, all at once.",
+                    ],
+                ),
+            ],
+            notes: ["A house left half done is found as it was. Once it is robbed it stays robbed, and the map says so."],
+            see_also: ["the_country", "lone_tombs", "toll_tower"],
         ),
         (
             id: "counting_stones",
@@ -4805,7 +4852,7 @@
             sections: [
                 (
                     heading: "The stair",
-                    text: ["By day it can be climbed in 20 turns with a [[dodge|Dodge]] check at Standard, by anybody who is not overloaded. The top shows the country for three hexagons round, with every lone cairn, lone tomb and stone circle in it. On a failure a step gives way and the climber tries again. On a fumble it is a light wound to the legs."],
+                    text: ["By day it can be climbed in 20 turns with a [[dodge|Dodge]] check at Standard, by anybody who is not overloaded. The top shows the country for three hexagons round, with every lone cairn, lone tomb, kept house and stone circle in it. On a failure a step gives way and the climber tries again. On a fumble it is a light wound to the legs."],
                 ),
                 (
                     heading: "The hearth",

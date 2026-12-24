@@ -806,6 +806,7 @@ pub(crate) fn seat(
     rng: &mut Rng,
     sizes: &[(i32, i32)],
     marsh: bool,
+    suits: impl Fn(i32, i32) -> bool,
 ) -> Vec<(i32, i32)> {
     let mut seats: Vec<(i32, i32, i32, i32)> = Vec::new();
     for &(w, h) in sizes {
@@ -838,7 +839,7 @@ pub(crate) fn seat(
                 .abs()
                 .max((y + h / 2 - HEIGHT / 2).abs())
                 > 30;
-            (deep && apart && dry && clear).then_some((x, y))
+            (deep && apart && dry && clear && suits(x, y)).then_some((x, y))
         });
         let (x, y) = seat.unwrap_or_else(|| {
             let n = seats.len() as i32;

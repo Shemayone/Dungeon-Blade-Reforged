@@ -1,0 +1,29 @@
+// The last chamber of the Nine Pipes: a voice in the wall asks for one of
+// six things, and the casket opens to the right one.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_pipes",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (3, 3),
+    under: House,
+    rows: [
+        "########1########",
+        "#5.............5#",
+        "#..o.........o..#",
+        "#.......2.......#",
+        "#..3....3....3..#",
+        "#..o.........o..#",
+        "#..3....3....3..#",
+        "#5.............5#",
+        "#######XXX#######",
+    ],
+    places: [
+        ('1', Ear),
+        ('2', Prize(Reliquary)),
+        ('3', Answer),
+        ('5', Structure(Dressing(Candles))),
+    ],
+    pieces: [],
+    puzzle: Riddle,
+)
