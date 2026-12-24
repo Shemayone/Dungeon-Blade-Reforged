@@ -606,6 +606,7 @@ impl World {
         self.country.seen.extend(m.round(h, m.ground(h).sight));
         self.look_for_cairns(h, events);
         self.look_for_tombs(h, events);
+        self.look_for_landmarks(h, events);
         if let Some(n) = self.field_on(h) {
             if self.learn_field(n).is_some() {
                 let slot = &self.region.as_ref().expect("a region").slots[n];

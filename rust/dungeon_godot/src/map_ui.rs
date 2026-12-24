@@ -34,6 +34,8 @@ pub(crate) enum PinKind {
     Rumour,
     /// A place somebody in camp has sent the looter to.
     Lead,
+    /// What stands on the ground of a hexagon: the stones or the tower.
+    Place,
     /// A mound's mouth, by how it was found: open, shut, robbed, fallen.
     Mound(u8),
     Down,
@@ -412,6 +414,16 @@ impl TerrainStrip {
                 }
             }
         }
+        strips.extend(
+            crate::landmarks::on_the_map(world, art).map(|(texture, tiles, source)| Self {
+                least: 0.,
+                far: None,
+                texture,
+                tiles,
+                source,
+                tint: Color::WHITE,
+            }),
+        );
         if world.village_ground() {
             strips.extend(
                 crate::village::on_the_map(art).map(|(texture, tiles, source)| Self {
@@ -668,6 +680,18 @@ impl IControl for MapUi {
                             .done();
                     }
                 }
+                PinKind::Place => {
+                    for (out, col) in [(3.0, PANEL), (1.0, GOLD), (-2.0, PANEL)] {
+                        let r = r * 1.2 + out;
+                        let points = PackedVector2Array::from(&[
+                            at - Vector2::new(0.0, r),
+                            at + Vector2::new(r, 0.0),
+                            at + Vector2::new(0.0, r),
+                            at - Vector2::new(r, 0.0),
+                        ]);
+                        c.draw_colored_polygon(&points, col);
+                    }
+                }
                 PinKind::Mound(look) => {
                     // A lintel with an open passage, a blocking slab, a
                     // broken post or a cross. Readable without colour.
@@ -726,13 +750,13 @@ impl IControl for MapUi {
             if !pin.text.is_empty()
                 && pin.kind != PinKind::Rumour
                 && !matches!(pin.kind, PinKind::Mound(_) | PinKind::Burglar)
-                && (self.step >= 2 || near)
+                && (self.step >= 2 || near || pin.kind == PinKind::Place)
             {
                 // Clear of a lead's ring.
-                let out = if pin.kind == PinKind::Lead {
-                    r * 2.2 + 5.0
-                } else {
-                    r
+                let out = match pin.kind {
+                    PinKind::Lead => r * 2.2 + 5.0,
+                    PinKind::Place => r * 1.2 + 4.0,
+                    _ => r,
                 };
                 text(
                     &mut c,
@@ -980,7 +1004,11 @@ impl MapUi {
             .filter(|p| {
                 matches!(
                     p.kind,
-                    PinKind::Chalk | PinKind::Note | PinKind::Rumour | PinKind::Lead
+                    PinKind::Chalk
+                        | PinKind::Note
+                        | PinKind::Rumour
+                        | PinKind::Lead
+                        | PinKind::Place
                 )
             })
             .map(|p| p.cell)

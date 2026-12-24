@@ -1197,14 +1197,16 @@ impl Art {
                     // into it is drawn by the caller, who knows of it.
                     StructureKind::ShaftFoot => return true,
                     // The camp's own and the people below, drawn by
-                    // `camp_thing`, `old_hand` and `dweller`, and the
-                    // four drawn above.
+                    // `camp_thing`, `old_hand` and `dweller`, what stands
+                    // in the open country (landmarks.rs), and the four
+                    // drawn above.
                     StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
                     | StructureKind::Dweller(_)
                     | StructureKind::Fallen(_)
                     | StructureKind::Sought(_)
                     | StructureKind::Carcass(_)
+                    | StructureKind::Landmark(_)
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)

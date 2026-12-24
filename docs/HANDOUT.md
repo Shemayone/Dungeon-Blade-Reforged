@@ -535,15 +535,7 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
-### The hired hands, Maelis and the Whisperers in the new style, 24 December 2026 (no save change)
-
-Petr saw them beside the figures of the time and chose "Use all ten".
-
-- **Built:** the man at the hiring post, the man-at-arms, torchbearer and porter, Maelis chained, asleep and awake, and the three Whisperers, in `tools/art/company.py` and `godot/art/heroic/creatures`.
-- **Petr's own drawings** of the hired hands and Maelis stay under "Art style: Old", with the first Whisperers.
-- **Left as it is:** the Wyrm. Portraits are not redrawn.
-
-### Jobs from the villagers, 24 December 2026 (save version 80)
+### Jobs from the villagers, 24 December 2026 (save version 81)
 
 Petr was offered "Village jobs: the villagers have no quests yet, and nothing you do in the barrows changes how they treat you", with four other things, and answered "All five."
 
@@ -558,6 +550,28 @@ Petr was offered "Village jobs: the villagers have no quests yet, and nothing yo
 - **It is shown before it is counted.** One villager brings each piece of news up in their own words, the greeting on the road changes, prices change, and Nan is kept indoors from a looter they shun.
 - **Goods are never cheaper for a friend,** only food, beds and mending, so that nothing can be carried up to camp at a profit.
 - **The next looter** inherits half of the opinion and all of the errands.
+
+### The stone circle and the ruin, 24 December 2026 (save version 80)
+
+Petr's "All five." to a list of what was left, of which the fifth: "the stone circle and the ruin from the map mockup aren't built."
+
+- **Built:** `landmarks.rs` with `data/landmarks.ron` and `data/text/landmarks.ron`, sprites for both from `tools/art/landmarks.py`, marks on the map, encyclopedia pages `counting_stones` and `toll_tower`, scripted run `landmarks`.
+- **One of each in a game, on another hexagon every time,** as with the lone tombs. The draw is made after the cairns' and the tombs' and from a stream of its own, so those stay where they were in games begun before.
+- **They are places to visit and not places to dig.** The circle gives a small effect a day, good or bad by the day and never by a roll, and has one secret. The tower gives a view, a one-time find and a night's shelter at a risk.
+- **The circle's secret ends it.** Whoever opens the grave under the odd stone has the gold and has to fight for it, and loses the daily count for good. That is the choice.
+- **The count is the day's.** Going back to an earlier save or trying again changes nothing.
+- **The tower's guests are ordinary gangs,** with the talk, trade, truce and fight those already have. The ash tells beforehand whether they come, so the night is a choice too.
+- **No meeting is rolled for a night at the hearth.** The guests are its risk, on half of all nights, where camp on the map has the risk of its ground.
+- **Whoever tells of lone tombs tells of these,** the nearest first.
+- **Nothing owed.** All of the second mockup is built.
+
+### The hired hands, Maelis and the Whisperers in the new style, 24 December 2026 (no save change)
+
+Petr saw them beside the figures of the time and chose "Use all ten".
+
+- **Built:** the man at the hiring post, the man-at-arms, torchbearer and porter, Maelis chained, asleep and awake, and the three Whisperers, in `tools/art/company.py` and `godot/art/heroic/creatures`.
+- **Petr's own drawings** of the hired hands and Maelis stay under "Art style: Old", with the first Whisperers.
+- **Left as it is:** the Wyrm. Portraits are not redrawn.
 
 ### The dead against the living, 24 December 2026 (no save change)
 
@@ -606,7 +620,7 @@ Petr: "make village, where there is another smith, small alehouse, farmers who g
 - **Prices talked down last a day,** as nobody in the village keeps the camp's ledger.
 - **It is safe ground.** No meetings, no digging, no wild animals inside the hedges. The hexagon round it is farmland like any other.
 - **Old games get it too:** the houses are raised when the hexagon is next loaded, with whatever lay there moved to the green.
-- **Weather and seasons do not change the village yet.** What the looter does in the barrows does, since save version 80 (above).
+- **Weather and seasons do not change the village yet.** What the looter does in the barrows does, since save version 81 (above).
 
 ### Lone tombs and herbs, 23 December 2026 (save version 77)
 
@@ -696,7 +710,7 @@ Petr: the map round the camp "needs refreshment", then "what about making hexago
 - **A field that is walked into is found for nothing.** The old diggers still sell the ways, which saves the search and says what lies there.
 - **One field at a time.** Hands are hired for a trip, partners settle at the camp's post and the field left behind restocks from the looter's coming home, so the way from one field to the next leads by the camp.
 - **Nothing in the pack works out there.** The looter has no place on a level, so eating, dressing wounds and light wait until they go in somewhere. A night in the open costs what a night's sleep does.
-- **Still owed, after Petr has played it:** the stone circle and the ruin (the village, the lone tombs and gathering herbs have entries of their own above), all of them in the second mockup.
+- **What was still owed is built:** the village, the lone tombs, gathering herbs, the stone circle and the ruin have entries of their own above.
 
 ### An editor for branches, 23 December 2026 (no save change)
 

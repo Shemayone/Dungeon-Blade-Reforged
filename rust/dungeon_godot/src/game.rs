@@ -766,6 +766,9 @@ impl INode2D for Game {
                         self.anim_time as f32,
                     );
                 }
+                if open_country {
+                    self.landmark_ground(&mut canvas, pos);
+                }
                 let drawn =
                     self.ground_look(pos, cell).mound.is_some() && self.art.has_mound_mouth();
                 for s in &cell.structures {
@@ -831,6 +834,12 @@ impl INode2D for Game {
                     }
                     if let StructureKind::Fallen(who) = st.kind {
                         if !self.art.fallen(&mut canvas, who, hovered, at) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Landmark(_) = st.kind {
+                        if !self.landmark_piece(&mut canvas, pos, hovered, beat) {
                             paint::structure(&mut canvas, st, at);
                         }
                         continue;
@@ -1019,6 +1028,7 @@ impl INode2D for Game {
 
         if open_country {
             self.draw_crowns(&mut canvas, (x0, y0, x1, y1));
+            self.landmark_crowns(&mut canvas);
         }
         if camp || self.world.player().pos.level == 0 {
             self.art
@@ -2580,6 +2590,26 @@ impl Game {
             }
         }
         GString::from(self.world.wayside_line().as_str())
+    }
+
+    /// The stone circle and the tower, for the test scripts, which can put
+    /// the looter by one of them first (`World::qa_landmark`).
+    #[func]
+    fn landmark_line(&mut self, what: GString) -> GString {
+        if !what.is_empty() {
+            self.world.qa_landmark(&what.to_string());
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+            self.refresh_country();
+            if let Some(map) = &mut self.region_map {
+                map.bind_mut().choose_here();
+            }
+        }
+        GString::from(self.world.landmark_line().as_str())
     }
 
     /// Keeps the map in step with the looter: open while they are out in
@@ -5918,6 +5948,7 @@ impl Game {
             let over = Rect2::new(at, Vector2::splat(TILE));
             self.art.village_front(canvas, tile, over);
         }
+        self.landmark_over(canvas, tile, Rect2::new(at, Vector2::splat(TILE)));
         let level = self.world.current_level();
         for y in tile.y + 1..=tile.y + 2 {
             for x in tile.x - 1..=tile.x + 1 {
@@ -9193,6 +9224,10 @@ impl Game {
         if let Some((_, tomb, _)) = self.world.tombs_known().into_iter().find(|t| t.0 == h) {
             return Some(tomb.words().name.clone());
         }
+        let marks = self.world.landmarks_known();
+        if let Some((_, place, _)) = marks.into_iter().find(|t| t.0 == h) {
+            return Some(place.words().name.clone());
+        }
         let ground = dungeon_core::country::map().ground(h);
         let (name, _) = dungeon_core::country::words().ground.get(&ground.key)?;
         Some(name.clone())
@@ -9278,6 +9313,7 @@ impl Game {
             spots,
             cairns: self.world.cairns_known().into_iter().collect(),
             tombs: self.world.tombs_known(),
+            landmarks: self.world.landmarks_known(),
             herbs: (abroad && self.world.herbs_here()).then(|| {
                 let w = dungeon_core::wayside::words();
                 let time = dungeon_core::road::duration(dungeon_core::wayside::forage_turns());
@@ -9669,6 +9705,13 @@ impl Game {
             }
         }
         if here.level == 0 {
+            if let Some((place, at)) = self.world.landmark_middle() {
+                pins.push(Pin {
+                    cell: (at.x, at.y),
+                    kind: PinKind::Place,
+                    text: place.words().name.clone(),
+                });
+            }
             for pin in self.world.lead_pins() {
                 pins.push(Pin {
                     cell: (pin.at.x, pin.at.y),

@@ -511,16 +511,28 @@ impl World {
         }
     }
 
+    /// The lone tomb nearest to the camp that is not on the map.
+    pub(crate) fn unheard_tomb(&self) -> Option<(Hex, Tomb)> {
+        lone_tombs(self.region.as_ref()?.seed)
+            .into_iter()
+            .filter(|(_, t)| !self.wayside.rambles.tombs.contains(t))
+            .min_by_key(|(h, _)| map().from_camp(*h))
+    }
+
+    /// Marks every lone tomb on these hexagons, and names the new ones.
+    pub(crate) fn mark_tombs(&mut self, view: &BTreeSet<Hex>) -> Vec<String> {
+        let all = self.region.as_ref().map(|r| lone_tombs(r.seed));
+        let near = all.unwrap_or_default().into_iter();
+        near.filter(|(h, t)| view.contains(h) && self.wayside.rambles.tombs.insert(*t))
+            .map(|(_, t)| t.words().name.clone())
+            .collect()
+    }
+
     /// Somebody tells the looter of a lone tomb that is not on their map:
     /// it is marked, and what is said of it comes back. None if there is
     /// no more to tell.
     pub fn hear_of_tomb(&mut self) -> Option<&'static str> {
-        let m = map();
-        let all = lone_tombs(self.region.as_ref()?.seed);
-        let (at, tomb) = all
-            .into_iter()
-            .filter(|(_, t)| !self.wayside.rambles.tombs.contains(t))
-            .min_by_key(|(h, _)| m.from_camp(*h))?;
+        let (at, tomb) = self.unheard_tomb()?;
         self.wayside.rambles.tombs.insert(tomb);
         self.country.seen.insert(at);
         Some(&tomb.words().told)
@@ -528,9 +540,9 @@ impl World {
 
     /// A digger who has been got to talk may know of one.
     pub(crate) fn told_on_the_way(&mut self, events: &mut Vec<Event>) {
-        let all = self.region.as_ref().map_or(0, |r| lone_tombs(r.seed).len());
-        if self.wayside.rambles.tombs.len() < all && self.play_rng.percent(data().told) {
-            if let Some(line) = self.hear_of_tomb() {
+        let more = self.unheard_tomb().is_some() || self.unheard_landmark().is_some();
+        if more && self.play_rng.percent(data().told) {
+            if let Some(line) = self.hear_of_place() {
                 say(events, &words().on_the_way.replace("{place}", line));
             }
         }
