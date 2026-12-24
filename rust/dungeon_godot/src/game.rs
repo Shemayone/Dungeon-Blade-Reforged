@@ -900,6 +900,14 @@ impl INode2D for Game {
                     // A keepers' stone is set in the mouth, over its picture.
                     let over = drawn && st.kind != StructureKind::KeepersSeal;
                     if !over
+                        && !crate::graves::draw(
+                            &self.art,
+                            &self.world,
+                            &mut canvas,
+                            *s,
+                            hovered,
+                            at,
+                        )
                         && !crate::crypt::furnishing(
                             &self.art,
                             &self.world,
@@ -2582,6 +2590,22 @@ impl Game {
             }
         }
         GString::from(self.world.wayside_line().as_str())
+    }
+
+    /// The dead in their graves, for the test scripts, which can put the
+    /// looter by one of them first (`World::qa_remains`).
+    #[func]
+    fn remains_line(&mut self, what: GString) -> GString {
+        let line = self.world.qa_remains(&what.to_string());
+        if !what.is_empty() {
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+            self.refresh_ui();
+        }
+        GString::from(line.as_str())
     }
 
     /// The stone circle and the tower, for the test scripts, which can put

@@ -547,6 +547,19 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
                 c.draw_rect(part(at, s, 0.16, 0.34, 0.68, 0.34), rgb(128, 106, 80));
             }
         }
+        StructureKind::PitGrave => {
+            c.draw_circle(
+                at + Vector2::new(0.5, 0.55) * s,
+                0.4 * s,
+                rgb(130, 118, 100),
+            );
+            let fill = if open {
+                rgb(24, 20, 18)
+            } else {
+                rgb(92, 72, 54)
+            };
+            c.draw_circle(at + Vector2::new(0.5, 0.55) * s, 0.3 * s, fill);
+        }
         StructureKind::Niche => {
             c.draw_rect(part(at, s, 0.2, 0.1, 0.6, 0.5), rgb(20, 18, 18));
             c.draw_rect(part(at, s, 0.2, 0.55, 0.6, 0.08), rgb(120, 116, 108));
@@ -864,6 +877,7 @@ pub fn item(c: &mut Gd<CanvasItem>, kind: ItemKind, at: Vector2, size: Vector2) 
         | K::Plank
         | K::BurialCloth
         | K::BrideBones
+        | K::Bones
         | K::WrappedBody
         | K::GateLetter
         | K::CastleKey

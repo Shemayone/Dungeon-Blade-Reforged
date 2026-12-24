@@ -1175,7 +1175,8 @@ impl Art {
                     StructureKind::ShaftFoot => return true,
                     // The camp's own and the people below, drawn by
                     // `camp_thing`, `old_hand` and `dweller`, what stands
-                    // in the open country (landmarks.rs), and the four
+                    // in the open country (landmarks.rs), the pits the first
+                    // dead lie in (graves.rs), and the four
                     // drawn above.
                     StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
@@ -1183,6 +1184,7 @@ impl Art {
                     | StructureKind::Fallen(_)
                     | StructureKind::Carcass(_)
                     | StructureKind::Landmark(_)
+                    | StructureKind::PitGrave
                     | StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)

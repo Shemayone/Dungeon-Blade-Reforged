@@ -1,0 +1,93 @@
+// The dead in the ground: who the Bronze Age cairns are, what it takes to
+// dig one of them up, and how the lives and deaths are shared out.
+// The words for every id are in data/text/remains.ron.
+//
+// The ORDER of each list is saved with every skeleton (remains.rs packs a
+// life into places on these lists). Add at the end, never in between, and
+// no list may pass 31 rows.
+(
+    // Of the cairns with no urn in them, in the hundred, how many are of
+    // the Bronze Age, and in how many of those the grave is a pit. Robbed
+    // and trapped graves stay as they are, so about half end up as pits.
+    bronze: 70,
+    pits: 85,
+    // Turns, stamina and the check to dig a pit grave out with a shovel.
+    dig: (base_turns: 60, skill: Toil, difficulty: Standard, stamina: 4),
+    // Turns to gather a skeleton into a bundle, and to lay one out again.
+    gather: 4,
+    lay_out: 4,
+    // What taking somebody out of the grave does to the looter, and what
+    // putting somebody into one gives back.
+    dread: 1,
+    // The later graves. A trade goes only to the ranks on its row.
+    later: (
+        trades: [
+            ("turf", 12, [Commoner, Freeholder]),
+            ("ferry", 10, [Commoner, Freeholder]),
+            ("salt", 10, [Commoner, Freeholder]),
+            ("midwife", 8, [Commoner, Freeholder, Priest]),
+            ("smith", 10, [Commoner, Freeholder]),
+            ("herder", 12, [Commoner, Freeholder]),
+            ("weaver", 10, [Commoner, Freeholder]),
+            ("potter", 8, [Commoner, Freeholder]),
+            ("singer", 8, [Commoner, Freeholder, Priest]),
+            ("line", 12, [Warrior]),
+            ("messenger", 8, [Warrior]),
+            ("hostages", 8, [Warrior, Noble]),
+            ("champion", 8, [Warrior]),
+            ("washer", 12, [Priest]),
+            ("days", 10, [Priest]),
+            ("judge", 10, [Noble, Freeholder]),
+            ("keys", 10, [Noble]),
+            ("pledge", 8, [Noble, Royal]),
+            ("rings", 10, [Royal]),
+        ],
+        deaths: [
+            ("fever", 10), ("tooth", 7), ("roof", 7), ("water", 7), ("spear", 8),
+            ("cold", 7), ("rye", 5), ("horse", 6), ("age", 9), ("dust", 6),
+            ("honey", 4), ("ditch", 6), ("tunnel", 5), ("grief", 4), ("dogs", 4),
+            ("rope", 4),
+        ],
+        buried: [
+            ("daughter", 8), ("house", 8), ("brother", 8), ("paid", 6), ("wives", 4),
+            ("strangers", 6), ("neighbours", 8), ("son", 7), ("debtors", 5),
+            ("keepers", 7), ("mother", 6), ("nameless", 6), ("apprentices", 5),
+            ("master", 6),
+        ],
+        fears: [
+            ("known", 7), ("water", 8), ("rats", 7), ("moved", 9), ("below", 6),
+            ("name", 7), ("quiet", 7), ("others", 8), ("wrong", 6), ("father", 6),
+            ("fire", 6), ("alone", 7),
+        ],
+    ),
+    // The Bronze Age cairns.
+    first: (
+        trades: [
+            ("eels", 10, [Commoner, Freeholder]),
+            ("flint", 8, [Commoner, Freeholder]),
+            ("metal", 6, [Freeholder, Priest, Noble]),
+            ("cows", 10, [Commoner, Freeholder, Noble]),
+            ("hearth", 10, [Commoner, Priest]),
+            ("hides", 9, [Commoner, Freeholder]),
+            ("boats", 9, [Commoner, Freeholder]),
+            ("geese", 10, [Priest]),
+            ("front", 12, [Warrior, Noble, Royal]),
+            ("amber", 6, [Freeholder, Warrior]),
+            ("grain", 10, [Commoner, Freeholder]),
+        ],
+        deaths: [
+            ("cow", 7), ("arrow", 7), ("ice", 8), ("hunger", 8), ("pin", 7),
+            ("bear", 4), ("years", 9), ("raid", 8), ("berries", 5), ("tree", 5),
+        ],
+        buried: [
+            ("folded", 9), ("children", 8), ("stones", 9), ("earth", 7),
+            ("spring", 6), ("elders", 6), ("dog", 5), ("river", 6),
+        ],
+        fears: [
+            ("weight", 7), ("wolves", 8), ("out", 7), ("hills", 8), ("company", 8),
+            ("speech", 6), ("dark", 7), ("moved", 7),
+        ],
+    ),
+    // Who lies in the four lone tombs of the open country.
+    tombs: { Howe: Averil, Table: Brand, Ring: SedgeMother, Door: Hedda },
+)

@@ -131,6 +131,9 @@ pub enum StructureKind {
     Carcass(crate::wildlife::Carcass),
     /// A piece of the stone circle or the ruined tower (`landmarks.rs`).
     Landmark(crate::landmarks::Fixture),
+    /// A Bronze Age grave: a pit packed with earth and stones, to be dug
+    /// out (`remains.rs`).
+    PitGrave,
 }
 
 /// Small things that dress a chamber.
@@ -231,6 +234,7 @@ impl StructureKind {
             Self::Fallen(who) => who.name(),
             Self::Carcass(what) => what.name(),
             Self::Landmark(piece) => piece.name(),
+            Self::PitGrave => &crate::remains::words().pit_name,
         }
     }
 
@@ -300,6 +304,7 @@ impl StructureKind {
             Self::Fallen(who) => who.examine(),
             Self::Carcass(what) => what.examine(),
             Self::Landmark(piece) => piece.examine(),
+            Self::PitGrave => &crate::remains::words().pit_look,
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -338,7 +343,7 @@ impl StructureKind {
     pub fn is_burial(self) -> bool {
         matches!(
             self,
-            Self::Sarcophagus | Self::Coffin | Self::Urn | Self::Niche
+            Self::Sarcophagus | Self::Coffin | Self::Urn | Self::Niche | Self::PitGrave
         )
     }
 
@@ -346,7 +351,7 @@ impl StructureKind {
     pub fn container_size(self) -> Option<(u32, u32)> {
         match self {
             Self::Chest => Some((8, 6)),
-            Self::Sarcophagus => Some((6, 3)),
+            Self::Sarcophagus | Self::PitGrave => Some((6, 3)),
             Self::Coffin => Some((4, 2)),
             Self::Urn | Self::Niche => Some((2, 2)),
             // An altar takes a row of five gifts.
@@ -513,6 +518,7 @@ impl Structure {
                 | StructureKind::MarkedPillar
                 | StructureKind::RiteAnchor
                 | StructureKind::Chains
+                | StructureKind::PitGrave
         )
     }
 
@@ -725,6 +731,8 @@ pub enum ItemKind {
     PineResin,
     WoundSalve,
     CalmingDraught,
+    /// One person's bones, tied up in a cloth (`remains.rs`).
+    Bones,
 }
 
 impl ItemKind {
@@ -848,6 +856,7 @@ impl ItemKind {
         ItemKind::PineResin,
         ItemKind::WoundSalve,
         ItemKind::CalmingDraught,
+        ItemKind::Bones,
     ];
 
     /// The kind's row in the item file.
@@ -1219,6 +1228,9 @@ impl Item {
         }
         if self.eternal() {
             return self.eternal_name();
+        }
+        if let Some(name) = self.dead_name() {
+            return name;
         }
         if let Some(name) = self.poured_name().or_else(|| self.piece_name()) {
             return name;

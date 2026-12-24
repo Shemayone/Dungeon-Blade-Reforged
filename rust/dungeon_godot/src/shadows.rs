@@ -54,14 +54,9 @@ impl INode2D for Shadows {
                     let at = anchor(&mut canvas, pos, Vector2::ZERO, base);
                     if let Some((sheet, pair)) = world.puzzle_sheet(id) {
                         game.art.sheet_pair(&mut canvas, sheet, pair, false, at);
-                    } else if !crate::crypt::furnishing(
-                        &game.art,
-                        world,
-                        &mut canvas,
-                        st,
-                        false,
-                        at,
-                    ) {
+                    } else if !crate::graves::draw(&game.art, world, &mut canvas, id, false, at)
+                        && !crate::crypt::furnishing(&game.art, world, &mut canvas, st, false, at)
+                    {
                         let laden = st.burial.is_some()
                             || st.container.is_some_and(|c| !world.container(c).is_empty());
                         game.art.structure(&mut canvas, st, laden, false, at);

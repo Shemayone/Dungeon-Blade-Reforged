@@ -18,6 +18,7 @@ mod dialogue_ui;
 mod feedback;
 mod front;
 mod game;
+mod graves;
 mod grimoire;
 mod hud_ui;
 mod inventory_ui;

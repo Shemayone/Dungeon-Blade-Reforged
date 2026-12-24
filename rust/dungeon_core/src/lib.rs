@@ -96,6 +96,7 @@ pub mod provisions;
 pub mod puzzle;
 pub mod raids;
 pub mod region;
+pub mod remains;
 pub mod restock;
 pub mod rings;
 pub mod rite;

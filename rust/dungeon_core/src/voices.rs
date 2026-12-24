@@ -567,6 +567,7 @@ impl World {
                             s.kind,
                             StructureKind::Sarcophagus
                                 | StructureKind::Coffin
+                                | StructureKind::PitGrave
                                 | StructureKind::Remains
                                 | StructureKind::DeadLooter
                         ))

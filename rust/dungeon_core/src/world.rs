@@ -142,6 +142,8 @@ pub enum Interaction {
     Pick,
     /// Count the stones, climb the tower and so on (`landmarks.rs`).
     Landmark(crate::landmarks::LandmarkAct),
+    /// Tie somebody's bones up to be carried (`remains.rs`).
+    GatherBones,
 }
 
 impl Interaction {
@@ -189,6 +191,7 @@ impl Interaction {
             Self::Butcher => "Butcher",
             Self::Pick => &crate::wayside::words().pick,
             Self::Landmark(act) => act.label(),
+            Self::GatherBones => &crate::remains::words().gather,
             Self::Pull => "Pull",
             Self::Reset => "Set it again",
             Self::Salvage => "Take the crossbow out",
@@ -339,6 +342,7 @@ pub struct World<
     Hamlet = crate::village::Village,
     Fray = crate::melee::Melee,
     Marks = crate::landmarks::Landmarks,
+    Bones = crate::remains::Remains,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -625,6 +629,9 @@ pub struct World<
     /// The stone circle or the tower on the ground in hand, and what the
     /// looter knows of both (`landmarks.rs`).
     pub(crate) landmarks: Marks,
+    /// Whose bones lie where in this field, and which of its cairns are
+    /// of the Bronze Age (`remains.rs`).
+    pub(crate) remains: Bones,
 }
 
 impl World {
@@ -768,6 +775,7 @@ impl World {
             village: Default::default(),
             melee: Default::default(),
             landmarks: Default::default(),
+            remains: Default::default(),
         }
     }
 
@@ -1664,6 +1672,13 @@ impl World {
             if near && st.kind.is_surface() && st.container.is_some() {
                 out.push((target, Interaction::Rummage));
             }
+            if near
+                && st.kind == StructureKind::PitGrave
+                && st.state == OpenState::Open
+                && st.container.is_some()
+            {
+                out.push((target, Interaction::Rummage));
+            }
             if near && self.can_read_stone(s) {
                 out.push((target, Interaction::Read));
             }
@@ -1683,6 +1698,9 @@ impl World {
                 && st.container.is_some()
             {
                 out.push((target, Interaction::Rummage));
+            }
+            if self.can_gather(s) {
+                out.push((target, Interaction::GatherBones));
             }
             // A stone lid worked off lies on the floor, and a coffin
             // lid comes off in pieces: neither goes back on.

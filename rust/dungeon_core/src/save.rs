@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 80;
+pub const VERSION: u32 = 81;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -120,7 +120,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_village,
     before_the_fray,
     before_the_landmarks,
+    before_the_remains,
 ];
+
+// Whose bones lie where is appended. Fields made before then have no
+// Bronze Age cairns, and their dead follow from the seed like any others.
+fn before_the_remains(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // What the looter knows of the stone circle and the tower is appended:
 // nothing yet. Both are raised when somebody next walks there.
@@ -1147,6 +1154,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1197,6 +1205,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(78, crate::village::Village);
     field!(79, crate::melee::Melee);
     field!(80, crate::landmarks::Landmarks);
+    field!(81, crate::remains::Remains);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1428,6 +1437,9 @@ mod tests {
         if version < 80 {
             tail.extend(postcard::to_allocvec(&w.landmarks).unwrap());
         }
+        if version < 81 {
+            tail.extend(postcard::to_allocvec(&w.remains).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1614,6 +1626,20 @@ mod tests {
         assert_eq!(w.landmarks, crate::landmarks::Landmarks::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 79, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_80_has_its_dead_but_none_of_the_first_cairns() {
+        let (mut old, _) = played(7, 0);
+        old.remains = Default::default();
+        let w = decode_world(&old_visit(&old, 80, None)).unwrap();
+        assert_eq!(w, old);
+        assert!(w
+            .structures()
+            .any(|(id, s)| s.kind.is_burial() && w.dead_in(id).is_some()));
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 80, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

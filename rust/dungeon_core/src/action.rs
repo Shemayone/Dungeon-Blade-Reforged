@@ -996,6 +996,7 @@ impl World {
                     if let Some(note) = self.burial_note(s) {
                         events.push(Event::Message(note));
                     }
+                    events.extend(self.bones_note(s).map(Event::Message));
                 }
                 cost::FREE
             }
@@ -1022,6 +1023,7 @@ impl World {
                 if let Some(p) = history {
                     events.push(Event::Message(p.history.clone()));
                 }
+                events.extend(self.item(i).dead_look().map(Event::Message));
                 if let Some(cut) = self.item(i).piece_words() {
                     events.push(Event::Message(cut.to_string()));
                 }
@@ -1165,6 +1167,9 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Pick) => self.pick_plant(s, events),
             (InteractionTarget::Structure(s), Interaction::Landmark(act)) => {
                 self.landmark_act(s, act, events)
+            }
+            (InteractionTarget::Structure(s), Interaction::GatherBones) => {
+                self.gather_bones(s, events)
             }
             (InteractionTarget::Structure(s), Interaction::SearchFallen) => {
                 self.search_fallen(s, events)

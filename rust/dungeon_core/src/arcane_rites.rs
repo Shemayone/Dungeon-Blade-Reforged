@@ -566,7 +566,10 @@ impl World {
                 continue;
             }
             st.state = OpenState::Open;
-            if matches!(kind, StructureKind::Coffin | StructureKind::Sarcophagus) {
+            if matches!(
+                kind,
+                StructureKind::Coffin | StructureKind::Sarcophagus | StructureKind::PitGrave
+            ) {
                 self.story.opened += 1;
                 self.unseal(id, events, true);
                 self.disturb(at, events);

@@ -322,6 +322,7 @@ impl Game {
                         StructureKind::Urn => 'u',
                         StructureKind::Coffin | StructureKind::Bridal(_) => 'k',
                         StructureKind::Niche => 'n',
+                        StructureKind::PitGrave => 'p',
                         StructureKind::SecretDoor => 'S',
                         StructureKind::Shaft | StructureKind::ShaftFoot => 'o',
                         StructureKind::Rubble
