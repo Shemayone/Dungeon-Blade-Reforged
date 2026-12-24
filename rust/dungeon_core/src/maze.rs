@@ -180,6 +180,170 @@ pub(crate) struct MazePlan {
     pub secret: Vec<bool>,
     /// The district nearest the trail, where the tiers begin.
     pub start: usize,
+    /// Drawn by hand for a kept house (`delves.rs`).
+    pub drawn: bool,
+}
+
+/// A maze as somebody drew it: letters for districts.
+pub(crate) struct Drawing<'a> {
+    pub shape: &'a [String],
+    /// Tiles to a side of a letter.
+    pub cell: i32,
+    /// Each letter with its theme and tier, the first district first.
+    pub districts: Vec<(char, usize, u8)>,
+}
+
+/// The letter the hill stands over, which is of the first district.
+pub(crate) const UNDER_THE_HILL: char = '@';
+
+impl Drawing<'_> {
+    pub fn size(&self) -> (i32, i32) {
+        let w = self.shape.iter().map(|r| r.len()).max().unwrap_or(0);
+        (w as i32 * self.cell, self.shape.len() as i32 * self.cell)
+    }
+
+    /// The letter of a tile, as drawn or turned over.
+    fn letter(&self, (x, y): (i32, i32), (over_x, over_y): (bool, bool)) -> Option<char> {
+        let (w, h) = self.size();
+        if x < 0 || y < 0 || x >= w || y >= h {
+            return None;
+        }
+        let x = if over_x { w - 1 - x } else { x };
+        let y = if over_y { h - 1 - y } else { y };
+        let row = self.shape[(y / self.cell) as usize].as_bytes();
+        let c = *row.get((x / self.cell) as usize)? as char;
+        (c != '.').then_some(c)
+    }
+
+    /// The middle of the letter under the hill.
+    pub fn under_hill(&self, over: (bool, bool)) -> (i32, i32) {
+        let (w, h) = self.size();
+        let found = self.shape.iter().enumerate().find_map(|(y, row)| {
+            let x = row.find(UNDER_THE_HILL)?;
+            Some((x as i32, y as i32))
+        });
+        let (x, y) = found.unwrap_or((0, 0));
+        let (x, y) = (x * self.cell + self.cell / 2, y * self.cell + self.cell / 2);
+        (
+            if over.0 { w - 1 - x } else { x },
+            if over.1 { h - 1 - y } else { y },
+        )
+    }
+}
+
+/// Lays a drawing out with its corner at `at` in a level of a size, with
+/// borders that stray a little from the drawn ones.
+pub(crate) fn drawn(
+    rng: &mut Rng,
+    drawing: &Drawing,
+    over: (bool, bool),
+    at: (i32, i32),
+    (w, h): (i32, i32),
+) -> MazePlan {
+    let n = drawing.districts.len();
+    let (dw, dh) = drawing.size();
+    let by_row = strays(rng, dh + 1, -STRAY / 2, STRAY / 2);
+    let by_col = strays(rng, dw + 1, -STRAY / 2, STRAY / 2);
+    let owner = |x: i32, y: i32| -> u16 {
+        let (x, y) = (x - at.0, y - at.1);
+        if x < 0 || y < 0 || x >= dw || y >= dh {
+            return u16::MAX;
+        }
+        let strayed = (x + by_row[y as usize], y + by_col[x as usize]);
+        let letter = drawing.letter(strayed, over).map(|c| {
+            if c == UNDER_THE_HILL {
+                drawing.districts[0].0
+            } else {
+                c
+            }
+        });
+        let place = |c: char| drawing.districts.iter().position(|d| d.0 == c);
+        letter.and_then(place).map_or(u16::MAX, |i| i as u16)
+    };
+    let mut ground = vec![ROCK; (w * h) as usize];
+    let mut border = vec![0u32; n * n];
+    for y in at.1.max(EDGE)..(at.1 + dh).min(h - EDGE) {
+        for x in at.0.max(EDGE)..(at.0 + dw).min(w - EDGE) {
+            let own = owner(x, y);
+            if own == u16::MAX {
+                continue;
+            }
+            for b in [owner(x + 1, y), owner(x, y + 1)] {
+                if b != own && b != u16::MAX {
+                    border[own as usize * n + b as usize] += 1;
+                    border[b as usize * n + own as usize] += 1;
+                }
+            }
+            let deep =
+                (-EDGE..=EDGE).all(|dy| (-EDGE..=EDGE).all(|dx| owner(x + dx, y + dy) == own));
+            if deep {
+                ground[(y * w + x) as usize] = own + 1;
+            }
+        }
+    }
+    drop_scraps(&mut ground, w);
+
+    // The first way into each district is one of the tree; any two others
+    // that meet are joined as well, one of those ways behind a hidden door.
+    let mut steps = vec![u8::MAX; n];
+    steps[0] = 0;
+    let mut links = Vec::new();
+    let mut queue = VecDeque::from([0]);
+    while let Some(a) = queue.pop_front() {
+        for b in 0..n {
+            if steps[b] == u8::MAX && border[a * n + b] >= BORDER / 2 {
+                steps[b] = steps[a] + 1;
+                links.push((a, b));
+                queue.push_back(b);
+            }
+        }
+    }
+    let tree = links.len();
+    for a in 0..n {
+        for b in a + 1..n {
+            if border[a * n + b] >= BORDER / 2
+                && !links.contains(&(a, b))
+                && !links.contains(&(b, a))
+            {
+                links.push((a, b));
+            }
+        }
+    }
+    let mut secret = vec![false; links.len()];
+    if links.len() > tree {
+        secret[rng.range(tree as i32, links.len() as i32 - 1) as usize] = true;
+    }
+    let mut bounds = vec![(i32::MAX, i32::MAX, i32::MIN, i32::MIN, 0); n];
+    for (i, own) in ground.iter().enumerate().filter(|(_, own)| **own != ROCK) {
+        let (x, y) = (i as i32 % w, i as i32 / w);
+        let b = &mut bounds[*own as usize - 1];
+        *b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y), b.4 + 1);
+    }
+    let cells = bounds
+        .into_iter()
+        .zip(&drawing.districts)
+        .zip(&steps)
+        .map(
+            |(((x0, y0, x1, y1, ground), (_, theme, tier)), steps)| CellPlan {
+                rect: (x0, y0, x1 - x0 + 1, y1 - y0 + 1),
+                ground,
+                tier: *tier,
+                theme: *theme,
+                steps: *steps,
+            },
+        )
+        .collect();
+    MazePlan {
+        cells,
+        ground,
+        width: w,
+        side_crypts: 0,
+        links,
+        tree,
+        secret,
+        start: 0,
+        drawn: true,
+    }
 }
 
 impl MazePlan {
@@ -669,6 +833,7 @@ pub(crate) fn plan(
         tree,
         secret,
         start,
+        drawn: false,
     }
 }
 
@@ -1255,7 +1420,8 @@ pub(crate) fn build(
 
     // Rooms and side crypts. Each district rolls on a stream of its own,
     // so that a hall kept in one leaves the next as it would have been.
-    let share = |cell: &CellPlan, n: i32| n * cell.ground.clamp(4600, 8400) / USUAL_GROUND;
+    let least = if plan.drawn { 2400 } else { 4600 };
+    let share = |cell: &CellPlan, n: i32| n * cell.ground.clamp(least, 8400) / USUAL_GROUND;
     // The deep themes bury few in side crypts. Where the field is made of
     // those alone, each is asked for more, until the whole maze has what
     // its kind of field is meant to have.
@@ -1533,7 +1699,10 @@ pub(crate) fn build(
     wall_up(world);
     field::dress_walls(world, MAZE);
 
-    sink_pit(world, plan, &cutter);
+    // A kept house has its one door.
+    if !plan.drawn {
+        sink_pit(world, plan, &cutter);
+    }
 
     watch("Filling the rooms");
     world.rng = field::stage_rng(seed, "population");
@@ -1557,7 +1726,7 @@ pub(crate) fn build(
         let share = zone
             .checked_sub(1)
             .and_then(|z| plan.cells.get(z))
-            .map_or(0, |cell| c.themes[cell.theme].rules.lit_braziers);
+            .map_or(0, |cell| world.rules_of(cell.theme).lit_braziers);
         if world.rng.percent(share) {
             world.structures[i].state = crate::entity::OpenState::Open;
         }
@@ -2313,7 +2482,17 @@ impl World {
     /// The rules of the district a tile lies in: how noise carries
     /// there, how flames burn, how dread grows.
     pub fn theme_rules_at(&self, pos: GridPos) -> Option<&'static stamp::ThemeRules> {
-        self.district_at(pos).map(|d| &d.theme().rules)
+        self.district_at(pos)
+            .map(|d| self.rules_of(d.theme as usize))
+    }
+
+    /// The rules of a theme under this ground: a kept house has a law of
+    /// its own on top of them.
+    fn rules_of(&self, theme: usize) -> &'static stamp::ThemeRules {
+        match self.delve_here() {
+            Some(delve) => delve.rules(theme),
+            None => &content().themes[theme].rules,
+        }
     }
 
     /// Dread from one cause, as the district the looter is in deals it:

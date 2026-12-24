@@ -1,0 +1,36 @@
+// The last chamber of the Blind Workings: four braziers, an order to
+// light them in, and then no light at all.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_workings",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (2, 2),
+    under: House,
+    rows: [
+        "#####################",
+        "######....4....######",
+        "######.,.6.6.,.######",
+        "#######.......#######",
+        "##########9##########",
+        "####..,.......,..####",
+        "##..1....,.,....1..##",
+        "#...................#",
+        "#.7.......o.......7.#",
+        "##..,...........,..##",
+        "##..1...........1..##",
+        "####.....,.,.....####",
+        "#####3.........######",
+        "#########XXX#########",
+    ],
+    places: [
+        ('1', Brazier),
+        ('3', Verse),
+        ('4', Prize(Plinth)),
+        ('6', Sleeper(BoneWalker)),
+        ('7', Waker),
+        ('9', Gate),
+    ],
+    pieces: [],
+    puzzle: Kindle,
+)

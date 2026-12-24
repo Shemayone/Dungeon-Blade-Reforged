@@ -535,6 +535,20 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The twelve kept houses, 24 December 2026 (save version 84)
+
+Petr, on the twelve artifacts: "they will be in special locations, new dungeon mazes across the map".
+
+- **Built:** `delves.rs` with `data/delves.ron` and `data/text/delves.ron`, twelve last chambers `data/tombs/house_*.ron`, marks on the map from `tools/art/country.py`, an encyclopedia page `kept_houses`, scripted run `delves`.
+- **Twelve mazes, one artifact each.** One maze with several would be a shop, and twelve places give the map a reason to be walked to its corners. The easy ones lie nearer to the camp, and the order of difficulty is the order of the artifacts.
+- **The same twelve in every game, on other hexagons every time,** each on ground that suits it, as with the lone tombs. The draw comes after the cairns', the tombs' and the landmarks', from a stream of its own, so those stay where they were in games begun before.
+- **Drawn by hand, dug by the generator.** The outline of each is a drawing, so that a looter can tell from their own map which one they are in; the rooms inside are cut anew every game, and the drawing is mirrored or turned. They are small, two to four districts, so that one can be done in a trip or two.
+- **Each has a law of its own.** Water that eats flames, halls that carry sound, a mine with no light, a house where dread comes quickly. It is always one or two of the rules a district has already, set further than anywhere else, so that nothing new has to be learnt at the door.
+- **One stair and no second way out.** Getting in is half of it.
+- **The room is quiet until the thing is lifted.** The looter sees the statues, the grate that hangs in the doorway and the dry channels first, and can spike, scout and lay a way out before they take it. Six answers: the statues rise, the grate falls, the flames go out, the floor floods, a note calls the house, dread.
+- **Nobody else is told off to it.** No crews, no restocking, no hand of the lich, and the people below do not settle there. What is robbed stays robbed.
+- **What lies there** is a storied piece of jewelry until the artifacts are in the game. `lay_artifact` is the one place to change.
+
 ### The dead in their graves, 24 December 2026 (save version 83)
 
 Petr: "Tombs and cairns will hold skeletons in sarcophagus or in other burial vessels or pits (some bronze age cainrs will need shovel to excavate them from the ground and pc can use speak with the dead for example on them.", "or take their remains", "some tombs will have urns (not the bronze age) wih ash".

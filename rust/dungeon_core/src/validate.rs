@@ -80,6 +80,19 @@ pub const CHECKS: &[Check] = &[
     },
 ];
 
+/// The checks that hold a maze dealt by the generator to its profile. A
+/// kept house is drawn by hand and has numbers of its own
+/// ([`World::house_problems`]).
+const DEALT_ONLY: &[&str] = &[
+    "ways down are in range",
+    "districts are in range",
+    "rooms are in range",
+    "the layout is healthy",
+    "districts are joined",
+    "danger rises",
+    "gates are fair",
+];
+
 /// Every hand-made tomb sits in a socket of its size, can be walked
 /// into from the rest of its level with tools, and has what answers it
 /// lying inside it.
@@ -119,9 +132,12 @@ pub fn validate(world: &World, params: &FieldParams) -> Vec<String> {
     let Some(profile) = c.profile(&params.profile) else {
         return vec![format!("no field profile \"{}\"", params.profile)];
     };
+    let house = world.delve_here().is_some();
     CHECKS
         .iter()
+        .filter(|check| !house || !DEALT_ONLY.contains(&check.name))
         .flat_map(|check| (check.run)(world, profile))
+        .chain(world.house_problems())
         .chain(
             world
                 .hexagon()

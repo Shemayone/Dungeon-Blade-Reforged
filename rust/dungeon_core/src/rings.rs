@@ -18,8 +18,8 @@ pub(crate) struct Plan {
     pub state: usize,
     pub rect: (i32, i32, i32, i32),
     pub rank: crate::loot::Rank,
-    /// The lone tomb it is, if it is one.
-    pub tomb: Option<crate::wayside::Tomb>,
+    /// The lone tomb or the kept house it is, if it is one.
+    pub tomb: Option<crate::wayside::Hill>,
 }
 
 pub(crate) fn gap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> i32 {

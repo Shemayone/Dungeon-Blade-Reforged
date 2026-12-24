@@ -27,6 +27,8 @@ tombs.png  four frames like them: the lone tombs, in the order of `Tomb`
            in rust/dungeon_core/src/wayside.rs.
 landmarks.png  two frames like them: the stone circle and the tower, in the
            order of `Landmark` in rust/dungeon_core/src/landmarks.rs.
+houses.png  six by two frames like them: the kept houses, in the order of
+           `Delve` in rust/dungeon_core/src/delves.rs.
 """
 
 from __future__ import annotations
@@ -971,8 +973,258 @@ def draw_landmarks():
     return Image.fromarray(a.astype("u1"))
 
 
+# ---- the kept houses
+
+
+def stone(d, x, y, w, h, lit=(124, 120, 112), dark=(72, 70, 70)):
+    side = [(x - w / 2, y), (x - w / 2 + 1, y - h + 2), (x, y - h), (x + w / 2 - 1, y - h + 1)]
+    d.polygon([*side, (x + w / 2, y)], fill=lit, outline=INK)
+    d.line([(x + w / 2 - 2, y - 1), (x + w / 2 - 2, y - h + 3)], fill=dark)
+
+
+def doorway(d, x, y, w, h, frame=(150, 145, 132)):
+    """A black way in with a lintel over it, its sill at y."""
+    d.rectangle([x - w / 2, y - h, x + w / 2, y], fill=(14, 12, 12), outline=INK)
+    d.rectangle([x - w / 2 - 2, y - h - 4, x + w / 2 + 2, y - h], fill=frame, outline=INK)
+
+
+def reckoning_house():
+    """A hill cut off level, and two stones of one height."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 58, 33, 6)
+    d = ImageDraw.Draw(image)
+    d.polygon([(16, 58), (25, 38), (71, 38), (80, 58)], fill=(74, 84, 46), outline=INK)
+    d.polygon([(25, 38), (71, 38), (73, 43), (23, 43)], fill=(108, 116, 66))
+    d.line([(20, 51), (76, 51)], fill=(56, 62, 38))
+    doorway(d, 48, 58, 9, 10)
+    for x in (24, 72):
+        stone(d, x, 71, 8, 23)
+        d.rectangle([x - 5, 46, x + 5, 49], fill=(150, 145, 132), outline=INK)
+    return image
+
+
+def otter_weirs():
+    """A wet hill with a stream that goes into it."""
+    image = worn_ground(40, 26, (46, 62, 50), 61, 190)
+    shade(image, 52, 50, 28, 6)
+    image.alpha_composite(mound(52, 30, 62, door=False), (26, 22))
+    d = ImageDraw.Draw(image)
+    d.polygon([(43, 52), (44, 41), (52, 38), (60, 41), (61, 52)], fill=(12, 16, 18), outline=INK)
+    bed = [(44, 52), (60, 52), (56, 60), (42, 66), (34, 74), (28, 86), (10, 86), (17, 72), (30, 62), (42, 57)]
+    d.polygon(bed, fill=(52, 82, 94))
+    for k, x in enumerate((50, 44, 32, 22)):
+        y = (55, 62, 68, 79)[k]
+        d.line([(x - 5, y), (x + 5, y - 1)], fill=(142, 172, 176))
+    for x, y in ((30, 60), (59, 64), (38, 76), (12, 71)):
+        d.ellipse([x - 4, y - 3, x + 4, y + 2], fill=(112, 112, 104), outline=INK)
+    # One of those who live there, on the bank.
+    d.line([(66, 65), (73, 62), (77, 64)], fill=(74, 48, 30), width=3)
+    d.point((78, 62), fill=(74, 48, 30))
+    return image
+
+
+def round_hearth():
+    """A hill like a loaf in a ring of stones, with a breath of smoke."""
+    image = worn_ground(36, 25, (92, 86, 46), 63)
+    d = ImageDraw.Draw(image)
+    ring = [k / 12 * 2 * math.pi + 0.26 for k in range(12)]
+    for a in (a for a in ring if math.sin(a) < 0):
+        stone(d, 48 + math.cos(a) * 34, 56 + math.sin(a) * 20, 5, 7)
+    shade(image, 50, 62, 25, 5)
+    put(image, mound(48, 32, 64, door=False), 48, 63)
+    d = ImageDraw.Draw(image)
+    d.polygon([(40, 63), (41, 53), (48, 49), (55, 53), (56, 63)], fill=(26, 14, 10), outline=INK)
+    d.polygon([(43, 63), (45, 57), (48, 54), (51, 57), (53, 63)], fill=(196, 92, 34))
+    d.line([(47, 33), (46, 27), (49, 20), (47, 13), (50, 6)], fill=(170, 166, 158, 120), width=3)
+    for a in (a for a in ring if math.sin(a) >= 0 and abs(math.cos(a)) > 0.3):
+        stone(d, 48 + math.cos(a) * 34, 58 + math.sin(a) * 20, 5, 7)
+    return image
+
+
+def blind_workings():
+    """Spoil with grass on it, and a timbered hole that has fallen in."""
+    image = worn_ground(38, 26, (96, 84, 62), 65, 200)
+    for x, y, w, h in ((24, 48, 34, 22), (72, 46, 38, 25), (76, 70, 26, 14)):
+        shade(image, x + 3, y, w / 2 + 2, 4)
+        d = ImageDraw.Draw(image)
+        d.polygon([(x - w / 2, y), (x - w / 6, y - h), (x + w / 7, y - h + 2), (x + w / 2, y)], fill=(122, 108, 84), outline=INK)
+        d.polygon([(x + w / 7, y - h + 2), (x + w / 2, y), (x + 2, y)], fill=(86, 76, 62))
+        for k in range(5):
+            d.point((x - w / 4 + k * 4, y - 3 - k % 3 * 4), fill=(66, 58, 48))
+    d = ImageDraw.Draw(image)
+    d.ellipse([28, 50, 64, 72], fill=(68, 56, 42), outline=INK)
+    d.ellipse([33, 54, 60, 70], fill=(10, 8, 8))
+    d.line([(30, 60), (52, 47)], fill=(128, 92, 54), width=3)
+    d.line([(61, 66), (52, 47)], fill=(104, 74, 44), width=3)
+    d.line([(38, 70), (57, 58)], fill=(112, 80, 48), width=2)
+    return image
+
+
+def nine_pipes():
+    """A hill with nine mouths, each lower than the last."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 64, 38, 7)
+    put(image, mound(76, 44, 67, door=False), 48, 65)
+    d = ImageDraw.Draw(image)
+    for k in range(9):
+        x, top = 23 + k * 6, 36 + k * 2.3
+        d.rectangle([x - 2, top, x + 2, 63], fill=(136, 130, 116), outline=INK)
+        d.ellipse([x - 2, top - 2, x + 2, top + 3], fill=(10, 9, 9))
+    for k in range(3):
+        y = 14 + k * 7
+        d.arc([52 + k * 4, y, 88, y + 9], 190, 330, fill=(206, 204, 190, 150))
+    return image
+
+
+def nine_doors():
+    """A gate, and a gate behind it, and one behind that."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 72, 36, 6)
+    image.alpha_composite(mound(70, 54, 69, door=False), (13, 14))
+    d = ImageDraw.Draw(image)
+    for y, w, h, tone in ((42, 14, 13, 0.75), (55, 21, 16, 0.88), (72, 30, 20, 1.0)):
+        lit = tuple(int(c * tone) for c in (146, 140, 128))
+        d.rectangle([48 - w, y - h, 48 + w, y], fill=lit, outline=INK)
+        for row in range(1, h // 5 + 1):
+            d.line([(49 - w, y - row * 5), (47 + w, y - row * 5)], fill=tuple(int(c * 0.72) for c in lit))
+        d.rectangle([48 - w / 3, y - h * 0.68, 48 + w / 3, y], fill=(14, 12, 12), outline=INK)
+    return image
+
+
+def long_tally():
+    """A straight bank with a nick for each of something."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 64, 42, 6)
+    d = ImageDraw.Draw(image)
+    d.polygon([(5, 63), (10, 45), (86, 37), (92, 56), (88, 59)], fill=(82, 90, 50), outline=INK)
+    d.polygon([(10, 45), (86, 37), (87, 42), (9, 50)], fill=(118, 124, 70))
+    for k in range(13):
+        x = 13 + k * 5.7
+        y = 45 - k * 0.6
+        deep = 15 if k % 5 == 4 else 9
+        d.polygon([(x - 2, y - 1), (x + 2, y - 1), (x, y + deep)], fill=(38, 34, 26))
+    doorway(d, 83, 60, 7, 9)
+    return image
+
+
+def hushed_house():
+    """A low mound under pines, and nothing moving."""
+    image = worn_ground(38, 27, (58, 56, 38), 71, 190)
+
+    def pine(x, y, h):
+        shade(image, x + 2, y, h / 5, 2)
+        d = ImageDraw.Draw(image)
+        d.line([(x, y), (x, y - 5)], fill=(60, 42, 30), width=2)
+        for k in range(3):
+            w, top = h * (0.27 - k * 0.06), y - 4 - k * h * 0.26
+            d.polygon([(x - w, top), (x + w, top), (x, top - h * 0.42)], fill=(30 + k * 7, 48 + k * 9, 36 + k * 5), outline=INK)
+
+    for x, y, h in ((18, 45, 32), (36, 36, 30), (60, 35, 33), (79, 46, 34)):
+        pine(x, y, h)
+    shade(image, 50, 62, 25, 5)
+    put(image, mound(48, 22, 72, door=False), 48, 62)
+    d = ImageDraw.Draw(image)
+    d.rectangle([37, 50, 59, 53], fill=(150, 145, 132), outline=INK)
+    d.rectangle([41, 53, 55, 62], fill=(14, 12, 12), outline=INK)
+    for x, y, h in ((12, 72, 34), (84, 73, 36)):
+        pine(x, y, h)
+    return image
+
+
+def long_muster():
+    """Stones in twos that have marched up to a hill."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 40, 32, 6)
+    put(image, mound(62, 30, 73, door=False), 48, 40)
+    d = ImageDraw.Draw(image)
+    doorway(d, 48, 40, 9, 11)
+    d.polygon([(44, 42), (52, 42), (66, 84), (30, 84)], fill=(104, 92, 60, 150))
+    for n in range(5):
+        for side in (-1, 1):
+            stone(d, 48 + side * (9 + n * 4), 46 + n * 9, 4 + n * 0.8, 9 + n * 2.4)
+    return image
+
+
+def linen_house():
+    """A ring of pale stones round a hill with a path wound about it."""
+    image = worn_ground(38, 26, (74, 78, 46), 75)
+    pale = ((214, 210, 196), (150, 146, 136))
+    d = ImageDraw.Draw(image)
+    ring = [k / 14 * 2 * math.pi + 0.22 for k in range(14)]
+    for a in (a for a in ring if math.sin(a) < 0):
+        stone(d, 48 + math.cos(a) * 37, 55 + math.sin(a) * 21, 5, 9, *pale)
+    shade(image, 50, 63, 27, 5)
+    put(image, mound(52, 36, 76, door=False), 48, 64)
+    d = ImageDraw.Draw(image)
+    turn = [k / 40 * 4 * math.pi + 0.9 for k in range(41)]
+    path = [(48 + math.cos(a) * (24 - k * 0.5), 53 - k * 0.45 + math.sin(a) * (9 - k * 0.18)) for k, a in enumerate(turn)]
+    for (ax, ay), (bx, by), a in zip(path, path[1:], turn):
+        if math.sin(a) > -0.15:
+            d.line([(ax, ay), (bx, by)], fill=(196, 188, 160), width=2)
+    doorway(d, 48, 64, 7, 8, pale[0])
+    for a in (a for a in ring if math.sin(a) >= 0 and abs(math.cos(a)) > 0.25):
+        stone(d, 48 + math.cos(a) * 37, 57 + math.sin(a) * 21, 5, 9, *pale)
+    return image
+
+
+def weeping_walk():
+    """A dark hill, and wet stones round it, and water before the door."""
+    image = worn_ground(40, 27, (44, 50, 54), 77, 210)
+    dark = ((88, 94, 100), (50, 54, 62))
+    d = ImageDraw.Draw(image)
+    ring = [k / 9 * 2 * math.pi + 0.35 for k in range(9)]
+    for a in (a for a in ring if math.sin(a) < 0):
+        stone(d, 48 + math.cos(a) * 38, 54 + math.sin(a) * 21, 7, 17, *dark)
+    shade(image, 50, 61, 28, 6)
+    put(image, mound(54, 40, 78, DARK, door=False), 48, 62)
+    d = ImageDraw.Draw(image)
+    doorway(d, 48, 62, 9, 12, dark[0])
+    d.ellipse([30, 63, 66, 75], fill=(38, 56, 68), outline=(24, 32, 40))
+    d.line([(38, 68), (47, 67)], fill=(120, 146, 156))
+    d.line([(50, 71), (59, 70)], fill=(96, 122, 134))
+    for a in (a for a in ring if math.sin(a) >= 0 and abs(math.cos(a)) > 0.45):
+        x, y = 48 + math.cos(a) * 38, 57 + math.sin(a) * 21
+        stone(d, x, y, 7, 17, *dark)
+        d.line([(x - 1, y - 14), (x - 1, y - 3)], fill=(150, 170, 178))
+    return image
+
+
+def low_court():
+    """A great hill in two steps, with the drive of a palace."""
+    image = Image.new("RGBA", FRAME)
+    shade(image, 50, 58, 42, 8)
+    image.alpha_composite(mound(84, 40, 79, door=False), (6, 17))
+    image.alpha_composite(mound(52, 30, 80, door=False), (22, 6))
+    d = ImageDraw.Draw(image)
+    for k in range(9):
+        x = 14 + k * 8.5
+        d.rectangle([x - 3, 50 + abs(k - 4) * 0.4, x + 3, 57], fill=(120, 116, 106), outline=INK)
+    d.polygon([(41, 58), (55, 58), (68, 87), (28, 87)], fill=(128, 118, 92), outline=INK)
+    for y in (64, 71, 79):
+        d.line([(40 - (y - 58) * 0.42, y), (56 + (y - 58) * 0.42, y)], fill=(92, 84, 66))
+    d.rectangle([34, 36, 62, 41], fill=(168, 160, 138), outline=INK)
+    d.polygon([(36, 36), (39, 30), (43, 34), (48, 27), (53, 34), (57, 30), (60, 36)], fill=(196, 160, 72), outline=INK)
+    for x in (37, 59):
+        d.rectangle([x - 3, 41, x + 3, 58], fill=(146, 140, 124), outline=INK)
+    d.rectangle([40, 41, 56, 58], fill=(12, 10, 12), outline=INK)
+    return image
+
+
+def draw_houses():
+    w, h = FRAME
+    houses = (reckoning_house, otter_weirs, round_hearth, blind_workings, nine_pipes, nine_doors,
+              long_tally, hushed_house, long_muster, linen_house, weeping_walk, low_court)  # fmt: skip
+    sheet = Image.new("RGBA", (w * 6, h * 2))
+    for i, draw in enumerate(houses):
+        sheet.paste(draw(), (i % 6 * w, i // 6 * h))
+    a = np.array(sheet).astype("f4")
+    a[..., :3] *= 0.95
+    return Image.fromarray(a.astype("u1"))
+
+
 def build():
     return {
+        "country/houses.png": draw_houses(),
         "country/landmarks.png": draw_landmarks(),
         "country/land.png": draw_land(*read_country()),
         "country/marks.png": draw_marks(),

@@ -1,0 +1,31 @@
+// The last chamber of the Round Hearth: a round room, tables, and the
+// household standing along the wall.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_hearth",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (2, 2),
+    under: House,
+    rows: [
+        "#####################",
+        "#######.......#######",
+        "#####.....6.....#####",
+        "####..6.......6..####",
+        "###...............###",
+        "##...o.3.....3.o...##",
+        "##.6......4......6.##",
+        "##...o.3.....3.o...##",
+        "###...............###",
+        "####..6.......6..####",
+        "#####...........#####",
+        "#######.......#######",
+        "#########XXX#########",
+    ],
+    places: [
+        ('3', Structure(OfferingTable)),
+        ('4', Prize(Plinth)),
+        ('6', Sleeper(BoneWalker)),
+    ],
+    pieces: [],
+)
