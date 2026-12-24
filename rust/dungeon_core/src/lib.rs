@@ -144,6 +144,7 @@ pub mod voices;
 mod wander;
 pub mod ways;
 pub mod wayside;
+pub mod weapon_moves;
 pub mod wight;
 pub mod wild;
 pub mod wildlife;

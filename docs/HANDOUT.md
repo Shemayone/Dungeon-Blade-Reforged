@@ -551,6 +551,20 @@ Petr: "silver only, but through trainers some trainers will teach only up to cer
 - **Points in older saves become 100 silver each,** and silver on the way to a point comes back as it is, both held by the fence.
 - **Still owed:** the master of melee.
 
+### Moves of a weapon, 24 December 2026 (no save change)
+
+Petr took "Moves for each weapon: a spear, an axe and a mace would each get attacks of their own", direction C of the melee probe.
+
+- **Built:** eighteen moves, two for every kind of weapon and one for each digging tool. `weapon_moves.rs`, `data/weapon_moves.ron`, `data/text/weapon_moves.ron`. A page in the encyclopedia and three more cases in the scripted run `combat`.
+- **On keys 3 and 4, always in that order.** The list over the hands shows their price and lights up when one can be made. They are in the right-click menu as well, with the chance and what they do.
+- **Opened by rating, not bought.** The first at 1, the second at 3, in Melee. Daggers also answer to Stealth, two-handed weapons to Might, tools to Toil, and bows to Marksmanship alone. So every background has moves from its first day with its own weapon, and no perk had to be taken away or added.
+- **A move does something a strike cannot,** and costs breath for it. Stamina hardly comes back in a fight, so it is what limits them. None is simply a harder blow, except where it needs an opening.
+- **They answer heavy moves.** Parting cut and Slip past leave the marked tile and strike on the way. Drive back, Hook, Ringing blow, Ground-shaker and Send flying break the move off, each on its own terms.
+- **Big things hold their ground.** A Might of 10 or more, a swarm or a spirit cannot be pushed, pulled round or staggered.
+- **Wide moves pass by friends.** Hired hands, and anybody not fighting the looter, are never struck by one.
+- **Fists, torches and the probing pole have none.**
+- **What they are worth,** in 40 fights each by a looter who reads heavy moves and answers them, without and with the moves: axe against a wight 27% and 80%, two-handed axe 17% and 50%, dagger 80% and 95%, sword against two ghouls 47% and 97%. They are no cure for bad timing: a spear that pushes a wight off every time, where a step aside would do, falls from 92% to 75%. `the_worth_of_the_moves` prints the whole table.
+
 ### The stone circle and the ruin, 24 December 2026 (save version 80)
 
 Petr's "All five." to a list of what was left, of which the fifth: "the stone circle and the ruin from the map mockup aren't built."
@@ -605,7 +619,7 @@ The probe (100 fights a cell on main 04dc190) found one good button. A plain str
 - **Faults of the probe put right:** Initiative does something (how soon a creature moves once it has seen the looter), a kill on a pushed roll cleaves, and `tests/balance.rs` counts a graze as the Hit it is. Its thief and warrior are compared by the wounds a win costs them, since by the live rule a thief does kill a bone-walker about as fast.
 - **What it comes to,** win rate and wounds taken, trading blows against answering (100 fights): warrior against a wight 38% and 96%, knight against two ghouls 79% and 97%, gravedigger against two bone-walkers 29% and 86%. The thief still loses to two ghouls either way (0% and 11%), and should not be fighting them.
 - **No dice moved.** Where a blow lands and when a move comes are worked out from the moment, not rolled, so replays and other tests keep theirs.
-- **Still owed:** moves that belong to a weapon (direction C of the probe).
+- ~~Still owed: moves that belong to a weapon (direction C of the probe).~~ Done, see above.
 
 ### The village on the moor, 23 December 2026 (save version 78)
 
