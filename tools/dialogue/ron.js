@@ -5,7 +5,7 @@ const DialogueBook = (() => {
     const Tree = typeof module !== "undefined" ? require("./tree.js") : DialogueTree;
     const books = ["meetings", "conversations", "camp", "tutorial", "varashi", "story",
         "burglars", "hired", "temperaments", "parley", "keepers", "voices", "whispers", "raids", "restock", "leads",
-        "elven", "blade", "below", "gate", "deep_talk"];
+        "elven", "blade", "below", "gate", "deep_talk", "trainers"];
     const meetings = ["line", "reply", "follow"];
     const title = s => s.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
 

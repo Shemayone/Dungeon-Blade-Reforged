@@ -160,6 +160,8 @@ pub enum Topic {
     Below(crate::talk::Who),
     /// What stands in the way out in the country.
     Road,
+    /// What a trainer teaches, and how the last lesson went.
+    Lessons(crate::trainer::Teacher, Option<crate::Rating>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -284,6 +286,7 @@ impl World {
             Topic::Lover => return self.lover_page(),
             Topic::Blade => return self.blade_page(),
             Topic::Road => return self.road_page(),
+            Topic::Lessons(who, taught) => return self.lessons_page(*who, *taught),
             Topic::Below(
                 who @ (crate::talk::Who::Chamberlain
                 | crate::talk::Who::Claimant
@@ -325,6 +328,7 @@ impl World {
             | Topic::Lover
             | Topic::Blade
             | Topic::Road
+            | Topic::Lessons(..)
             | Topic::Below(_)
             | Topic::Lesson(_)
             | Topic::Fighter => {
@@ -382,6 +386,10 @@ impl World {
                     .clone()
             }
         };
+        if *topic == Topic::Work {
+            let her = crate::trainer::Teacher::People(crate::talk::Who::Sorceress);
+            replies.extend(self.lesson_reply(her));
+        }
         if matches!(topic, Topic::Greeting(_) | Topic::Questions) {
             replies.push(plain(&t.work, Next::Page(Topic::Work)));
             replies.extend(self.talk_roots(crate::talk::Who::Sorceress));

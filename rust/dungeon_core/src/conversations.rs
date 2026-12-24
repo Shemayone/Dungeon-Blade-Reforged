@@ -369,6 +369,9 @@ impl World {
                 if let Some(who) = Who::of(t).filter(|_| more) {
                     replies.extend(self.talk_roots(who));
                 }
+                if more {
+                    replies.extend(self.lesson_reply(crate::trainer::Teacher::Stall(t)));
+                }
                 if more && t == Trader::Keeper {
                     replies.push(plain(raid_question(), page(Subject::Raids(0))));
                 }
@@ -653,7 +656,15 @@ mod tests {
             assert_eq!(page(&w, &e).unwrap().line, w.journal().last().unwrap().1);
             let e = w.perform(talk);
             assert!(!e.iter().any(|e| matches!(e, Event::Check(_))));
-            let replies = page(&w, &e).unwrap().replies;
+            let mut replies = page(&w, &e).unwrap().replies;
+            // Everybody but the two buyers at the market also teaches.
+            let lessons = replies.len();
+            replies.retain(|r| !matches!(r.next, Next::Page(Topic::Lessons(..))));
+            assert_eq!(
+                lessons - replies.len(),
+                usize::from(!matches!(t, Trader::Collector | Trader::Goldsmith)),
+                "{t:?}"
+            );
             if t == Trader::Hiring {
                 assert_eq!(replies.len(), 4);
                 assert_eq!(replies[2].next, Next::Page(Topic::Fighter));

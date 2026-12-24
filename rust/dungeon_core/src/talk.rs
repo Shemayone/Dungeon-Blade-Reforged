@@ -462,7 +462,7 @@ impl World {
         self.quests.camp.heard.get(&Key::of(id)).copied()
     }
 
-    fn condition(&self, who: Who, c: &If) -> bool {
+    pub(crate) fn condition(&self, who: Who, c: &If) -> bool {
         let q = &self.quests.camp;
         match c {
             If::Stage(any) => self.vergevil_stage().is_some_and(|s| any.contains(&s)),
@@ -569,6 +569,11 @@ impl World {
             .iter()
             .filter(|n| n.root && n.who == who && self.open_node(n))
             .map(|n| self.talk_reply(n))
+            .chain(
+                // The buyer teaches as a piece of business (`dialogue.rs`).
+                self.lesson_reply(crate::trainer::Teacher::People(who))
+                    .filter(|_| who != Who::Sorceress),
+            )
             .collect()
     }
 
@@ -624,7 +629,7 @@ impl World {
             }
     }
 
-    fn speaker(&self, who: Who) -> (String, String, Portrait) {
+    pub(crate) fn speaker(&self, who: Who) -> (String, String, Portrait) {
         let term = |k| crate::text::text().term(k).to_string();
         match who {
             Who::Fighter => (
@@ -668,7 +673,7 @@ impl World {
     }
 
     /// The speaker's first page, to come back to.
-    fn first_page(&self, who: Who) -> Topic {
+    pub(crate) fn first_page(&self, who: Who) -> Topic {
         use crate::conversations::{Speaker, Subject};
         match who {
             Who::Fighter => Topic::Fighter,

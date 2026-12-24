@@ -6269,6 +6269,15 @@ func _run_tutorial() -> void:
 	game.options_line("reset")
 	await _finish()
 
+# The reply that holds these words, on the page that is open.
+func _say(words: String) -> void:
+	var index: int = game.reply_index(words)
+	if index < 0:
+		return _fail("no reply: " + words)
+	game.choose_reply(index)
+	for n in 4:
+		await get_tree().process_frame
+
 func _run_trainer() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
@@ -6282,26 +6291,43 @@ func _run_trainer() -> void:
 	await _shot("trainer")
 	await _key(KEY_ESCAPE)
 	game.rumour_line("rich")
-	for n in 4:
-		if not game.deal_with("keeper", "Drink and dice: 200 silver"):
-			return _fail("earn development points at the alehouse")
-		await _key(KEY_ESCAPE)
 	if not game.stand_by_trader("hiring") or not game.do_in_reach("Talk to"):
 		return _fail("speak to the hiring clerk")
-	await _key(KEY_4)
-	if not game.dialogue_line().contains("AskFighter(Train)"):
-		return _fail("ask the post for the trainer")
+	await _say("What would you teach me")
+	if not game.dialogue_line().contains("I’ve ruled the columns"):
+		return _fail("the clerk waits until he has seen the looter leave")
+	await _shot("not-yet")
+	await _say("Let’s talk about something else")
+	await _say("I’d like to speak to")
+	await _say("What would you teach me")
+	var page: String = game.dialogue_line()
+	if not page.contains("Learn(People(Fighter), Skill(Melee))") or not page.contains("Skill(Dodge)"):
+		return _fail("ask the trainer what she teaches")
+	await _shot("lessons")
+	var purse := _silver("purse") + _silver("banked")
+	await _say("Melee from")
+	if _silver("purse") + _silver("banked") >= purse:
+		return _fail("a lesson is paid for in silver")
+	page = game.dialogue_line()
+	if not page.contains("kicks your back foot") or page.contains("Learn(People(Fighter), Skill("):
+		return _fail("one skill a visit")
+	if not page.contains("Attribute(Agility)"):
+		return _fail("an attribute is a lesson of its own")
 	await _shot("training")
-	var points := _silver("points")
-	await _key(KEY_2)
-	if _silver("points") >= points or game.screen_line() != "none":
-		return _fail("melee training spends points")
+	await _key(KEY_ESCAPE)
+	if not game.stand_by_trader("witch") or not game.do_in_reach("Talk to"):
+		return _fail("speak to the witch")
+	await _say("What would you teach me")
+	if game.dialogue_line().contains("Learn(People(Witch), School("):
+		return _fail("a school of magic is the skill of the visit")
+	await _shot("witch")
+	await _key(KEY_ESCAPE)
 	game.camp_checkpoint(54, 56, 0, 0, false)
 	await get_tree().process_frame
 	await _key(KEY_X)
 	await _key(KEY_2)
-	if not game.dialogue_line().contains("AskFighter(Hire)") or game.dialogue_line().contains("AskFighter(Train)"):
-		return _fail("one skill increase per visit")
+	if not game.dialogue_line().contains("AskFighter(Hire)"):
+		return _fail("back to the fighter")
 	var funds := _silver("purse") + _silver("banked")
 	await _key(KEY_1)
 	if not game.hired_line().contains("Varashi ManAtArms Out") or _silver("purse") + _silver("banked") >= funds:

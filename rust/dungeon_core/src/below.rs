@@ -1520,7 +1520,11 @@ mod tests {
         let mut w = below(0);
         alone(&mut w);
         does(&mut w, "home");
-        assert_eq!(offered(&w, Who::Elder).len(), 2, "sit down, or leave");
+        assert_eq!(
+            offered(&w, Who::Elder).len(),
+            3,
+            "sit down, ask for a lesson, or leave"
+        );
         say_it(&mut w, "taper_who");
         assert_eq!(w.people(), People::Met);
         say_it(&mut w, "taper_court");

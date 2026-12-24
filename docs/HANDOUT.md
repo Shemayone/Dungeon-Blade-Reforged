@@ -432,7 +432,7 @@ Work through section 8. The "must" rows are systems a player can see are missing
 
 #### Part 14f: balance with a whole campaign, and saves that last
 
-- A scripted greedy looter in the core (no Godot) plays a whole campaign on a fixed seed: picks the nearest unopened mound by rumour, breaks in, loots until the pack is full or the light is low, goes home, sells, buys points and kit, and moves to the next ring when the haul flattens. Run it over many seeds in release and compare with the targets:
+- (Since save version 81 there are no development points: silver goes to trainers, see section 12. The first four columns still hold.) A scripted greedy looter in the core (no Godot) plays a whole campaign on a fixed seed: picks the nearest unopened mound by rumour, breaks in, loots until the pack is full or the light is low, goes home, sells, buys points and kit, and moves to the next ring when the haul flattens. Run it over many seeds in release and compare with the targets:
 
 | Tier | Haul per expedition (silver) | Running costs | Left over | Development points if half goes on entertainment | Expeditions spent in the tier |
 | --- | --- | --- | --- | --- | --- |
@@ -534,6 +534,22 @@ The design document's "Open questions" section listed defaults to follow until P
 ## 12. Decisions made while finishing
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
+
+### Trainers, and no more development points, 24 December 2026 (save version 81)
+
+Petr: "silver only, but through trainers some trainers will teach only up to certain degree. For example Varashi will teach up to three meele. Best trainer for meele will have to be ressurected." Then "Build it as listed" to the list of trainers and prices.
+
+- **Built:** `trainer.rs` with `data/trainers.ron` and `data/text/trainers.ron`: 22 people who teach, a page of lessons in the talk with each, the encyclopedia page `lessons` with its two tables made from the data, scripted run `trainer`.
+- **Development points are gone.** Silver goes to whoever teaches. A skill or a school of magic costs 100, 250, 600, 1,500 and 3,000 silver for the steps to 2, 3, 4, 5 and 6, an attribute 100, 200, 500, 1,200 and 2,500. The figures are to be measured again once tombs roll their own riches.
+- **Ordinary trainers go to 3, masters to 6.** Whoever teaches a skill teaches the attribute under it too, to 4 and to 6. Somebody above an ordinary trainer's limit has to go to the master.
+- **One skill and one attribute a visit to camp.** The village and the people below count toward the same visit, and a school of magic is the skill. Schools had no limit before.
+- **Masters want something first:** the smith the Smith-King's hammer or the sword it made, the clerk eight visits, the old diggers a look at the maze, Radnar his regard at 7 or his search told, the Sealkeepers trust 2, the buyer her veil off or her regard at 6, the king of the ghouls a settled quarrel. Until then most of them say what they are waiting for.
+- **Nobody living teaches Melee or Dodge past 3.** The dead master is the next part.
+- **A critical success in the field takes a quarter off** the next step in that skill, and a night that becomes a legend halves the next lesson of any kind. The rest of what a night at the alehouse does is as it was; a sorcerer's third mark no longer makes it cost double, as that only ever counted toward points.
+- **Below ground only the purse pays.** The fence's book is good at camp alone, as in the village.
+- **Radnar in the sword teaches nothing.** Whoever puts him there gives up the best teacher of the bow.
+- **Points in older saves become 100 silver each,** and silver on the way to a point comes back as it is, both held by the fence.
+- **Still owed:** the master of melee.
 
 ### The stone circle and the ruin, 24 December 2026 (save version 80)
 

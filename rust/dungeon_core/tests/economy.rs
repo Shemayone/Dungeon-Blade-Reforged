@@ -46,10 +46,6 @@ const BARROW: (u32, u32) = (60, 250);
 /// to mount: the first row of "An expedition, by danger tier".
 const HAUL: (u32, u32) = (150, 400);
 const RUNNING_COSTS: u32 = 60;
-/// And the points that buys with half of what is left spent at the
-/// alehouse, in tenths of a point.
-const POINTS_X10: (u32, u32) = (5, 20);
-
 /// The cells of a starting pack.
 const PACK_CELLS: u32 = 30;
 
@@ -371,16 +367,17 @@ fn a_cairn_a_barrow_and_a_first_expedition_are_worth_what_the_table_says() {
     }
     assert!(carried[2] < carried[0], "mail costs nothing in loot");
 
-    // Half of what is left after the expedition's costs, at the
-    // alehouse: half a point to two, so that the first tier is seven
-    // expeditions and more, not one.
-    let per_point = data().camp.silver_per_point;
-    let points_x10 = hauls.saturating_sub(RUNNING_COSTS) * 10 / 2 / per_point;
-    eprintln!("which buys {}.{} points", points_x10 / 10, points_x10 % 10);
+    // What is left after the expedition's costs goes to a trainer. The
+    // first step in a skill is paid for by one or two expeditions, and
+    // the third by several: the first tier is not over in an afternoon.
+    let left = hauls.saturating_sub(RUNNING_COSTS);
+    let skill: Vec<u32> = dungeon_core::trainer::prices().map(|(_, s, _)| s).collect();
+    eprintln!("which leaves {left} for lessons at {skill:?}");
     assert!(
-        (POINTS_X10.0..=POINTS_X10.1).contains(&points_x10),
-        "a tier 1 expedition buys {points_x10} tenths of a point"
+        left * 2 >= skill[0],
+        "{left} silver teaches nobody anything"
     );
+    assert!(left * 3 <= skill[2], "{left} silver goes too far");
 
     // And one lucky barrow on the first day does not buy the camp out:
     // nine in ten of the first tier hold less than the dearest thing

@@ -1568,6 +1568,43 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                 })
                 .collect(),
         ),
+        "lesson_prices" => (
+            vec![s("Step up to"), s("Skill or school"), s("Attribute")],
+            crate::trainer::prices()
+                .map(|(to, skill, attribute)| {
+                    row(&[to.to_string(), skill.to_string(), attribute.to_string()])
+                })
+                .collect(),
+        ),
+        "trainers" => {
+            use crate::Rating;
+            let skills = Skill::ALL
+                .iter()
+                .map(|x| (link(&skill_id(*x), x.name()), Rating::Skill(*x)));
+            let schools = School::ALL.map(|x| (school_link(x), Rating::School(x)));
+            (
+                vec![s("Subject"), s("Up to 3"), s("Up to 6")],
+                skills
+                    .chain(schools)
+                    .map(|(name, rating)| {
+                        let who = crate::trainer::who_teaches(rating);
+                        let list = |master: bool| {
+                            let names: Vec<&str> = who
+                                .iter()
+                                .filter(|(_, to)| (*to == crate::rules::MAX_RATING) == master)
+                                .map(|(name, _)| name.as_str())
+                                .collect();
+                            if names.is_empty() {
+                                s("nobody living")
+                            } else {
+                                names.join(", ")
+                            }
+                        };
+                        row(&[name, list(false), list(true)])
+                    })
+                    .collect(),
+            )
+        }
         "weapons" => (
             vec![
                 s("Weapon"),

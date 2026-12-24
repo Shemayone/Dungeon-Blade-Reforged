@@ -339,6 +339,7 @@ pub struct World<
     Hamlet = crate::village::Village,
     Fray = crate::melee::Melee,
     Marks = crate::landmarks::Landmarks,
+    Lessons = crate::trainer::Training,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -625,6 +626,9 @@ pub struct World<
     /// The stone circle or the tower on the ground in hand, and what the
     /// looter knows of both (`landmarks.rs`).
     pub(crate) landmarks: Marks,
+    /// What makes the looter's next lesson cheaper or opens one
+    /// (`trainer.rs`).
+    pub(crate) training: Lessons,
 }
 
 impl World {
@@ -768,6 +772,7 @@ impl World {
             village: Default::default(),
             melee: Default::default(),
             landmarks: Default::default(),
+            training: Default::default(),
         }
     }
 

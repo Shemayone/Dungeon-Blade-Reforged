@@ -132,6 +132,7 @@ pub mod tile;
 pub mod tomb;
 pub mod tools;
 pub mod trade;
+pub mod trainer;
 pub mod trap;
 pub mod travel;
 pub mod tutorial;
