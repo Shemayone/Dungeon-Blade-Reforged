@@ -70,7 +70,7 @@
         Split: (
             name: "Split",
             label: "You bring the axe down on the {name}",
-            note: "The hardest blow an axe has, for what is wide open, unaware or holding on. It leaves the looter off balance.",
+            note: "The hardest blow of an axe, for what is open, unaware or holding on. Off balance after it.",
         ),
         RingingBlow: (
             name: "Ringing blow",
