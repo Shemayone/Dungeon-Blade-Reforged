@@ -64,7 +64,7 @@
     firsts: [
         (id: "dark", text: "It is fully dark here. Without a light you see nothing and the dread grows. Light something ({L}), or get back to the open sky."),
         (id: "sealed", text: "A sealed way in. A pickaxe or a crowbar in hand opens it, given time; walking into it sets you to work. Any key stops the work."),
-        (id: "fight", text: "A fight. Strike or shoot with {F}, put weight behind a blow with {H}, hold a guard with {G}. Stamina pays for every blow: when it is gone, step back or run."),
+        (id: "fight", text: "A fight. Strike or shoot with {F}, put weight behind a blow with {H}, hold a guard with {G}. 3 and 4 are the moves of the weapon in your hand. Stamina pays for every blow: when it is gone, step back or run."),
         (id: "load", text: "You are carrying too much: slower, louder, and quicker to tire. Leave something, or bank it at camp. The pack ({I}) shows what weighs most."),
         (id: "trap", text: "A trap, found. It is marked on the ground and the map. Step round it, or use what is in reach ({X}) to try to take it apart."),
         (id: "wound", text: "Untreated wounds count against every check and some bleed. Bandage a light wound to halve the time left to heal. A serious wound needs treatment ({T}) before it can mend."),

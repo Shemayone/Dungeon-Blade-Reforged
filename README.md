@@ -174,6 +174,8 @@ In a fight, the red square marks your chosen foe. A gold chevron at someone's fe
 
 Watch what your foe is about to do. Most creatures now and then put their whole weight into one blow, and the tiles it will land on glow red a turn ahead. You always have one turn to answer: step off the marks, guard, or shove, and the words over its head say which will serve. A heavy blow that lands on nothing leaves the creature wide open, in blue brackets, for your next one. The card under the map shows your foe's head, arms, body and legs. Maim an arm and it strikes weakly, maim a leg and it falls behind you. **Aimed blows** on the right-click menu choose the place. Edges make flesh bleed, points slip past armour and blunt weapons stagger; the log adds up the damage of every blow.
 
+Every kind of weapon has two attacks of its own, on **3** and **4**. A spear drives things back or goes through two at once. An axe hooks a creature open and then splits it. A mace rings heads and breaks bones. A sword lunges in and cuts its way out, a dagger slips round behind or is thrown, and the two-handed weapons strike everything around you. The list above your hands shows what each costs and lights up when it can be used on your foe. Point at a line to read what it does. The first opens at a rating of 1 in Melee (or the weapon's other skill), the second at 3.
+
 You are not the only thing worth eating down there. The dead go for rival gangs, expeditions and scavengers too, whoever is nearest. Slip past while they are busy, lead one into the other, or strike a ghoul down beside a gang and be thanked for it.
 
 ## Magic and spilled liquids
@@ -220,6 +222,7 @@ Every key can be changed under **Options**. These are the defaults.
 | G | On the map of the country: look for herbs on the hexagon you stand on |
 | Enter, < | On the map of the country: go down onto the ground of the hexagon you stand on, and back to the map |
 | Tab, F, H, G | Choose a target, strike or shoot, heavy blow, guard |
+| 3, 4 | The two moves of the weapon in your hand |
 | Y | Yield to a gang |
 | P | Push a failed roll for 3 stamina |
 | T | Treat a wound, or take an antidote |
@@ -275,7 +278,7 @@ cargo test -p dungeon_core
 cargo test -p dungeon_core --release --test gen_seeds --test economy --test budgets --test campaign
 ```
 
-To try eight repeatable fights, run `build.bat --combat` on Windows or `godot --path godot res://tests/combat.tscn` after building and importing. F5 restarts a fight, F6 changes opponents and F9 captures the screen and rolls. The [combat probe](docs/combat/README.md) shows what to look for.
+To try eleven repeatable fights, run `build.bat --combat` on Windows or `godot --path godot res://tests/combat.tscn` after building and importing. F5 restarts a fight, F6 changes opponents and F9 captures the screen and rolls. The [combat probe](docs/combat/README.md) shows what to look for.
 
 To try magic, run `build.bat --magic` or `godot --path godot res://tests/magic.tscn`. Press Z and Enter to cast, then F6 to try the next case. The [magic probe](docs/magic/README.md) replays the original casting examples from version 0.8. For the current rules see the [ritual guide](docs/magic/rites.md). The price appears beside the caster and the result at the target. A new action interrupts the animation. Green chevrons mark magical allies and the strip below the bars counts remaining turns.
 

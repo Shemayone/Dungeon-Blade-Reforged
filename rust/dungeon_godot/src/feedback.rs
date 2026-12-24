@@ -115,7 +115,10 @@ fn direction(s: Strike) -> Vector2 {
 
 fn windup(s: Strike) -> f32 {
     match s.blow {
-        Blow::Shot => 0.24,
+        b if b.is_shot() => 0.24,
+        // The throw has been shown already.
+        Blow::Move(m) if m.flies() => 0.04,
+        Blow::Move(m) if m.rule().time >= 150 || m.rule().commits => 0.18,
         Blow::Heavy => 0.18,
         _ => 0.10,
     }
@@ -302,7 +305,9 @@ impl Feedback {
             }
             let reach = match s.blow {
                 Blow::Heavy => 8.,
-                Blow::Shot => 0.,
+                b if b.is_shot() => 0.,
+                Blow::Move(m) if m.flies() => 0.,
+                Blow::Move(_) => 8.,
                 _ => 5.,
             };
             let lunge = if t < 0. {
@@ -422,8 +427,9 @@ impl Feedback {
         }
         let missed = matches!(s.impact, Impact::Miss | Impact::Fumble);
         let contact = to - d * 8. + if missed { across * 11. } else { Vector2::ZERO };
-        if s.attacker.visible && t < 0.3 {
-            if s.blow == Blow::Shot {
+        let flown = matches!(s.blow, Blow::Move(m) if m.flies());
+        if s.attacker.visible && t < 0.3 && !flown {
+            if s.blow.is_shot() {
                 let flight = (1. + t).min(1.);
                 let tip = from + d * 10. + (contact - from - d * 10.) * flight;
                 let tail = tip - d * 15.;
@@ -443,13 +449,17 @@ impl Feedback {
                 let start = from + d * 7.;
                 let end = start + (contact - start) * (1. + t).min(1.);
                 if s.blow == Blow::Reach
+                    || matches!(s.blow, Blow::Move(m) if m.thrusts())
                     || (s.attacker.id == ActorId::PLAYER && world.wielded().1.reach)
                 {
                     stroke(c, start, end, GOLD, 1.);
                     stroke(c, end - d * 5., end, edge, 2.);
                 } else {
                     let sweep = if d.x < 0. { -across } else { across };
-                    let r = if s.blow == Blow::Heavy { 16. } else { 11. };
+                    let r = match s.blow {
+                        Blow::Heavy | Blow::Move(_) => 16.,
+                        _ => 11.,
+                    };
                     slash(c, end + sweep * (t * r), d, sweep, r, edge);
                 }
             }

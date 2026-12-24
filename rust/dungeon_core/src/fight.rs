@@ -15,6 +15,7 @@ use crate::path;
 use crate::perk::{self, Perk};
 use crate::rules::{Attribute, Skill};
 use crate::schedule::TURN;
+use crate::weapon_moves::{Needs, WeaponMove};
 use crate::world::{Event, World};
 use crate::wound::{self, Hurt, Location, Severity, Wound};
 
@@ -34,6 +35,15 @@ pub enum Blow {
     /// A free strike through an opening (the Riposte and Cleave perks):
     /// no stamina and no time, and not to be pushed.
     Opening,
+    /// A move that belongs to the weapon in hand (`weapon_moves.rs`).
+    Move(WeaponMove),
+}
+
+impl Blow {
+    /// Whether it is an arrow.
+    pub fn is_shot(self) -> bool {
+        matches!(self, Blow::Shot) || matches!(self, Blow::Move(m) if m.rule().needs == Needs::Shot)
+    }
 }
 
 /// A combatant at the instant a blow starts. Never draw an unseen actor.
@@ -327,7 +337,7 @@ impl World {
         let p = self.player();
         let ch = &p.character;
         let (item, weapon) = self.wielded();
-        let skill = if blow == Blow::Shot {
+        let skill = if blow.is_shot() {
             Skill::Marksmanship
         } else if item.is_none() {
             Skill::Might
@@ -367,7 +377,12 @@ impl World {
                 parts.push(Modifier::new("aimed", AIMED + weapon.aim));
             }
         }
-        if self.in_pit() && blow != Blow::Shot {
+        if let Blow::Move(m) = blow {
+            if m.rule().attack != 0 {
+                parts.push(Modifier::new(m.name(), m.rule().attack));
+            }
+        }
+        if self.in_pit() && !blow.is_shot() {
             parts.push(Modifier::new("striking up from a pit", -2));
         }
         let hurt = p.health.penalty();
@@ -386,7 +401,7 @@ impl World {
         }
         let there = self.actor(target).pos;
         let light = self.sight().brightness(there);
-        if blow == Blow::Shot {
+        if blow.is_shot() {
             let far = p.pos.distance(there) as i32;
             if far > 5 {
                 parts.push(Modifier::new("range", -((far - 5 + 2) / 3)));
@@ -420,6 +435,7 @@ impl World {
             Blow::Heavy if weapon.two_handed => 2,
             Blow::Heavy => 3,
             Blow::Aimed(_) => 2,
+            Blow::Move(m) => m.rule().stamina,
             Blow::Reach | Blow::Opening => 0,
         }
     }
@@ -479,7 +495,10 @@ impl World {
         if health.is_down() || health.stabilised {
             return fail("You are in no state to fight.");
         }
-        let (weapon_item, weapon) = self.wielded();
+        if let Blow::Move(m) = blow {
+            return self.make_move(target, m, events);
+        }
+        let (_, weapon) = self.wielded();
         if blow == Blow::Shot {
             if !weapon.ranged {
                 return fail("You have no bow in hand.");
@@ -505,7 +524,18 @@ impl World {
         }
         // An exhausted looter can still strike, for nothing.
         self.player_mut().stamina = (have - need).max(0);
+        self.strike_out(target, blow, events);
+        match blow {
+            Blow::Reach | Blow::Opening => cost::FREE,
+            Blow::Shot => cost::STEP,
+            // A heavy blow with a one-handed weapon takes no longer.
+            _ => weapon.turns_x100,
+        }
+    }
 
+    /// The blow itself, once it is paid for and known to reach.
+    pub(crate) fn strike_out(&mut self, target: ActorId, blow: Blow, events: &mut Vec<Event>) {
+        let weapon_item = self.wielded().0;
         let name = self.actor_name(target);
         // Something that has not noticed the looter has a flat Defence
         // of 6 and takes the blow a degree harder.
@@ -532,14 +562,16 @@ impl World {
             Blow::Shot => format!("You shoot at the {name}"),
             Blow::Reach => format!("Your spear meets the {name}"),
             Blow::Opening => format!("You strike at the {name}"),
+            Blow::Move(m) => m.words().label.replace("{name}", &name),
         };
         let parts = self.attack_parts(target, blow);
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
         let slot = self.record_attack(ActorId::PLAYER, target, blow, &roll, events);
         let here = self.player().pos;
         let swing = match blow {
-            Blow::Shot => Sound::BowShot,
+            b if b.is_shot() => Sound::BowShot,
             Blow::Heavy => Sound::SwingHeavy,
+            Blow::Move(m) if m.rule().time >= 150 || m.rule().commits => Sound::SwingHeavy,
             _ => Sound::Swing,
         };
         self.make_noise(here, loud::FIGHT, swing, ActorId::PLAYER, true, events);
@@ -557,8 +589,10 @@ impl World {
             // Committed to the swing.
             self.player_mut().fumbled = true;
         }
-        if blow == Blow::Shot {
+        if blow.is_shot() {
             self.spend_arrow(target, events);
+        }
+        if blow == Blow::Shot {
             if self.perk(Perk::QuickNock) {
                 self.perks.nocked = true;
             }
@@ -598,12 +632,6 @@ impl World {
                 });
             }
         }
-        match blow {
-            Blow::Reach | Blow::Opening => cost::FREE,
-            Blow::Shot => cost::STEP,
-            // A heavy blow with a one-handed weapon takes no longer.
-            _ => weapon.turns_x100,
-        }
     }
 
     /// What the perks make of a blow that landed: a pinned leg, or a
@@ -617,13 +645,17 @@ impl World {
     ) {
         let alive = self.actor(target).alive;
         self.came_to_help(target, events);
-        if blow == Blow::Shot && alive && roll.degrees >= 1 && self.perk(Perk::Pin) {
+        if blow.is_shot() && alive && roll.degrees >= 1 && self.perk(Perk::Pin) {
             let name = self.actor(target).kind.name();
             self.actors[target.0 as usize].next_time += TURN;
             self.actors[target.0 as usize].grabbing = false;
             events.push(Event::Message(perk::words().say("pin", &[("name", name)])));
         }
-        let swung = matches!(blow, Blow::Strike | Blow::Heavy | Blow::Aimed(_));
+        let swung = match blow {
+            Blow::Strike | Blow::Heavy | Blow::Aimed(_) => true,
+            Blow::Move(m) => self.move_cleaves(m),
+            _ => false,
+        };
         if alive || !swung || !self.perk(Perk::Cleave) || self.over.is_some() {
             return;
         }
@@ -703,6 +735,11 @@ impl World {
         let stats = self.combat_stats(target).expect("creatures have stats");
         let name = self.actor(target).kind.name();
         let (item, weapon) = self.wielded();
+        let own = match blow {
+            Blow::Move(m) => Some((m, m.rule())),
+            _ => None,
+        };
+        let weapon = own.map_or(weapon, |(m, _)| m.wields(weapon));
         // An aimed edge at a thrall's wrist is aimed at the thread.
         if matches!(blow, Blow::Aimed(_)) && self.cuts_thread(target, weapon.edge, events) {
             slot.finish(events, Impact::Freed);
@@ -710,7 +747,10 @@ impl World {
         }
         let strength = self.player().character.attribute(Attribute::Strength) as i32;
         let degrees = roll.degrees as i32 + caught.unaware as i32;
-        let part = self.lands_on(target, blow, roll.dice);
+        let part = match own.and_then(|(_, r)| r.at) {
+            Some(at) => self.lands_on(target, Blow::Aimed(at), roll.dice),
+            None => self.lands_on(target, blow, roll.dice),
+        };
         // What makes up the damage, for the log to add up again.
         let mut sum = vec![
             (
@@ -720,16 +760,20 @@ impl World {
             ("Strength", strength),
             ("a clean hit", 2 * degrees),
             ("the heavy swing", if blow == Blow::Heavy { 3 } else { 0 }),
+            own.map_or(("", 0), |(m, r)| (m.name(), r.damage)),
             ("hewing at a limb", crate::melee::hewn(&weapon, part)),
         ];
         // A short blade in the back of something that never saw it coming,
         // or in the side of what has left itself open or has its hands full.
-        let gap = caught.unaware || caught.open || self.actor(target).grabbing;
+        let gap = caught.unaware
+            || caught.open
+            || self.actor(target).grabbing
+            || own.is_some_and(|(_, r)| r.gap);
         sum.push(("a short blade in the gap", if gap { weapon.gap } else { 0 }));
         let damage: i32 = sum.iter().map(|(_, n)| n).sum();
         let at = self.actor(target).pos;
         let thud = match (blow, stats.bone) {
-            (Blow::Shot, _) => Sound::ArrowHit,
+            (b, _) if b.is_shot() => Sound::ArrowHit,
             (_, true) => Sound::HitBone,
             _ => Sound::HitFlesh,
         };
@@ -853,8 +897,15 @@ impl World {
         self.hurt_creature(target, hits, events);
         slot.creature(self, events);
         let after = self.actor(target);
-        if after.alive && after.hits_taken > before {
-            self.wound_part(target, part, blow, weapon.edge, hits, events);
+        let wounded = after.alive && after.hits_taken > before;
+        let lamed = self.is_maimed(target, Location::Legs);
+        if wounded {
+            let maims = matches!(blow, Blow::Aimed(_)) || own.is_some_and(|(_, r)| r.maims);
+            self.wound_part(target, part, maims, weapon.edge, hits, events);
+        }
+        if let Some((m, _)) = own.filter(|_| self.actor(target).alive) {
+            let lamed = !lamed && self.is_maimed(target, Location::Legs);
+            self.move_tells(target, m, wounded, lamed, events);
         }
     }
 
