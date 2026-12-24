@@ -437,7 +437,7 @@ pub(crate) fn raise(world: &mut World, seed: u64, h: Hex) -> Option<(i32, i32)> 
     }
     let (wide, high) = place.size();
     let mut rng = stage_rng(seed ^ h as u64, "a landmark");
-    let (x, y) = ground::seat(world, &mut rng, &[(wide, high)], false)[0];
+    let (x, y) = ground::seat(world, &mut rng, &[(wide, high)], false, |_, _| true)[0];
     // On ground that has been walked something may stand or graze there.
     for b in y - 1..=y + high {
         for a in x - 1..=x + wide {
@@ -541,15 +541,23 @@ impl World {
         }
     }
 
-    /// Somebody tells the looter of a lone tomb or a landmark that is not
-    /// on their map, the nearest first: it is marked, and what is said of
-    /// it comes back. None if there is no more to tell.
+    /// Somebody tells the looter of a lone tomb, a landmark or a kept house
+    /// that is not on their map, the nearest first: it is marked, and what
+    /// is said of it comes back. None if there is no more to tell.
     pub fn hear_of_place(&mut self) -> Option<&'static str> {
         let m = map();
         let mark = self.unheard_landmark();
         let tomb = self.unheard_tomb();
+        let nearer = |h: Hex, other: Option<Hex>| {
+            other.is_none_or(|other| m.from_camp(h) <= m.from_camp(other))
+        };
+        let others = [mark.map(|p| p.0), tomb.map(|t| t.0)];
+        let house = self.unheard_delve();
+        if house.is_some_and(|(h, _)| others.iter().all(|other| nearer(h, *other))) {
+            return self.hear_of_delve();
+        }
         match mark {
-            Some((h, place)) if tomb.is_none_or(|(t, _)| m.from_camp(h) <= m.from_camp(t)) => {
+            Some((h, place)) if nearer(h, tomb.map(|t| t.0)) => {
                 self.landmarks.lore.known.insert(place);
                 self.country.seen.insert(h);
                 Some(&place.words().told)
@@ -984,6 +992,7 @@ impl World {
             }
         }
         what.extend(self.mark_tombs(&view));
+        what.extend(self.mark_delves(&view));
         let cairns = crate::wild::lone_cairns(seed);
         let new = cairns.keys().filter(|h| view.contains(h));
         let new = new.filter(|h| self.wild.roam.cairns.insert(**h)).count();
@@ -1278,7 +1287,7 @@ mod tests {
             assert!(!line.contains('['));
             told += 1;
         }
-        assert_eq!((told, w.landmarks_known().len()), (6, 2));
+        assert_eq!((told, w.landmarks_known().len()), (18, 2));
         let kept: World = postcard::from_bytes(&postcard::to_allocvec(&w).unwrap()).unwrap();
         assert_eq!(kept.landmarks, w.landmarks);
         // The tower is seen from two hexagons off.

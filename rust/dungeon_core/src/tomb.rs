@@ -32,13 +32,16 @@ pub enum SocketSize {
     Small,
     Large,
     Final,
+    /// The last chamber of a kept house (`delves.rs`), drawn to a measure
+    /// of its own.
+    Heart,
 }
 
 impl SocketSize {
     pub fn stamp_id(self) -> &'static str {
         match self {
             Self::Small => "common_socket_small",
-            Self::Large => "common_socket_large",
+            Self::Large | Self::Heart => "common_socket_large",
             Self::Final => "common_socket_final",
         }
     }
@@ -62,6 +65,8 @@ pub enum Under {
     /// The deep under the deep field: only the last tomb, cut by the
     /// deep's own maker and never drawn for an ordinary socket.
     Deep,
+    /// A kept house: only its own heart, never drawn by chance.
+    House,
 }
 
 /// What stands on a numbered glyph of a tomb's map.
@@ -96,6 +101,12 @@ pub enum Thing {
     /// Where the jar of the field's hand of the lich stands, if the
     /// field has a hand.
     Vessel,
+    /// What holds the thing a kept house was built for.
+    Prize(StructureKind),
+    /// A statue that gets up as one of the dead when that is lifted.
+    Sleeper(ActorKind),
+    /// A grate that is up, and falls when it is lifted.
+    Fall,
     /// Plain furniture.
     Structure(StructureKind),
     /// One of the dead, standing where it is drawn.
@@ -175,7 +186,7 @@ impl TombDef {
                 row.chars()
                     .map(|ch| match self.thing(ch) {
                         Some(t) if t.in_wall() => '#',
-                        Some(Thing::Gate) => '\'',
+                        Some(Thing::Gate | Thing::Fall) => '\'',
                         Some(_) => '.',
                         None => ch,
                     })
@@ -239,7 +250,7 @@ impl TombDef {
                 (Under::Any, _) => true,
                 (Under::Crypt, theme) => theme.is_none(),
                 (Under::Maze, theme) => theme.is_some(),
-                (Under::Deep, _) => false,
+                (Under::Deep | Under::House, _) => false,
             }
             && (self.themes.is_empty()
                 || at
@@ -267,6 +278,8 @@ pub struct Fit {
 pub struct TombText {
     pub name: String,
     pub enter: String,
+    /// None in a chamber that asks nothing.
+    #[serde(default)]
     pub lines: BTreeMap<String, String>,
     #[serde(default)]
     pub riddles: Vec<Riddle>,
@@ -348,6 +361,54 @@ const FILES: &[(&str, &str)] = &[
     (
         "last_tomb",
         include_str!("../../../data/tombs/last_tomb.ron"),
+    ),
+    (
+        "house_scales",
+        include_str!("../../../data/tombs/house_scales.ron"),
+    ),
+    (
+        "house_weirs",
+        include_str!("../../../data/tombs/house_weirs.ron"),
+    ),
+    (
+        "house_hearth",
+        include_str!("../../../data/tombs/house_hearth.ron"),
+    ),
+    (
+        "house_workings",
+        include_str!("../../../data/tombs/house_workings.ron"),
+    ),
+    (
+        "house_pipes",
+        include_str!("../../../data/tombs/house_pipes.ron"),
+    ),
+    (
+        "house_doors",
+        include_str!("../../../data/tombs/house_doors.ron"),
+    ),
+    (
+        "house_tally",
+        include_str!("../../../data/tombs/house_tally.ron"),
+    ),
+    (
+        "house_hushed",
+        include_str!("../../../data/tombs/house_hushed.ron"),
+    ),
+    (
+        "house_muster",
+        include_str!("../../../data/tombs/house_muster.ron"),
+    ),
+    (
+        "house_linen",
+        include_str!("../../../data/tombs/house_linen.ron"),
+    ),
+    (
+        "house_weeping",
+        include_str!("../../../data/tombs/house_weeping.ron"),
+    ),
+    (
+        "house_low_court",
+        include_str!("../../../data/tombs/house_low_court.ron"),
     ),
 ];
 
@@ -550,8 +611,11 @@ pub fn parse(
 /// socket's is, every number stands for a thing, and every thing can be
 /// walked to from the way in.
 fn check_map(tomb: &TombDef) -> Result<(), String> {
-    let socket = tomb.socket.stamp().grid();
     let grid = tomb.grid();
+    let socket = match tomb.socket {
+        SocketSize::Heart => grid.clone(),
+        size => size.stamp().grid(),
+    };
     if (grid.w, grid.h) != (socket.w, socket.h) {
         return Err(format!(
             "the map is {} by {}, and its socket {} by {}",
@@ -870,10 +934,11 @@ impl Placed {
 impl Socket {
     /// The socket's footprint: left, top, width, height.
     pub fn rect(&self) -> (i32, i32, i32, i32) {
-        let grid = self
-            .size
-            .stamp()
-            .grid()
+        let own = (self.size == SocketSize::Heart)
+            .then(|| self.tomb.as_deref().and_then(tomb))
+            .flatten();
+        let grid = own
+            .map_or_else(|| self.size.stamp().grid(), |t| t.drawn())
             .transformed(self.turns, self.mirror);
         (self.at.0, self.at.1, grid.w, grid.h)
     }
@@ -1108,6 +1173,22 @@ impl World {
                 Thing::Offering(rank) => {
                     let id = self.spawn_structure(StructureKind::Chest, pos);
                     self.bury(id, Burial::new(*rank, tier, TombState::SealedDry));
+                }
+                Thing::Prize(kind) => {
+                    let id = self.spawn_structure(*kind, pos);
+                    if *kind == StructureKind::Reliquary {
+                        reliquary = Some(id);
+                    }
+                    self.keep_in(id);
+                }
+                Thing::Sleeper(kind) => {
+                    let id = self.spawn_structure(StructureKind::Statue, pos);
+                    self.delves.ground.sleepers.push((id, *kind));
+                }
+                Thing::Fall => {
+                    let id = self.spawn_structure(StructureKind::Portcullis, pos);
+                    self.structures[id.0 as usize].state = OpenState::Open;
+                    self.delves.ground.falls.push(id);
                 }
                 Thing::Structure(kind) => {
                     let id = self.spawn_structure(*kind, pos);
@@ -2191,7 +2272,12 @@ mod tests {
     fn the_library_loads_and_every_map_is_sound() {
         assert!(tombs().len() >= 2);
         for t in tombs() {
-            assert_eq!(t.stamp().grid().w, t.socket.stamp().grid().w, "{}", t.id);
+            // The last chamber of a kept house has a measure of its own.
+            let heart = t.id.starts_with("house_");
+            assert_eq!(t.socket == SocketSize::Heart, heart, "{}", t.id);
+            if !heart {
+                assert_eq!(t.stamp().grid().w, t.socket.stamp().grid().w, "{}", t.id);
+            }
             assert!(!t.text().name.is_empty());
         }
     }

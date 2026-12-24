@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 83;
+pub const VERSION: u32 = 84;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -123,6 +123,7 @@ const MIGRATIONS: &[Migration] = &[
     before_the_jobs,
     before_the_trainers,
     before_the_remains,
+    before_the_kept_houses,
 ];
 
 // Whose bones lie where is appended. Fields made before then have no
@@ -140,6 +141,12 @@ fn before_the_jobs(body: &[u8]) -> Result<Vec<u8>, String> {
 // What a looter's lessons depend on is appended. Unspent development
 // points are turned into silver once the world is read.
 fn before_the_trainers(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
+
+// What the looter knows of the kept houses is appended: nothing yet. The
+// ground of one is made when somebody next walks there.
+fn before_the_kept_houses(body: &[u8]) -> Result<Vec<u8>, String> {
     Ok(body.to_vec())
 }
 
@@ -1174,6 +1181,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1227,6 +1235,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(81, crate::jobs::Jobs);
     field!(82, crate::trainer::Training);
     field!(83, crate::remains::Remains);
+    field!(84, crate::delves::Delves);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1470,6 +1479,9 @@ mod tests {
         if version < 83 {
             tail.extend(postcard::to_allocvec(&w.remains).unwrap());
         }
+        if version < 84 {
+            tail.extend(postcard::to_allocvec(&w.delves).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1644,6 +1656,18 @@ mod tests {
         assert_eq!(w.melee, crate::melee::Melee::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 78, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_83_starts_with_no_kept_house_on_the_map() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 83, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.delves, crate::delves::Delves::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 83, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

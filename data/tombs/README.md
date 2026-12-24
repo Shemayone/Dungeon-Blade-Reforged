@@ -8,12 +8,12 @@ One file per tomb, read by `rust/dungeon_core/src/tomb.rs`. The field generator 
 #![enable(implicit_some)]
 Tomb(
     id: "mothers_ear",          // the file name without .ron
-    socket: Small,              // Small, Large or Final: the footprint, see below
+    socket: Small,              // Small, Large, Final or Heart: the footprint, see below
     profiles: ["barrow_field"], // field kinds it may lie in (empty: any)
     rings: ["near"],            // rings of the region (empty: any)
     tiers: (1, 2),              // tiers of the room it is cut in
     themes: [],                 // maze district themes (empty: any)
-    under: Crypt,               // Any, Crypt (a great barrow's crypt) or Maze
+    under: Crypt,               // Any, Crypt (a great barrow's crypt), Maze or House (a kept house)
     rows: [ ... ],              // the map, exactly the socket's size
     places: [ ('1', Ear), ... ],// what stands on each digit
     pieces: [ (id: "listeners_torc", kind: Torc, make: Silver) ],
@@ -45,6 +45,11 @@ The map is drawn on the socket's own footprint, `common_socket_small` (13 by 9) 
 | `Vessel` | Where the jar of the field's hand of the lich stands, moved here from the hidden room it was given. Bare floor where the field has no hand |
 | `Structure(kind)` | Any structure of the game, as dressing. A `Door` stands open until something shuts it |
 | `Creature(kind)` | A creature that stands there from the start |
+| `Prize(kind)` | What holds the one thing kept in a kept house. `data/delves.ron` says what the thing is |
+| `Sleeper(kind)` | A statue that gets up as that creature when the kept thing is lifted |
+| `Fall` | A grate that hangs open in a doorway and comes down when the kept thing is lifted |
+
+The files `house_*.ron` are the last chambers of the twelve kept houses (`data/delves.ron`), one each. Their socket is `Heart`: the outline is their own, whatever its size, with a way in at the edge, and none is ever dealt to a field.
 
 ## Text
 

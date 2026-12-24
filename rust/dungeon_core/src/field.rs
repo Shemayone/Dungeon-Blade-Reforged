@@ -255,9 +255,12 @@ pub(super) fn before_secrets(
     // be given their stairs.
     world.rng = stage_rng(seed, "districts");
     let ring_tiers = c.ring(&params.ring).map_or((1, 3), |r| r.tiers);
-    let maze_plan = profile
+    // A kept house's is laid out later, under its hill.
+    let delve = params.lone.and_then(|l| l.delve);
+    let mut maze_plan = profile
         .maze
         .as_ref()
+        .filter(|_| delve.is_none())
         .map(|m| maze::plan(&mut world.rng, m, (iw, ih), ring_tiers, iw / 2))
         .map(|mut plan| {
             if around.is_some() {
@@ -318,8 +321,8 @@ pub(super) fn before_secrets(
         });
     }
     let tomb = params.lone.and_then(|l| l.tomb);
-    if let Some(tomb) = tomb {
-        let def = tomb.def();
+    let hill = tomb.map(|t| t.def().hill()).or(delve.map(|d| d.hill()));
+    if let Some(def) = hill {
         let sizes = &c.mounds.sizes;
         let states = &c.mounds.states;
         wanted = vec![Plan {
@@ -330,16 +333,23 @@ pub(super) fn before_secrets(
             state: states.iter().position(|s| s.id == def.state).unwrap_or(0),
             rect: (0, 0, def.footprint.0, def.footprint.1),
             rank: def.rank,
-            tomb: Some(tomb),
+            tomb: Some(def),
         }];
     }
     let (mut plans, lay) = if params.lone.is_some() {
         let sizes: Vec<(i32, i32)> = wanted.iter().map(|p| (p.rect.2, p.rect.3)).collect();
         let mut rng = stage_rng(seed, "seats");
-        let seats = crate::ground::seat(&mut world, &mut rng, &sizes, tomb.is_some());
+        let room = |x: i32, y: i32| {
+            // The maze has to lie under the hill, one way round or another,
+            // wherever under it the stair comes down.
+            let (_, _, mw, mh) = wanted[0].rect;
+            delve.is_none_or(|d| d.lies_under((x + mw / 2, y + mh / 2), (w, h)))
+        };
+        let seats = crate::ground::seat(&mut world, &mut rng, &sizes, hill.is_some(), room);
         for (plan, (x, y)) in wanted.iter_mut().zip(seats) {
             (plan.rect.0, plan.rect.1) = (x, y);
         }
+        world.delves.ground.stands = delve;
         (wanted, None)
     } else {
         let (mut plans, mut lay) = crate::lie::layout(
@@ -494,7 +504,18 @@ pub(super) fn before_secrets(
     }
     // The stairs to the maze, where the landing below has room.
     let mut stairs: Vec<(usize, GridPos)> = Vec::new();
-    if let Some(plan) = &maze_plan {
+    if let (Some(delve), Some((_, mound))) = (delve, raised.first_mut()) {
+        // A kept house is laid out about the foot of its one stair.
+        add_descent(&mut world, &mut taken, &mut mound.crypt);
+        if let Some(at) = mound.crypt.descent {
+            let mut rng = stage_rng(seed, "districts");
+            let plan = delve.lay_out(&mut rng, (at.x, at.y), (w, h));
+            stairs.push((plan.start, GridPos::new(maze::MAZE, at.x, at.y)));
+            sockets.in_maze = vec![delve.heart()];
+            maze_plan = Some(plan);
+        }
+    }
+    if let Some(plan) = maze_plan.as_ref().filter(|_| delve.is_none()) {
         let mut over = vec![0u8; plan.cells.len()];
         for lead in &leads {
             if stairs.len() >= ways_wanted {
@@ -589,8 +610,10 @@ pub(super) fn before_secrets(
         let mouths: Vec<(i32, i32)> = world.mounds.iter().map(|(p, _)| (p.x, p.y + 1)).collect();
         crate::ground::open_ways_from(&mut world, site.hex, (trailhead.x, trailhead.y), &mouths);
     }
+    if let Some(hill) = hill {
+        crate::wayside::set_stones(&mut world, hill.stones, plans[0].rect);
+    }
     if let Some(tomb) = tomb {
-        crate::wayside::set_stones(&mut world, tomb, plans[0].rect);
         let chief = chiefs.first().copied().flatten();
         crate::wayside::lay_prize(&mut world, tomb, chief);
         crate::remains::name_the_chief(&mut world, tomb, chief);
@@ -605,7 +628,9 @@ pub(super) fn before_secrets(
     world.rng = stage_rng(seed, "lords");
     world.found_lords();
     world.rng = stage_rng(seed, "hands");
-    world.found_hands(params.hand);
+    if delve.is_none() {
+        world.found_hands(params.hand);
+    }
     // The puzzles roll on a stream of their own and hand the old one
     // back, so that what is made after them is as it was before them.
     let after = std::mem::replace(&mut world.rng, stage_rng(seed, "puzzles"));
@@ -685,7 +710,7 @@ fn raise_mound(
         (world.rng.range(size.tiers.0 as i32, size.tiers.1 as i32) as u8 + ring_bonus).min(5);
     let rank = plan.rank;
     let lair = world.rng.percent(size.lair_chance);
-    let (tier, lair) = match plan.tomb.map(|t| t.def()) {
+    let (tier, lair) = match plan.tomb {
         Some(def) => (def.tier, def.lord),
         None => (tier, lair),
     };
@@ -1249,9 +1274,8 @@ fn lay_out(
     site: Site,
     mouth: GridPos,
     lord: bool,
-    tomb: Option<crate::wayside::Tomb>,
+    tomb: Option<crate::wayside::Hill>,
 ) -> Option<(Vec<Chamber>, Vec<Opening>)> {
-    let tomb = tomb.map(|t| t.def());
     let style = crate::works::Style {
         cells: Vec::new(),
         wet: tomb.is_some_and(|t| t.wet),
@@ -1262,7 +1286,7 @@ fn lay_out(
     let mut kinds: Vec<PlanKind> = Vec::new();
     for _ in 0..PlanKind::ALL.len() * 3 {
         if kinds.is_empty() {
-            kinds = tomb.map_or(PlanKind::ALL.to_vec(), |t| vec![t.plan()]);
+            kinds = tomb.map_or(PlanKind::ALL.to_vec(), |t| vec![t.plan]);
         }
         let i = world.rng.below_incl(kinds.len() as u32 - 1) as usize;
         let work = barrows::draw(&mut world.rng, kinds.swap_remove(i), lord, &style);

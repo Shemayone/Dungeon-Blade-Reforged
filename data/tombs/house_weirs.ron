@@ -1,0 +1,34 @@
+// The last chamber of the Otter Weirs: a pool that one of four levers
+// drains, and a door that shuts.
+#![enable(implicit_some)]
+Tomb(
+    id: "house_weirs",
+    socket: Heart,
+    profiles: ["kept_house"],
+    tiers: (2, 2),
+    under: House,
+    rows: [
+        "###############",
+        "#5...........5#",
+        "#..6...4...6..#",
+        "#.............#",
+        "#=============#",
+        "#~~~o~~~~~o~~~#",
+        "#1~~~~~~~~~~~1#",
+        "#~~~~~~~~~~~~~#",
+        "#1~~o~~~~~o~~1#",
+        "#~~~~~~~~~~~~~#",
+        "####7##8#######",
+        "#######X#######",
+    ],
+    places: [
+        ('1', Lever),
+        ('4', Prize(Plinth)),
+        ('5', Structure(Dressing(Candles))),
+        ('6', Sleeper(BogDead)),
+        ('7', Verse),
+        ('8', Structure(Door)),
+    ],
+    pieces: [],
+    puzzle: Drain,
+)

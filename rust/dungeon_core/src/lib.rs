@@ -41,6 +41,7 @@ pub mod craft;
 pub mod data;
 pub mod deep;
 pub mod deep_talk;
+pub mod delves;
 pub mod depths;
 pub mod dialogue;
 pub mod dig;

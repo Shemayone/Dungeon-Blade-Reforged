@@ -974,22 +974,26 @@ fn check_fields(content: &Content, report: &mut Report) {
         if maze.entrances.1 as u32 > 2 * maze.districts.0 as u32 {
             report.add(at, "more than two entrances for each district");
         }
-        if maze.entrances.0 < 2 {
-            report.add(at, "a maze needs two entrances or more");
-        }
-        if (p.mounds.0 as u32) < maze.entrances.1 as u32 * 4 {
-            report.add(at, "too few mounds for the entrances to hide among");
-        }
-        // Enough of the mounds must be able to lead down.
-        let may_lead: f64 = sizes
-            .iter()
-            .map(|(s, share)| p.mounds.0 as f64 * *share as f64 / 100.0 * if s.may_lead_down > 0 { 1.0 } else { 0.0 })
-            .sum();
-        if may_lead < 2.0 * maze.entrances.1 as f64 {
-            report.add(at, format!("only {may_lead:.0} mounds are of a size that can lead down, for up to {} entrances", maze.entrances.1));
-        }
-        if maze.safe_radius < 30 {
-            report.add(at, "safe_radius is under the 30 tiles the validator promises");
+        // A kept house of the open country has one hill, drawn ground and one
+        // way in: these are promises of the fields.
+        if !p.open_country {
+            if maze.entrances.0 < 2 {
+                report.add(at, "a maze needs two entrances or more");
+            }
+            if (p.mounds.0 as u32) < maze.entrances.1 as u32 * 4 {
+                report.add(at, "too few mounds for the entrances to hide among");
+            }
+            // Enough of the mounds must be able to lead down.
+            let may_lead: f64 = sizes
+                .iter()
+                .map(|(s, share)| p.mounds.0 as f64 * *share as f64 / 100.0 * if s.may_lead_down > 0 { 1.0 } else { 0.0 })
+                .sum();
+            if may_lead < 2.0 * maze.entrances.1 as f64 {
+                report.add(at, format!("only {may_lead:.0} mounds are of a size that can lead down, for up to {} entrances", maze.entrances.1));
+            }
+            if maze.safe_radius < 30 {
+                report.add(at, "safe_radius is under the 30 tiles the validator promises");
+            }
         }
 
         // In every ring the field may lie in, the themes that ring can be

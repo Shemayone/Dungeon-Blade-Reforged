@@ -442,6 +442,7 @@ pub struct Traveller {
     roam: crate::wild::Roam,
     rambles: crate::wayside::Rambles,
     landmarks: crate::landmarks::Lore,
+    delves: crate::delves::Lore,
     village: crate::village::Village,
     moves_seen: crate::melee::Seen,
     jobs: crate::jobs::Jobs,
@@ -920,6 +921,7 @@ impl World {
             roam: std::mem::take(&mut self.wild.roam),
             rambles: std::mem::take(&mut self.wayside.rambles),
             landmarks: std::mem::take(&mut self.landmarks.lore),
+            delves: std::mem::take(&mut self.delves.lore),
             village: std::mem::take(&mut self.village),
             moves_seen: std::mem::take(&mut self.melee.seen),
             jobs: std::mem::take(&mut self.jobs),
@@ -1091,6 +1093,7 @@ impl World {
         self.wild.roam = t.roam;
         self.wayside.rambles = t.rambles;
         self.landmarks.lore = t.landmarks;
+        self.delves.lore = t.delves;
         self.village = t.village;
         self.melee.seen = t.moves_seen;
         self.jobs = t.jobs;

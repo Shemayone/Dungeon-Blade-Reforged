@@ -310,7 +310,8 @@ impl World {
 
     /// Whether the looter's flame has less reach here.
     pub(crate) fn maze_gloom(&self) -> i32 {
-        if self.people() == People::Sold && self.player().pos.level == MAZE {
+        let under = self.player().pos.level == MAZE && self.delve_here().is_none();
+        if under && self.people() == People::Sold {
             rules().below.gloom
         } else {
             0
@@ -607,7 +608,8 @@ impl World {
             return;
         }
         let here = self.player().pos;
-        if here.level == MAZE && !self.at_camp() {
+        // The kept houses have their own keepers, and nobody moves in.
+        if here.level == MAZE && !self.at_camp() && self.delve_here().is_none() {
             if self.below.camp.place.is_none() && !self.below.field.looked {
                 self.settle_them_in(events);
             }

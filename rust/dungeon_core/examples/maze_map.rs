@@ -8,6 +8,9 @@
 //! and the shapes of the districts are printed as it goes. With `-` for the
 //! folder nothing is drawn: each seed is rolled once, and what the
 //! generator's own checks find wrong with it is printed.
+//!
+//! With `house` for the ring it is the twelve kept houses of each game that
+//! are drawn, as `house-<name>-<seed>.ppm`, or only checked.
 
 use dungeon_core::entity::StructureKind;
 use dungeon_core::field::{generate, roll, FieldParams};
@@ -64,12 +67,52 @@ fn draw(world: &World, level: usize, file: &std::path::Path) {
     std::fs::write(file, out).expect("the picture is written");
 }
 
+/// The kept houses of one game.
+fn houses(dir: &str, seed: u64) {
+    for (h, delve) in dungeon_core::delves::kept_houses(seed) {
+        let start = std::time::Instant::now();
+        let (world, wrong) = dungeon_core::wild::first_roll(seed, h).expect("a house");
+        let up = world.actors().count() - 1;
+        println!(
+            "{seed} {delve:?} at {h} in {:?}, {up} creatures",
+            start.elapsed()
+        );
+        for d in world.districts() {
+            let s = shape(&world.levels[2], d.rect);
+            println!(
+                "    {} tier {} rooms {} cells {} loops {} ends {} open {}%",
+                d.theme().id,
+                d.tier,
+                d.rooms,
+                d.side_crypts,
+                s.loops,
+                s.dead_ends,
+                s.open * 100 / (d.rect.2 * d.rect.3) as u32
+            );
+        }
+        for line in wrong {
+            println!("  WRONG {line}");
+        }
+        if dir != "-" {
+            let dir = std::path::Path::new(dir);
+            std::fs::create_dir_all(dir).expect("the folder is made");
+            draw(&world, 2, &dir.join(format!("house-{delve:?}-{seed}.ppm")));
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [dir, ring, seeds @ ..] = args.as_slice() else {
         eprintln!("maze_map <outdir, or - to only check> <ring> <seed>...");
         std::process::exit(2);
     };
+    if ring == "house" {
+        for seed in seeds {
+            houses(dir, seed.parse().expect("a seed is a number"));
+        }
+        return;
+    }
     let params = FieldParams {
         ring: ring.clone(),
         ..FieldParams::default()

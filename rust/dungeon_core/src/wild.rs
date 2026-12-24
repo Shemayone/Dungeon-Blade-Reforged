@@ -21,6 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::country::{map, words, Hex};
+use crate::delves::{kept_houses, Delve};
 use crate::field::{stage_rng, FieldParams, CRYPTS, SURFACE};
 use crate::geom::GridPos;
 use crate::ground::{self, Place};
@@ -77,6 +78,8 @@ pub struct Lone {
     pub mounds: u8,
     /// It is one of the four lone tombs, and no cairn.
     pub tomb: Option<Tomb>,
+    /// It is one of the kept houses, with a maze under it.
+    pub delve: Option<Delve>,
 }
 
 /// The hexagons of the moor with cairns on them, and how many: other ones
@@ -105,24 +108,40 @@ pub fn lone_cairns(seed: u64) -> BTreeMap<Hex, u8> {
     found
 }
 
+/// What the ground of a hexagon is made from, if it has a mound on it: its
+/// cairns, its lone tomb or its kept house.
+fn mounds_of(seed: u64, h: Hex) -> Option<FieldParams> {
+    let tomb = lone_tombs(seed).get(&h).copied();
+    let delve = kept_houses(seed).get(&h).copied();
+    let cairns = lone_cairns(seed).get(&h).copied().unwrap_or(0);
+    let mounds = if tomb.is_some() || delve.is_some() {
+        1
+    } else {
+        cairns
+    };
+    let profile = if delve.is_some() {
+        crate::delves::PROFILE
+    } else {
+        "lone_cairns"
+    };
+    (mounds > 0).then(|| FieldParams {
+        profile: profile.into(),
+        ring: ring_near(h),
+        lone: Some(Lone {
+            hex: h,
+            land: seed,
+            mounds,
+            tomb,
+            delve,
+        }),
+        ..FieldParams::default()
+    })
+}
+
 /// The ground of a hexagon, new.
 fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
-    let tomb = lone_tombs(seed).get(&h).copied();
-    let cairns = lone_cairns(seed).get(&h).copied().unwrap_or(0);
-    let mounds = if tomb.is_some() { 1 } else { cairns };
     let own = seed ^ (h as u64 + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93);
-    let mut world = if mounds > 0 {
-        let params = FieldParams {
-            profile: "lone_cairns".into(),
-            ring: ring_near(h),
-            lone: Some(Lone {
-                hex: h,
-                land: seed,
-                mounds,
-                tomb,
-            }),
-            ..FieldParams::default()
-        };
+    let mut world = if let Some(params) = mounds_of(seed, h) {
         crate::field::generate_watched(own, &params, watch)
     } else {
         watch("Laying out the country");
@@ -151,6 +170,17 @@ fn make(seed: u64, h: Hex, watch: &mut dyn FnMut(&'static str)) -> World {
         }
     }
     world
+}
+
+/// The first roll of a hexagon with a mound on it, and what the
+/// generator's own checks find wrong with it: for looking over what it
+/// makes.
+pub fn first_roll(seed: u64, h: Hex) -> Option<(World, Vec<String>)> {
+    let own = seed ^ (h as u64 + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93);
+    let params = mounds_of(seed, h)?;
+    let world = crate::field::roll(own, &params);
+    let wrong = crate::validate::validate(&world, &params);
+    Some((world, wrong))
 }
 
 /// The ground of a hexagon as a new game of this seed has it.
@@ -276,6 +306,7 @@ impl World {
             self.country.from_camp = false;
             self.within_tomb(h, events);
         }
+        self.delve_settle(events);
         if level == SURFACE && !self.at_camp() && self.country.at.is_none() {
             self.sow();
             self.landmark_turn(events);
@@ -422,9 +453,13 @@ fn change_ground(
             crate::village::raise(&mut kept);
             kept
         }
-        // Walked before there were any lone tombs: it is made again, with
+        // Walked before there were any lone tombs or kept houses: it is made
+        // again, with
         // the one that has stood there all along.
-        (Some(kept), Some(h)) if kept.mounds.is_empty() && lone_tombs(seed).contains_key(&h) => {
+        (Some(kept), Some(h))
+            if kept.mounds.is_empty()
+                && (lone_tombs(seed).contains_key(&h) || kept_houses(seed).contains_key(&h)) =>
+        {
             make(seed, h, watch)
         }
         (Some(mut kept), Some(h)) => {
@@ -510,6 +545,8 @@ pub fn enter(
     world.wildlife_turn();
     world.look_for_tombs(h, &mut events);
     world.come_to_tomb(h, &mut events);
+    world.look_for_delves(h, &mut events);
+    world.come_to_delve(&mut events);
     world.look_for_landmarks(h, &mut events);
     world.come_to_landmark(&mut events);
     Ok(events)
@@ -637,6 +674,8 @@ pub fn cross(
     world.wildlife_turn();
     world.look_for_tombs(to, &mut events);
     world.come_to_tomb(to, &mut events);
+    world.look_for_delves(to, &mut events);
+    world.come_to_delve(&mut events);
     world.look_for_landmarks(to, &mut events);
     world.come_to_landmark(&mut events);
     Ok(events)

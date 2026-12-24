@@ -1722,7 +1722,7 @@ mod tests {
         // A jug for the tables, once an evening.
         let places = |w: &World| {
             let told = w.wayside.rambles.tombs.len() + w.landmarks.lore.known.len();
-            w.wild.roam.cairns.len() + told
+            w.wild.roam.cairns.len() + told + w.delves.lore.known.len()
         };
         let known = places(&w);
         let liked = w.fondness(Who::Hob);
@@ -1734,13 +1734,14 @@ mod tests {
         assert_eq!(w.fondness(Who::Hob), liked + 1);
         let e = w.perform(order(Service::Round));
         assert_eq!(said(&e), words().round_done);
-        // Told of every cairn there is, they tell of the lone tombs.
+        // Told of every cairn there is, they tell of the lone tombs and the
+        // kept houses.
         let seed = w.region().unwrap().seed;
         w.wild
             .roam
             .cairns
             .extend(crate::wild::lone_cairns(seed).into_keys());
-        while w.wayside.rambles.tombs.len() < 4 {
+        while places(&w) < w.wild.roam.cairns.len() + 4 + 2 + 12 {
             let mut events = Vec::new();
             w.tale_for_a_round(&mut events);
             assert!(said(&events).starts_with("They ask where you have dug"));

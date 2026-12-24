@@ -192,7 +192,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "village", "jobs", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "delves", "village", "jobs", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -224,6 +224,9 @@ func _ready() -> void:
 	if scenario == "landmarks":
 		await _run_landmarks()
 		return
+	if scenario == "delves":
+		await _run_delves()
+		return
 	if scenario == "ground":
 		await _run_ground()
 		return
@@ -244,7 +247,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "village", "jobs", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "delves", "village", "jobs", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2632,6 +2635,59 @@ func _run_landmarks() -> void:
 	if not line.contains("fire true"):
 		return _fail("somebody sits at the fire: " + line)
 	await _shot("landmarks_guests")
+	await _finish()
+
+
+## The twelve kept houses: each on the map and on its ground, its last
+## chamber, and what comes of lifting what is kept there.
+func _run_delves() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	var line := ""
+	for n in 12:
+		line = game.delve_line("house %d" % n)
+		if line.contains("known 0"):
+			return _fail("house %d is seen and marked: %s" % [n, line])
+		await _shot("delves_%02d_map" % n)
+		await _key(KEY_ENTER)
+		line = game.delve_line("")
+		if not line.begins_with("here Some("):
+			return _fail("house %d is there: %s" % [n, line])
+		game.wild_line("mound")
+		await get_tree().create_timer(0.3).timeout
+		await _shot("delves_%02d_ground" % n)
+		line = game.delve_line("below")
+		if not line.ends_with("level 2"):
+			return _fail("house %d has a maze: %s" % [n, line])
+		await get_tree().create_timer(0.3).timeout
+		await _shot("delves_%02d_stair" % n)
+		game.delve_line("heart")
+		await get_tree().create_timer(0.3).timeout
+		await _shot("delves_%02d_heart" % n)
+		line = game.delve_line("lift")
+		await get_tree().create_timer(0.3).timeout
+		print("house %d: %s" % [n, line])
+		if not line.contains("lifted true") or not line.contains("sleepers 0"):
+			return _fail("house %d is robbed: %s" % [n, line])
+		await _shot("delves_%02d_lifted" % n)
+		game.delve_line("out")
+		await _up_to_the_map()
+	game.delve_line("all")
+	await _key(KEY_M)
+	await get_tree().create_timer(0.6).timeout
+	await _shot("delves_whole_map")
+	line = game.region_line("")
+	if not line.contains("houses 12"):
+		return _fail("all twelve are marked: " + line)
 	await _finish()
 
 
