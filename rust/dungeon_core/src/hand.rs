@@ -1052,8 +1052,9 @@ mod tests {
         assert!(w.under_command(walker));
         let beside = crate::field::free_beside(&w, at).unwrap();
         stand(&mut w, beside);
+        // A free strike is always a plain one, never a heavy move drawn back.
         let mut events = Vec::new();
-        w.creature_attack(walker, false, &mut events);
+        w.creature_attack(walker, true, &mut events);
         let commanded = |events: &[Event]| {
             events.iter().any(|e| {
                 matches!(e, Event::Attack(roll)
@@ -1065,7 +1066,7 @@ mod tests {
         w.hands[0].fallen_at = Some(0);
         assert!(!w.under_command(walker));
         let mut events = Vec::new();
-        w.creature_attack(walker, false, &mut events);
+        w.creature_attack(walker, true, &mut events);
         assert!(!commanded(&events));
     }
 

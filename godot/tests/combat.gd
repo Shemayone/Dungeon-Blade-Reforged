@@ -13,6 +13,10 @@ const CASES := [
 	  "hint": "G guards. Tab chooses a foe. F strikes.", "keys": [KEY_G, KEY_F, KEY_F, KEY_F] },
 	{ "id": "wound", "title": "Mage against bone-walker",
 	  "hint": "Press . to wait for a blow. T treats a wound.", "keys": [KEY_PERIOD] },
+	{ "id": "answer", "title": "Thief against bone-walker, to be answered",
+	  "hint": "When the tile under you is marked, step off it. Then strike.", "keys": [] },
+	{ "id": "sweep", "title": "Thief against wight",
+	  "hint": "The marks cover its whole side. Step straight back.", "keys": [] },
 ]
 
 func _init() -> void:
@@ -68,6 +72,11 @@ func _capture_all() -> void:
 				await _snap("duel_00_idle_%d" % (i + 1))
 				if game.qa_combat_state() != initial or game.qa_probe_events() != "" or game.qa_combat_frame() != "":
 					return _fail("Time passed with no input")
+		if fight.id in ["answer", "sweep"]:
+			await _answer(fight.id)
+			if failed:
+				return
+			continue
 		var opening := ""
 		for step in fight.keys.size():
 			if not game.is_standing() or game.in_view("") == 0:
@@ -108,3 +117,35 @@ func _capture_all() -> void:
 				await _key(KEY_F)
 			if game.qa_combat_state() != settled:
 				return _fail("Fast input skipped or repeated an action")
+
+# Trade blows until a heavy move is shown, step off the marked tiles, and
+# find the creature wide open.
+func _answer(id: String) -> void:
+	for turn in 6:
+		if "shows" in game.melee_line():
+			break
+		await _key(KEY_G)
+		await _exchange("%s_%02d_G" % [id, turn + 1])
+		if failed:
+			return
+	var line: String = game.melee_line()
+	if not "shows" in line:
+		return _fail("No heavy move in six turns of " + id + ": " + line)
+	await _snap(id + "_shown")
+	var wounds: String = game.qa_combat_state().get_slice("alive", 0)
+	# A chop takes one tile, a sweep the whole side.
+	await _key(KEY_UP if id == "answer" else KEY_LEFT)
+	await _snap(id + "_stepped")
+	line = game.melee_line()
+	if not "open" in line or game.qa_combat_rolls() != 0:
+		return _fail("The move should have missed in " + id + ": " + line)
+	if wounds.get_slice("wounds", 1) != game.qa_combat_state().get_slice("alive", 0).get_slice("wounds", 1):
+		return _fail("Stepping off the tile should cost nothing in " + id)
+	if id == "answer":
+		await _key(KEY_F)
+		if not "reeling" in game.qa_probe_events():
+			return _fail("The blow should have found it open: " + game.qa_probe_events())
+		await _exchange(id + "_open_F")
+	else:
+		await _key(KEY_RIGHT)
+	await _snap(id + "_after")

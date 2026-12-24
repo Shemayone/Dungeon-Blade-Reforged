@@ -105,6 +105,21 @@ impl Page {
         self.center(area, s, size, color);
     }
 
+    /// One line from the left of an area, smaller if it has to be.
+    pub fn fit_left(&self, area: Rect2, s: &str, mut size: i32, color: Color) {
+        while size > 8 && self.body.get_string_size_ex(s).font_size(size + 4).done().x > area.size.x
+        {
+            size -= 1;
+        }
+        self.text(
+            area.position.x,
+            area.position.y + size as f32,
+            s,
+            size,
+            color,
+        );
+    }
+
     pub fn center(&self, area: Rect2, s: &str, size: i32, color: Color) {
         let (font, size) = if size >= 20 {
             (&self.title, size + 8)

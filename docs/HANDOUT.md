@@ -535,6 +535,25 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Hand to hand, 24 December 2026 (save version 79)
+
+Petr: "Maybe we can do something about melee combat to make it more satisfying, besides improved animations and feedback", then, on the probe, "agreed with probe I would add some more detail into how weapons do damage and into how we track wounds with enemies. Also hostile monsters should attack npc adventurers too", and "also serious wound should only take one bandage."
+
+The probe (100 fights a cell on main 04dc190) found one good button. A plain strike was as good as or better than Guard, an aimed blow or a shove against everything, because nothing a creature did called for any other answer.
+
+- **Built:** heavy moves shown a turn ahead, wounds on the parts of a creature, a damage rule for each kind of weapon. `melee.rs`, `data/melee.ron`, `data/text/melee.ron`. Two more cases in the scripted run `combat`.
+- **Heavy moves are the question, and what the looter already had is the answer.** Stepping off, Guard, Shove and a hard enough blow each stop some of them. No new key. One move at a time, however many creatures there are, and never without a turn of the looter's between the sign and the blow.
+- **A move that does not land leaves the creature open:** Defence 6 at most for one turn of the looter's. That is the reward, so a fight is won faster by watching than by swinging.
+- **Anyone can answer, not everyone can read.** Wits and Detection tell which move it is and mark its tiles. Without them the log says only that something is coming, and after two of a kind the looter knows it.
+- **A part is maimed by one serious wound, one aimed wound or two of any kind.** Aimed blows had no effect on creatures before this. A weak part, known by Wisdom and Lore, is aimed at without the penalty.
+- **Edges bleed, points find gaps, blunt weapons stagger.** A light weapon goes by Agility where that is the better, because Strength fed attack, parry and damage all at once. Damage stays with Strength. Willpower and Guts take some of the wound penalty off in a fight.
+- **The log adds up each blow** in brackets, so that the kinds of weapon can be learnt from play.
+- **A serious wound takes one bandage,** as a light one does. A failed dressing uses its bandage up.
+- **Faults of the probe put right:** Initiative does something (how soon a creature moves once it has seen the looter), a kill on a pushed roll cleaves, and `tests/balance.rs` counts a graze as the Hit it is. Its thief and warrior are compared by the wounds a win costs them, since by the live rule a thief does kill a bone-walker about as fast.
+- **What it comes to,** win rate and wounds taken, trading blows against answering (100 fights): warrior against a wight 38% and 96%, knight against two ghouls 79% and 97%, gravedigger against two bone-walkers 29% and 86%. The thief still loses to two ghouls either way (0% and 11%), and should not be fighting them.
+- **No dice moved.** Where a blow lands and when a move comes are worked out from the moment, not rolled, so replays and other tests keep theirs.
+- **Still owed:** moves that belong to a weapon (direction C of the probe).
+
 ### The village on the moor, 23 December 2026 (save version 78)
 
 Petr: "make village, where there is another smith, small alehouse, farmers who go tend to fields."

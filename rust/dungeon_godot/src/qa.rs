@@ -13,7 +13,7 @@ use crate::game::Game;
 /// Open ground from the core fight tests. Keep the looter facing east
 /// even with a foe to the west so a strike by key can be compared to a bump.
 pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
-    use ActorKind::{BoneWalker, Shambler, StoneWarden};
+    use ActorKind::{BoneWalker, Shambler, StoneWarden, Wight};
     use Background::{Barbarian, Mage, Ranger, Thief, Warrior};
     let (kit, foes): (_, &[(ActorKind, i32, i32)]) = match case {
         "duel" => (Thief, &[(BoneWalker, -1, 0)]),
@@ -24,6 +24,9 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
             Warrior,
             &[(BoneWalker, -1, 0), (BoneWalker, 1, 0), (BoneWalker, 0, -1)],
         ),
+        // A thief has the eye to read both of these the first time.
+        "answer" => (Thief, &[(BoneWalker, 1, 0)]),
+        "sweep" => (Thief, &[(Wight, 1, 0)]),
         _ => return None,
     };
     let mut world = World::new_practice(seed, kit.name(), kit.character(), Some(kit));

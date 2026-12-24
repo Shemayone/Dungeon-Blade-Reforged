@@ -1,0 +1,96 @@
+#![enable(implicit_some)]
+// Fighting hand to hand, beyond the roll itself: where blows land on
+// creatures, what a ruined part does to them, what each kind of weapon
+// does beside its damage, and the heavy moves creatures show before they
+// land. The words are in data/text/melee.ron, the rules in melee.rs.
+(
+    // ---- where a blow lands, of ten, when nobody aimed it -------------------
+    person: [(Head, 1), (Arms, 2), (Body, 4), (Legs, 3)],
+    beast: [(Head, 2), (Body, 5), (Legs, 3)],
+    // Creatures that go on more than two legs. The animals of the woods are
+    // all taken for beasts without being listed.
+    beasts: [GraveBeetle, CryptSpider, LichDragon],
+    // Many small bodies, or one with no shape: no part of it to ruin.
+    // Spirits have none either.
+    masses: [RatPack, UrnSwarm, BoneHeap],
+
+    // ---- a part that is maimed ----------------------------------------------
+    // One serious wound, one aimed blow that wounds, or two wounds of any
+    // kind maim a part. head: turns lost at once, and Attack for good.
+    head: (lost: 1, attack: 1),
+    arms: (attack: 1, damage: 2),
+    body: (defence: 1),
+    // What a step costs on maimed legs, in hundredths of what it did.
+    legs: (step: 200),
+
+    // ---- what the kind of weapon does ----------------------------------------
+    // A serious wound with an edge bleeds on anything of flesh: 1 Hit each so
+    // many turns, so many times.
+    bleed: (every: 8, hits: 2),
+    // Armour a point goes past, and more for each degree of success. Not stone.
+    point: (armour: 1, degree: 1),
+    // Armour a blunt weapon ignores, and the time its serious wound knocks out
+    // of anything with less Might than this, in hundredths of a turn.
+    blunt: (armour: 1, stagger: 50, steady: 10),
+    // Damage an axe or a great sword does more to an arm or a leg.
+    hew: 2,
+
+    // ---- what the looter's head brings to it -----------------------------------
+    // Wits and Detection together against this and the creature's tier, to
+    // read a move the first time. It is worse in the dark.
+    read: (base: 3, dark: 2, learnt: 2),
+    // Lore and Wisdom together against this and the tier, to know the weak part.
+    lore: 3,
+    // Willpower and Guts together: from this much, 1 off the wound penalty in a
+    // fight, and 1 more for each step above it.
+    grit: (from: 5, step: 3),
+    // Initiative of a looter for whom a fight starts as it always did.
+    initiative: 5,
+
+    // ---- heavy moves -----------------------------------------------------------
+    // Defence of a creature whose heavy move did not land, until the looter
+    // has had one more turn.
+    open: 6,
+    // The chance of one in a hundred, turn by turn, after at least so many
+    // plain attacks since the last; and the most plain attacks before one is sure to come.
+    often: (after: 0, chance: 40, most: 2),
+    // Turns between two leaps of one creature.
+    leap_again: 5,
+
+    // by:     who makes it. A creature has one leap at most, and one other.
+    // shape:  Tile (where the looter stands), Arc (that and the tile to each
+    //         side), Around (everything beside it), Leap (from 2 or 3 tiles off).
+    // attack, damage: added to the creature's own.
+    // guard:  Holds (counts as it always does), Turns (the guard stops it dead),
+    //         Breaks (the guard is no use against it).
+    // holds:  it takes hold as well.
+    // arms:   it needs arms, and maimed ones cannot make it.
+    // fragile: any wound breaks it off. The rest only break off for a serious
+    //         one, a stagger or a ruined arm. A shove breaks off all of them.
+    // answer: what the encyclopedia says to do.
+    moves: [
+        (id: "chop", by: [BoneWalker, WaitingHusband, RisenLooter], shape: Tile, attack: 2, damage: 5, guard: Holds, arms: true),
+        (id: "topple", by: [Shambler], shape: Tile, attack: 3, damage: 4, guard: Breaks, holds: true, arms: true),
+        (id: "drag", by: [BogDead, NicheLurker], shape: Tile, attack: 3, damage: 4, guard: Breaks, holds: true, arms: true),
+        (id: "spring", by: [Ghoul, GhoulKing, BloodBound], shape: Leap, attack: 2, damage: 3, guard: Turns),
+        (id: "rake", by: [Ghoul, BloodBound], shape: Tile, attack: 2, damage: 4, guard: Turns, arms: true),
+        (id: "drop", by: [CryptSpider], shape: Leap, attack: 2, damage: 2, guard: Turns),
+        (id: "carve", by: [GhoulKing, TombCultist, Sealkeeper], shape: Tile, attack: 2, damage: 5, guard: Turns, arms: true),
+        (id: "feint", by: [RivalLooter, GangLeader, Scavenger], shape: Tile, attack: 2, damage: 4, guard: Breaks, arms: true, fragile: true),
+        (id: "sweep", by: [Wight, MaskedDead, BarrowLord, KingsRider, HandOfTheLich], shape: Arc, attack: 2, damage: 5, guard: Breaks, arms: true),
+        (id: "stamp", by: [StoneWarden], shape: Around, attack: 3, damage: 5, guard: Breaks),
+        (id: "slump", by: [BoneHeap], shape: Arc, attack: 3, damage: 5, guard: Breaks),
+    ],
+
+    // ---- weak parts --------------------------------------------------------------
+    // An aimed blow at a weak part the looter knows of has no penalty.
+    weak: [
+        (BoneWalker, Head), (Shambler, Legs), (Bogwalker, Legs), (WaitingHusband, Arms),
+        (GraveBeetle, Legs), (Scavenger, Legs), (Ghoul, Legs), (GhoulKing, Arms),
+        (BogDead, Arms), (CryptSpider, Body), (NicheLurker, Arms), (RivalLooter, Arms),
+        (GangLeader, Head), (Wight, Arms), (StoneWarden, Legs), (MaskedDead, Legs),
+        (TombCultist, Head), (BarrowLord, Head), (BloodBound, Arms), (HandOfTheLich, Arms),
+        (LichDragon, Head), (RisenLooter, Legs), (Boar, Legs), (Deer, Legs),
+        (BloodSorceress, Head), (Sealkeeper, Legs), (KingsRider, Legs),
+    ],
+)

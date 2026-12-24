@@ -679,6 +679,7 @@ impl World {
         }
         let seen = self.is_visible(self.actor(id).pos);
         let (now, target) = (self.time, self.player().pos);
+        let reaction = self.reaction(&stats);
         let actor = &mut self.actors[id.0 as usize];
         actor.mind.state = State::Hunting;
         actor.mind.seen_at = now;
@@ -686,7 +687,7 @@ impl World {
         actor.mind.arrived_at = None;
         actor.revealed = true;
         if delayed {
-            actor.next_time += (12 - stats.initiative).max(0) as u64 * TURN / 20;
+            actor.next_time += reaction;
         }
         let at = actor.pos;
         events.push(Event::Spotted(id));
@@ -755,6 +756,10 @@ impl World {
         }
         // One of the risen bound by the looter's rite goes by its leash.
         if let Some(spent) = self.bound_turn(id, events) {
+            return spent;
+        }
+        // A heavy move that was shown comes down before anything else.
+        if let Some(spent) = self.move_lands(id, events) {
             return spent;
         }
         // The animals of the woods know nothing of all this.
@@ -945,6 +950,9 @@ impl World {
                     return cost::STEP;
                 }
                 self.actors[id.0 as usize].grabbing = false;
+                if sees && self.readies_leap(id, events) {
+                    return cost::STEP;
+                }
                 let goal = if sees || kind == ActorKind::RatPack {
                     Some(player)
                 } else {

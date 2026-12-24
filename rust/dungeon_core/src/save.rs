@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 78;
+pub const VERSION: u32 = 79;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -118,7 +118,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_wild_animals,
     before_the_wayside,
     before_the_village,
+    before_the_fray,
 ];
+
+// A place on the body is appended. restore_world_tail adds a fight in
+// which nothing has been maimed and no move shown.
+fn before_the_fray(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Kinds of actor, item, structure, sound, recipe and interaction are
 // appended. restore_world_tail adds ground that has no herds yet: they
@@ -1131,6 +1138,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1179,6 +1187,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(76, crate::wildlife::Wildlife);
     field!(77, crate::wayside::Wayside);
     field!(78, crate::village::Village);
+    field!(79, crate::melee::Melee);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1404,6 +1413,9 @@ mod tests {
         if version < 78 {
             tail.extend(postcard::to_allocvec(&w.village).unwrap());
         }
+        if version < 79 {
+            tail.extend(postcard::to_allocvec(&w.melee).unwrap());
+        }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
         if let Some(actions) = actions {
@@ -1566,6 +1578,18 @@ mod tests {
         assert_eq!(w.wildlife, crate::wildlife::Wildlife::default());
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 75, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_78_starts_with_nothing_maimed_and_no_move_known() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 78, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.melee, crate::melee::Melee::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 78, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

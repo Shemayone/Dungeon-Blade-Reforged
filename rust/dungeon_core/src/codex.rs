@@ -20,7 +20,7 @@ use crate::actor::ActorKind;
 use crate::background::Background;
 use crate::brew::recipes;
 use crate::camp::{silver, Fare, Trader};
-use crate::combat::{CreatureStats, Edge, Family};
+use crate::combat::{CreatureStats, Family};
 use crate::data::data;
 use crate::entity::{Condition, ItemCategory, ItemKind, Material};
 use crate::perk::Perk;
@@ -843,6 +843,15 @@ fn creature_facts(kind: ActorKind) -> Vec<(String, String)> {
     if !t.is_empty() {
         rows.push(("Special".to_string(), t.join(", ")));
     }
+    if let Some(part) = crate::melee::weak_part(kind) {
+        rows.push(("Weak part".to_string(), part.name().to_string()));
+    }
+    for (_, m) in crate::melee::moves_of(kind) {
+        rows.push((
+            "Heavy move".to_string(),
+            format!("{}: {}", m.name, m.answer),
+        ));
+    }
     let (weak, resists) = answers(&s);
     if !weak.is_empty() {
         rows.push(("Weak to".to_string(), weak.join("; ")));
@@ -1106,14 +1115,6 @@ fn made_by(kind: ItemKind) -> Option<&'static crate::brew::RecipeDef> {
     recipes().recipes.iter().find(|r| r.makes.0 == kind)
 }
 
-fn edge_name(e: Edge) -> &'static str {
-    match e {
-        Edge::Edged => "edged",
-        Edge::Pointed => "pointed",
-        Edge::Blunt => "blunt",
-    }
-}
-
 fn stones(tenths: u32) -> String {
     if tenths.is_multiple_of(10) {
         format!("{}", tenths / 10)
@@ -1283,7 +1284,7 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
     if let Some(w) = d.weapon {
         rows.push((
             "Damage".to_string(),
-            format!("{}, {}", w.damage, edge_name(w.edge)),
+            format!("{}, {}", w.damage, w.edge.name()),
         ));
         rows.push(("Strike".to_string(), turns(w.turns_x100)));
         rows.push((
@@ -1298,6 +1299,10 @@ fn item_facts(kind: ItemKind) -> Vec<(String, String)> {
         }
         if w.reach {
             rows.push(("Reach".to_string(), "2 tiles".to_string()));
+        }
+        let ways = crate::melee::ways_of(&w);
+        if !ways.is_empty() {
+            rows.push(("In a fight".to_string(), ways.join(", ")));
         }
         if w.ranged {
             rows.push((
@@ -1580,7 +1585,7 @@ fn table(name: &str, known: &Known) -> Option<Block> {
                     row(&[
                         link(&item_id(k), &capital(k.name())),
                         w.damage.to_string(),
-                        s(edge_name(w.edge)),
+                        s(w.edge.name()),
                         s(if w.two_handed { "2" } else { "1" }),
                         turns(w.turns_x100),
                         stones(k.def().weight),

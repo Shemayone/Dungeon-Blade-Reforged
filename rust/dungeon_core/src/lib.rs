@@ -80,6 +80,7 @@ pub mod lord;
 pub mod map;
 pub mod maze;
 pub mod meetings;
+pub mod melee;
 pub mod menu;
 mod moorland;
 pub mod names;
