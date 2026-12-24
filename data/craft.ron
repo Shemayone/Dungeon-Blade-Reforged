@@ -31,12 +31,12 @@
         (Royal, (450, 350, 80)),
     ],
     fortunes: [
-        (id: Poor, share: 250, percent: 45, lift: 0),
-        (id: Ordinary, share: 550, percent: 90, lift: 0),
-        (id: Rich, share: 150, percent: 160, lift: 0),
-        (id: Hoard, share: 42, percent: 350, lift: 1),
+        (id: Poor, share: 200, percent: 45, lift: 0),
+        (id: Ordinary, share: 600, percent: 95, lift: 0),
+        (id: Rich, share: 150, percent: 150, lift: 0),
+        (id: Hoard, share: 42, percent: 300, lift: 1),
         (id: Ransom, share: 8, percent: 1000, lift: 2),
     ],
     windfall: (per_mille: 4, times: 20),
-    coin_most: 130,
+    coin_most: 115,
 )

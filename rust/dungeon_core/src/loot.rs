@@ -694,7 +694,13 @@ impl<'a> GoodsTable<'a> {
         let mut out = Vec::new();
         for roll in 0..rolls {
             let usual = rng.range(low, high) * burial.multiplier() / 10;
-            let times = craft::windfall(&mut craft::beside(rng, WINDFALL));
+            // The arms of a warrior and the writing of a priest are theirs
+            // whatever else is there.
+            let due = roll == 0 && matches!(burial.rank, Rank::Warrior | Rank::Priest);
+            let times = match due {
+                true => 1,
+                false => craft::windfall(&mut craft::beside(rng, WINDFALL)),
+            };
             let budget = usual * times * self.fortune.percent() as i32 / 100;
             let kind = match (burial.rank, roll) {
                 (Rank::Warrior, 0) => {
@@ -1151,10 +1157,12 @@ mod tests {
     #[test]
     fn a_burial_is_worth_what_its_rank_and_tier_say() {
         let mut rng = Rng::new(11);
+        let mut windfalls = 0;
         for rank in Rank::ALL {
             for tier in 1..=5u8 {
                 let burial = Burial::new(rank, tier, TombState::Damp);
                 let (lo, hi) = rank.rolls();
+                let mut above = 0;
                 let (low, high) = rank.value();
                 let most = hi * high * burial.multiplier() / 10;
                 let mut sum = 0i64;
@@ -1162,15 +1170,22 @@ mod tests {
                 for _ in 0..n {
                     let finds = goods(&mut rng, burial);
                     let worth = total(&finds);
-                    assert!(
-                        worth <= most,
-                        "{} tier {tier}: {worth} > {most}",
-                        rank.name()
-                    );
+                    if worth > most {
+                        // One roll in some hundreds is worth twenty.
+                        assert!(worth <= most * 20, "{worth} from {most}");
+                        above += 1;
+                        continue;
+                    }
                     sum += worth as i64;
                 }
                 // The mean sits near the mean of rolls times the mean
                 // of value: no lower than half of it.
+                assert!(
+                    above * 20 <= n,
+                    "{} tier {tier}: {above} of {n} are above {most}",
+                    rank.name()
+                );
+                windfalls += above;
                 let mean = sum as f64 / n as f64;
                 let expected = (lo + hi) as f64 / 2.0 * (low + high) as f64 / 2.0
                     * burial.multiplier() as f64
@@ -1182,6 +1197,7 @@ mod tests {
                 );
             }
         }
+        assert!(windfalls > 0, "nobody was ever buried above their means");
     }
 
     #[test]
