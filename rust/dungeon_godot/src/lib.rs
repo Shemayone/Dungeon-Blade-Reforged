@@ -21,6 +21,7 @@ mod game;
 mod grimoire;
 mod hud_ui;
 mod inventory_ui;
+mod landmarks;
 mod leads_ui;
 mod lighting;
 mod magic;

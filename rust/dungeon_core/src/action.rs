@@ -635,6 +635,7 @@ impl World {
                     StructureKind::Building(_)
                     | StructureKind::BuildingPart
                     | StructureKind::Prop(_)
+                    | StructureKind::Landmark(_)
                     | StructureKind::Signpost => {
                         events.push(Event::Blocked);
                         return cost::FREE;
@@ -1162,6 +1163,9 @@ impl World {
                 self.below_act(s, act, events)
             }
             (InteractionTarget::Structure(s), Interaction::Pick) => self.pick_plant(s, events),
+            (InteractionTarget::Structure(s), Interaction::Landmark(act)) => {
+                self.landmark_act(s, act, events)
+            }
             (InteractionTarget::Structure(s), Interaction::SearchFallen) => {
                 self.search_fallen(s, events)
             }

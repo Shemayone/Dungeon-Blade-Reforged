@@ -557,6 +557,12 @@ fn minimap(c: &mut Gd<CanvasItem>, world: &World) {
             let spot = dungeon_core::GridPos::new(here.level, x, y);
             let colour = if tile.level_change().is_some() {
                 stair
+            } else if let Some(stands) = crate::landmarks::on_the_minimap(world, spot) {
+                if stands {
+                    wall
+                } else {
+                    floor
+                }
             } else if world.at_camp() && world.camp_tile(spot) == Some('>') {
                 // The signpost is the way out of the camp.
                 stair

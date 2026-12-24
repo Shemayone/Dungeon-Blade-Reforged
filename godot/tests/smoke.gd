@@ -189,7 +189,7 @@ func _ready() -> void:
 	# The scripts written before there was a region keep the one maze
 	# field they know. "region", "save" and "continue" play the game as
 	# it is begun: the nearest field of a region of twelve.
-	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "village", "save", "continue", "story", "threads", "after", "hints"]:
+	if scenario not in ["region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "village", "save", "continue", "story", "threads", "after", "hints"]:
 		game.use_lone_field()
 	if scenario == "shares" or scenario == "silver" or scenario == "kept":
 		await _run_shares(scenario == "silver")
@@ -214,6 +214,9 @@ func _ready() -> void:
 	if scenario == "wayside":
 		await _run_wayside()
 		return
+	if scenario == "landmarks":
+		await _run_landmarks()
+		return
 	if scenario == "ground":
 		await _run_ground()
 		return
@@ -229,7 +232,7 @@ func _ready() -> void:
 	if scenario == "discoveries":
 		await _run_discoveries()
 		return
-	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "village", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
+	if scenario not in ["save", "continue", "region", "country", "ground", "surroundings", "wildlife", "wayside", "landmarks", "village", "camp", "display", "field", "lies", "maze", "map", "roster", "dread", "haunt", "voices", "gang", "restock", "bands", "hired", "deep", "lord", "chambers", "hand", "puzzles", "rumours", "unique", "unique_deep", "story", "threads", "depths", "ways", "steal", "end", "endings", "after", "hints"]:
 		game.start_in_the_field()
 	if scenario == "camp":
 		game.use_practice_field()
@@ -2527,6 +2530,96 @@ func _run_wayside() -> void:
 	if _turn() != turn + 720:
 		return _fail("and once only")
 	await _shot("wayside_foraged")
+	await _finish()
+
+
+## The stone circle and the ruined tower: on the map, on the ground, and
+## what can be done at each of them.
+func _run_landmarks() -> void:
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	await _decline_guide()
+	game.region_line("quiet")
+	game.restock_line("post")
+	await _key(KEY_X)
+	await _key(KEY_1)
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	await get_tree().create_timer(0.15).timeout
+	await _stand_still()
+	var line: String = game.landmark_line("stones")
+	print("stones: ", line)
+	if line.contains("known 0"):
+		return _fail("the stones are marked: " + line)
+	await _shot("landmarks_stones")
+	await _key(KEY_ENTER)
+	line = game.landmark_line("king")
+	await get_tree().create_timer(0.3).timeout
+	if not line.begins_with("here Some(Stones)"):
+		return _fail("the stones stand there: " + line)
+	await _shot("landmarks_ring")
+	await _key(KEY_M)
+	await _shot("landmarks_whole_ground")
+	await _key(KEY_PLUS)
+	await _key(KEY_PLUS)
+	await _key(KEY_PLUS)
+	await _shot("landmarks_ring_close")
+	await _key(KEY_M)
+	var turn := _turn()
+	if not game.do_in_reach("Count the stones"):
+		return _fail("they can be counted")
+	if _turn() != turn + 30 or not game.landmark_line("").contains("been 1"):
+		return _fail("which takes a while: " + game.landmark_line(""))
+	await _shot("landmarks_counted")
+	if not game.do_in_reach("Lay a coin"):
+		return _fail("silver can be laid down")
+	line = game.landmark_line("odd")
+	await get_tree().create_timer(0.3).timeout
+	if not line.contains("marked true"):
+		return _fail("and shows the odd one: " + line)
+	await _shot("landmarks_odd")
+	await _key(KEY_M)
+	await _shot("landmarks_ring_map")
+	await _key(KEY_M)
+	await _up_to_the_map()
+
+	line = game.landmark_line("tower")
+	print("tower: ", line)
+	if not line.contains("known 2"):
+		return _fail("the tower is marked: " + line)
+	await _shot("landmarks_tower")
+	await _key(KEY_ENTER)
+	line = game.landmark_line("stair")
+	await get_tree().create_timer(0.3).timeout
+	if not line.begins_with("here Some(Tower)"):
+		return _fail("the tower stands there: " + line)
+	await _shot("landmarks_stair")
+	turn = _turn()
+	if not game.do_in_reach("Climb") or _turn() != turn + 20:
+		return _fail("it can be climbed")
+	await _shot("landmarks_climbed")
+	game.landmark_line("hearth")
+	if not game.do_in_reach("Look over"):
+		return _fail("the hearth can be looked over")
+	await _shot("landmarks_hearth")
+	await _key(KEY_M)
+	await _key(KEY_PLUS)
+	await _key(KEY_PLUS)
+	await _key(KEY_PLUS)
+	await _shot("landmarks_tower_map")
+	await _key(KEY_M)
+	turn = _turn()
+	if not game.do_in_reach("Sleep till dawn"):
+		return _fail("it is a place for the night")
+	if _turn() < turn + 1000:
+		return _fail("the night goes by, or a part of it")
+	await _shot("landmarks_slept")
+	game.landmark_line("night")
+	line = game.landmark_line("crew")
+	await get_tree().create_timer(0.4).timeout
+	if not line.contains("fire true"):
+		return _fail("somebody sits at the fire: " + line)
+	await _shot("landmarks_guests")
 	await _finish()
 
 

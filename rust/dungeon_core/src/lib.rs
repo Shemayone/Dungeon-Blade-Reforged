@@ -69,6 +69,7 @@ pub mod haunt;
 pub mod hints;
 pub mod hire;
 pub mod keepers;
+pub mod landmarks;
 pub mod later;
 pub mod leads;
 pub mod legacy;

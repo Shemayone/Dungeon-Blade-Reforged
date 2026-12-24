@@ -499,6 +499,7 @@ after a change to any of them.
 | `land.png` | The country, 1896×1037. The middle of hexagon (q, r) is at x = 48 + 72q, y = 42 + 83r, 41 lower in odd columns. Imported with mipmaps, for the view of the whole map. |
 | `marks.png` | 6×4 frames of 96×90: the camp, the twelve fields in their order, cairns, barrows, maze and deep for the lands beyond, the town of one ending, a lone cairn, two and three, and the village |
 | `tombs.png` | Four frames of 96×90 like them, a lone tomb each, in the order of `Tomb` in `wayside.rs` |
+| `landmarks.png` | Two frames like them, the stone circle and the ruined tower, in the order of `Landmark` in `landmarks.rs` |
 
 | Sheet in `surface/` | Frames |
 | --- | --- |
@@ -507,6 +508,8 @@ after a change to any of them.
 | `cairn.png` | Two 192×192 hills crowned by loose stone |
 | `crown.png` | A 1536×1536 transparent sheet of wind-cut turf and broken stone courses from `moor.py`. The round hill sits under the richest mounds on a new field. |
 | `ground.png` | Eleven kinds of ground down the sheet, 512×512 each, from `moor.py`: heather, bracken, sedge, scree, high turf, peat, bog, shallow and deep water, ploughland and bare rock. Each is sixteen patches of 4×4 tiles, one for every set of sides the same ground goes on to (north, east, south, west are bits 0 to 3). Open sides are ragged and transparent. `Art::ground_layers` picks them for the field and the travel map. |
+| `circle.png` | 14 frames of 64×96 from `landmarks.py`: the twelve of the Counting Stones from the north round by the east, the one in the middle, the soft earth. The tile it stands on is at the middle of the foot |
+| `tower.png` | 9×17 frames of 64×96 from `landmarks.py`: the Toll Tower a tile to a frame as its plan in `data/landmarks.ron` has it, then its floor the same way, then four frames of the fire. Paint it again after changing the plan |
 | `growth.png` | 8×6 frames of 64×72 from `growth.py` (`ONLY=growth python3 tools/art/build.py --extra`), eight looks across: oak, pine, thorn, dead tree, hedge, crag. The tile it stands on is at the middle of its foot, and `Art::growth` lets it lean over the tiles behind. |
 | `herbs.png` | Five frames of 32×32 from `herbs.py` (`ONLY=herbs`), a plant each in the order of `Plant`: bog herbs, woundwort, vervain, monkshood, and a pine stump bleeding resin |
 | `old_road.png` | Three sets of 16 transparent 32×32 paving fragments from `moor.py`. Edge bits run north, east, south and west. The moor and travel map use the same stone courses. |
