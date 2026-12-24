@@ -402,6 +402,9 @@ impl World {
             detail.push(w.legend.clone());
         }
         detail.extend(notes);
+        if lessons.is_empty() {
+            detail.clear();
+        }
         let (first, leave) = match who {
             Teacher::People(p) => (self.first_page(p), self.parting(p)),
             Teacher::Stall(s) => (

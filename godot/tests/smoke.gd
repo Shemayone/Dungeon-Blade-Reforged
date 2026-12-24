@@ -6301,7 +6301,7 @@ func _run_trainer() -> void:
 	await _say("I’d like to speak to")
 	await _say("What would you teach me")
 	var page: String = game.dialogue_line()
-	if not page.contains("Learn(People(Fighter), Skill(Melee))") or not page.contains("Skill(Dodge)"):
+	if not page.contains("Learn(People(Fighter), Skill(Melee))") or not page.contains("Attribute(Strength)"):
 		return _fail("ask the trainer what she teaches")
 	await _shot("lessons")
 	var purse := _silver("purse") + _silver("banked")
@@ -6311,7 +6311,7 @@ func _run_trainer() -> void:
 	page = game.dialogue_line()
 	if not page.contains("kicks your back foot") or page.contains("Learn(People(Fighter), Skill("):
 		return _fail("one skill a visit")
-	if not page.contains("Attribute(Agility)"):
+	if not page.contains("Attribute(Strength)"):
 		return _fail("an attribute is a lesson of its own")
 	await _shot("training")
 	await _key(KEY_ESCAPE)
