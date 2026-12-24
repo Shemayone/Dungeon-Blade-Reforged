@@ -409,7 +409,9 @@ impl World {
             if let Some(c) = self.structure(s).container {
                 gone.extend(self.container(c).items().iter().map(|(id, _, _)| *id));
             }
-            if kind.is_openable() && kind != StructureKind::Door {
+            if (kind.is_openable() || kind == StructureKind::PitGrave)
+                && kind != StructureKind::Door
+            {
                 let st = &mut self.structures[s.0 as usize];
                 st.state = OpenState::Open;
                 st.locked = false;

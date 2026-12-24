@@ -714,8 +714,10 @@ impl World {
     }
 
     fn grave_goods(&mut self, burial: Burial, id: StructureId) -> Vec<Find> {
-        self.goods_table_at(self.structure(id).pos)
-            .roll(&mut self.play_rng, burial)
+        let at = self.structure(id).pos;
+        let mut finds = self.goods_table_at(at).roll(&mut self.play_rng, burial);
+        self.age_of_goods(at, &mut finds);
+        finds
     }
 
     /// Scale a rival's estimate by the expected number of offerings.
@@ -799,6 +801,10 @@ impl World {
         let Some(burial) = self.structures[id.0 as usize].burial.take() else {
             return;
         };
+        self.structures[id.0 as usize].burial = Some(burial);
+        let dead = self.dead_in(id);
+        self.structures[id.0 as usize].burial = None;
+        let mut up = false;
         let at = self.structure(id).pos;
         let lying = if let Some(lying) = burial.lying {
             lying
@@ -835,7 +841,16 @@ impl World {
                     .find(|p| self.is_passable(*p) && self.actor_at(*p).is_none());
                 let riser = free.and_then(|p| self.spawn_actor(ActorKind::BoneWalker, p));
                 if let Some(riser) = riser {
-                    say(events, "What lay under the lid sits up, and climbs out.");
+                    up = true;
+                    let pit = self.structure(id).kind == StructureKind::PitGrave;
+                    say(
+                        events,
+                        if pit {
+                            &crate::remains::words().riser
+                        } else {
+                            "What lay under the lid sits up, and climbs out."
+                        },
+                    );
                     self.rise(riser, events);
                 } else {
                     say(events, "Something shifts among the bones, and is still.");
@@ -901,6 +916,7 @@ impl World {
                 );
             }
         }
+        self.dead_unsealed(id, dead, up);
     }
 
     /// A creature that was not there a moment ago, already after the

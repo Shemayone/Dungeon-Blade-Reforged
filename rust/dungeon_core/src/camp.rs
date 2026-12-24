@@ -1871,7 +1871,7 @@ impl World {
         if self.promised(id) && self.carried_items().contains(&id) {
             return Some(&crate::story::words().patron.not_sold);
         }
-        if let Some(why) = self.blade_not_sold(id) {
+        if let Some(why) = self.blade_not_sold(id).or_else(|| self.bones_not_sold(id)) {
             return Some(why);
         }
         if trader == Trader::Farrier && self.not_iron(id) {
@@ -1911,6 +1911,7 @@ impl World {
         // never for sale.
         if self.promised(id)
             || self.blade_not_sold(id).is_some()
+            || self.bones_not_sold(id).is_some()
             || self.item(id).kind == ItemKind::SealStone
         {
             return None;

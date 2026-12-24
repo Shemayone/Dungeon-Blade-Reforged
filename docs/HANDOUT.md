@@ -535,6 +535,21 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The dead in their graves, 24 December 2026 (save version 83)
+
+Petr: "Tombs and cairns will hold skeletons in sarcophagus or in other burial vessels or pits (some bronze age cainrs will need shovel to excavate them from the ground and pc can use speak with the dead for example on them.", "or take their remains", "some tombs will have urns (not the bronze age) wih ash".
+
+- **Built:** `remains.rs` with `data/remains.ron` and `data/text/remains.ron`, `graves.rs` in the front end, `structures/graves.png` and the bundle of bones from `tools/art/remains.py`, the encyclopedia page `bones` and additions to six others, scripted run `remains`.
+- **Every grave has one person in it,** with a trade, a death, somebody who buried them, a fear and a name. The bones show the trade and the death to whoever looks, so the two can be read before anybody speaks. The dead answer four of the twelve questions with this. The other eight answer as before.
+- **Nobody is rolled when a field is made.** Who lies where follows from the seed and the place, so older saves have their dead too and no field changed. It is written down when a grave is opened or spoken to.
+- **The Bronze Age cairns are picked from the cairns that have no urns.** That keeps Petr's rule without taking a burial out of any field, and the loot stays what it was. Nothing found in them is of iron.
+- **About a quarter of them have a pit grave,** dug out in 30 turns with a shovel and with nothing else. The rest have a stone cist as before. The number was measured with 600 scripted expeditions of looters without a shovel for each setting: with the pits twice as common the median haul fell from 167 to 160 and more of them died, at this number it is 166.
+- **One answer each still holds,** and goes with the bones: a skeleton that has answered in its grave does not answer again anywhere else.
+- **Taking bones costs a point of dread and disturbs the mound.** Laying them in an empty grave gives the point back. Laid on the ground they can be raised or cut up like any remains. The witch pays two silver, which is less than nearly anything else of that weight.
+- **Ash speaks and does not get up.** It leaves its grave in its urn, with the lifting that was there already.
+- **Those with a name** cannot be sold, raised, cut up or burst, so that nobody loses bones that something else needs. The four lone tombs have one each.
+- **Owed:** the dead master of the trainers plan, which adds a name to `Named` and brings the body back.
+
 ### Trainers, and no more development points, 24 December 2026 (save version 82)
 
 Petr: "silver only, but through trainers some trainers will teach only up to certain degree. For example Varashi will teach up to three meele. Best trainer for meele will have to be ressurected." Then "Build it as listed" to the list of trainers and prices.

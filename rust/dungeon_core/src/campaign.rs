@@ -1449,6 +1449,7 @@ impl Bot {
                     && matches!(
                         s.kind,
                         StructureKind::Sarcophagus
+                            | StructureKind::PitGrave
                             | StructureKind::Coffin
                             | StructureKind::Urn
                             | StructureKind::Chest
@@ -1620,8 +1621,10 @@ impl Bot {
     /// nearby wall finds. An empty decoy gives the direction to search.
     fn search_grave(&mut self, w: &mut World, id: StructureId) {
         let st = w.structure(id);
-        if st.kind != StructureKind::Sarcophagus
-            || st.state != OpenState::Open
+        if !matches!(
+            st.kind,
+            StructureKind::Sarcophagus | StructureKind::PitGrave
+        ) || st.state != OpenState::Open
             || !st.pos.is_adjacent(w.player().pos)
             || self.spent()
             || w.over.is_some()
@@ -1676,6 +1679,7 @@ impl Bot {
                 let offered = w.interactions_at(at);
                 let pick = [
                     Interaction::Work(Job::PryLid),
+                    Interaction::Work(Job::DigGrave),
                     Interaction::Open,
                     Interaction::Unlock,
                     Interaction::Rummage,

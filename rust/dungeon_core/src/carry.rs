@@ -449,10 +449,14 @@ impl World {
         };
         // What is in it was always in it.
         self.unseal(id, events, false);
+        let ash = self.settle_dead(id);
         let Some(item) = self.spawn_item(ItemKind::Urn, ItemLocation::Equipped(hand)) else {
             return cost::FREE;
         };
         self.items[item.0 as usize].container = storage;
+        if let Some(dead) = ash {
+            self.items[item.0 as usize].fuel = dead.code();
+        }
         self.remove_structure(id);
         events.extend(storage.map(Event::ContainerClosed));
         events.push(Event::Message(format!(
@@ -650,7 +654,8 @@ impl World {
         let (kind, at, storage) = (st.kind, st.pos, st.container);
         // A lid already off, or a chest left open, is looked into the
         // same way as what lies on an altar.
-        let lidless = (kind.is_openable() || kind == StructureKind::Reliquary)
+        let lidless = (kind.is_openable()
+            || matches!(kind, StructureKind::Reliquary | StructureKind::PitGrave))
             && st.state == OpenState::Open
             && storage.is_some();
         if kind == StructureKind::Reliquary && !lidless {

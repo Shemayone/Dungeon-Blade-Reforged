@@ -244,11 +244,12 @@ impl World {
                     return Err("The bones you called already stand.".into());
                 }
                 self.structures()
-                    .filter(|(_, s)| {
+                    .filter(|(id, s)| {
                         !s.gone
                             && !s.hidden
                             && near(s.pos)
                             && s.kind == StructureKind::Remains
+                            && !self.is_named_body(*id)
                             && self.free_beside(s.pos).is_some()
                     })
                     .min_by_key(|(id, _)| id.0)
@@ -439,21 +440,13 @@ impl World {
         let Some(burial) = self.structure(grave).burial else {
             return;
         };
-        let t = crate::text::text();
-        let mixed = (grave.0 as u64 ^ self.levels.len() as u64 ^ 0x51_7CC1)
-            .wrapping_mul(0x2545_F491_4F6C_DD1D)
-            >> 24;
-        let given = if t.dead_given.is_empty() {
-            "No-Name".to_string()
-        } else {
-            t.dead_given[(mixed % t.dead_given.len() as u64) as usize].clone()
+        let Some(dead) = self.dead_in(grave) else {
+            // A thing was buried here, and things have no names.
+            say(events, format!("No name comes. {}", lies(burial.lying)));
+            return;
         };
-        let name = if t.dead_epithets.is_empty() {
-            given
-        } else {
-            let n = ((mixed >> 16) % t.dead_epithets.len() as u64) as usize;
-            format!("{given} {}", t.dead_epithets[n])
-        };
+        self.name_is_known(grave);
+        let name = dead.name();
         let rank = burial.rank.name();
         let article = if rank.starts_with(['a', 'e', 'i', 'o', 'u']) {
             "an"

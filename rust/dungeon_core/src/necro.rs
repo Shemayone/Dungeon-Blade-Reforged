@@ -11,6 +11,7 @@ use crate::entity::{
 };
 use crate::geom::{Dir8, GridPos};
 use crate::noise::Sound;
+use crate::remains::{Dead, Speaker};
 use crate::rite::{Question, RiteRow};
 use crate::rules::Skill;
 use crate::spells::{Aim, Power, School, Spell};
@@ -320,6 +321,22 @@ impl Necro {
 }
 impl Necro {
     /// Whether a body has been made use of already.
+    /// Whether a body has given its answer.
+    pub(crate) fn has_spoken(&self, body: StructureId) -> bool {
+        self.asked.contains(&body)
+    }
+
+    pub(crate) fn silence(&mut self, body: StructureId) {
+        self.asked.push(body);
+    }
+
+    /// Somebody else is laid where a body was.
+    pub(crate) fn forget_body(&mut self, body: StructureId) {
+        self.spent.retain(|b| *b != body);
+        self.asked.retain(|b| *b != body);
+        self.origins.retain(|(b, _)| *b != body);
+    }
+
     pub(crate) fn is_spent(&self, body: StructureId) -> bool {
         self.spent.contains(&body)
     }
@@ -386,6 +403,14 @@ impl World {
             .chain(around(at))
             .find(|&p| self.creature_can_enter(p))
     }
+    /// Whoever lies at a place and has yet to speak.
+    pub(crate) fn body_that_speaks(&self, at: GridPos) -> Option<StructureId> {
+        self.necro_body(at, true)
+            .filter(|b| !self.magic.necro.asked.contains(b))
+    }
+    /// A body at a place: with `closed`, one that is still shut in. What
+    /// raises, cuts or bursts a body asks for an open one, and is never
+    /// given anybody with a name.
     fn necro_body(&self, at: GridPos, closed: bool) -> Option<StructureId> {
         let c = self.levels.get(at.level)?.cell(at.x, at.y)?;
         c.structures.iter().copied().rev().find(|&id| {
@@ -393,12 +418,18 @@ impl World {
             if s.gone || s.hidden || self.magic.necro.spent.contains(&id) {
                 return false;
             }
+            if s.kind.is_burial() && self.dead_in(id).is_none() || !closed && self.is_named_body(id)
+            {
+                return false;
+            }
             use StructureKind::*;
             match s.kind {
                 Remains | DeadLooter | StructureKind::Dressing(crate::entity::Dressing::Bones) => {
                     true
                 }
-                Coffin | Sarcophagus | Niche => closed || s.state == OpenState::Open || s.broken,
+                Coffin | Sarcophagus | Niche | PitGrave => {
+                    closed || s.state == OpenState::Open || s.broken
+                }
                 Grave | Urn => closed,
                 _ => false,
             }
@@ -476,13 +507,7 @@ impl World {
             RaiseDead if self.necro_body(a.at, false).is_none() => "remains",
             AssembleUndead if self.companion().is_some() || n.travelling.is_some() => "one",
             AssembleUndead if n.prepared.is_none() => "prepare_first",
-            SpeakWithTheDead
-                if self
-                    .necro_body(a.at, true)
-                    .is_none_or(|b| n.asked.contains(&b)) =>
-            {
-                "silent"
-            }
+            SpeakWithTheDead if self.speaker_at(a.at).is_none() => "silent",
             BorrowedEyes if servant.is_none() && !self.necro_skull(a.at) => "skull",
             CorpseExplosion if servant.is_some_and(|f| f.until.is_none()) => "protected",
             CorpseExplosion if servant.is_none() && self.necro_body(a.at, false).is_none() => {
@@ -614,8 +639,11 @@ impl World {
                 }
             }
             SpeakWithTheDead => {
-                if let Some(b) = self.necro_body(p, true) {
-                    self.magic.necro.asked.push(b);
+                if let Some(b) = self.speaker_at(p) {
+                    if let Speaker::Body(id) = b {
+                        self.magic.necro.asked.push(id);
+                    }
+                    self.has_answered(b, false);
                     if reverse {
                         if self.whisperer_comes(None, events) {
                             self.sorcery.unbindable = true;
@@ -758,7 +786,10 @@ impl World {
         let grade = if self.necro_body(p, true).is_some_and(|b| {
             matches!(
                 self.structure(b).kind,
-                StructureKind::Grave | StructureKind::Coffin | StructureKind::Sarcophagus
+                StructureKind::Grave
+                    | StructureKind::Coffin
+                    | StructureKind::Sarcophagus
+                    | StructureKind::PitGrave
             )
         }) || (p.level > 0 && self.zone_at(p) != 0)
         {
@@ -840,17 +871,35 @@ impl World {
         }
         say(events, "burst");
     }
-    fn necro_answer(&mut self, b: StructureId, option: u8, events: &mut Vec<Event>) {
-        let at = self.structure(b).pos;
+    #[cfg(test)]
+    pub(crate) fn answer_for_test(&mut self, who: Speaker, option: u8, events: &mut Vec<Event>) {
+        if let Speaker::Body(id) = who {
+            self.magic.necro.asked.push(id);
+        }
+        self.has_answered(who, false);
+        self.necro_answer(who, option, events);
+    }
+    fn necro_answer(&mut self, who: Speaker, option: u8, events: &mut Vec<Event>) {
+        let at = self.speaker_pos(who);
+        let dead = self.dead_of(who);
         if let Some(&question) = Question::ALL.get(option as usize) {
-            self.the_dead_answer(b, question, events);
+            self.the_dead_answer(who, question, events);
             return;
         }
-        let kind = self.origin(b);
+        let body = match who {
+            Speaker::Body(b) => Some(b),
+            Speaker::Thing(_) => None,
+        };
+        let kind = body.map_or(ActorKind::BoneWalker, |b| self.origin(b));
         let answer = match option {
+            4 if dead.is_some() => {
+                self.has_answered(who, true);
+                dead.map_or(String::new(), Dead::tells_who)
+            }
+            5 if dead.is_some() => dead.map_or("", Dead::tells_burial).to_string(),
             4 => msg("was").replace("{name}", kind.name()),
             5 => {
-                if self.structure(b).burial.is_some() {
+                if body.is_some_and(|b| self.structure(b).burial.is_some()) {
                     msg("kin")
                 } else {
                     msg("alone")
@@ -883,15 +932,20 @@ impl World {
                     msg("alone")
                 }
             }
+            7 if dead.is_some_and(Dead::is_ash) => dead.map_or("", Dead::tells_fear).to_string(),
             7 => {
-                if kind.stats().is_some_and(|s| s.bone) {
+                let weak = if kind.stats().is_some_and(|s| s.bone) {
                     msg("blunt")
                 } else {
                     msg("fire")
+                };
+                match dead {
+                    Some(dead) => format!("{} {weak}", dead.tells_fear()),
+                    None => weak,
                 }
             }
             8 => {
-                self.the_dead_answer(b, Question::WhereIsTheWay, events);
+                self.the_dead_answer(who, Question::WhereIsTheWay, events);
                 return;
             }
             9 => {
@@ -899,10 +953,12 @@ impl World {
                 msg("name")
             }
             _ => {
-                if self.room_to_raise()
-                    && self.necro_body(at, false) == Some(b)
-                    && self.near_space(at).is_some()
-                {
+                let willing = body.filter(|b| {
+                    self.room_to_raise()
+                        && self.necro_body(at, false) == Some(*b)
+                        && self.near_space(at).is_some()
+                });
+                if let Some(b) = willing {
                     self.raise_body(b, rules().raise, false, events);
                     msg("willing")
                 } else {
@@ -1438,7 +1494,7 @@ impl World {
             Some((b.at, b.cargo, b.cap))
         }
     }
-    fn drop_cargo(&mut self, c: ContainerId, p: GridPos) {
+    pub(crate) fn drop_cargo(&mut self, c: ContainerId, p: GridPos) {
         for (i, _, _) in self.container(c).items() {
             self.detach(i);
             self.reattach(i, ItemLocation::Ground(p), None);

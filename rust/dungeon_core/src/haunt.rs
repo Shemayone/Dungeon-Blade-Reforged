@@ -465,8 +465,10 @@ impl World {
         if let Some((_, st)) = self
             .structures()
             .filter(|(_, st)| {
-                st.kind == StructureKind::Sarcophagus
-                    && !st.gone
+                matches!(
+                    st.kind,
+                    StructureKind::Sarcophagus | StructureKind::PitGrave
+                ) && !st.gone
                     && near(st.pos)
                     && st.burial.is_some_and(|b| b.lying.is_some())
             })
