@@ -536,8 +536,9 @@ about a minute and a half), or one looter with the name after it.
 `sculpt.py` models a body four times finer than the sheet and reduces it,
 `heroes.py` holds the looters and their gear, `folk.py` the people and
 `beasts.py` the creatures. `FALLEN` in `beasts.py` names those that do
-not fall on their backs. Not redrawn: the hired hands, Maelis, the Wyrm
-and the Whisperers.
+not fall on their backs. `company.py` holds the hired hands, the man at the
+hiring post, Maelis (chained, asleep and awake) and the three Whisperers,
+whose frames are still, speaking, kneeling and watching. Not redrawn: the Wyrm.
 
 - Same names, frames and sizes as the old sheets, except that there is no
   `_a`: the game mirrors `_d`.

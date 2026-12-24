@@ -11,8 +11,8 @@ import numpy as np
 from PIL import Image
 
 import heroes
-from folk import MAN, WOMAN, coat, cloak, face, legs, mail
-from heroes import (Fig, FIRE, FIRES, GOLD, HEX, arm, belt, bracer, chest, closed, fist_at, fore, hang, held, keys, leg, neck,
+from folk import coat, face, legs, mail
+from heroes import (Fig, FIRE, FIRES, GOLD, HEX, arm, belt, chest, closed, fist_at, fore, hang, held, keys, leg, neck,
                     shoe)
 
 
@@ -603,14 +603,12 @@ def apparition(make, ink):
         down = pose == KNEELING
         upper = make(pose).done(0)
         im = shroud(ink, down).done(pose)
-        im.alpha_composite(Image.fromarray(fade_waist(np.asarray(upper).copy())), (0, 0)) if not down else im.alpha_composite(
-            Image.fromarray(fade_waist(np.asarray(upper).copy())).crop((0, 0, 61, 52)), (3, 12))
+        if down:
+            im.alpha_composite(upper.crop((0, 0, 61, 52)), (3, 12))
+        else:
+            im.alpha_composite(upper)
         out.append(thin(im, ink, pose))
     return out
-
-
-def fade_waist(a):
-    return a
 
 
 def thin(im, ink, pose):
