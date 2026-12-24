@@ -779,7 +779,9 @@ impl INode2D for Game {
                         || (st.gone
                             && matches!(
                                 st.kind,
-                                StructureKind::CampFolk(_) | StructureKind::Dweller(_)
+                                StructureKind::CampFolk(_)
+                                    | StructureKind::Dweller(_)
+                                    | StructureKind::Sought(_)
                             ))
                         || (st.kind == StructureKind::Remains && self.feedback.falling_at(pos))
                     {
@@ -838,6 +840,12 @@ impl INode2D for Game {
                     }
                     if let StructureKind::Landmark(_) = st.kind {
                         if !self.landmark_piece(&mut canvas, pos, hovered, beat) {
+                            paint::structure(&mut canvas, st, at);
+                        }
+                        continue;
+                    }
+                    if let StructureKind::Sought(who) = st.kind {
+                        if !self.art.sought(&mut canvas, who, hovered, at) {
                             paint::structure(&mut canvas, st, at);
                         }
                         continue;
@@ -4608,6 +4616,21 @@ impl Game {
         GString::from(self.world.village_line_qa().as_str())
     }
 
+    /// The jobs of the village: `what` moves them on, as `World::qa_jobs`
+    /// tells. For the test scripts.
+    #[func]
+    fn jobs_line(&mut self, what: GString) -> GString {
+        let what = what.to_string();
+        if !what.is_empty() {
+            let Some(events) = self.world.qa_jobs(&what) else {
+                return GString::from("refused");
+            };
+            self.qa_moved(events);
+        }
+        self.refresh_ui();
+        GString::from(self.world.jobs_line().as_str())
+    }
+
     /// Goes up to somebody of the village and speaks to them.
     #[func]
     fn village_talk(&mut self, id: GString) -> bool {
@@ -8140,7 +8163,16 @@ impl Game {
             }
         }
         let abroad = self.world.abroad().is_some();
+        let stood = self.world.player().pos;
         let events = self.perform_recorded(action);
+        // A bed somebody offers may be at the other end of the village.
+        if matches!(action, Action::Say(_)) && self.world.player().pos != stood {
+            let target = self.player_pixel_center();
+            if let Some(camera) = &mut self.camera {
+                camera.set_position(target);
+                camera.reset_smoothing();
+            }
+        }
         if matches!(
             action,
             Action::AnswerGhost(..)

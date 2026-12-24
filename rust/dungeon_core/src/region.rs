@@ -444,6 +444,7 @@ pub struct Traveller {
     landmarks: crate::landmarks::Lore,
     village: crate::village::Village,
     moves_seen: crate::melee::Seen,
+    jobs: crate::jobs::Jobs,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
 }
@@ -920,6 +921,7 @@ impl World {
             landmarks: std::mem::take(&mut self.landmarks.lore),
             village: std::mem::take(&mut self.village),
             moves_seen: std::mem::take(&mut self.melee.seen),
+            jobs: std::mem::take(&mut self.jobs),
             slot: self.here_slot(),
         }
     }
@@ -1089,6 +1091,7 @@ impl World {
         self.landmarks.lore = t.landmarks;
         self.village = t.village;
         self.melee.seen = t.moves_seen;
+        self.jobs = t.jobs;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;
         self.blade.camp = t.blade;

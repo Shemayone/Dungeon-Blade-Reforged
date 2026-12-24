@@ -71,6 +71,12 @@ const Vocabulary = (() => {
             Slab: "through the slab", Hall: "in the last hall", Dark: "elsewhere underground",
             Sky: "under the open sky", Fire: "at the king’s fire",
         },
+        Step: {
+            Unasked: "not asked for yet", Gone: "Corm has left, nobody has asked", Asked: "asked for",
+            Marked: "the mound is known", Found: "found", Well: "ended as it was asked",
+            Other: "ended another way", Ill: "ended badly",
+        },
+        Regard: {Shunned: "shunned", Stranger: "a stranger", Known: "known and liked", Own: "one of theirs"},
         Skill: Object.fromEntries(["Might", "Melee", "Toil", "Stealth", "Marksmanship", "Dodge", "Packing",
             "Brawn", "Stamina", "Lore", "Crafting", "Witchcraft", "Detection", "Healing", "Poisons", "Bargain",
             "Guts", "Empathy"].map(k => [k, k])),
@@ -136,6 +142,13 @@ const Vocabulary = (() => {
         KnowsWho: {label: "The looter knows who opened the gate", group: "The castle gate"},
         KnowsNotWho: {label: "The looter does not know who opened the gate", group: "The castle gate", not: "KnowsWho"},
         Proof: {label: "There is proof enough for the chamberlain", group: "The castle gate"},
+        Glove: {label: "The other glove (Nan) is", takes: "many", of: "Step", group: "The village"},
+        Hand: {label: "The hand in the strip (Hob) is", takes: "many", of: "Step", group: "The village"},
+        Water: {label: "The water carrier (Edric) is", takes: "many", of: "Step", group: "The village"},
+        Ham: {label: "The ham (Ibb) is", takes: "many", of: "Step", group: "The village"},
+        Corm: {label: "The search for Corm (Sele) is", takes: "many", of: "Step", group: "The village"},
+        Hallams: {label: "The Hallams (Hob) are", takes: "many", of: "Step", group: "The village"},
+        Regarded: {label: "To the village the looter is", takes: "many", of: "Regard", group: "The village"},
     };
 
     const deeds = {
@@ -191,11 +204,37 @@ const Vocabulary = (() => {
         Steady: ["Maelis steadies the looter", "Maelis"],
         WeightCheap: ["Buy Tam’s door weight for what he asks", "Tam"],
         WeightFair: ["Pay Tam what the door weight is worth", "Tam"],
+        GloveAsk: ["Take on the search for the other glove", "Nan"],
+        GloveHill: ["Learn where the woman with the pickaxe went", "Diggers"],
+        GloveTrue: ["Give Nan the glove and the truth", "Nan"],
+        GloveTam: ["Give the glove to Tam", "Tam"],
+        GloveLie: ["Lie to Nan about the lady", "Nan"],
+        HandAsk: ["Take on the hand in the strip", "Hob"],
+        HandGood: ["Put a grave good in the hand", "Hob"],
+        HandLoaf: ["Put a loaf in the hand", "Hob"],
+        WaterAsk: ["Take on the search for the carrier’s hill", "Farrier"],
+        WaterHill: ["Learn where the carrier was buried", "Diggers"],
+        WaterTrue: ["Edric takes the dagger back", "Farrier"],
+        WaterStay: ["Edric leaves the washer in the well", "Farrier"],
+        HamTake: ["Take the ham up to camp", "Alewife"],
+        HamGive: ["Give the ham to the left-handed man", "Clerk"],
+        HamTell: ["Tell the left-handed man that she knows", "Clerk"],
+        HamEat: ["Eat the ham", "Clerk"],
+        CormAsk: ["Take on the search for Corm", "Sele"],
+        CormHill: ["Learn where Corm was left", "Clerk"],
+        CormHome: ["Send Corm home", "Corm"],
+        CormStay: ["Send Corm to a better crew", "Corm"],
+        CormShirt: ["Give Sele the shirt", "Sele"],
+        HallamAsk: ["Ask after the Hallams", "Hob"],
+        HallamRoll: ["Learn where the Hallams went", "Clerk"],
+        HallamTrue: ["Read Sele the letter, and get the key", "Sele"],
+        HallamHope: ["Let Sele hope for the Hallams", "Sele"],
+        CroftBed: ["Sleep at the croft until morning", "Sele"],
     };
 
     // The rules look these up by name, so they can be rewritten and moved
     // but not removed.
-    const fixed = ["gate_you", "mae_never", "mae_slept", "mae_what", "mae_written", "rad_ask", "snuff_peg",
+    const fixed = ["corm_lie", "corm_missed", "gate_you", "mae_never", "mae_slept", "mae_what", "mae_written", "rad_ask", "snuff_peg",
         "threlk_letter", "threlk_night", "wy_h2", "wy_open", "wy_owe", "wy_s1", "wy_s3", "wy_t_breath",
         "wy_t_hands", "wy_t_her", "wy_t_holds"];
 

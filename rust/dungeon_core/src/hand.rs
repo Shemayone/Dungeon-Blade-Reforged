@@ -690,6 +690,7 @@ impl World {
             );
         }
         events.push(Event::Message(line));
+        self.village_hears(crate::jobs::News::Hand, events);
         self.hand_gives_piece(i, events);
         self.spread_stops(self.hands[i].kind, events);
         let p = self.player_mut();

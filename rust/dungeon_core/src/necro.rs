@@ -381,7 +381,7 @@ impl World {
             _ => 4,
         }
     }
-    fn companion(&self) -> Option<ActorId> {
+    pub(crate) fn companion(&self) -> Option<ActorId> {
         self.magic
             .necro
             .servants
