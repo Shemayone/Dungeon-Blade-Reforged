@@ -151,6 +151,18 @@
             death: "The ghoul curls up like a burnt leaf.",
         ),
         (
+            id: "half_hand",
+            name: "half-hand",
+            plural: "half-hands",
+            family: RisenDead,
+            tier: 3,
+            examine: "She has worn a ring into the floor with her feet, about four paces across. Two fingers and the heel of the left hand close the grip. Whatever you do with your weight, the point of her sword does something about it.",
+            tell: "A pipe bowl's worth of ash on a flat hilltop, and one track going in.",
+            lore: "[master] taught a spear company to stand, and [lover] with them. She went under the hill alone to look at a guard that nobody had described to her properly. She got her look at it.",
+            heard: ["Somebody {dir} takes two steps, and stops, and takes the same two back.", "A blade is drawn slowly along a stone {dir}."],
+            death: "She looks at where your feet are. Then the bones come down all together.",
+        ),
+        (
             id: "ghoul_king",
             name: "ghoul king",
             plural: "ghoul kings",

@@ -336,6 +336,12 @@ for `portraits/maelis_sleeping.png` and `portraits/maelis.png`. Use
 The HUD draws them at double size between the minimap and the hand bar.
 `tools/art/vergevil.py` draws `portraits/vergevil.png` and his four 64×64 frames in
 `creatures/vergevil.png`, in moss wool over old mail. Rebuild with `ONLY=vergevil`.
+`tools/art/odrun.py` draws his teacher twice: `portraits/odrun.png` and the four
+64×64 frames of `creatures/odrun.png` for her life in camp, and
+`creatures/half_hand.png` for the way she is met under the hill. The left hand has
+two fingers in all of them. Rebuild with `ONLY=odrun`. The figures of the other art
+style are `odrun` in `folk.py` and `half_hand` in `beasts.py`
+(`python3 tools/art/heroes_build.py odrun half_hand`).
 
 `portraits/taranor.png` is their father, lit from his left as in the prologue film.
 Run `ONLY=king_portrait python3 tools/art/build.py --extra` for him.

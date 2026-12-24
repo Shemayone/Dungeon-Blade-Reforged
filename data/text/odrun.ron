@@ -1,0 +1,33 @@
+// The dead master of melee. What is said about her and by her is in
+// `talk` of leads.ron, what she says as a trainer in trainers.ron.
+(
+    title: "Somebody who made him sweep",
+    giver: "[fighter]",
+    pin: "Where [master_short] went in",
+    // The Leads page, by how far it has come. Raised and buried are the
+    // two ends of it.
+    steps: {
+        Asked: "[master] taught [lover], and [lover] taught [fighter]. She went into a barrow by herself and did not come out. [lover] knows the hill. So do the old diggers, for silver.",
+        Marked: "She went in to see how one of the dead stood. She is still in there, in the chamber furthest from the door, and nobody has told her that she can stop.",
+        Down: "[master_short] is down. [witch] can bring her back if I bring all of her, and her sword. It costs silver and some of my breath, which I will not get back. Or I can lay her bones in an empty grave and leave her there.",
+        Rite: "[witch] has her. It will be morning before she sits up.",
+        Home: "[master_short] lives in [camp] now, by the hiring post. She teaches Melee and Dodge for silver, further than anybody else can.",
+        Buried: "I laid [master] in a grave with sides to it. What she knew about swords is in there with her.",
+    },
+    lies_in: "The hill is in {field}. It is marked on the map there.",
+    falls: "Her sword stops a hand’s breadth from your neck. She looks at where your feet are. Then whatever was holding her up lets go, and the bones come down all together, with the sword on top.",
+    stirs: "Somebody is standing in the middle of the floor with a sword held low. She looks at your feet first.",
+    home: "Somebody new is sitting on a crate by the hiring post, with a pipe. She has the clerk’s broom beside her, and two of the hands are sweeping.",
+    laid: "You put the skull in last and turn it to face the door. She would want to see who came in.",
+    sword: (
+        name: "sword with two grips",
+        history: "A plain steel sword, a little shorter than most. One edge has been sharpened so often that the blade is no longer straight. The other has never been used. The grip is wound for a hand with five fingers and, below that, for one with two.",
+    ),
+    sword_not_sold: "It is [master_short]’s. Nobody here would touch it.",
+    place: "Sword teacher",
+    greetings: {
+        "first": "She is sitting on a crate with her sword across her knees, and she does not get up. \"You’re the breath,\" says [master_short]. \"I can hear it. You had a cold in the autumn.\" She holds up her left hand and counts what is on it. \"Two. Good. Nobody’s been adding any.\"",
+        "again": "\"Weight’s on your heels.\" [master_short] has not looked up from her pipe. \"I heard you all the way across the grass.\"",
+        "heir": "\"You’re not the breath,\" says [master_short]. \"That one died. I had a stitch, just here, and then I didn’t.\" She takes her two fingers away from her ribs. \"Stand where I can see your feet.\"",
+    },
+)

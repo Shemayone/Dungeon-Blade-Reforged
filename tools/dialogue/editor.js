@@ -4,7 +4,7 @@ const {parse, write, inspect, kind, books, termsOf, changed: dirty} = DialogueBo
 const meetingLabels = {line:"Opening line", reply:"Player’s question", follow:"Speaker’s answer"};
 const portraits = ["fence", "smith", "outfitter", "keeper", "diggers", "bonesetter", "witch",
     "hiring", "keepers", "collector", "goldsmith", "varashi", "radnar", "vergevil", "speaking_blade",
-    "chamberlain", "maelis", "wyrm"];
+    "chamberlain", "maelis", "wyrm", "odrun"];
 const art = "../../godot/art/";
 const library = new Map();
 const disk = new Map(); // Handles of files that Save can write to.

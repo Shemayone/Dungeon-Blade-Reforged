@@ -984,6 +984,7 @@ impl World {
                             && a.kind
                                 .stats()
                                 .is_some_and(|s| s.family == Family::Risen && s.tier <= most)
+                            && a.kind != ActorKind::HalfHand
                             && self.hand_of(*id).is_none()
                             && self.hand_of_actor(*id).is_none()
                             && self.lord_of(*id).is_none()

@@ -25,6 +25,7 @@ use crate::entity::ItemKind;
 use crate::gate::{Clue, Gate};
 use crate::jobs::{Regard, Step};
 use crate::leads::{text, Known, Stage};
+use crate::odrun::Master;
 use crate::{check, Action, Background, Difficulty, Event, Skill, World};
 
 /// Who is spoken with.
@@ -68,10 +69,12 @@ pub enum Who {
     Sele,
     Tam,
     Nan,
+    /// The dead master of melee, once she is not (`odrun.rs`).
+    Master,
 }
 
 impl Who {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Fighter,
         Self::Lover,
         Self::Diggers,
@@ -98,6 +101,7 @@ impl Who {
         Self::Sele,
         Self::Tam,
         Self::Nan,
+        Self::Master,
     ];
 
     /// Who of these has the stall.
@@ -124,7 +128,8 @@ impl Who {
             | Self::Corm
             | Self::Sele
             | Self::Tam
-            | Self::Nan => None,
+            | Self::Nan
+            | Self::Master => None,
             Self::Farrier => Some(Trader::Farrier),
             Self::Alewife => Some(Trader::Alewife),
             Self::Keepers => Some(Trader::Keepers),
@@ -245,6 +250,16 @@ pub enum If {
     Hallams(Vec<Step>),
     /// What the village thinks of the looter.
     Regarded(Vec<Regard>),
+    /// How far it has come with the dead master of melee (`odrun.rs`), what
+    /// of hers the looter carries, and whose breath she has.
+    Master(Vec<Master>),
+    HerBones,
+    HerSword,
+    NoHerSword,
+    HerBreath,
+    /// Whether [fighter] is dead or gone for good.
+    FighterLost,
+    FighterLives,
 }
 
 impl If {
@@ -345,6 +360,12 @@ pub enum Does {
     HallamTrue,
     HallamHope,
     CroftBed,
+    /// The dead master of melee: spoken of, her hill told by [lover] or
+    /// sold by the diggers, and brought back.
+    OdrunAsk,
+    OdrunHill,
+    OdrunHillPaid,
+    OdrunRaise,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -555,6 +576,13 @@ impl World {
             | If::Corm(_)
             | If::Hallams(_)
             | If::Regarded(_) => self.jobs_condition(c),
+            If::Master(_)
+            | If::HerBones
+            | If::HerSword
+            | If::NoHerSword
+            | If::HerBreath
+            | If::FighterLost
+            | If::FighterLives => self.odrun_condition(c),
             _ => self.below_condition(c),
         }
     }
@@ -670,6 +698,7 @@ impl World {
                 Who::Fighter => self.fighter_near(),
                 Who::Lover => self.vergevil_position().is_some_and(|p| self.beside(p)),
                 Who::Guide => self.guide_near(),
+                Who::Master => self.odrun_position().is_some_and(|p| self.beside(p)),
                 _ => who.trader().is_some_and(|t| self.person_in_reach(t)),
             }
     }
@@ -704,6 +733,7 @@ impl World {
             Who::Elder | Who::King | Who::Lighter => self.below_speaker(who),
             Who::Chamberlain | Who::Claimant | Who::Doorkeeper => self.gate_speaker(who),
             Who::Wyrm | Who::Maelis => self.deep_speaker(who),
+            Who::Master => self.odrun_speaker(),
             who if who.of_village() => self.village_speaker(who),
             _ => {
                 let t = who.trader().expect("a trader");
@@ -734,7 +764,8 @@ impl World {
             | Who::Claimant
             | Who::Doorkeeper
             | Who::Wyrm
-            | Who::Maelis => Topic::Below(who),
+            | Who::Maelis
+            | Who::Master => Topic::Below(who),
             who if who.of_village() && !who.trader().is_some_and(|t| self.person_in_reach(t)) => {
                 Topic::Below(who)
             }

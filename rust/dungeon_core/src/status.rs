@@ -106,6 +106,7 @@ statuses! {
     Sick "sick" Bad,
     SporeLung "spore_lung" Bad,
     Drained "drained" Bad,
+    BreathGiven "breath_given" Bad,
     Chilled "chilled" Bad,
     Weakened "weakened" Bad,
     StrengthOwed "strength_owed" Bad,
@@ -507,6 +508,9 @@ impl World {
         }
         if health.drained > 0 {
             add(Status::Drained, new().set("n", health.drained));
+        }
+        if health.breath_given > 0 {
+            add(Status::BreathGiven, new().set("n", health.breath_given));
         }
         if health.chilled > 0 {
             let n = i32::from(health.chilled);
@@ -988,6 +992,7 @@ impl World {
                 h.sore_head = true;
                 h.spore_lung = true;
                 h.drained = 2;
+                h.breath_given = 1;
                 h.chilled = 1;
                 h.paralysed = 3;
                 h.numb = vec![20, 50];

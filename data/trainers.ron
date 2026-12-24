@@ -25,6 +25,9 @@
         (id: "varashi", who: People(Fighter), lessons: [
             (teaches: [Skill(Melee), Skill(Dodge)]),
         ]),
+        (id: "odrun", who: People(Master), lessons: [
+            (teaches: [Skill(Melee), Skill(Dodge)], master: true),
+        ]),
         (id: "farrier", who: People(Farrier), lessons: [
             (teaches: [Skill(Might), Skill(Crafting)]),
         ]),

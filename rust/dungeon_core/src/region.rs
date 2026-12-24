@@ -445,6 +445,7 @@ pub struct Traveller {
     village: crate::village::Village,
     moves_seen: crate::melee::Seen,
     jobs: crate::jobs::Jobs,
+    odrun: crate::odrun::Odrun,
     training: crate::trainer::Training,
     /// The ground they left, as [`World::here_slot`] numbers it.
     slot: u16,
@@ -923,6 +924,7 @@ impl World {
             village: std::mem::take(&mut self.village),
             moves_seen: std::mem::take(&mut self.melee.seen),
             jobs: std::mem::take(&mut self.jobs),
+            odrun: std::mem::take(&mut self.odrun),
             training: std::mem::take(&mut self.training),
             slot: self.here_slot(),
         }
@@ -1094,6 +1096,7 @@ impl World {
         self.village = t.village;
         self.melee.seen = t.moves_seen;
         self.jobs = t.jobs;
+        self.odrun = t.odrun;
         self.training = t.training;
         self.quests.camp = t.leads;
         self.elven.camp = t.elven;

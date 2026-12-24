@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 83;
+pub const VERSION: u32 = 84;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -123,7 +123,14 @@ const MIGRATIONS: &[Migration] = &[
     before_the_jobs,
     before_the_trainers,
     before_the_remains,
+    before_the_master,
 ];
+
+// A creature, a speaker and one of the named dead are appended.
+// restore_world_tail adds a camp where nobody has spoken of the master.
+fn before_the_master(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // Whose bones lie where is appended. Fields made before then have no
 // Bronze Age cairns, and their dead follow from the seed like any others.
@@ -901,6 +908,7 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     if header.version < 82 {
         world.redeem_points();
     }
+    world.odrun_breath();
     Ok(world)
 }
 
@@ -1174,6 +1182,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
@@ -1227,6 +1236,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(81, crate::jobs::Jobs);
     field!(82, crate::trainer::Training);
     field!(83, crate::remains::Remains);
+    field!(84, crate::odrun::Odrun);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1304,7 +1314,9 @@ fn read_replay(bytes: &[u8], version: u32) -> Result<Replay, SaveError> {
         }
         _ => {}
     }
-    decode::<Replay>(bytes).map(|(_, r)| r)
+    let (_, mut replay) = decode::<Replay>(bytes)?;
+    replay.start.odrun_breath();
+    Ok(replay)
 }
 
 #[cfg(test)]
@@ -1469,6 +1481,9 @@ mod tests {
         }
         if version < 83 {
             tail.extend(postcard::to_allocvec(&w.remains).unwrap());
+        }
+        if version < 84 {
+            tail.extend(postcard::to_allocvec(&w.odrun).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
         let mut body = raw.strip_suffix(tail.as_slice()).unwrap().to_vec();
@@ -1670,6 +1685,18 @@ mod tests {
             .any(|(id, s)| s.kind.is_burial() && w.dead_in(id).is_some()));
         let actions = [Action::Wait, Action::Search];
         let replay = decode_replay(&old_visit(&old, 82, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_83_has_a_camp_where_nobody_spoke_of_the_master() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 83, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.master(), crate::odrun::Master::Unasked);
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 83, Some(&actions))).unwrap();
         assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
     }
 

@@ -346,6 +346,7 @@ pub struct World<
     Errands = crate::jobs::Jobs,
     Lessons = crate::trainer::Training,
     Bones = crate::remains::Remains,
+    Teacher = crate::odrun::Odrun,
 > {
     pub levels: Vec<Level>,
     /// Random stream for map generation.
@@ -641,6 +642,8 @@ pub struct World<
     /// Whose bones lie where in this field, and which of its cairns are
     /// of the Bronze Age (`remains.rs`).
     pub(crate) remains: Bones,
+    /// The dead master of melee (`odrun.rs`).
+    pub(crate) odrun: Teacher,
 }
 
 impl World {
@@ -787,6 +790,7 @@ impl World {
             jobs: Default::default(),
             training: Default::default(),
             remains: Default::default(),
+            odrun: Default::default(),
         }
     }
 
@@ -1625,6 +1629,7 @@ impl World {
                 || self.vergevil_position() == Some(pos)
                 || self.lighter_position() == Some(pos)
                 || self.chamberlain_position() == Some(pos)
+                || self.odrun_position() == Some(pos)
                 || self.riders_in_camp().contains(&pos)
                 || self.pavilion_guard_at(pos).is_some()
                 || self.radnar_at_alehouse() == Some(pos))
@@ -2010,6 +2015,8 @@ impl World {
             .into_iter()
             .any(|c| self.move_to_container(id, c, None))
         {
+            // Some pieces of note have the article in their name.
+            let name = name.strip_prefix("the ").unwrap_or(&name);
             (Event::Message(format!("You take the {name}.")), true)
         } else {
             fail(format!("The {name} does not fit in what you carry."))

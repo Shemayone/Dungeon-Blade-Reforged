@@ -1818,8 +1818,14 @@ mod every_kind_has_a_picture {
         for who in dungeon_core::jobs::Sought::ALL {
             assert!(has(super::sought_sheet(who)), "no picture for {who:?}");
         }
-        assert!(has("creatures/chamberlain"));
-        for face in ["hollow_elder", "hollow_boy", "ghoul_king", "chamberlain"] {
+        assert!(has("creatures/chamberlain") && has("creatures/odrun"));
+        for face in [
+            "hollow_elder",
+            "hollow_boy",
+            "ghoul_king",
+            "chamberlain",
+            "odrun",
+        ] {
             assert!(has(&format!("portraits/{face}")));
         }
     }

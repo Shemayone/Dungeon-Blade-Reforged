@@ -316,7 +316,7 @@ pub struct Sign {
     pub verse: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PieceText {
     pub name: String,
@@ -676,6 +676,7 @@ pub fn piece_text(id: &str) -> Option<&'static PieceText> {
         .values()
         .find_map(|t| t.pieces.get(id))
         .or_else(|| crate::below::piece_text(id))
+        .or_else(|| crate::odrun::piece_text(id))
 }
 
 // ---- sockets in a field --------------------------------------------------

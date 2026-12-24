@@ -801,7 +801,10 @@ impl World {
         };
         let resists = matches!(
             x.kind,
-            ActorKind::BarrowLord | ActorKind::LichDragon | ActorKind::HandOfTheLich
+            ActorKind::BarrowLord
+                | ActorKind::LichDragon
+                | ActorKind::HandOfTheLich
+                | ActorKind::HalfHand
         ) && self.play_rng.range(2, 12) + self.necro_rank() as i32 <= stats.might;
         if !stats.traits.spirit && !resists {
             self.magic
@@ -997,7 +1000,10 @@ impl World {
             && !self.knows_where(id)
             && !matches!(
                 x.kind,
-                ActorKind::BarrowLord | ActorKind::LichDragon | ActorKind::HandOfTheLich
+                ActorKind::BarrowLord
+                    | ActorKind::LichDragon
+                    | ActorKind::HandOfTheLich
+                    | ActorKind::HalfHand
             )
     }
     pub(crate) fn necro_defence_penalty(&self, id: ActorId) -> i32 {

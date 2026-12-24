@@ -116,6 +116,12 @@
             effects: ["Your stamina pool is {n} smaller."],
             ends: ["A night's sleep in camp."],
         ),
+        "breath_given": (
+            name: "A breath short",
+            about: "[witch] took a breath out of you, and [master] is using it.",
+            effects: ["Your stamina pool is {n} smaller."],
+            ends: ["Never."],
+        ),
         "chilled": (
             name: "Chilled to the bone",
             about: "A wraith's hand went through you.",

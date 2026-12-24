@@ -62,6 +62,7 @@ fn portrait(p: &mut Page, game: &Game, d: &Dialogue, lift: f32) {
         Portrait::Lighter => "portraits/hollow_boy".into(),
         Portrait::Carver => "portraits/ghoul_king".into(),
         Portrait::Chamberlain => "portraits/chamberlain".into(),
+        Portrait::Master => "portraits/odrun".into(),
         Portrait::Wyrm => "portraits/wyrm".into(),
         Portrait::Slab => "portraits/black_slab".into(),
         Portrait::Road(trouble) => format!("portraits/{}", trouble.picture()),

@@ -29,7 +29,12 @@
         "varashi": (
             offer: "How to hit, and how not to be there. I teach the second one first. People complain. You pay before, because afterwards you’ll be cross with me.",
             taught: "[fighter] kicks your back foot out from under you. When she tries it again, the foot has moved. \"There,\" she says.",
-            done: "That’s all I have. I’ve started watching your feet. [lover] taught me, and somebody taught him, and he’ll only say that she made him sweep the yard for a month.",
+            done: "That’s all I have. I’ve started watching your feet. [lover] taught me, and somebody taught him. Ask me about her. He’ll only say that she made him sweep the yard for a month.",
+        ),
+        "odrun": (
+            offer: "\"Hitting, and not being there. I charge for them apart, because it’s always the other one people die of.\" [master_short] holds out the hand with two fingers on it for the silver.",
+            taught: "She raps you on the same elbow eleven times with the pipe and says nothing about it. The twelfth time the elbow is somewhere else. She looks at the place where it was. \"Who told it?\" says [master_short].",
+            done: "\"That’s all of it. You’ve had things off me I didn’t know I was doing.\" She looks along her sword at you, and shuts one eye. \"If you meet somebody who does it wrong in a way we haven’t seen, come back and tell me where he put his feet.\"",
         ),
         "farrier": (
             offer: "\"Swing or make?\" He holds out the big hammer and the little one, handles towards you. \"I can show you both. I’ll not be hurried. There’s a horse at four.\"",
