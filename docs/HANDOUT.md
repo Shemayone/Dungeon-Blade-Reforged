@@ -549,6 +549,7 @@ Petr: "silver only, but through trainers some trainers will teach only up to cer
 - **Below ground only the purse pays.** The fence's book is good at camp alone, as in the village.
 - **Radnar in the sword teaches nothing.** Whoever puts him there gives up the best teacher of the bow.
 - **Points in older saves become 100 silver each,** and silver on the way to a point comes back as it is, both held by the fence.
+- **Measured:** the scripted looter, six seeds as warrior and as knight, 25 expeditions each and only the trainers in camp: 198 lessons in 300 expeditions, 134 of them without one. Before, it had 0.9 points an expedition, half of all expeditions gave none, and the best tenth of them gave 46 points in 100.
 - **Still owed:** the master of melee.
 
 ### Moves of a weapon, 24 December 2026 (no save change)
