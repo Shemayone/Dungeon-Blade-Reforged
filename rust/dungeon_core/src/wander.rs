@@ -296,6 +296,7 @@ impl World {
             let mut first = None;
             for _ in 0..count {
                 if let Some(id) = self.arrive(kind) {
+                    self.another_of_the_dead(id);
                     came += 1;
                     first = first.or(Some(self.actor(id).pos));
                     if self.perk(crate::perk::Perk::SixthSense) {

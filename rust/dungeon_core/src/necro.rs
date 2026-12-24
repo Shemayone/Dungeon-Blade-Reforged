@@ -1712,12 +1712,15 @@ impl World {
                     match kind {
                         ActorKind::StoneWarden => parts.stone += 1,
                         ActorKind::Wight | ActorKind::BarrowLord => parts.spectral += 1,
-                        ActorKind::BoneWalker | ActorKind::RisenLooter | ActorKind::MaskedDead => {
-                            parts.warrior += 1
-                        }
-                        ActorKind::Shambler | ActorKind::BogDead | ActorKind::BoneHeap => {
-                            parts.heavy += 1
-                        }
+                        ActorKind::BoneWalker
+                        | ActorKind::RisenLooter
+                        | ActorKind::MaskedDead
+                        | ActorKind::BarrowBowman
+                        | ActorKind::Oathman => parts.warrior += 1,
+                        ActorKind::Shambler
+                        | ActorKind::BogDead
+                        | ActorKind::BoneHeap
+                        | ActorKind::CairnWalker => parts.heavy += 1,
                         ActorKind::CryptSpider | ActorKind::Ghoul => parts.quick += 1,
                         _ => (),
                     }

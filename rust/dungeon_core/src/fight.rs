@@ -9,7 +9,7 @@ use crate::combat::{self, AttackRoll, Edge, WeaponStats, UNARMED};
 use crate::entity::{Condition, EquipSlot, ItemId, ItemKind, ItemLocation, StructureId};
 use crate::geom::GridPos;
 use crate::light::DIM_LIGHT;
-use crate::melee::{Against, Heavy};
+use crate::melee::{Against, Heavy, Shape};
 use crate::noise::{loud, Sound};
 use crate::path;
 use crate::perk::{self, Perk};
@@ -129,11 +129,11 @@ pub enum Pending {
 
 /// What made a blow easy to place.
 #[derive(Debug, Clone, Copy)]
-struct Caught {
+pub(crate) struct Caught {
     /// It had not noticed the looter.
-    unaware: bool,
+    pub unaware: bool,
     /// It was wide open after a heavy move.
-    open: bool,
+    pub open: bool,
 }
 
 /// How an expedition ended.
@@ -832,6 +832,12 @@ impl World {
             .chain((armour > 0).then(|| format!("less {armour} armour")))
             .collect();
         line += &format!(" [{}]", sum.join(", "));
+        // A shield between them is all it finds.
+        if let Some(took) = self.shield_takes(target, blow, &weapon, damage, part, caught) {
+            events.push(Event::Message(format!("{line}. {took}")));
+            slot.finish(events, Impact::Deflected);
+            return;
+        }
         if stats.traits.spirit && alloy {
             line += " (the old alloy bites what steel cannot)";
         } else if stats.traits.spirit && burning {
@@ -902,6 +908,7 @@ impl World {
         if wounded {
             let maims = matches!(blow, Blow::Aimed(_)) || own.is_some_and(|(_, r)| r.maims);
             self.wound_part(target, part, maims, weapon.edge, hits, events);
+            self.sheds_stones(target, before, events);
         }
         if let Some((m, _)) = own.filter(|_| self.actor(target).alive) {
             let lamed = !lamed && self.is_maimed(target, Location::Legs);
@@ -952,7 +959,10 @@ impl World {
             actor.grabbing = false;
             let at = actor.pos;
             let fall = match kind {
-                ActorKind::BoneWalker => Sound::BoneCollapse,
+                ActorKind::BoneWalker | ActorKind::BarrowHound | ActorKind::BarrowBowman => {
+                    Sound::BoneCollapse
+                }
+                ActorKind::CairnWalker => Sound::RubbleFall,
                 ActorKind::RatPack => Sound::RatSqueak,
                 _ => Sound::BodyFall,
             };
@@ -970,7 +980,9 @@ impl World {
                 ActorKind::WaitingHusband => crate::leads::line("groom_falls").into(),
                 ActorKind::GhoulKing => crate::below::text().king_falls.clone(),
                 ActorKind::HalfHand => crate::odrun::falls().into(),
-                _ => format!("The {name} falls."),
+                _ => {
+                    crate::barrow_dead::falls(kind).unwrap_or_else(|| format!("The {name} falls."))
+                }
             };
             if looters || self.is_visible(at) {
                 events.push(Event::Message(told));
@@ -996,6 +1008,7 @@ impl World {
                 let remains = self.leave_remains(at, kind);
                 self.necro_record_fall(target, remains);
             }
+            self.barrow_dead_falls(target, at, events);
             self.gang_morale(target, true, looters, events);
             return;
         }
@@ -1363,7 +1376,13 @@ impl World {
         let ambush = !free && !self.fight_on && dark && self.ambushed(events);
         self.fight_on = true;
         let at = self.actor(id).pos;
-        self.make_noise(at, loud::FIGHT, Sound::Swing, id, false, events);
+        let shot = heavy.is_some_and(|h| h.rule.shape == Shape::Shot);
+        let (loudness, sound) = if shot {
+            (loud::WALK, Sound::BowShot)
+        } else {
+            (loud::FIGHT, Sound::Swing)
+        };
+        self.make_noise(at, loudness, sound, id, false, events);
 
         // A shambler that has hold needs no roll.
         if self.actor(id).grabbing {
@@ -1387,7 +1406,7 @@ impl World {
             }));
             return true;
         }
-        let (mut defence, parts) = self.defence(stats.swarm);
+        let (mut defence, parts) = self.defence(stats.swarm || shot);
         // There are blows no guard is any use against.
         if heavy.is_some_and(|h| h.rule.guard == Against::Breaks) {
             defence -= parts
@@ -1437,9 +1456,10 @@ impl World {
             weight += h.rule.damage;
         }
         let roll = combat::roll_attack(&mut self.play_rng, label, parts, defence);
-        let slot = self.record_attack(id, ActorId::PLAYER, Blow::Strike, &roll, events);
+        let blow = if shot { Blow::Shot } else { Blow::Strike };
+        let slot = self.record_attack(id, ActorId::PLAYER, blow, &roll, events);
         if !roll.hit {
-            if roll.fumble {
+            if roll.fumble && !shot {
                 self.riposte(id, events);
             }
             return false;

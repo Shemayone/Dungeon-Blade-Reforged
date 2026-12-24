@@ -140,6 +140,8 @@ Open the map with **M** and zoom in with **+**. Look for the same cairns and sta
 
 Underground it is black without a light. Torches burn down, sound carries, and what you have seen is remembered on the map (M). Chalk marks (K) help you find your way back. Sarcophagi, urns and niches hold grave goods, and traps and the dead guard them. Everything you try is a roll of two dice plus a rating against a target, printed in full in the log.
 
+Six of the dead have ways of their own. A **barrow hound** howls and wakes the rest, but drops everything for a piece of meat. A **barrow bowman** shoots along a line you can see and step out of. A **cairn walker** wears its cairn until you knock it off. A **keener** keeps away and cries. A **pyre-dead** is still burning, and water puts it out. An **oathman** stands behind a shield that only a heavy blow will split.
+
 ![An eight-sided grave by torchlight, a looter on the stair](docs/play/crypt.webp)
 
 If something follows at the edge of your light, press **D** or click the figure. Ask its name and listen to a memory. A voice from the court of the Hesk, one of the first dead and a lost adventurer each have a different favour to ask. You might even recognise a looter who died in your camp's service. A question can wait while you fight. Open the conversation again to answer it or check a promise. Speech takes no turns.

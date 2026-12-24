@@ -263,6 +263,18 @@ reed heads sway over a torn red cloak as the bogwalker stoops. One foot
 is bare and the other wears a boot. A wet hand reaches ahead in the
 attack frame. In the last frame the knees fold and the eyes go dark.
 
+`tools/art/creatures_barrow.py` draws the six dead of `data/barrow_dead.ron`:
+`barrow_hound.png`, `barrow_bowman.png`, `cairn_walker.png`, `keener.png`,
+`pyre_dead.png` and `oathman.png`. The bowman and the oathman hold their attack
+frame while the move is on its way, so the drawn bow and the raised shield are
+what warns of it. The fallen frame of the first three is also what they look
+like before they are found out. Three have a second strip for when a looter has
+got what they wore off them: `cairn_walker_bare.png`, `pyre_dead_out.png` and
+`oathman_bare.png`. The same figures in the newer style are in
+`tools/art/barrow_dead.py` (`python3 tools/art/heroes_build.py barrow_hound
+barrow_bowman cairn_walker keener pyre_dead oathman cairn_walker_bare
+pyre_dead_out oathman_bare`).
+
 `tools/art/whisperers.py` draws the Hesk witness (`whisperer`), first dead
 (`whisperer_bronze`) and adventurer (`whisperer_lost`). Each 64-pixel
 creature strip holds a still figure, a turned head, a kneeling figure and

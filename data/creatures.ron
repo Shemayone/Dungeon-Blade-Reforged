@@ -214,4 +214,40 @@
         description: "A skeleton in a quilted coat, with two fingers on the left hand. She does not come at you. She moves her feet a little, and waits to see what you do with yours.",
         stats: (tier: 3, attack: 8, defence: 14, damage: 6, armour: 0, threshold: 8, hits: 5, pace_x100: 100, initiative: 10, might: 5, bone: true, sight: 9, sight_of_light: 20),
     ),
+    (
+        id: BarrowHound,
+        name: "barrow hound",
+        description: "The bones of a big rough dog, buried at its master's feet to go on minding him. A ring of bronze still hangs on its neck.",
+        stats: (tier: 1, attack: 4, defence: 10, damage: 3, armour: 0, threshold: 4, hits: 2, pace_x100: 65, initiative: 10, might: 3, bone: true, sight: 8, sight_of_light: 20, group: (1, 2)),
+    ),
+    (
+        id: BarrowBowman,
+        name: "barrow bowman",
+        description: "A skeleton with a yew bow and a quiver gone green. The string is new. Something down here has gone on making strings.",
+        stats: (tier: 2, attack: 5, defence: 9, damage: 4, armour: 0, threshold: 5, hits: 3, pace_x100: 100, initiative: 7, might: 4, bone: true, sight: 9, sight_of_light: 20, group: (1, 2)),
+    ),
+    (
+        id: CairnWalker,
+        name: "cairn walker",
+        description: "A dead man who got up without waiting for the stones to be taken off. They have grown to him. Between two of them something wet turns to look at you.",
+        stats: (tier: 2, attack: 5, defence: 7, damage: 6, armour: 3, threshold: 7, hits: 4, pace_x100: 160, initiative: 2, might: 9, sight: 7, sight_of_light: 16),
+    ),
+    (
+        id: Keener,
+        name: "keener",
+        description: "A dead woman in a grey shawl, paid to weep at a burial and shut in with it. She rocks a little. Her mouth is open wider than it should go.",
+        stats: (tier: 2, attack: 3, defence: 10, damage: 2, armour: 0, threshold: 5, hits: 2, pace_x100: 110, initiative: 6, might: 3, sight: 8, sight_of_light: 20),
+    ),
+    (
+        id: PyreDead,
+        name: "pyre-dead",
+        description: "A burnt man, black to the bone and split. The pyre went out before it had finished with him, and he did not.",
+        stats: (tier: 3, attack: 7, defence: 11, damage: 6, armour: 0, threshold: 9, hits: 5, pace_x100: 110, initiative: 6, might: 6, sight: 8, sight_of_light: 20),
+    ),
+    (
+        id: Oathman,
+        name: "oathman",
+        description: "A dead house guard who swore to stand before his lord, and was taken at his word. All you can see of him is a helm, a round shield and two feet.",
+        stats: (tier: 3, attack: 7, defence: 11, damage: 6, armour: 2, threshold: 8, hits: 5, pace_x100: 120, initiative: 5, might: 8, bone: true, sight: 8, sight_of_light: 20, group: (1, 2)),
+    ),
 ]

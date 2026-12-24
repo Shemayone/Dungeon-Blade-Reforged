@@ -739,8 +739,11 @@ impl World {
     /// buried wearing.
     pub(crate) fn leave_remains(&mut self, at: GridPos, kind: ActorKind) -> Option<StructureId> {
         let chance = match kind {
-            ActorKind::BoneWalker => 25,
-            ActorKind::Shambler => 40,
+            ActorKind::BoneWalker | ActorKind::BarrowBowman => 25,
+            ActorKind::Shambler
+            | ActorKind::CairnWalker
+            | ActorKind::Keener
+            | ActorKind::Oathman => 40,
             _ => return None,
         };
         // Bodies without goods must not suppress a later burial roll on this tile.

@@ -135,7 +135,14 @@ impl ActorKind {
     /// What this kind does when left alone.
     pub fn rest_state(self) -> State {
         match self {
-            Self::BoneWalker | Self::MaskedDead | Self::StoneWarden | Self::Wight => State::Dormant,
+            Self::BoneWalker
+            | Self::MaskedDead
+            | Self::StoneWarden
+            | Self::Wight
+            | Self::BarrowHound
+            | Self::BarrowBowman
+            | Self::CairnWalker
+            | Self::Oathman => State::Dormant,
             _ => State::Idle,
         }
     }
@@ -145,7 +152,11 @@ impl ActorKind {
         use crate::combat::Family;
         match self.stats() {
             None => true,
-            Some(stats) => matches!(stats.family, Family::Risen | Family::Living) && !stats.swarm,
+            Some(stats) => {
+                matches!(stats.family, Family::Risen | Family::Living)
+                    && !stats.swarm
+                    && self != Self::BarrowHound
+            }
         }
     }
 
@@ -158,10 +169,12 @@ impl ActorKind {
             | Self::BogDead
             | Self::Bogwalker
             | Self::WaitingHusband
-            | Self::BoneHeap => (Sound::ShamblerDrag, loud::DRAG),
+            | Self::BoneHeap
+            | Self::PyreDead => (Sound::ShamblerDrag, loud::DRAG),
             Self::GraveBeetle => (Sound::BeetleClick, loud::WALK),
             Self::CryptSpider => (Sound::SpiderSkitter, loud::WALK),
             Self::StoneWarden => (Sound::WardenStep, loud::WALK),
+            Self::CairnWalker => (Sound::WardenStep, loud::DRAG),
             Self::Deer | Self::Boar => (Sound::Hooves, loud::WALK),
             Self::Ghoul
             | Self::GhoulKing
@@ -170,7 +183,10 @@ impl ActorKind {
             | Self::Wight
             | Self::MaskedDead
             | Self::BarrowLord
-            | Self::HandOfTheLich => (Sound::BoneRattle, loud::WALK),
+            | Self::HandOfTheLich
+            | Self::BarrowHound
+            | Self::BarrowBowman
+            | Self::Oathman => (Sound::BoneRattle, loud::WALK),
             _ => (Sound::Step, loud::WALK),
         }
     }
@@ -190,7 +206,10 @@ impl ActorKind {
             Self::CryptSpider => Sound::SpiderSkitter,
             Self::MourningShade | Self::Poltergeist => Sound::ShadeMoan,
             Self::Wraith => Sound::WraithShriek,
-            Self::StoneWarden => Sound::WardenWake,
+            Self::StoneWarden | Self::CairnWalker => Sound::WardenWake,
+            Self::BarrowHound => Sound::HoundHowl,
+            Self::Keener => Sound::ShadeMoan,
+            Self::PyreDead => Sound::EmberHiss,
             Self::Deer => Sound::DeerBark,
             Self::Rabbit => Sound::RabbitThump,
             Self::Fox => Sound::FoxYelp,
@@ -200,7 +219,9 @@ impl ActorKind {
             | Self::Wight
             | Self::MaskedDead
             | Self::BarrowLord
-            | Self::HandOfTheLich => Sound::BoneRattle,
+            | Self::HandOfTheLich
+            | Self::BarrowBowman
+            | Self::Oathman => Sound::BoneRattle,
             _ => Sound::Hurt,
         }
     }
@@ -506,7 +527,8 @@ impl World {
                             ActorKind::BoneWalker => {
                                 "Bone scrapes on stone. The heap of bones stands up.".into()
                             }
-                            _ => format!("The {} stirs.", kind.name()),
+                            _ => crate::barrow_dead::stirs(kind)
+                                .unwrap_or_else(|| format!("The {} stirs.", kind.name())),
                         }));
                     }
                 }
@@ -713,12 +735,14 @@ impl World {
                 (ActorKind::Boar, _) => Self::boar_line().into(),
                 (ActorKind::HalfHand, _) => crate::odrun::stirs().into(),
                 (ActorKind::Looter, _) => String::new(),
-                (other, _) => format!("The {} has seen you.", other.name()),
+                (other, _) => crate::barrow_dead::finds(other, was == State::Dormant)
+                    .unwrap_or_else(|| format!("The {} has seen you.", other.name())),
             }));
         }
         self.kneels(id, first, events);
         // Those placed with it hear it and come to look.
-        self.make_noise(at, loud::CALL, kind.call_sound(), id, true, events);
+        let loudness = crate::barrow_dead::call(kind).unwrap_or(loud::CALL);
+        self.make_noise(at, loudness, kind.call_sound(), id, true, events);
     }
 
     fn stop_hunting(&mut self, id: ActorId, events: &mut Vec<Event>) {
@@ -807,6 +831,10 @@ impl World {
             return spent;
         }
         if let Some(spent) = self.gang_turn(id, events) {
+            return spent;
+        }
+        // Six of the dead go by something beside the looter.
+        if let Some(spent) = self.barrow_dead_turn(id, events) {
             return spent;
         }
         // Away from the level of its home: back the way it came, and
@@ -964,6 +992,9 @@ impl World {
                 self.actors[id.0 as usize].grabbing = false;
                 if sees && self.readies_leap(id, events) {
                     return cost::STEP;
+                }
+                if let Some(spent) = self.keeps_its_distance(id, sees, events) {
+                    return spent;
                 }
                 let goal = if sees || kind == ActorKind::RatPack {
                     Some(player)
@@ -1185,7 +1216,7 @@ impl World {
         self.step_toward(id, goal, events).unwrap_or(cost::WAIT)
     }
 
-    fn step_away_from_player(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
+    pub(crate) fn step_away_from_player(&mut self, id: ActorId, events: &mut Vec<Event>) -> u32 {
         let (from, threat) = (self.actor(id).pos, self.player().pos);
         let far = |p: GridPos| (p.x - threat.x).pow(2) + (p.y - threat.y).pow(2);
         let best = Dir8::ALL
@@ -1224,11 +1255,11 @@ impl World {
     /// and has not been found out is only a heap of bones.
     pub fn actor_name(&self, id: ActorId) -> &'static str {
         let actor = self.actor(id);
-        if actor.kind == ActorKind::BoneWalker && !actor.revealed {
-            "heap of bones"
-        } else {
-            actor.kind.name()
-        }
+        actor
+            .kind
+            .lies_as()
+            .filter(|_| !actor.revealed)
+            .unwrap_or(actor.kind.name())
     }
 }
 

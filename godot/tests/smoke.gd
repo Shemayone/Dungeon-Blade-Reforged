@@ -149,6 +149,10 @@ func _ready() -> void:
 		await preload("res://tests/rituals.gd").run(self)
 		await _finish()
 		return
+	if scenario == "new_dead":
+		await preload("res://tests/new_dead.gd").run(self)
+		await _finish()
+		return
 	if scenario == "tutorial":
 		await _run_tutorial()
 		return

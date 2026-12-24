@@ -352,10 +352,10 @@
                     heading: "Heavy moves",
                     text: ["Most creatures now and then put their whole weight into one blow, and it shows a turn before it lands. Red marks on the floor are where it will come down. There is always one turn to answer it."],
                     list: [
-                        "Step off the marked tiles and it hits nothing. A sweep covers three tiles on one side of the creature, and a stamp every tile around it.",
+                        "Step off the marked tiles and it hits nothing. A sweep covers three tiles on one side of the creature, and a stamp every tile around it. A [[barrow_bowman|drawn bow]] covers the whole line the arrow will take.",
                         "Guard stops some of them dead: long cuts, rakes and leaps. A sweep, a stamp or a creature falling on the looter goes through a guard.",
                         "Shove breaks off any of them.",
-                        "A serious wound breaks it off, and so does a maimed arm if it needs arms. A feint ends with any wound.",
+                        "A serious wound breaks it off, and so does a maimed arm if it needs arms. A feint and a [[keener]]'s cry end with any wound.",
                     ],
                     after: ["A move that is dodged, stopped, shoved or simply misses leaves the creature wide open. For the looter's next turn its Defence is 6 at most, and a [[dagger]] or [[knife]] does 2 more damage. Telling what a move will be takes [[wits|Wits]] and [[detection|Detection]]. A looter without them sees only that something is coming, until they have seen that move twice."],
                 ),
@@ -1764,7 +1764,7 @@
                 ),
                 (
                     heading: "What rises",
-                    text: ["In the first two tiers three defenders in four are ghosts, and nearly all of those are [[poltergeist|poltergeists]], which throw things for a few turns and fade. The rest are [[bone_walker|bone-walkers]] that dig out of the floor. From tier 3 bone-walkers are the commoner, and the ghosts are [[mourning_shade|mourning shades]]."],
+                    text: ["In the first two tiers three defenders in four are ghosts, and nearly all of those are [[poltergeist|poltergeists]], which throw things for a few turns and fade. The rest are [[bone_walker|bone-walkers]] that dig out of the floor. From tier 3 bone-walkers are the commoner, and the ghosts are [[mourning_shade|mourning shades]]. From tier 2 on, about one in three of the bone-walkers is a [[cairn_walker]] instead."],
                 ),
                 (
                     heading: "Keeping it low",
@@ -2309,6 +2309,177 @@
                 ),
             ],
             notes: ["Cracked bones with the marrow sucked out are the sign of a ghoul lair."],
+        ),
+        (
+            id: "barrow_hound",
+            kind: Creature,
+            lead: [
+                "A barrow hound is the skeleton of a dog that was buried with its master to go on guarding him. It is the fastest of the tier 1 dead and the easiest to break, with 2 Hits. The danger is its howl.",
+                "Until it moves it is taken for a heap of bones, like the [[bone_walker]].",
+            ],
+            sections: [
+                (
+                    heading: "The howl",
+                    text: ["A hound howls when it finds somebody, louder than any other of the dead calls. Whatever lies dormant within 3 tiles in the open gets up and comes to look."],
+                ),
+                (
+                    heading: "Meat",
+                    text: ["A hound that smells [[raw_meat]] or [[roast_meat]] on the floor within 5 tiles goes to it, even in the middle of a fight. It eats one piece, lies down, and takes no more notice of anyone. Only a blow gets it up again."],
+                ),
+                (
+                    heading: "Combat",
+                    list: [
+                        "From two or three tiles off it can pounce. A raised guard stops a pounce dead and leaves the hound open.",
+                        "It is bone, so blunt weapons do more to it than edges.",
+                        "It has no hands and cannot open a door.",
+                    ],
+                ),
+            ],
+            notes: ["Dog bones curled up at the foot of a grave are the sign of one."],
+            see_also: ["bone_walker", "disturbance"],
+        ),
+        (
+            id: "barrow_bowman",
+            kind: Creature,
+            lead: [
+                "A barrow bowman is a skeleton that shoots. Bowmen lie among the [[bone_walker|bone-walkers]] of places of tier 2 and deeper, and are taken for a heap of bones until they get up.",
+            ],
+            sections: [
+                (
+                    heading: "The bow",
+                    list: [
+                        "It draws at anyone in plain sight from 2 to 8 tiles away. Red marks show the whole line the arrow will take.",
+                        "It looses a turn later. One step to the side of the line, or behind a corner, and the arrow goes by. A step along the line does not help.",
+                        "It then needs a few turns to find the next arrow.",
+                        "A shield and a parry are no use against an arrow. [[dodge|Dodge]] and a raised guard are.",
+                        "The arrow hits the first body on its line, whoever it belongs to. Another of the dead in the way takes it.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Cross its line and close in while it feels for an arrow. Beside a looter it has only its fists.",
+                        "Wait round a corner and it has to come closer.",
+                        "Maim an arm and it cannot draw again.",
+                    ],
+                ),
+            ],
+            notes: ["Arrows that miss lie where they land, and a fallen bowman leaves 2 to 5 [[arrows]] in its quiver."],
+            see_also: ["shooting", "combat"],
+        ),
+        (
+            id: "cairn_walker",
+            kind: Creature,
+            lead: [
+                "A cairn walker is a corpse that got up through its cairn and brought the stones along. It is found only under mounds, never in the mazes. A [[disturbance|disturbed]] cairn of tier 2 or deeper sometimes sends one up in place of a [[bone_walker]].",
+            ],
+            sections: [
+                (
+                    heading: "Combat",
+                    list: [
+                        "The stones are 3 points of armour, and each Hit it takes knocks off one of them. After three Hits it has none.",
+                        "It is flesh under the stones, and not bone: edges cut it as they cut anybody.",
+                        "Its heavy move throws stones at every tile around it and goes through a guard. Step back out of reach.",
+                        "It is too heavy to stagger, and wins most shoves.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "The first blows are the hard ones. A [[mace]], a [[pickaxe]] or a heavy blow gets through the stones soonest.",
+                        "It takes more than one and a half turns to a step. Anyone unburdened can leave it behind.",
+                    ],
+                ),
+            ],
+            notes: ["Lying still, it is taken for a heap of stones."],
+            see_also: ["disturbance", "shambler"],
+        ),
+        (
+            id: "keener",
+            kind: Creature,
+            lead: [
+                "Keeners were paid to weep at great burials, and some were closed in with the dead. A keener does little harm with her hands. Her cry frightens the living and wakes everything else.",
+            ],
+            sections: [
+                (
+                    heading: "The cry",
+                    list: [
+                        "She fills her chest a turn before she cries, and it shows.",
+                        "Any wound at all breaks it off, and so does a shove.",
+                        "The cry costs 1 [[dread]] to anyone within 8 tiles.",
+                        "It is louder than a fight. Dormant dead within 4 tiles in the open get up, and those already awake come to it.",
+                        "She cries again after about four turns.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Deal with her before her company. She backs away, but slower than a looter walks.",
+                        "An arrow stops a cry as well as a blade does. See [[shooting]].",
+                        "Out of her sight she is quiet.",
+                    ],
+                ),
+            ],
+            notes: ["She is flesh and not a spirit, unlike the [[mourning_shade]]. Plain weapons work on her."],
+            see_also: ["mourning_shade", "dread"],
+        ),
+        (
+            id: "pyre_dead",
+            kind: Creature,
+            lead: [
+                "The pyre-dead were half burnt when their pyres went out. The fire is still in them. They walk from tier 3 down and can be seen coming, since each lights the floor 3 tiles around it.",
+            ],
+            sections: [
+                (
+                    heading: "Fire",
+                    list: [
+                        "Where one falls, the floor burns for 12 turns. Step back after the last blow.",
+                        "It sets spilt oil alight by walking on it.",
+                        "Fire does it no harm, from a [[fire_pot]] or anything else.",
+                    ],
+                ),
+                (
+                    heading: "Water",
+                    text: ["Water puts it out for good, whether it wades into it or has it thrown over the floor it stands on. One that is out gives no light and leaves no fire. It has 2 less to attack, 1 less Defence, and does 3 less damage."],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Fight it across water, or throw an amphora of water at its feet first.",
+                        "Its heavy move takes hold of one tile and goes through a guard. Step off the mark.",
+                        "It is flesh, what there is left of it. Any weapon will do.",
+                    ],
+                ),
+            ],
+            see_also: ["shambler", "fire_pot"],
+        ),
+        (
+            id: "oathman",
+            kind: Creature,
+            lead: [
+                "An oathman is a dead house guard behind a round shield. Oathmen lie dormant near the graves of tier 3 places and deeper, and get up when these are disturbed.",
+            ],
+            sections: [
+                (
+                    heading: "The shield",
+                    list: [
+                        "While it is whole it stops every blow and arrow that does not land on the legs.",
+                        "It does not cover him while he is wide open after a missed heavy move, or before he has noticed anybody.",
+                        "It splits under any axe, under a heavy blow with anything but a point, and under any blow that would do 9 damage or more before armour. The blow that splits it does him no harm.",
+                        "Without it he has 1 less Defence.",
+                    ],
+                ),
+                (
+                    heading: "Tactics",
+                    list: [
+                        "Aim at the legs, from the right-click menu. That is also his weak part.",
+                        "Spend one heavy blow (H) on the shield, and then fight him like anyone else.",
+                        "He charges with the shield, and a guard is no use against that. Step off the marked tile, and he runs past and stands open.",
+                        "He is bone. Blunt weapons do more to him than edges.",
+                    ],
+                ),
+            ],
+            see_also: ["wight", "barrow_lord", "combat"],
         ),
         (
             id: "half_hand",

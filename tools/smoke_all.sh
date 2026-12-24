@@ -35,6 +35,7 @@ FIRST=(
   "expedition expedition expedition 7"
   "combat combat combat 7"
   "magic magic magic 7"
+  "new_dead new_dead new_dead 7"
   "schools schools schools 7"
   "rituals rituals rituals 7"
   "quiet quiet quiet 7"

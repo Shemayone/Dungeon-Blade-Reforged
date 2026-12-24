@@ -13,7 +13,10 @@ use crate::game::Game;
 /// Open ground from the core fight tests. Keep the looter facing east
 /// even with a foe to the west so a strike by key can be compared to a bump.
 pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
-    use ActorKind::{BoneWalker, Ghoul, Shambler, StoneWarden, Wight};
+    use ActorKind::{
+        BarrowBowman, BarrowHound, BoneWalker, CairnWalker, Ghoul, Keener, Oathman, PyreDead,
+        Shambler, StoneWarden, Wight,
+    };
     use Background::{Barbarian, Mage, Ranger, Thief, Warrior};
     let (kit, foes): (_, &[(ActorKind, i32, i32)]) = match case {
         "duel" => (Thief, &[(BoneWalker, -1, 0)]),
@@ -36,10 +39,30 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
         "thrown" => (Thief, &[(Shambler, 4, 0)]),
         // A gang stands between the looter and these.
         "strife" => (Warrior, &[(Ghoul, 5, -1), (Ghoul, 5, 1)]),
+        // The dead with ways of their own.
+        "heaps" => (
+            Warrior,
+            &[
+                (BarrowHound, 2, 0),
+                (BarrowBowman, 4, -1),
+                (CairnWalker, 4, 2),
+            ],
+        ),
+        "hound" => (Warrior, &[(BarrowHound, -4, 0)]),
+        "bowman" => (Warrior, &[(BarrowBowman, -4, 0)]),
+        "cairn" => (Warrior, &[(CairnWalker, 1, 0)]),
+        "keener" => (Warrior, &[(Keener, -4, 0)]),
+        "pyre" => (Warrior, &[(PyreDead, 3, 0)]),
+        "oathman" => (Warrior, &[(Oathman, 1, 0)]),
         _ => return None,
     };
     let mut world = World::new_practice(seed, kit.name(), kit.character(), Some(kit));
-    let here = GridPos::new(0, 36, 16);
+    // One of them brings its own light, so it gets a tomb.
+    let here = if case == "pyre" {
+        GridPos::new(1, 46, 43)
+    } else {
+        GridPos::new(0, 36, 16)
+    };
     for id in world.actors().skip(1).map(|(id, _)| id).collect::<Vec<_>>() {
         world.actor_mut(id).alive = false;
     }
@@ -49,9 +72,9 @@ pub(crate) fn combat_arena(case: &str, seed: u64) -> Option<World> {
     for &(kind, dx, dy) in foes {
         let id = world.spawn_actor(kind, here.offset(dx, dy))?;
         let foe = world.actor_mut(id);
-        foe.revealed = true;
+        foe.revealed = case != "heaps";
         foe.facing_right = dx < 0;
-        if case == "bow" {
+        if matches!(case, "bow" | "heaps") {
             foe.mind.state = State::Dormant;
         } else if case == "strife" {
             foe.mind.state = State::Idle;

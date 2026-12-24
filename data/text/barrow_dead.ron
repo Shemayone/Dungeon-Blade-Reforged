@@ -1,0 +1,53 @@
+// The words of data/barrow_dead.ron. {name} is the creature.
+(
+    // What the ones that lie still are taken for until they are found out.
+    lies_as: {
+        BarrowHound: "heap of bones",
+        BarrowBowman: "heap of bones",
+        CairnWalker: "heap of stones",
+    },
+    // A sound wakes one in sight.
+    stirs: {
+        BarrowHound: "Small bones slide together on the floor. The heap gets up on four legs.",
+        BarrowBowman: "Bone scrapes on stone. The heap of bones sits up and feels about for its bow.",
+        CairnWalker: "The heap of stones breathes out dust, and stands.",
+        Oathman: "Leather creaks. The dead man under the shield gets one knee beneath him.",
+    },
+    // It has found the looter: from where it lay, and otherwise.
+    finds: {
+        BarrowHound: ("The bones by the wall put up a long skull, and howl.", "The barrow hound throws up its head and howls."),
+        BarrowBowman: ("Bone scrapes on stone. The barrow bowman stands, and its hand goes to its quiver.", "The barrow bowman has seen you. It reaches for an arrow."),
+        CairnWalker: ("The heap of stones gets up. There is a man inside it.", "Stone grinds on stone. The cairn walker is coming."),
+        Keener: ("The keener lifts her face out of her hands.", "The keener lifts her face out of her hands and sees you."),
+        PyreDead: ("The embers in the corner open two eyes.", "The pyre-dead turns, and the fire in its ribs draws up."),
+        Oathman: ("The oathman stands up behind his shield and sets his feet.", "The oathman sets his feet and brings his shield round to you."),
+    },
+    falls: {
+        BarrowHound: "The barrow hound comes apart, and the skull rolls on a little way after you.",
+        BarrowBowman: "The barrow bowman folds up over its own string.",
+        CairnWalker: "The stones come down all together, and there is not much under them.",
+        Keener: "The keener goes down with her hair over her face. It is very quiet.",
+        PyreDead: "The pyre-dead falls in on itself like a burnt roof.",
+        Oathman: "The oathman goes down on his face across the way he was keeping.",
+    },
+
+    gnaws: "The barrow hound smells the {food}, and forgets you. It lies down with it between its paws.",
+    fed: "The barrow hound has eaten. It looks at you over its paws and does not get up.",
+
+    in_the_way: "The arrow goes into the {name} in front of it.",
+
+    sheds: "Stones slide off the cairn walker and break on the floor.",
+    bare: "The last of its stones are gone. It is only a dead man now.",
+
+    cry: "The keener cries out. It goes on past where a breath would end.",
+    cry_felt: "You think of everyone you have not buried.",
+
+    quenched: "Water hits the pyre-dead with a shout of steam. The fire in it is out.",
+    leaves_fire: "The floor burns where it fell.",
+
+    stopped: "The oathman's shield takes it.",
+    splits: "The oathman's shield splits from rim to boss, and he lets it fall.",
+
+    // One that a robbed mound sends up.
+    roused: "The wall of the cairn leans in, and walks.",
+)

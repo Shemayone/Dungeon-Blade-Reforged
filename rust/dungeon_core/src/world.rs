@@ -1859,7 +1859,8 @@ impl World {
             if near && self.actor(a).freed && self.actor(a).alive {
                 out.push((target, Interaction::Question));
             }
-            if near && self.actor(a).masked && self.actor(a).alive {
+            let it = self.actor(a);
+            if near && it.kind == ActorKind::MaskedDead && it.masked && it.alive {
                 out.push((target, Interaction::TakeMask));
             }
             if near && self.actor(a).kind == ActorKind::Princess && self.princess_free() {

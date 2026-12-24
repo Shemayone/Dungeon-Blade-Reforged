@@ -779,6 +779,45 @@ def wraith_shriek(rng, v):
     return wet(x, ir, 0.4)
 
 
+@sound("hound_howl", "sfx", "Voices", "Barrow hound: a howl through a throat that is not there", variants=2, volume_db=-6)
+def hound_howl(rng, v):
+    n = secs(rng.uniform(2.3, 2.8))
+    t = np.linspace(0, 1, n)
+    f = rng.uniform(300, 350) * np.interp(t, [0, 0.12, 0.3, 0.7, 1], [0.62, 0.98, 1.22, 1.16, 0.7])
+    f = f * (1 + 0.014 * sine(5.5, n) * t)
+    dry = np.maximum(sine(rng.uniform(24, 30), n), 0) ** 2     # the rattle of the jaw
+    y = saw(f, harmonics=14) * 0.6 + sine(f) * 0.5 + bandpass(white(n, rng), 600, 3200) * (0.22 + 0.3 * dry)
+    y = formant(y, [(480, 1.0), (980, 0.7), (2600, 0.2)], q=4.0)
+    x = soft_clip(normalize(y, 0), 1.5) * adsr(n, 0.12, 0.3, 0.8, 0.8)
+    return wet(x, reverb_ir(2.2, rng, 3200, stereo=False, predelay=0.03), 0.35)
+
+
+@sound("keening", "sfx", "Voices", "Keener: the cry for the dead, that everything lying near hears", variants=2, volume_db=-5)
+def keening(rng, v):
+    n = secs(2.6)
+    t = np.linspace(0, 1, n)
+    x = np.zeros(n)
+    for k, part in enumerate((1.0, 1.06, 1.49)):               # three voices out of one mouth
+        f = rng.uniform(430, 460) * part * np.interp(t, [0, 0.18, 0.32, 0.5, 0.62, 1], [0.8, 1.25, 1.12, 1.5, 1.33, 0.72])
+        f = f * (1 + (0.02 + 0.03 * t) * sine(6.2 + 0.7 * k, n))
+        x += (sine(f) * 0.6 + saw(f, harmonics=10) * 0.4) * (0.7 if k else 1.0)
+    x = vowel_morph(x + bandpass(white(n, rng), 900, 5000) * 0.25, ["u", "a", "i", "a", "o"], q=6)
+    x = soft_clip(normalize(x, 0) * 1.4, 1.6) * adsr(n, 0.15, 0.3, 0.85, 0.9)
+    return wet(x, reverb_ir(2.8, rng, 4200, stereo=False, predelay=0.02), 0.4)
+
+
+@sound("ember_hiss", "sfx", "SFX", "Pyre-dead: embers drawn in, or put out by water", variants=2, volume_db=-8)
+def ember_hiss(rng, v):
+    n = secs(1.3)
+    t = np.linspace(0, 1, n)
+    y = bandpass(white(n, rng), 2200, 9000) * np.interp(t, [0, 0.05, 0.3, 1], [0, 1, 0.45, 0]) * (0.75 + 0.25 * smooth_random(n, 24, rng, -1, 1))
+    y += bandpass(brown(n, rng), 90, 420) * np.interp(t, [0, 0.1, 1], [0, 0.6, 0])
+    for _ in range(14):                                        # coals that crack as they cool
+        m = secs(0.012)
+        place(y, white(m, rng) * np.linspace(1, 0, m) ** 2 * rng.uniform(0.3, 0.9), secs(rng.uniform(0.05, 1.1)))
+    return y
+
+
 @sound("beetle_click", "sfx", "SFX", "Grave beetles: chitin clicks", variants=2, volume_db=-10)
 def beetle_click(rng, v):
     x = np.zeros(secs(0.8))

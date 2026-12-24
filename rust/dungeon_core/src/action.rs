@@ -1050,6 +1050,8 @@ impl World {
                 events.extend(self.lord_known(a).map(Event::Message));
                 events.extend(self.hand_known(a).map(Event::Message));
                 events.extend(self.wounds_told(a).map(Event::Message));
+                let fed = self.barrow_dead_told(a);
+                events.extend(fed.map(|f| Event::Message(f.into())));
                 self.page_examined(a, events);
                 cost::FREE
             }

@@ -74,6 +74,8 @@ impl World {
         match actor.kind {
             ActorKind::MaskedDead => actor.masked,
             ActorKind::StoneWarden => true,
+            // A hound that has eaten stays where it is.
+            ActorKind::BarrowHound => actor.smelled,
             _ => false,
         }
     }

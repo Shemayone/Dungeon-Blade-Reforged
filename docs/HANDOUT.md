@@ -535,6 +535,18 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Six more of the dead, 24 December 2026 (no save change)
+
+Petr: "I would like too ad more cairn and undead themed enemies."
+
+- **Built:** `barrow_dead.rs`, `data/barrow_dead.ron`, `data/text/barrow_dead.ron`, two sheets and an article for each, three sounds (`hound_howl`, `keening`, `ember_hiss`), seven practice cases and the scripted run `new_dead`.
+- **Each asks for something the others do not.** The barrow hound (tier 1) howls and wakes what lies near, and can be bought off with raw or roast meat. The barrow bowman (2) shoots down a line that is shown a turn ahead. The cairn walker (2) is the slowest and best armoured of its tier and loses a point of armour with every Hit. The keener (2) keeps away and cries, which costs dread and wakes the dead. The pyre-dead (3) carries its own fire and water puts it out. The oathman (3) takes every blow on a shield until something heavy splits it, or until he is struck at the legs, unawares or left open.
+- **They take the place of common dead, they do not come on top.** `places` in the data gives each a share of the bone-walkers and shamblers of its tiers, on a random stream of its own. No field has one enemy more than before, and every map and burial is where it was.
+- **The cairn walker stays under the mounds,** never in the maze. A robbed mound of the second tier or deeper may send one up with its stones on.
+- **An arrow is a heavy move,** not a roll out of the dark. The looter sees the line and has a turn to leave it, armour counts and a shield can be raised. It strikes the first body on the line, so other dead are cover, and what misses lies on the floor to be picked up.
+- **The hound eats meat and leaves bones alone,** because bones of the named dead are wanted by quests.
+- **Marks every creature is saved with carry their state,** and the kinds stand at the end of the list, so no save had to change.
+
 ### The twelve artifacts, 24 December 2026 (no save change)
 
 Petr: "artifacts will be special object, that can be used for example, to remove serious injury once per day, or a +2 spear or a helmet that shines light, direct effects."

@@ -702,6 +702,45 @@
    "use": "Wraith: piercing shriek that strikes at Nerve"
   },
   {
+   "id": "hound_howl",
+   "kind": "sfx",
+   "bus": "Voices",
+   "loop": false,
+   "positional": true,
+   "volume_db": -6,
+   "files": [
+    "res://audio/sfx/hound_howl_1.wav",
+    "res://audio/sfx/hound_howl_2.wav"
+   ],
+   "use": "Barrow hound: a howl through a throat that is not there"
+  },
+  {
+   "id": "keening",
+   "kind": "sfx",
+   "bus": "Voices",
+   "loop": false,
+   "positional": true,
+   "volume_db": -5,
+   "files": [
+    "res://audio/sfx/keening_1.wav",
+    "res://audio/sfx/keening_2.wav"
+   ],
+   "use": "Keener: the cry for the dead, that everything lying near hears"
+  },
+  {
+   "id": "ember_hiss",
+   "kind": "sfx",
+   "bus": "SFX",
+   "loop": false,
+   "positional": true,
+   "volume_db": -8,
+   "files": [
+    "res://audio/sfx/ember_hiss_1.wav",
+    "res://audio/sfx/ember_hiss_2.wav"
+   ],
+   "use": "Pyre-dead: embers drawn in, or put out by water"
+  },
+  {
    "id": "beetle_click",
    "kind": "sfx",
    "bus": "SFX",

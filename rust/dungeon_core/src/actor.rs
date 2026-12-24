@@ -19,7 +19,9 @@ impl ActorId {
     pub const PLAYER: ActorId = ActorId(0);
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum ActorKind {
     Looter,
     RatPack,
@@ -80,11 +82,18 @@ pub enum ActorKind {
     Boar,
     /// The dead master of melee, still on guard (`odrun.rs`).
     HalfHand,
+    /// Six of the dead with ways of their own (`barrow_dead.rs`).
+    BarrowHound,
+    BarrowBowman,
+    CairnWalker,
+    Keener,
+    PyreDead,
+    Oathman,
 }
 
 impl ActorKind {
     /// Every kind with a row in `data/creatures.ron`.
-    pub const CREATURES: [ActorKind; 33] = [
+    pub const CREATURES: [ActorKind; 39] = [
         Self::RatPack,
         Self::BoneWalker,
         Self::Shambler,
@@ -118,6 +127,12 @@ impl ActorKind {
         Self::Fox,
         Self::Boar,
         Self::HalfHand,
+        Self::BarrowHound,
+        Self::BarrowBowman,
+        Self::CairnWalker,
+        Self::Keener,
+        Self::PyreDead,
+        Self::Oathman,
     ];
 
     /// The kind a theme file or a stamp names, if the roster has it.
@@ -156,6 +171,12 @@ impl ActorKind {
             "fox" => Self::Fox,
             "boar" => Self::Boar,
             "half_hand" => Self::HalfHand,
+            "barrow_hound" => Self::BarrowHound,
+            "barrow_bowman" => Self::BarrowBowman,
+            "cairn_walker" => Self::CairnWalker,
+            "keener" => Self::Keener,
+            "pyre_dead" => Self::PyreDead,
+            "oathman" => Self::Oathman,
             _ => return None,
         })
     }
@@ -231,7 +252,7 @@ pub struct Actor {
     pub revealed: bool,
     /// The passive Detection roll against it has been made.
     pub glanced: bool,
-    /// Its smell has been remarked on.
+    /// Its smell has been remarked on, or it has eaten (the barrow hound).
     pub smelled: bool,
     /// Clock time at which the looter last heard it, so that a run of
     /// steps is one line in the log.
@@ -251,7 +272,8 @@ pub struct Actor {
     pub parked: bool,
     /// The looter has had their first sight of it, or of its group.
     pub met: bool,
-    /// The mask is on its face (the masked dead).
+    /// The mask is on its face (the masked dead), the shield is whole (the
+    /// oathman) or the fire is in it (the pyre-dead).
     pub masked: bool,
     /// Clock time at which it is gone of itself (a swarm).
     pub expires: Option<u64>,
@@ -287,7 +309,10 @@ impl Actor {
             reach_ready: false,
             parked: false,
             met: false,
-            masked: kind == ActorKind::MaskedDead,
+            masked: matches!(
+                kind,
+                ActorKind::MaskedDead | ActorKind::PyreDead | ActorKind::Oathman
+            ),
             expires: None,
             extra_hits: 0,
             freed: false,
