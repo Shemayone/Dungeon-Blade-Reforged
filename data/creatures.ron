@@ -236,7 +236,7 @@
         id: Keener,
         name: "keener",
         description: "A dead woman in a grey shawl, paid to weep at a burial and shut in with it. She rocks a little. Her mouth is open wider than it should go.",
-        stats: (tier: 2, attack: 3, defence: 10, damage: 2, armour: 0, threshold: 5, hits: 2, pace_x100: 110, initiative: 6, might: 3, sight: 8, sight_of_light: 20),
+        stats: (tier: 2, attack: 3, defence: 10, damage: 2, armour: 0, threshold: 6, hits: 3, pace_x100: 110, initiative: 6, might: 3, sight: 8, sight_of_light: 20),
     ),
     (
         id: PyreDead,
