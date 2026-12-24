@@ -561,6 +561,7 @@ pub fn sound_id(sound: Sound, underground: bool) -> &'static str {
         Sound::FoxYelp => "fox_yelp",
         Sound::BoarGrunt => "boar_grunt",
         Sound::BoarSqueal => "boar_squeal",
+        Sound::Bell => "hand_bell",
     }
 }
 

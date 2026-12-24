@@ -1144,13 +1144,15 @@ impl World {
             (InteractionTarget::Structure(s), Interaction::Break) => self.break_open(s, events),
             (InteractionTarget::Item(i), Interaction::Take) => {
                 let at = self.item_pos(i);
+                let from = self.item(i).location;
                 let (event, done) = self.take(i);
                 events.push(event);
                 if done {
                     self.handled(at, Sound::ItemTake, events);
                     self.goods_cue(i, false, events);
+                    self.oddment_moved(i, from, events);
                     self.study(i, events);
-                    if self.item(i).kind == crate::entity::ItemKind::OrganJar {
+                    if crate::oddments::is_organ_jar(self.item(i).kind) {
                         events.push(Event::Message(
                             "Something in the jar shifts and rattles as you lift it. Carried with care it will keep."
                                 .into(),
@@ -1592,6 +1594,7 @@ impl World {
             self.handled(at, sound, events);
             self.goods_cue(item, dest == ItemDest::Ground, events);
         }
+        self.oddment_moved(item, from, events);
         spent
     }
 

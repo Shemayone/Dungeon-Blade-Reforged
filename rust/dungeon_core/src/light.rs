@@ -44,6 +44,7 @@ impl ItemKind {
         match self {
             ItemKind::Torch => Some(5),
             ItemKind::OilLamp => Some(4),
+            ItemKind::GraveLamp => Some(3),
             _ => None,
         }
     }
@@ -53,6 +54,7 @@ impl ItemKind {
         match self {
             ItemKind::Torch => 360,
             ItemKind::OilLamp => 1440,
+            ItemKind::GraveLamp => 720,
             _ => 0,
         }
     }
@@ -268,7 +270,7 @@ impl World {
                 continue;
             }
             if let Some(radius) = self.flame_radius(item) {
-                let kind = if self.item(item).kind == ItemKind::OilLamp {
+                let kind = if crate::oddments::is_lamp(self.item(item).kind) {
                     LightKind::Lamp
                 } else {
                     LightKind::Flame

@@ -3243,6 +3243,9 @@ impl World {
                 let location = crate::wound::Location::from_d6(self.play_rng.range(1, 6) as u32);
                 self.add_wound(location, Severity::Light, events);
             }
+            // Doubles of three go on the slate, unless the dice are the
+            // looter's own.
+            3 if self.grave_dice((amount * 2).min(d.wager_most), events) => {}
             3 => {
                 self.camp.debt += d.debt;
                 self.camp.debt_visits = 0;

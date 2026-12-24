@@ -349,6 +349,7 @@ impl World {
                             | ItemKind::Letter
                             | ItemKind::BlackJar
                             | ItemKind::OrganJar
+                            | ItemKind::LiddedJar
                     )
                     || item.lit
                     || item.container.is_some()

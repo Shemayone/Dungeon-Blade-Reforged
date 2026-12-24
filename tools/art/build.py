@@ -32,7 +32,8 @@ def item_modules():
     tables = []
     for name, attr in (("items_weapons", "WEAPONS"), ("items_tools", "TOOLS"),
                        ("items_wearables", "WEARABLES"), ("items_loot", "LOOT"),
-                       ("items_extra", "EXTRA"), ("items_game", "GAME")):
+                       ("items_extra", "EXTRA"), ("items_game", "GAME"),
+                       ("items_grave", "GRAVE")):
         try:
             table = dict(getattr(importlib.import_module(name), attr))
             table["__module__"] = name
@@ -86,12 +87,15 @@ def main() -> None:
 def build_makes(out_dir, only=None):
     """One picture per make for items made in copper, bronze, silver or
     gold, so gold coins never look like silver ones."""
+    from items_grave import GRAVE, GRAVE_MAKES
     from items_loot import CLAY_FOR_COPPER, LOOT, MAKES, METALS
 
+    all_loot = LOOT | GRAVE
+
     built = []
-    for slug, source in MAKES.items():
-        inv_text, ground = LOOT[slug][0], LOOT[slug][1]
-        size = LOOT[slug][2] if len(LOOT[slug]) > 2 else None
+    for slug, source in (MAKES | GRAVE_MAKES).items():
+        inv_text, ground = all_loot[slug][0], all_loot[slug][1]
+        size = all_loot[slug][2] if len(all_loot[slug]) > 2 else None
         keys = METALS[source]
         for make in ("copper", "bronze", "silver", "gold"):
             metal = "clay" if make == "copper" and slug in CLAY_FOR_COPPER else make

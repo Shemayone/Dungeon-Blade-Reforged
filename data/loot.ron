@@ -19,6 +19,13 @@
 //         nordic steel, magical alloy.
 // goods:  the d100 table of grave goods.
 // lying:  what lifting a stone lid finds.
+// kinds:  things that take the place of the common ones when a good is
+//         rolled: in how many of a thousand such rolls, and where. good is
+//         the roll it takes, ranks who has it, places the maze districts it
+//         keeps to, states how the tomb has kept; nothing named is
+//         anywhere. A thing with one price is only laid where that is a
+//         fifth of what the roll may spend, or more. A rank or a place is
+//         enough: a seal ring lies with a noble, or in any family vault.
 // wear:   the conditions metal is found in, by how the tomb has kept.
 //
 // The numbers are tuned to the "Economy targets" of the Items and economy
@@ -49,6 +56,38 @@
         (Supplies, 6), (Figurine, 5), (Mask, 3), (OrganJar, 3), (Writing, 4), (Sorcerous, 2),
     ],
     lying: [(Quiet, 55), (Restless, 20), (Robbed, 10), (TrappedLid, 7), (FalseBottom, 5), (Odd, 3)],
+    kinds: [
+        (kind: Earrings, good: Jewellery, share: 70),
+        (kind: Earring, good: Jewellery, share: 200, states: [Plundered]),
+        (kind: Hairpin, good: Jewellery, share: 90, ranks: [Freeholder, Noble]),
+        (kind: Circlet, good: Jewellery, share: 90, ranks: [Noble, Royal]),
+        (kind: BeltBuckle, good: Jewellery, share: 160, ranks: [Warrior]),
+        (kind: CloakChain, good: Jewellery, share: 80, ranks: [Noble, Priest]),
+        (kind: SealRing, good: Jewellery, share: 90, ranks: [Noble], places: ["kin_vaults"]),
+        (kind: WideCuff, good: Jewellery, share: 80, ranks: [Warrior, Noble]),
+        (kind: Anklet, good: Jewellery, share: 110, ranks: [Priest], places: ["drowned_halls"]),
+        (kind: CollarPlate, good: Jewellery, share: 60, ranks: [Royal]),
+        (kind: ScabbardFittings, good: Weapon, share: 90, places: ["warriors_rest"]),
+        (kind: AmberBeads, good: Jewellery, share: 90, ranks: [Freeholder], places: ["kin_vaults"]),
+        (kind: GlassBeads, good: Jewellery, share: 120, ranks: [Commoner]),
+        (kind: BonePendant, good: Jewellery, share: 150, ranks: [Commoner], places: ["ossuary_galleries"]),
+        (kind: IvoryComb, good: Jewellery, share: 50, ranks: [Freeholder, Priest, Noble, Royal]),
+        (kind: IvoryBox, good: Jewellery, share: 50, ranks: [Priest, Noble, Royal], places: ["kin_vaults"]),
+        (kind: BoneComb, good: Supplies, share: 140, ranks: [Commoner, Freeholder]),
+        (kind: BronzeMirror, good: Supplies, share: 90, ranks: [Freeholder, Priest, Noble]),
+        (kind: HandBell, good: Supplies, share: 120, ranks: [Priest, Noble], places: ["shrine"]),
+        (kind: BoneDice, good: Supplies, share: 90, ranks: [Commoner, Freeholder, Warrior], places: ["keepers_quarters"]),
+        (kind: GraveLamp, good: Pottery, share: 180),
+        (kind: GraveCloth, good: Pottery, share: 70, ranks: [Freeholder, Priest, Noble, Royal], states: [SealedDry, Damp]),
+        (kind: PerfumeBottle, good: Vessel, share: 90, ranks: [Priest, Noble, Royal], places: ["kin_vaults"]),
+        (kind: CandleHolder, good: Vessel, share: 120),
+        (kind: IncenseBurner, good: Vessel, share: 150, ranks: [Priest], places: ["shrine"]),
+        (kind: ToyHorse, good: Figurine, share: 160, ranks: [Commoner, Freeholder]),
+        (kind: SmallGod, good: Figurine, share: 160, ranks: [Priest], places: ["shrine"]),
+        (kind: GamingPieces, good: Figurine, share: 110, ranks: [Freeholder, Warrior, Noble], places: ["keepers_quarters"]),
+        (kind: LiddedJar, good: OrganJar, share: 250, ranks: [Priest, Noble, Royal]),
+        (kind: FamilyPapers, good: Writing, share: 180, ranks: [Noble], places: ["kin_vaults"], states: [SealedDry, Damp]),
+    ],
     wear: [
         (SealedDry, [Good, Pristine]),
         (Damp, [Average, Good]),

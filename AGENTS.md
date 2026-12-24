@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 84.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1292 passing core library tests (8 ignored), the integration tests in `rust/dungeon_core/tests`, 48 front-end tests, 95 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1304 passing core library tests (8 ignored), the integration tests in `rust/dungeon_core/tests`, 48 front-end tests, 96 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -207,6 +207,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `validate.rs` | What a field must be before anyone walks it |
 | `loot.rs` | Burials, ranks, finds and unsealing. A test checks the metal of storied masks across ranks and tiers and the next random draw. |
 | `craft.rs` | How well a ring, cup, jar, figure or mask is made (`Grade`) and what is to be seen on it (`Item::craft_words`), put together from `data/text/craft.ron` by a seed. Grade and seed sit in `Item::fuel`, so no save changed; an amphora keeps its liquid in the lowest two bits, so read and write that with `liquid_tag` and `set_liquid_tag`, never `fuel`. Words are chosen by weighing each line by itself, so a line added to a list leaves nearly every piece as it was. A new kind of jewelry or grave art needs a line in `Shape::of`. Also the budget each tomb was given (`World::fortune_at`) and windfalls, numbers in `data/craft.ron`. |
+| `oddments.rs` | The smaller grave goods that do something, words in `data/text/oddments.ron`: the hand bell calls the dead, family papers may hold a piece of the story, the ivory box is picked or forced, three handfuls of one game make a set (`scatter_game` lays them, `gather_game` joins them, the mark is their `fuel`), a toy horse laid in a grave eases dread, a small god off its altar wakes the strongest sleeper of the tomb (`god_taken`), dice of one's own win at the alehouse, and water and fire take cloth and papers. `use_label` and `use_in_hand` in `brew.rs` fall through to `oddment_label` and `use_oddment`; `oddment_moved` is called when a thing has changed its place. `read` on such an item means opened, worth half; `bright` means it has done the one thing it can do |
 | `burials.rs` | Customs, wealth, trap density and false graves of generated cairns and tombs. `data/burials.ron` holds the weights and `data/text/burials.ron` the signs. Tests check the generated combinations, wall and floor searches, clues and reloads. `loot.rs` checks the haul and `rite.rs` checks voices and wrappings. |
 | `furniture.rs` | Heavy furniture: squeezing past, hill heights |
 
@@ -370,7 +371,7 @@ Numbers, in `data/`:
 | `creatures.ron` | Every creature's row: tier, family, stats, steps, the stairs trait |
 | `items.ron`, `materials.ron` | Items, sizes, weights, slots, stacks; metals and conditions |
 | `backgrounds.ron` | The nine backgrounds |
-| `loot.ron` | Burial ranks, coin, tier multipliers |
+| `loot.ron` | Burial ranks, coin, tier multipliers, and under `kinds` the rarer things that take the place of common ones in a roll |
 | `craft.ron` | What good work does to a price, who was given it, how rich each tomb was made, windfalls |
 | `burials.ron` | Kind by rank, wealth, trap counts, decoys and hiding places in the surface mounds |
 | `camp.ron` | Stock, prices, rumour tiers, revels |

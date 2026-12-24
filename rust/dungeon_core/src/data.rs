@@ -198,6 +198,34 @@ pub struct LootData {
     pub goods: Vec<(Good, u32)>,
     pub lying: Vec<(Lying, u32)>,
     pub wear: Vec<(TombState, Vec<Condition>)>,
+    pub kinds: Vec<KindDef>,
+}
+
+/// A thing that takes the place of the common ones in some rolls.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindDef {
+    pub kind: ItemKind,
+    /// The roll it takes.
+    pub good: Good,
+    /// In how many of a thousand such rolls.
+    pub share: u32,
+    #[serde(default)]
+    pub ranks: Vec<Rank>,
+    /// Ids of the maze districts it keeps to.
+    #[serde(default)]
+    pub places: Vec<String>,
+    #[serde(default)]
+    pub states: Vec<TombState>,
+}
+
+impl KindDef {
+    /// Whether it is laid with one of this rank, in such a place.
+    pub fn fits(&self, rank: Rank, state: TombState, place: &str) -> bool {
+        let anywhere = self.ranks.is_empty() && self.places.is_empty();
+        (anywhere || self.ranks.contains(&rank) || self.places.iter().any(|p| p == place))
+            && (self.states.is_empty() || self.states.contains(&state))
+    }
 }
 
 /// Everything read from `data/`.
@@ -420,6 +448,27 @@ impl GameData {
         }
         check_table(FILES[4], "goods", &loot.goods)?;
         check_table(FILES[4], "lying", &loot.lying)?;
+        for (good, _) in &loot.goods {
+            // The fullest any one grave can have it.
+            let places = loot.kinds.iter().flat_map(|k| &k.places);
+            let places: Vec<&str> = places.map(|p| p.as_str()).chain([""]).collect();
+            let mut all = 0;
+            for rank in Rank::ALL {
+                for state in TombState::ALL {
+                    for place in &places {
+                        let rows = loot.kinds.iter().filter(|k| k.good == *good);
+                        let here = rows.filter(|k| k.fits(rank, state, place));
+                        all = all.max(here.map(|k| k.share).sum::<u32>());
+                    }
+                }
+            }
+            if all > 1000 {
+                return Err(format!(
+                    "data/{}: kinds: {good:?} has {all} shares of a thousand",
+                    FILES[4]
+                ));
+            }
+        }
         loot.wear = by_kind(FILES[4], loot.wear, &TombState::ALL, |d| d.0)?;
         if loot.wear.iter().any(|w| w.1.is_empty()) {
             return Err(format!(

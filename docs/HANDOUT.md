@@ -535,6 +535,16 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### Thirty-one more things in the graves and three stones, 24 December 2026 (no save change)
+
+Petr: "We need to add more / Lootable jewelry and objects and 12 artifacts." The list was shown first and approved as a whole.
+
+- **Built:** 14 kinds of jewelry, 17 objects (the full set of gaming pieces counts for itself), moonstone, opal and emerald, `oddments.rs`, pictures in `tools/art/items_grave.py`, a bell in `tools/audio/build_audio.py`, an article for each, the scripted run `oddments`.
+- **They take the place of common things, they do not come on top.** `kinds` in `data/loot.ron` gives each its share of the rolls it belongs to, by the rank of the dead and by maze district: seal rings with nobles, bells and burners in the shrine, buckles with warriors, dice with the keepers.
+- **Nine of them do something.** The proposal promised effects and not flavour, so each has one plain rule and no new system. Two marks an item has already (`read`, `bright`) carry them all.
+- **Never far above or below the roll.** A thing with one price is not laid where the roll was worth five times as much; combs, bells and mirrors may use a quarter of a roll and the rest 85%, because one dear thing leaves less over than several common ones. A field is worth 58,407 silver at the median (58,147 before), a barrow 120, a first expedition of two small mounds 184, in 40 fields in release.
+- **Family papers lie with nobles** and not with priests, who are always buried with a testament.
+
 ### What is to be seen on a ring, and what each tomb was given, 24 December 2026 (no save change)
 
 Petr: "I would like for jewelry and artistic object to have same system of generated detail as item in dwarf fortress. Material, what is it encrusted with how shaped are gems on it and if there are any depictions of art, what it is. Be extensive", with "some jewelry of course will be quite simple", "commoner copper rings can be no word at all", "we will allow for rare chance of finding loot way above budget" and "make random roll on how budget for each tomb look like".

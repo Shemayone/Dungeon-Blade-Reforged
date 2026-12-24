@@ -912,6 +912,14 @@ def boar_squeal(rng, v):
     return x
 
 
+@sound("hand_bell", "sfx", "SFX", "A small bell out of a grave, rung once", volume_db=-5)
+def hand_bell(rng, v):
+    x = bell(rng, 1046.5, 2.6, 1.6)
+    x = add(x, click(rng, 3200, 0.02, 3) * 0.25)
+    ir = reverb_ir(1.8, rng, 4200, stereo=False, predelay=0.02)
+    return wet(x, ir, 0.3)
+
+
 @sound("mold_puff", "sfx", "SFX", "Grave mold bursts a cloud of spores", volume_db=-8)
 def mold_puff(rng, v):
     n = secs(0.9)

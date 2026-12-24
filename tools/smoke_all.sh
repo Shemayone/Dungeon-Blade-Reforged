@@ -46,6 +46,7 @@ FIRST=(
   "context context context 7"
   "status status status 7"
   "craft craft craft 7"
+  "oddments oddments oddments 7"
   "traps traps traps 7"
   "rites rites rites 7"
   "brew brew brew 7"

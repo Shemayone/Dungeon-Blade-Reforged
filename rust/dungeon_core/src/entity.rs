@@ -739,6 +739,38 @@ pub enum ItemKind {
     CalmingDraught,
     /// One person's bones, tied up in a cloth (`remains.rs`).
     Bones,
+    /// The second lot of grave goods (`oddments.rs`).
+    Earrings,
+    Earring,
+    Hairpin,
+    Circlet,
+    BeltBuckle,
+    CloakChain,
+    SealRing,
+    WideCuff,
+    Anklet,
+    CollarPlate,
+    ScabbardFittings,
+    AmberBeads,
+    GlassBeads,
+    BonePendant,
+    BoneComb,
+    IvoryComb,
+    BronzeMirror,
+    PerfumeBottle,
+    GraveLamp,
+    CandleHolder,
+    IncenseBurner,
+    HandBell,
+    BoneDice,
+    GamingPieces,
+    GamingSet,
+    ToyHorse,
+    FamilyPapers,
+    GraveCloth,
+    SmallGod,
+    IvoryBox,
+    LiddedJar,
 }
 
 impl ItemKind {
@@ -863,6 +895,37 @@ impl ItemKind {
         ItemKind::WoundSalve,
         ItemKind::CalmingDraught,
         ItemKind::Bones,
+        ItemKind::Earrings,
+        ItemKind::Earring,
+        ItemKind::Hairpin,
+        ItemKind::Circlet,
+        ItemKind::BeltBuckle,
+        ItemKind::CloakChain,
+        ItemKind::SealRing,
+        ItemKind::WideCuff,
+        ItemKind::Anklet,
+        ItemKind::CollarPlate,
+        ItemKind::ScabbardFittings,
+        ItemKind::AmberBeads,
+        ItemKind::GlassBeads,
+        ItemKind::BonePendant,
+        ItemKind::BoneComb,
+        ItemKind::IvoryComb,
+        ItemKind::BronzeMirror,
+        ItemKind::PerfumeBottle,
+        ItemKind::GraveLamp,
+        ItemKind::CandleHolder,
+        ItemKind::IncenseBurner,
+        ItemKind::HandBell,
+        ItemKind::BoneDice,
+        ItemKind::GamingPieces,
+        ItemKind::GamingSet,
+        ItemKind::ToyHorse,
+        ItemKind::FamilyPapers,
+        ItemKind::GraveCloth,
+        ItemKind::SmallGod,
+        ItemKind::IvoryBox,
+        ItemKind::LiddedJar,
     ];
 
     /// The kind's row in the item file.
@@ -884,6 +947,12 @@ impl ItemKind {
     /// "some bog herbs" for one of a kind whose name is already plural.
     pub fn counted(self, n: u32) -> String {
         let name = self.name();
+        // "2 pairs of earrings", "3 rings with a gem".
+        for part in [" of ", " with "] {
+            if let Some((head, rest)) = name.split_once(part) {
+                return format!("{n} {head}{}{part}{rest}", if n == 1 { "" } else { "s" });
+            }
+        }
         if matches!(self, Self::RawMeat | Self::RoastMeat) {
             let cuts = if n == 1 { "cut" } else { "cuts" };
             return format!("{n} {cuts} of {name}");
@@ -903,6 +972,23 @@ impl ItemKind {
         } else {
             format!("{n} {name}s")
         }
+    }
+
+    /// What it is called with its metal: "gold torc", "pair of gold
+    /// earrings".
+    pub fn made_name(self, make: Make) -> String {
+        let name = self.name();
+        // Where in the name the metal goes, if not in front.
+        let after = match self {
+            Self::Earrings => "pair of ",
+            Self::Earring => "single ",
+            Self::WideCuff => "wide ",
+            Self::ScabbardFittings => "set of ",
+            Self::SmallGod => "small ",
+            _ => "",
+        };
+        let rest = name.strip_prefix(after).unwrap_or(name);
+        format!("{after}{} {rest}", make.name())
     }
 
     /// Size in container cells (width, height).
@@ -1024,10 +1110,9 @@ impl Make {
     }
 }
 
-/// The stones the dead were buried with, cheapest first.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
+/// The stones the dead were buried with. The order is the order they were
+/// thought of, and saves go by it; [`GemKind::ALL`] has the cheapest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum GemKind {
     Amber,
     Jet,
@@ -1036,26 +1121,39 @@ pub enum GemKind {
     Amethyst,
     Sapphire,
     Ruby,
+    Moonstone,
+    Opal,
+    Emerald,
 }
 
 impl GemKind {
-    pub const ALL: [GemKind; 7] = [
+    pub const ALL: [GemKind; 10] = [
         Self::Amber,
         Self::Jet,
+        Self::Moonstone,
         Self::Garnet,
         Self::Pearl,
         Self::Amethyst,
+        Self::Opal,
         Self::Sapphire,
+        Self::Emerald,
         Self::Ruby,
     ];
 
+    fn def(self) -> &'static crate::data::GemDef {
+        let gems = &crate::data::data().materials.gems;
+        gems.iter()
+            .find(|g| g.id == self)
+            .expect("the data has a row for every stone")
+    }
+
     pub fn name(self) -> &'static str {
-        &crate::data::data().materials.gems[self as usize].name
+        &self.def().name
     }
 
     /// Worth in silver.
     pub fn price(self) -> u32 {
-        crate::data::data().materials.gems[self as usize].price
+        self.def().price
     }
 }
 
@@ -1161,9 +1259,11 @@ pub struct Item {
     pub rotated: bool,
     /// The rite written on it (scrolls).
     pub rite: Option<crate::rite::RiteId>,
-    /// Filled with bright oil (lamps): it lights further.
+    /// Filled with bright oil (lamps): it lights further. A box that is
+    /// open, or a toy that has been laid back once (`oddments.rs`).
     pub bright: bool,
-    /// A testament whose seal is broken: read, and worth half.
+    /// A testament whose seal is broken, or papers: read, and worth half.
+    /// A box forced open.
     pub read: bool,
     /// A named piece of a hand-made tomb, by its id in
     /// `data/text/tombs.ron`.
@@ -1219,7 +1319,7 @@ impl Item {
                 "scroll of {}",
                 crate::ritual::Ritual::from_legacy(rite).name()
             )
-        } else if self.read {
+        } else if self.read && self.kind == ItemKind::Testament {
             "testament, read".to_string()
         } else if self.notable {
             format!("storied {}", self.plain_name())
@@ -1310,7 +1410,16 @@ impl Item {
                 (Make::Copper, ItemKind::Bowl | ItemKind::Figurine) => "clay",
                 (make, _) => make.name(),
             };
-            return format!("{stuff} {}", kind.name());
+            return match stuff {
+                "clay" => format!("clay {}", kind.name()),
+                _ => kind.made_name(make),
+            };
+        }
+        match kind {
+            ItemKind::FamilyPapers if self.read => return format!("{}, read", kind.name()),
+            ItemKind::IvoryBox if self.read => return format!("{}, broken open", kind.name()),
+            ItemKind::IvoryBox if self.bright => return format!("{}, open", kind.name()),
+            _ => {}
         }
         counted(match self.quality {
             Some(q) if q.condition == Condition::Average => {

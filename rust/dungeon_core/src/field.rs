@@ -1910,6 +1910,10 @@ pub(crate) fn populate(
                     let chance = if robbed { chance / 5 } else { chance };
                     if world.rng.percent(chance) {
                         if let Some(find) = gen::random_find(world, tier) {
+                            let find = match kind {
+                                StructureKind::Altar => world.god_for(find),
+                                _ => find,
+                            };
                             world.stock(stand, vec![find]);
                         }
                     }

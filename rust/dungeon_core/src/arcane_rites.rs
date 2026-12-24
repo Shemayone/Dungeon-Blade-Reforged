@@ -217,7 +217,8 @@ impl World {
                                 let it = self.item(id);
                                 !it.eternal()
                                     && !it.lit
-                                    && (matches!(it.kind, ItemKind::Torch | ItemKind::OilLamp)
+                                    && ((it.kind == ItemKind::Torch
+                                        || crate::oddments::is_lamp(it.kind))
                                         && it.fuel > 0
                                         || matches!(
                                             it.kind,
@@ -245,7 +246,7 @@ impl World {
             if let Some(item) = self.levels[at.level].cell(at.x, at.y).and_then(|cell| {
                 cell.items.iter().copied().find(|&id| {
                     let it = self.item(id);
-                    matches!(it.kind, ItemKind::Torch | ItemKind::OilLamp)
+                    (it.kind == ItemKind::Torch || crate::oddments::is_lamp(it.kind))
                         && it.fuel > 0
                         && !it.eternal()
                         && !it.lit

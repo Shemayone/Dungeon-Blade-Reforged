@@ -3035,6 +3035,14 @@ impl Game {
         GString::from(format!("{}: {words}", item.display_name()).as_str())
     }
 
+    /// Takes everything of one name out of the looter's things. For the
+    /// test scripts.
+    #[func]
+    fn qa_take_away(&mut self, kind: GString) {
+        self.world.qa_take_away(&kind.to_string());
+        self.refresh_ui();
+    }
+
     /// Place a field find, then take it through the ordinary pickup action.
     #[func]
     fn qa_take_silver(&mut self, count: u32) -> bool {
@@ -10786,7 +10794,7 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
         match it.kind {
             K::Shield => layers.push("off_shield".to_string()),
             K::Torch if it.lit => layers.push("off_torch".to_string()),
-            K::OilLamp => layers.push("off_lamp".to_string()),
+            K::OilLamp | K::GraveLamp => layers.push("off_lamp".to_string()),
             _ => {}
         }
     }
@@ -10881,7 +10889,7 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::Crowbar => "crowbar",
         K::Bow => "bow",
         K::Torch if lit => "torch",
-        K::OilLamp => "lamp",
+        K::OilLamp | K::GraveLamp => "lamp",
         _ => return None,
     })
 }

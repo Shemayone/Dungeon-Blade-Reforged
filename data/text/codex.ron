@@ -4457,6 +4457,244 @@
             notes: ["Masks lie on the faces of the [[masked_dead]], who wake when one is taken."],
         ),
         (
+            id: "earrings",
+            kind: Item,
+            lead: [
+                "A pair of earrings can turn up in any grave, from copper at 2 silver to gold at 80. Half a pair is a [[earring|single earring]].",
+            ],
+        ),
+        (
+            id: "earring",
+            kind: Item,
+            lead: [
+                "One of a pair. Single earrings lie in graves that somebody has robbed before, and are worth under half of a pair.",
+            ],
+            see_also: ["earrings"],
+        ),
+        (
+            id: "hairpin",
+            kind: Item,
+            lead: [
+                "Hairpins lie with freeholders and nobles, and are worth 1 silver in copper and 50 in gold.",
+            ],
+        ),
+        (
+            id: "circlet",
+            kind: Item,
+            lead: [
+                "The circlet is buried with nobles and kings. In gold it is worth 320 silver, more than a [[torc]].",
+            ],
+        ),
+        (
+            id: "belt_buckle",
+            kind: Item,
+            lead: [
+                "Belt buckles are found with warriors, from 3 silver in copper to 100 in gold. Any small piece of metal such as a buckle goes into an [[alarm_line]].",
+            ],
+        ),
+        (
+            id: "cloak_chain",
+            kind: Item,
+            lead: [
+                "The cloak chain is found with nobles and priests, and is worth from 5 silver in copper to 140 in gold.",
+            ],
+        ),
+        (
+            id: "seal_ring",
+            kind: Item,
+            lead: [
+                "The seal ring lies in the vaults of the great families, and is worth half as much again as a plain [[ring]].",
+            ],
+            see_also: ["ring"],
+        ),
+        (
+            id: "wide_cuff",
+            kind: Item,
+            lead: [
+                "The wide cuff belongs to warriors and nobles, and is worth as much as an [[arm_ring]] of the same metal.",
+            ],
+            see_also: ["arm_ring"],
+        ),
+        (
+            id: "anklet",
+            kind: Item,
+            lead: [
+                "Anklets with bells are found with priests and in the drowned halls, from 3 silver in copper to 85 in gold. The bells make no noise that anything hears.",
+            ],
+        ),
+        (
+            id: "collar_plate",
+            kind: Item,
+            lead: [
+                "The collar plate is buried with kings and nobody else, and with few of those. In gold it is worth 450 silver, and well made far more. It takes four cells.",
+            ],
+            see_also: ["burial_mask"],
+        ),
+        (
+            id: "scabbard_fittings",
+            kind: Item,
+            lead: [
+                "The metal of a scabbard whose wood has rotted. Fittings are found with warriors, from 4 silver in copper to 130 in gold.",
+            ],
+        ),
+        (
+            id: "amber_beads",
+            kind: Item,
+            lead: [
+                "A string of amber beads is worth 35 silver. It is found with freeholders and in family vaults.",
+            ],
+        ),
+        (
+            id: "glass_beads",
+            kind: Item,
+            lead: [
+                "A string of blue glass beads is worth 12 silver. Commoners were buried with them, and children above all.",
+            ],
+            see_also: ["toy_horse"],
+        ),
+        (
+            id: "bone_pendant",
+            kind: Item,
+            lead: [
+                "The bone pendant is worth 3 silver and is found with commoners and in the ossuary.",
+            ],
+        ),
+        (
+            id: "bone_comb",
+            kind: Item,
+            lead: [
+                "The bone comb is among the commonest things in a poor grave, and is worth 4 silver.",
+            ],
+            see_also: ["ivory_comb"],
+        ),
+        (
+            id: "ivory_comb",
+            kind: Item,
+            lead: [
+                "The ivory comb is worth 45 silver, eleven times as much as one of bone.",
+            ],
+            see_also: ["bone_comb"],
+        ),
+        (
+            id: "bronze_mirror",
+            kind: Item,
+            lead: [
+                "A bronze mirror from a grave does the work of a [[hand_mirror]] from the outfitter: slid under a shut door, it shows what stands close beyond it. It is worth 30 silver, and takes two cells.",
+            ],
+            see_also: ["hand_mirror"],
+        ),
+        (
+            id: "perfume_bottle",
+            kind: Item,
+            lead: [
+                "The perfume bottle is worth 60 silver and breaks if it is dropped or thrown.",
+            ],
+        ),
+        (
+            id: "grave_lamp",
+            kind: Item,
+            lead: [
+                "A grave lamp lights 3 tiles, one less than an [[oil_lamp]], and burns 720 turns on a flask of lamp oil. It is always found empty. It costs nobody anything but the oil, which makes it a fair light for a looter with no silver.",
+            ],
+            see_also: ["oil_lamp"],
+        ),
+        (
+            id: "candle_holder",
+            kind: Item,
+            lead: [
+                "The candle holder is worth its metal, from 4 silver in copper to 110 in gold. It gives no light: the candle went out with the mourners.",
+            ],
+        ),
+        (
+            id: "incense_burner",
+            kind: Item,
+            lead: [
+                "Incense burners are found with priests and in shrines, and are worth from 6 silver in copper to 180 in gold.",
+            ],
+        ),
+        (
+            id: "hand_bell",
+            kind: Item,
+            lead: [
+                "Rung on purpose, a hand bell is heard 8 tiles away through the dark and wakes the sleeping dead within 5, and all who hear it come to where it was rung. A looter who rings it and walks quietly off has emptied a room.",
+                "Any small piece of metal such as a bell goes into an [[alarm_line]].",
+            ],
+            see_also: ["noise_and_light"],
+        ),
+        (
+            id: "bone_dice",
+            kind: Item,
+            lead: [
+                "Bone dice are worth 8 silver, and more at the alehouse. A looter who carries a set plays with them, and an evening of drink and dice that would have ended on the slate ends with a wager won instead. One time in four somebody at the table keeps the dice.",
+            ],
+            see_also: ["wooden_mug"],
+        ),
+        (
+            id: "gaming_pieces",
+            kind: Item,
+            lead: [
+                "A game was buried in three handfuls, all in one tomb. Each is worth 8 silver. When the third goes into the pack they become a [[gaming_set|full set]].",
+            ],
+            see_also: ["gaming_set"],
+        ),
+        (
+            id: "gaming_set",
+            kind: Item,
+            lead: [
+                "Three handfuls of [[gaming_pieces]] from one tomb make a full set, worth 75 silver, three times what they fetch apart.",
+            ],
+            see_also: ["gaming_pieces"],
+        ),
+        (
+            id: "toy_horse",
+            kind: Item,
+            lead: [
+                "The clay toy horse lies in poor graves and is worth 2 silver. Laid in an open grave again, whichever it is, it takes 3 points of [[dread]] off the looter, once.",
+            ],
+            see_also: ["dread"],
+        ),
+        (
+            id: "family_papers",
+            kind: Item,
+            lead: [
+                "Family papers are found with nobles, and in family vaults. They can be read once, with a [[lore]] check at Standard. A success finds a piece of the old story for the journal, if there is one left to find in that part of the field.",
+                "They are worth 70 silver unread and 35 read. Laid down in water or caught by fire they are gone.",
+            ],
+            see_also: ["lore", "testament"],
+        ),
+        (
+            id: "grave_cloth",
+            kind: Item,
+            lead: [
+                "The painted grave cloth is worth 55 silver and takes four cells. Laid down in water or caught by fire it is gone.",
+            ],
+        ),
+        (
+            id: "small_god",
+            kind: Item,
+            lead: [
+                "Small gods are found with priests and in shrines, and sometimes on an altar. They are worth 20 silver in bronze, 70 in silver and 220 in gold.",
+                "One taken from an altar wakes the strongest of the dead that sleeps in the same tomb, and it knows who to look for. One found in a grave wakes nobody.",
+            ],
+        ),
+        (
+            id: "ivory_box",
+            kind: Item,
+            lead: [
+                "The ivory box is worth 65 silver and is always locked. With [[lockpicks]], a [[crafting]] check at Standard opens it, and a failure can be tried again. A crowbar or a blade opens it at once and halves its price.",
+                "Two boxes in three hold one small thing: a stone, a ring, a hairpin.",
+            ],
+            see_also: ["lockpicks"],
+        ),
+        (
+            id: "lidded_jar",
+            kind: Item,
+            lead: [
+                "The better kind of [[organ_jar]], worth 90 silver for its lid. It breaks as easily, and may let out the same [[urn_swarm]].",
+            ],
+            see_also: ["organ_jar"],
+        ),
+        (
             id: "organ_jar",
             kind: Item,
             lead: [

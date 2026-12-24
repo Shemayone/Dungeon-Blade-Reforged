@@ -205,6 +205,10 @@ func _ready() -> void:
 		game.use_practice_field()
 		await preload("res://tests/craft.gd").run(self)
 		return
+	if scenario == "oddments":
+		game.use_practice_field()
+		await preload("res://tests/oddments.gd").run(self)
+		return
 	if scenario == "market":
 		game.use_practice_field()
 		await _run_market()

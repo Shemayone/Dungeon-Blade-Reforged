@@ -582,7 +582,7 @@ impl World {
             self.shatter_amphora(id, here, events);
             return true;
         }
-        let jar = self.item(id).kind == ItemKind::OrganJar;
+        let jar = crate::oddments::is_organ_jar(self.item(id).kind);
         self.destroy_item(id);
         events.push(Event::Message(format!(
             "The {name} slips out of your hands and breaks."

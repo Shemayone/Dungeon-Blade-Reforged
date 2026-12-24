@@ -1,0 +1,38 @@
+// What is said about the smaller grave goods that do something: the bell,
+// the lamp, the papers, the locked box, the dice, the game, the toy horse
+// and the small god. rust/dungeon_core/src/oddments.rs says when.
+//
+// Slots: {name} the thing as it is called, {silver} an amount, {thing} what
+// was found, {ease} points of dread.
+(
+    ring: "Ring the bell",
+    ring_note: "It wakes the dead within five tiles, and whatever is up within eight comes to look.",
+    rang: "You take the rag off the tongue and ring it once. The note goes off down the passages and takes its time about coming back.",
+    papers: "Read the family papers",
+    papers_note: "Lore at Standard, 20 turns. There may be a piece of the old story in them. Read, they sell for half.",
+    papers_read: "You have read them. There is nothing more in them but debts.",
+    papers_dark: "It is too dark to read.",
+    papers_untie: "You untie the red cord. The first pages are births, and the last page is only the word ALSO.",
+    papers_story: "Between two bills for barley somebody has written down what their grandmother told them.",
+    papers_done: "It is all in there, and you knew it already.",
+    papers_nothing: "Debts, births, a quarrel about a wall. If there is more in it, you miss it.",
+    box_pick: "Pick the lock of the ivory box",
+    box_pick_note: "Crafting at Standard, 10 turns. A failure can be tried again.",
+    box_force: "Force the ivory box",
+    box_force_note: "You have no picks. It opens at once, and is worth half afterwards.",
+    box_bare: "You need lockpicks, or a crowbar or a blade to force it.",
+    box_open: "It is open, and there is nothing more in it.",
+    box_picked: "Something small gives way under the pick, and the lid comes up.",
+    box_failed: "The lock is no bigger than a barley grain, and it does not give. Not yet.",
+    box_forced: "The ivory splits along the lock with a sound like a tooth.",
+    box_holds: "Inside, on a bed of moss, lies {thing}.",
+    box_empty: "It is empty. The moss still has the shape of something in it.",
+    game: "The last of them. Two armies, all present. You have a full set of gaming pieces.",
+    horse: "You lay the clay horse down where somebody small would find it. It is quieter in your head afterwards ({ease} dread less).",
+    soaked: "The {name} goes into the water, and the water has it at once. There is nothing left worth picking up.",
+    burnt: "The {name} goes up in one breath.",
+    god_wakes: "The altar is bare. Somewhere close by, something that has been asking for a long time stops asking.",
+    god_alone: "The altar is bare. You wait. Nobody minds.",
+    dice: "It ought to go on the slate. But you have your own dice, out of a grave, and they roll well. Too well. {silver} silver comes back across the table.",
+    dice_kept: "Somebody turns one of the dice over, and over again, and does not give them back.",
+)
