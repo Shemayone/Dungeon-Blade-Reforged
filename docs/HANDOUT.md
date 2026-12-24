@@ -535,6 +535,14 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The hired hands, Maelis and the Whisperers in the new style, 24 December 2026 (no save change)
+
+Petr saw them beside the figures of the time and chose "Use all ten".
+
+- **Built:** the man at the hiring post, the man-at-arms, torchbearer and porter, Maelis chained, asleep and awake, and the three Whisperers, in `tools/art/company.py` and `godot/art/heroic/creatures`.
+- **Petr's own drawings** of the hired hands and Maelis stay under "Art style: Old", with the first Whisperers.
+- **Left as it is:** the Wyrm. Portraits are not redrawn.
+
 ### The dead against the living, 24 December 2026 (no save change)
 
 Petr: "Also hostile monsters should attack npc adventurers too."
