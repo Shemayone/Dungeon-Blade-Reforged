@@ -1022,6 +1022,9 @@ impl World {
                 )));
                 if let Some((_, text)) = self.item(i).body_words() {
                     events.push(Event::Message(text.clone()));
+                } else if let Some(parts) = self.item(i).craft_words() {
+                    // What this one looks like, and not what its like do.
+                    events.extend(parts.into_iter().map(Event::Message));
                 } else if let Some(text) = crate::codex::examine_item(self.item(i).kind) {
                     events.push(Event::Message(text.to_string()));
                 }

@@ -181,10 +181,11 @@ fn every_budget_holds_on_a_standard_field() {
         .count();
     let mut ring: i32 = 2;
     let mut spawned = Vec::new();
-    while awake < 150 && ring < 40 {
+    // Two to spare: one may walk into a trap on the first turn.
+    while awake < 152 && ring < 40 {
         for dy in -ring..=ring {
             for dx in -ring..=ring {
-                if awake >= 150 || dx.abs().max(dy.abs()) != ring {
+                if awake >= 152 || dx.abs().max(dy.abs()) != ring {
                     continue;
                 }
                 let at = GridPos::new(MAZE, here.x + dx, here.y + dy);

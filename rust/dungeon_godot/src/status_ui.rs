@@ -316,7 +316,7 @@ fn tone_line(card: &StatusCard) -> String {
 }
 
 /// Draws the paragraphs downward from `at`; the height they took.
-fn body(page: &Page, words: &[(String, Color)], at: Vector2, width: f32) -> f32 {
+pub(crate) fn body(page: &Page, words: &[(String, Color)], at: Vector2, width: f32) -> f32 {
     let mut y = 0.0;
     for (words, ink) in words {
         let h = tall(&page.body, words, width, BODY);
@@ -332,7 +332,7 @@ fn body(page: &Page, words: &[(String, Color)], at: Vector2, width: f32) -> f32 
     y
 }
 
-fn body_height(font: &Gd<Font>, words: &[(String, Color)], width: f32) -> f32 {
+pub(crate) fn body_height(font: &Gd<Font>, words: &[(String, Color)], width: f32) -> f32 {
     words
         .iter()
         .map(|(w, _)| tall(font, w, width, BODY) + 3.0)

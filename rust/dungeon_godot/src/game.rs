@@ -3011,6 +3011,31 @@ impl Game {
         (0..count).all(|_| self.world.give(kind))
     }
 
+    /// Puts a grave good of a make and a grade of work, each by its place
+    /// in the list, in the looter's pack, and says what it is and what is
+    /// to be seen on it. For the test scripts.
+    #[func]
+    fn qa_craft(&mut self, kind: GString, make: u32, grade: u32) -> GString {
+        use dungeon_core::{craft::Grade, Find, ItemKind, ItemLocation, Make};
+        let kind = kind.to_string();
+        let found = ItemKind::ALL.iter().find(|k| k.name() == kind);
+        let (Some(&kind), Some(bag)) = (found, self.world.player_bag()) else {
+            return GString::new();
+        };
+        let find = Find {
+            make: kind.has_make().then_some(Make::ALL[make as usize % 4]),
+            work: Some(Grade::ALL[grade as usize % 5]),
+            ..Find::plain(kind)
+        };
+        let Some(id) = self.world.put(find, ItemLocation::Container(bag)) else {
+            return GString::new();
+        };
+        self.refresh_ui();
+        let item = self.world.item(id);
+        let words = item.craft_words().unwrap_or_default().join(" ");
+        GString::from(format!("{}: {words}", item.display_name()).as_str())
+    }
+
     /// Place a field find, then take it through the ordinary pickup action.
     #[func]
     fn qa_take_silver(&mut self, count: u32) -> bool {
@@ -3864,6 +3889,16 @@ impl Game {
             .map_or("wanderer".to_string(), crate::art::background_slug);
         let (base, layers) = dress(&self.world, &look);
         GString::from(format!("{} {}", base.unwrap_or_default(), layers.join(" ")).trim())
+    }
+
+    /// Where a carried thing is shown at an open counter, on the page.
+    #[func]
+    fn trade_point(&self, name: GString) -> Vector2 {
+        let name = name.to_string();
+        let trade = self.trade.as_ref().filter(|_| self.trading().is_some());
+        trade
+            .and_then(|t| t.bind().point_of(&self.world, &name))
+            .unwrap_or(Vector2::new(-1.0, -1.0))
     }
 
     /// The counter, for the test scripts: "" reads it; "open WHO" stands

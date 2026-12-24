@@ -58,7 +58,7 @@ A top-down, turn-based roguelike about robbing barrows, written in Rust on Godot
 - **All fourteen milestones of the design plan are merged** (PRs 1 to 109). The last part, 14h, swept the game for placeholders: every kind has a sprite, every recorded sound plays, every maze district has its own ambient bed.
 - **Version 0.81** follows the first release, 0.8. The workspace version is 0.81.0 and the menu shows "Version 0.81" with the short Git hash. Release builds for Windows and Linux come from `.github/workflows/release.yml` on a `v*` tag.
 - **Save version 85.** From 48 on, every release's save must load in every later build (section 13).
-- **Numbers to expect from a clean checkout:** 1289 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 48 front-end tests, 95 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
+- **Numbers to expect from a clean checkout:** 1299 passing core library tests (9 ignored), the integration tests in `rust/dungeon_core/tests`, 48 front-end tests, 96 scripted Godot runs, 251 stamps in 10 sets and 8 district themes with 0 problems from the data checker.
 - **What is not done** is listed in section 17: the Should rows of the owed backlog, balance from real players, and the few things only Petr can do.
 
 ## 3. Ground rules
@@ -206,6 +206,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `picture.rs` | Chambers drawn whole from one picture (`ChamberArt`), floorless ones laid over the ground |
 | `validate.rs` | What a field must be before anyone walks it |
 | `loot.rs` | Burials, ranks, finds and unsealing. A test checks the metal of storied masks across ranks and tiers and the next random draw. |
+| `craft.rs` | How well a ring, cup, jar, figure or mask is made (`Grade`) and what is to be seen on it (`Item::craft_words`), put together from `data/text/craft.ron` by a seed. Grade and seed sit in `Item::fuel`, so no save changed; an amphora keeps its liquid in the lowest two bits, so read and write that with `liquid_tag` and `set_liquid_tag`, never `fuel`. Words are chosen by weighing each line by itself, so a line added to a list leaves nearly every piece as it was. A new kind of jewelry or grave art needs a line in `Shape::of`. Also the budget each tomb was given (`World::fortune_at`) and windfalls, numbers in `data/craft.ron`. |
 | `burials.rs` | Customs, wealth, trap density and false graves of generated cairns and tombs. `data/burials.ron` holds the weights and `data/text/burials.ron` the signs. Tests check the generated combinations, wall and floor searches, clues and reloads. `loot.rs` checks the haul and `rite.rs` checks voices and wrappings. |
 | `furniture.rs` | Heavy furniture: squeezing past, hill heights |
 
@@ -329,6 +330,7 @@ Sizes are lines of Rust including tests, to show where the weight is.
 | `midi.rs` | The MIDI sequencer; `Cue`s for places, stings and endings |
 | `stonework.rs` | Floors, walls, water and ways of the maze and the deep in the new art style, from `heroic/masonry` (`tools/art/stonework.py`). Chooses only by what is remembered. With the old art on, `Art::tile` draws the old strips. |
 | `hud_ui.rs` | The status strip including the occupied cairn's disturbance, hand bar, minimap (every kind of outdoor ground needs a colour there, the camp's too), dread edges and work bar. `crypt.rs` draws gold corners on noticed walls. |
+| `craft_ui.rs` | The card beside a piece of jewelry or grave art under the pointer, in the pack and at a counter. |
 | `context_ui.rs` | The right-click window: title, numbered lines, and a note for the chosen one. `game.rs` fills it in `item_menu` and `tile_menu`; `context_pick` carries a line out, and an action that needs a tile goes to aiming by `start_aim`. |
 | `status_ui.rs` | The state icons beside the bars, the card under the pointer and the whole list on A. The first row stays over the pack. Tests cover the layout and compare the sheet with `Status::ALL`. |
 | `inventory_ui.rs` | Pack selection, item details, storage, belt, paged ground strip and drag previews. `game.rs::pack_key` handles keyboard and button commands. Instructions live in `data/text/hints.ron` under `pack`. |
@@ -370,6 +372,7 @@ Numbers, in `data/`:
 | `items.ron`, `materials.ron` | Items, sizes, weights, slots, stacks; metals and conditions |
 | `backgrounds.ron` | The nine backgrounds |
 | `loot.ron` | Burial ranks, coin, tier multipliers |
+| `craft.ron` | What good work does to a price, who was given it, how rich each tomb was made, windfalls |
 | `burials.ron` | Kind by rank, wealth, trap counts, decoys and hiding places in the surface mounds |
 | `camp.ron` | Stock, prices, rumour tiers, revels |
 | `spells.ron`, `arcane.ron`, `blood.ron`, `necro.ron`, `liquids.ron` | School and spill rules. Matching files in `data/text` supply names, menu choices and messages. Spell indices are saved on sheets, so append spells to the enum and ordered table together. |
@@ -388,7 +391,7 @@ Numbers, in `data/`:
 | `fields/` | Mound kinds and field profiles by ring |
 | `tombs/*.ron` | The hand-made tombs |
 
-Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `village.ron` (the village, its people and its two counters), `odrun.ron` (the dead master of melee), `jobs.ron` (clues of the village's jobs, what is found for them, and what is said to a looter the village likes or does not), `melee.ron` (maimed parts and heavy moves), `weapon_moves.ron` (the moves of each weapon), `strife.ron` (the dead against gangs), `story.ron`, `leads.ron` (the Leads page and its talk), `elven.ron`, `blade.ron`, `below.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`, `status.ron`. Conventions are in `data/text/README.md`. Every new creature, item, skill, spell or rite needs an article in `codex.ron` (a test checks), and a new state with an icon needs a row in its `states`. Its header comment explains the format, and perks reach the skill articles from `perks.ron`, so both are written without "you".
+Words, in `data/text/`: `names.ron` (every proper name, the only place one is spelled), `camp.ron` (the people, their greetings, idle lines and farewells), `creatures.ron` (tell, lore and death lines), `items.ron`, `codex.ron` (the encyclopedia), `village.ron` (the village, its people and its two counters), `odrun.ron` (the dead master of melee), `jobs.ron` (clues of the village's jobs, what is found for them, and what is said to a looter the village likes or does not), `melee.ron` (maimed parts and heavy moves), `weapon_moves.ron` (the moves of each weapon), `strife.ron` (the dead against gangs), `craft.ron` (what is to be seen on jewelry and grave art), `story.ron`, `leads.ron` (the Leads page and its talk), `elven.ron`, `blade.ron`, `below.ron`, `lore.ron`, `threads.ron`, `pages.ron`, `parley.ron`, `cult.ron`, `bands.ron`, `dead.ron`, `whispers.ron`, `voices.ron`, `hired.ron`, `keepers.ron`, `depths.ron`, `tombs.ron`, `signs.ron`, `places.ron`, `road.ron`, `rumours.ron`, `restock.ron`, `perks.ron`, `hints.ron`, `status.ron`. Conventions are in `data/text/README.md`. Every new creature, item, skill, spell or rite needs an article in `codex.ron` (a test checks), and a new state with an icon needs a row in its `states`. Its header comment explains the format, and perks reach the skill articles from `perks.ron`, so both are written without "you".
 
 ## 9. Setting up and checking a change
 

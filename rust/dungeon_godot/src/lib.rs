@@ -12,6 +12,7 @@ mod camp_ui;
 mod chunk;
 mod codex_ui;
 mod context_ui;
+mod craft_ui;
 mod creation_ui;
 mod crypt;
 mod dialogue_ui;
