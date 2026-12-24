@@ -184,6 +184,9 @@ impl World {
             return;
         }
         self.story.wyrm_end = Some(end);
+        if end != WyrmEnd::Alive {
+            self.village_hears(crate::jobs::News::Wyrm, events);
+        }
         if let Some(id) = self.the_wyrm().filter(|id| self.actor(*id).alive) {
             let actor = &mut self.actors[id.0 as usize];
             actor.alive = false;

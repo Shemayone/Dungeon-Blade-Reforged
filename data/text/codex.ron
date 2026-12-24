@@ -4861,6 +4861,27 @@
                         "What is agreed about prices holds until the next dawn.",
                     ],
                 ),
+                (
+                    heading: "What they ask for",
+                    text: ["Six things in [village] can be put right, or made worse. Nobody hands them out: they come up in talk. They are on the Leads page once taken on, and do not count among the three promises a looter may have open."],
+                    list: [
+                        "Where a job leads into the barrows, somebody in camp knows the mound: the old diggers or the clerk at the hiring post. It is then marked on the map of the field the camp is pitched by.",
+                        "Each job can end in more than one way, and it is told in the village which it was. An ending that is not a bad one teaches something of a skill, as a critical success does, and the next [[lessons|lesson]] in it costs less.",
+                        "Some endings change prices, or leave something in the village that was not there before.",
+                        "Most of them wait for as long as they have to. One does not, and the Leads page counts its days.",
+                    ],
+                ),
+                (
+                    heading: "A name in the village",
+                    text: ["News of the barrows comes down the road. The village thinks better of a looter for a hand of the lich put down, for every 20 of the walking dead, up to three times, for a grave good given back, and most of all for the end of the Wyrm. It thinks worse of one who kills people who ran or had seen nothing, who wakes the dead of a cairn, or who comes down the road with a raised servant."],
+                    list: [
+                        "Whoever it concerns brings it up at the next meeting.",
+                        "Shunned: everything costs 40 in 100 more, and nobody finds the change for goods. There is no bed and no jug to be had, nobody asks for help with anything new, and the children are kept in.",
+                        "Known: food, beds, mending and spikes cost 80 in 100.",
+                        "One of theirs: they cost half. The smith's goods are never cheaper than for a stranger.",
+                        "A looter who takes over the tent of a dead one is thought half as well of, or half as badly.",
+                    ],
+                ),
             ],
             see_also: ["the_country", "hunting"],
         ),

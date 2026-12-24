@@ -131,6 +131,8 @@ pub enum StructureKind {
     Carcass(crate::wildlife::Carcass),
     /// A piece of the stone circle or the ruined tower (`landmarks.rs`).
     Landmark(crate::landmarks::Fixture),
+    /// Whoever a job of the village leads to (`jobs.rs`).
+    Sought(crate::jobs::Sought),
 }
 
 /// Small things that dress a chamber.
@@ -231,6 +233,7 @@ impl StructureKind {
             Self::Fallen(who) => who.name(),
             Self::Carcass(what) => what.name(),
             Self::Landmark(piece) => piece.name(),
+            Self::Sought(what) => what.name(),
         }
     }
 
@@ -300,6 +303,7 @@ impl StructureKind {
             Self::Fallen(who) => who.examine(),
             Self::Carcass(what) => what.examine(),
             Self::Landmark(piece) => piece.examine(),
+            Self::Sought(what) => what.examine(),
             Self::Bridal(_) => "One of three coffins that ought to have been two.",
             Self::DiggersTip(_) => "A stake driven into the turf with a board nailed to it, chalked over by one of the old diggers for those who come after.",
             Self::MarkerStones => "A heap of stones with no kerb and no lintel, set where three paths meet. It marks something. It may not cover anything.",
@@ -457,6 +461,7 @@ impl Structure {
             // Nobody walks onto a hole, or through what filled one.
             StructureKind::Shaft | StructureKind::Dressing(Dressing::OldShaft) => true,
             StructureKind::Dweller(who) => !self.gone && who.stands_in_the_way(),
+            StructureKind::Sought(crate::jobs::Sought::Boy) => !self.gone,
             StructureKind::CampFolk(_)
             | StructureKind::OldHand(_)
             | StructureKind::Building(_)
@@ -493,6 +498,7 @@ impl Structure {
                     | StructureKind::Throne
                     | StructureKind::Bridal(_)
                     | StructureKind::Dweller(_)
+                    | StructureKind::Sought(_)
             )
     }
 

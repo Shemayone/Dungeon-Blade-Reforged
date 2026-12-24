@@ -22,7 +22,7 @@ use crate::world::World;
 
 /// The shape of the saved state. Every change to a saved type raises
 /// this and adds a step to [`MIGRATIONS`].
-pub const VERSION: u32 = 81;
+pub const VERSION: u32 = 82;
 /// Turns between saves made while playing.
 pub const AUTOSAVE_TURNS: u64 = 300;
 
@@ -120,8 +120,15 @@ const MIGRATIONS: &[Migration] = &[
     before_the_village,
     before_the_fray,
     before_the_landmarks,
+    before_the_jobs,
     before_the_trainers,
 ];
+
+// Kinds of structure are appended. restore_world_tail adds a village that
+// has asked for nothing and heard nothing.
+fn before_the_jobs(body: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(body.to_vec())
+}
 
 // What a looter's lessons depend on is appended. Unspent development
 // points are turned into silver once the world is read.
@@ -884,7 +891,7 @@ fn decode_world_from(bytes: &[u8], dir: Option<&Path>) -> Result<World, SaveErro
     if header.version < 78 {
         build_the_village(&mut world);
     }
-    if header.version < 81 {
+    if header.version < 82 {
         world.redeem_points();
     }
     Ok(world)
@@ -1208,7 +1215,8 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
     field!(78, crate::village::Village);
     field!(79, crate::melee::Melee);
     field!(80, crate::landmarks::Landmarks);
-    field!(81, crate::trainer::Training);
+    field!(81, crate::jobs::Jobs);
+    field!(82, crate::trainer::Training);
     let end = raw.len() - remaining.len();
     raw.splice(end..end, missing);
     Ok(())
@@ -1229,7 +1237,7 @@ fn decode_replay(bytes: &[u8]) -> Result<Replay, SaveError> {
     if version < 78 {
         build_the_village(&mut replay.start);
     }
-    if version < 81 {
+    if version < 82 {
         replay.start.redeem_points();
     }
     Ok(replay)
@@ -1444,6 +1452,9 @@ mod tests {
             tail.extend(postcard::to_allocvec(&w.landmarks).unwrap());
         }
         if version < 81 {
+            tail.extend(postcard::to_allocvec(&w.jobs).unwrap());
+        }
+        if version < 82 {
             tail.extend(postcard::to_allocvec(&w.training).unwrap());
         }
         let raw = postcard::to_allocvec(w).unwrap();
@@ -1636,12 +1647,24 @@ mod tests {
     }
 
     #[test]
-    fn version_80_gives_silver_for_the_points_that_were_left() {
+    fn version_80_starts_with_a_village_that_has_heard_nothing() {
+        let (mut old, _) = played(7, 0);
+        old.start_at_camp(30);
+        let w = decode_world(&old_visit(&old, 80, None)).unwrap();
+        assert_eq!(w, old);
+        assert_eq!(w.jobs, crate::jobs::Jobs::default());
+        let actions = [Action::Wait, Action::Search];
+        let replay = decode_replay(&old_visit(&old, 80, Some(&actions))).unwrap();
+        assert_eq!((replay.start, &replay.actions[..]), (old, &actions[..]));
+    }
+
+    #[test]
+    fn version_81_gives_silver_for_the_points_that_were_left() {
         let (mut old, _) = played(7, 0);
         old.start_at_camp(30);
         (old.camp.old_points, old.camp.old_fun) = (2, 40);
-        let bytes = old_visit(&old, 80, None);
-        let replay = decode_replay(&old_visit(&old, 80, Some(&[Action::Wait]))).unwrap();
+        let bytes = old_visit(&old, 81, None);
+        let replay = decode_replay(&old_visit(&old, 81, Some(&[Action::Wait]))).unwrap();
         old.redeem_points();
         assert_eq!(old.camp.banked, 2400);
         assert_eq!(decode_world(&bytes).unwrap(), old);

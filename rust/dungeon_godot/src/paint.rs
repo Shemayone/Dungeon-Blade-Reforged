@@ -417,7 +417,8 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
         StructureKind::CampFolk(_)
         | StructureKind::OldHand(_)
         | StructureKind::Dweller(_)
-        | StructureKind::Fallen(_) => player(c, at, true),
+        | StructureKind::Fallen(_)
+        | StructureKind::Sought(_) => player(c, at, true),
         StructureKind::Carcass(_) => {
             c.draw_rect(part(at, s, 0.15, 0.55, 0.7, 0.3), rgb(120, 82, 50));
             c.draw_rect(part(at, s, 0.7, 0.62, 0.2, 0.16), rgb(150, 106, 66));

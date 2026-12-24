@@ -223,6 +223,7 @@ impl World {
         }
         if let Action::Say(key) = action {
             self.say_node(key, &mut events);
+            self.jobs_settle();
             return events;
         }
         if let Action::AnswerGuide(reply) = action {
@@ -387,6 +388,7 @@ impl World {
             self.gate_settle(&mut events);
             self.deep_talk_settle(&mut events);
         }
+        self.jobs_settle();
         self.finch_settle(&mut events);
         self.deep_settle(&mut events);
         self.lord_settle(&mut events);
@@ -630,7 +632,8 @@ impl World {
                 match self.structure(door).kind {
                     StructureKind::CampFolk(_)
                     | StructureKind::OldHand(_)
-                    | StructureKind::Dweller(_) => {
+                    | StructureKind::Dweller(_)
+                    | StructureKind::Sought(_) => {
                         return self.player_interact(
                             InteractionTarget::Structure(door),
                             Interaction::Talk,
@@ -933,6 +936,7 @@ impl World {
                     StructureKind::Dweller(_) if self.player().pos.is_adjacent(st.pos) => {
                         self.talk_below(s, events)
                     }
+                    StructureKind::Sought(_) => self.talk_to_boy(events),
                     StructureKind::DeepSeal if self.slab_talks(s) => {
                         events.push(Event::Dialogue(crate::dialogue::Topic::Below(
                             crate::talk::Who::Wyrm,
@@ -1172,7 +1176,11 @@ impl World {
                 self.landmark_act(s, act, events)
             }
             (InteractionTarget::Structure(s), Interaction::SearchFallen) => {
-                self.search_fallen(s, events)
+                if matches!(self.structure(s).kind, StructureKind::Sought(_)) {
+                    self.search_sought(s, events)
+                } else {
+                    self.search_fallen(s, events)
+                }
             }
             (InteractionTarget::Structure(s), Interaction::Butcher) => self.butcher(s, events),
             (InteractionTarget::Structure(s), Interaction::Tomb(act)) => {

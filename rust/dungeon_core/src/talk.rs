@@ -23,6 +23,7 @@ use crate::dialogue::{Dialogue, Next, Portrait, Preview, Reply, Topic};
 use crate::elven::{Blood, Elven};
 use crate::entity::ItemKind;
 use crate::gate::{Clue, Gate};
+use crate::jobs::{Regard, Step};
 use crate::leads::{text, Known, Stage};
 use crate::{check, Action, Background, Difficulty, Event, Skill, World};
 
@@ -235,6 +236,15 @@ pub enum If {
     SisterLoose,
     SisterDead,
     SisterCrowned,
+    /// How far each job of the village has come (`jobs.rs`).
+    Glove(Vec<Step>),
+    Hand(Vec<Step>),
+    Water(Vec<Step>),
+    Ham(Vec<Step>),
+    Corm(Vec<Step>),
+    Hallams(Vec<Step>),
+    /// What the village thinks of the looter.
+    Regarded(Vec<Regard>),
 }
 
 impl If {
@@ -307,6 +317,34 @@ pub enum Does {
     /// what it is.
     WeightCheap,
     WeightFair,
+    /// The jobs of the village: asked for, a mound found for them, and how
+    /// they end.
+    GloveAsk,
+    GloveHill,
+    GloveTrue,
+    GloveTam,
+    GloveLie,
+    HandAsk,
+    HandGood,
+    HandLoaf,
+    WaterAsk,
+    WaterHill,
+    WaterTrue,
+    WaterStay,
+    HamTake,
+    HamGive,
+    HamTell,
+    HamEat,
+    CormAsk,
+    CormHill,
+    CormHome,
+    CormStay,
+    CormShirt,
+    HallamAsk,
+    HallamRoll,
+    HallamTrue,
+    HallamHope,
+    CroftBed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -458,7 +496,7 @@ impl World {
         events.push(Event::Message(line.replace("{name}", &name)));
     }
 
-    fn heard_node(&self, id: &str) -> Option<u32> {
+    pub(crate) fn heard_node(&self, id: &str) -> Option<u32> {
         self.quests.camp.heard.get(&Key::of(id)).copied()
     }
 
@@ -510,6 +548,13 @@ impl World {
             | If::SisterLoose
             | If::SisterDead
             | If::SisterCrowned => self.deep_condition(who, c),
+            If::Glove(_)
+            | If::Hand(_)
+            | If::Water(_)
+            | If::Ham(_)
+            | If::Corm(_)
+            | If::Hallams(_)
+            | If::Regarded(_) => self.jobs_condition(c),
             _ => self.below_condition(c),
         }
     }

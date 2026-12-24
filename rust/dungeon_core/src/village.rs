@@ -25,6 +25,7 @@ use crate::entity::{Condition, Material};
 use crate::entity::{ItemId, ItemKind, StructureKind};
 use crate::field::SURFACE;
 use crate::geom::{Dir8, GridPos};
+use crate::jobs::Regard;
 use crate::light::{turn_of_day, LightKind, DAY_TURNS, DUSK_TURNS, NIGHT_TURNS};
 use crate::loot::Find;
 use crate::settlement::{Plan, Plot, Site};
@@ -758,6 +759,15 @@ impl World {
             .expect("the green is open")
     }
 
+    /// A place to stand inside the Hallams' croft.
+    pub(crate) fn village_croft(&self) -> Option<GridPos> {
+        let p = placed().iter().find(|p| p.site == Site::Croft)?;
+        let (x, y) = p.outside();
+        (2..p.size().1)
+            .map(|up| GridPos::new(SURFACE, x, y - up))
+            .find(|at| self.is_passable(*at) && self.actor_at(*at).is_none())
+    }
+
     /// The name of the ground the looter stands on.
     pub fn village_place(&self) -> Option<String> {
         let here = self.player().pos;
@@ -870,6 +880,9 @@ impl World {
         let mut all = Vec::new();
         for n in 0..book().people.len() {
             let mut v = scheduled(n, self.turn());
+            if self.villager_away(v.who) {
+                continue;
+            }
             if v.does != Doing::Sleep && taken.contains(&(v.pos.x, v.pos.y)) {
                 let plot = plot_at(v.pos);
                 let beside = Dir8::ALL
@@ -981,7 +994,7 @@ impl World {
     }
 
     pub(crate) fn within_village(&self, who: Who) -> bool {
-        self.villager(who).is_some_and(|v| self.hails(&v))
+        self.villager(who).is_some_and(|v| self.hails(&v)) || who == Who::Corm && self.boy_near()
     }
 
     /// What a villager is called.
@@ -1013,7 +1026,12 @@ impl World {
     fn village_line(&self, v: &Villager) -> &'static str {
         let t = &words().people[v.id];
         let met = v.who.and_then(|w| self.village.met.get(&w).copied());
-        if v.who.is_some() && met.is_none_or(|m| m == self.turn()) {
+        let new = v.who.is_some() && met.is_none_or(|m| m == self.turn());
+        let turn = self.day() as usize + v.n;
+        if let Some(line) = self.village_mind(v.id, v.who, !new, turn) {
+            return line;
+        }
+        if new {
             let housed = plot_at(v.pos).is_some() && !t.within.is_empty();
             return if housed { &t.within } else { &t.first };
         }
@@ -1022,12 +1040,19 @@ impl World {
         } else {
             &t.day
         };
-        &lines[(self.day() as usize + v.n) % lines.len()]
+        &lines[turn % lines.len()]
     }
 
     /// The first page of a talk with one of the village.
     pub(crate) fn village_page(&self, who: Who) -> Option<Dialogue> {
-        let v = self.villager(who).filter(|v| self.hails(v))?;
+        let line = match self.villager(who).filter(|v| self.hails(v)) {
+            Some(v) => self.village_line(&v),
+            // Not in the village at all, but where he went to dig.
+            None if who == Who::Corm && self.boy_near() => {
+                self.village_mind("corm", Some(who), true, 0)?
+            }
+            None => return None,
+        };
         let (name, place, portrait) = self.village_speaker(who);
         let mut replies = self.talk_roots(who);
         replies.push(self.parting(who));
@@ -1035,7 +1060,7 @@ impl World {
             name,
             place,
             portrait,
-            line: self.village_line(&v).into(),
+            line: line.into(),
             replies,
             detail: self.talk_refusals(who, None),
         })
@@ -1048,7 +1073,9 @@ impl World {
         };
         let turn = self.turn();
         if let Some(who) = v.who {
-            self.village.met.entry(who).or_insert(turn);
+            if *self.village.met.entry(who).or_insert(turn) < turn || who.trader().is_some() {
+                self.village_told(who);
+            }
             match who.trader().filter(|t| self.village_trader(*t)) {
                 Some(trader) => {
                     self.talk(trader, events);
@@ -1110,8 +1137,22 @@ impl World {
     fn mend_price(&self, id: ItemId) -> Option<u32> {
         let item = self.item(id);
         let q = item.quality?;
-        (q.material == Material::Iron && q.condition < Condition::Average)
-            .then(|| crate::camp::whole(item.kind.def().price * 10 * book().prices.mend / 100))
+        (q.material == Material::Iron && q.condition < Condition::Average).then(|| {
+            let price = crate::camp::whole(item.kind.def().price * 10 * book().prices.mend / 100);
+            self.village_charge(price * self.mending_percent() / 100)
+        })
+    }
+
+    /// What the village charges this looter of a price.
+    fn village_charge(&self, price: u32) -> u32 {
+        (price * self.village_percent() + 50) / 100
+    }
+
+    fn village_fare(&self, fare: Fare) -> u32 {
+        if fare == Fare::HotMeal && self.fed_for_nothing() {
+            return 0;
+        }
+        self.village_charge(book().prices.fare[&fare])
     }
 
     /// Who sits in the alehouse now.
@@ -1126,6 +1167,8 @@ impl World {
 
     pub(crate) fn village_offers(&self, trader: Trader) -> Vec<Offer> {
         let (w, prices, funds) = (words(), &book().prices, self.funds());
+        let shut = self.village_regard() == Regard::Shunned;
+        let extra = crate::jobs::text();
         let offer =
             |label: String, price: u32, service: Service, note: String, bar: Option<String>| {
                 let bar = bar.or_else(|| (price > funds).then(|| w_cannot_pay().to_string()));
@@ -1148,7 +1191,8 @@ impl World {
                 if self.fit_for_spikes(id) {
                     let label = w.spikes.replace("{item}", &name);
                     let service = Service::Spikes(id);
-                    out.push(offer(label, prices.spikes, service, String::new(), None));
+                    let price = self.village_charge(prices.spikes);
+                    out.push(offer(label, price, service, String::new(), None));
                 }
             }
             return out;
@@ -1163,7 +1207,7 @@ impl World {
                     "{drinks}",
                     &crate::provisions::rules().skin_drinks.to_string(),
                 );
-            let price = prices.fare[fare];
+            let price = self.village_fare(*fare);
             out.push(offer(
                 words.label.clone(),
                 price,
@@ -1174,19 +1218,21 @@ impl World {
         }
         out.push(offer(
             w.bed.label.clone(),
-            prices.bed,
+            self.village_charge(prices.bed),
             Service::Bed,
             w.bed.note.clone(),
-            None,
+            shut.then(|| extra.no_bed.clone()),
         ));
-        let bar = if self.village.round == Some(self.day()) {
+        let bar = if shut {
+            Some(extra.no_round.clone())
+        } else if self.village.round == Some(self.day()) {
             Some(w.round_done.clone())
         } else {
             (self.tavern_company().len() < 2).then(|| w.round_alone.clone())
         };
         out.push(offer(
             w.round.label.clone(),
-            prices.round,
+            self.village_charge(prices.round),
             Service::Round,
             w.round.note.clone(),
             bar,
@@ -1209,18 +1255,19 @@ impl World {
                 say(events, w.mended.replace("{item}", &what));
             }
             Service::Spikes(id) => {
-                self.pay(prices.spikes, events);
+                self.pay(self.village_charge(prices.spikes), events);
                 let what = self.item(id).display_name();
                 self.destroy_item(id);
                 self.hand(Find::plain(ItemKind::Spikes), events);
                 say(events, w.spiked.replace("{item}", &what));
             }
             Service::Order(fare) => {
-                self.serve_at(fare, prices.fare[&fare], &w.fare[&fare].served, events);
+                let price = self.village_fare(fare);
+                self.serve_at(fare, price, &w.fare[&fare].served, events);
                 return;
             }
             Service::Bed => {
-                self.pay(prices.bed, events);
+                self.pay(self.village_charge(prices.bed), events);
                 self.enjoy_lodging(Lodging::Bed);
                 self.sleep(1, events);
                 let row = &crate::data::data().camp.lodging[Lodging::Bed as usize];
@@ -1235,7 +1282,7 @@ impl World {
                 say(events, w.bed.served.clone());
             }
             Service::Round => {
-                self.pay(prices.round, events);
+                self.pay(self.village_charge(prices.round), events);
                 self.village.round = Some(self.day());
                 say(events, w.round.served.clone());
                 for v in self.tavern_company() {

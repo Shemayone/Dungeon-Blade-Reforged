@@ -494,20 +494,28 @@ impl World {
             let Event::Check(result) = event else {
                 continue;
             };
-            if result.critical && !self.camp.lessons.contains(&result.skill) {
-                self.camp.lessons.push(result.skill);
-                out.push(Event::Message(
-                    WORDS
-                        .field_note
-                        .replace("{what}", result.skill.name())
-                        .replace("{percent}", &RULES.field_lesson.to_string()),
-                ));
+            if result.critical {
+                self.learned_in_the_field(result.skill, &mut out);
             }
         }
         out
     }
 
-    /// Before version 81 silver spent at the alehouse bought points, a
+    /// The next step in a skill costs less, once.
+    pub(crate) fn learned_in_the_field(&mut self, skill: crate::Skill, events: &mut Vec<Event>) {
+        if self.camp.lessons.contains(&skill) {
+            return;
+        }
+        self.camp.lessons.push(skill);
+        events.push(Event::Message(
+            WORDS
+                .field_note
+                .replace("{what}", skill.name())
+                .replace("{percent}", &RULES.field_lesson.to_string()),
+        ));
+    }
+
+    /// Before version 82 silver spent at the alehouse bought points, a
     /// hundred for one. What had not been used comes back as silver, held
     /// by the fence.
     pub(crate) fn redeem_points(&mut self) {

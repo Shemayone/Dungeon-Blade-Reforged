@@ -1,0 +1,225 @@
+// What the people of [village] ask for, and how they take the looter
+// (data/jobs.ron). The talk itself is in `talk` of text/leads.ron.
+//
+// [term] is a name from names.ron.
+(
+    // The Leads page: a clue for each step a job can stand at.
+    jobs: {
+        Glove: (
+            title: "The other glove",
+            giver: "[nan]",
+            pin: "The woman with the pickaxe",
+            steps: {
+                Asked: "A lady with yellow hair and a pickaxe gave [nan] one of her gloves and went up to dig. The other has a burn on the thumb. The old diggers may have seen it go by.",
+                Marked: "The old diggers fed her, and saw which hill she went to.",
+                Found: "I have the glove with the burnt thumb, and an egg with a crow drawn on it. [nan] is eight. [tam] is her father.",
+                Well: "[nan] has the pair. I told her what happened, and she told the crow.",
+                Other: "[tam] has the glove on a nail by the door, at the height where she'll be able to reach it when she is eleven.",
+                Ill: "I told [nan] that the lady was well and had liked the egg. She doesn't believe me, and she was polite about it.",
+            },
+        ),
+        Hand: (
+            title: "The hand in the long strip",
+            giver: "[hob]",
+            steps: {
+                Asked: "There is a hand in the Tarrants' long strip, palm up, and they plough round it. [hob] says you would have to have something to put in it. He would know best what will do: something out of a grave, or only bread.",
+                Well: "The hand in the long strip has closed on what I gave it. The ox goes straight through.",
+                Other: "Every night there is a loaf in the hand in the long strip. Every morning the cloth is folded in three.",
+            },
+        ),
+        Water: (
+            title: "Whoever carries the water",
+            giver: "[farrier]",
+            pin: "The carrier's grave",
+            steps: {
+                Asked: "The washer in the village well was a dagger out of a grave marked with a jar, a line and another jar. Its owner draws water for [farrier] at night. He wants to know which hill. The old diggers know the small doors.",
+                Marked: "It is the hill with the wet side. I have to look for a jar, a line and a jar.",
+                Found: "The carrier's grave is empty and swept, and its own two jars are full. Whoever fills the bucket in [village] goes home afterwards. [farrier] will want to know, one way or the other.",
+                Well: "[farrier] took the dagger back to the hill himself. He had worked out what to say, and then he told it his name.",
+                Other: "[farrier] has left the washer where it is. The carrier does the village, and then goes home and does its own.",
+            },
+        ),
+        Ham: (
+            title: "Ham for a husband",
+            giver: "[alewife]",
+            steps: {
+                Asked: "I have a ham, sewn in a cloth, for the husband [alewife] knows is dead. It is for the left-handed man who has been sending her his wages. The clerk at the hiring post will have him on the roll.",
+                Well: "The left-handed man has his ham. He said that my friend would have been pleased, and then he said that he was.",
+                Other: "The left-handed man knows that she knows. He sent half the ham back, and he has stopped practising.",
+                Ill: "It was a very good ham.",
+            },
+        ),
+        Corm: (
+            title: "Twelve candles",
+            giver: "[sele]",
+            pin: "Where they left the boy",
+            steps: {
+                Asked: "[corm] has gone up to dig, after what I told him. He has a spade, a helmet with a hole in it, and twelve candles. He will have signed the roll at the hiring post.",
+                Marked: "Three came back out of that mound, and were paid for three. They said that he was behind them.",
+                Found: "[corm] turned his shirt inside out in the dark, so that whoever came could read the collar. I have to take it to [sele].",
+                Well: "[corm] is home. He ran the last of it.",
+                Other: "[corm] holds the rope for a crew that has some sense, and sends his mother half.",
+                Ill: "[sele] has the shirt.",
+            },
+        ),
+        Hallams: (
+            title: "A lot of Hallams",
+            giver: "[hob]",
+            pin: "Where the Hallams went",
+            steps: {
+                Asked: "Four people called Hallam left their croft to go and dig. At the camp they said there was a lot of Hallams. The clerk will have them on his roll.",
+                Marked: "Eleven Hallams signed the roll, in one handwriting. They all went into the same mound.",
+                Found: "Arn Hallam was all eleven. His wife had taken the children to her sister, and wrote to ask him to come. [sele] has done their floor for two years, so that it would be clean.",
+                Well: "Nobody is coming back to the croft. [sele] gave me the key, on condition of the floor.",
+                Other: "I told [sele] that the rest of the Hallams may come home. She is doing the window as well now. I still have the letter.",
+            },
+        ),
+    },
+    lies_in: "It lies in {field}. It is marked on the map there.",
+    candles: "He has candles for about {n} days.",
+
+    // What lies in the barrows, and what is found on looking it over.
+    sought: {
+        Digger: (
+            name: "dead woman",
+            examine: "A woman sitting on a step that she cut for herself in the wall. She has her hood up and a pickaxe across her knees. There is yellow hair under the hood, and she is wearing one glove.",
+            found: "Nobody did this to her. She was cold, she sat down out of the draught, and she put her hood up. There is a burn on the thumb of the glove. In her inside pocket, wrapped in wool, is a hen's egg. It has been blown, so it would keep, and somebody small has drawn a crow on it in charcoal. You take the glove, and the egg.",
+        ),
+        Carrier: (
+            name: "narrow grave",
+            examine: "A narrow grave along the foot of the wall, dug by people who were in a hurry to do it properly. Over the head end they cut a jar, a line and another jar. The lid is off.",
+            found: "There is nobody in it. The earth is swept, and you can see the marks of the broom. At the foot stand the two jars that were buried here, and you tip one to see what kind of dust it has in it. It is full to the brim. The water is so cold that it makes your teeth hurt, and there is a small green leaf on it, off the oak in [village].",
+        ),
+        Hallam: (
+            name: "dead man",
+            examine: "A man lying on his side with his knees drawn up, as if the bed were too short. On a string round his neck are eleven hiring tokens.",
+            found: "There is a letter under his hand. It has been unfolded so often that it has come apart in four. It is from his wife. She has taken the children to her sister's at the ferry. They have enough, she says, so he can stop sending it, and will he come? She is glad now that she scrubbed the table when they left [village], so that whoever had it next wouldn't think badly of them. Beside \"will he come\" he has made a cross, and written: after this one.",
+        ),
+        Boy: (
+            name: "[corm]",
+            examine: "[corm], in a corner, with the spade across his knees and one candle. He is holding the spade by the wrong end.",
+        ),
+        DeadBoy: (
+            name: "dead boy",
+            examine: "A boy in a big helmet, sitting in a corner with a spade across his knees. Along the foot of the wall, in a row, are twelve candle ends.",
+            found: "He had cut the last of the candles in half to make it go further. Then, in the dark, he took off his shirt and put it on again inside out, so that the collar was on the outside. You can read the name from where you stand. It is in red.",
+        ),
+    },
+    boy_home: "[corm] goes up ahead of you with one hand on the wall, as if it were the side of a cow. You hear him on the stair. Then you hear him start to run, and it's all right. It's grass.",
+    boy_stays: "[corm] goes up to look for the hiring post. By evening the clerk has a new column on his sheet, for whoever stays by the rope.",
+
+    // What has come down the road about the looter. The one named says it
+    // first at the next meeting, a line for each time it happens.
+    news: {
+        Hand: (who: Hob, lines: [
+            "They say you put one of the great ones down. I had a night's sleep on the strength of it. I'd forgotten they come all in one piece.",
+            "That's another. [jenet] asked me how many of them there were, and I said, how many fingers has it got? She didn't laugh.",
+            "The carter says you've done for a third. I used to say good evening to that hill. Today I went and said good morning.",
+        ]),
+        Wyrm: (who: Sele, lines: [
+            "The geese lay down last night. All five, flat out, and nobody on the door. I went to see what was wrong with them, and I stood there like a fool, because there was nothing wrong. It was you, the carter says.",
+        ]),
+        Quiet: (who: Jenet, lines: [
+            "Nothing's come over that wall for a fortnight. I've stopped taking the hoe to bed. They say that's you. So thank you, and shut the gate.",
+            "I left the sheep out. The whole night. I lay there and I listened to them being all right.",
+            "I've ploughed the top end. Nobody's touched the top end since they started walking about on it. If you want to know what it is you do up there, it's that.",
+        ]),
+        Given: (who: Tam, lines: [
+            "Heard you put one back.",
+            "Another one, was it? I've been thinking about my door.",
+            "Three. I'd have liked to see its face.",
+        ]),
+        Runner: (who: Jenet, lines: [
+            "There was a man here for bread on Tuesday. He'd had a mate, and the mate ran, and you didn't let him. That's what he said. I sold him the bread. I'd have sold it to you as well, on Monday.",
+            "There's been another one who didn't get to turn round. I'd like you to tell me that it isn't true, and I'd like not to be able to see you thinking about it.",
+            "I used to ask at the camp what he looked like, my lad with the ewe. Now I ask who was behind him.",
+        ]),
+        Cairns: (who: Hob, lines: [
+            "Some of them were up and about, over your way. I heard the dog hear them. What was it you took?",
+            "You've had them out of their beds again. It isn't the silver I mind. It's all the stamping about.",
+        ]),
+        Raised: (who: Tam, lines: [
+            "That's somebody. That, you've got walking behind you. I don't know whose. Somebody will.",
+            "You've brought it again. She's indoors. I've told her it's the cold.",
+            "It held the gate for me. I said thank you before I'd looked.",
+            "I'd bury that.",
+        ]),
+        Heir: (who: Alewife, lines: [
+            "You've got their tent, haven't you? You've got the same mud. They didn't owe me anything. I'd like somebody to know that. They always paid.",
+        ]),
+    },
+
+    // Before anything else, while a job stands at one of these.
+    weighed: [
+        (who: Sele, job: Corm, steps: [Gone], lines: [
+            "He did the kale. Right to the end of the last row, and stacked it. And then he went. I've counted five, and I keep on starting again.",
+        ]),
+        (who: Sele, job: Corm, steps: [Asked, Marked], lines: [
+            "You're here, and he isn't with you. Well, then. What are you doing here?",
+        ]),
+        (who: Sele, job: Corm, steps: [Found], lines: [
+            "You've got something under your coat. I saw you stop at the pond, and I saw you come on again.",
+        ]),
+        (who: Sele, job: Corm, steps: [Ill], lines: [
+            "Five.",
+            "You'll be wanting the smith. He's along there.",
+        ]),
+        (who: Corm, job: Corm, steps: [Marked], lines: [
+            "I've been counting. It's what Mum does. You get to five, and you start again. Is that a real lamp? There was a table. There was something on it.",
+        ]),
+        (who: Corm, job: Corm, steps: [Well], lines: [
+            "It's a trench. It's for leeks. I asked first, this time, and it's for leeks.",
+            "You can see right over to the river from here. I never noticed that. Did you know that?",
+        ]),
+    ],
+
+    // By the ids of data/village.ron: when the village wants nothing more
+    // to do with them, and when it is glad of them.
+    cold: {
+        "farrier": ["That's the bad ear. So's the other one, today."],
+        "alewife": ["You can have it standing up. The stools are for people."],
+        "hob": [
+            "I know who you are. I'm eighty, I'm not dead.",
+            "Sit there, if you like. Ansel can't get up and move.",
+        ],
+        "jenet": ["Gate.", "I've counted the hens. I'll be counting them again when you've gone."],
+        "corm": ["Mum says I'm not to ask you anything. I had four things, too."],
+        "sele": ["They've seen you, all five. I'd keep to the middle of the road."],
+        "tam": ["No.", "She's indoors."],
+        "wat": ["I've nothing to say to you. You can tell them I said so. And another thing."],
+        "bet": ["I've told him not to talk to you, and he isn't. So that's how bad it is."],
+    },
+    warm: {
+        "farrier": ["I can hear that it's you. You put your left foot down as if it owed you money. What have you broken?"],
+        "alewife": ["That's your mug, the one with the chip. I've stopped giving it to the others."],
+        "hob": [
+            "Sit down. No, go on, have Ansel's. I've asked him.",
+            "I told them that you'd be along, and it wasn't raining, so that's two things I was wrong about this year and one of them's you.",
+        ],
+        "jenet": [
+            "There's an egg in your coat. Don't thank me. I put it there so that I'd not have to talk about it.",
+            "You left the gate. I shut it. That's what it is to have people, you're for ever shutting gates after them.",
+        ],
+        "corm": ["I told Wat it was you who said that about the edge, and he hadn't got anything to say back. Wat hadn't!"],
+        "sele": [
+            "Mother let you walk by. She doesn't let me.",
+            "I count you as well, when I know that you're about. It's five and one.",
+        ],
+        "tam": ["Good day. It is, and all."],
+        "nan": ["He watched you come all the way up the road, and he never said a word. That's how he does with ours."],
+        "wat": ["I was talking about you to Bet, only this morning. I can't tell you what I said. You'd get above yourself."],
+        "bet": ["I've put a turnip by for you. It isn't for stopping to talk. It's just yours."],
+    },
+
+    arrive_shunned: "You put the map away. The hammer stops. Out in the strips a woman straightens up, sees which of you it is, and calls a child in.",
+    arrive_own: "You put the map away. The hammer goes on. Out in the strips a woman straightens up, sees who it is, and points with her hoe at the gate, which you have left open.",
+    no_bed: "\"It's taken,\" says [alewife]. You can see it from here. There is nobody in it.",
+    no_round: "They'd sooner buy their own.",
+    no_loaf: "You have no loaf in the pack.",
+    croft: "You lie down in the Hallams' house. The blankets have been aired so often that they smell of nothing but outdoors. You sleep as you have not slept since you started digging. There is an egg on the table when you wake, and the table is very clean.",
+    better: "[village] thinks better of you than it did.",
+    worse: "[village] thinks worse of you than it did.",
+    lines: {
+        "dark": "His candles will be gone by now.",
+    },
+)
