@@ -1165,6 +1165,7 @@ fn restore_world_tail(raw: &mut Vec<u8>, version: u32, replay: bool) -> Result<(
             (),
             (),
             (),
+            (),
         >;
         postcard::take_from_bytes::<Prefix>(raw).map_err(corrupt)?.1
     } else {
