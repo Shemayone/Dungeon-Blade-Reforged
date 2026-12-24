@@ -5243,10 +5243,9 @@ impl Game {
         let camp = self.world.camp();
         GString::from(
             format!(
-                "purse {} banked {} points {} visit {} camp {} dealing {}",
+                "purse {} banked {} visit {} camp {} dealing {}",
                 self.world.purse(),
                 camp.banked,
-                camp.points,
                 camp.visit,
                 self.world.at_camp(),
                 self.dealing().is_some() || self.trading().is_some()
@@ -5419,7 +5418,6 @@ impl Game {
                 )
                 | Action::Spell(..)
                 | Action::StudySpell(..)
-                | Action::TrainSchool(_)
                 | Action::DismissArcane(_)
                 | Action::Liquid(_)
                 | Action::Undead(_)
@@ -6943,12 +6941,10 @@ impl Game {
         } else {
             format!("  Perks: {}  \n", perks.join(", "))
         };
-        out += &format!("  Development points {}", camp.points);
         if !camp.lessons.is_empty() {
             let learned: Vec<&str> = camp.lessons.iter().map(|s| s.name()).collect();
-            out += &format!("     Lessons: {}", learned.join(", "));
+            out += &format!("  Learned in the field: {}  \n", learned.join(", "));
         }
-        out += "  \n";
         if !camp.rumours.is_empty() {
             out += "\n  What the camp said:\n";
             // The newest last, and no more than fit.
@@ -7203,9 +7199,6 @@ impl Game {
                 " (+{} with the fence)",
                 dungeon_core::camp::silver(camp.banked)
             );
-        }
-        if camp.points > 0 {
-            fight += &format!("   Points {}", camp.points);
         }
         // The doom clock, while she is still below and it runs.
         let story = self.world.story();
@@ -8181,6 +8174,7 @@ impl Game {
                 | Action::Audience(_)
                 | Action::AskFighter(_)
                 | Action::Say(_)
+                | Action::Learn(..)
                 | Action::Interact(_, Interaction::SleepHome)
         ) && !events.iter().any(|e| matches!(e, Event::Dialogue(_)))
         {
@@ -8198,6 +8192,7 @@ impl Game {
                 | Action::Audience(_)
                 | Action::AskFighter(_)
                 | Action::Say(_)
+                | Action::Learn(..)
                 | Action::Interact(_, Interaction::SleepHome)
         ) || self.world.turn()
             >= self.saved_turn + dungeon_core::save::AUTOSAVE_TURNS;
@@ -8722,9 +8717,7 @@ impl Game {
             };
             spells::line("ritual_ui_silver").replace("{n}", &dungeon_core::camp::silver(funds))
         } else {
-            spells::line("summary")
-                .replace("{marks}", &self.world.sorcerer_marks().to_string())
-                .replace("{points}", &self.world.camp().points.to_string())
+            spells::line("summary").replace("{marks}", &self.world.sorcerer_marks().to_string())
         };
         let recipes = rows
             .iter()
@@ -9101,7 +9094,6 @@ impl Game {
         if camp.banked > 0 {
             means += &format!("   With the fence: {}", silver(camp.banked));
         }
-        means += &format!("   Development points: {}", camp.points);
         if camp.debt > 0 {
             means += &format!("   Owed to the keeper: {}", camp.debt);
         }

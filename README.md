@@ -58,7 +58,7 @@ The camp is a tent town on the road: the smith, the outfitter, the fence, the bo
 
 ![The looters' tent town at dusk, lamps lit along the road](docs/play/camp.webp)
 
-Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll train **Melee** for development points earned at the alehouse, or join your party for a daily wage and a share of sales. You can raise one skill per camp visit. If you want a lesson and a travelling companion, train before you hire her.
+Look for [Varashi](docs/play/varashi.png), the half-orc with the sword, beside the hiring board. She’ll teach **Melee** and **Dodge** for silver, up to 3, or join your party for a daily wage and a share of sales. Everybody with a trade teaches something: ask them. You can learn one skill and raise one attribute per camp visit. Past 3 you need a master, and some of those have to be found first. If you want a lesson and a travelling companion, train before you hire her.
 
 Once she has trained you or gone out with you, ask her what she’s counting. Her lover [Vergevil](docs/play/vergevil.png) went into a sealed tomb with a crew that came back without him. She’ll come with you for nothing. Bringing him home is the first half of it.
 

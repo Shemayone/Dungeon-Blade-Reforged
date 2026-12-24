@@ -428,7 +428,6 @@
     ],
 
     // Entertainment: least is the smallest spend that counts.
-    silver_per_point: 100,
     revels: [
         (id: DrinkAndDice, least: 10),
         (id: SongAndStory, least: 30),
@@ -445,8 +444,6 @@
     sore_head_turns: 900,
     debt: 50,
     wager_most: 200,
-    // A lesson takes this many points off the next step in its skill.
-    lesson: 2,
 
     // The old diggers. truth is the chance in twenty that a rumour is so.
     rumours: [

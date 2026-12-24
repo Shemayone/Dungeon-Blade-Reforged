@@ -223,11 +223,12 @@ impl World {
             Welcome => {
                 // An errand of his comes first, then advice, and talk that
                 // is not about digging after that.
-                let chat = Next::Page(Topic::Talk(crate::talk::Key::of("rad_ask")));
-                let (about_him, errands): (Vec<Reply>, Vec<Reply>) = self
-                    .talk_roots(Who::Guide)
-                    .into_iter()
-                    .partition(|r| r.next == chat);
+                let chat = Topic::Talk(crate::talk::Key::of("rad_ask"));
+                let (about_him, errands): (Vec<Reply>, Vec<Reply>) =
+                    self.talk_roots(Who::Guide).into_iter().partition(|r| {
+                        matches!(&r.next, Next::Page(t)
+                            if *t == chat || matches!(t, Topic::Lessons(..)))
+                    });
                 replies.extend(errands);
                 replies.push(ask(&a.ask_magic, Magic));
                 replies.push(ask(&a.ask_people, People));
@@ -576,12 +577,15 @@ mod tests {
                 };
                 let chat = Topic::Talk(crate::talk::Key::of("rad_ask"));
                 assert_eq!(at(Topic::Advice(Magic)), Some(0));
-                assert_eq!(at(chat), Some(d.replies.len() - 2), "talk after advice");
+                let lessons = crate::trainer::Teacher::People(crate::talk::Who::Guide);
+                let last = d.replies.len() - 1;
+                assert_eq!(at(chat), Some(last - 2), "talk after advice");
+                assert_eq!(at(Topic::Lessons(lessons, None)), Some(last - 1));
             }
             // Advice, and what he says when it is not about digging.
             assert!(d.replies.iter().all(|r| matches!(
                 r.next,
-                Next::Leave | Next::Page(Topic::Advice(_) | Topic::Talk(_))
+                Next::Leave | Next::Page(Topic::Advice(_) | Topic::Talk(_) | Topic::Lessons(..))
             )));
         }
         assert_eq!((w.turn(), w.funds(), w.guide_waiting()), (before, 0, false));

@@ -31,6 +31,7 @@ Every number the rules use lives here, in [RON](https://github.com/ron-rs/ron) f
 | `remains.ron` | The dead in the ground: the share of Bronze Age cairns and pit graves, the work of digging one up, and which trades, deaths, burials and fears there are and how often each comes up. The order of those lists is saved |
 | `landmarks.ron` | The stone circle and the ruined tower of the open country: on what ground and how far out each may stand, what a count of the stones comes to, the silver and the grave, the tower's plan, and who has its fire at night |
 | `jobs.ron` | The jobs of the village: what each ending and each piece of news is worth to its opinion, the prices for each band of it, and how long the boy's candles last |
+| `trainers.ron` | Who teaches which skills and schools of magic, how far, what has to happen before a master will, and what each step costs in silver |
 | `wayside.ron` | The lone tombs of the open country, a row each: its ground, how far out, its size, door, tier, floor plan, stones and storied piece; and the herbs: what grows on each ground, how long picking takes and how soon it grows again |
 | `country_ground.png`, `country_ways.ron` | What the painter of the map knows of the land, for the ground of its hexagons (`ground.rs`): the kind of ground, copses and pools a pixel, and the rivers and the road as lines. Written by the same command, never by hand. |
 | `tombs/*.ron` | The hand-made tombs: socket, where each may lie, its map, what stands in it, its named pieces and its puzzle (legend in `tombs/README.md`) |

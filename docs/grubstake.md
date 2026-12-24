@@ -8,11 +8,11 @@ From your bedroll, take two steps south to get outside. Follow the road east. Th
 
 Click the bed inside your tent or press X beside it. Sleep until dawn restores stamina without a fee. Dress bleeding wounds first. Check mood with C. Camp provides free food and water, and extra comforts like a hot meal or a room can lift your spirits.
 
-[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She has Defence 15, three hits and a wound threshold of seven. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can train you in Melee while she’s at the board. A field lesson lowers the point cost, and training counts towards the same one-skill limit as the alehouse.
+[Varashi](play/varashi.png) practises below the hiring board. Click her when you’re close, choose her with X or ask the clerk for her. Her starting wage is 25 silver a day plus 10% of sales. She has Defence 15, three hits and a wound threshold of seven. Her stats appear in the conversation. She takes orders with O, where you can check her remaining hits and share. She can teach you Melee and Dodge up to 3 while she’s at the board, for silver. A critical success in the field takes a quarter off the next step. Others in camp and in the village teach the other skills, and you can learn one skill and raise one attribute a visit.
 
 ## An hour at the alehouse
 
-The keeper serves thin broth and stale bread for half a silver, a hot meal for one and roast mutton for four. [The menu](play/alehouse-supper.png) shows your mood and Dread before and after each meal, along with the resulting modifier to skill checks. If you have already had the roast, another plate cannot improve your mood today. Each round of Drink and dice still counts toward development points.
+The keeper serves thin broth and stale bread for half a silver, a hot meal for one and roast mutton for four. [The menu](play/alehouse-supper.png) shows your mood and Dread before and after each meal, along with the resulting modifier to skill checks. If you have already had the roast, another plate cannot improve your mood today. A round of Drink and dice that becomes a legend halves the price of your next lesson.
 
 Two silver buys a beer and the wooden mug it comes in. A refill costs one. Right-click it to drink. A skin of beer costs four silver for four servings. Bring an empty waterskin or pour your spare water into the wash tub. An empty skin can also take free water here or at the well with B. Save some water for the road.
 

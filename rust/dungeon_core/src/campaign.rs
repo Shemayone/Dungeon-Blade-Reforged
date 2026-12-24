@@ -10,23 +10,24 @@
 //! An expedition: buy what is short, sleep to dawn, walk the trail, go to
 //! the nearest mound nobody has opened, break in, take the dearest
 //! things in reach until the pack is full, the light is low, the day is
-//! ending or the looter is hurt, then home, sell, drink half of what is
-//! left over into development points, and raise a rating. When the
-//! hauls of a field flatten, buy the way to the next field from the old
-//! diggers and go there.
+//! ending or the looter is hurt, then home, sell, and pay a trainer in
+//! camp with what is left over. When the hauls of a field flatten, buy
+//! the way to the next field from the old diggers and go there.
 
 use std::collections::{HashSet, VecDeque};
 
 use crate::action::{Action, ItemDest};
 use crate::background::Background;
-use crate::camp::{Deal, Lodging, Rating, Revel, Trader};
+use crate::camp::{Deal, Lodging, Rating, Trader};
 use crate::entity::{ItemId, ItemKind, ItemLocation, OpenState, StructureId, StructureKind};
 use crate::faction::Approach;
 use crate::gen::MoundState;
 use crate::geom::{Dir8, GridPos};
 use crate::region::MemoryShelf;
 use crate::rules::{Attribute, Skill};
+use crate::talk::Who;
 use crate::task::Job;
+use crate::trainer::Teacher;
 use crate::world::{Interaction, InteractionTarget, World};
 use crate::wound::Severity;
 
@@ -42,8 +43,8 @@ pub struct Trip {
     pub haul: u32,
     /// Silver spent in camp before it: kit, food, beds, the bonesetter.
     pub costs: u32,
-    /// Development points the evening after bought.
-    pub points: u32,
+    /// Lessons bought with it afterwards.
+    pub lessons: u32,
     /// Mounds broken into, and burials gone through.
     pub mounds: u32,
     pub burials: u32,
@@ -178,9 +179,9 @@ pub fn play(seed: u64, background: Background, trips: usize) -> Campaign {
         let before = w.funds();
         bot.sell(&mut w);
         trip.haul += w.funds().saturating_sub(before) / 10;
-        trip.points = bot.revel(&mut w, trip.haul);
+        trip.lessons = bot.learn(&mut w);
         bot.out.log.push(format!(
-            "trip {}: field {} ring {} tier {}, {} mounds {} burials, haul {}, costs {}, {} points, {}",
+            "trip {}: field {} ring {} tier {}, {} mounds {} burials, haul {}, costs {}, {} lessons, {}",
             bot.out.trips.len() + 1,
             trip.slot,
             trip.ring,
@@ -189,7 +190,7 @@ pub fn play(seed: u64, background: Background, trips: usize) -> Campaign {
             trip.burials,
             trip.haul,
             trip.costs,
-            trip.points,
+            trip.lessons,
             trip.why
         ));
         bot.out.trips.push(trip);
@@ -371,7 +372,7 @@ impl Bot {
         else {
             return false;
         };
-        let before = (w.funds(), w.carried_items().len(), w.camp.points);
+        let before = (w.funds(), w.carried_items().len());
         let had = w.carried_items();
         self.act(w, Action::Deal(deal));
         let bought: Vec<ItemId> = w
@@ -389,7 +390,7 @@ impl Bot {
             .map(|c| c.items.clone())
             .unwrap_or_default();
         self.own.extend(dropped);
-        (w.funds(), w.carried_items().len(), w.camp.points) != before
+        (w.funds(), w.carried_items().len()) != before
     }
 
     fn buy(&mut self, w: &mut World, trader: Trader, word: &str) -> bool {
@@ -530,38 +531,47 @@ impl Bot {
         self.take_offer(w, Trader::Fence, |_, d| d == Deal::Deposit);
     }
 
-    /// Half of what came home goes on the alehouse; what that buys in
-    /// development points is spent on a rating.
-    fn revel(&mut self, w: &mut World, haul: u32) -> u32 {
-        let before = w.camp.points;
-        // Enough is kept back for a trip's kit and the way to a new field.
-        let mut spend = (haul / 2).min((w.funds() / 10).saturating_sub(KEEP_BACK));
-        while spend >= 10 && self.stand_by(w, Trader::Keeper) {
-            let row = w
-                .offers(Trader::Keeper)
-                .into_iter()
-                .filter_map(|o| match o.deal {
-                    Deal::Revel(Revel::DrinkAndDice, n) if o.live && n <= spend => Some(n),
-                    _ => None,
-                })
-                .max();
-            let Some(n) = row else {
-                break;
-            };
-            self.act(w, Action::Deal(Deal::Revel(Revel::DrinkAndDice, n)));
-            spend -= n;
-        }
-        let gained = w.camp.points.saturating_sub(before);
+    /// What is left over goes to whoever in camp teaches the looter what
+    /// they want most. It is kept until it is enough for that.
+    fn learn(&mut self, w: &mut World) -> u32 {
+        let mut learned = 0;
         for rating in raises(self.background) {
-            if self.stand_by(w, Trader::Keeper)
-                && w.offers(Trader::Keeper)
-                    .iter()
-                    .any(|o| o.live && o.deal == Deal::Raise(rating))
-            {
-                self.act(w, Action::Deal(Deal::Raise(rating)));
+            for teacher in crate::trainer::teachers(rating) {
+                // Enough is kept back for a trip's kit and the way to a
+                // new field.
+                let spare = (w.funds() / 10).saturating_sub(KEEP_BACK) * 10;
+                if w.tuition(rating).is_none_or(|price| price > spare)
+                    || !self.stand_by_teacher(w, teacher)
+                {
+                    continue;
+                }
+                let before = w.rating(rating);
+                self.act(w, Action::Learn(teacher, rating));
+                learned += u32::from(w.rating(rating) > before);
             }
         }
-        gained
+        learned
+    }
+
+    fn stand_by_teacher(&mut self, w: &mut World, teacher: Teacher) -> bool {
+        match teacher {
+            Teacher::Stall(t) => self.stand_by(w, t),
+            Teacher::People(Who::Fighter) => {
+                let Some(p) = w.fighter_position() else {
+                    return false;
+                };
+                let beside = Dir8::ALL
+                    .map(|d| p.offset(d.delta().0, d.delta().1))
+                    .into_iter()
+                    .find(|p| w.is_passable(*p) && w.actor_at(*p).is_none());
+                if let Some(at) = beside {
+                    w.player_mut().pos = at;
+                    w.refresh_sight();
+                }
+                beside.is_some()
+            }
+            Teacher::People(who) => who.trader().is_some_and(|t| self.stand_by(w, t)),
+        }
     }
 
     /// When the last three hauls of a field are under half the best

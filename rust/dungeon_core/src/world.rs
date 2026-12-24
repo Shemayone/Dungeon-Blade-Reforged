@@ -344,6 +344,7 @@ pub struct World<
     Fray = crate::melee::Melee,
     Marks = crate::landmarks::Landmarks,
     Errands = crate::jobs::Jobs,
+    Lessons = crate::trainer::Training,
     Bones = crate::remains::Remains,
 > {
     pub levels: Vec<Level>,
@@ -634,6 +635,9 @@ pub struct World<
     /// What the village has asked for, and what it thinks of the looter
     /// (`jobs.rs`).
     pub(crate) jobs: Errands,
+    /// What makes the looter's next lesson cheaper or opens one
+    /// (`trainer.rs`).
+    pub(crate) training: Lessons,
     /// Whose bones lie where in this field, and which of its cairns are
     /// of the Bronze Age (`remains.rs`).
     pub(crate) remains: Bones,
@@ -781,6 +785,7 @@ impl World {
             melee: Default::default(),
             landmarks: Default::default(),
             jobs: Default::default(),
+            training: Default::default(),
             remains: Default::default(),
         }
     }
