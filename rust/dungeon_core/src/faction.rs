@@ -890,6 +890,9 @@ impl World {
         if let Some(spent) = self.expedition_step(g, id, events) {
             return spent;
         }
+        if let Some(spent) = self.guest_step(id, g, events) {
+            return spent;
+        }
         match self.gangs[g].band {
             Band::Looters => {}
             Band::Cult => return self.cult_keeps(id, g, events),

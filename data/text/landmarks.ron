@@ -1,0 +1,86 @@
+// Words for the stone circle and the ruined tower (rust landmarks.rs).
+(
+    // name: what the map calls it. kind: what it is. note: the map's lines
+    // about it. seen: when it is first in sight. told: when somebody tells
+    // of it. down: on coming to its ground. within: on walking up to it.
+    places: {
+        Stones: (
+            name: "The Counting Stones",
+            kind: "Stone circle",
+            note: "Twelve stones and one in the middle. Nobody gets the same number twice.",
+            seen: "There are people standing on the open ground out there, in a ring. They do not move. They are stones. You mark them on the map.",
+            told: "The Counting Stones, a ring of them on open grass. The shepherds count them for luck, and have never agreed on how many there are.",
+            down: "Somewhere on this open ground are the Counting Stones.",
+            within: "The stones are taller than you, and they lean in a little. The grass inside the ring is short. There are no sheep.",
+        ),
+        Tower: (
+            name: "The Toll Tower",
+            kind: "Ruin",
+            note: "Three walls of a watchtower. Someone has had a fire here lately.",
+            seen: "Something square stands up against the sky over there, broken off at the top. It is a tower, or it was one. You mark it on the map.",
+            told: "The Toll Tower, three walls and a stair. It took a penny a head when there was a road under it. The road has gone and people still stop there.",
+            down: "Somewhere up here is the Toll Tower. Look for walls.",
+            within: "Three walls, and the fourth lying in the grass. Behind them there is no wind. Somebody has made a hearth of the fallen stones.",
+        ),
+    },
+    been: "You have been there.",
+    // Marking a place that somebody or something has shown them.
+    marked: "{place} You mark it on the map.",
+    cairn: "A cairn, by itself out on the moor.",
+
+    // What stands there, by name and on examining it.
+    fixtures: {
+        "stone": ("standing stone", "Grey stone, taller than you, with lichen down the north side. You could count them, if you started from somewhere."),
+        "odd": ("standing stone", "It stands with the others and is not one of them. The earth in front of it is soft. A shovel would go in."),
+        "king": ("middle stone", "It is the tallest, and it leans toward none of the others. The top is worn hollow, as if by hands."),
+        "wall": ("tower wall", "Squared stone an arm thick. The mortar has gone and the wall has not noticed."),
+        "low": ("fallen wall", "What came down when the fourth wall did. It has been sat on."),
+        "stair": ("broken stair", "It goes up along the wall as far as there is a wall. The first steps are sound."),
+        "hearth": ("hearth", "A ring of black stones round a heap of ash. The flat stone it is laid on is older than the fire."),
+    },
+    not_now: "Not with the {who} coming for you.",
+
+    // ---- the Counting Stones
+    count: "Count the stones by",
+    counted_today: "You have your number for today. If you counted again you would get another.",
+    count_dark: "In the dark they are all one stone.",
+    counts: {
+        Eleven: "You count eleven. You go round again to be sure, and one of them is standing where you were just looking for it. You wish you had not counted.",
+        Twelve: "Twelve. You count the other way round, and it is still twelve. Nothing whatever happens.",
+        Thirteen: "Thirteen, with the one in the middle. That is what it ought to be. You stand there a while with your hand on the stone, and it is quiet in your head.",
+        Fourteen: "Fourteen. You laugh out loud, by yourself, in the middle of a field. It does you good.",
+        Fifteen: "Fifteen. From the last one you look out between two others, straight as down a street, and there is something at the far end of it.",
+    },
+    // Fifteen, when there is nothing left to be shown.
+    fifteen_none: "Fifteen. You laugh out loud, by yourself, in the middle of a field. It does you good.",
+    count_after: "Eleven and the one in the middle. You go round again, and it is the same. They have stopped.",
+    lay: "Lay a coin before each stone, from",
+    lay_poor: "That takes twelve silver, one to a stone.",
+    laid: "You lay a silver before each of the twelve and go round to take them up again. You come back with eleven. In front of one stone there is no coin, only soft earth with a dent in it the size of a silver.",
+    laid_again: "You know which one it is. The earth in front of it is soft.",
+    laid_after: "Eleven stones, eleven coins. It comes out even now.",
+    unearthed: "An arm's length down there is a man's gold, and no man. The stone behind it moves its feet.",
+
+    // ---- the Toll Tower
+    climb: "Climb",
+    climb_dark: "There is nothing to see from up there until it is light.",
+    climb_loaded: "Not with that load. The upper steps are only half there.",
+    climb_fail: "A step turns under you and you come down with it, faster than you went up.",
+    climb_slip: "A step turns under you. You get a hand on the wall, and climb down again to wait until your knees have stopped.",
+    climbed: "From the top of the wall you see the country laid out like a table. You mark {what}.",
+    cairns_one: "a lone cairn",
+    cairns: "{n} lone cairns",
+    climbed_none: "From the top of the wall you see the country laid out like a table. There is nothing on it that you do not have on the map.",
+    look: "Look over",
+    looked_today: "You have had your hands in it today already.",
+    ash_warm: "The ash is warm underneath. Whoever sat here last night has left dry wood by the wall, and means to be back.",
+    ash_cold: "The ash is cold and wet right through. Nobody is coming back to this tonight.",
+    box: "The flat stone under it rocks. You lift the edge, and there is an iron box below, with the lid rusted through: the toll of the last week that anybody paid it, {silver} silver. The tally in the lid counts those who went up to the moor and those who came down again. It was stopped at nineteen and four.",
+    box_place: "Somebody has scratched the rest on the back of it, with where they were going. {place}",
+    sleep: "Sleep till dawn by",
+    sleep_bleeding: "You are bleeding. Lie down like this and you will not get up.",
+    sleep_company: "There are others at the fire, and nothing has been settled with them. You would not sleep.",
+    slept: "You make up the fire and lie down with a wall on three sides of you. Nothing comes. In the morning you are stiff, and whole.",
+    woken: "Feet on loose stone wake you. It is dark, your fire is burning low, and somebody else has come for it.",
+    arrive: "Voices, and feet on loose stone. Whoever keeps a fire here has come back to it.",
+)

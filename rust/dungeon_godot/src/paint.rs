@@ -410,7 +410,7 @@ pub fn structure(c: &mut Gd<CanvasItem>, st: &Structure, at: Vector2) {
             c.draw_rect(part(at, s, 0.25, 0.6, 0.5, 0.2), rgb(190, 184, 166));
             c.draw_rect(part(at, s, 0.35, 0.48, 0.2, 0.14), rgb(206, 200, 182));
         }
-        StructureKind::Scenery(_) | StructureKind::MarkerStones => {
+        StructureKind::Scenery(_) | StructureKind::Landmark(_) | StructureKind::MarkerStones => {
             c.draw_rect(part(at, s, 0.3, 0.15, 0.4, 0.75), rgb(128, 126, 122));
             c.draw_rect(part(at, s, 0.3, 0.15, 0.12, 0.75), rgb(156, 154, 150));
         }

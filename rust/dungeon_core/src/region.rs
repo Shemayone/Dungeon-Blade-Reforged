@@ -441,6 +441,7 @@ pub struct Traveller {
     country: crate::country::Abroad,
     roam: crate::wild::Roam,
     rambles: crate::wayside::Rambles,
+    landmarks: crate::landmarks::Lore,
     village: crate::village::Village,
     moves_seen: crate::melee::Seen,
     /// The ground they left, as [`World::here_slot`] numbers it.
@@ -916,6 +917,7 @@ impl World {
             country: std::mem::take(&mut self.country),
             roam: std::mem::take(&mut self.wild.roam),
             rambles: std::mem::take(&mut self.wayside.rambles),
+            landmarks: std::mem::take(&mut self.landmarks.lore),
             village: std::mem::take(&mut self.village),
             moves_seen: std::mem::take(&mut self.melee.seen),
             slot: self.here_slot(),
@@ -1084,6 +1086,7 @@ impl World {
         self.country = t.country;
         self.wild.roam = t.roam;
         self.wayside.rambles = t.rambles;
+        self.landmarks.lore = t.landmarks;
         self.village = t.village;
         self.melee.seen = t.moves_seen;
         self.quests.camp = t.leads;
