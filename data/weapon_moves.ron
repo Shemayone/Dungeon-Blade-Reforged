@@ -15,7 +15,7 @@
     weapons: [
         (of: [Sword, DungeonBlade, HungryBlade, SpeakingBlade], by: [Melee], moves: [Lunge, PartingCut]),
         (of: [Dagger, Knife], by: [Melee, Stealth], moves: [SlipPast, Throw]),
-        (of: [Spear], by: [Melee], moves: [DriveBack, RunThrough]),
+        (of: [Spear, OldStandfast], by: [Melee], moves: [DriveBack, RunThrough]),
         (of: [Axe, Handaxe], by: [Melee], moves: [Hook, Split]),
         (of: [Mace], by: [Melee], moves: [RingingBlow, BoneBreaker]),
         (of: [TwoHandedSword], by: [Melee, Might], moves: [FullCircle, HalfSword]),

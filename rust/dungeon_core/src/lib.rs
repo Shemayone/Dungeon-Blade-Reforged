@@ -16,6 +16,7 @@ pub mod ai;
 mod antiquities;
 pub mod arcane;
 pub mod arcane_rites;
+pub mod artifacts;
 pub mod audience;
 pub mod background;
 pub mod band;

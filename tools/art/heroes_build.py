@@ -33,7 +33,8 @@ HELD = ["sword", "blade", "hungry", "speaking", "greatsword", "dagger", "spear",
         "mace", "maul", "pick", "shovel", "crowbar", "bow", "torch", "lamp"]
 OFF = ["off_shield", "off_torch", "off_lamp"]
 WORN = {"armour_leather": dict(armour="leather"), "armour_mail": dict(armour="mail"),
-        "helm_cap": dict(helm="cap"), "helm_coif": dict(helm="coif")}
+        "helm_cap": dict(helm="cap"), "helm_coif": dict(helm="coif"),
+        "helm_lamp": dict(helm="lamp"), "helm_hood": dict(helm="hood"), "helm_crown": dict(helm="crown")}
 # What each strikes with when nothing says otherwise.
 ARMS = {"barbarian": "greataxe", "warrior": "spear", "knight": "sword", "thief": "dagger", "ranger": "bow",
         "wanderer": "pole", "gravedigger": "shovel"}

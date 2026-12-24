@@ -302,7 +302,9 @@ impl World {
             if transfer {
                 self.count_party_finds(false);
             }
+            self.hold_tally(action);
             let spent = self.resolve(action, &mut events);
+            self.settle_tally(&mut events);
             if transfer {
                 self.count_party_finds(true);
             }
@@ -613,7 +615,7 @@ impl World {
             )));
             return self.player_shove(holder, events);
         }
-        if !self.is_passable(target) {
+        if !self.is_passable(target) && !self.can_swim(target) {
             // Walking into a shut door tries it: opens it, or finds it
             // stuck, or puts a shoulder to one known to be stuck.
             let door = self.levels[target.level]
@@ -781,6 +783,7 @@ impl World {
             self.make_noise(target, loudness, sound, ActorId::PLAYER, true, events);
         }
 
+        self.swum(from, events);
         self.take_way(target, events);
         if self.player().pos == target {
             self.tread(from, forewarned, events);
@@ -883,7 +886,7 @@ impl World {
         time.div_ceil(cost::STEP) as u64
     }
 
-    fn player_interact(
+    pub(crate) fn player_interact(
         &mut self,
         target: InteractionTarget,
         interaction: Interaction,
@@ -1151,6 +1154,7 @@ impl World {
                     self.handled(at, Sound::ItemTake, events);
                     self.goods_cue(i, false, events);
                     self.oddment_moved(i, from, events);
+                    self.artifact_moved(i, from, events);
                     self.study(i, events);
                     if crate::oddments::is_organ_jar(self.item(i).kind) {
                         events.push(Event::Message(
@@ -1595,6 +1599,7 @@ impl World {
             self.goods_cue(item, dest == ItemDest::Ground, events);
         }
         self.oddment_moved(item, from, events);
+        self.artifact_moved(item, from, events);
         spent
     }
 

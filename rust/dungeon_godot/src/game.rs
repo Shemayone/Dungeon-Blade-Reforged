@@ -10785,6 +10785,9 @@ pub(crate) fn dress(world: &World, look: &str) -> (Option<String>, Vec<String>) 
     if let Some((_, it)) = worn(EquipSlot::Head) {
         match it.kind {
             K::ChainmailCoif => layers.push("helm_coif".to_string()),
+            K::LampbearersHelm => layers.push("helm_lamp".to_string()),
+            K::MournersHood => layers.push("helm_hood".to_string()),
+            K::CrownOfTheLowDoor => layers.push("helm_crown".to_string()),
             K::LeatherCap => layers.push("helm_cap".to_string()),
             _ => {}
         }
@@ -10878,7 +10881,7 @@ pub(crate) fn held_sheet(kind: dungeon_core::ItemKind, lit: bool) -> Option<&'st
         K::SpeakingBlade => "speaking",
         K::TwoHandedSword => "greatsword",
         K::Dagger | K::Knife => "dagger",
-        K::Spear => "spear",
+        K::Spear | K::OldStandfast => "spear",
         K::ProbingPole => "pole",
         K::Axe | K::Handaxe => "axe",
         K::TwoHandedAxe => "greataxe",

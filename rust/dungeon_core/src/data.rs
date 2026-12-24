@@ -320,7 +320,7 @@ impl GameData {
             if d.name.is_empty() {
                 return bad("has no name");
             }
-            if d.price < 1 {
+            if d.price < 1 && !d.id.is_artifact() {
                 return bad("has a price below 1");
             }
             if d.size.0 == 0 || d.size.1 == 0 || d.size.0 > 4 || d.size.1 > 4 {

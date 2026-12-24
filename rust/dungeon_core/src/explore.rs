@@ -432,10 +432,13 @@ impl World {
             st.broken = true;
             let storage = st.container;
             self.cairn_damage(at, events);
-            events.push(Event::Message(
+            let line = if self.hushed(ActorId::PLAYER, Sound::WoodBreak) {
+                crate::artifacts::words().hushed_lid.clone()
+            } else {
                 "The lid splits and the chest bursts open. Half the barrow will have heard that."
-                    .into(),
-            ));
+                    .into()
+            };
+            events.push(Event::Message(line));
             events.extend(storage.map(Event::ContainerOpened));
             self.wood_from(at, events);
             self.disturb(at, events);

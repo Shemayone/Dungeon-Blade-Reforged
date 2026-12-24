@@ -535,6 +535,18 @@ The design document's "Open questions" section listed defaults to follow until P
 
 Append an entry here for each part if you cannot write to the design document's Implementation log. Give the part, the date, what was built, each decision with its reason, the save version, and what is still owed.
 
+### The twelve artifacts, 24 December 2026 (no save change)
+
+Petr: "artifacts will be special object, that can be used for example, to remove serious injury once per day, or a +2 spear or a helmet that shines light, direct effects."
+
+- **Built:** `artifacts.rs` with `data/text/artifacts.ron`, pictures in `tools/art/items_artifacts.py`, helm, hood and crown as worn on each looter, twelve articles, the scripted run `artifacts`. Each lies in the kept house whose name fits it, and nowhere else.
+- **One outright effect each, and no chance in it.** A thing that has to be fetched from the end of a maze does what it says. Four work once a day (thimble, whistle, tally, and the hood until somebody dead is struck), the other eight always.
+- **The day is kept on the thing itself,** in `fuel`, so that dropping it or handing it on changes nothing and no save had to change.
+- **Nobody buys one, nobody steals one, and a robber of the looter's body leaves it.** They have no price. That keeps them out of the economy, and out of every rule that looks for the dearest thing.
+- **The nail lies in the doorway it holds,** as an item, so it can be seen and taken from either side. A nailed door cannot be forced at all, a spiked one can.
+- **The tally rolls again before the looter knows the check has failed,** because a question after every failed check would be asked fifty times a day. It is taken in hand first, and walking about uses nothing up.
+- **The hood and the crown work on tiers 1 and 2 only.** In the deep they are a cap and a hat.
+
 ### Thirty-one more things in the graves and three stones, 24 December 2026 (no save change)
 
 Petr: "We need to add more / Lootable jewelry and objects and 12 artifacts." The list was shown first and approved as a whole.
@@ -573,7 +585,7 @@ Petr, on the twelve artifacts: "they will be in special locations, new dungeon m
 - **One stair and no second way out.** Getting in is half of it.
 - **The room is quiet until the thing is lifted.** The looter sees the statues, the grate that hangs in the doorway and the dry channels first, and can spike, scout and lay a way out before they take it. Six answers: the statues rise, the grate falls, the flames go out, the floor floods, a note calls the house, dread.
 - **Nobody else is told off to it.** No crews, no restocking, no hand of the lich, and the people below do not settle there. What is robbed stays robbed.
-- **What lies there** is a storied piece of jewelry until the artifacts are in the game. `lay_artifact` is the one place to change.
+- **What lies there** was a storied piece of jewelry until the artifacts came, in the entry above. A house entered before that keeps the jewelry it was given.
 
 ### The dead in their graves, 24 December 2026 (save version 83)
 

@@ -49,6 +49,7 @@ All player-facing prose for Dungeon Blade: lore, rumours, whispers, signs, and t
 | `creatures.ron` | The 32 bestiary entries including the barrow rat, the Bogwalker and the four animals of the woods, with examine text, tell, lore and counter, heard sounds, death line, and barks for the living |
 | `wildlife.ron` | What is seen and said of the animals of the woods: a herd breaking, a boar's warning and charge, a fox with a rabbit, butchering, and meat raw, roast and turned |
 | `craft.ron` | What is to be seen on jewelry, vessels, jars, figures and masks: shapes, stones and their cuts, patterns, pictures and what they recall, letters and wear. Its header explains the slots and which shapes a line fits |
+| `artifacts.ron` | What is said about the twelve artifacts of the kept houses: when one is used, and when one that is worn does its work |
 | `oddments.ron` | What is said about the smaller grave goods that do something: the bell, the papers, the locked box, the game, the toy horse, the small god, the dice |
 | `items.ron` | Every item kind in `entity.rs` today plus the items the design adds (rope, crowbar, chalk, alarm line, spikes, packs, brews, grave goods), with unidentified names and notable-piece histories |
 | `places.ron` | Structures and obstacles with their before and after text, mound sizes and states, district themes, and terrain |

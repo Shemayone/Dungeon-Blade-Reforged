@@ -186,6 +186,12 @@ brackets):
   bundle_of_family_papers, painted_grave_cloth (2x2), small_god,
   carved_ivory_box, organ_jar_with_a_silver_lid (1x2), and the stones
   moonstone, opal, emerald
+- The twelve artifacts of the kept houses (tools/art/items_artifacts.py):
+  tithe_scales, otter_clasp, hearth_ring, lampbearers_helm (2x2),
+  reed_whistle, smith_kings_nail, reckoners_tally, quiet_hand,
+  old_standfast (1x4), gravewifes_thimble, mourners_hood,
+  crown_of_the_low_door (2x1). An apostrophe in a name is left out of
+  the file's
 - Sorcerous: bone_wand, cursed_amulet
 
 From the design document's Items and economy tab: long_spear (1x5),
@@ -605,6 +611,7 @@ draws the sheets that go over it, frame for frame (6 idle frames, the
 | --- | --- |
 | `armour_leather_*`, `armour_mail_*` | a leather or mail coat is worn |
 | `helm_cap_*`, `helm_coif_*` | a leather cap or mail coif is worn |
+| `helm_lamp_*`, `helm_hood_*`, `helm_crown_*` (only cut to each looter, `heroic/player`) | the lampbearer's helm, the mourner's hood or the crown of the low door is worn |
 | `held_<kind>_*` (sword, greatsword, dagger, spear, pole, axe, greataxe, mace, maul, pick, shovel, crowbar, bow, torch, lamp, blade, hungry, speaking) | in the main hand |
 | `off_shield_*`, `off_torch_*`, `off_lamp_*` | in the off hand |
 

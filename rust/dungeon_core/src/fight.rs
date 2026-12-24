@@ -929,6 +929,9 @@ impl World {
         if let Some(other) = self.thread_takes(target, events) {
             return self.hurt_by(other, hits, looters, events);
         }
+        if looters {
+            self.mourner_strikes(target, events);
+        }
         self.necro_hurt(target, hits, events);
         let stats = self.combat_stats(target).expect("creatures have stats");
         let kind = self.actor(target).kind;

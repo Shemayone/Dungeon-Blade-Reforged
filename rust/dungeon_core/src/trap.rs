@@ -1122,6 +1122,9 @@ impl World {
             ));
             return cost::FREE;
         }
+        if let Some(nail) = self.nail_in(id) {
+            return self.pull_nail(nail, events);
+        }
         if st.spiked {
             self.structures[id.0 as usize].spiked = false;
             events.push(Event::Message(
@@ -1157,6 +1160,10 @@ impl World {
         door: StructureId,
         events: &mut Vec<Event>,
     ) -> bool {
+        if self.nail_in(door).is_some() {
+            self.nail_holds(door, events);
+            return false;
+        }
         let might = self.actor(creature).kind.stats().map_or(0, |s| s.might);
         let roll = self.play_rng.range(1, 6) + self.play_rng.range(1, 6) + might;
         let at = self.structure(door).pos;
@@ -1179,7 +1186,12 @@ impl World {
         [EquipSlot::MainHand, EquipSlot::OffHand]
             .into_iter()
             .filter_map(|s| self.player().equipment[s.index()])
-            .any(|i| matches!(self.item(i).kind, ItemKind::Spear | ItemKind::Shovel))
+            .any(|i| {
+                matches!(
+                    self.item(i).kind,
+                    ItemKind::Spear | ItemKind::OldStandfast | ItemKind::Shovel
+                )
+            })
     }
 }
 

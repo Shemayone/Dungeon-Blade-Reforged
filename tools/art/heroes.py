@@ -19,7 +19,7 @@ FIST, BLOW = (44.2, 32), (48.2, 22)
 class Kit:
     own: bool = True            # their own weapon, shield and fire
     armour: str = ""            # leather, mail
-    helm: str = ""              # cap, coif
+    helm: str = ""              # cap, coif, lamp, hood, crown
     strike: bool = False
 
 
@@ -149,6 +149,26 @@ def crown(f, x, y, wide=1.):
             m = (face <= 1) & (kept["mat"] >= 0)
             getattr(f, n)[m] = a[m]
         f.stroke([(x - 1.6, y + .4), (x + 1, y - 2.4), (x + 5, y - 1.6)], .3, .45, "coif")
+    elif KIT.helm == "lamp":
+        f.lump("cap", x - .6, y - 2.2, 6.6 * wide, 6., "iron", joins=(), bias=.0, gain=.76, line=2)
+        f.limb("brim", [(x - 6.9 * wide, y + .2, 1.1), (x, y + .8, 1.1), (x + 6.7 * wide, y - .2, 1.)], "gold", (), bias=.0, line=2)
+        f.lump("lamp", x + 2.6, y - 5.4, 3., 3., "gold", bias=.1, line=1)
+        for i, j in ((2, -6), (3, -6), (2, -5), (3, -5), (1, -5), (4, -5), (2, -4), (3, -4)):
+            f.dot(x + i, y + j, "fff096")
+    elif KIT.helm == "hood":
+        face, *_ = f.egg(x + 2.8, y + 1.8, 4., 4.4, 0)
+        kept = {n: getattr(f, n).copy() for n in ("mat", "tone", "part", "raw")}
+        f.limb("hood", [(x - 1.6, y + 5, 5.4), (x - 1.8, y + 9, 7.2)], "black", (), bias=.02, gain=.72)
+        f.lump("hood", x - .6, y - .6, 7.2 * wide, 8.6, "black", joins=("hood",), bias=.04, gain=.8)
+        for n, a in kept.items():
+            m = (face <= 1) & (kept["mat"] >= 0)
+            getattr(f, n)[m] = a[m]
+        f.stroke([(x - 1., y + 1.4), (x + 1, y - 2.8), (x + 5, y - 2)], .3, .5, "hood")
+    elif KIT.helm == "crown":
+        f.limb("brim", [(x - 6.2 * wide, y - 3.4, 1.4), (x, y - 2.6, 1.4), (x + 6. * wide, y - 3.8, 1.3)], "iron", (), bias=.1, line=2)
+        for i, h in ((-5, 3), (-2.4, 4), (.4, 6), (3.2, 4), (5.4, 3)):
+            f.limb("spike", [(x + i * wide, y - 4, .9), (x + i * wide, y - 4 - h, .5)], "iron", ("brim",), bias=.16, line=1)
+        f.dot(x + .4, y - 3, "96c8fa")
 
 HEX = {k: ["%02x%02x%02x" % tuple(int(v) for v in c) for c in r] for k, r in RAMPS.items()}
 

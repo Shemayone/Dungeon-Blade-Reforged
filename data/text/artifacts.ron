@@ -1,0 +1,72 @@
+// What is said about the twelve artifacts, one in each of the kept houses
+// (data/delves.ron). rust/dungeon_core/src/artifacts.rs says when.
+//
+// Slots: {silver} an amount, {grave} what kind of grave, {name} a creature,
+// {wound} where a wound was.
+(
+    not_sold: "Nobody here will put a price on that. The fence looks at it and then at the door.",
+    price: "beyond price",
+    spent: "It has done its work for today. It is ready again at dawn.",
+
+    // The gravewife's thimble
+    sew: "Sew a wound shut with the thimble",
+    sew_note: "Heals the worst serious wound completely, once a day.",
+    sew_nothing: "You have no serious wound.",
+    sewn: "The needle is not there, but the thimble pushes something through and pulls it tight. The wound in the {wound} closes like a mouth that has said enough.",
+
+    // The lampbearer's helm
+    cover: "Cover the light of the helm",
+    cover_note: "The dead see a light a long way off.",
+    uncover: "Uncover the light of the helm",
+    uncover_note: "It burns like a lamp, without oil and without hands.",
+    covered: "You turn the little shutter. The light goes on behind it, waiting.",
+    uncovered: "You turn the little shutter, and it is there, as if it had never been anywhere else.",
+    shining: "burns without oil",
+    shuttered: "shuttered",
+
+    // The reed whistle
+    blow: "Blow the reed whistle",
+    blow_note: "Every dead thing in hearing walks to this spot, once a day. The living hear nothing.",
+    blown: "You blow, and hear nothing at all. Then, from several places at once, you hear them get up.",
+
+    // The tithe scales
+    weigh: "Weigh the grave with the scales",
+    weigh_note: "Says what a shut grave beside you is worth, without opening it.",
+    weigh_nothing: "There is no shut grave beside you.",
+    weighed: "You hold the scales over the {grave}. One pan goes down with nothing in it, and stops at about {silver} silver.",
+    weighed_none: "You hold the scales over the {grave}. The pans hang level. There is nothing in there that anybody would want.",
+
+    // The smith-king's nail
+    drive: "Drive the nail into the door",
+    drive_note: "Nothing opens the door until the nail is pulled out.",
+    drive_nothing: "There is no shut door beside you.",
+    driven: "You push it in with your thumb. The door settles in its frame like an old man in a chair.",
+    pulled: "The nail comes out as easily as it went in, and the door is only a door.",
+    held: "Something leans on the door, and leans harder. The nail does not even creak.",
+
+    // The reckoner's tally
+    hold: "Keep the tally in hand",
+    hold_note: "Once a day, the next check that fails is rolled again.",
+    keep: "Put the tally away",
+    keep_note: "No check will be rolled again until it is taken in hand.",
+    held_ready: "You close your hand on the notched bone. There is one notch in it that nobody has counted yet.",
+    put_away: "You put the tally away. What you do now, you do once.",
+    recounted: "That was not how it went. The notch closes under your thumb, and it goes the other time.",
+    recounted_twice: "That was not how it went. The notch closes under your thumb. It goes the same way again.",
+    ready: "in hand",
+    // The line under the name of whatever has been used today.
+    resting: "used today",
+
+    // The mourner's hood
+    unhooded: "They have seen what you do. Nothing dead will take you for a mourner before dawn.",
+
+    // The crown of the low door
+    kneels: "The {name} sees the crown, and goes down on its knees.",
+
+    // The quiet hand
+    hushed_lid: "The lid splits and the chest bursts open, and there is no sound at all.",
+
+    // The otter clasp
+    swims: "The water takes you to the chin, and holds you up.",
+    flame_drowns: "The water has your light.",
+)

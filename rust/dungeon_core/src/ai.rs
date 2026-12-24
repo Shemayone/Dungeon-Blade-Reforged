@@ -350,6 +350,9 @@ impl World {
         alerts: bool,
         events: &mut Vec<Event>,
     ) {
+        if self.hushed(by, sound) {
+            return;
+        }
         let player = self.player().pos;
         let own = by == ActorId::PLAYER;
         if own {
@@ -678,6 +681,7 @@ impl World {
             return;
         }
         let seen = self.is_visible(self.actor(id).pos);
+        let first = self.actor(id).mind.seen_at == 0;
         let (now, target) = (self.time, self.player().pos);
         let reaction = self.reaction(&stats);
         let actor = &mut self.actors[id.0 as usize];
@@ -709,6 +713,7 @@ impl World {
                 (other, _) => format!("The {} has seen you.", other.name()),
             }));
         }
+        self.kneels(id, first, events);
         // Those placed with it hear it and come to look.
         self.make_noise(at, loud::CALL, kind.call_sound(), id, true, events);
     }

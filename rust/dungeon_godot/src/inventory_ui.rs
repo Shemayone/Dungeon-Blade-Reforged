@@ -107,6 +107,9 @@ fn item_detail(world: &World, item: ItemId) -> String {
     let it = world.item(item);
     let worth = if it.gem.is_some() && !it.identified {
         "Unknown value".to_string()
+    } else if it.kind.is_artifact() {
+        let words = dungeon_core::artifacts::words();
+        words.price[..1].to_uppercase() + &words.price[1..]
     } else {
         let n = it.value();
         if n.is_multiple_of(10) {
@@ -142,6 +145,9 @@ fn item_detail(world: &World, item: ItemId) -> String {
     } else if it.kind.stack_limit() > 1 {
         let carried = matches!(it.location, dungeon_core::ItemLocation::Container(c) if world.carried_storages().contains(&c));
         parts.push(format!("{} per stack", world.cell_holds(it.kind, carried)));
+    }
+    if let Some(state) = it.artifact_state(world.spent_today(item)) {
+        parts.push(state[..1].to_uppercase() + &state[1..]);
     }
     if it.eternal() {
         parts.push(dungeon_core::spells::line("ritual_ui_eternal").to_owned());
